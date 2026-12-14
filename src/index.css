@@ -19,15 +19,27 @@ body {
   display: block;
 }
 
-.hud {
+.hud,
+.controls,
+.crash {
   position: absolute;
   z-index: 1;
-  top: 16px;
-  left: 16px;
   color: #2b1c14;
   font-family: ui-sans-serif, system-ui, sans-serif;
   pointer-events: none;
-  text-shadow: 0 1px 0 rgba(255, 236, 214, 0.4);
+  user-select: none;
+}
+
+.hud,
+.controls {
+  background: rgba(244, 236, 224, 0.78);
+  border-radius: 6px;
+}
+
+.hud {
+  top: 16px;
+  left: 16px;
+  padding: 12px 14px 10px;
 }
 
 .hud strong {
@@ -38,6 +50,48 @@ body {
   text-transform: uppercase;
 }
 
-.hud span {
+.hud .meta,
+.hud p,
+.controls p {
+  margin: 0;
   font-size: 13px;
+}
+
+.hud p {
+  margin-top: 8px;
+  font-weight: 600;
+}
+
+.readout {
+  display: grid;
+  grid-template-columns: 5.6rem auto;
+  gap: 2px 10px;
+  margin-top: 8px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.warn {
+  color: #8f2d18;
+  font-weight: 650;
+}
+
+.controls {
+  left: 16px;
+  bottom: 16px;
+  padding: 10px 12px;
+  line-height: 1.45;
+  max-width: 34rem;
+}
+
+.crash {
+  top: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 10px 16px;
+  border-radius: 6px;
+  background: rgba(43, 28, 20, 0.82);
+  color: #f6efe6;
+  font-size: 18px;
+  font-weight: 600;
 }

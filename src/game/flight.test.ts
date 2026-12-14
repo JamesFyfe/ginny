@@ -285,6 +285,13 @@ describe('auto-hover', () => {
     expect(next.airborne).toBe(true)
   })
 
+  it('climbs when collective is raised during auto-hover', () => {
+    const start = flying()
+    const next = simulateFlight(start, { ...hoverOn, collective: 1 }, 3, calm(), terrain)
+    expect(next.airborne).toBe(true)
+    expect(next.position.y).toBeGreaterThan(start.position.y + 2)
+  })
+
   it('holds station against the default wind', () => {
     const next = simulateFlight(flying({ position: { x: 0, y: 20, z: 0 } }), hoverOn, 12, flightTuning, terrain)
     expect(next.airborne).toBe(true)

@@ -47,6 +47,8 @@ export type FlightConfig = {
   windAccelZ: number
   /** Speed at which auto-hover uses full tilt, m/s. */
   hoverSpeedForFullTilt: number
+  /** Climb or descent, m/s, at full collective while auto-hover is on. */
+  hoverClimb: number
   hoverVerticalGain: number
   hoverIntegralGain: number
   hoverIntegralLimit: number
@@ -291,7 +293,7 @@ export function stepFlight(
       1,
     )
     applyAttitude(s, pitchCmd, rollCmd, yawIn, dt, config)
-    const target = hoverCollective(s, agl, config)
+    const target = hoverCollective(s, agl, collectiveIn * config.hoverClimb, config)
     const step = config.hoverCollectiveRate * dt
     s.collective = clamp(s.collective + clamp(target - s.collective, -step, step), 0, 1)
   } else {
@@ -401,11 +403,11 @@ export function simulateFlight(
   return next
 }
 
-function hoverCollective(state: FlightState, agl: number, config: FlightConfig): number {
+function hoverCollective(state: FlightState, agl: number, climb: number, config: FlightConfig): number {
   const axes = bodyAxes(state.pitch, state.roll, state.yaw)
   const upY = Math.max(0.35, axes.up.y)
   const ge = groundEffectFactor(agl, config)
-  const neededAccel = config.gravity - state.velocity.y * config.hoverVerticalGain
+  const neededAccel = config.gravity - (state.velocity.y - climb) * config.hoverVerticalGain
   const rotor2 = neededAccel / (config.thrustToWeight * config.gravity * ge * upY)
   if (rotor2 <= 0) return 0
   return clamp(Math.sqrt(rotor2), 0, 1)
