@@ -3,7 +3,6 @@ import { Suspense, useLayoutEffect, useRef } from 'react'
 import { Vector3, type Camera, type Group, type Mesh } from 'three'
 import {
   cameraTuning,
-  inputTuning,
   presentation,
   roverPlacement,
   terrainTuning,
@@ -14,10 +13,11 @@ import {
   bodyAxes,
   createFlightState,
   flightReadout,
+  type ControlMode,
   type FlightState,
 } from '../game/flight.ts'
-import { releasesAutoHover } from '../game/input.ts'
 import { terrainHeight, createTerrain } from '../game/terrain.ts'
+import { clamp } from '../game/vec.ts'
 import { Drone } from './Drone.tsx'
 import { useFlightHud, type CameraMode } from './hud.ts'
 import { Rover } from './Rover.tsx'
@@ -27,8 +27,10 @@ import { useFlightInput } from './useFlightInput.ts'
 type SimBag = {
   state: FlightState
   accumulator: number
-  autoHover: boolean
+  controlMode: ControlMode
   cameraMode: CameraMode
+  lookYaw: number
+  lookPitch: number
   crashTimer: number
 }
 
@@ -44,8 +46,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   const sim = useRef<SimBag>({
     state: createFlightState(),
     accumulator: 0,
-    autoHover: false,
+    controlMode: 'assisted',
     cameraMode: 'chase',
+    lookYaw: 0,
+    lookPitch: 0,
     crashTimer: 0,
   })
   const readInput = useFlightInput()
@@ -64,10 +68,15 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const bag = sim.current
     const frame = readInput.current()
     if (frame.cameraEdge) bag.cameraMode = bag.cameraMode === 'chase' ? 'drone' : 'chase'
-    if (frame.hoverEdge) bag.autoHover = !bag.autoHover
+    if (frame.modeEdge) bag.controlMode = bag.controlMode === 'assisted' ? 'manual' : 'assisted'
     if (frame.resetEdge) resetCraft(bag)
-    if (bag.autoHover && releasesAutoHover(frame.stick, inputTuning.overrideThreshold)) {
-      bag.autoHover = false
+    if (bag.cameraMode === 'chase') {
+      bag.lookYaw -= frame.lookX * cameraTuning.lookSensitivity
+      bag.lookPitch = clamp(
+        bag.lookPitch + frame.lookY * cameraTuning.lookSensitivity,
+        cameraTuning.lookPitchMin,
+        cameraTuning.lookPitchMax,
+      )
     }
 
     const config = view.flight
@@ -78,7 +87,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       bag.crashTimer = 0
       const advanced = advanceFlight(
         bag.state,
-        { ...frame.stick, autoHover: bag.autoHover },
+        { ...frame.stick, controlMode: bag.controlMode },
         dt,
         bag.accumulator,
         config,
@@ -103,11 +112,13 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       dt,
       view.chaseDistance,
       view.chaseHeight,
+      bag.lookYaw,
+      bag.lookPitch,
     )
     useFlightHud.setState({
       ...flightReadout(state, config, terrain),
       cameraMode: bag.cameraMode,
-      autoHover: bag.autoHover,
+      controlMode: bag.controlMode,
       gamepad: frame.gamepad,
     })
   })
@@ -132,6 +143,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
           <Rover />
         </group>
       </Suspense>
+      {/* Blob until shadow maps exist. Rotor dust can read this same height and rotorSpeed. */}
       <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.75, 24]} />
         <meshBasicMaterial color="#2c2c2c" transparent opacity={0.4} depthWrite={false} />
@@ -143,8 +155,9 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
 function resetCraft(bag: SimBag) {
   bag.state = createFlightState()
   bag.accumulator = 0
-  bag.autoHover = false
   bag.crashTimer = 0
+  bag.lookYaw = 0
+  bag.lookPitch = 0
 }
 
 function placeShadow(shadow: Mesh | null, state: FlightState) {
@@ -165,6 +178,8 @@ function placeCamera(
   dt: number,
   chaseDistance: number,
   chaseHeight: number,
+  lookYaw: number,
+  lookPitch: number,
 ) {
   const axes = bodyAxes(state.pitch, state.roll, state.yaw)
   if (mode === 'drone') {
@@ -183,10 +198,12 @@ function placeCamera(
     return
   }
 
+  const orbitYaw = state.yaw + lookYaw
+  const horizontal = chaseDistance * Math.cos(lookPitch)
   desiredCam.set(
-    state.position.x - axes.forward.x * chaseDistance,
-    state.position.y + chaseHeight,
-    state.position.z - axes.forward.z * chaseDistance,
+    state.position.x + Math.sin(orbitYaw) * horizontal,
+    state.position.y + chaseHeight + Math.sin(lookPitch) * chaseDistance,
+    state.position.z + Math.cos(orbitYaw) * horizontal,
   )
   const minY = terrainHeight(desiredCam.x, desiredCam.z, terrainTuning) + 0.55
   if (desiredCam.y < minY) desiredCam.y = minY

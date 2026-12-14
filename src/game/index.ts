@@ -17,20 +17,29 @@ export {
 } from './flight.ts'
 export type {
   BodyAxes,
+  ControlMode,
   CrashReason,
   FlightConfig,
   FlightInput,
   FlightReadout,
   FlightState,
 } from './flight.ts'
-export { createTerrain, terrainHeight, terrainNormal } from './terrain.ts'
+export {
+  createTerrain,
+  terrainHeight,
+  terrainNormal,
+  terrainRockiness,
+  sampleSurface,
+  terrainBounds,
+} from './terrain.ts'
 export type { TerrainConfig, TerrainSampler } from './terrain.ts'
+export { rockVisibleAtLod, scatterRocks } from './rocks.ts'
+export type { RockBounds, RockInstance, ScatterAsset, ScatterRole } from './rocks.ts'
 export {
   applyDeadzone,
   gamepadButtons,
   keyboardStick,
   mergeSticks,
-  releasesAutoHover,
   stickFromGamepad,
   zeroStick,
 } from './input.ts'

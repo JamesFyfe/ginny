@@ -1,4 +1,5 @@
 import { useControls } from 'leva'
+import { skyTuning } from './config/sky.ts'
 import {
   defaultFlightLeva,
   sceneTuning,
@@ -12,8 +13,8 @@ export default function App() {
   useSave((state) => state.schemaVersion)
 
   const { background, groundColor, forceWebGL } = useControls('Scene', {
-    background: { value: sceneTuning.background, label: 'Sky' },
-    groundColor: { value: sceneTuning.groundColor, label: 'Ground' },
+    background: { value: skyTuning.horizon, label: 'Sky' },
+    groundColor: { value: '#ffffff', label: 'Ground' },
     forceWebGL: {
       value: sceneTuning.forceWebGL,
       label: 'WebGL',
@@ -24,7 +25,7 @@ export default function App() {
     maxTiltDeg: {
       value: defaultFlightLeva.maxTiltDeg,
       min: 6,
-      max: 25,
+      max: 70,
       step: 0.5,
       label: 'Max tilt',
     },

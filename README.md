@@ -15,8 +15,9 @@ npm run build
 ## Controls
 
 - W/S pitch, A/D roll, Q/E yaw
-- R or Space raises power, F lowers it
-- H toggles auto-hover, C switches between the chase camera and the drone camera, Backspace resets to the pad
-- Gamepad: left stick pitch and roll, right stick yaw, triggers power, A auto-hover, Y camera, B reset
+- R or Space raises power, F or Ctrl lowers it
+- H switches between assisted and manual flight. Assisted is the default: releasing the sticks levels the helicopter, power holds a hover, power-down targets a descent, and horizontal speed bleeds off. Manual keeps pitch, roll, and power where you leave them.
+- C switches between the chase camera and the drone camera. Move the mouse to orbit the chase camera, and click the scene to capture it. Backspace resets to the pad.
+- Gamepad: left stick pitch and roll, right stick yaw, triggers power, A flight mode, Y camera, B reset
 
 Pushes to `main` deploy to GitHub Pages.

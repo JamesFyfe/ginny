@@ -1,15 +1,8 @@
 import type { FlightConfig } from '../game/flight.ts'
 import type { TerrainConfig } from '../game/terrain.ts'
 
-/** Scene defaults. Components read this file; Leva starts from these values. */
+/** Renderer switch. Sky colours live in sky.ts; the ground colour is on the terrain mesh. */
 export const sceneTuning = {
-  background: '#c4a484',
-  groundColor: '#8a8a8a',
-  fogNear: 280,
-  fogFar: 1100,
-  ambientIntensity: 0.62,
-  sunIntensity: 1.75,
-  fillIntensity: 0.35,
   forceWebGL: false,
 } as const
 
@@ -33,14 +26,36 @@ export const flightTuning = {
   airDensity: earthSeaLevelDensity * physics.airDensityRatio,
   dragArea: 0.08,
   thrustToWeight: 1.55,
-  rotorTau: 0.45,
-  collectiveRate: 0.5,
-  hoverCollectiveRate: 0.85,
-  maxTilt: (15 * Math.PI) / 180,
-  attitudeStiffness: 64,
-  attitudeDamping: 13,
-  maxYawRate: 1.15,
-  yawTau: 0.2,
+  rotorTau: 0.34,
+  collectiveRate: 0.62,
+  hoverCollectiveRate: 0.7,
+  /**
+   * Assisted pitch/roll limit. cos(maxTilt) = 1 / thrustToWeight, so at this
+   * angle full thrust has zero vertical acceleration out of ground effect.
+   */
+  maxTilt: Math.acos(1 / 1.55),
+  attitudeStiffness: 90,
+  attitudeDamping: 16,
+  attitudeReturnStiffness: 11,
+  attitudeReturnDamping: 1.9,
+  attitudeFlickDamping: 15,
+  /** 1 is linear. Higher values soften small sticks; full deflection is unchanged. */
+  attitudeExpo: 1.45,
+  /** Pitch/roll command growth at the first moment of a stick input, per second. */
+  attitudeCommandRate: 2.8,
+  /** Pitch/roll command growth once the input is already underway, per second. */
+  attitudeCommandFull: 14,
+  maxAttitudeRate: 3.6,
+  maxYawRate: 2.2,
+  manualYawRate: 5,
+  /** Yaw acceleration at the first moment of a stick input, rad/s². */
+  yawAccel: 6,
+  /** Yaw acceleration once the turn is already moving, rad/s². */
+  yawAccelFull: 20,
+  /** Yaw rate at which acceleration has firmed up, rad/s. */
+  yawAccelRamp: 1.15,
+  /** How quickly yaw rate falls away after the stick is released, seconds. */
+  yawTau: 0.11,
   groundEffect: 0.18,
   groundEffectHeight: 2.2,
   liftoffFactor: 1.06,
@@ -52,22 +67,39 @@ export const flightTuning = {
   windZ: 0,
   windAccelX: 0.02,
   windAccelZ: 0,
-  hoverSpeedForFullTilt: 5,
-  hoverClimb: 1.4,
-  hoverVerticalGain: 1.35,
-  hoverIntegralGain: 0.1,
-  hoverIntegralLimit: 4,
+  hoverVerticalGain: 1.3,
+  assistedVerticalBand: 1.4,
+  assistedDescent: 5,
+  assistedDescentSlew: 2.5,
+  assistedRecoverSlew: 1.1,
+  horizontalBleedTau: 8,
+  manualAttitudeRate: 0.95,
+  manualAttitudeTau: 0.045,
   hoverPowerWatts: 350,
 } satisfies FlightConfig
 
-/** Placeholder dunes on a 4 km square so a few minutes of flying stays on the mesh. */
+// The meshed patch is 200 m, and the noise continues past it so flight and later chunks can sample it.
 export const terrainTuning = {
-  size: 4000,
-  segments: 200,
-  amplitude: 2.5,
-  wavelength: 360,
-  padRadius: 14,
-  padFeather: 80,
+  size: 200,
+  segments: 256,
+  padRadius: 15,
+  padFeather: 12,
+  seed: 14,
+  layers: [
+    { wavelength: 90, amplitude: 0.42, octaves: 2 },
+    { wavelength: 34, amplitude: 0.08, octaves: 2 },
+  ],
+  // Jezero's floor near the rover is a plain with 1–3 m hummocks. These stay
+  // in that range, with one lower irregular ridge far enough not to loom over the pad.
+  hills: [
+    { x: 10, z: -76, radius: 18, height: 3.2, yaw: 0.2, stretch: 2.5, seed: 3 },
+    { x: 72, z: 28, radius: 16, height: 2.6, yaw: 1.15, stretch: 2.2, seed: 11 },
+    { x: -78, z: -34, radius: 26, height: 8.2, yaw: 2.0, stretch: 2.35, seed: 19 },
+    { x: -36, z: 74, radius: 15, height: 2.8, yaw: 0.55, stretch: 2.4, seed: 27 },
+  ],
+  rockWavelength: 26,
+  rockOctaves: 3,
+  rockThreshold: 0.62,
 } satisfies TerrainConfig
 
 export const cameraTuning = {
@@ -80,11 +112,14 @@ export const cameraTuning = {
   follow: 4.5,
   droneHeight: 0.24,
   droneForward: 0.3,
+  /** Radians of orbit per pixel of mouse movement. */
+  lookSensitivity: 0.0022,
+  lookPitchMin: -0.5,
+  lookPitchMax: 1.05,
 } as const
 
 export const inputTuning = {
   deadzone: 0.16,
-  overrideThreshold: 0.35,
 } as const
 
 export const presentation = {

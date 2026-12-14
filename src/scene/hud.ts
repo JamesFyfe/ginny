@@ -1,11 +1,11 @@
 import { create } from 'zustand'
-import type { FlightReadout } from '../game/flight.ts'
+import type { ControlMode, FlightReadout } from '../game/flight.ts'
 
 export type CameraMode = 'chase' | 'drone'
 
 export type HudState = FlightReadout & {
   cameraMode: CameraMode
-  autoHover: boolean
+  controlMode: ControlMode
   gamepad: boolean
   backend: string
 }
@@ -27,7 +27,7 @@ export const useFlightHud = create<HudState>(() => ({
   slideWarning: false,
   tiltWarning: false,
   cameraMode: 'chase',
-  autoHover: false,
+  controlMode: 'assisted',
   gamepad: false,
   backend: 'Starting renderer…',
 }))

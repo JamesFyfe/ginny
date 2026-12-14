@@ -12,9 +12,12 @@ import {
 export type InputFrame = {
   stick: RawStick
   gamepad: boolean
-  hoverEdge: boolean
+  modeEdge: boolean
   cameraEdge: boolean
   resetEdge: boolean
+  /** Pixels of mouse movement since the last read. */
+  lookX: number
+  lookY: number
 }
 
 const blockedKeys = new Set([
@@ -27,6 +30,8 @@ const blockedKeys = new Set([
   'KeyR',
   'KeyF',
   'Space',
+  'ControlLeft',
+  'ControlRight',
   'KeyH',
   'KeyC',
   'Backspace',
@@ -35,15 +40,18 @@ const blockedKeys = new Set([
 const idleFrame: InputFrame = {
   stick: zeroStick,
   gamepad: false,
-  hoverEdge: false,
+  modeEdge: false,
   cameraEdge: false,
   resetEdge: false,
+  lookX: 0,
+  lookY: 0,
 }
 
 export function useFlightInput(): RefObject<() => InputFrame> {
   const held = useRef(new Set<string>())
-  const edges = useRef({ hover: false, camera: false, reset: false })
-  const pending = useRef({ hover: false, camera: false, reset: false })
+  const edges = useRef({ mode: false, camera: false, reset: false })
+  const pending = useRef({ mode: false, camera: false, reset: false })
+  const look = useRef({ x: 0, y: 0 })
   const read = useRef<() => InputFrame>(() => idleFrame)
 
   useEffect(() => {
@@ -52,7 +60,7 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       if (blockedKeys.has(event.code)) event.preventDefault()
       held.current.add(event.code)
       if (event.repeat) return
-      if (event.code === 'KeyH') pending.current.hover = true
+      if (event.code === 'KeyH') pending.current.mode = true
       if (event.code === 'KeyC') pending.current.camera = true
       if (event.code === 'Backspace') pending.current.reset = true
     }
@@ -62,13 +70,29 @@ export function useFlightInput(): RefObject<() => InputFrame> {
     const onBlur = () => {
       held.current.clear()
     }
+    const onMouseMove = (event: MouseEvent) => {
+      const locked = document.pointerLockElement !== null
+      if (!locked && !(event.target instanceof HTMLCanvasElement)) return
+      look.current.x += event.movementX
+      look.current.y += event.movementY
+    }
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) return
+      const target = event.target
+      if (!(target instanceof HTMLCanvasElement)) return
+      if (document.pointerLockElement !== target) target.requestPointerLock()
+    }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
+    window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('pointerdown', onPointerDown)
     return () => {
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
+      window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('pointerdown', onPointerDown)
     }
   }, [])
 
@@ -84,19 +108,23 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       )
       const buttons = buttonValues
         ? gamepadButtons(buttonValues)
-        : { hover: false, camera: false, reset: false }
+        : { mode: false, camera: false, reset: false }
       const previous = edges.current
       const frame: InputFrame = {
         stick,
         gamepad: pad !== null,
-        hoverEdge: pending.current.hover || (buttons.hover && !previous.hover),
+        modeEdge: pending.current.mode || (buttons.mode && !previous.mode),
         cameraEdge: pending.current.camera || (buttons.camera && !previous.camera),
         resetEdge: pending.current.reset || (buttons.reset && !previous.reset),
+        lookX: look.current.x,
+        lookY: look.current.y,
       }
-      pending.current.hover = false
+      pending.current.mode = false
       pending.current.camera = false
       pending.current.reset = false
-      previous.hover = buttons.hover
+      look.current.x = 0
+      look.current.y = 0
+      previous.mode = buttons.mode
       previous.camera = buttons.camera
       previous.reset = buttons.reset
       return frame

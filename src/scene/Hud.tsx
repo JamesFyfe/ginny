@@ -33,13 +33,16 @@ export function Hud() {
           <span>{heading(hud.headingDeg)}</span>
           <span>Camera</span>
           <span>{hud.cameraMode === 'chase' ? 'Chase' : 'Drone'}</span>
+          <span>Flight</span>
+          <span>{hud.controlMode === 'assisted' ? 'Assisted' : 'Manual'}</span>
         </div>
       </div>
       <div className="controls">
         <p>W/S pitch · A/D roll · Q/E yaw</p>
-        <p>R or Space power up · F power down</p>
-        <p>H auto-hover · C camera · Backspace reset</p>
-        <p>Gamepad: left stick attitude, right stick yaw, triggers power, A hover, Y camera, B reset</p>
+        <p>R or Space power up · F or Ctrl power down</p>
+        <p>H assisted / manual · C camera · mouse orbits · Backspace reset</p>
+        <p>Click the scene to capture the mouse</p>
+        <p>Gamepad: left stick attitude, right stick yaw, triggers power, A mode, Y camera, B reset</p>
         <p>Helicopter and rover models: NASA/JPL-Caltech</p>
       </div>
       {hud.crashed ? (
@@ -53,11 +56,10 @@ export function Hud() {
 
 function statusLine(hud: HudState): string {
   if (hud.crashed) return crashMessage(hud.crashReason)
-  if (hud.autoHover && hud.airborne) return 'Auto-hover — R and F change height'
-  if (hud.autoHover) return 'Auto-hover armed — add power to lift'
   if (!hud.airborne && hud.rotor < 0.7) return 'Hold R to spool up'
   if (!hud.airborne) return 'Add a little more power to lift'
-  return 'Flying'
+  if (hud.controlMode === 'assisted') return 'Assisted — release the sticks to hover'
+  return 'Manual — pitch and roll stay where you leave them'
 }
 
 function crashMessage(reason: CrashReason): string {

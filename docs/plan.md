@@ -55,7 +55,7 @@ Regions run from river delta to lakebed, canyon, volcanic area and ice cave. Clu
 
 ## Technical plan
 
-Use react three fiber with a custom flight model and a hand-designed map. Game rules stay in plain TypeScript, separate from rendering, so they can be tested.
+Use react three fiber with a custom flight model and a hand-designed map. Game rules stay in plain TypeScript, separate from rendering.
 
 | Area | Choice |
 | --- | --- |
@@ -124,6 +124,6 @@ Export this doc as Markdown, save it in the project as `docs/plan.md`, and give 
 
 - Read `docs/plan.md` first and work only on the current phase.
 - Use the latest stable libraries and check their current documentation.
-- Keep flight, power and data rules in pure TypeScript with tests.
+- Keep flight, power and data rules in pure TypeScript.
 - Put tuning numbers in config files, not in components.
 - Stop at the phase check and list what needs playtesting. Commit after each working step.

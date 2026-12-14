@@ -1,10 +1,12 @@
 import { Canvas } from '@react-three/fiber'
 import { PCFShadowMap } from 'three'
 import { WebGPURenderer } from 'three/webgpu'
-import { cameraTuning, sceneTuning, type FlightViewConfig } from '../config/tuning.ts'
+import { skyTuning, skyZenith } from '../config/sky.ts'
+import { cameraTuning, type FlightViewConfig } from '../config/tuning.ts'
 import { rendererBackendName } from './backend.ts'
 import { FlightWorld } from './FlightWorld.tsx'
 import { useFlightHud } from './hud.ts'
+import { MarsSky } from './MarsSky.tsx'
 
 type GameCanvasProps = {
   background: string
@@ -14,6 +16,8 @@ type GameCanvasProps = {
 }
 
 export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCanvasProps) {
+  const zenith = skyZenith(background)
+
   return (
     <Canvas
       key={forceWebGL ? 'webgl' : 'auto'}
@@ -41,15 +45,26 @@ export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCa
         useFlightHud.setState({ backend: rendererBackendName(gl) })
       }}
     >
-      <color key={`sky-${background}`} attach="background" args={[background]} />
+      <color key={`sky-${zenith}`} attach="background" args={[zenith]} />
       <fog
         key={`fog-${background}`}
         attach="fog"
-        args={[background, sceneTuning.fogNear, sceneTuning.fogFar]}
+        args={[background, skyTuning.fogNear, skyTuning.fogFar]}
       />
-      <ambientLight intensity={sceneTuning.ambientIntensity} />
-      <directionalLight position={[320, 210, 140]} intensity={sceneTuning.sunIntensity} />
-      <directionalLight position={[-90, 50, -40]} intensity={sceneTuning.fillIntensity} />
+      <ambientLight color={skyTuning.ambient} intensity={skyTuning.ambientIntensity} />
+      <directionalLight
+        color={skyTuning.sun}
+        intensity={skyTuning.sunIntensity}
+        position={skyTuning.sunPosition}
+        castShadow={false}
+      />
+      <directionalLight
+        color={skyTuning.fill}
+        intensity={skyTuning.fillIntensity}
+        position={[-skyTuning.sunPosition[0], skyTuning.sunPosition[1], -skyTuning.sunPosition[2]]}
+        castShadow={false}
+      />
+      <MarsSky horizon={background} />
       <FlightWorld groundColor={groundColor} view={view} />
     </Canvas>
   )

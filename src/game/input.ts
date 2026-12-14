@@ -9,7 +9,7 @@ export type RawStick = {
 }
 
 export type GamepadButtons = {
-  hover: boolean
+  mode: boolean
   camera: boolean
   reset: boolean
 }
@@ -33,7 +33,7 @@ export function keyboardStick(held: ReadonlySet<string>): RawStick {
   const roll = (down('KeyD') ? 1 : 0) - (down('KeyA') ? 1 : 0)
   const yaw = (down('KeyE') ? 1 : 0) - (down('KeyQ') ? 1 : 0)
   const raise = down('KeyR') || down('Space')
-  const lower = down('KeyF')
+  const lower = down('KeyF') || down('ControlLeft') || down('ControlRight')
   return {
     pitch,
     roll,
@@ -78,7 +78,7 @@ export function stickFromGamepad(
 export function gamepadButtons(buttons: ArrayLike<number>): GamepadButtons {
   const down = (index: number) => buttonValue(buttons, index) > 0.5
   return {
-    hover: down(0),
+    mode: down(0),
     camera: down(3),
     reset: down(1) || down(9),
   }
@@ -93,7 +93,3 @@ export function mergeSticks(keyboard: RawStick, gamepad: RawStick): RawStick {
   }
 }
 
-/** Pitch or roll past the threshold takes the helicopter out of auto-hover. Yaw does not. */
-export function releasesAutoHover(stick: RawStick, threshold: number): boolean {
-  return Math.abs(stick.pitch) >= threshold || Math.abs(stick.roll) >= threshold
-}

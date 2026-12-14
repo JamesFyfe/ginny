@@ -4,7 +4,6 @@ import {
   gamepadButtons,
   keyboardStick,
   mergeSticks,
-  releasesAutoHover,
   stickFromGamepad,
   zeroStick,
 } from './input.ts'
@@ -22,11 +21,14 @@ describe('keyboard stick', () => {
     expect(keyboardStick(new Set(['KeyQ'])).yaw).toBe(-1)
   })
 
-  it('raises collective on R or Space and lowers it on F', () => {
+  it('raises collective on R or Space and lowers it on F or Ctrl', () => {
     expect(keyboardStick(new Set(['KeyR'])).collective).toBe(1)
     expect(keyboardStick(new Set(['Space'])).collective).toBe(1)
     expect(keyboardStick(new Set(['KeyF'])).collective).toBe(-1)
+    expect(keyboardStick(new Set(['ControlLeft'])).collective).toBe(-1)
+    expect(keyboardStick(new Set(['ControlRight'])).collective).toBe(-1)
     expect(keyboardStick(new Set(['KeyR', 'KeyF'])).collective).toBe(0)
+    expect(keyboardStick(new Set(['Space', 'ControlLeft'])).collective).toBe(0)
   })
 })
 
@@ -57,23 +59,11 @@ describe('gamepad stick', () => {
     expect(stickFromGamepad(axes([0.1, -0.1, 0, 0]), buttons(), 0.16)).toEqual(zeroStick)
   })
 
-  it('reads hover, camera, and reset buttons', () => {
-    expect(gamepadButtons(buttons(0))).toEqual({ hover: true, camera: false, reset: false })
+  it('reads mode, camera, and reset buttons', () => {
+    expect(gamepadButtons(buttons(0))).toEqual({ mode: true, camera: false, reset: false })
     expect(gamepadButtons(buttons(3))).toMatchObject({ camera: true })
     expect(gamepadButtons(buttons(1)).reset).toBe(true)
     expect(gamepadButtons(buttons(9)).reset).toBe(true)
-  })
-})
-
-describe('auto-hover release', () => {
-  it('releases when pitch or roll passes the threshold', () => {
-    expect(releasesAutoHover({ ...zeroStick, pitch: -0.4 }, 0.35)).toBe(true)
-    expect(releasesAutoHover({ ...zeroStick, roll: 0.35 }, 0.35)).toBe(true)
-  })
-
-  it('keeps hover while yawing or changing power', () => {
-    expect(releasesAutoHover({ ...zeroStick, yaw: 1, collective: 1 }, 0.35)).toBe(false)
-    expect(releasesAutoHover({ ...zeroStick, pitch: 0.2 }, 0.35)).toBe(false)
   })
 })
 

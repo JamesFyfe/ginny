@@ -17,12 +17,40 @@ export type FlightConfig = {
   rotorTau: number
   /** How fast the collective moves at full stick, per second. */
   collectiveRate: number
+  /** How fast collective tracks a vertical-speed target in assisted mode, per second. */
   hoverCollectiveRate: number
-  /** Largest commanded pitch or roll, radians. */
+  /**
+   * Largest assisted pitch or roll, radians. Manual is not clamped.
+   * At this tilt, full thrust is vertically neutral out of ground effect.
+   */
   maxTilt: number
   attitudeStiffness: number
   attitudeDamping: number
+  /** Softer spring used while a pitch or roll stick is released, so the disc returns lazily. */
+  attitudeReturnStiffness: number
+  /** Low enough that a held attitude swings past level and sheds a little speed. */
+  attitudeReturnDamping: number
+  /** Extra rate bleed near level, so a quick pitch or roll tap does not swing through. */
+  attitudeFlickDamping: number
+  /** Stick curve. 1 is linear; higher softens small inputs. Full stick is unchanged. */
+  attitudeExpo: number
+  /** How fast a pitch or roll command grows at the start of a stick input, per second. */
+  attitudeCommandRate: number
+  /** How fast that command grows once the input is already underway, per second. */
+  attitudeCommandFull: number
+  /** Pitch and roll rate cap, rad/s. */
+  maxAttitudeRate: number
+  /** Assisted yaw speed at full stick, rad/s. Manual yaw is not capped by this. */
   maxYawRate: number
+  /** Manual yaw speed at full stick, rad/s. Heading itself is not limited. */
+  manualYawRate: number
+  /** Yaw acceleration at the start of a stick input, rad/s². */
+  yawAccel: number
+  /** Yaw acceleration once the turn is already moving, rad/s². */
+  yawAccelFull: number
+  /** Yaw rate at which acceleration has firmed up, rad/s. */
+  yawAccelRamp: number
+  /** How quickly yaw rate falls away after the stick is released, seconds. */
   yawTau: number
   /** Extra thrust fraction on the ground. Falls off over groundEffectHeight. */
   groundEffect: number
@@ -45,13 +73,25 @@ export type FlightConfig = {
    */
   windAccelX: number
   windAccelZ: number
-  /** Speed at which auto-hover uses full tilt, m/s. */
-  hoverSpeedForFullTilt: number
-  /** Climb or descent, m/s, at full collective while auto-hover is on. */
-  hoverClimb: number
+  /** Proportional gain from vertical-speed error to the thrust the rotor is asked for. */
   hoverVerticalGain: number
-  hoverIntegralGain: number
-  hoverIntegralLimit: number
+  /** Largest vertical-speed error, m/s, that the power loop is allowed to chase at once. */
+  assistedVerticalBand: number
+  /** Descent speed at full power-down in assisted mode, m/s. Faster than a safe touchdown. */
+  assistedDescent: number
+  /** How fast assisted mode speeds up a descent, m/s². */
+  assistedDescentSlew: number
+  /** How fast it eases back toward a hover after you release power, m/s². */
+  assistedRecoverSlew: number
+  /**
+   * Hands-off horizontal speed decay time in assisted mode, seconds.
+   * Leveling can overshoot and shed a little speed; this fades whatever remains.
+   */
+  horizontalBleedTau: number
+  /** Pitch and roll rate at full stick in manual mode, rad/s. */
+  manualAttitudeRate: number
+  /** How quickly those rates follow the stick, seconds. */
+  manualAttitudeTau: number
   /** Power at out-of-ground-effect hover, watts. Scales with rotor speed cubed. */
   hoverPowerWatts: number
 }
@@ -67,16 +107,22 @@ export type FlightState = {
   pitchRate: number
   rollRate: number
   yawRate: number
+  /** Smoothed assisted pitch stick. Starts slow so a tap does not kick the disc. */
+  pitchCommand: number
+  /** Smoothed assisted roll stick. */
+  rollCommand: number
   /** 0..1 target the rotor is catching. */
   collective: number
   /** 0..1. Thrust grows with the square, power with the cube. */
   rotorSpeed: number
+  /** Vertical speed, m/s, that assisted power is currently chasing. */
+  assistedClimb: number
   airborne: boolean
   crashed: boolean
   crashReason: CrashReason
-  hoverPitchI: number
-  hoverRollI: number
 }
+
+export type ControlMode = 'assisted' | 'manual'
 
 export type FlightInput = {
   /** -1 nose down, +1 nose up. */
@@ -87,7 +133,12 @@ export type FlightInput = {
   yaw: number
   /** -1 lower collective, +1 raise it. */
   collective: number
-  autoHover: boolean
+  /**
+   * Assisted springs pitch and roll back to level and holds a climb while you are level.
+   * Tilting does not add power, so a pitch or roll loses altitude until you add it.
+   * Manual keeps the pitch and roll you set, and power stays where you leave it.
+   */
+  controlMode: ControlMode
 }
 
 export type FlightReadout = {
@@ -129,19 +180,21 @@ export function createFlightState(overrides: Partial<FlightState> = {}): FlightS
     pitchRate: 0,
     rollRate: 0,
     yawRate: 0,
+    pitchCommand: 0,
+    rollCommand: 0,
     collective: 0,
     rotorSpeed: 0,
+    assistedClimb: 0,
     airborne: false,
     crashed: false,
     crashReason: 'none',
-    hoverPitchI: 0,
-    hoverRollI: 0,
     ...rest,
   }
 }
 
+/** Hands-off manual flight. The scene starts in assisted mode and opts in. */
 export function zeroFlightInput(): FlightInput {
-  return { pitch: 0, roll: 0, yaw: 0, collective: 0, autoHover: false }
+  return { pitch: 0, roll: 0, yaw: 0, collective: 0, controlMode: 'manual' }
 }
 
 /** Three.js Euler order YXZ: rotation.set(pitch, yaw, roll, 'YXZ'). Nose is -Z. */
@@ -268,59 +321,54 @@ export function stepFlight(
   const collectiveIn = clamp(input.collective, -1, 1)
   const agl = s.position.y - terrain.height(s.position.x, s.position.z)
 
-  if (input.autoHover && s.airborne) {
-    const heading = headingAxes(s.yaw)
-    const forwardSpeed = s.velocity.x * heading.forward.x + s.velocity.z * heading.forward.z
-    const rightSpeed = s.velocity.x * heading.right.x + s.velocity.z * heading.right.z
-    s.hoverPitchI = clamp(
-      s.hoverPitchI + forwardSpeed * dt,
-      -config.hoverIntegralLimit,
-      config.hoverIntegralLimit,
-    )
-    s.hoverRollI = clamp(
-      s.hoverRollI + rightSpeed * dt,
-      -config.hoverIntegralLimit,
-      config.hoverIntegralLimit,
-    )
-    const pitchCmd = clamp(
-      forwardSpeed / config.hoverSpeedForFullTilt + s.hoverPitchI * config.hoverIntegralGain,
-      -1,
-      1,
-    )
-    const rollCmd = clamp(
-      -rightSpeed / config.hoverSpeedForFullTilt - s.hoverRollI * config.hoverIntegralGain,
-      -1,
-      1,
-    )
-    applyAttitude(s, pitchCmd, rollCmd, yawIn, dt, config)
-    const target = hoverCollective(s, agl, collectiveIn * config.hoverClimb, config)
-    const step = config.hoverCollectiveRate * dt
-    s.collective = clamp(s.collective + clamp(target - s.collective, -step, step), 0, 1)
-  } else {
-    s.hoverPitchI = 0
-    s.hoverRollI = 0
-    if (s.airborne) {
-      applyAttitude(s, pitchIn, rollIn, yawIn, dt, config)
-    } else {
-      const settle = 1 - Math.exp(-dt * config.groundSettle)
-      s.pitch += (0 - s.pitch) * settle
-      s.roll += (0 - s.roll) * settle
-      s.pitchRate = 0
-      s.rollRate = 0
-      applyYaw(s, yawIn, dt, config)
-    }
+  if (!s.airborne) {
+    const settle = 1 - Math.exp(-dt * config.groundSettle)
+    s.pitch += (0 - s.pitch) * settle
+    s.roll += (0 - s.roll) * settle
+    s.pitchRate = 0
+    s.rollRate = 0
+    applyYaw(s, yawIn, dt, config, input.controlMode !== 'manual')
     s.collective = clamp(s.collective + collectiveIn * config.collectiveRate * dt, 0, 1)
+    s.assistedClimb = 0
+    s.pitchCommand = 0
+    s.rollCommand = 0
+  } else if (input.controlMode === 'assisted') {
+    applyAttitude(s, pitchIn, rollIn, yawIn, dt, config)
+    const tilting = Math.abs(pitchIn) >= 0.05 || Math.abs(rollIn) >= 0.05
+    if (collectiveIn > 0) {
+      s.collective = clamp(s.collective + collectiveIn * config.collectiveRate * dt, 0, 1)
+      s.assistedClimb = s.velocity.y
+    } else {
+      const targetClimb = collectiveIn * config.assistedDescent
+      s.assistedClimb = slewClimb(s.assistedClimb, targetClimb, dt, config)
+      // A pitch or roll spends lift sideways. Do not add power to cancel that.
+      if (!tilting || collectiveIn < 0) {
+        const target = hoverCollective(s, agl, s.assistedClimb, config)
+        const step = config.hoverCollectiveRate * dt
+        let delta = clamp(target - s.collective, -step, step)
+        if (tilting && delta > 0) delta = 0
+        s.collective = clamp(s.collective + delta, 0, 1)
+      }
+    }
+  } else {
+    applyManualAttitude(s, pitchIn, rollIn, yawIn, dt, config)
+    s.collective = clamp(s.collective + collectiveIn * config.collectiveRate * dt, 0, 1)
+    s.assistedClimb = s.velocity.y
   }
 
-  const spool = 1 - Math.exp(-dt / Math.max(config.rotorTau, 1e-4))
-  s.rotorSpeed += (s.collective - s.rotorSpeed) * spool
+  if (input.controlMode === 'manual') {
+    s.rotorSpeed = s.collective
+  } else {
+    const spool = 1 - Math.exp(-dt / Math.max(config.rotorTau, 1e-4))
+    s.rotorSpeed += (s.collective - s.rotorSpeed) * spool
+  }
 
   const axes = bodyAxes(s.pitch, s.roll, s.yaw)
   const thrust = thrustNewtons(s.rotorSpeed, agl, config)
 
   if (!s.airborne) {
     const lift = thrust * Math.max(0, axes.up.y)
-    const upright = axes.up.y > Math.cos(config.maxTilt)
+    const upright = axes.up.y > Math.cos(Math.min(config.maxTilt, Math.PI / 6))
     if (lift > config.mass * config.gravity * config.liftoffFactor && upright) {
       s.airborne = true
     } else {
@@ -340,6 +388,9 @@ export function stepFlight(
   s.velocity.x += (forceX / config.mass) * dt
   s.velocity.y += (forceY / config.mass) * dt
   s.velocity.z += (forceZ / config.mass) * dt
+  if (input.controlMode === 'assisted' && Math.abs(pitchIn) < 0.02 && Math.abs(rollIn) < 0.02) {
+    bleedHorizontal(s, dt, config)
+  }
   s.position.x += s.velocity.x * dt
   s.position.y += s.velocity.y * dt
   s.position.z += s.velocity.z * dt
@@ -360,6 +411,8 @@ export function stepFlight(
   s.pitchRate = 0
   s.rollRate = 0
   s.yawRate = 0
+  s.pitchCommand = 0
+  s.rollCommand = 0
   s.airborne = false
   if (verdict !== 'none') {
     s.crashed = true
@@ -404,13 +457,21 @@ export function simulateFlight(
 }
 
 function hoverCollective(state: FlightState, agl: number, climb: number, config: FlightConfig): number {
-  const axes = bodyAxes(state.pitch, state.roll, state.yaw)
-  const upY = Math.max(0.35, axes.up.y)
+  // Level-flight thrust for the climb target. Tilt is left out on purpose:
+  // pitching spends lift sideways, and power stays put until the player adds it.
   const ge = groundEffectFactor(agl, config)
-  const neededAccel = config.gravity - (state.velocity.y - climb) * config.hoverVerticalGain
-  const rotor2 = neededAccel / (config.thrustToWeight * config.gravity * ge * upY)
+  const error = clamp(state.velocity.y - climb, -config.assistedVerticalBand, config.assistedVerticalBand)
+  const neededAccel = config.gravity - error * config.hoverVerticalGain
+  const rotor2 = neededAccel / (config.thrustToWeight * config.gravity * ge)
   if (rotor2 <= 0) return 0
   return clamp(Math.sqrt(rotor2), 0, 1)
+}
+
+function slewClimb(current: number, target: number, dt: number, config: FlightConfig): number {
+  const easingOff = Math.abs(target) < Math.abs(current)
+  const rate = easingOff ? config.assistedRecoverSlew : config.assistedDescentSlew
+  const step = rate * dt
+  return current + clamp(target - current, -step, step)
 }
 
 function applyAttitude(
@@ -421,26 +482,128 @@ function applyAttitude(
   dt: number,
   config: FlightConfig,
 ) {
-  const limit = config.maxTilt * 1.25
+  const pitching = Math.abs(pitchCmd) >= 0.05
+  const rolling = Math.abs(rollCmd) >= 0.05
+  state.pitchCommand = pitching
+    ? rampCommand(state.pitchCommand, shapedStick(pitchCmd, config.attitudeExpo), dt, config)
+    : 0
+  state.rollCommand = rolling
+    ? rampCommand(state.rollCommand, shapedStick(rollCmd, config.attitudeExpo), dt, config)
+    : 0
   // Positive euler roll raises the right wing. The stick's positive direction is right wing down.
-  const targetPitch = pitchCmd * config.maxTilt
-  const targetRoll = -rollCmd * config.maxTilt
+  const aimed = limitTilt(
+    state.pitchCommand * config.maxTilt,
+    -state.rollCommand * config.maxTilt,
+    config.maxTilt,
+  )
+  const pitchGains = attitudeGains(pitchCmd, config)
+  const rollGains = attitudeGains(rollCmd, config)
   state.pitchRate +=
-    ((targetPitch - state.pitch) * config.attitudeStiffness - state.pitchRate * config.attitudeDamping) * dt
+    ((aimed.pitch - state.pitch) * pitchGains.stiffness - state.pitchRate * pitchGains.damping) * dt
   state.rollRate +=
-    ((targetRoll - state.roll) * config.attitudeStiffness - state.rollRate * config.attitudeDamping) * dt
-  state.pitchRate = clamp(state.pitchRate, -2.5, 2.5)
-  state.rollRate = clamp(state.rollRate, -2.5, 2.5)
-  state.pitch = clamp(state.pitch + state.pitchRate * dt, -limit, limit)
-  state.roll = clamp(state.roll + state.rollRate * dt, -limit, limit)
-  applyYaw(state, yawCmd, dt, config)
+    ((aimed.roll - state.roll) * rollGains.stiffness - state.rollRate * rollGains.damping) * dt
+  if (!pitching) state.pitchRate = bleedFlick(state.pitch, state.pitchRate, dt, config)
+  if (!rolling) state.rollRate = bleedFlick(state.roll, state.rollRate, dt, config)
+  const cap = config.maxAttitudeRate
+  state.pitchRate = clamp(state.pitchRate, -cap, cap)
+  state.rollRate = clamp(state.rollRate, -cap, cap)
+  const nextPitch = state.pitch + state.pitchRate * dt
+  const nextRoll = state.roll + state.rollRate * dt
+  const limited = limitTilt(nextPitch, nextRoll, config.maxTilt)
+  if (limited.limited) {
+    if (state.pitchRate * nextPitch > 0) state.pitchRate = 0
+    if (state.rollRate * nextRoll > 0) state.rollRate = 0
+  }
+  state.pitch = limited.pitch
+  state.roll = limited.roll
+  applyYaw(state, yawCmd, dt, config, true)
 }
 
-function applyYaw(state: FlightState, yawCmd: number, dt: number, config: FlightConfig) {
+function shapedStick(cmd: number, expo: number): number {
+  const magnitude = Math.abs(cmd)
+  if (magnitude <= 0.00001) return 0
+  return Math.sign(cmd) * magnitude ** expo
+}
+
+function rampCommand(current: number, cmd: number, dt: number, config: FlightConfig): number {
+  const gap = cmd - current
+  if (Math.abs(gap) < 1e-5) return cmd
+  const span = Math.max(Math.abs(cmd), 0.35)
+  const progress = clamp(Math.abs(current) / span, 0, 1)
+  const ease = progress * progress
+  const rate = config.attitudeCommandRate + (config.attitudeCommandFull - config.attitudeCommandRate) * ease
+  return current + clamp(gap, -rate * dt, rate * dt)
+}
+
+/** Keep the rotor disc inside the tilt where full thrust is vertically neutral. */
+function limitTilt(
+  pitch: number,
+  roll: number,
+  maxTilt: number,
+): { pitch: number; roll: number; limited: boolean } {
+  const minUp = Math.cos(maxTilt)
+  if (Math.cos(pitch) * Math.cos(roll) >= minUp) return { pitch, roll, limited: false }
+  let lo = 0
+  let hi = 1
+  for (let step = 0; step < 14; step += 1) {
+    const mid = (lo + hi) / 2
+    if (Math.cos(pitch * mid) * Math.cos(roll * mid) >= minUp) lo = mid
+    else hi = mid
+  }
+  return { pitch: pitch * lo, roll: roll * lo, limited: true }
+}
+
+function bleedFlick(angle: number, rate: number, dt: number, config: FlightConfig): number {
+  // Only while the nose is still moving away from level. A return from a held
+  // attitude is left alone until it swings past flat.
+  if (rate === 0 || Math.sign(angle) !== Math.sign(rate)) return rate
+  const nearLevel = 1 - clamp(Math.abs(angle) / Math.max(config.maxTilt, 1e-3), 0, 1)
+  const bleed = config.attitudeFlickDamping * nearLevel * nearLevel
+  if (bleed <= 0) return rate
+  return rate * Math.exp(-dt * bleed)
+}
+
+function attitudeGains(cmd: number, config: FlightConfig): { stiffness: number; damping: number } {
+  if (Math.abs(cmd) < 0.05) {
+    return { stiffness: config.attitudeReturnStiffness, damping: config.attitudeReturnDamping }
+  }
+  return { stiffness: config.attitudeStiffness, damping: config.attitudeDamping }
+}
+
+function applyManualAttitude(
+  state: FlightState,
+  pitchCmd: number,
+  rollCmd: number,
+  yawCmd: number,
+  dt: number,
+  config: FlightConfig,
+) {
+  const follow = 1 - Math.exp(-dt / Math.max(config.manualAttitudeTau, 1e-4))
+  state.pitchRate += (pitchCmd * config.manualAttitudeRate - state.pitchRate) * follow
+  state.rollRate += (-rollCmd * config.manualAttitudeRate - state.rollRate) * follow
+  const cap = config.maxAttitudeRate
+  state.pitchRate = clamp(state.pitchRate, -cap, cap)
+  state.rollRate = clamp(state.rollRate, -cap, cap)
+  state.pitch += state.pitchRate * dt
+  state.roll += state.rollRate * dt
+  applyYaw(state, yawCmd, dt, config, false)
+}
+
+function applyYaw(state: FlightState, yawCmd: number, dt: number, config: FlightConfig, limited: boolean) {
   // Positive euler yaw turns the nose left. Positive stick yaw turns it right.
-  const target = -yawCmd * config.maxYawRate
-  const follow = 1 - Math.exp(-dt / Math.max(config.yawTau, 1e-4))
-  state.yawRate += (target - state.yawRate) * follow
+  // Assisted yaw speed is capped. Manual yaw is not.
+  const yawRateMax = limited ? config.maxYawRate : config.manualYawRate
+  const target = -shapedStick(yawCmd, config.attitudeExpo) * yawRateMax
+  const gap = target - state.yawRate
+  const braking = Math.abs(target) < Math.abs(state.yawRate) - 1e-3
+  if (braking) {
+    const follow = 1 - Math.exp(-dt / Math.max(config.yawTau, 1e-4))
+    state.yawRate += gap * follow
+  } else {
+    const progress = clamp(Math.abs(state.yawRate) / Math.max(config.yawAccelRamp, 1e-3), 0, 1)
+    const accel = config.yawAccel + (config.yawAccelFull - config.yawAccel) * progress * progress
+    state.yawRate += clamp(gap, -accel * dt, accel * dt)
+  }
   state.yaw += state.yawRate * dt
 }
 
@@ -449,13 +612,10 @@ function headingDegrees(yaw: number): number {
   return ((degrees % 360) + 360) % 360
 }
 
-function headingAxes(yaw: number): { forward: Vec3; right: Vec3 } {
-  const sinYaw = Math.sin(yaw)
-  const cosYaw = Math.cos(yaw)
-  return {
-    forward: { x: -sinYaw, y: 0, z: -cosYaw },
-    right: { x: cosYaw, y: 0, z: -sinYaw },
-  }
+function bleedHorizontal(state: FlightState, dt: number, config: FlightConfig) {
+  const keep = Math.exp(-dt / Math.max(config.horizontalBleedTau, 1e-3))
+  state.velocity.x *= keep
+  state.velocity.z *= keep
 }
 
 function cloneFlightState(state: FlightState): FlightState {
