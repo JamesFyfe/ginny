@@ -40,6 +40,7 @@ export function Hud() {
         <p>R or Space power up · F power down</p>
         <p>H auto-hover · C camera · Backspace reset</p>
         <p>Gamepad: left stick attitude, right stick yaw, triggers power, A hover, Y camera, B reset</p>
+        <p>Helicopter and rover models: NASA/JPL-Caltech</p>
       </div>
       {hud.crashed ? (
         <div className="crash" role="status">

@@ -2,7 +2,9 @@
 
 A Mars helicopter game. The design and build plan is in [docs/plan.md](docs/plan.md).
 
-Phase 1 is flight: a grey plain, a placeholder helicopter, and keyboard or gamepad controls. The flight model is plain TypeScript with Vitest.
+Phase 2 is the aircraft: NASA's Ingenuity and Perseverance models, in metres, with the rotors spinning and named attachment points on the helicopter. The rover's arm is a joint chain from `arm_shoulder` to `arm_turret`. The flight model is plain TypeScript with Vitest.
+
+The models are NASA/JPL-Caltech. Ginny is not a NASA product and is not endorsed by NASA. NASA insignia and the JPL logo have been removed from the textures.
 
 ```bash
 npm run dev

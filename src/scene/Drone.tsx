@@ -1,104 +1,75 @@
+import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useRef, type RefObject } from 'react'
-import { DoubleSide, type Group, type MeshBasicMaterial } from 'three'
+import { useLayoutEffect, useRef, type RefObject } from 'react'
+import {
+  CircleGeometry,
+  DoubleSide,
+  Mesh,
+  MeshBasicMaterial,
+  type Object3D,
+} from 'three'
+import { modelFiles, modelUrl, rotorNames } from '../config/models.ts'
 import { droneVisual } from '../config/tuning.ts'
+
+const ingenuityUrl = modelUrl(modelFiles.ingenuity)
+useGLTF.preload(ingenuityUrl)
 
 type DroneProps = {
   rotorSpeed: RefObject<number>
 }
 
+const blurGeometry = new CircleGeometry(droneVisual.rotorRadius, 40)
+blurGeometry.rotateY(Math.PI / 2)
+
 export function Drone({ rotorSpeed }: DroneProps) {
-  return (
-    <group>
-      <Skid x={-0.13} />
-      <Skid x={0.13} />
-      <mesh position={[0, 0.2, 0]}>
-        <boxGeometry args={[0.22, 0.1, 0.28]} />
-        <meshStandardMaterial color={droneVisual.bodyColor} roughness={0.55} />
-      </mesh>
-      <mesh position={[0, 0.2, -0.16]}>
-        <boxGeometry args={[0.08, 0.05, 0.04]} />
-        <meshStandardMaterial color={droneVisual.noseColor} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 0.28, 0.16]}>
-        <boxGeometry args={[0.012, 0.1, 0.05]} />
-        <meshStandardMaterial color={droneVisual.noseColor} roughness={0.4} />
-      </mesh>
-      <mesh position={[0, 0.268, 0.02]}>
-        <boxGeometry args={[0.3, 0.014, 0.2]} />
-        <meshStandardMaterial color={droneVisual.panelColor} roughness={0.35} metalness={0.15} />
-      </mesh>
-      <mesh position={[0, 0.4, 0]}>
-        <cylinderGeometry args={[0.014, 0.02, 0.28, 8]} />
-        <meshStandardMaterial color={droneVisual.frameColor} roughness={0.7} />
-      </mesh>
-      <Rotor y={0.48} direction={1} rotorSpeed={rotorSpeed} />
-      <Rotor y={0.58} direction={-1} rotorSpeed={rotorSpeed} />
-    </group>
-  )
-}
+  const { scene } = useGLTF(ingenuityUrl)
+  const upper = scene.getObjectByName(rotorNames.upper)
+  const lower = scene.getObjectByName(rotorNames.lower)
+  const upperBlur = useRef<MeshBasicMaterial>(null)
+  const lowerBlur = useRef<MeshBasicMaterial>(null)
 
-function Skid({ x }: { x: number }) {
-  return (
-    <group position={[x, 0, 0]}>
-      <mesh position={[0, 0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.012, 0.012, 0.48, 6]} />
-        <meshStandardMaterial color={droneVisual.frameColor} roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.11, 0.12]}>
-        <boxGeometry args={[0.012, 0.18, 0.012]} />
-        <meshStandardMaterial color={droneVisual.frameColor} roughness={0.8} />
-      </mesh>
-      <mesh position={[0, 0.11, -0.12]}>
-        <boxGeometry args={[0.012, 0.18, 0.012]} />
-        <meshStandardMaterial color={droneVisual.frameColor} roughness={0.8} />
-      </mesh>
-    </group>
-  )
-}
-
-function Rotor({
-  y,
-  direction,
-  rotorSpeed,
-}: {
-  y: number
-  direction: 1 | -1
-  rotorSpeed: RefObject<number>
-}) {
-  const hub = useRef<Group>(null)
-  const disc = useRef<MeshBasicMaterial>(null)
+  useLayoutEffect(() => {
+    const created = [upper, lower].flatMap((rotor) => (rotor ? [attachBlur(rotor)] : []))
+    upperBlur.current = created[0]?.material ?? null
+    lowerBlur.current = created[1]?.material ?? null
+    return () => {
+      for (const disc of created) {
+        disc.removeFromParent()
+        disc.material.dispose()
+      }
+      upperBlur.current = null
+      lowerBlur.current = null
+    }
+  }, [upper, lower])
 
   useFrame((_, dt) => {
     const speed = rotorSpeed.current ?? 0
-    if (hub.current) hub.current.rotation.y += direction * speed * droneVisual.spin * dt
-    if (disc.current) disc.current.opacity = speed * 0.28
+    const step = speed * droneVisual.spin * dt
+    // Local X is the mast. The lower rotor's X points down, so the same
+    // local spin turns the two rotors in opposite directions.
+    upper?.rotateX(step)
+    lower?.rotateX(step)
+    if (upperBlur.current) upperBlur.current.opacity = speed * 0.22
+    if (lowerBlur.current) lowerBlur.current.opacity = speed * 0.22
   })
 
-  const radius = droneVisual.rotorRadius
-  return (
-    <group position={[0, y, 0]}>
-      <group ref={hub}>
-        <mesh>
-          <boxGeometry args={[radius * 2, 0.012, 0.055]} />
-          <meshStandardMaterial color={droneVisual.noseColor} roughness={0.45} />
-        </mesh>
-        <mesh rotation={[0, Math.PI / 2, 0]}>
-          <boxGeometry args={[radius * 2, 0.012, 0.055]} />
-          <meshStandardMaterial color={droneVisual.noseColor} roughness={0.45} />
-        </mesh>
-      </group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[radius, 24]} />
-        <meshBasicMaterial
-          ref={disc}
-          color="#ffffff"
-          transparent
-          opacity={0}
-          depthWrite={false}
-          side={DoubleSide}
-        />
-      </mesh>
-    </group>
+  return <primitive object={scene} />
+}
+
+function attachBlur(rotor: Object3D): Mesh<CircleGeometry, MeshBasicMaterial> {
+  const mesh = new Mesh(
+    blurGeometry,
+    new MeshBasicMaterial({
+      color: '#ffffff',
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      side: DoubleSide,
+    }),
   )
+  mesh.position.copy(rotor.position)
+  mesh.quaternion.copy(rotor.quaternion)
+  mesh.renderOrder = 1
+  rotor.parent?.add(mesh)
+  return mesh
 }

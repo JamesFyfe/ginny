@@ -91,14 +91,21 @@ export const presentation = {
   crashHoldSeconds: 1.7,
 } as const
 
-/** Placeholder helicopter proportions, metres. The mesh is built from these. */
+/** Visual rotor motion. The mesh itself is the NASA model, in metres. */
 export const droneVisual = {
-  bodyColor: '#d4682c',
-  noseColor: '#f4f0e6',
-  panelColor: '#c5ccd1',
-  frameColor: '#242424',
   rotorRadius: 0.6,
+  /** Radians per second at full rotor speed. Fast enough to read as spinning. */
   spin: 46,
+} as const
+
+/**
+ * Perseverance on the pad, ahead and to the left, facing the helicopter.
+ * The chase camera looks down the nose, and the tuning panel covers the right.
+ */
+export const roverPlacement = {
+  x: -2.15,
+  z: -3.4,
+  yaw: Math.atan2(-2.15, -3.4),
 } as const
 
 export const rangeMarkers = [

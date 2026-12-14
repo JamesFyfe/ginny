@@ -1,10 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useLayoutEffect, useRef } from 'react'
+import { Suspense, useLayoutEffect, useRef } from 'react'
 import { Vector3, type Camera, type Group, type Mesh } from 'three'
 import {
   cameraTuning,
   inputTuning,
   presentation,
+  roverPlacement,
   terrainTuning,
   type FlightViewConfig,
 } from '../config/tuning.ts'
@@ -19,6 +20,7 @@ import { releasesAutoHover } from '../game/input.ts'
 import { terrainHeight, createTerrain } from '../game/terrain.ts'
 import { Drone } from './Drone.tsx'
 import { useFlightHud, type CameraMode } from './hud.ts'
+import { Rover } from './Rover.tsx'
 import { Terrain } from './Terrain.tsx'
 import { useFlightInput } from './useFlightInput.ts'
 
@@ -114,8 +116,22 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     <>
       <Terrain color={groundColor} />
       <group ref={drone}>
-        <Drone rotorSpeed={rotorSpeed} />
+        <Suspense fallback={null}>
+          <Drone rotorSpeed={rotorSpeed} />
+        </Suspense>
       </group>
+      <Suspense fallback={null}>
+        <group
+          position={[
+            roverPlacement.x,
+            terrainHeight(roverPlacement.x, roverPlacement.z, terrainTuning),
+            roverPlacement.z,
+          ]}
+          rotation={[0, roverPlacement.yaw, 0]}
+        >
+          <Rover />
+        </group>
+      </Suspense>
       <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]}>
         <circleGeometry args={[0.75, 24]} />
         <meshBasicMaterial color="#2c2c2c" transparent opacity={0.4} depthWrite={false} />
