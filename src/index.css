@@ -20,8 +20,7 @@ body {
 }
 
 .hud,
-.controls,
-.crash {
+.controls {
   position: absolute;
   z-index: 1;
   color: #2b1c14;
@@ -82,16 +81,4 @@ body {
   padding: 10px 12px;
   line-height: 1.45;
   max-width: 34rem;
-}
-
-.crash {
-  top: 18%;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 10px 16px;
-  border-radius: 6px;
-  background: rgba(43, 28, 20, 0.82);
-  color: #f6efe6;
-  font-size: 18px;
-  font-weight: 600;
 }

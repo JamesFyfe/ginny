@@ -1,23 +1,28 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useLayoutEffect, useRef } from 'react'
 import { Vector3, type Camera, type Group, type Mesh } from 'three'
+import { rockAssets } from '../config/rocks.ts'
 import {
   cameraTuning,
   presentation,
   roverPlacement,
+  spawnKeepOuts,
   terrainTuning,
   type FlightViewConfig,
 } from '../config/tuning.ts'
 import {
   advanceFlight,
-  bodyAxes,
   createFlightState,
   flightReadout,
+  zeroFlightInput,
   type ControlMode,
   type FlightState,
 } from '../game/flight.ts'
+import { createWorldObstacles } from '../game/obstacles.ts'
+import { axesFromQuat } from '../game/quat.ts'
 import { terrainHeight, createTerrain } from '../game/terrain.ts'
 import { clamp } from '../game/vec.ts'
+import { focusPoint } from '../game/wreck.ts'
 import { Drone } from './Drone.tsx'
 import { useFlightHud, type CameraMode } from './hud.ts'
 import { Rover } from './Rover.tsx'
@@ -35,6 +40,7 @@ type SimBag = {
 }
 
 const terrain = createTerrain(terrainTuning)
+const obstacles = createWorldObstacles(terrainTuning, rockAssets, roverPlacement, spawnKeepOuts)
 const desiredCam = new Vector3()
 
 type FlightWorldProps = {
@@ -56,6 +62,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   const drone = useRef<Group>(null)
   const shadow = useRef<Mesh>(null)
   const rotorSpeed = useRef(0)
+  const flight = useRef(createFlightState())
   const camera = useThree((state) => state.camera)
 
   useLayoutEffect(() => {
@@ -82,32 +89,30 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const config = view.flight
     if (bag.state.crashed) {
       bag.crashTimer += dt
-      if (bag.crashTimer >= presentation.crashHoldSeconds) resetCraft(bag)
+      const hold = bag.state.damage.apart ? presentation.breakupHoldSeconds : presentation.crashHoldSeconds
+      if (bag.crashTimer >= hold) resetCraft(bag)
     } else {
       bag.crashTimer = 0
-      const advanced = advanceFlight(
-        bag.state,
-        { ...frame.stick, controlMode: bag.controlMode },
-        dt,
-        bag.accumulator,
-        config,
-        terrain,
-      )
-      bag.state = advanced.state
-      bag.accumulator = advanced.accumulator
     }
+    const stick = bag.state.crashed ? zeroFlightInput() : { ...frame.stick, controlMode: bag.controlMode }
+    const advanced = advanceFlight(bag.state, stick, dt, bag.accumulator, config, terrain, obstacles)
+    bag.state = advanced.state
+    bag.accumulator = advanced.accumulator
 
     const state = bag.state
+    flight.current = state
+    const focus = focusPoint(state)
     const group = drone.current
     if (group) {
       group.position.set(state.position.x, state.position.y, state.position.z)
-      group.rotation.set(state.pitch, state.yaw, state.roll, 'YXZ')
+      group.quaternion.set(state.orientation.x, state.orientation.y, state.orientation.z, state.orientation.w)
     }
     rotorSpeed.current = state.crashed ? 0 : state.rotorSpeed
-    placeShadow(shadow.current, state)
+    placeShadow(shadow.current, state, focus)
     placeCamera(
       camera,
       state,
+      focus,
       bag.cameraMode,
       dt,
       view.chaseDistance,
@@ -128,7 +133,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <Terrain color={groundColor} />
       <group ref={drone}>
         <Suspense fallback={null}>
-          <Drone rotorSpeed={rotorSpeed} />
+          <Drone rotorSpeed={rotorSpeed} flight={flight} />
         </Suspense>
       </group>
       <Suspense fallback={null}>
@@ -160,20 +165,21 @@ function resetCraft(bag: SimBag) {
   bag.lookPitch = 0
 }
 
-function placeShadow(shadow: Mesh | null, state: FlightState) {
+function placeShadow(shadow: Mesh | null, state: FlightState, focus: { x: number; y: number; z: number }) {
   if (!shadow) return
-  const ground = terrainHeight(state.position.x, state.position.z, terrainTuning)
-  const agl = Math.max(0, state.position.y - ground)
+  const ground = terrainHeight(focus.x, focus.z, terrainTuning)
+  const agl = Math.max(0, focus.y - ground)
   const fade = Math.min(1, agl / 22)
-  shadow.position.set(state.position.x, ground + 0.06, state.position.z)
+  shadow.position.set(focus.x, ground + 0.06, focus.z)
   shadow.scale.setScalar(1 + fade * 1.6)
   const material = shadow.material
-  if (!Array.isArray(material)) material.opacity = 0.42 * (1 - fade * 0.85)
+  if (!Array.isArray(material)) material.opacity = state.damage.apart ? 0 : 0.42 * (1 - fade * 0.85)
 }
 
 function placeCamera(
   camera: Camera,
   state: FlightState,
+  focus: { x: number; y: number; z: number },
   mode: CameraMode,
   dt: number,
   chaseDistance: number,
@@ -181,12 +187,13 @@ function placeCamera(
   lookYaw: number,
   lookPitch: number,
 ) {
-  const axes = bodyAxes(state.pitch, state.roll, state.yaw)
-  if (mode === 'drone') {
+  const axes = axesFromQuat(state.orientation)
+  const view = state.damage.apart ? 'chase' : mode
+  if (view === 'drone') {
     desiredCam.set(
-      state.position.x + axes.up.x * cameraTuning.droneHeight + axes.forward.x * cameraTuning.droneForward,
-      state.position.y + axes.up.y * cameraTuning.droneHeight + axes.forward.y * cameraTuning.droneForward,
-      state.position.z + axes.up.z * cameraTuning.droneHeight + axes.forward.z * cameraTuning.droneForward,
+      focus.x + axes.up.x * cameraTuning.droneHeight + axes.forward.x * cameraTuning.droneForward,
+      focus.y + axes.up.y * cameraTuning.droneHeight + axes.forward.y * cameraTuning.droneForward,
+      focus.z + axes.up.z * cameraTuning.droneHeight + axes.forward.z * cameraTuning.droneForward,
     )
     camera.position.lerp(desiredCam, 1 - Math.exp(-dt * 16))
     camera.up.set(axes.up.x, axes.up.y, axes.up.z)
@@ -201,13 +208,13 @@ function placeCamera(
   const orbitYaw = state.yaw + lookYaw
   const horizontal = chaseDistance * Math.cos(lookPitch)
   desiredCam.set(
-    state.position.x + Math.sin(orbitYaw) * horizontal,
-    state.position.y + chaseHeight + Math.sin(lookPitch) * chaseDistance,
-    state.position.z + Math.cos(orbitYaw) * horizontal,
+    focus.x + Math.sin(orbitYaw) * horizontal,
+    focus.y + chaseHeight + Math.sin(lookPitch) * chaseDistance,
+    focus.z + Math.cos(orbitYaw) * horizontal,
   )
   const minY = terrainHeight(desiredCam.x, desiredCam.z, terrainTuning) + 0.55
   if (desiredCam.y < minY) desiredCam.y = minY
   camera.up.set(0, 1, 0)
   camera.position.lerp(desiredCam, 1 - Math.exp(-dt * cameraTuning.follow))
-  camera.lookAt(state.position.x, state.position.y + cameraTuning.lookHeight, state.position.z)
+  camera.lookAt(focus.x, focus.y + cameraTuning.lookHeight, focus.z)
 }

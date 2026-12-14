@@ -27,3 +27,23 @@ export function angleBetween(a: Vec3, b: Vec3): number {
   if (denom < 1e-8) return 0
   return Math.acos(clamp(dot(a, b) / denom, -1, 1))
 }
+
+export function add(a: Vec3, b: Vec3): Vec3 {
+  return { x: a.x + b.x, y: a.y + b.y, z: a.z + b.z }
+}
+
+export function sub(a: Vec3, b: Vec3): Vec3 {
+  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z }
+}
+
+export function mul(v: Vec3, scale: number): Vec3 {
+  return { x: v.x * scale, y: v.y * scale, z: v.z * scale }
+}
+
+export function cross(a: Vec3, b: Vec3): Vec3 {
+  return {
+    x: a.y * b.z - a.z * b.y,
+    y: a.z * b.x - a.x * b.z,
+    z: a.x * b.y - a.y * b.x,
+  }
+}

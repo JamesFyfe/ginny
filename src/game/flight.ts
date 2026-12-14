@@ -1,11 +1,34 @@
+import {
+  cloneDamage,
+  intactDamage,
+  zeroLegLoad,
+  type CraftDamage,
+  type CrashCause,
+  type CrashReason,
+  type LegLoad,
+} from './craft.ts'
+import {
+  footClearance,
+  integrateOrientation,
+  ratesFromSpin,
+  resolveContacts,
+  restOnSurface,
+  spinFromRates,
+  syncOrientation,
+  type SurfaceTuning,
+} from './contact.ts'
+import { noObstacles, type ObstacleIndex } from './obstacles.ts'
+import { eulerToQuat, type Quat } from './quat.ts'
 import type { TerrainSampler } from './terrain.ts'
-import { angleBetween, clamp, type Vec3 } from './vec.ts'
+import { angleBetween, clamp, length, type Vec3 } from './vec.ts'
+import { applyImpact, stepWreck, type DamageTuning } from './wreck.ts'
 
 /**
  * Fixed-step helicopter model. Mars air is thin, so drag barely slows you;
  * you brake by tilting the rotor back. Numbers live in config, not here.
  */
-export type FlightConfig = {
+export type FlightConfig = SurfaceTuning &
+  DamageTuning & {
   mass: number
   gravity: number
   airDensity: number
@@ -62,7 +85,7 @@ export type FlightConfig = {
   hardLandingSpeed: number
   /** Horizontal speed above this crashes, m/s. */
   hardLandingSlide: number
-  /** Tilt from the surface above this crashes, radians. */
+  /** Tilt from the surface above this warns, radians. Matching a slope is not a crash. */
   hardLandingTilt: number
   /** Wind velocity used by fuselage drag, m/s. */
   windX: number
@@ -94,9 +117,21 @@ export type FlightConfig = {
   manualAttitudeTau: number
   /** Power at out-of-ground-effect hover, watts. Scales with rotor speed cubed. */
   hoverPowerWatts: number
+  /** Skid friction. High enough that one foot can catch and rotate the craft. */
+  contactFriction: number
+  /** Feet stay dead. The shell is a little livelier. */
+  contactRestitution: number
+  /** Yaw inertia, kg·m². Large enough that a catch tumbles instead of twitching. */
+  inertia: number
+  /** Vertical closing speed that breaks the airframe apart, m/s. */
+  breakupSpeed: number
+  /** Horizontal speed that breaks the airframe apart, m/s. */
+  breakupSlide: number
+  /** Friction one skid can take before it snaps, N·s. */
+  legBreakImpulse: number
 }
 
-export type CrashReason = 'none' | 'drop' | 'slide' | 'tilt'
+export type { CrashCause, CrashReason }
 
 export type FlightState = {
   position: Vec3
@@ -120,6 +155,17 @@ export type FlightState = {
   airborne: boolean
   crashed: boolean
   crashReason: CrashReason
+  crashCause: CrashCause
+  /** Feet or fuselage are against the ground or an obstacle. Attitude becomes physical. */
+  touching: boolean
+  /** Consecutive quiet contact frames before the skids are treated as planted. */
+  settleSteps: number
+  /** World angular velocity, rad/s. Contact torques write this; free flight keeps euler rates. */
+  spin: Vec3
+  /** YXZ quaternion. The rendered craft and the contact frame both read it. */
+  orientation: Quat
+  legLoad: LegLoad
+  damage: CraftDamage
 }
 
 export type ControlMode = 'assisted' | 'manual'
@@ -154,6 +200,7 @@ export type FlightReadout = {
   airborne: boolean
   crashed: boolean
   crashReason: CrashReason
+  crashCause: CrashCause
   sinkWarning: boolean
   slideWarning: boolean
   tiltWarning: boolean
@@ -170,8 +217,8 @@ export const flightFixedDt = 1 / 120
 const maxSubsteps = 8
 
 export function createFlightState(overrides: Partial<FlightState> = {}): FlightState {
-  const { position, velocity, ...rest } = overrides
-  return {
+  const { position, velocity, spin, orientation, damage, legLoad, ...rest } = overrides
+  const state: FlightState = {
     position: { x: 0, y: 0, z: 0, ...position },
     velocity: { x: 0, y: 0, z: 0, ...velocity },
     pitch: 0,
@@ -188,8 +235,17 @@ export function createFlightState(overrides: Partial<FlightState> = {}): FlightS
     airborne: false,
     crashed: false,
     crashReason: 'none',
+    crashCause: 'none',
+    touching: false,
+    settleSteps: 0,
+    spin: { x: 0, y: 0, z: 0, ...spin },
+    orientation: { x: 0, y: 0, z: 0, w: 1 },
+    legLoad: { ...zeroLegLoad(), ...legLoad },
+    damage: damage ? cloneDamage(damage) : intactDamage(),
     ...rest,
   }
+  state.orientation = orientation ?? eulerToQuat(state.pitch, state.yaw, state.roll)
+  return state
 }
 
 /** Hands-off manual flight. The scene starts in assisted mode and opts in. */
@@ -258,22 +314,11 @@ export function aerodynamicDrag(velocity: Vec3, config: FlightConfig): Vec3 {
   return { x: -magnitude * airX, y: -magnitude * airY, z: -magnitude * airZ }
 }
 
-export function landingVerdict(
-  closingSpeed: number,
-  slideSpeed: number,
-  tilt: number,
-  config: FlightConfig,
-): CrashReason {
-  const scores: { reason: CrashReason; score: number }[] = [
-    { reason: 'drop', score: closingSpeed / config.hardLandingSpeed },
-    { reason: 'slide', score: slideSpeed / config.hardLandingSlide },
-    { reason: 'tilt', score: tilt / config.hardLandingTilt },
-  ]
-  let worst = scores[0]
-  for (const entry of scores) {
-    if (entry.score > worst.score) worst = entry
-  }
-  return worst.score > 1 ? worst.reason : 'none'
+/** What a touchdown at this speed does. Tilt is left to the contact solver. */
+export function landingDamage(closingSpeed: number, slideSpeed: number, config: FlightConfig): CrashReason {
+  if (closingSpeed >= config.breakupSpeed || slideSpeed >= config.breakupSlide) return 'breakup'
+  if (closingSpeed >= config.hardLandingSpeed || slideSpeed >= config.hardLandingSlide) return 'leg'
+  return 'none'
 }
 
 export function flightReadout(
@@ -299,6 +344,7 @@ export function flightReadout(
     airborne: state.airborne,
     crashed: state.crashed,
     crashReason: state.crashReason,
+    crashCause: state.crashCause,
     sinkWarning: low && state.velocity.y < -config.hardLandingSpeed * 0.75,
     slideWarning: low && Math.hypot(state.velocity.x, state.velocity.z) > config.hardLandingSlide * 0.75,
     tiltWarning: low && tilt > config.hardLandingTilt * 0.75,
@@ -311,8 +357,14 @@ export function stepFlight(
   dt: number,
   config: FlightConfig,
   terrain: TerrainSampler,
+  obstacles: ObstacleIndex = noObstacles,
 ): FlightState {
-  if (state.crashed || dt <= 0) return state
+  if (dt <= 0) return state
+  if (state.crashed) {
+    const wreck = cloneFlightState(state)
+    stepWreck(wreck, dt, config, terrain, obstacles)
+    return wreck
+  }
 
   const s = cloneFlightState(state)
   const pitchIn = clamp(input.pitch, -1, 1)
@@ -320,11 +372,9 @@ export function stepFlight(
   const yawIn = clamp(input.yaw, -1, 1)
   const collectiveIn = clamp(input.collective, -1, 1)
   const agl = s.position.y - terrain.height(s.position.x, s.position.z)
+  const wasTouching = s.touching
 
   if (!s.airborne) {
-    const settle = 1 - Math.exp(-dt * config.groundSettle)
-    s.pitch += (0 - s.pitch) * settle
-    s.roll += (0 - s.roll) * settle
     s.pitchRate = 0
     s.rollRate = 0
     applyYaw(s, yawIn, dt, config, input.controlMode !== 'manual')
@@ -332,6 +382,9 @@ export function stepFlight(
     s.assistedClimb = 0
     s.pitchCommand = 0
     s.rollCommand = 0
+  } else if (s.touching) {
+    applyCollective(s, pitchIn, rollIn, collectiveIn, dt, config, agl, input.controlMode)
+    integrateOrientation(s, dt)
   } else if (input.controlMode === 'assisted') {
     applyAttitude(s, pitchIn, rollIn, yawIn, dt, config)
     const tilting = Math.abs(pitchIn) >= 0.05 || Math.abs(rollIn) >= 0.05
@@ -363,19 +416,29 @@ export function stepFlight(
     s.rotorSpeed += (s.collective - s.rotorSpeed) * spool
   }
 
+  if (!s.touching) syncOrientation(s)
   const axes = bodyAxes(s.pitch, s.roll, s.yaw)
   const thrust = thrustNewtons(s.rotorSpeed, agl, config)
 
   if (!s.airborne) {
-    const lift = thrust * Math.max(0, axes.up.y)
-    const upright = axes.up.y > Math.cos(Math.min(config.maxTilt, Math.PI / 6))
-    if (lift > config.mass * config.gravity * config.liftoffFactor && upright) {
+    // Ground effect would hop a hover-power landing straight back up. Lift off on surplus thrust.
+    const parkedThrust = thrustNewtons(s.rotorSpeed, config.groundEffectHeight * 8, config)
+    const parkedLift = parkedThrust * Math.max(0, axes.up.y)
+    if (parkedLift > config.mass * config.gravity * config.liftoffFactor && axes.up.y > 0.5) {
       s.airborne = true
     } else {
-      s.position.y = terrain.height(s.position.x, s.position.z)
+      restOnSurface(s, terrain)
       s.velocity.x = 0
       s.velocity.y = 0
       s.velocity.z = 0
+      s.spin.x = 0
+      s.spin.y = 0
+      s.spin.z = 0
+      s.pitchRate = 0
+      s.rollRate = 0
+      s.touching = false
+      s.settleSteps = 0
+      s.legLoad = zeroLegLoad()
       return s
     }
   }
@@ -388,37 +451,104 @@ export function stepFlight(
   s.velocity.x += (forceX / config.mass) * dt
   s.velocity.y += (forceY / config.mass) * dt
   s.velocity.z += (forceZ / config.mass) * dt
-  if (input.controlMode === 'assisted' && Math.abs(pitchIn) < 0.02 && Math.abs(rollIn) < 0.02) {
+  if (!s.touching && input.controlMode === 'assisted' && Math.abs(pitchIn) < 0.02 && Math.abs(rollIn) < 0.02) {
     bleedHorizontal(s, dt, config)
   }
   s.position.x += s.velocity.x * dt
   s.position.y += s.velocity.y * dt
   s.position.z += s.velocity.z * dt
 
-  const ground = terrain.height(s.position.x, s.position.z)
-  if (s.position.y > ground) return s
+  const ogeThrust = thrustNewtons(s.rotorSpeed, config.groundEffectHeight * 8, config)
+  const lift = ogeThrust * Math.max(0, axes.up.y)
+  const climbing =
+    s.velocity.y >= -0.05 && lift > config.mass * config.gravity * config.liftoffFactor && axes.up.y > 0.5
+  if (climbing) {
+    const clearance = footClearance(s, terrain)
+    if (clearance < 0) s.position.y -= clearance
+    if (s.touching) {
+      const rates = ratesFromSpin(s)
+      s.pitchRate = rates.pitch
+      s.rollRate = rates.roll
+      s.yawRate = rates.yaw
+    }
+    s.touching = false
+    s.settleSteps = 0
+  } else if (!wasTouching && footClearance(s, terrain) < 0.05) {
+    s.spin = spinFromRates(s)
+  }
 
-  const normal = terrain.normal(s.position.x, s.position.z)
-  const closing = -(s.velocity.x * normal.x + s.velocity.y * normal.y + s.velocity.z * normal.z)
-  const slide = Math.hypot(s.velocity.x, s.velocity.z)
-  const tilt = angleBetween(axes.up, normal)
-  const verdict = landingVerdict(closing, slide, tilt, config)
-
-  s.position.y = ground
-  s.velocity.x = 0
-  s.velocity.y = 0
-  s.velocity.z = 0
-  s.pitchRate = 0
-  s.rollRate = 0
-  s.yawRate = 0
-  s.pitchCommand = 0
-  s.rollCommand = 0
-  s.airborne = false
-  if (verdict !== 'none') {
-    s.crashed = true
-    s.crashReason = verdict
+  const impact = resolveContacts(s, dt, config, terrain, obstacles, !climbing)
+  if (impact.contacts > 0) applyImpact(s, impact, config)
+  if (impact.contacts > 0 && !s.damage.apart) {
+    s.touching = true
+    if (!climbing) {
+      const speed = length(s.velocity)
+      const turning = length(s.spin)
+      const quiet = impact.supportingFeet >= 3 && speed < 0.4 && turning < 0.55 && s.velocity.y > -0.3
+      s.settleSteps = !s.crashed && quiet ? s.settleSteps + 1 : 0
+      if (s.settleSteps >= 4) {
+        s.airborne = false
+        s.touching = false
+        s.settleSteps = 0
+        s.legLoad = zeroLegLoad()
+        restOnSurface(s, terrain)
+        s.velocity.x = 0
+        s.velocity.y = 0
+        s.velocity.z = 0
+        s.spin.x = 0
+        s.spin.y = 0
+        s.spin.z = 0
+        s.pitchRate = 0
+        s.rollRate = 0
+        s.yawRate = 0
+      }
+    } else {
+      s.settleSteps = 0
+    }
+  } else if (climbing || footClearance(s, terrain) > 0.08) {
+    if (s.touching) {
+      const rates = ratesFromSpin(s)
+      s.pitchRate = rates.pitch
+      s.rollRate = rates.roll
+      s.yawRate = rates.yaw
+    }
+    s.touching = false
+    s.settleSteps = 0
+    if (!s.crashed) s.legLoad = zeroLegLoad()
   }
   return s
+}
+
+function applyCollective(
+  state: FlightState,
+  pitchIn: number,
+  rollIn: number,
+  collectiveIn: number,
+  dt: number,
+  config: FlightConfig,
+  agl: number,
+  mode: ControlMode,
+) {
+  if (mode === 'manual') {
+    state.collective = clamp(state.collective + collectiveIn * config.collectiveRate * dt, 0, 1)
+    state.assistedClimb = state.velocity.y
+    return
+  }
+  const tilting = Math.abs(pitchIn) >= 0.05 || Math.abs(rollIn) >= 0.05
+  if (collectiveIn > 0) {
+    state.collective = clamp(state.collective + collectiveIn * config.collectiveRate * dt, 0, 1)
+    state.assistedClimb = state.velocity.y
+    return
+  }
+  const targetClimb = collectiveIn * config.assistedDescent
+  state.assistedClimb = slewClimb(state.assistedClimb, targetClimb, dt, config)
+  if (!tilting || collectiveIn < 0) {
+    const target = hoverCollective(state, agl, state.assistedClimb, config)
+    const step = config.hoverCollectiveRate * dt
+    let delta = clamp(target - state.collective, -step, step)
+    if (tilting && delta > 0) delta = 0
+    state.collective = clamp(state.collective + delta, 0, 1)
+  }
 }
 
 export function advanceFlight(
@@ -428,12 +558,13 @@ export function advanceFlight(
   accumulator: number,
   config: FlightConfig,
   terrain: TerrainSampler,
+  obstacles: ObstacleIndex = noObstacles,
 ): { state: FlightState; accumulator: number } {
   let acc = accumulator + Math.min(Math.max(frameDt, 0), flightFixedDt * maxSubsteps)
   let next = state
   let steps = 0
   while (acc >= flightFixedDt && steps < maxSubsteps) {
-    next = stepFlight(next, input, flightFixedDt, config, terrain)
+    next = stepFlight(next, input, flightFixedDt, config, terrain, obstacles)
     acc -= flightFixedDt
     steps += 1
   }
@@ -446,11 +577,12 @@ export function simulateFlight(
   seconds: number,
   config: FlightConfig,
   terrain: TerrainSampler,
+  obstacles: ObstacleIndex = noObstacles,
 ): FlightState {
   const steps = Math.max(0, Math.round(seconds / flightFixedDt))
   let next = state
   for (let step = 0; step < steps; step += 1) {
-    next = stepFlight(next, input, flightFixedDt, config, terrain)
+    next = stepFlight(next, input, flightFixedDt, config, terrain, obstacles)
     if (next.crashed) return next
   }
   return next
@@ -623,5 +755,9 @@ function cloneFlightState(state: FlightState): FlightState {
     ...state,
     position: { ...state.position },
     velocity: { ...state.velocity },
+    spin: { ...state.spin },
+    orientation: { ...state.orientation },
+    legLoad: { ...state.legLoad },
+    damage: cloneDamage(state.damage),
   }
 }

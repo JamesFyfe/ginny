@@ -29,6 +29,11 @@ export type RockBounds = {
   maxZ: number
 }
 
+/** Ground the scatter must leave empty. A rock is rejected when its disc enters the zone. */
+export type RockKeepOut =
+  | { kind: 'circle'; x: number; z: number; radius: number }
+  | { kind: 'box'; x: number; z: number; hx: number; hz: number; yaw: number }
+
 type ScatterLayer = {
   role: ScatterRole
   spacing: number
@@ -57,7 +62,7 @@ const maxDiameter = 5.6
 const maxRadius = maxDiameter / 2
 
 /** Fraction of the horizontal radius that is mesh height, before burial. */
-const heightRatio: Record<ScatterRole, number> = {
+export const rockHeightRatio: Record<ScatterRole, number> = {
   pebble: 0.5,
   cobble: 0.55,
   stone: 0.7,
@@ -151,7 +156,7 @@ function scaleFor(role: ScatterRole, radius: number, unit: number): number {
 }
 
 function sinkFor(role: ScatterRole, radius: number, scale: number, unit: number): number {
-  const height = radius * scale * heightRatio[role]
+  const height = radius * scale * rockHeightRatio[role]
   let buried = 0.12 + unit * 0.16
   if (role === 'paver') buried = 0.6 + unit * 0.3
   else if (role === 'flag') buried = 0.48 + unit * 0.36
@@ -196,6 +201,27 @@ const jitterReach = Math.max(...layers.map((layer) => 0.5 * layer.spacing * laye
 // so the edge decision matches a full-map scatter.
 const reach = jitterReach + overlapReach * 2 + 2
 
+/** Loose stones that can cross the landing pad. Plates and blocks stay off it. */
+const padRoles = new Set<ScatterRole>(['pebble', 'cobble'])
+
+function rockHitsKeepOut(x: number, z: number, radius: number, keepOuts: readonly RockKeepOut[]): boolean {
+  for (let index = 0; index < keepOuts.length; index += 1) {
+    const zone = keepOuts[index]
+    if (zone.kind === 'circle') {
+      if (Math.hypot(x - zone.x, z - zone.z) < zone.radius + radius) return true
+      continue
+    }
+    const dx = x - zone.x
+    const dz = z - zone.z
+    const cos = Math.cos(zone.yaw)
+    const sin = Math.sin(zone.yaw)
+    const lx = dx * cos - dz * sin
+    const lz = dx * sin + dz * cos
+    if (Math.abs(lx) < zone.hx + radius && Math.abs(lz) < zone.hz + radius) return true
+  }
+  return false
+}
+
 /**
  * One rock per grid cell, large roles first. The grid is in world metres, so a later
  * chunk can pass its rectangle and get the same rocks the full map would.
@@ -204,6 +230,7 @@ export function scatterRocks(
   config: TerrainConfig,
   assets: readonly ScatterAsset[],
   bounds: RockBounds = terrainBounds(config),
+  keepOuts: readonly RockKeepOut[] = [],
 ): RockInstance[] {
   const byRole = new Map<ScatterRole, number[]>()
   for (let index = 0; index < assets.length; index += 1) {
@@ -216,7 +243,7 @@ export function scatterRocks(
 
   const rocks: RockInstance[] = []
   const bins = new Map<string, { x: number; z: number; radius: number }[]>()
-  const clear = config.padRadius + 0.6
+  const padClear = config.padRadius + 0.6
   const field = {
     minX: bounds.minX - reach,
     maxX: bounds.maxX + reach,
@@ -239,7 +266,7 @@ export function scatterRocks(
         const x = (ix + 0.5) * layer.spacing + (hash2(ix, iz, layer.salt + 3) - 0.5) * layer.spacing * layer.jitter
         const z = (iz + 0.5) * layer.spacing + (hash2(ix, iz, layer.salt + 5) - 0.5) * layer.spacing * layer.jitter
         if (x < field.minX || x >= field.maxX || z < field.minZ || z >= field.maxZ) continue
-        if (Math.hypot(x, z) < clear) continue
+        if (Math.hypot(x, z) < padClear && !padRoles.has(layer.role)) continue
 
         const roll = hash2(ix, iz, layer.salt + 1)
         if (roll > ceiling) continue
@@ -258,6 +285,7 @@ export function scatterRocks(
         if (asset === undefined || !spec || spec.radius <= 0) continue
         const scale = scaleFor(layer.role, spec.radius, hash2(ix, iz, layer.salt + 13))
         const radius = spec.radius * scale
+        if (rockHitsKeepOut(x, z, radius, keepOuts)) continue
         if (overlaps(x, z, radius, layer.pack, bins)) continue
 
         const inside = x >= bounds.minX && x < bounds.maxX && z >= bounds.minZ && z < bounds.maxZ

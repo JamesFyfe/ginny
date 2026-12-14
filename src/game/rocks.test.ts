@@ -1,22 +1,81 @@
 import { describe, expect, it } from 'vitest'
 import { rockAssets } from '../config/rocks.ts'
-import { terrainTuning } from '../config/tuning.ts'
-import { rockVisibleAtLod, scatterRocks } from './rocks.ts'
+import { roverPlacement, spawnKeepOuts, terrainTuning } from '../config/tuning.ts'
+import { rockVisibleAtLod, scatterRocks, type RockKeepOut } from './rocks.ts'
 import { type TerrainConfig } from './terrain.ts'
 
-describe('rock scatter', () => {
-  const rocks = scatterRocks(terrainTuning, rockAssets)
+const padSmall = new Set(['pebble', 'cobble'])
 
-  it('stays off the pad and inside the map', () => {
+function overlapsKeepOut(x: number, z: number, radius: number, zone: RockKeepOut): boolean {
+  if (zone.kind === 'circle') return Math.hypot(x - zone.x, z - zone.z) < zone.radius + radius
+  const dx = x - zone.x
+  const dz = z - zone.z
+  const cos = Math.cos(zone.yaw)
+  const sin = Math.sin(zone.yaw)
+  const lx = dx * cos - dz * sin
+  const lz = dx * sin + dz * cos
+  return Math.abs(lx) < zone.hx + radius && Math.abs(lz) < zone.hz + radius
+}
+
+describe('rock scatter', () => {
+  const rocks = scatterRocks(terrainTuning, rockAssets, undefined, spawnKeepOuts)
+
+  it('keeps big rocks off the pad and stays inside the map', () => {
     const half = terrainTuning.size / 2
+    const pad = terrainTuning.padRadius + 0.6
     expect(rocks.length).toBeGreaterThan(6000)
     expect(rocks.length).toBeLessThan(42000)
     for (const rock of rocks) {
-      expect(Math.hypot(rock.x, rock.z)).toBeGreaterThan(terrainTuning.padRadius)
+      const role = rockAssets[rock.asset].role
+      if (!padSmall.has(role)) expect(Math.hypot(rock.x, rock.z)).toBeGreaterThanOrEqual(pad)
       expect(rock.x).toBeGreaterThanOrEqual(-half)
       expect(rock.x).toBeLessThan(half)
       expect(rock.z).toBeGreaterThanOrEqual(-half)
       expect(rock.z).toBeLessThan(half)
+    }
+  })
+
+  it('fills the pad with small rocks at the outside density, clear of Ginny and the wheels', () => {
+    const pad = terrainTuning.padRadius
+    const outer = 40
+    let pebblesOnPad = 0
+    let pebblesOutside = 0
+    let smallOnPad = 0
+    for (const rock of rocks) {
+      const spec = rockAssets[rock.asset]
+      const distance = Math.hypot(rock.x, rock.z)
+      const radius = spec.radius * rock.scale
+      for (const zone of spawnKeepOuts) {
+        expect(overlapsKeepOut(rock.x, rock.z, radius, zone)).toBe(false)
+      }
+      if (distance < pad) {
+        expect(padSmall.has(spec.role)).toBe(true)
+        smallOnPad += 1
+        if (spec.role === 'pebble') pebblesOnPad += 1
+      } else if (spec.role === 'pebble' && distance >= pad + 0.6 && distance < outer) {
+        pebblesOutside += 1
+      }
+    }
+    expect(smallOnPad).toBeGreaterThan(80)
+    const padDensity = pebblesOnPad / (Math.PI * pad * pad)
+    const outsideDensity = pebblesOutside / (Math.PI * (outer * outer - (pad + 0.6) ** 2))
+    expect(padDensity).toBeGreaterThan(outsideDensity * 0.75)
+    expect(padDensity).toBeLessThan(outsideDensity * 1.25)
+    expect(spawnKeepOuts.filter((zone) => zone.kind === 'box')).toHaveLength(6)
+    const yaw = roverPlacement.yaw
+    const cos = Math.cos(yaw)
+    const sin = Math.sin(yaw)
+    const wheelX = roverPlacement.x + 1.184 * cos + 0.09 * sin
+    const wheelZ = roverPlacement.z - 1.184 * sin + 0.09 * cos
+    const wheel = spawnKeepOuts.find(
+      (zone) => zone.kind === 'box' && Math.hypot(zone.x - wheelX, zone.z - wheelZ) < 0.02,
+    )
+    expect(wheel).toBeDefined()
+    for (const zone of spawnKeepOuts) {
+      if (zone.kind !== 'box') continue
+      const reach = Math.hypot(zone.x - roverPlacement.x, zone.z - roverPlacement.z)
+      expect(reach).toBeGreaterThan(0.8)
+      expect(reach).toBeLessThan(2.2)
     }
   })
 
@@ -121,9 +180,9 @@ describe('rock scatter', () => {
   })
 
   it('repeats and matches a chunk of the same grid', () => {
-    expect(scatterRocks(terrainTuning, rockAssets)).toEqual(rocks)
+    expect(scatterRocks(terrainTuning, rockAssets, undefined, spawnKeepOuts)).toEqual(rocks)
     const bounds = { minX: 20, maxX: 60, minZ: -40, maxZ: 10 }
-    const part = scatterRocks(terrainTuning, rockAssets, bounds)
+    const part = scatterRocks(terrainTuning, rockAssets, bounds, spawnKeepOuts)
     const fromFull = rocks.filter(
       (rock) => rock.x >= bounds.minX && rock.x < bounds.maxX && rock.z >= bounds.minZ && rock.z < bounds.maxZ,
     )

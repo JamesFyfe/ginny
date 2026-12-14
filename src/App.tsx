@@ -76,7 +76,7 @@ export default function App() {
       min: 4,
       max: 25,
       step: 0.5,
-      label: 'Land tilt',
+      label: 'Tilt warn',
     },
   })
 

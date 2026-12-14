@@ -23,6 +23,7 @@ export const useFlightHud = create<HudState>(() => ({
   airborne: false,
   crashed: false,
   crashReason: 'none',
+  crashCause: 'none',
   sinkWarning: false,
   slideWarning: false,
   tiltWarning: false,

@@ -3,13 +3,12 @@ import {
   BufferAttribute,
   Color,
   DataTexture,
-  DoubleSide,
   LinearFilter,
   LinearSRGBColorSpace,
   PlaneGeometry,
   RepeatWrapping,
 } from 'three'
-import { rangeMarkers, terrainTuning } from '../config/tuning.ts'
+import { terrainTuning } from '../config/tuning.ts'
 import { fbm, hash2 } from '../game/noise.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { Rocks } from './Rocks.tsx'
@@ -32,28 +31,7 @@ type TerrainChunkProps = {
 }
 
 export function Terrain({ color }: { color: string }) {
-  return (
-    <group>
-      <TerrainChunk color={color} lod={0} shadows={false} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.04, 0]}>
-        <ringGeometry args={[11.2, 14, 64]} />
-        <meshStandardMaterial color="#e0b898" roughness={1} side={DoubleSide} />
-      </mesh>
-      <mesh position={[0, 0.05, -2.2]}>
-        <boxGeometry args={[0.3, 0.02, 4.2]} />
-        <meshStandardMaterial color="#7a5244" roughness={1} />
-      </mesh>
-      {rangeMarkers.map((marker) => {
-        const ground = terrainHeight(0, marker.z, terrainTuning)
-        return (
-          <mesh key={marker.z} position={[0, ground + marker.height / 2, marker.z]}>
-            <boxGeometry args={[0.45, marker.height, 0.45]} />
-            <meshStandardMaterial color="#f0dcc8" roughness={1} />
-          </mesh>
-        )
-      })}
-    </group>
-  )
+  return <TerrainChunk color={color} lod={0} shadows={false} />
 }
 
 function TerrainChunk({

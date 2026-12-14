@@ -1,4 +1,3 @@
-import type { CrashReason } from '../game/flight.ts'
 import { useFlightHud, type HudState } from './hud.ts'
 
 export function Hud() {
@@ -13,7 +12,7 @@ export function Hud() {
           {hud.backend}
           {hud.gamepad ? ' · Gamepad' : ''}
         </span>
-        <p className={hud.crashed ? 'warn' : undefined}>{status}</p>
+        {status ? <p>{status}</p> : null}
         <div className="readout">
           <span>Altitude</span>
           <span>{fixed(hud.agl)} m</span>
@@ -45,28 +44,16 @@ export function Hud() {
         <p>Gamepad: left stick attitude, right stick yaw, triggers power, A mode, Y camera, B reset</p>
         <p>Helicopter and rover models: NASA/JPL-Caltech</p>
       </div>
-      {hud.crashed ? (
-        <div className="crash" role="status">
-          {crashMessage(hud.crashReason)}
-        </div>
-      ) : null}
     </>
   )
 }
 
 function statusLine(hud: HudState): string {
-  if (hud.crashed) return crashMessage(hud.crashReason)
+  if (hud.crashed) return ''
   if (!hud.airborne && hud.rotor < 0.7) return 'Hold R to spool up'
   if (!hud.airborne) return 'Add a little more power to lift'
   if (hud.controlMode === 'assisted') return 'Assisted — release the sticks to hover'
   return 'Manual — pitch and roll stay where you leave them'
-}
-
-function crashMessage(reason: CrashReason): string {
-  if (reason === 'tilt') return 'Hard landing — too tilted'
-  if (reason === 'drop') return 'Hard landing — coming down too fast'
-  if (reason === 'slide') return 'Hard landing — still sliding'
-  return 'Hard landing'
 }
 
 function fixed(value: number, digits = 1): string {

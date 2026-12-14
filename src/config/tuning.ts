@@ -1,4 +1,5 @@
 import type { FlightConfig } from '../game/flight.ts'
+import type { RockKeepOut } from '../game/rocks.ts'
 import type { TerrainConfig } from '../game/terrain.ts'
 
 /** Renderer switch. Sky colours live in sky.ts; the ground colour is on the terrain mesh. */
@@ -76,6 +77,12 @@ export const flightTuning = {
   manualAttitudeRate: 0.95,
   manualAttitudeTau: 0.045,
   hoverPowerWatts: 350,
+  contactFriction: 0.95,
+  contactRestitution: 0.05,
+  inertia: 0.42,
+  breakupSpeed: 4.4,
+  breakupSlide: 7,
+  legBreakImpulse: 1.75,
 } satisfies FlightConfig
 
 // The meshed patch is 200 m, and the noise continues past it so flight and later chunks can sample it.
@@ -123,7 +130,10 @@ export const inputTuning = {
 } as const
 
 export const presentation = {
-  crashHoldSeconds: 1.7,
+  /** Long enough to see a snapped leg and the tip that follows. */
+  crashHoldSeconds: 3.6,
+  /** The pieces need a moment to hit the ground. */
+  breakupHoldSeconds: 5.2,
 } as const
 
 /** Visual rotor motion. The mesh itself is the NASA model, in metres. */
@@ -143,11 +153,40 @@ export const roverPlacement = {
   yaw: Math.atan2(-2.15, -3.4),
 } as const
 
-export const rangeMarkers = [
-  { z: -50, height: 4 },
-  { z: -100, height: 8 },
-  { z: -150, height: 12 },
+/**
+ * Wheel centres in the placed rover's frame. Measured from perseverance.glb
+ * after its 180° root rotation. Half-extents cover the tyre, plus a small gap.
+ */
+const roverWheels = [
+  { x: -1.184, z: 0.09 },
+  { x: 1.184, z: 0.09 },
+  { x: -1.062, z: 1.165 },
+  { x: 1.062, z: 1.165 },
+  { x: -1.062, z: -1.095 },
+  { x: 1.062, z: -1.095 },
 ] as const
+
+const wheelFoot = { hx: 0.19, hz: 0.28 }
+
+function wheelKeepOut(localX: number, localZ: number): RockKeepOut {
+  const yaw = roverPlacement.yaw
+  const cos = Math.cos(yaw)
+  const sin = Math.sin(yaw)
+  return {
+    kind: 'box',
+    x: roverPlacement.x + localX * cos + localZ * sin,
+    z: roverPlacement.z - localX * sin + localZ * cos,
+    hx: wheelFoot.hx,
+    hz: wheelFoot.hz,
+    yaw,
+  }
+}
+
+/** Feet reach about 0.41 m from the origin, so the disc covers the whole stance. */
+export const spawnKeepOuts: readonly RockKeepOut[] = [
+  { kind: 'circle', x: 0, z: 0, radius: 0.5 },
+  ...roverWheels.map((wheel) => wheelKeepOut(wheel.x, wheel.z)),
+]
 
 export type FlightLevaValues = {
   maxTiltDeg: number

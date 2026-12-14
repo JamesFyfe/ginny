@@ -9,7 +9,7 @@ import {
   flightReadout,
   advanceFlight,
   groundEffectFactor,
-  landingVerdict,
+  landingDamage,
   rotorPowerWatts,
   simulateFlight,
   stepFlight,
@@ -18,8 +18,11 @@ import {
   type FlightInput,
   type FlightState,
 } from './flight.ts'
-import { createTerrain, terrainHeight } from './terrain.ts'
-import { length } from './vec.ts'
+import { rockAssets } from '../config/rocks.ts'
+import { indexObstacles, rockCollider } from './obstacles.ts'
+import { axesFromQuat } from './quat.ts'
+import { createTerrain, terrainHeight, terrainNormal } from './terrain.ts'
+import { angleBetween, length } from './vec.ts'
 
 const terrain = createTerrain(terrainTuning)
 
@@ -203,11 +206,12 @@ describe('rotor and power', () => {
 })
 
 describe('landing', () => {
-  it('classifies drops, slides, and tilt', () => {
-    expect(landingVerdict(0.4, 0.2, 0.05, flightTuning)).toBe('none')
-    expect(landingVerdict(3, 0, 0, flightTuning)).toBe('drop')
-    expect(landingVerdict(0.2, 6, 0, flightTuning)).toBe('slide')
-    expect(landingVerdict(0.2, 0.2, 0.5, flightTuning)).toBe('tilt')
+  it('classifies a safe touchdown, a broken leg, and a breakup', () => {
+    expect(landingDamage(0.4, 0.2, flightTuning)).toBe('none')
+    expect(landingDamage(3, 0, flightTuning)).toBe('leg')
+    expect(landingDamage(0.2, 4, flightTuning)).toBe('leg')
+    expect(landingDamage(6, 0, flightTuning)).toBe('breakup')
+    expect(landingDamage(0.2, 8, flightTuning)).toBe('breakup')
   })
 
   it('accepts a level touchdown and crashes a hard one', () => {
@@ -239,18 +243,220 @@ describe('landing', () => {
       terrain,
     )
     expect(hard.crashed).toBe(true)
-    expect(hard.crashReason).toBe('drop')
+    expect(hard.crashReason).toBe('leg')
+    expect(hard.damage.brokenLegs.length).toBeGreaterThan(0)
   })
 
-  it('does not keep integrating after a crash', () => {
+  it('ignores the sticks once the airframe has failed', () => {
     const crashed = createFlightState({
       crashed: true,
-      crashReason: 'drop',
-      position: { x: 1, y: 0, z: 2 },
-      velocity: { x: 0, y: -4, z: 0 },
+      crashReason: 'leg',
+      damage: { brokenLegs: ['leg_01'], apart: false, debris: [] },
+      airborne: true,
+      collective: 1,
+      rotorSpeed: 1,
+      position: { x: 1, y: 2, z: 2 },
+      velocity: { x: 0, y: 0, z: 0 },
     })
-    const next = stepFlight(crashed, zeroFlightInput(), flightFixedDt, flightTuning, terrain)
-    expect(next).toBe(crashed)
+    const next = stepFlight(
+      crashed,
+      { ...zeroFlightInput(), collective: 1 },
+      flightFixedDt,
+      flightTuning,
+      terrain,
+    )
+    expect(next).not.toBe(crashed)
+    expect(next.rotorSpeed).toBeLessThan(crashed.rotorSpeed)
+    expect(next.position.y).toBeLessThan(crashed.position.y)
+  })
+
+  it('sits tilted with a gentle slope', () => {
+    const config = calm()
+    let site = { x: 0, z: 0, tilt: 0 }
+    for (let x = -80; x <= 80; x += 4) {
+      for (let z = -80; z <= 80; z += 4) {
+        const normal = terrainNormal(x, z, terrainTuning)
+        const tilt = Math.acos(Math.min(1, normal.y))
+        if (tilt > (8 * Math.PI) / 180 && tilt < (18 * Math.PI) / 180 && tilt > site.tilt) {
+          site = { x, z, tilt }
+        }
+      }
+    }
+    const ground = terrainHeight(site.x, site.z, terrainTuning)
+    const landed = simulateFlight(
+      createFlightState({
+        airborne: true,
+        position: { x: site.x, y: ground + 0.35, z: site.z },
+        velocity: { x: 0, y: -0.45, z: 0 },
+      }),
+      zeroFlightInput(),
+      3,
+      config,
+      terrain,
+    )
+    const up = axesFromQuat(landed.orientation).up
+    const normal = terrain.normal(landed.position.x, landed.position.z)
+    expect(landed.crashed).toBe(false)
+    expect(landed.airborne).toBe(false)
+    expect(angleBetween(up, normal)).toBeLessThan((8 * Math.PI) / 180)
+    expect(Math.acos(Math.min(1, up.y))).toBeGreaterThan((6 * Math.PI) / 180)
+  })
+
+  it('snaps a leading leg when the nose drags, then keeps rotating', () => {
+    const config = calm()
+    let state = createFlightState({
+      airborne: true,
+      position: { x: 0, y: 0.5, z: 0 },
+      velocity: { x: 0, y: -0.35, z: -4.2 },
+      pitch: -0.85,
+    })
+    const steps = Math.round(1.4 / flightFixedDt)
+    for (let index = 0; index < steps; index += 1) {
+      state = stepFlight(state, zeroFlightInput(), flightFixedDt, config, terrain)
+    }
+    const shed = state.damage.debris.map((piece) => piece.part)
+    const leadingLeg = state.damage.brokenLegs.some((leg) => leg === 'leg_03' || leg === 'leg_04')
+    const rotorHit = shed.some((part) => part === 'rotor_upper' || part === 'rotor_lower')
+    expect(leadingLeg || rotorHit || state.damage.apart).toBe(true)
+  })
+
+  it('flips after one leg breaks off a hard landing', () => {
+    const config = calm()
+    let state = createFlightState({
+      airborne: true,
+      position: { x: 0, y: 0.4, z: 0 },
+      velocity: { x: 0, y: -3.2, z: 0 },
+    })
+    const steps = Math.round(1.5 / flightFixedDt)
+    for (let index = 0; index < steps; index += 1) {
+      state = stepFlight(state, zeroFlightInput(), flightFixedDt, config, terrain)
+    }
+    expect(state.crashed).toBe(true)
+    expect(state.damage.brokenLegs.length).toBeGreaterThan(0)
+    expect(axesFromQuat(state.orientation).up.y).toBeLessThan(0.75)
+  })
+
+  it('breaks up when the rotors are in the ground', () => {
+    const crashed = simulateFlight(
+      createFlightState({
+        airborne: true,
+        position: { x: 0, y: 0.25, z: 0 },
+        velocity: { x: 0, y: -0.4, z: 0 },
+        roll: Math.PI,
+      }),
+      zeroFlightInput(),
+      0.5,
+      calm(),
+      terrain,
+    )
+    expect(crashed.damage.apart).toBe(true)
+    expect(crashed.crashCause).toBe('ground')
+  })
+
+  it('snaps a leg on a rock while the body is still outside it', () => {
+    const config = calm()
+    const rock = indexObstacles([
+      {
+        kind: 'box',
+        surface: 'rock',
+        solid: true,
+        cx: 0,
+        cy: 0.4,
+        cz: -1.5,
+        hx: 0.6,
+        hy: 0.4,
+        hz: 0.6,
+        yaw: 0,
+      },
+    ])
+    const hit = simulateFlight(
+      createFlightState({
+        airborne: true,
+        position: { x: 0, y: 0.7, z: -0.45 },
+        velocity: { x: 0, y: 0.05, z: -2.6 },
+        collective: 0.55,
+        rotorSpeed: 0.55,
+      }),
+      zeroFlightInput(),
+      1.4,
+      config,
+      terrain,
+      rock,
+    )
+    expect(hit.crashed).toBe(true)
+    expect(hit.crashCause).toBe('rock')
+    expect(hit.position.z).toBeGreaterThan(-1.15)
+  })
+
+  it('sizes a stone collider to the visible rock', () => {
+    const asset = rockAssets.find((item) => item.role === 'stone')
+    expect(asset).toBeDefined()
+    if (!asset) return
+    const horizontal = asset.radius
+    const obstacle = rockCollider(
+      { x: 20, z: -20, yaw: 0.4, scale: 1, sink: horizontal * 0.7 * 0.2 },
+      asset,
+      terrainTuning,
+    )
+    expect(obstacle?.kind).toBe('box')
+    if (!obstacle || obstacle.kind !== 'box') return
+    expect(obstacle.solid).toBe(true)
+    expect(obstacle.hx).toBeGreaterThan(horizontal * 0.85)
+    expect(obstacle.hy * 2).toBeGreaterThan(horizontal * 0.3)
+  })
+
+  it('breaks up on a rock and on the rover', () => {
+    const config = calm()
+    const rock = indexObstacles([
+      { kind: 'sphere', surface: 'rock', solid: true, x: 0, y: 0.8, z: -1.6, radius: 0.7 },
+    ])
+    const intoRock = simulateFlight(
+      createFlightState({
+        airborne: true,
+        position: { x: 0, y: 1, z: 0 },
+        velocity: { x: 0, y: 0.2, z: -7 },
+        collective: 0.4,
+        rotorSpeed: 0.4,
+      }),
+      zeroFlightInput(),
+      1.2,
+      config,
+      terrain,
+      rock,
+    )
+    expect(intoRock.crashed).toBe(true)
+    expect(intoRock.crashCause).toBe('rock')
+
+    const rover = indexObstacles([
+      {
+        kind: 'box',
+        surface: 'rover',
+        solid: true,
+        cx: 0,
+        cy: 0.9,
+        cz: -2.4,
+        hx: 1.2,
+        hy: 0.9,
+        hz: 1.3,
+        yaw: 0,
+      },
+    ])
+    const intoRover = simulateFlight(
+      createFlightState({
+        airborne: true,
+        position: { x: 0, y: 1.1, z: 0 },
+        velocity: { x: 0, y: 0, z: -6 },
+        collective: 0.85,
+        rotorSpeed: 0.85,
+      }),
+      zeroFlightInput(),
+      1.2,
+      config,
+      terrain,
+      rover,
+    )
+    expect(intoRover.crashed).toBe(true)
+    expect(intoRover.crashCause).toBe('rover')
   })
 })
 
@@ -340,7 +546,8 @@ describe('assisted flight', () => {
       terrain,
     )
     expect(next.crashed).toBe(true)
-    expect(next.crashReason).toBe('drop')
+    expect(next.crashReason).toBe('breakup')
+    expect(next.damage.apart).toBe(true)
   })
 
   it('levels slowly and swings past flat after the stick is released', () => {

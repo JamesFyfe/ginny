@@ -5,7 +5,7 @@ import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { float, mix, normalWorld, positionWorld, smoothstep, texture, vec3, vertexColor } from 'three/tsl'
 import { modelUrl } from '../config/models.ts'
 import { rockAssets } from '../config/rocks.ts'
-import { terrainTuning } from '../config/tuning.ts'
+import { spawnKeepOuts, terrainTuning } from '../config/tuning.ts'
 import {
   rockVisibleAtLod,
   scatterRocks,
@@ -32,7 +32,7 @@ type RocksProps = {
 
 export function Rocks({ lod = 0, bounds, shadows = false, dustMap }: RocksProps) {
   const grouped = useMemo(() => {
-    const all = scatterRocks(terrainTuning, rockAssets, bounds)
+    const all = scatterRocks(terrainTuning, rockAssets, bounds, spawnKeepOuts)
     const buckets: RockInstance[][] = rockAssets.map(() => [])
     for (const rock of all) {
       if (!rockVisibleAtLod(rockAssets[rock.asset].role, lod)) continue

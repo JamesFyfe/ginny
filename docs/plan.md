@@ -48,10 +48,11 @@ Ginny is a browser game where you fly a Mars helicopter on science missions and 
 | Spectrometer | Mineral identification |
 | Ground radar | Buried ice and layers |
 | Sampler | Material for the rover to analyze |
+| Flash light | Used to see inside dark areas like lava tubes or if flying at night |
 
 ### Story
 
-Regions run from river delta to lakebed, canyon, volcanic area and ice cave. Clues build from water, to habitable conditions, to organic molecules, to possible life. The ending depends on the evidence gathered: inconclusive, fossil microbes or living microbes. Maybe we can have one ending where the helicopter loses power and crashes in a cave then after a second it shows that it's picked up and shows an underground Martian city.
+Regions run from the deep lake floor through a delta, canyon, volcanic ground, and a lava tube. Clues build from water, to habitable conditions, to organic molecules, to the tube. There is one ending: the last mission follows a signal to the end of the tube, the helicopter loses power, and the scene shows it picked up in an underground city. The ground layout is in [map.md](map.md).
 
 ## Technical plan
 
@@ -83,6 +84,17 @@ Use react three fiber with a custom flight model and a hand-designed map. Game r
 - Rocks are instanced. Materials blend sand, bedrock and dust by slope and height.
 - Real Jezero elevation data serves as reference or as stamps.
 
+### Map
+
+- There is an openable map which shows the playable area in low quality (fake satellite imagery)
+for areas unexplored and higher detail for areas the rover or drone have gone through with labels on features.
+
+### Rover
+
+- Perseverance will move along a preset path throughout the landscape, following the route in [map.md](map.md).
+- It will move at 0.1 mph when in motion but often stop for science, charging, and at night.
+- When within range of it's arm you can interact with it which is where you can purchase upgrades and get a cleaning. That will also act as a save point. 
+
 ### Performance targets
 
 60 fps at 1080p on a mid-range desktop. Include quality settings for shadows, rock density and view distance.
@@ -107,7 +119,7 @@ Build in order, and finish each check before starting the next phase. Flight com
 | 4. First mission | Battery, sols, landing damage, photo scan, data transfer, Insight, saving | One mission can be completed, saved and reloaded |
 | 5. Rover and upgrades | Rover movement, docking, arm animation, panel cleaning, swappable parts | Buying an upgrade changes both the model and the flight stats |
 | 6. Storms and radio | Forecasts, wind, dust visuals, signal loss behind terrain | A storm creates a real stay-or-fly choice |
-| 7. Story | Instruments, mission chains, regions, orbiter messages, endings | Each ending can be reached |
+| 7. Story | Instruments, mission chains, regions, orbiter messages, ending | The Umbra mission can be finished |
 | 8. Polish | Sound, menus, tutorial, settings, performance, credits | A new player finishes the first missions unaided |
 
 ### Starting values to tune
