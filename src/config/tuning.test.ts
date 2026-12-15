@@ -15,7 +15,7 @@ describe('physics tuning', () => {
 
 describe('save config', () => {
   it('starts at schema version 1', () => {
-    expect(saveConfig.schemaVersion).toBe(1)
+    expect(saveConfig.schemaVersion).toBe(2)
     expect(saveConfig.key).toBe('ginny-save')
   })
 })

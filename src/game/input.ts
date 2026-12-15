@@ -12,6 +12,7 @@ export type GamepadButtons = {
   mode: boolean
   camera: boolean
   reset: boolean
+  photo: boolean
 }
 
 export const zeroStick: RawStick = {
@@ -81,6 +82,7 @@ export function gamepadButtons(buttons: ArrayLike<number>): GamepadButtons {
     mode: down(0),
     camera: down(3),
     reset: down(1) || down(9),
+    photo: down(2),
   }
 }
 

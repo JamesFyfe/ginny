@@ -17,6 +17,16 @@ export const physics = {
 
 const earthSeaLevelDensity = 1.225
 
+/** Full-collective thrust over weight. Comfortably above 1 so hover and liftoff stay easy. */
+const thrustToWeight = 1.3
+
+/**
+ * Tilt at which full thrust only just holds altitude out of ground effect.
+ * The assisted limit sits well inside it, so top speed stays modest.
+ */
+const zeroClimbTilt = Math.acos(1 / thrustToWeight)
+const assistedTiltCap = (40 * Math.PI) / 180
+
 /**
  * First-flight handling. About two minutes and 150 m is the target once you
  * are off the pad; change these, not the components, if a flight feels wrong.
@@ -26,15 +36,15 @@ export const flightTuning = {
   gravity: physics.gravity,
   airDensity: earthSeaLevelDensity * physics.airDensityRatio,
   dragArea: 0.08,
-  thrustToWeight: 1.55,
+  thrustToWeight,
   rotorTau: 0.34,
-  collectiveRate: 0.62,
-  hoverCollectiveRate: 0.7,
+  collectiveRate: 0.45,
+  hoverCollectiveRate: 0.5,
   /**
-   * Assisted pitch/roll limit. cos(maxTilt) = 1 / thrustToWeight, so at this
-   * angle full thrust has zero vertical acceleration out of ground effect.
+   * Assisted pitch/roll limit. Never past acos(1 / thrustToWeight), where full
+   * thrust stops climbing; capped lower so forward speed builds gently.
    */
-  maxTilt: Math.acos(1 / 1.55),
+  maxTilt: Math.min(zeroClimbTilt, assistedTiltCap),
   attitudeStiffness: 90,
   attitudeDamping: 16,
   attitudeReturnStiffness: 11,
@@ -43,18 +53,18 @@ export const flightTuning = {
   /** 1 is linear. Higher values soften small sticks; full deflection is unchanged. */
   attitudeExpo: 1.45,
   /** Pitch/roll command growth at the first moment of a stick input, per second. */
-  attitudeCommandRate: 2.8,
+  attitudeCommandRate: 2,
   /** Pitch/roll command growth once the input is already underway, per second. */
-  attitudeCommandFull: 14,
-  maxAttitudeRate: 3.6,
-  maxYawRate: 2.2,
-  manualYawRate: 5,
+  attitudeCommandFull: 10,
+  maxAttitudeRate: 2.5,
+  maxYawRate: 1.6,
+  manualYawRate: 3.6,
   /** Yaw acceleration at the first moment of a stick input, rad/s². */
-  yawAccel: 6,
+  yawAccel: 4.2,
   /** Yaw acceleration once the turn is already moving, rad/s². */
-  yawAccelFull: 20,
+  yawAccelFull: 14,
   /** Yaw rate at which acceleration has firmed up, rad/s. */
-  yawAccelRamp: 1.15,
+  yawAccelRamp: 0.85,
   /** How quickly yaw rate falls away after the stick is released, seconds. */
   yawTau: 0.11,
   groundEffect: 0.18,
@@ -157,7 +167,7 @@ export const roverPlacement = {
  * Wheel centres in the placed rover's frame. Measured from perseverance.glb
  * after its 180° root rotation. Half-extents cover the tyre, plus a small gap.
  */
-const roverWheels = [
+export const roverWheels = [
   { x: -1.184, z: 0.09 },
   { x: 1.184, z: 0.09 },
   { x: -1.062, z: 1.165 },
@@ -240,8 +250,8 @@ export function viewConfigFromLeva(values: FlightLevaValues): FlightViewConfig {
   }
 }
 
-/** Browser save. Gameplay fields arrive in later phases. */
+/** Browser save. The snapshot is the last visit to the rover. */
 export const saveConfig = {
   key: 'ginny-save',
-  schemaVersion: 1,
+  schemaVersion: 2,
 } as const

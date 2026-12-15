@@ -201,7 +201,24 @@ describe('rotor and power', () => {
       terrain,
     )
     expect(strong.airborne).toBe(true)
+    expect(strong.position.y).toBeGreaterThan(0.25)
+  })
+
+  it('lifts off a rigid surface once the rotor is carrying the weight', () => {
+    const config = calm()
+    const ground = indexObstacles([])
+    const strong = simulateFlight(
+      createFlightState({ collective: 1, rotorSpeed: 1 }),
+      zeroFlightInput(),
+      0.8,
+      config,
+      terrain,
+      ground,
+    )
+    expect(strong.crashed).toBe(false)
+    expect(strong.airborne).toBe(true)
     expect(strong.position.y).toBeGreaterThan(0.4)
+    ground.solids?.free()
   })
 })
 
@@ -353,6 +370,40 @@ describe('landing', () => {
     expect(crashed.crashCause).toBe('ground')
   })
 
+  it('lands on a rock and stays on top of it', () => {
+    const config = calm()
+    const rock = indexObstacles([
+      {
+        kind: 'box',
+        surface: 'rock',
+        solid: true,
+        cx: 0,
+        cy: 0.35,
+        cz: 0,
+        hx: 2,
+        hy: 0.35,
+        hz: 2,
+        yaw: 0,
+      },
+    ])
+    const landed = simulateFlight(
+      createFlightState({
+        airborne: true,
+        position: { x: 0, y: 0.95, z: 0 },
+        velocity: { x: 0, y: -0.4, z: 0 },
+      }),
+      zeroFlightInput(),
+      2,
+      config,
+      terrain,
+      rock,
+    )
+    expect(landed.crashed).toBe(false)
+    expect(landed.airborne).toBe(false)
+    expect(landed.position.y).toBeGreaterThan(0.6)
+    expect(landed.position.y).toBeLessThan(0.85)
+  })
+
   it('snaps a leg on a rock while the body is still outside it', () => {
     const config = calm()
     const rock = indexObstacles([
@@ -495,8 +546,8 @@ describe('assisted flight', () => {
 
   it('raises collective toward full power at the manual rate', () => {
     const start = flying()
-    const next = simulateFlight(start, { ...assisted, collective: 1 }, 0.3, calm(), terrain)
-    expect(next.collective).toBeCloseTo(start.collective + flightTuning.collectiveRate * 0.3, 2)
+    const next = simulateFlight(start, { ...assisted, collective: 1 }, 0.2, calm(), terrain)
+    expect(next.collective).toBeCloseTo(start.collective + flightTuning.collectiveRate * 0.2, 2)
     expect(next.position.y).toBeGreaterThan(start.position.y)
   })
 
@@ -570,14 +621,14 @@ describe('assisted flight', () => {
       state = stepFlight(state, assisted, flightFixedDt, config, terrain)
       if (state.pitch > highest) highest = state.pitch
     }
-    expect(highest).toBeGreaterThan(0.07)
-    expect(highest).toBeLessThan(0.14)
+    expect(highest).toBeGreaterThan(config.maxTilt * 0.08)
+    expect(highest).toBeLessThan(config.maxTilt * 0.16)
   })
 
   it('does not swing far past level after a quick pitch or yaw tap', () => {
     const config = calm()
     const tapped = simulateFlight(flying(), { ...assisted, pitch: -1 }, 0.12, config, terrain)
-    expect(tapped.pitch).toBeLessThan(-0.02)
+    expect(tapped.pitch).toBeLessThan(-0.01)
     expect(tapped.pitch).toBeGreaterThan(-0.09)
     let state = tapped
     let highest = state.pitch
@@ -607,8 +658,8 @@ describe('assisted flight', () => {
     expect(yawed.yawRate).toBeLessThan(-config.maxYawRate * 0.9)
     const coast = simulateFlight(yawed, assisted, 0.55, config, terrain)
     const turned = Math.abs(coast.yaw - yawed.yaw)
-    expect(turned).toBeGreaterThan(0.2)
-    expect(turned).toBeLessThan(0.35)
+    expect(turned).toBeGreaterThan(config.maxYawRate * 0.09)
+    expect(turned).toBeLessThan(config.maxYawRate * 0.16)
   })
 
   it('loses altitude when pitched unless power is increased', () => {
@@ -616,8 +667,8 @@ describe('assisted flight', () => {
     const start = flying({ position: { x: 0, y: 60, z: 0 } })
     const pitched = simulateFlight(start, { ...assisted, pitch: -1 }, 1.3, config, terrain)
     expect(pitched.collective).toBeCloseTo(start.collective, 2)
-    expect(pitched.velocity.y).toBeLessThan(-0.7)
-    expect(pitched.position.y).toBeLessThan(start.position.y - 0.35)
+    expect(pitched.velocity.y).toBeLessThan(-0.15)
+    expect(pitched.position.y).toBeLessThan(start.position.y - 0.05)
 
     const powered = simulateFlight(
       flying({ collective: 1, rotorSpeed: 1, position: { x: 0, y: 60, z: 0 } }),
@@ -629,9 +680,9 @@ describe('assisted flight', () => {
     expect(powered.position.y).toBeGreaterThan(pitched.position.y + 0.6)
   })
 
-  it('has no vertical acceleration at the tilt limit and full power', () => {
+  it('can still hold altitude at the tilt limit with full power', () => {
     const config = calm()
-    expect(Math.cos(config.maxTilt) * config.thrustToWeight).toBeCloseTo(1, 4)
+    expect(Math.cos(config.maxTilt) * config.thrustToWeight).toBeGreaterThanOrEqual(1)
     const input = { ...assisted, pitch: -1, collective: 1 }
     const settled = simulateFlight(
       flying({ collective: 1, rotorSpeed: 1, position: { x: 0, y: 140, z: 0 } }),
@@ -642,7 +693,7 @@ describe('assisted flight', () => {
     )
     expect(settled.pitch).toBeCloseTo(-config.maxTilt, 2)
     const later = simulateFlight(settled, input, 0.5, config, terrain)
-    expect(Math.abs((later.velocity.y - settled.velocity.y) / 0.5)).toBeLessThan(0.12)
+    expect((later.velocity.y - settled.velocity.y) / 0.5).toBeGreaterThan(-0.12)
   })
 })
 

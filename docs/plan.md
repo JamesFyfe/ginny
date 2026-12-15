@@ -116,7 +116,7 @@ Build in order, and finish each check before starting the next phase. Flight com
 | 1. Flight | Grey terrain, placeholder drone, physics, keyboard and gamepad, both cameras | Flying and landing is fun for five minutes with no objectives |
 | 2. Models | NASA drone and rover, spinning rotors, attachment points | Both load at correct scale and the rotors spin |
 | 3. Terrain and look | Heightmap, chunk detail levels, rocks, materials, sky, shadows, rotor dust | A low flight over 2 × 2 km holds 60 fps |
-| 4. First mission | Battery, sols, landing damage, photo scan, data transfer, Insight, saving | One mission can be completed, saved and reloaded |
+| 4. First mission | Battery, sols, landing damage, photo scan, data transfer, Insight, save points |
 | 5. Rover and upgrades | Rover movement, docking, arm animation, panel cleaning, swappable parts | Buying an upgrade changes both the model and the flight stats |
 | 6. Storms and radio | Forecasts, wind, dust visuals, signal loss behind terrain | A storm creates a real stay-or-fly choice |
 | 7. Story | Instruments, mission chains, regions, orbiter messages, ending | The Umbra mission can be finished |

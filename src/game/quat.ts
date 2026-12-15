@@ -54,6 +54,25 @@ export function eulerToQuat(pitch: number, yaw: number, roll: number): Quat {
   }
 }
 
+/**
+ * three.js `Quaternion.setFromEuler` for order XYZ.
+ * Rocks are placed with `rotation.set(tilt, yaw, roll)`, which uses this order.
+ */
+export function eulerXYZToQuat(x: number, y: number, z: number): Quat {
+  const c1 = Math.cos(x / 2)
+  const s1 = Math.sin(x / 2)
+  const c2 = Math.cos(y / 2)
+  const s2 = Math.sin(y / 2)
+  const c3 = Math.cos(z / 2)
+  const s3 = Math.sin(z / 2)
+  return {
+    x: s1 * c2 * c3 + c1 * s2 * s3,
+    y: c1 * s2 * c3 - s1 * c2 * s3,
+    z: c1 * c2 * s3 + s1 * s2 * c3,
+    w: c1 * c2 * c3 - s1 * s2 * s3,
+  }
+}
+
 /** three.js `Euler.setFromQuaternion` for order YXZ. */
 export function quatToEuler(q: Quat): { pitch: number; yaw: number; roll: number } {
   const { x, y, z, w } = quatNormalize(q)

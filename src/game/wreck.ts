@@ -155,10 +155,15 @@ export function stepWreck(
     state.velocity.x *= drag
     state.velocity.z *= drag
     state.spin = mul(state.spin, Math.exp(-dt * 0.4))
-    integrateOrientation(state, dt)
-    state.position = add(state.position, mul(state.velocity, dt))
-    const impact = resolveContacts(state, dt, tuning, terrain, obstacles)
-    applyImpact(state, impact, tuning)
+    if (obstacles.solids) {
+      const impact = obstacles.solids.step(state, dt, tuning, terrain, 'dynamic')
+      applyImpact(state, impact, tuning)
+    } else {
+      integrateOrientation(state, dt)
+      state.position = add(state.position, mul(state.velocity, dt))
+      const impact = resolveContacts(state, dt, tuning, terrain, obstacles)
+      applyImpact(state, impact, tuning)
+    }
   }
 
   for (const piece of state.damage.debris) stepPiece(piece, dt, tuning.gravity, terrain, obstacles)
@@ -224,6 +229,20 @@ function stepPiece(
   piece.velocity.x *= damp
   piece.velocity.z *= damp
   piece.position = add(piece.position, mul(piece.velocity, dt))
+
+  if (obstacles.solids) {
+    for (let pass = 0; pass < 4; pass += 1) {
+      const hit = obstacles.solids.pushSphere(piece.position, piece.radius)
+      if (!hit || hit.penetration <= 0) break
+      piece.position = add(piece.position, mul(hit.normal, hit.penetration))
+      const into = dot(piece.velocity, hit.normal)
+      if (into < 0) {
+        piece.velocity = add(piece.velocity, mul(hit.normal, -into * 1.2))
+        piece.velocity = mul(piece.velocity, 0.7)
+        piece.spin = mul(piece.spin, 0.75)
+      }
+    }
+  }
 
   const ground = terrain.height(piece.position.x, piece.position.z)
   if (piece.position.y < ground + piece.radius) {

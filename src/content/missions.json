@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "id": "test-flight",
+    "title": "Test flight",
+    "briefing": "Climb clear of the pad and bring back one picture from at least 10 metres. The rover will check the camera and the link.",
+    "objective": "Photograph the ground from 10 m or higher, then send the image to the rover.",
+    "kind": "photo",
+    "minAgl": 10,
+    "photoBytes": 1600000,
+    "insight": 10,
+    "bonusInsight": 5,
+    "targetSol": 2
+  }
+]

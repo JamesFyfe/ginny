@@ -1,6 +1,8 @@
+import type { SolidWorld } from './physics.ts'
+import { createMeshSolids, createPrimitiveSolids, loadCollisionLibrary } from './physics.ts'
 import type { RockKeepOut, ScatterAsset, ScatterRole } from './rocks.ts'
 import { rockHeightRatio, scatterRocks } from './rocks.ts'
-import { terrainBounds, terrainHeight, type TerrainConfig } from './terrain.ts'
+import { createTerrain, terrainBounds, terrainHeight, type TerrainConfig } from './terrain.ts'
 import { clamp, type Vec3 } from './vec.ts'
 
 export type ObstacleSurface = 'rock' | 'rover'
@@ -38,34 +40,35 @@ export type SphereHit = {
 
 export type ObstacleIndex = {
   query(x: number, z: number, radius: number): readonly Obstacle[]
+  /** Mesh-accurate rigid world. Null only for the empty index used in open-air tests. */
+  solids: SolidWorld | null
 }
 
 export const noObstacles: ObstacleIndex = {
   query: () => [],
+  solids: null,
 }
 
 const flatRoles = new Set<ScatterRole>(['paver', 'flag', 'slab'])
 
 /**
- * Pebbles stay visual. Cobbles, stones and boulders are boxes the size of the
- * mesh, so a rotor or leg meets the surface instead of the middle of the rock.
- * Flat plates stay landable.
+ * Pebbles stay visual. Everything else is the convex hull of its mesh, placed
+ * with the same position, tilt and scale as the instance the scene draws.
+ * The rover is a few boxes around the body, belly, RTG and wheels.
  */
-export function createWorldObstacles(
+export async function createWorldObstacles(
   config: TerrainConfig,
   assets: readonly ScatterAsset[],
   rover: { x: number; z: number; yaw: number },
   keepOuts: readonly RockKeepOut[] = [],
-): ObstacleIndex {
-  const obstacles: Obstacle[] = []
-  for (const rock of scatterRocks(config, assets, terrainBounds(config), keepOuts)) {
-    const asset = assets[rock.asset]
-    if (!asset || asset.role === 'pebble') continue
-    const collider = rockCollider(rock, asset, config)
-    if (collider) obstacles.push(collider)
+): Promise<ObstacleIndex> {
+  const library = await loadCollisionLibrary()
+  const terrain = createTerrain(config)
+  const rocks = scatterRocks(config, assets, terrainBounds(config), keepOuts)
+  return {
+    query: () => [],
+    solids: createMeshSolids(terrain, rocks, assets, rover, library),
   }
-  obstacles.push(roverCollider(rover, config))
-  return indexObstacles(obstacles)
 }
 
 export function indexObstacles(obstacles: readonly Obstacle[]): ObstacleIndex {
@@ -88,7 +91,9 @@ export function indexObstacles(obstacles: readonly Obstacle[]): ObstacleIndex {
     }
   }
 
+  const solids = createPrimitiveSolids(obstacles)
   return {
+    solids,
     query(x, z, radius) {
       const x0 = Math.floor((x - radius) / cell)
       const x1 = Math.floor((x + radius) / cell)
@@ -141,29 +146,6 @@ export function rockCollider(
     hy,
     hz: horizontal * (solid ? 0.9 : 0.8),
     yaw: rock.yaw,
-  }
-}
-
-/** Perseverance body, wheels included. Measured from the exported mesh. */
-function roverCollider(rover: { x: number; z: number; yaw: number }, config: TerrainConfig): Obstacle {
-  const ground = terrainHeight(rover.x, rover.z, config)
-  const yaw = rover.yaw
-  const cos = Math.cos(yaw)
-  const sin = Math.sin(yaw)
-  const lx = 0
-  const ly = 0.924
-  const lz = 0.182
-  return {
-    kind: 'box',
-    surface: 'rover',
-    solid: true,
-    cx: rover.x + lx * cos + lz * sin,
-    cy: ground + ly,
-    cz: rover.z - lx * sin + lz * cos,
-    hx: 1.35,
-    hy: 0.92,
-    hz: 1.55,
-    yaw,
   }
 }
 

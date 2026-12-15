@@ -10,7 +10,7 @@ import {
   type LegId,
   type ProbeId,
 } from './craft.ts'
-import { sphereHit, type Obstacle, type ObstacleIndex } from './obstacles.ts'
+import { noObstacles, sphereHit, type Obstacle, type ObstacleIndex } from './obstacles.ts'
 import { eulerToQuat, integrateQuat, localToWorld, quatToEuler, spinBetween, type Quat } from './quat.ts'
 import type { TerrainSampler } from './terrain.ts'
 import { add, clamp, cross, dot, sub, type Vec3 } from './vec.ts'
@@ -114,15 +114,22 @@ export function resolveContacts(
   return impact
 }
 
-/** How far the lowest intact foot pad sits above the ground. Negative is dug in. */
-export function footClearance(state: ContactBody, terrain: TerrainSampler): number {
+/** How far the lowest intact foot pad sits above the ground or a rock. Negative is dug in. */
+export function footClearance(
+  state: ContactBody,
+  terrain: TerrainSampler,
+  obstacles: ObstacleIndex = noObstacles,
+): number {
+  if (obstacles.solids) return obstacles.solids.clearance(state, terrain)
   if (state.damage.apart) return 1
+  const nearby = obstacles.query(state.position.x, state.position.z, 4)
   let clearance = Number.POSITIVE_INFINITY
   const broken = new Set(state.damage.brokenLegs)
   for (const foot of feet) {
     if (broken.has(foot.id)) continue
     const center = localToWorld(state.position, state.orientation, footCenter(foot.at))
-    clearance = Math.min(clearance, center.y - terrain.height(center.x, center.z) - footRadius)
+    const support = supportAt(center.x, center.z, terrain, nearby)
+    clearance = Math.min(clearance, center.y - support.height - footRadius)
   }
   return Number.isFinite(clearance) ? clearance : 1
 }
@@ -142,11 +149,13 @@ export function attitudeFromUp(up: Vec3, yaw: number): { pitch: number; roll: nu
   }
 }
 
-/** Sit the skids on the ground under the craft and adopt the local slope. */
+/** Sit the skids on the ground or a rock under the craft and adopt that surface. */
 export function restOnSurface(
   state: ContactBody,
   terrain: TerrainSampler,
+  obstacles: ObstacleIndex = noObstacles,
 ): void {
+  const nearby = obstacles.query(state.position.x, state.position.z, 4)
   const yaw = state.yaw
   let pitch = state.pitch
   let roll = state.roll
@@ -156,25 +165,38 @@ export function restOnSurface(
     state.yaw = yaw
     state.orientation = eulerToQuat(pitch, yaw, roll)
     let ySum = 0
+    let yMax = Number.NEGATIVE_INFINITY
     let nx = 0
     let ny = 0
     let nz = 0
     let count = 0
+    let onRock = false
+    let rockNormal = { x: 0, y: 1, z: 0 }
+    let rockHeight = Number.NEGATIVE_INFINITY
     for (const foot of feet) {
       const world = localToWorld(state.position, state.orientation, foot.at)
-      const height = terrain.height(world.x, world.z)
-      const normal = terrain.normal(world.x, world.z)
+      const support = supportAt(world.x, world.z, terrain, nearby)
       const offsetY = localToWorld({ x: 0, y: 0, z: 0 }, state.orientation, foot.at).y
-      ySum += height - offsetY
-      nx += normal.x
-      ny += normal.y
-      nz += normal.z
+      const target = support.height - offsetY
+      ySum += target
+      if (target > yMax) yMax = target
+      nx += support.normal.x
+      ny += support.normal.y
+      nz += support.normal.z
       count += 1
+      const ground = terrain.height(world.x, world.z)
+      if (support.height > ground + 0.02 && support.height > rockHeight) {
+        onRock = true
+        rockHeight = support.height
+        rockNormal = support.normal
+      }
     }
     if (count === 0) break
-    state.position.y = ySum / count
+    // A rock has to hold the highest foot. Averaging with the ground would drop the skids into it.
+    state.position.y = onRock ? yMax : ySum / count
     const length = Math.hypot(nx, ny, nz) || 1
-    const attitude = attitudeFromUp({ x: nx / length, y: ny / length, z: nz / length }, yaw)
+    const normal = onRock ? rockNormal : { x: nx / length, y: ny / length, z: nz / length }
+    const attitude = attitudeFromUp(normal, yaw)
     pitch = attitude.pitch
     roll = attitude.roll
   }
@@ -246,8 +268,9 @@ function pushSwept(
   nearby: readonly Obstacle[],
   state: ContactBody,
   dt: number,
+  stand: boolean,
 ) {
-  pushObstacles(contacts, probe, leg, center, radius, nearby)
+  pushObstacles(contacts, probe, leg, center, radius, nearby, stand)
   const travel = Math.hypot(state.velocity.x, state.velocity.y, state.velocity.z) * dt
   if (travel < 0.04) return
   pushObstacles(
@@ -261,6 +284,7 @@ function pushSwept(
     },
     radius,
     nearby,
+    stand,
   )
 }
 
@@ -279,21 +303,21 @@ function gatherContacts(
     if (broken.has(foot.id) || loose.has(foot.id)) continue
     const center = localToWorld(state.position, state.orientation, footCenter(foot.at))
     if (ground) pushTerrain(contacts, foot.id, foot.id, center, footRadius, terrain)
-    pushSwept(contacts, foot.id, foot.id, center, footRadius, nearby, state, dt)
+    pushSwept(contacts, foot.id, foot.id, center, footRadius, nearby, state, dt, ground)
   }
   for (const shaft of legShafts) {
     if (broken.has(shaft.id) || loose.has(shaft.id)) continue
     const center = localToWorld(state.position, state.orientation, shaft.at)
-    pushSwept(contacts, shaft.id, shaft.id, center, shaft.radius, nearby, state, dt)
+    pushSwept(contacts, shaft.id, shaft.id, center, shaft.radius, nearby, state, dt, ground)
   }
   const body = localToWorld(state.position, state.orientation, bodyProbe.local)
   if (ground && !loose.has('body')) pushTerrain(contacts, 'body', undefined, body, bodyProbe.radius, terrain)
-  if (!loose.has('body')) pushSwept(contacts, 'body', undefined, body, bodyProbe.radius, nearby, state, dt)
+  if (!loose.has('body')) pushSwept(contacts, 'body', undefined, body, bodyProbe.radius, nearby, state, dt, ground)
   for (const probe of rotorProbes) {
     if (loose.has(probe.id)) continue
     const center = localToWorld(state.position, state.orientation, probe.at)
     pushTerrain(contacts, probe.id, undefined, center, rotorProbeRadius, terrain)
-    pushSwept(contacts, probe.id, undefined, center, rotorProbeRadius, nearby, state, dt)
+    pushSwept(contacts, probe.id, undefined, center, rotorProbeRadius, nearby, state, dt, ground)
   }
   return contacts
 }
@@ -336,10 +360,13 @@ function pushObstacles(
   center: Vec3,
   radius: number,
   nearby: readonly Obstacle[],
+  stand: boolean,
 ) {
   for (const obstacle of nearby) {
     const hit = sphereHit(center, radius, obstacle)
     if (!hit || hit.penetration <= 0.002) continue
+    // Climbing ignores tops so a hover can leave a rock. Sides still stop the craft.
+    if (!stand && hit.normal.y > 0.55) continue
     const next: Contact = {
       probe,
       leg,
@@ -347,7 +374,7 @@ function pushObstacles(
       penetration: hit.penetration,
       point: hit.point,
       surface: hit.surface,
-      solid: obstacle.solid,
+      solid: hitIsSolid(obstacle, hit.normal.y),
       obstacle,
     }
     const existing = contacts.find((contact) => contact.probe === probe && contact.obstacle === obstacle)
@@ -366,19 +393,56 @@ function countSupport(state: ContactBody, terrain: TerrainSampler, nearby: reado
   for (const foot of feet) {
     if (broken.has(foot.id)) continue
     const center = localToWorld(state.position, state.orientation, footCenter(foot.at))
-    if (center.y - terrain.height(center.x, center.z) < footRadius + 0.03) {
-      count += 1
-      continue
-    }
-    for (const obstacle of nearby) {
-      const hit = sphereHit(center, footRadius + 0.02, obstacle)
-      if (hit) {
-        count += 1
-        break
-      }
-    }
+    const support = supportAt(center.x, center.z, terrain, nearby)
+    if (center.y - footRadius - support.height < 0.03) count += 1
   }
   return count
+}
+
+/** Highest ground or rock top under a point. The rover is not a landing surface. */
+function supportAt(
+  x: number,
+  z: number,
+  terrain: TerrainSampler,
+  nearby: readonly Obstacle[],
+): { height: number; normal: Vec3 } {
+  let height = terrain.height(x, z)
+  let normal = terrain.normal(x, z)
+  for (const obstacle of nearby) {
+    const top = obstacleTop(x, z, obstacle)
+    if (!top || top.height <= height) continue
+    height = top.height
+    normal = top.normal
+  }
+  return { height, normal }
+}
+
+function obstacleTop(x: number, z: number, obstacle: Obstacle): { height: number; normal: Vec3 } | null {
+  if (obstacle.surface === 'rover') return null
+  if (obstacle.kind === 'sphere') {
+    const dx = x - obstacle.x
+    const dz = z - obstacle.z
+    const horiz = Math.hypot(dx, dz)
+    if (horiz >= obstacle.radius - 1e-4) return null
+    const rise = Math.sqrt(obstacle.radius * obstacle.radius - horiz * horiz)
+    const dist = Math.hypot(dx, rise, dz) || 1
+    return { height: obstacle.y + rise, normal: { x: dx / dist, y: rise / dist, z: dz / dist } }
+  }
+  const dx = x - obstacle.cx
+  const dz = z - obstacle.cz
+  const cos = Math.cos(obstacle.yaw)
+  const sin = Math.sin(obstacle.yaw)
+  const lx = dx * cos - dz * sin
+  const lz = dx * sin + dz * cos
+  if (Math.abs(lx) > obstacle.hx || Math.abs(lz) > obstacle.hz) return null
+  return { height: obstacle.cy + obstacle.hy, normal: { x: 0, y: 1, z: 0 } }
+}
+
+/** A rock face breaks what hits it. The top is ground you can land on. The rover is never ground. */
+function hitIsSolid(obstacle: Obstacle, normalY: number): boolean {
+  if (!obstacle.solid) return false
+  if (obstacle.surface === 'rover') return true
+  return normalY <= 0.72
 }
 
 function solveOne(

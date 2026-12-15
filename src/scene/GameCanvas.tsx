@@ -6,7 +6,7 @@ import { cameraTuning, type FlightViewConfig } from '../config/tuning.ts'
 import { rendererBackendName } from './backend.ts'
 import { FlightWorld } from './FlightWorld.tsx'
 import { useFlightHud } from './hud.ts'
-import { MarsSky } from './MarsSky.tsx'
+import { MarsSky, SolLight } from './MarsSky.tsx'
 
 type GameCanvasProps = {
   background: string
@@ -51,20 +51,8 @@ export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCa
         attach="fog"
         args={[background, skyTuning.fogNear, skyTuning.fogFar]}
       />
-      <ambientLight color={skyTuning.ambient} intensity={skyTuning.ambientIntensity} />
-      <directionalLight
-        color={skyTuning.sun}
-        intensity={skyTuning.sunIntensity}
-        position={skyTuning.sunPosition}
-        castShadow={false}
-      />
-      <directionalLight
-        color={skyTuning.fill}
-        intensity={skyTuning.fillIntensity}
-        position={[-skyTuning.sunPosition[0], skyTuning.sunPosition[1], -skyTuning.sunPosition[2]]}
-        castShadow={false}
-      />
-      <MarsSky horizon={background} />
+      <SolLight dayHorizon={background} />
+      <MarsSky dayHorizon={background} />
       <FlightWorld groundColor={groundColor} view={view} />
     </Canvas>
   )

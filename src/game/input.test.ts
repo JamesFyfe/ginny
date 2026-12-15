@@ -60,8 +60,14 @@ describe('gamepad stick', () => {
   })
 
   it('reads mode, camera, and reset buttons', () => {
-    expect(gamepadButtons(buttons(0))).toEqual({ mode: true, camera: false, reset: false })
+    expect(gamepadButtons(buttons(0))).toEqual({
+      mode: true,
+      camera: false,
+      reset: false,
+      photo: false,
+    })
     expect(gamepadButtons(buttons(3))).toMatchObject({ camera: true })
+    expect(gamepadButtons(buttons(2)).photo).toBe(true)
     expect(gamepadButtons(buttons(1)).reset).toBe(true)
     expect(gamepadButtons(buttons(9)).reset).toBe(true)
   })

@@ -1,7 +1,8 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { Suspense, useLayoutEffect, useRef } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { Vector3, type Camera, type Group, type Mesh } from 'three'
 import { rockAssets } from '../config/rocks.ts'
+import { campaignTuning } from '../config/campaign.ts'
 import {
   cameraTuning,
   presentation,
@@ -13,17 +14,20 @@ import {
 import {
   advanceFlight,
   createFlightState,
+  flightFixedDt,
   flightReadout,
+  rotorPowerWatts,
   zeroFlightInput,
   type ControlMode,
   type FlightState,
 } from '../game/flight.ts'
-import { createWorldObstacles } from '../game/obstacles.ts'
+import { createWorldObstacles, type ObstacleIndex } from '../game/obstacles.ts'
 import { axesFromQuat } from '../game/quat.ts'
 import { terrainHeight, createTerrain } from '../game/terrain.ts'
 import { clamp } from '../game/vec.ts'
 import { focusPoint } from '../game/wreck.ts'
 import { Drone } from './Drone.tsx'
+import { useCampaign } from '../state/campaign.ts'
 import { useFlightHud, type CameraMode } from './hud.ts'
 import { Rover } from './Rover.tsx'
 import { Terrain } from './Terrain.tsx'
@@ -40,7 +44,6 @@ type SimBag = {
 }
 
 const terrain = createTerrain(terrainTuning)
-const obstacles = createWorldObstacles(terrainTuning, rockAssets, roverPlacement, spawnKeepOuts)
 const desiredCam = new Vector3()
 
 type FlightWorldProps = {
@@ -63,7 +66,24 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   const shadow = useRef<Mesh>(null)
   const rotorSpeed = useRef(0)
   const flight = useRef(createFlightState())
+  const obstacles = useRef<ObstacleIndex | null>(null)
   const camera = useThree((state) => state.camera)
+
+  useEffect(() => {
+    let live = true
+    void createWorldObstacles(terrainTuning, rockAssets, roverPlacement, spawnKeepOuts).then((index) => {
+      if (!live) {
+        index.solids?.free()
+        return
+      }
+      obstacles.current = index
+    })
+    return () => {
+      live = false
+      obstacles.current?.solids?.free()
+      obstacles.current = null
+    }
+  }, [])
 
   useLayoutEffect(() => {
     camera.position.set(0, cameraTuning.chaseHeight, cameraTuning.chaseDistance)
@@ -74,9 +94,19 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   useFrame((_, dt) => {
     const bag = sim.current
     const frame = readInput.current()
+    const campaign = useCampaign.getState()
     if (frame.cameraEdge) bag.cameraMode = bag.cameraMode === 'chase' ? 'drone' : 'chase'
     if (frame.modeEdge) bag.controlMode = bag.controlMode === 'assisted' ? 'manual' : 'assisted'
-    if (frame.resetEdge) resetCraft(bag)
+    if (frame.resetEdge) {
+      campaign.restore()
+      resetCraft(bag)
+    }
+    if (useCampaign.getState().spoolDown) {
+      bag.state.collective = 0
+      bag.state.rotorSpeed = 0
+      bag.state.assistedClimb = 0
+      useCampaign.setState({ spoolDown: false })
+    }
     if (bag.cameraMode === 'chase') {
       bag.lookYaw -= frame.lookX * cameraTuning.lookSensitivity
       bag.lookPitch = clamp(
@@ -90,16 +120,44 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (bag.state.crashed) {
       bag.crashTimer += dt
       const hold = bag.state.damage.apart ? presentation.breakupHoldSeconds : presentation.crashHoldSeconds
-      if (bag.crashTimer >= hold) resetCraft(bag)
+      if (bag.crashTimer >= hold) {
+        useCampaign.getState().restore()
+        resetCraft(bag)
+        useCampaign.setState({ spoolDown: false })
+      }
     } else {
       bag.crashTimer = 0
     }
-    const stick = bag.state.crashed ? zeroFlightInput() : { ...frame.stick, controlMode: bag.controlMode }
-    const advanced = advanceFlight(bag.state, stick, dt, bag.accumulator, config, terrain, obstacles)
+    const batteryDead = useCampaign.getState().live.batteryWh <= 1e-4
+    const stick = bag.state.crashed
+      ? zeroFlightInput()
+      : {
+          ...frame.stick,
+          controlMode: bag.controlMode,
+          collective: batteryDead ? -1 : frame.stick.collective,
+        }
+    const world = obstacles.current
+    if (!world) return
+    const advanced = advanceFlight(bag.state, stick, dt, bag.accumulator, config, terrain, world)
     bag.state = advanced.state
     bag.accumulator = advanced.accumulator
 
     const state = bag.state
+    const range = roverRange(state.position)
+    if (!state.crashed) {
+      const simulatedDt = Math.min(Math.max(dt, 0), flightFixedDt * 8)
+      useCampaign.getState().tick({
+        dt: simulatedDt,
+        drawWatts: rotorPowerWatts(state.rotorSpeed, config),
+        roverDistance: range.radio,
+      })
+      if (frame.photoEdge) {
+        const readout = flightReadout(state, config, terrain)
+        useCampaign.getState().shutter(readout.agl, state.airborne, bag.cameraMode === 'drone')
+      }
+      useCampaign.getState().noteVisit(range.horizontal, !state.airborne)
+    }
+
     flight.current = state
     const focus = focusPoint(state)
     const group = drone.current
@@ -125,6 +183,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       cameraMode: bag.cameraMode,
       controlMode: bag.controlMode,
       gamepad: frame.gamepad,
+      grounded: !state.airborne && !state.crashed,
+      nearRover: range.horizontal <= campaignTuning.roverRadius,
+      roverDistance: range.radio,
+      horizontalToRover: range.horizontal,
     })
   })
 
@@ -155,6 +217,13 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       </mesh>
     </>
   )
+}
+
+function roverRange(position: { x: number; y: number; z: number }) {
+  const x = position.x - roverPlacement.x
+  const z = position.z - roverPlacement.z
+  const y = position.y - terrainHeight(roverPlacement.x, roverPlacement.z, terrainTuning)
+  return { radio: Math.hypot(x, y, z), horizontal: Math.hypot(x, z) }
 }
 
 function resetCraft(bag: SimBag) {

@@ -8,6 +8,11 @@ export type HudState = FlightReadout & {
   controlMode: ControlMode
   gamepad: boolean
   backend: string
+  /** Skids down and not wrecked. The mission board uses this. */
+  grounded: boolean
+  nearRover: boolean
+  roverDistance: number
+  horizontalToRover: number
 }
 
 export const useFlightHud = create<HudState>(() => ({
@@ -31,4 +36,8 @@ export const useFlightHud = create<HudState>(() => ({
   controlMode: 'assisted',
   gamepad: false,
   backend: 'Starting renderer…',
+  grounded: true,
+  nearRover: true,
+  roverDistance: 4,
+  horizontalToRover: 4,
 }))

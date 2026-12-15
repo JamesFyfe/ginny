@@ -44,3 +44,64 @@ export {
   zeroStick,
 } from './input.ts'
 export type { GamepadButtons, RawStick } from './input.ts'
+export {
+  acceptTestFlight,
+  campaignFromSave,
+  cloneCampaign,
+  createCampaign,
+  describeTransfer,
+  formatDuration,
+  hasUnsavedProgress,
+  skipLink,
+  stepCampaign,
+  takePhoto,
+  waitSeconds,
+  waitUntilCharged,
+} from './campaign.ts'
+export type { Campaign, CampaignTick, Outbound, StoredFile } from './campaign.ts'
+export { insightOnDelivery } from './insight.ts'
+export type { InsightAward } from './insight.ts'
+export {
+  acceptMission,
+  activeMission,
+  initialMissions,
+  judgePhoto,
+  markCaptured,
+  markComplete,
+  missionById,
+  missions,
+} from './mission.ts'
+export type {
+  MissionDef,
+  MissionState,
+  MissionStatus,
+  ShutterReason,
+  ShutterResult,
+} from './mission.ts'
+export {
+  batteryFraction,
+  chargeAcross,
+  chargeRateWatts,
+  fullBattery,
+  secondsToFull,
+  stepBattery,
+} from './power.ts'
+export type { BatteryConfig } from './power.ts'
+export {
+  addSeconds,
+  clockAt,
+  formatClock,
+  skyAt,
+  startSeconds,
+  sunAt,
+  sunFactor,
+} from './time.ts'
+export type { SkyGrade, SolClock, SunPosition, TimeConfig } from './time.ts'
+export {
+  beginTransfer,
+  linkBytesPerSecond,
+  stepTransfer,
+  transferDone,
+  transferRemainingSeconds,
+} from './transfer.ts'
+export type { Transfer } from './transfer.ts'

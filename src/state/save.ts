@@ -1,9 +1,22 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { saveConfig } from '../config/tuning.ts'
+import {
+  createCampaign,
+  type Campaign,
+  type Outbound,
+  type StoredFile,
+} from '../game/campaign.ts'
+import type { MissionState } from '../game/mission.ts'
 
-type SaveState = {
+export type SaveState = {
   schemaVersion: typeof saveConfig.schemaVersion
+  absSeconds: number
+  batteryWh: number
+  insight: number
+  missions: MissionState[]
+  files: StoredFile[]
+  outbound: Outbound[]
 }
 
 const memory = new Map<string, string>()
@@ -27,19 +40,68 @@ const storage = createJSONStorage(() => {
   return localStorage
 })
 
+const rehydrateListeners = new Set<(state: SaveState) => void>()
+
+export function subscribeSaveRehydrate(listener: (state: SaveState) => void): () => void {
+  rehydrateListeners.add(listener)
+  return () => {
+    rehydrateListeners.delete(listener)
+  }
+}
+
+export function saveFromCampaign(campaign: Campaign): SaveState {
+  return {
+    schemaVersion: saveConfig.schemaVersion,
+    absSeconds: campaign.absSeconds,
+    batteryWh: campaign.batteryWh,
+    insight: campaign.insight,
+    missions: campaign.missions.map((mission) => ({ ...mission })),
+    files: campaign.files.map((file) => ({ ...file })),
+    outbound: campaign.outbound.map((item) => ({
+      ...item,
+      transfer: { ...item.transfer },
+    })),
+  }
+}
+
+function freshSave(): SaveState {
+  return saveFromCampaign(createCampaign())
+}
+
+function isSaveState(value: unknown): value is SaveState {
+  if (typeof value !== 'object' || value === null) return false
+  const saved = value as Partial<SaveState>
+  return (
+    typeof saved.absSeconds === 'number' &&
+    typeof saved.batteryWh === 'number' &&
+    typeof saved.insight === 'number' &&
+    Array.isArray(saved.missions) &&
+    Array.isArray(saved.files) &&
+    Array.isArray(saved.outbound)
+  )
+}
+
 export const useSave = create<SaveState>()(
-  persist(
-    () => ({
-      schemaVersion: saveConfig.schemaVersion,
-    }),
-    {
-      name: saveConfig.key,
-      version: saveConfig.schemaVersion,
-      storage,
+  persist(freshSave, {
+    name: saveConfig.key,
+    version: saveConfig.schemaVersion,
+    storage,
+    migrate: (persisted, version) => {
+      if (version === saveConfig.schemaVersion && isSaveState(persisted)) return persisted
+      return freshSave()
     },
-  ),
+    onRehydrateStorage: () => (state) => {
+      if (!state || !isSaveState(state)) return
+      for (const listener of rehydrateListeners) listener(state)
+    },
+  }),
 )
 
 // The creator returns state without calling `set`, so persist would not write
 // until the first real change. Seed the key when the module loads.
 useSave.setState(useSave.getState())
+
+/** Wipes the stored game. The caller reloads the page so every store starts fresh. */
+export function eraseSave(): void {
+  useSave.persist.clearStorage()
+}

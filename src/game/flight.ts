@@ -384,7 +384,8 @@ export function stepFlight(
     s.rollCommand = 0
   } else if (s.touching) {
     applyCollective(s, pitchIn, rollIn, collectiveIn, dt, config, agl, input.controlMode)
-    integrateOrientation(s, dt)
+    // Rapier integrates spin itself. Doing it here as well would turn the craft twice.
+    if (!obstacles.solids) integrateOrientation(s, dt)
   } else if (input.controlMode === 'assisted') {
     applyAttitude(s, pitchIn, rollIn, yawIn, dt, config)
     const tilting = Math.abs(pitchIn) >= 0.05 || Math.abs(rollIn) >= 0.05
@@ -427,7 +428,8 @@ export function stepFlight(
     if (parkedLift > config.mass * config.gravity * config.liftoffFactor && axes.up.y > 0.5) {
       s.airborne = true
     } else {
-      restOnSurface(s, terrain)
+      if (obstacles.solids) obstacles.solids.settle(s, terrain, config)
+      else restOnSurface(s, terrain, obstacles)
       s.velocity.x = 0
       s.velocity.y = 0
       s.velocity.z = 0
@@ -454,16 +456,21 @@ export function stepFlight(
   if (!s.touching && input.controlMode === 'assisted' && Math.abs(pitchIn) < 0.02 && Math.abs(rollIn) < 0.02) {
     bleedHorizontal(s, dt, config)
   }
-  s.position.x += s.velocity.x * dt
-  s.position.y += s.velocity.y * dt
-  s.position.z += s.velocity.z * dt
-
   const ogeThrust = thrustNewtons(s.rotorSpeed, config.groundEffectHeight * 8, config)
   const lift = ogeThrust * Math.max(0, axes.up.y)
   const climbing =
     s.velocity.y >= -0.05 && lift > config.mass * config.gravity * config.liftoffFactor && axes.up.y > 0.5
+  if (obstacles.solids) {
+    const impact = obstacles.solids.step(s, dt, config, terrain, s.touching ? 'dynamic' : 'locked')
+    return finishContact(s, impact, config, terrain, obstacles, climbing)
+  }
+
+  s.position.x += s.velocity.x * dt
+  s.position.y += s.velocity.y * dt
+  s.position.z += s.velocity.z * dt
+
   if (climbing) {
-    const clearance = footClearance(s, terrain)
+    const clearance = footClearance(s, terrain, obstacles)
     if (clearance < 0) s.position.y -= clearance
     if (s.touching) {
       const rates = ratesFromSpin(s)
@@ -473,11 +480,22 @@ export function stepFlight(
     }
     s.touching = false
     s.settleSteps = 0
-  } else if (!wasTouching && footClearance(s, terrain) < 0.05) {
+  } else if (!wasTouching && footClearance(s, terrain, obstacles) < 0.05) {
     s.spin = spinFromRates(s)
   }
 
   const impact = resolveContacts(s, dt, config, terrain, obstacles, !climbing)
+  return finishContact(s, impact, config, terrain, obstacles, climbing)
+}
+
+function finishContact(
+  s: FlightState,
+  impact: ReturnType<typeof resolveContacts>,
+  config: FlightConfig,
+  terrain: TerrainSampler,
+  obstacles: ObstacleIndex,
+  climbing: boolean,
+): FlightState {
   if (impact.contacts > 0) applyImpact(s, impact, config)
   if (impact.contacts > 0 && !s.damage.apart) {
     s.touching = true
@@ -491,7 +509,8 @@ export function stepFlight(
         s.touching = false
         s.settleSteps = 0
         s.legLoad = zeroLegLoad()
-        restOnSurface(s, terrain)
+        if (obstacles.solids) obstacles.solids.settle(s, terrain, config)
+        else restOnSurface(s, terrain, obstacles)
         s.velocity.x = 0
         s.velocity.y = 0
         s.velocity.z = 0
@@ -505,7 +524,7 @@ export function stepFlight(
     } else {
       s.settleSteps = 0
     }
-  } else if (climbing || footClearance(s, terrain) > 0.08) {
+  } else if (climbing || footClearance(s, terrain, obstacles) > 0.08) {
     if (s.touching) {
       const rates = ratesFromSpin(s)
       s.pitchRate = rates.pitch

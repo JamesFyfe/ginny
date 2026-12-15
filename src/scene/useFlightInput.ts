@@ -15,6 +15,7 @@ export type InputFrame = {
   modeEdge: boolean
   cameraEdge: boolean
   resetEdge: boolean
+  photoEdge: boolean
   /** Pixels of mouse movement since the last read. */
   lookX: number
   lookY: number
@@ -34,6 +35,7 @@ const blockedKeys = new Set([
   'ControlRight',
   'KeyH',
   'KeyC',
+  'KeyP',
   'Backspace',
 ])
 
@@ -43,14 +45,15 @@ const idleFrame: InputFrame = {
   modeEdge: false,
   cameraEdge: false,
   resetEdge: false,
+  photoEdge: false,
   lookX: 0,
   lookY: 0,
 }
 
 export function useFlightInput(): RefObject<() => InputFrame> {
   const held = useRef(new Set<string>())
-  const edges = useRef({ mode: false, camera: false, reset: false })
-  const pending = useRef({ mode: false, camera: false, reset: false })
+  const edges = useRef({ mode: false, camera: false, reset: false, photo: false })
+  const pending = useRef({ mode: false, camera: false, reset: false, photo: false })
   const look = useRef({ x: 0, y: 0 })
   const read = useRef<() => InputFrame>(() => idleFrame)
 
@@ -62,6 +65,7 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       if (event.repeat) return
       if (event.code === 'KeyH') pending.current.mode = true
       if (event.code === 'KeyC') pending.current.camera = true
+      if (event.code === 'KeyP') pending.current.photo = true
       if (event.code === 'Backspace') pending.current.reset = true
     }
     const onKeyUp = (event: KeyboardEvent) => {
@@ -108,7 +112,7 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       )
       const buttons = buttonValues
         ? gamepadButtons(buttonValues)
-        : { mode: false, camera: false, reset: false }
+        : { mode: false, camera: false, reset: false, photo: false }
       const previous = edges.current
       const frame: InputFrame = {
         stick,
@@ -116,17 +120,20 @@ export function useFlightInput(): RefObject<() => InputFrame> {
         modeEdge: pending.current.mode || (buttons.mode && !previous.mode),
         cameraEdge: pending.current.camera || (buttons.camera && !previous.camera),
         resetEdge: pending.current.reset || (buttons.reset && !previous.reset),
+        photoEdge: pending.current.photo || (buttons.photo && !previous.photo),
         lookX: look.current.x,
         lookY: look.current.y,
       }
       pending.current.mode = false
       pending.current.camera = false
       pending.current.reset = false
+      pending.current.photo = false
       look.current.x = 0
       look.current.y = 0
       previous.mode = buttons.mode
       previous.camera = buttons.camera
       previous.reset = buttons.reset
+      previous.photo = buttons.photo
       return frame
     }
   }, [])
