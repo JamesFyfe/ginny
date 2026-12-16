@@ -542,7 +542,8 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   next = advanceRover(next, campaign.absSeconds, tick.dt, tick.craft, tick.holdRover, tick.roverPace)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
   if (emptied && next.notice === campaign.notice) {
-    next = say(next, 'The battery is empty. Land and wait for the sun.')
+    const dark = sunAt(campaign.absSeconds, timeTuning).elevation <= 0
+    next = say(next, dark ? 'The battery is empty. Land; it will charge after sunrise.' : 'The battery is empty. Land and wait for the sun.')
   } else if (batteryWh > 0.05 && next.notice.startsWith('The battery is empty')) {
     next = { ...next, notice: '' }
   }
