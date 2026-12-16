@@ -71,8 +71,14 @@ export type RoverScienceDef = {
    * Awake, the clock runs at real time, so keep these short enough to watch.
    */
   minutes: number
-  /** A find this stop makes (src/content/finds.json id), which can open missions. */
+  /** A find this stop makes (src/content/finds.json id), which can open missions. Made when the work finishes. */
   find?: string
+  /**
+   * Worked at the stop that starts this leg, as soon as Percy arrives there, before
+   * and whatever its departure (`at` is ignored). It runs on the wall clock, day or
+   * night: SuperCam's microphone does not need the drive window.
+   */
+  onArrival?: boolean
 }
 
 /**
@@ -82,17 +88,61 @@ export type RoverScienceDef = {
  */
 export const roverScienceStops: readonly RoverScienceDef[] = [
   { leg: 0, at: 0.48, kind: 'abrade', minutes: 4 },
-  { leg: 1, at: 0.3, kind: 'proximity', minutes: 3 },
+  { leg: 1, at: 0.3, kind: 'abrade', minutes: 4, find: 'pebbles' },
   { leg: 1, at: 0.72, kind: 'drill', minutes: 6 },
   { leg: 2, at: 0.5, kind: 'abrade', minutes: 4 },
-  { leg: 3, at: 0.4, kind: 'drill', minutes: 6 },
+  { leg: 3, at: 0.4, kind: 'drill', minutes: 6, find: 'carbonate-vein' },
   { leg: 4, at: 0.55, kind: 'proximity', minutes: 3 },
   { leg: 5, at: 0.5, kind: 'abrade', minutes: 4 },
   { leg: 6, at: 0.45, kind: 'drill', minutes: 6 },
-  { leg: 7, at: 0.5, kind: 'proximity', minutes: 3 },
+  { leg: 7, at: 0.5, kind: 'proximity', minutes: 3, find: 'sinter-texture' },
+  // At Sinter (stop 8): a close look at the terrace while SuperCam zaps it; the microphone picks up the tone.
+  { leg: 8, at: 0, kind: 'proximity', minutes: 4, find: 'the-tone', onArrival: true },
   { leg: 8, at: 0.5, kind: 'abrade', minutes: 4 },
-  { leg: 9, at: 0.45, kind: 'drill', minutes: 6 },
+  { leg: 9, at: 0.45, kind: 'drill', minutes: 6, find: 'tone-summit' },
 ]
+
+/**
+ * The daily drive (docs/percy.md): like a real rover team's plan, Percy drives a
+ * set distance each sol, then parks for the sol and goes on at the next drive
+ * window. Metres count driving only; science stops are extra. Leaving a stop
+ * starts a fresh plan, so a departure inside the window always rolls at once.
+ */
+export const roverDailyDrive = {
+  /** Open ground, metres a sol: about 22 real minutes of driving at roverTuning.speed. */
+  open: 600,
+  /** Rough, scouted legs, metres a sol: about 9 minutes. */
+  rough: 250,
+  /**
+   * Percy finishes the leg instead of parking when what would be left after the
+   * day's limit is under this share of the limit, so it never parks a stone's throw short.
+   */
+  finishSlack: 0.25,
+} as const
+
+export type RoverLegKind = 'open' | 'rough'
+
+/** Rough legs, by leg index (leg 2 is stop 2 to stop 3): Knolls → Quarry rim, canyon mouth → canyon head, Umbra → foothills. */
+export const roverRoughLegs: readonly number[] = [2, 6, 9]
+
+/**
+ * Legs planned as a number of sols instead of metres a sol: the day's limit is the
+ * leg's length over this. The canyon leg is 3 km, far past what the rough rate
+ * allows in the time the player spends on the two canyon flights, so it is one
+ * sol's drive on the graded track: Percy reaches the canyon head while Ginny flies the canyon.
+ */
+export const roverLegSols: Readonly<Record<number, number>> = { 6: 1 }
+
+export function roverLegKind(leg: number): RoverLegKind {
+  return roverRoughLegs.includes(leg) ? 'rough' : 'open'
+}
+
+/** Metres Percy may drive a sol on leg `leg`, `length` metres long. */
+export function roverDailyMetres(leg: number, length: number): number {
+  const sols = roverLegSols[leg]
+  if (sols != null && sols > 0) return length / sols
+  return roverDailyDrive[roverLegKind(leg)]
+}
 
 /** Phrases for notices and the board. */
 export const roverScienceText: Record<RoverScienceKind, { start: string; doing: string }> = {

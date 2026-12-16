@@ -1,13 +1,19 @@
+import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { campaignTuning } from '../config/campaign.ts'
+import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
+import { campaignTuning, timeLapseTuning } from '../config/campaign.ts'
 import { timeTuning } from '../config/time.ts'
-import { formatDuration, sendRemainingSeconds, sunriseWakeSeconds } from '../game/campaign.ts'
-import { roverEta } from '../game/rover.ts'
+import { terrainTuning } from '../config/tuning.ts'
+import { formatDuration, sendRemainingSeconds, sunriseWakeSeconds, type SleepRun } from '../game/campaign.ts'
+import { analysisEtaSeconds } from '../game/lab.ts'
+import { departureReady, roverNextPark, roverPose, roverStopName } from '../game/rover.ts'
+import { terrainHeight } from '../game/terrain.ts'
 import { upgradeById } from '../game/upgrades.ts'
 import { clockAt, formatLocalTime } from '../game/time.ts'
 import { sleepPlaySeconds, useCampaign } from '../state/campaign.ts'
 import { useFlightHud } from './hud.ts'
 import { useEscapeLayer } from './escape.ts'
+import { cameraDetached } from './freeFly.ts'
 import { keepFlightKeys } from './ui.ts'
 
 type Option = { key: string; label: string; time: string; run: () => void }
@@ -17,8 +23,9 @@ type Anchor = { top: number; height: number }
 
 /**
  * Time skip for when Ginny is parked. One control under the battery opens a
- * short list: sleep until fully charged, until half an hour after sunrise, until every image is sent or the rover
- * arrives when those apply, and a slider for any time up to one sol. The sleep
+ * short list: sleep until fully charged, until morning (half an hour after sunrise),
+ * until every image is sent, until Percy parks (it is driving or will drive), until
+ * Percy's analysis is done (one is running), and a slider for any time up to one sol. The sleep
  * then plays as a fast-forward; Wake (or Escape) stops it where it is. Wake sits
  * where the clicked button was, so it can be hit without moving the mouse.
  */
@@ -105,7 +112,7 @@ export function Sleep({ full }: { full: boolean }) {
   if (sunrise != null) {
     options.push({
       key: 'sunrise',
-      label: 'Until after sunrise',
+      label: 'Until morning',
       time: `${formatDuration(sunrise)} · ${formatLocalTime(clockAt(now + sunrise, timeTuning))}`,
       run: () => store.startSleep('sunrise', hud.roverDistance),
     })
@@ -119,13 +126,23 @@ export function Sleep({ full }: { full: boolean }) {
       run: () => store.startSleep('send', hud.roverDistance),
     })
   }
-  const roverSeconds = roverEta(store.live)
-  if (roverSeconds != null) {
+  const live = store.live
+  const park = roverNextPark(live.rover, now, departureReady(live.rover.stop, live.missions, now))
+  if (park != null) {
     options.push({
       key: 'parked',
-      label: 'Until the rover arrives',
-      time: formatDuration(roverSeconds),
+      label: park.arrives ? `Until Percy parks at ${roverStopName(park.stop)}` : 'Until Percy parks',
+      time: formatDuration(park.seconds),
       run: () => store.startSleep('parked', hud.roverDistance),
+    })
+  }
+  const analysis = analysisEtaSeconds(live)
+  if (analysis != null) {
+    options.push({
+      key: 'analysis',
+      label: 'Until the analysis is done',
+      time: formatDuration(analysis),
+      run: () => store.startSleep('analysis', hud.roverDistance),
     })
   }
 
@@ -200,4 +217,99 @@ export function SleepVeil() {
   // Not for an install: the arm's work is the thing to watch.
   const sleeping = useCampaign((state) => state.sleep != null && state.sleep.goal !== 'install')
   return sleeping ? <div className="sleep-veil" aria-hidden="true" /> : null
+}
+
+/** Whether a sleep plays the time-lapse view: long enough to watch, and not an install (the arm is the show). */
+function timeLapseWanted(sleep: SleepRun | null): boolean {
+  if (!sleep || sleep.goal === 'install') return false
+  return sleepPlaySeconds(sleep.seconds, sleep.goal) >= timeLapseTuning.minPlaySeconds
+}
+
+/**
+ * The sleep time-lapse camera, mounted inside the flight scene. While a sleep
+ * plays it takes a high three-quarter view framing Percy (and Ginny near it) and
+ * circles slowly, so the sun crossing and Percy's drive are seen; at wake it eases
+ * back into the normal view.
+ *
+ * The rig mounts only when a sleep starts, so its frame callback subscribes after
+ * the flight scene's and runs after it: it blends from the camera the flight scene
+ * placed this frame to the time-lapse pose. Unmounted, the flight scene's own
+ * camera follow carries on from where the blend left it.
+ */
+export function SleepTimeLapse() {
+  const active = useCampaign((state) => timeLapseWanted(state.sleep))
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => {
+    if (active) setMounted(true)
+  }, [active])
+  return mounted || active ? <TimeLapseRig active={active} onDone={() => setMounted(false)} /> : null
+}
+
+const lapsePosition = new Vector3()
+const lapseLook = new Vector3()
+const lapseQuat = new Quaternion()
+const lapseMatrix = new Matrix4()
+const up = new Vector3(0, 1, 0)
+
+function TimeLapseRig({ active, onDone }: { active: boolean; onDone: () => void }) {
+  const camera = useThree((state) => state.camera)
+  const rig = useRef({ weight: 0, ready: false, azimuth: 0, distance: 0, x: 0, z: 0, finished: false })
+
+  useFrame((_, frameDt) => {
+    const r = rig.current
+    if (active) r.finished = false
+    if (r.finished) return
+    const dt = Math.min(Math.max(frameDt, 0), 0.1)
+    const t = timeLapseTuning
+    r.weight = active ? Math.min(1, r.weight + dt / t.easeInSeconds) : Math.max(0, r.weight - dt / t.easeOutSeconds)
+    if ((!active && r.weight <= 0) || cameraDetached()) {
+      if (!active) {
+        r.finished = true
+        onDone()
+      }
+      return
+    }
+
+    // Frame Percy, and Ginny with it while she is close.
+    const pose = roverPose(useCampaign.getState().live.rover)
+    const { craftX, craftZ } = useFlightHud.getState()
+    const span = Math.hypot(craftX - pose.x, craftZ - pose.z)
+    const share = 0.5 * (1 - MathUtils.smoothstep(span, t.frameNear, t.frameFar))
+    const fx = pose.x + (craftX - pose.x) * share
+    const fz = pose.z + (craftZ - pose.z) * share
+    const distance = Math.min(t.maxDistance, t.baseDistance + t.spanDistance * span * share * 2)
+    if (!r.ready) {
+      r.ready = true
+      r.x = fx
+      r.z = fz
+      r.distance = distance
+      // Start behind the current view, so the pull-out reads as one move.
+      r.azimuth = Math.atan2(camera.position.x - fx, camera.position.z - fz)
+    } else {
+      const keep = 1 - Math.exp(-dt * t.follow)
+      r.x += (fx - r.x) * keep
+      r.z += (fz - r.z) * keep
+      r.distance += (distance - r.distance) * keep
+    }
+    r.azimuth += t.orbitRate * dt
+
+    lapseLook.set(r.x, terrainHeight(r.x, r.z, terrainTuning) + t.lookHeight, r.z)
+    const flat = Math.cos(t.elevation) * r.distance
+    lapsePosition.set(
+      lapseLook.x + Math.sin(r.azimuth) * flat,
+      lapseLook.y + Math.sin(t.elevation) * r.distance,
+      lapseLook.z + Math.cos(r.azimuth) * flat,
+    )
+    const floor = terrainHeight(lapsePosition.x, lapsePosition.z, terrainTuning) + t.clearance
+    if (lapsePosition.y < floor) lapsePosition.y = floor
+    lapseMatrix.lookAt(lapsePosition, lapseLook, up)
+    lapseQuat.setFromRotationMatrix(lapseMatrix)
+
+    const w = MathUtils.smootherstep(r.weight, 0, 1)
+    camera.position.lerp(lapsePosition, w)
+    camera.quaternion.slerp(lapseQuat, w)
+    camera.updateMatrixWorld()
+  })
+
+  return null
 }

@@ -1,6 +1,6 @@
 # Percy
 
-Updated Dec 15, 2026. Percy is Perseverance: the rover Ginny works with. Built behaviour is in `src/config/rover.ts` and `src/game/rover.ts`; this doc marks what is **(target)**.
+Updated Dec 16, 2026. Percy is Perseverance: the rover Ginny works with. Built behaviour is in `src/config/rover.ts` and `src/game/rover.ts`; this doc marks what is **(target)**.
 
 Goals: the player sees Percy **moving** for a fair share of the time they are awake (aim for 30–40% of waking daytime), Percy **finds things itself**, and Percy **analyses** what Ginny brings back.
 
@@ -11,11 +11,13 @@ Goals: the player sees Percy **moving** for a fair share of the time they are aw
 
 ## Driving
 
-- **Departure.** A stop's departure missions are listed in [missions.md](missions.md). When the last one completes inside the drive window, Percy sets off **at once**; outside it, at 09:00 next sol. The pad releases Percy when its required missions are done (built). Stops can also set a `departSol`, which none use now.
-- **Daily drive (target).** Percy drives a planned distance each sol, then parks for the sol, like a real rover team's plan:
-  - open ground: 500–600 m a sol, about 18–22 real minutes of driving;
-  - rough ground (scouted legs): 150–300 m a sol.
-  A long sleep therefore can't jump Percy a kilometre. Its driving falls into the hours the player is awake and flying.
+- **Departure.** A stop's departure missions are listed in [missions.md](missions.md). When the last one completes inside the drive window, Percy sets off **at once**; outside it, at 09:00 next sol. Leaving a stop starts a fresh day's plan. Stops can also set a `departSol`, which none use now.
+- **Daily drive.** Percy drives a planned distance each sol, then parks for the sol ("Percy has parked for the sol"), like a real rover team's plan, and goes on at 09:00. It also parks for the night if the window closes on it mid-leg. Science stops do not count against the distance. Built (`roverDailyDrive` in `src/config/rover.ts`):
+  - open ground: 600 m a sol (doc range 500–600), about 22 minutes of driving;
+  - rough ground (scouted legs): 250 m a sol (range 150–300);
+  - it finishes a leg rather than park within a quarter of a day's limit of the stop;
+  - the canyon leg is the exception: 3 km, planned as one sol's drive (`roverLegSols`), so Percy reaches the canyon head while the player flies the two canyon flights.
+  A long sleep therefore can't jump Percy a kilometre. With today's route the legs take 1, 2, 2, 1, 1, 1, 1, 1, 1 and 5 sols (pad to foothills).
 - **Scouting (target).** Only rough legs need a scout flight: Knolls → Quarry rim (fracture pavement), canyon mouth → canyon head (the Stair and the rim), Umbra → foothills (a'a). A scout mission photographs the next stretch of track. When those files reach Percy in the drive window, it rolls straight away. Ordinary legs open when the departure missions are done.
 - **Mission density.** On slow legs (the three rough legs and the long plateau leg), each stop has 2–3 missions flyable while Percy drives, including drive-by shots of Percy moving. The player should rarely wait with nothing to do; when they do, "sleep until Percy parks" covers it.
 - **Yielding.** Percy stops short of Ginny when she is on the track ahead, low (built).
@@ -25,7 +27,7 @@ Goals: the player sees Percy **moving** for a fair share of the time they are aw
 
 Once or twice a leg Percy parks to work a rock in front of its wheels: abrade, drill, or close-up (built, `roverScienceStops`). Each lasts 3–6 game minutes, which is real minutes while awake. The board says when it stops; the HUD says what it is doing. A shot with `roverWorking` only counts during one.
 
-**Percy's finds (target).** Some science stops produce a find that opens a mission, shown as a notice ("Percy's abrasion shows rounded pebbles cemented in the rock"). Finds by leg:
+**Percy's finds.** Some science stops produce a find (`find` on `roverScienceStops`) when their work finishes, which opens a mission, shown as a notice ("Percy's abrasion shows rounded pebbles cemented in the rock"). A long sleep still makes every find it passes. The tone at Sinter comes from the stop's own science: on arrival Percy works the terrace for a few minutes, day or night and before any departure, so the find is in long before Sinter texture completes. Finds by leg:
 
 | Leg | Find | Opens |
 | --- | --- | --- |
@@ -47,10 +49,10 @@ Once or twice a leg Percy parks to work a rock in front of its wheels: abrade, d
 
 Parked beside Percy with the rotors stopped (F): buy upgrades, which the arm installs; the arm blows dust off the panel in a few seconds; the visit sets a save point (built). Sample hand-over happens here too (target).
 
-## Sleep (target)
+## Sleep
 
-- Options: **until charged**, **until morning**, **until Percy parks**, and **until analysis is done** when one is running.
-- **Time-lapse:** while time skips, show a short view of the sun crossing, shadows sweeping, and Percy driving its leg, ending on the wake-up view. Even driving the player skips is seen.
+- Options: **until charged**, **until morning**, **until Percy parks** (when it is driving or will drive; it ends when Percy reaches its stop, hits its daily limit or the window closes), and **until the analysis is done** when one is running, plus send and the time slider.
+- **Time-lapse:** while time skips, the camera pulls out to a high three-quarter view framing Percy (and Ginny near it) and circles slowly: the sun crosses and Percy drives its leg, then the view eases back to Ginny at wake. Not for installs or very short sleeps (`timeLapseTuning` in `src/config/campaign.ts`).
 - Night flight and sleeping on exposed volcano ledges cost charge for battery heating (see [missions.md](missions.md#night-and-cold)).
 
 ## In the finale
