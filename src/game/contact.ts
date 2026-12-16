@@ -19,6 +19,8 @@ export type SurfaceTuning = {
   mass: number
   inertia: number
   contactFriction: number
+  /** Legs and feet. Lower than contactFriction so the skids slide rather than catch. */
+  legFriction: number
   contactRestitution: number
 }
 
@@ -493,11 +495,8 @@ function solveOne(
   const tangentLever = cross(relative, tangent)
   const tangentStiffness = invMass + dot(tangentLever, tangentLever) * invInertia
   if (tangentStiffness < 1e-8) return
-  const frictionImpulse = clamp(
-    -tangentSpeed / tangentStiffness,
-    -tuning.contactFriction * normalImpulse,
-    tuning.contactFriction * normalImpulse,
-  )
+  const friction = contact.leg ? Math.min(tuning.legFriction, tuning.contactFriction) : tuning.contactFriction
+  const frictionImpulse = clamp(-tangentSpeed / tangentStiffness, -friction * normalImpulse, friction * normalImpulse)
   applyImpulse(state, tangent, frictionImpulse, relative, tuning)
   if (record && tangentSpeed > 1) {
     addShock(impact.friction, contact.probe, Math.min(0.08, Math.abs(frictionImpulse)))

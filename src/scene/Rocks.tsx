@@ -1,81 +1,80 @@
 import { useGLTF } from '@react-three/drei'
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { Color, InstancedMesh, Mesh, Object3D, type Texture } from 'three'
+import { useFrame } from '@react-three/fiber'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  InstancedBufferAttribute,
+  InstancedMesh,
+  Mesh,
+  Object3D,
+  Vector3,
+  type BufferGeometry,
+  type Group,
+  type Texture,
+} from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { float, mix, normalWorld, positionWorld, smoothstep, texture, vec3, vertexColor } from 'three/tsl'
 import { modelUrl } from '../config/models.ts'
-import { rockAssets } from '../config/rocks.ts'
-import { spawnKeepOuts, terrainTuning } from '../config/tuning.ts'
-import {
-  rockVisibleAtLod,
-  scatterRocks,
-  type RockBounds,
-  type RockInstance,
-} from '../game/rocks.ts'
-import { terrainHeight } from '../game/terrain.ts'
+import { rockAssets, rockLod, rockLodSettings } from '../config/rocks.ts'
+import { bucketByDistance } from '../game/rockLod.ts'
+import { rockChunkDistance } from '../game/rockChunks.ts'
+import type { RockVariantData } from './rockInstances.ts'
+import { rockFullGeometry, rockLodGeometries } from './rockLodGeometry.ts'
+import { RockStreamer, type LoadedRockChunk } from './rockStreamer.ts'
 
-const dummy = new Object3D()
-const tint = new Color()
-const lightDust = new Color('#e6d4c0')
-const darkDust = new Color('#b89a80')
+const urls = rockAssets.map((asset) => modelUrl(asset.file))
+for (const url of urls) useGLTF.preload(url)
 
-for (const asset of rockAssets) useGLTF.preload(modelUrl(asset.file))
+/** Full, mid and coarse meshes, matching the three limits in `rockLod`. */
+const levelCount = 1 + rockLodSettings.ratios.length
+/** Re-pick chunks after this much camera travel, metres. Finer than chunks, coarser than the LOD refresh. */
+const repickStep = 8
+const eye = new Vector3()
 
 type RocksProps = {
-  lod?: number
-  bounds?: RockBounds
   /** Shadow maps stay off until a quality setting turns them on. */
   shadows?: boolean
   /** Tiling sand and pebble detail. Settles on the upper faces. */
   dustMap?: Texture
 }
 
-export function Rocks({ lod = 0, bounds, shadows = false, dustMap }: RocksProps) {
-  const grouped = useMemo(() => {
-    const all = scatterRocks(terrainTuning, rockAssets, bounds, spawnKeepOuts)
-    const buckets: RockInstance[][] = rockAssets.map(() => [])
-    for (const rock of all) {
-      if (!rockVisibleAtLod(rockAssets[rock.asset].role, lod)) continue
-      buckets[rock.asset].push(rock)
+/**
+ * Instanced rocks streamed in chunks around the camera, culled by distance and
+ * drawn at three detail levels. Must sit under an untransformed parent: the
+ * camera is compared in world space.
+ */
+export function Rocks({ shadows = false, dustMap }: RocksProps) {
+  const gltfs = useGLTF(urls)
+  const sources = useMemo(() => gltfs.map((gltf) => findMesh(gltf.scene)), [gltfs])
+  const fulls = useMemo(() => sources.map((source) => rockFullGeometry(source)), [sources])
+  const [levels, setLevels] = useState<BufferGeometry[][] | null>(null)
+  const group = useRef<Group>(null)
+  const streamer = useRef<RockStreamer | null>(null)
+  const lastLod = useRef(new Vector3(NaN, NaN, NaN))
+  const lastPick = useRef(new Vector3(NaN, NaN, NaN))
+
+  useEffect(() => {
+    let live = true
+    const pending = sources.map((source) =>
+      rockLodGeometries(source, rockLodSettings.ratios, rockLodSettings.minTriangles),
+    )
+    void Promise.all(pending).then((next) => {
+      if (live) setLevels(next)
+    })
+    return () => {
+      live = false
     }
-    return buckets
-  }, [bounds, lod])
+  }, [sources])
 
-  return (
-    <group>
-      {rockAssets.map((asset, index) => (
-        <RockVariant
-          key={asset.file}
-          file={asset.file}
-          instances={grouped[index]}
-          shadows={shadows}
-          dustMap={dustMap}
-        />
-      ))}
-    </group>
-  )
-}
+  useEffect(() => {
+    const next = new RockStreamer()
+    streamer.current = next
+    lastPick.current.set(NaN, NaN, NaN)
+    return () => {
+      next.dispose()
+      if (streamer.current === next) streamer.current = null
+    }
+  }, [])
 
-function RockVariant({
-  file,
-  instances,
-  shadows,
-  dustMap,
-}: {
-  file: string
-  instances: RockInstance[]
-  shadows: boolean
-  dustMap?: Texture
-}) {
-  const { scene } = useGLTF(modelUrl(file))
-  const mesh = useRef<InstancedMesh>(null)
-  const source = useMemo(() => findMesh(scene), [scene])
-  const geometry = useMemo(() => {
-    const next = source.geometry.clone()
-    source.updateWorldMatrix(true, false)
-    next.applyMatrix4(source.matrixWorld)
-    return next
-  }, [source])
   const material = useMemo(() => {
     const next = new MeshStandardNodeMaterial()
     next.roughness = 0.96
@@ -95,41 +94,168 @@ function RockVariant({
     return next
   }, [dustMap])
 
+  // One batch per asset, one instanced mesh per level. They grow as more rocks come into range.
+  const batches = useMemo(
+    () => rockAssets.map(() => ({ meshes: [] as (InstancedMesh | null)[] })),
+    [],
+  )
+
+  // Meshes made before the simplified geometry or a new material arrived pick them up here.
+  useEffect(() => {
+    batches.forEach((batch, asset) => {
+      batch.meshes.forEach((mesh, level) => {
+        if (!mesh) return
+        mesh.material = material
+        mesh.geometry = levels?.[asset][level] ?? fulls[asset]
+        mesh.castShadow = shadows
+        mesh.receiveShadow = shadows
+      })
+    })
+    lastLod.current.set(NaN, NaN, NaN)
+  }, [batches, material, levels, fulls, shadows])
+
   useEffect(() => {
     return () => {
-      geometry.dispose()
       material.dispose()
     }
-  }, [geometry, material])
+  }, [material])
 
-  useLayoutEffect(() => {
-    const batch = mesh.current
-    if (!batch) return
-    for (let index = 0; index < instances.length; index += 1) {
-      const rock = instances[index]
-      dummy.position.set(rock.x, terrainHeight(rock.x, rock.z, terrainTuning) - rock.sink, rock.z)
-      dummy.rotation.set(rock.tilt, rock.yaw, rock.roll)
-      dummy.scale.setScalar(rock.scale)
-      dummy.updateMatrix()
-      batch.setMatrixAt(index, dummy.matrix)
-      tint.copy(lightDust).lerp(darkDust, rock.yaw / (Math.PI * 2))
-      batch.setColorAt(index, tint)
+  useEffect(() => {
+    const root = group.current
+    return () => {
+      for (const batch of batches) {
+        for (const mesh of batch.meshes) {
+          if (!mesh) continue
+          root?.remove(mesh)
+          mesh.dispose()
+        }
+        batch.meshes.length = 0
+      }
     }
-    batch.instanceMatrix.needsUpdate = true
-    if (batch.instanceColor) batch.instanceColor.needsUpdate = true
-    batch.computeBoundingSphere()
-  }, [instances])
+  }, [batches])
 
-  if (instances.length === 0) return null
+  useFrame((state) => {
+    const stream = streamer.current
+    const root = group.current
+    if (!stream || !root) return
+    state.camera.getWorldPosition(eye)
+    if (!(eye.distanceTo(lastPick.current) < repickStep)) {
+      lastPick.current.copy(eye)
+      stream.repick(eye)
+    }
+    const changed = stream.update()
+    if (!changed && eye.distanceTo(lastLod.current) < rockLodSettings.refresh) return
+    lastLod.current.copy(eye)
+    const chunks = stream.loaded()
+    for (let asset = 0; asset < rockAssets.length; asset += 1) {
+      const range = rockLod[rockAssets[asset].role]
+      // Until the simplified meshes exist, everything in range uses full detail.
+      const limits = levels ? [range.full, range.mid, range.max] : [range.max]
+      const geometries = levels?.[asset] ?? [fulls[asset]]
+      fillBatch(batches[asset].meshes, root, chunks, asset, limits, geometries, material, shadows)
+    }
+  })
 
-  return (
-    <instancedMesh
-      ref={mesh}
-      args={[geometry, material, instances.length]}
-      castShadow={shadows}
-      receiveShadow={shadows}
-    />
-  )
+  return <group ref={group} />
+}
+
+const scratch = Array.from({ length: levelCount }, () => new Int32Array(1024))
+const counts = new Int32Array(levelCount)
+
+/** Gathers every loaded instance of one asset into its level meshes. */
+function fillBatch(
+  meshes: (InstancedMesh | null)[],
+  root: Group,
+  chunks: readonly LoadedRockChunk[],
+  asset: number,
+  limits: readonly number[],
+  geometries: readonly BufferGeometry[],
+  material: MeshStandardNodeMaterial,
+  shadows: boolean,
+) {
+  const totals = new Array<number>(levelCount).fill(0)
+  const reach = limits[limits.length - 1]
+  for (const chunk of chunks) {
+    const data = chunk.variants[asset]
+    if (data.count === 0) continue
+    if (rockChunkDistance(chunk.ix, chunk.iz, eye.x, eye.z) > reach) continue
+    if (scratch[0].length < data.count) {
+      for (let level = 0; level < levelCount; level += 1) scratch[level] = new Int32Array(data.count * 2)
+    }
+    bucketByDistance(data.grid, eye.x, eye.y, eye.z, limits, scratch, counts)
+    for (let level = 0; level < limits.length; level += 1) {
+      const count = counts[level]
+      if (count === 0) continue
+      const geometry = geometries[Math.min(level, geometries.length - 1)]
+      const mesh = ensureCapacity(meshes, level, totals[level] + count, root, geometry, material, shadows)
+      copyInstances(mesh, totals[level], data, scratch[level], count)
+      totals[level] += count
+    }
+  }
+  for (let level = 0; level < meshes.length; level += 1) {
+    const mesh = meshes[level]
+    if (!mesh) continue
+    finishLevel(mesh, totals[level])
+  }
+}
+
+/** The level's mesh, replaced by a larger one when it cannot hold `needed` instances. */
+function ensureCapacity(
+  meshes: (InstancedMesh | null)[],
+  level: number,
+  needed: number,
+  root: Group,
+  geometry: BufferGeometry,
+  material: MeshStandardNodeMaterial,
+  shadows: boolean,
+): InstancedMesh {
+  const current = meshes[level] ?? null
+  if (current && current.instanceMatrix.count >= needed) return current
+  const capacity = Math.max(256, Math.ceil(needed * 1.5))
+  const mesh = new InstancedMesh(geometry, material, capacity)
+  mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
+  mesh.matrixAutoUpdate = false
+  mesh.castShadow = shadows
+  mesh.receiveShadow = shadows
+  mesh.count = 0
+  if (current) {
+    // Keep what this rebuild already wrote.
+    mesh.instanceMatrix.array.set(current.instanceMatrix.array)
+    mesh.instanceColor.array.set(current.instanceColor!.array)
+    root.remove(current)
+    current.dispose()
+  }
+  root.add(mesh)
+  meshes[level] = mesh
+  return mesh
+}
+
+function copyInstances(mesh: InstancedMesh, offset: number, data: RockVariantData, ids: Int32Array, count: number) {
+  const matrices = mesh.instanceMatrix.array as Float32Array
+  const colors = mesh.instanceColor!.array as Float32Array
+  for (let slot = 0; slot < count; slot += 1) {
+    const id = ids[slot]
+    const from = id * 16
+    const to = (offset + slot) * 16
+    for (let k = 0; k < 16; k += 1) matrices[to + k] = data.matrices[from + k]
+    const tint = (offset + slot) * 3
+    colors[tint] = data.colors[id * 3]
+    colors[tint + 1] = data.colors[id * 3 + 1]
+    colors[tint + 2] = data.colors[id * 3 + 2]
+  }
+}
+
+function finishLevel(mesh: InstancedMesh, count: number) {
+  mesh.count = count
+  mesh.visible = count > 0
+  if (count === 0) return
+  mesh.instanceMatrix.clearUpdateRanges()
+  mesh.instanceMatrix.addUpdateRange(0, count * 16)
+  mesh.instanceMatrix.needsUpdate = true
+  mesh.instanceColor!.clearUpdateRanges()
+  mesh.instanceColor!.addUpdateRange(0, count * 3)
+  mesh.instanceColor!.needsUpdate = true
+  mesh.computeBoundingSphere()
 }
 
 function findMesh(root: Object3D): Mesh {

@@ -25,6 +25,10 @@ export type DamageTuning = {
   breakupSlide: number
   /** Friction a skid can absorb before it snaps, N·s. A hard drop breaks on speed instead. */
   legBreakImpulse: number
+  /** Multiplies how deep and how hard a blade can clip something and keep turning. Defaults to 1. */
+  bladeToughness?: number
+  /** Sandbox: impacts never break anything. */
+  invulnerable?: boolean
 }
 
 export type WreckBody = ContactBody & {
@@ -77,7 +81,7 @@ export function focusPoint(state: { position: Vec3; damage: { apart: boolean; de
 const rotorIds: readonly RotorId[] = ['rotor_upper', 'rotor_lower']
 
 export function applyImpact(state: WreckBody, impact: Impact, tuning: DamageTuning) {
-  if (state.damage.apart || impact.contacts === 0) return
+  if (state.damage.apart || impact.contacts === 0 || tuning.invulnerable) return
 
   for (const id of legIds) state.legLoad[id] += impact.friction[id] ?? 0
 
@@ -85,15 +89,16 @@ export function applyImpact(state: WreckBody, impact: Impact, tuning: DamageTuni
   const rotorInGround = rotorIds.some((id) => (impact.penetration[id] ?? 0) > 0.02)
   const bodyInGround = (impact.penetration.body ?? 0) > 0.04
   const deepestSolid = Math.max(0, ...probeIds(impact.solidPenetration))
+  const blade = tuning.bladeToughness ?? 1
   const closing = Math.max(
     0,
     ...legIds.map((id) => impact.closing[id] ?? 0),
     impact.closing.body ?? 0,
-    ...rotorIds.map((id) => impact.closing[id] ?? 0),
+    ...rotorIds.map((id) => (impact.closing[id] ?? 0) / blade),
   )
   const shell =
     (impact.closing.body ?? 0) >= tuning.breakupSpeed ||
-    rotorIds.some((id) => (impact.closing[id] ?? 0) >= tuning.breakupSpeed)
+    rotorIds.some((id) => (impact.closing[id] ?? 0) >= tuning.breakupSpeed * blade)
   const buriedUpsideDown = upY < 0.15 && (rotorInGround || bodyInGround)
   const insideSolid = deepestSolid > 0.12 || (impact.solidPenetration.body ?? 0) > 0.06
   if (closing >= tuning.breakupSpeed || impact.slide >= tuning.breakupSlide || shell || buriedUpsideDown || insideSolid) {
@@ -103,9 +108,9 @@ export function applyImpact(state: WreckBody, impact: Impact, tuning: DamageTuni
 
   const resting = impact.supportingFeet >= 3 && upY > 0.82
   for (const id of rotorIds) {
-    const dugIn = (impact.penetration[id] ?? 0) > 0.03
-    const inDirt = (impact.penetration[id] ?? 0) > 0.004
-    const clipped = (impact.solidPenetration[id] ?? 0) > 0.008 || dugIn || (inDirt && !resting)
+    const dugIn = (impact.penetration[id] ?? 0) > 0.03 * blade
+    const inDirt = (impact.penetration[id] ?? 0) > 0.004 * blade
+    const clipped = (impact.solidPenetration[id] ?? 0) > 0.008 * blade || dugIn || (inDirt && !resting)
     if (clipped) breakRotor(state, id, (impact.solidPenetration[id] ?? 0) > 0 ? impact.solidCause : impact.cause)
   }
 

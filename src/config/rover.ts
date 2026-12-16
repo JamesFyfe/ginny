@@ -1,0 +1,278 @@
+/**
+ * Percy's drive along the route: where it stops, how fast it rolls,
+ * when it may roll, and the ground the rock scatter keeps clear for its wheels.
+ * World metres from the pad: x east, z south.
+ */
+import type { RockKeepOut } from '../game/rocks.ts'
+import { plan, roverRoutePlan, routeStops, type PlanPoint } from './map.ts'
+import { roverPlacement } from './tuning.ts'
+
+export type RoverStopDef = {
+  name: string
+  /** Plan point ([east, north] metres) of the route vertex the rover parks on. Null for the rover's own start beside the pad. */
+  at: PlanPoint | null
+  /** Missions that must be complete before the rover leaves. Null holds it here (later content). */
+  departAfter: readonly string[] | null
+  /** The rover does not leave before this sol. */
+  departSol?: number
+}
+
+export const roverTuning = {
+  /** About 1 mph. */
+  speed: 0.45,
+  /** Local hours, from time.ts clockAt. The rover only rolls inside this window. */
+  driveStartHour: 9,
+  driveEndHour: 16,
+  /** Metres either side of a corner over which the heading swings to the next leg. */
+  turnBlend: 2.5,
+  /** Half the wheelbase and half the track, for sampling the ground tilt. */
+  footHalfLength: 1.15,
+  footHalfWidth: 1.1,
+  /**
+   * Stop for Ginny only when she is really in the way: on the line ahead, within this many
+   * metres of the track centre (half the rover's width over the tyres, 1.35, plus her
+   * rotor radius, 0.6, and a little margin). Beside the track she can sit close and it rolls past.
+   */
+  yieldHalfWidth: 2.2,
+  /** Metres from the rover's centre to where its nose stops short of Ginny. */
+  yieldGap: 4.2,
+  /** How far ahead the rover looks for Ginny along the track. */
+  yieldLookahead: 25,
+  /** Ginny hovering higher than this above the ground passes over the mast. */
+  yieldMaxAgl: 4,
+  /** Rock-free corridor radius along the track: half the rover's width plus a margin. */
+  corridorRadius: 1.9,
+  /** Past this many horizontal metres the HUD shows which way the rover is. */
+  hintBeyond: 40,
+  /** Rolling radius of the wheels, metres, for spinning them as it drives. */
+  wheelRadius: 0.262,
+  /** After the workshop closes and any install or cleaning is done, seconds before Percy picks its work back up. */
+  resumeSeconds: 2,
+  /**
+   * Setting off again after that: the head turns to face ahead first (giving up after
+   * faceAheadMaxSeconds), then the drive ramps from a stop to full speed over this many seconds.
+   */
+  startRampSeconds: 3,
+  faceAheadMaxSeconds: 4,
+} as const
+
+/** What Percy does when it stops on a drive. Each kind has its own arm motion. */
+export type RoverScienceKind = 'abrade' | 'drill' | 'proximity'
+
+export type RoverScienceDef = {
+  /** Leg index: 0 is the pad to stop 1, 1 is stop 1 to stop 2, and so on. */
+  leg: number
+  /** Fraction of the way along that leg. */
+  at: number
+  kind: RoverScienceKind
+  /**
+   * How long it works there, in drive-window minutes. Night pauses the work, like driving.
+   * Awake, the clock runs at real time, so keep these short enough to watch.
+   */
+  minutes: number
+}
+
+/**
+ * Science stops on the drive. Percy parks, unstows its arm and works the rock in
+ * front of its wheels, then stows and drives on. Missions can ask for a picture
+ * of it at work (`roverWorking` on a shot).
+ */
+export const roverScienceStops: readonly RoverScienceDef[] = [
+  { leg: 0, at: 0.48, kind: 'abrade', minutes: 4 },
+  { leg: 1, at: 0.3, kind: 'proximity', minutes: 3 },
+  { leg: 1, at: 0.72, kind: 'drill', minutes: 6 },
+  { leg: 2, at: 0.5, kind: 'abrade', minutes: 4 },
+  { leg: 3, at: 0.4, kind: 'drill', minutes: 6 },
+  { leg: 4, at: 0.55, kind: 'proximity', minutes: 3 },
+  { leg: 5, at: 0.5, kind: 'abrade', minutes: 4 },
+  { leg: 6, at: 0.45, kind: 'drill', minutes: 6 },
+  { leg: 7, at: 0.5, kind: 'proximity', minutes: 3 },
+  { leg: 8, at: 0.5, kind: 'abrade', minutes: 4 },
+  { leg: 9, at: 0.45, kind: 'drill', minutes: 6 },
+]
+
+/** Phrases for notices and the board. */
+export const roverScienceText: Record<RoverScienceKind, { start: string; doing: string }> = {
+  abrade: { start: 'Percy has stopped to abrade a rock.', doing: 'abrading a rock' },
+  drill: { start: 'Percy has stopped to drill a core sample.', doing: 'drilling a core' },
+  proximity: { start: 'Percy has stopped for a close look at a rock.', doing: 'studying a rock up close' },
+}
+
+/**
+ * Off the pad first. The route on the map starts at the helicopter's pad, but
+ * the rover is parked beside it, so it backs out north-east before turning
+ * for Silt Flats, which keeps it about 4 m or more from the pad centre.
+ */
+export const padExit: readonly { x: number; z: number }[] = [{ x: 5, z: -6.5 }]
+
+/** Stop 0 is the pad; then the nine route stops from docs/map.md. */
+export const roverStops: readonly RoverStopDef[] = [
+  // Percy sets off from the pad once the required pad missions are done (docs/missions.md).
+  { name: 'Landing pad', at: null, departAfter: ['test-flight', 'first-hop', 'ventifacts'] },
+  ...routeStops.map((stop, index) => ({
+    name: stop.name.replace(/^\d+\s*·\s*/, ''),
+    at: stop.at,
+    departAfter: index === 0 ? ['spherule-patch', 'float-rock'] : null,
+  })),
+]
+
+/** The line the wheels follow: the parked spot, off the pad, then the map route after the pad vertex. */
+export const roverDriveLine: readonly { x: number; z: number }[] = [
+  { x: roverPlacement.x, z: roverPlacement.z },
+  ...padExit,
+  ...roverRoutePlan.slice(1).map((point) => plan(point)),
+]
+
+/** Rocks kept off the rover's driving line. Pebbles and cobbles may still lie under the wheels. */
+export const routeKeepOuts: readonly RockKeepOut[] = roverDriveLine.slice(1).map((b, index) => {
+  const a = roverDriveLine[index]
+  return { kind: 'segment', ax: a.x, az: a.z, bx: b.x, bz: b.z, radius: roverTuning.corridorRadius, loose: true }
+})
+
+/** Percy's arm in the scene: how fast its joints turn and where it works. */
+export const roverArmTuning = {
+  /** Joint speed while doing science, rad/s: slow and deliberate. */
+  scienceSpeed: 0.35,
+  /** Joint speed while cleaning Ginny, rad/s, so the whole job takes seconds. */
+  cleanSpeed: 1.1,
+  /** Joints slow down over their last this-many radians, so moves settle rather than stop dead. */
+  easeAngle: 0.25,
+  /**
+   * The ready pose every unfold and fold passes through: the tool over the ground in
+   * front, in the rover's frame (x right, y up from the wheels' contact, z back).
+   */
+  ready: { x: -0.45, y: 0.85, z: -2.3 },
+  /**
+   * Joint groups, by index into armJoints (shoulder turn, shoulder lift, elbow, wrist,
+   * turret), moved one group at a time between the stow and the ready pose. Folding
+   * runs the unfold backwards. The stowed turret sits over the shoulder, so the arm
+   * first swings out from the body, then lifts and opens the elbow together (the
+   * forearm rolling up over the top), and turns the wrist last. Any other start
+   * drags the turret or forearm through the shoulder.
+   */
+  unfoldOrder: [[0], [1, 2], [3, 4]] as readonly (readonly number[])[],
+  foldOrder: [[3, 4], [1, 2], [0]] as readonly (readonly number[])[],
+  /** Where the tool works the ground, in the rover's frame: x right, z back (nose is -z). */
+  workSpot: { x: -0.5, z: -2.05 },
+  /** Close-up spots WATSON visits in turn, metres from workSpot, and seconds at each. */
+  proximitySpots: [
+    { x: 0, z: 0 },
+    { x: 0.22, z: -0.12 },
+    { x: -0.18, z: 0.1 },
+  ],
+  proximitySeconds: 14,
+  /** Height of Ginny's solar panel above its feet, metres. */
+  panelHeight: 0.47,
+  /** The air jet aims at the panel from this far off when the arm can reach. */
+  jetStandoff: 0.45,
+  /** Joint speed while fitting an upgrade, rad/s: brisk, since the install is fast-forwarded. */
+  installSpeed: 1.4,
+} as const
+
+/**
+ * Percy's remote-sensing mast. The model ships with it folded flat on the deck,
+ * so it is stood up at load. The head pans and tilts: it watches Ginny when she
+ * is close and otherwise glances around the plain.
+ */
+export const roverMastTuning = {
+  /** Deploy: radians about the hinge node's own y axis, from the stowed pose to upright. */
+  deployAngle: Math.PI / 2,
+  /** Which way the camera face points once the mast is up, before any pan, in the model's frame (nose is -z). */
+  face: { x: -0.84, z: 0.54 },
+  /**
+   * Ginny closer than this to the mast head, metres, and the head turns to her. Idle, it
+   * follows her the whole time; busy (driving, or working a rock), it looks for
+   * glimpseSeconds and goes back to its job for a gap before looking again.
+   */
+  watchRange: 10,
+  glimpseSeconds: 3,
+  glimpseGap: { min: 12, max: 25 },
+  /** Point on Ginny the head looks at, metres above her feet. */
+  lookHeight: 0.3,
+  /** Head speeds, rad/s. Tracking is brisk; idle glances are slow. */
+  trackSpeed: 1.6,
+  glanceSpeed: 0.55,
+  /** Joints slow over their last this-many radians. */
+  easeAngle: 0.3,
+  /** Tilt limit either side of level, radians. */
+  tiltLimit: 1.2,
+  /** Idle glances: seconds between them, and where on the ground they land (metres, and radians off the nose). */
+  glanceSeconds: { min: 3.5, max: 9 },
+  glanceDistance: { min: 4, max: 18 },
+  glanceBearing: 1.6,
+  /** Now and then it looks well behind instead. */
+  lookBackChance: 0.15,
+} as const
+
+/** Lights Percy really carries: the white LEDs around WATSON and PIXL's flood lamps, on while it images a rock up close. */
+export const roverLedTuning = {
+  /** Seconds lit, then seconds dark, while a close-up study runs: one exposure each cycle. */
+  onSeconds: 2.2,
+  offSeconds: 1.6,
+  colour: '#f4f6ff',
+  /** LED dots around the lens, and how far out from the tool point, metres. */
+  count: 6,
+  ringRadius: 0.035,
+  dotSize: 0.006,
+  /** Soft pool of light on the rock under the tool, metres. */
+  poolRadius: 0.16,
+  poolOpacity: 0.35,
+} as const
+
+/** What the arm does at each spot while it fits an upgrade, in turn. */
+export type InstallPhase = 'cut' | 'weld' | 'fit'
+
+/**
+ * Fitting an upgrade on Ginny. The arm moves between spots on the part being
+ * fitted, cutting with a laser, welding, and pressing the part home, a step every
+ * stepSeconds of real time. Spots are in Ginny's frame from its feet: x right,
+ * y up, z back. Standoffs are how far the tool holds off the spot.
+ */
+export const installTuning = {
+  stepSeconds: 1.1,
+  phases: ['cut', 'weld', 'fit'] as readonly InstallPhase[],
+  standoff: { cut: 0.12, weld: 0.035, fit: 0.07 } as Record<InstallPhase, number>,
+  /** The last share of the install only presses the part home: no sparks. */
+  fitFrom: 0.85,
+  spots: {
+    body: [
+      { x: 0, y: 0.2, z: 0.12 },
+      { x: 0.05, y: 0.24, z: 0.12 },
+      { x: -0.05, y: 0.16, z: 0.12 },
+    ],
+    panel: [
+      { x: 0.12, y: 0.52, z: 0.02 },
+      { x: -0.14, y: 0.52, z: 0.05 },
+      { x: 0.02, y: 0.56, z: -0.04 },
+    ],
+    legs: [
+      { x: 0.26, y: 0.08, z: 0.24 },
+      { x: -0.26, y: 0.08, z: 0.24 },
+      { x: 0.26, y: 0.08, z: -0.24 },
+      { x: -0.26, y: 0.08, z: -0.24 },
+    ],
+    rotors: [
+      { x: 0.45, y: 0.42, z: 0.1 },
+      { x: -0.38, y: 0.36, z: -0.18 },
+      { x: 0.08, y: 0.42, z: 0.46 },
+    ],
+  },
+  /** Sparks per second while the tool is on the spot, and how they fly. */
+  sparks: { cut: 70, weld: 110, speed: 1.8, life: 0.45, size: 0.014 },
+  sparkColour: {
+    cut: { r: 1, g: 0.55, b: 0.2 },
+    weld: { r: 1, g: 0.92, b: 0.75 },
+  },
+  /** The weld's flicker and the laser's glow, as point-light intensity. */
+  weldLight: 1.6,
+  cutLight: 0.6,
+} as const
+
+export type InstallArea = keyof typeof installTuning.spots
+
+/** The cleaning job, in seconds from the button: unfold and reach, puff, then let go. The fold back follows. */
+export const cleanTiming = {
+  blowStart: 3.2,
+  blowEnd: 6,
+  done: 6.4,
+} as const

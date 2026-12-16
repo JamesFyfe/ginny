@@ -4,10 +4,12 @@ import { saveConfig } from '../config/tuning.ts'
 import {
   createCampaign,
   type Campaign,
+  type CraftSpawn,
   type Outbound,
   type StoredFile,
 } from '../game/campaign.ts'
 import type { MissionState } from '../game/mission.ts'
+import type { RoverState } from '../game/rover.ts'
 
 export type SaveState = {
   schemaVersion: typeof saveConfig.schemaVersion
@@ -17,6 +19,10 @@ export type SaveState = {
   missions: MissionState[]
   files: StoredFile[]
   outbound: Outbound[]
+  rover: RoverState
+  owned: string[]
+  panelDust: number
+  spawn: CraftSpawn | null
 }
 
 const memory = new Map<string, string>()
@@ -61,6 +67,10 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
       ...item,
       transfer: { ...item.transfer },
     })),
+    rover: { ...campaign.rover },
+    owned: [...campaign.owned],
+    panelDust: campaign.panelDust,
+    spawn: campaign.spawn ? { ...campaign.spawn } : null,
   }
 }
 
@@ -77,7 +87,11 @@ function isSaveState(value: unknown): value is SaveState {
     typeof saved.insight === 'number' &&
     Array.isArray(saved.missions) &&
     Array.isArray(saved.files) &&
-    Array.isArray(saved.outbound)
+    Array.isArray(saved.outbound) &&
+    typeof saved.rover === 'object' &&
+    saved.rover !== null &&
+    Array.isArray(saved.owned) &&
+    typeof saved.panelDust === 'number'
   )
 }
 

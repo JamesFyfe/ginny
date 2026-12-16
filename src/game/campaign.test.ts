@@ -1,67 +1,152 @@
 import { describe, expect, it } from 'vitest'
+import { sites } from '../config/sites.ts'
 import { timeTuning } from '../config/time.ts'
 import { powerTuning } from '../config/power.ts'
+import { radioTuning } from '../config/radio.ts'
 import {
-  acceptTestFlight,
+  completeMissionNow,
   createCampaign,
   describeTransfer,
+  focusMission,
   formatDuration,
   hasUnsavedProgress,
+  landAt,
+  newMissionsNotice,
+  photoSavedNotice,
+  planSleep,
   skipLink,
+  sleepStep,
   stepCampaign,
   takePhoto,
   waitSeconds,
   waitUntilCharged,
+  wakeFromSleep,
+  type Campaign,
+  type SleepRun,
 } from './campaign.ts'
+import { missions as missionDefs, type MissionState, type ShutterContext } from './mission.ts'
 import { batteryFraction } from './power.ts'
+import { roverPose } from './rover.ts'
 import { clockAt } from './time.ts'
+import { linkBytesPerSecond } from './transfer.ts'
 
 const tick = (dt: number, drawWatts = 0, roverDistance = 0) => ({ dt, drawWatts, roverDistance })
 
+/** Content and tuning values read at run time, so retuning a mission or the radio does not break these. */
+const mission = (id: string) => missionDefs.find((def) => def.id === id)!
+const base = (id: string) => mission(id).insight
+const full = (id: string) => mission(id).insight + mission(id).bonusInsight
+const testShot = mission('test-flight').shots[0]!
+const testMin = testShot.minAgl!
+const trackShot = mission('dust-devil-tracks').shots[0]!
+const trackAgl = (trackShot.minAgl! + trackShot.maxAgl!) / 2
+/** Seconds to send one file of the given size beside the rover, plus a margin. */
+const sendSeconds = (bytes: number) => Math.ceil(bytes / linkBytesPerSecond(0, radioTuning)) + 1
+
+/** Shutter in the air over the pad, on the onboard camera. */
+function shotAt(agl: number, overrides: Partial<ShutterContext> = {}): ShutterContext {
+  return {
+    x: 0,
+    z: 0,
+    yaw: 0,
+    agl,
+    airborne: true,
+    grounded: false,
+    crashed: false,
+    rover: roverPose(createCampaign().rover),
+    ...overrides,
+  }
+}
+
+/** Straight above the parked rover, camera looking level to the north. */
+function aboveRover(agl: number, overrides: Partial<ShutterContext> = {}): ShutterContext {
+  const rover = roverPose(createCampaign().rover)
+  return shotAt(agl, {
+    x: rover.x,
+    z: rover.z,
+    rover: { x: rover.x, z: rover.z, y: 1 },
+    view: { x: rover.x, y: agl + 1, z: rover.z, dx: 0, dy: 0, dz: -1 },
+    ...overrides,
+  })
+}
+
+function lookAt(x: number, y: number, z: number, tx: number, ty: number, tz: number) {
+  const length = Math.hypot(tx - x, ty - y, tz - z)
+  return { x, y, z, dx: (tx - x) / length, dy: (ty - y) / length, dz: (tz - z) / length }
+}
+
+function status(campaign: Campaign, id: string): MissionState['status'] | undefined {
+  return campaign.missions.find((mission) => mission.id === id)?.status
+}
+
+/** Marks missions complete without flying them; one step then opens everything that is ready. */
+function withComplete(campaign: Campaign, ids: string[]): Campaign {
+  const missions = campaign.missions.map((mission) =>
+    ids.includes(mission.id) ? { ...mission, status: 'complete' as const, availableAt: campaign.absSeconds } : mission,
+  )
+  return stepCampaign({ ...campaign, missions }, tick(1))
+}
+
 describe('test flight loop', () => {
-  it('starts full, on sol 1 at 10:00, with the test flight available', () => {
+  it('starts full, on sol 1 at 10:00, with only the test flight available', () => {
     const campaign = createCampaign()
     expect(campaign.batteryWh).toBe(powerTuning.capacityWh)
     expect(campaign.insight).toBe(0)
     expect(formatClockSol(campaign.absSeconds)).toBe('Sol 1')
-    expect(campaign.missions[0]).toEqual({ id: 'test-flight', status: 'available' })
+    expect(campaign.missions[0]).toEqual({
+      id: 'test-flight',
+      status: 'available',
+      taken: [],
+      availableAt: campaign.absSeconds,
+    })
+    expect(campaign.missions.slice(1).every((mission) => mission.status === 'locked')).toBe(true)
   })
 
-  it('rejects a picture until the mission is active and the helicopter is high enough', () => {
+  it('needs no accept step, counts any picture from the minimum height up, Percy included, but not lower', () => {
     const fresh = createCampaign()
-    const early = takePhoto(fresh, 12, true, true)
-    expect(early.files).toEqual([])
-    expect(early.notice).toMatch(/Accept the test flight/)
-
-    const accepted = acceptTestFlight(fresh)
-    expect(accepted.missions[0]?.status).toBe('active')
-    expect(takePhoto(accepted, 12, false, true).notice).toMatch(/Lift off/)
-    const chase = takePhoto(accepted, 12, true, false)
-    expect(chase.notice).toBe('Switch to the onboard camera (C) to take the picture.')
-    expect(chase.files).toEqual([])
-    expect(chase.missions[0]?.status).toBe('active')
-    const low = takePhoto(accepted, 9.9, true, true)
-    expect(low.notice).toMatch(/10 m/)
+    // A picture that fits nothing is still a picture: no warning, nothing sent.
+    const parked = takePhoto(fresh, aboveRover(0, { airborne: false, grounded: true }))
+    expect(parked.notice).toBe(photoSavedNotice)
+    expect(parked.files).toEqual([])
+    expect(parked.missions[0]?.status).toBe('available')
+    const low = takePhoto(fresh, aboveRover(testMin - 0.1))
+    expect(low.notice).toBe(photoSavedNotice)
     expect(low.files).toEqual([])
-    expect(low.missions[0]?.status).toBe('active')
+    expect(takePhoto(fresh, aboveRover(testMin)).files).toHaveLength(1)
+    // Looking down at the rover counts too.
+    const rover = roverPose(fresh.rover)
+    const down = takePhoto(fresh, aboveRover(testMin + 2, { view: { x: rover.x, y: 13, z: rover.z, dx: 0, dy: -1, dz: 0 } }))
+    expect(down.files).toHaveLength(1)
+    // So does a picture from far off to the side.
+    const side = takePhoto(
+      fresh,
+      shotAt(testMin + 2, { x: 60, z: 0, rover: { x: rover.x, z: rover.z, y: 1 }, view: lookAt(60, 13, 0, rover.x, 1, rover.z) }),
+    )
+    expect(side.files).toHaveLength(1)
   })
 
-  it('stores a picture at 10 m and pays 15 Insight once the rover has it', () => {
-    const shot = takePhoto(acceptTestFlight(createCampaign()), 10, true, true)
-    expect(shot.files[0]).toMatchObject({ bytes: 1_600_000, agl: 10 })
+  it('stores a picture and pays its Insight once the rover has it', () => {
+    const shot = takePhoto(createCampaign(), aboveRover(testMin))
+    expect(shot.files[0]).toMatchObject({ bytes: testShot.bytes, agl: testMin })
     expect(shot.missions[0]?.status).toBe('captured')
     expect(shot.outbound[0]?.transfer.bytesSent).toBe(0)
+    expect(takePhoto(shot, aboveRover(testMin + 2)).notice).toBe(photoSavedNotice)
 
-    const done = stepCampaign(shot, tick(20))
-    expect(done.insight).toBe(15)
-    expect(done.notice).toMatch(/Insight \+15/)
+    const done = stepCampaign(shot, tick(sendSeconds(testShot.bytes)))
+    expect(done.insight).toBe(full('test-flight'))
+    // Everything the test flight opens is on the board straight away.
+    expect(done.notice).toMatch(
+      new RegExp(`^Test flight complete\\. Insight \\+${full('test-flight')}.* New missions: First hop and Rover portrait\\.$`),
+    )
     expect(done.missions[0]?.status).toBe('complete')
+    expect(status(done, 'first-hop')).toBe('available')
+    expect(status(done, 'rover-portrait')).toBe('available')
     expect(done.files).toEqual([])
     expect(done.outbound).toEqual([])
   })
 
   it('does not move bytes beyond radio range', () => {
-    const shot = takePhoto(acceptTestFlight(createCampaign()), 12.4, true, true)
+    const shot = takePhoto(createCampaign(), aboveRover(testMin + 2.4))
     const held = stepCampaign(shot, tick(20, 0, 400))
     expect(held.insight).toBe(0)
     expect(held.outbound[0]?.transfer.bytesSent).toBe(0)
@@ -69,24 +154,243 @@ describe('test flight loop', () => {
     expect(describeTransfer(held.outbound[0]!, 400)).toMatch(/no link/)
   })
 
-  it('pays the bonus on the target sol and only the base after it', () => {
-    const shot = takePhoto(acceptTestFlight(createCampaign()), 11, true, true)
+  it('pays the bonus within bonusSols of the mission opening, and only the base after', () => {
+    const shot = takePhoto(createCampaign(), aboveRover(testMin + 1))
+    expect(shot.outbound[0]?.targetSol).toBe(2)
+    // Early on sol 2 and sol 3, before Percy's drive window, so its news does not cover the award.
     const onTime = stepCampaign(
-      { ...shot, absSeconds: shot.absSeconds + timeTuning.solSeconds },
-      tick(20),
+      { ...shot, absSeconds: shot.absSeconds + (timeTuning.solSeconds * 19) / 24 },
+      tick(sendSeconds(testShot.bytes)),
     )
     expect(clockAt(onTime.absSeconds, timeTuning).sol).toBe(2)
-    expect(onTime.insight).toBe(15)
+    expect(onTime.insight).toBe(full('test-flight'))
+    expect(onTime.notice).toMatch(
+      new RegExp(`including a \\+${mission('test-flight').bonusInsight} bonus for being ahead of schedule`),
+    )
 
     const late = stepCampaign(
-      { ...shot, absSeconds: shot.absSeconds + timeTuning.solSeconds * 2 },
-      tick(20),
+      { ...shot, absSeconds: shot.absSeconds + (timeTuning.solSeconds * 43) / 24 },
+      tick(sendSeconds(testShot.bytes)),
     )
     expect(clockAt(late.absSeconds, timeTuning).sol).toBe(3)
-    expect(late.insight).toBe(10)
-    expect(late.notice).toBe('Insight +10.')
+    expect(late.insight).toBe(base('test-flight'))
+    expect(late.notice).toMatch(new RegExp(`^Test flight complete\\. Insight \\+${base('test-flight')}\\.`))
+  })
+
+  it('counts the bonus window from when the mission opened, not from the start', () => {
+    const later = { ...createCampaign() }
+    later.absSeconds += timeTuning.solSeconds * 3
+    const opened = withComplete(later, ['test-flight'])
+    const hop = opened.missions.find((mission) => mission.id === 'first-hop')
+    expect(hop?.availableAt).toBe(later.absSeconds + 1)
+    const flag = sites['first-hop']
+    // Landing on the flag the same sol it opened earns the bonus at once.
+    expect(landAt(opened, flag.x, flag.z).insight).toBe(full('first-hop'))
+    // Two sols after it opened is past its one-sol bonus window, wherever the game started.
+    const late = { ...opened, absSeconds: opened.absSeconds + timeTuning.solSeconds * 2 }
+    expect(landAt(late, flag.x, flag.z).insight).toBe(base('first-hop'))
+  })
+
+  it('completes the first hop on landing inside the circle, with nothing to send', () => {
+    const opened = withComplete(createCampaign(), ['test-flight'])
+    const flag = sites['first-hop']
+    const radius = mission('first-hop').shots[0]!.radius!
+    const flying = stepCampaign(opened, { ...tick(1), airborne: true, craft: { x: flag.x, z: flag.z, agl: 3 } })
+    expect(flying.missions.find((mission) => mission.id === 'first-hop')?.status).toBe('available')
+    const wide = stepCampaign(opened, { ...tick(1), grounded: true, craft: { x: flag.x + radius + 1, z: flag.z, agl: 0 } })
+    expect(wide.missions.find((mission) => mission.id === 'first-hop')?.status).toBe('available')
+    const landed = stepCampaign(opened, { ...tick(1), grounded: true, craft: { x: flag.x + radius / 2, z: flag.z, agl: 0 } })
+    expect(landed.missions.find((mission) => mission.id === 'first-hop')?.status).toBe('complete')
+    expect(landed.outbound).toEqual([])
+    expect(landed.notice).toMatch(new RegExp(`^First hop complete\\. Insight \\+${full('first-hop')}`))
+  })
+
+  it('holds the link while airborne and resumes it on the ground', () => {
+    const shot = takePhoto(createCampaign(), aboveRover(testMin + 2))
+    expect(shot.outbound).toHaveLength(1)
+    const flying = stepCampaign(shot, { ...tick(600), airborne: true })
+    expect(flying.outbound[0]?.transfer.bytesSent).toBe(0)
+    const parked = stepCampaign(flying, { ...tick(600), grounded: true })
+    expect(parked.outbound).toHaveLength(0)
   })
 })
+
+describe('missions in general', () => {
+  // Percy at work is done too, so the tracks fit on a board of three beside the portrait and ventifacts.
+  const tracksReady = () =>
+    focusMission(withComplete(createCampaign(), ['test-flight', 'first-hop', 'percy-at-work']), 'dust-devil-tracks')
+  const over = (id: 'tracks-1' | 'tracks-2' | 'tracks-3', agl = trackAgl) => shotAt(agl, { x: sites[id].x, z: sites[id].z })
+
+  it('pays a survey only when the last of its files reaches the rover', () => {
+    let campaign = tracksReady()
+    expect(status(campaign, 'dust-devil-tracks')).toBe('available')
+    // Out of order, or too high: just pictures, counted for nothing.
+    expect(takePhoto(campaign, over('tracks-2')).files).toEqual([])
+    // Too high: the notice says why it did not count for the mission on the board.
+    const tooHigh = Math.round(trackShot.maxAgl! + 5)
+    expect(takePhoto(campaign, over('tracks-1', tooHigh)).notice).toBe(
+      `${photoSavedNotice} Not for Dust-devil tracks: Too high: ${tooHigh} m, stay under ${trackShot.maxAgl} m.`,
+    )
+    campaign = takePhoto(campaign, over('tracks-1'))
+    expect(campaign.notice).toMatch(/1 of 3/)
+    // The first file lands while the survey is still open: no pay yet.
+    campaign = stepCampaign(campaign, tick(sendSeconds(trackShot.bytes)))
+    expect(campaign.outbound).toHaveLength(0)
+    expect(campaign.insight).toBe(0)
+    expect(status(campaign, 'dust-devil-tracks')).toBe('active')
+    campaign = takePhoto(campaign, over('tracks-2'))
+    campaign = takePhoto(campaign, over('tracks-3'))
+    expect(status(campaign, 'dust-devil-tracks')).toBe('captured')
+    expect(campaign.files).toHaveLength(2)
+    // One file at a time: a short step moves only the oldest.
+    const partial = stepCampaign(campaign, tick(5))
+    expect(partial.outbound[0]?.transfer.bytesSent).toBeGreaterThan(0)
+    expect(partial.outbound[1]?.transfer.bytesSent).toBe(0)
+    const done = stepCampaign(campaign, tick(2 * sendSeconds(trackShot.bytes)))
+    expect(done.insight).toBe(full('dust-devil-tracks'))
+    expect(done.files).toEqual([])
+    expect(status(done, 'dust-devil-tracks')).toBe('complete')
+  })
+
+  it('switches missions at any time and keeps each one\'s pictures', () => {
+    let campaign = takePhoto(tracksReady(), over('tracks-1'))
+    expect(status(campaign, 'dust-devil-tracks')).toBe('active')
+    campaign = focusMission(campaign, 'rover-portrait')
+    expect(campaign.focus).toBe('rover-portrait')
+    campaign = focusMission(campaign, 'dust-devil-tracks')
+    expect(campaign.missions.find((mission) => mission.id === 'dust-devil-tracks')?.taken).toEqual([0])
+    // A mission that is not on the board cannot be focused.
+    expect(focusMission(campaign, 'float-rock')).toBe(campaign)
+  })
+
+  it('counts a picture for another open mission when the focused one does not fit', () => {
+    const campaign = focusMission(
+      withComplete(createCampaign(), ['test-flight', 'first-hop', 'percy-at-work']),
+      'rover-portrait',
+    )
+    const shot = takePhoto(campaign, over('tracks-1'))
+    expect(status(shot, 'dust-devil-tracks')).toBe('active')
+    expect(status(shot, 'rover-portrait')).toBe('available')
+    expect(shot.focus).toBe('dust-devil-tracks')
+    expect(shot.notice).toMatch(/For Dust-devil tracks\. 1 of 3/)
+  })
+
+  it("opens a stop's whole plan when the rover arrives, and upgrade missions once they are owned", () => {
+    const padDone = withComplete(createCampaign(), [
+      'test-flight',
+      'first-hop',
+      'rover-portrait',
+      'percy-at-work',
+      'ventifacts',
+      'dust-devil-tracks',
+    ])
+    const atStop = stepCampaign({ ...padDone, rover: { ...padDone.rover, stop: 1 } }, tick(1))
+    expect(status(atStop, 'spherule-patch')).toBe('available')
+    expect(status(atStop, 'pedestal-crater')).toBe('available')
+    expect(atStop.notice).toBe('New missions: Spherule patch and Pedestal crater.')
+    expect(status(atStop, 'float-rock')).toBe('locked')
+    const bought = stepCampaign({ ...atStop, owned: ['battery-1'] }, tick(1))
+    expect(status(bought, 'float-rock')).toBe('available')
+    expect(bought.notice).toBe('New mission: Float rock.')
+  })
+})
+
+describe('new missions', () => {
+  it('words one or several', () => {
+    expect(newMissionsNotice([])).toBe('')
+    expect(newMissionsNotice(['A'])).toBe('New mission: A.')
+    expect(newMissionsNotice(['A', 'B', 'C'])).toBe('New missions: A, B and C.')
+  })
+
+  it('has no limit on the board', () => {
+    const open = withComplete(createCampaign(), ['test-flight', 'first-hop'])
+    const ids = open.missions.filter((m) => m.status === 'available').map((m) => m.id)
+    expect(ids).toEqual(['rover-portrait', 'percy-at-work', 'ventifacts', 'dust-devil-tracks'])
+  })
+})
+
+describe('playtest complete', () => {
+  it('pays an open mission at once and drops its queued files', () => {
+    const shot = takePhoto(createCampaign(), aboveRover(testMin + 5))
+    expect(shot.outbound).toHaveLength(1)
+    const done = completeMissionNow(shot, 'test-flight')
+    expect(status(done, 'test-flight')).toBe('complete')
+    expect(done.insight).toBe(full('test-flight'))
+    expect(done.outbound).toEqual([])
+    expect(done.files).toEqual([])
+    expect(status(done, 'first-hop')).toBe('available')
+  })
+
+  it('leaves a locked or finished mission alone', () => {
+    const fresh = createCampaign()
+    expect(completeMissionNow(fresh, 'first-hop')).toBe(fresh)
+    const done = completeMissionNow(fresh, 'test-flight')
+    expect(completeMissionNow(done, 'test-flight')).toBe(done)
+  })
+})
+
+describe('played sleep', () => {
+  /** Plays a sleep the way the scene does: a slice at a time, with the radio path each slice. */
+  function play(campaign: Campaign, run: SleepRun, distance: (c: Campaign) => number, slice = 600) {
+    let current = campaign
+    let state = run
+    for (let i = 0; i < 10_000; i += 1) {
+      const step = sleepStep(current, state, slice, distance(current))
+      current = step.campaign
+      state = step.run
+      if (step.done) return { campaign: wakeFromSleep(current, state, distance(current)), run: state }
+    }
+    throw new Error('sleep never ended')
+  }
+
+  it('sends every queued file, not just the first, from far away', () => {
+    let campaign = tracksReadyFar()
+    const run = planSleep(campaign, 'send', 200)
+    expect(run).not.toBeNull()
+    const woke = play(campaign, run!, () => 200)
+    campaign = woke.campaign
+    expect(campaign.outbound).toEqual([])
+    expect(status(campaign, 'dust-devil-tracks')).toBe('complete')
+    expect(campaign.insight).toBe(full('dust-devil-tracks'))
+  })
+
+  it('stops and says so when the link is lost part way, instead of leaving the file stuck', () => {
+    const shot = takePhoto(createCampaign(), aboveRover(testMin + 5))
+    const run = planSleep(shot, 'send', 250)!
+    // Percy drives off mid-sleep: past radio range after the first slice.
+    const woke = play(shot, run, (c) => (c.absSeconds > shot.absSeconds ? 400 : 250))
+    expect(woke.campaign.outbound).toHaveLength(1)
+    expect(woke.campaign.notice).toMatch(/No link to the rover from here/)
+    expect(woke.run.elapsed).toBeLessThan(run.seconds)
+  })
+
+  it('wakes as soon as the battery is full', () => {
+    const night = { ...createCampaign(), absSeconds: 0, batteryWh: 0.5 }
+    const run = planSleep(night, 'charge', 0)!
+    const woke = play(night, run, () => 0, 120)
+    expect(batteryFraction(woke.campaign.batteryWh, powerTuning)).toBeGreaterThanOrEqual(0.995)
+    expect(woke.campaign.notice).toMatch(/^Waited/)
+  })
+
+  it('has nothing to plan when there is nothing to wait for', () => {
+    expect(planSleep(createCampaign(), 'charge', 0)).toBeNull()
+    expect(planSleep(createCampaign(), 'send', 0)).toBeNull()
+    expect(planSleep(createCampaign(), 'time', 0, 0)).toBeNull()
+  })
+})
+
+/** Three track photos queued, as if taken and the craft then parked far from the rover. */
+function tracksReadyFar(): Campaign {
+  let campaign = focusMission(
+    withComplete(createCampaign(), ['test-flight', 'first-hop', 'percy-at-work']),
+    'dust-devil-tracks',
+  )
+  for (const id of ['tracks-1', 'tracks-2', 'tracks-3'] as const) {
+    campaign = takePhoto(campaign, shotAt(trackAgl, { x: sites[id].x, z: sites[id].z }))
+  }
+  expect(campaign.outbound).toHaveLength(3)
+  return campaign
+}
 
 describe('time skips', () => {
   it('charges through the night and stops once the pack is full', () => {
@@ -99,7 +403,7 @@ describe('time skips', () => {
   })
 
   it('does not skip time when the link cannot carry the file', () => {
-    const shot = takePhoto(acceptTestFlight(createCampaign()), 15, true, true)
+    const shot = takePhoto(createCampaign(), aboveRover(testMin + 5))
     const skipped = skipLink(shot, 400)
     expect(skipped.absSeconds).toBe(shot.absSeconds)
     expect(skipped.outbound[0]?.transfer.bytesSent).toBe(0)
@@ -107,9 +411,9 @@ describe('time skips', () => {
   })
 
   it('finishes a send beside the rover when the wait is skipped', () => {
-    const shot = takePhoto(acceptTestFlight(createCampaign()), 15, true, true)
+    const shot = takePhoto(createCampaign(), aboveRover(testMin + 5))
     const skipped = skipLink(shot, 0)
-    expect(skipped.insight).toBe(15)
+    expect(skipped.insight).toBe(full('test-flight'))
     expect(skipped.outbound).toEqual([])
   })
 
@@ -122,10 +426,12 @@ describe('time skips', () => {
 
 describe('battery empty', () => {
   it('warns once when a flight drains the pack', () => {
-    const drained = stepCampaign(createCampaign(), tick(200, 350))
+    // Enough draw to empty the pack in 100 s, whatever its size.
+    const drainWatts = (powerTuning.capacityWh * 3600) / 100
+    const drained = stepCampaign(createCampaign(), tick(200, drainWatts))
     expect(drained.batteryWh).toBe(0)
     expect(drained.notice).toMatch(/battery is empty/i)
-    const again = stepCampaign(drained, tick(1, 350))
+    const again = stepCampaign(drained, tick(1, drainWatts))
     expect(again.notice).toBe(drained.notice)
     expect(again.noticeId).toBe(drained.noticeId)
   })
@@ -144,7 +450,7 @@ describe('unsaved progress', () => {
     const saved = createCampaign()
     const later = stepCampaign(saved, tick(30))
     expect(hasUnsavedProgress(later, saved)).toBe(false)
-    const shot = takePhoto(acceptTestFlight(saved), 12, true, true)
+    const shot = takePhoto(saved, aboveRover(testMin + 2))
     expect(hasUnsavedProgress(shot, saved)).toBe(true)
   })
 })

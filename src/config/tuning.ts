@@ -1,6 +1,8 @@
 import type { FlightConfig } from '../game/flight.ts'
 import type { RockKeepOut } from '../game/rocks.ts'
 import type { TerrainConfig } from '../game/terrain.ts'
+import { mapLayout } from './map.ts'
+import { playArea } from './playArea.ts'
 
 /** Renderer switch. Sky colours live in sky.ts; the ground colour is on the terrain mesh. */
 export const sceneTuning = {
@@ -17,15 +19,21 @@ export const physics = {
 
 const earthSeaLevelDensity = 1.225
 
-/** Full-collective thrust over weight. Comfortably above 1 so hover and liftoff stay easy. */
-const thrustToWeight = 1.3
+/**
+ * Full-collective thrust over weight. Above 1 so hover and liftoff stay easy,
+ * but low enough that climbs are deliberate and the craft feels its weight.
+ */
+const thrustToWeight = 1.25
 
 /**
  * Tilt at which full thrust only just holds altitude out of ground effect.
- * The assisted limit sits well inside it, so top speed stays modest.
+ * Holding power up opens the assisted limit to here, so full power buys speed, not height.
  */
 const zeroClimbTilt = Math.acos(1 / thrustToWeight)
-const assistedTiltCap = (40 * Math.PI) / 180
+/** Assisted tilt at full stick with no power input: gentle at slow speed. */
+const hoverTilt = (22.4 * Math.PI) / 180
+/** Assisted tilt at full stick while holding power down. */
+const descentTilt = (16 * Math.PI) / 180
 
 /**
  * First-flight handling. About two minutes and 150 m is the target once you
@@ -36,15 +44,28 @@ export const flightTuning = {
   gravity: physics.gravity,
   airDensity: earthSeaLevelDensity * physics.airDensityRatio,
   dragArea: 0.08,
+  /** Game drag on ground speed, N/(m/s)²: full tilt with power held tops out near 19 m/s. */
+  speedDrag: 0.0132,
   thrustToWeight,
   rotorTau: 0.34,
   collectiveRate: 0.45,
+  /** Parked, holding power down empties the collective in about a third of a second. */
+  groundCollectiveDrop: 3,
+  /** Assisted: power down with the feet this close, m, cuts the rotor. A drop from here is ~1 m/s. */
+  rotorCutClearance: 0.15,
+  autoShutdownSeconds: 5,
   hoverCollectiveRate: 0.5,
+  /** Assisted pitch/roll: share of the lift lost to tilt that power makes up. */
+  tiltLiftAssist: 1,
   /**
-   * Assisted pitch/roll limit. Never past acos(1 / thrustToWeight), where full
-   * thrust stops climbing; capped lower so forward speed builds gently.
+   * Assisted pitch/roll limit while holding power up: acos(1 / thrustToWeight),
+   * about 37°, where full thrust holds altitude without climbing.
    */
-  maxTilt: Math.min(zeroClimbTilt, assistedTiltCap),
+  maxTilt: zeroClimbTilt,
+  /** Share of maxTilt with no power input held: about 22°. */
+  hoverTiltShare: hoverTilt / zeroClimbTilt,
+  /** Share of maxTilt while holding power down: about 16°. */
+  descentTiltShare: descentTilt / zeroClimbTilt,
   attitudeStiffness: 90,
   attitudeDamping: 16,
   attitudeReturnStiffness: 11,
@@ -71,9 +92,9 @@ export const flightTuning = {
   groundEffectHeight: 2.2,
   liftoffFactor: 1.06,
   groundSettle: 10,
-  hardLandingSpeed: 1.6,
-  hardLandingSlide: 3,
-  hardLandingTilt: (9 * Math.PI) / 180,
+  hardLandingSpeed: 2.4,
+  hardLandingSlide: 4.2,
+  hardLandingTilt: (14 * Math.PI) / 180,
   windX: 1.5,
   windZ: 0,
   windAccelX: 0.02,
@@ -86,13 +107,22 @@ export const flightTuning = {
   horizontalBleedTau: 8,
   manualAttitudeRate: 0.95,
   manualAttitudeTau: 0.045,
-  hoverPowerWatts: 350,
+  /** Out-of-ground-effect hover draw: a full 7 Wh pack hovers about 75 s. */
+  hoverPowerWatts: 336,
+  /** Extra draw at speedPowerRef: about 1.1× hover at 11 m/s cruise, 1.7× flat out. */
+  speedPowerGain: 0.2,
+  /** Speed, m/s, where the extra draw equals speedPowerGain; about top speed. */
+  speedPowerRef: 19,
+  /** Extra draw grows with speed cubed, like parasite power. */
+  speedPowerExponent: 3,
   contactFriction: 0.95,
-  contactRestitution: 0.05,
+  legFriction: 0.45,
+  groundYawRotor: 0.3,
+  contactRestitution: 0.02,
   inertia: 0.42,
-  breakupSpeed: 4.4,
-  breakupSlide: 7,
-  legBreakImpulse: 1.75,
+  breakupSpeed: 5.8,
+  breakupSlide: 9,
+  legBreakImpulse: 2.8,
 } satisfies FlightConfig
 
 // The meshed patch is 200 m, and the noise continues past it so flight and later chunks can sample it.
@@ -117,6 +147,10 @@ export const terrainTuning = {
   rockWavelength: 26,
   rockOctaves: 3,
   rockThreshold: 0.62,
+  // The rest of the map, low detail, around this patch. Layout lives in map.ts.
+  map: mapLayout,
+  // Full terrain only where the player is expected to fly; plain sand past it.
+  playArea,
 } satisfies TerrainConfig
 
 export const cameraTuning = {
@@ -129,10 +163,17 @@ export const cameraTuning = {
   follow: 4.5,
   droneHeight: 0.24,
   droneForward: 0.3,
+  /** Onboard camera tilt below the nose, radians: rest, and the range the mouse aims through. */
+  droneTilt: 0.05,
+  droneTiltMin: -Math.PI / 2,
+  droneTiltMax: Math.PI / 2,
   /** Radians of orbit per pixel of mouse movement. */
   lookSensitivity: 0.0022,
-  lookPitchMin: -0.5,
+  /** Symmetric: the chase camera can look as far up at the craft as it looks down. */
+  lookPitchMin: -1.05,
   lookPitchMax: 1.05,
+  /** How fast the chase camera swings back behind the craft, 1/s. Higher is snappier. */
+  recenterRate: 2.5,
 } as const
 
 export const inputTuning = {
@@ -154,7 +195,7 @@ export const droneVisual = {
 } as const
 
 /**
- * Perseverance on the pad, ahead and to the left, facing the helicopter.
+ * Percy (Perseverance) on the pad, ahead and to the left, facing the helicopter.
  * The chase camera looks down the nose, and the tuning panel covers the right.
  */
 export const roverPlacement = {
@@ -202,6 +243,8 @@ export type FlightLevaValues = {
   maxTiltDeg: number
   rotorTau: number
   thrustToWeight: number
+  speedDrag: number
+  speedPowerGain: number
   groundEffect: number
   wind: number
   hardVertical: number
@@ -215,6 +258,8 @@ export const defaultFlightLeva: FlightLevaValues = {
   maxTiltDeg: (flightTuning.maxTilt * 180) / Math.PI,
   rotorTau: flightTuning.rotorTau,
   thrustToWeight: flightTuning.thrustToWeight,
+  speedDrag: flightTuning.speedDrag,
+  speedPowerGain: flightTuning.speedPowerGain,
   groundEffect: flightTuning.groundEffect,
   wind: flightTuning.windAccelX,
   hardVertical: flightTuning.hardLandingSpeed,
@@ -240,6 +285,8 @@ export function viewConfigFromLeva(values: FlightLevaValues): FlightViewConfig {
       maxTilt: (values.maxTiltDeg * Math.PI) / 180,
       rotorTau: values.rotorTau,
       thrustToWeight: values.thrustToWeight,
+      speedDrag: values.speedDrag,
+      speedPowerGain: values.speedPowerGain,
       groundEffect: values.groundEffect,
       windX: flightTuning.windX * windScale,
       windAccelX: values.wind,
@@ -253,5 +300,5 @@ export function viewConfigFromLeva(values: FlightLevaValues): FlightViewConfig {
 /** Browser save. The snapshot is the last visit to the rover. */
 export const saveConfig = {
   key: 'ginny-save',
-  schemaVersion: 2,
+  schemaVersion: 3,
 } as const

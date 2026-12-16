@@ -1,0 +1,592 @@
+/**
+ * Upgrades the rover's arm installs, and the configs they derive.
+ * Effects in upgrades.json are either targets ("capacityWh": 24 — the highest
+ * owned target wins), scales (multiplied together), or added mass (summed).
+ */
+
+import upgradesJson from '../content/upgrades.json'
+import { dustTuning } from '../config/campaign.ts'
+import { powerTuning } from '../config/power.ts'
+import { radioTuning, type RadioConfig } from '../config/radio.ts'
+import { flightTuning } from '../config/tuning.ts'
+import type { Campaign } from './campaign.ts'
+import type { DustConfig } from './dust.ts'
+import type { FlightConfig } from './flight.ts'
+import type { BatteryConfig } from './power.ts'
+
+export const upgradeParts = [
+  'battery',
+  'antenna',
+  'solar',
+  'rotors',
+  'legs',
+  'coating',
+  'bladeEdges',
+  'longBlades',
+  'gyro',
+  'camera',
+  'spectrometer',
+  'sampler',
+  'radar',
+  'flashlight',
+] as const
+
+export type UpgradePart = (typeof upgradeParts)[number]
+
+export type UpgradeEffects = {
+  /** Pack size target, Wh. */
+  capacityWh?: number
+  /** Panel peak target, W. */
+  panelPeakWatts?: number
+  /** Radio range target, m. */
+  radioRangeMetres?: number
+  /** Multiplies the radio's rate at zero distance. */
+  linkRateScale?: number
+  /** Multiplies the radio's falloff distance, so the rate holds up further out. */
+  linkFalloffScale?: number
+  /** Added to the craft's mass, kg. */
+  massKg?: number
+  /** Multiplies hover power at the same weight (better blades). */
+  hoverPowerScale?: number
+  /** Multiplies full-collective thrust (better blades). */
+  thrustScale?: number
+  /** Multiplies the touchdown speed and skid load a leg survives. */
+  legStrengthScale?: number
+  /** Multiplies how hard a blade can clip the ground or a rock and keep turning. */
+  bladeToughness?: number
+  /** Multiplies how fast rotor wash coats the solar panel. */
+  dustRateScale?: number
+  /** Multiplies how much of the wind pushes the craft. */
+  windScale?: number
+}
+
+export type UpgradeDef = {
+  id: string
+  name: string
+  part: UpgradePart
+  description: string
+  cost: number
+  /** Offered once the rover has reached this stop. */
+  stop: number
+  /** Game minutes Percy's arm takes to fit it. */
+  installMinutes: number
+  effects: UpgradeEffects
+}
+
+const effectKeys = [
+  'capacityWh',
+  'panelPeakWatts',
+  'radioRangeMetres',
+  'linkRateScale',
+  'linkFalloffScale',
+  'massKg',
+  'hoverPowerScale',
+  'thrustScale',
+  'legStrengthScale',
+  'bladeToughness',
+  'dustRateScale',
+  'windScale',
+] as const satisfies readonly (keyof UpgradeEffects)[]
+
+const scaleKeys = [
+  'linkRateScale',
+  'linkFalloffScale',
+  'hoverPowerScale',
+  'thrustScale',
+  'legStrengthScale',
+  'bladeToughness',
+  'dustRateScale',
+  'windScale',
+] as const satisfies readonly (keyof UpgradeEffects)[]
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function requireString(obj: Record<string, unknown>, key: string, label: string): string {
+  const value = obj[key]
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new Error(`${label}: "${key}" must be a non-empty string`)
+  }
+  return value
+}
+
+function requireNumber(obj: Record<string, unknown>, key: string, label: string): number {
+  const value = obj[key]
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+    throw new Error(`${label}: "${key}" must be a non-negative number`)
+  }
+  return value
+}
+
+function parseEffects(raw: unknown, label: string): UpgradeEffects {
+  if (!isRecord(raw)) throw new Error(`${label}: "effects" must be an object`)
+  const effects: UpgradeEffects = {}
+  for (const key of Object.keys(raw)) {
+    if (!(effectKeys as readonly string[]).includes(key)) {
+      throw new Error(`${label}: unknown effect "${key}"`)
+    }
+    const value = raw[key]
+    if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) {
+      throw new Error(`${label}: effect "${key}" must be a non-negative number`)
+    }
+    effects[key as keyof UpgradeEffects] = value
+  }
+  for (const key of scaleKeys) {
+    if (effects[key] === 0) throw new Error(`${label}: effect "${key}" cannot be 0`)
+  }
+  return effects
+}
+
+function parseUpgradeDef(raw: unknown, index: number): UpgradeDef {
+  const label = `upgrades[${index}]`
+  if (!isRecord(raw)) throw new Error(`${label} must be an object`)
+  const part = requireString(raw, 'part', label)
+  if (!(upgradeParts as readonly string[]).includes(part)) {
+    throw new Error(`${label}: unknown part "${part}"`)
+  }
+  const stop = requireNumber(raw, 'stop', label)
+  if (!Number.isInteger(stop)) throw new Error(`${label}: "stop" must be a whole number`)
+  const installMinutes = requireNumber(raw, 'installMinutes', label)
+  if (installMinutes <= 0) throw new Error(`${label}: "installMinutes" must be above 0`)
+  return {
+    id: requireString(raw, 'id', label),
+    name: requireString(raw, 'name', label),
+    part: part as UpgradePart,
+    description: requireString(raw, 'description', label),
+    cost: requireNumber(raw, 'cost', label),
+    stop,
+    installMinutes,
+    effects: parseEffects(raw.effects, label),
+  }
+}
+
+export function parseUpgrades(raw: unknown): UpgradeDef[] {
+  if (!Array.isArray(raw)) throw new Error('upgrades must be an array')
+  const defs = raw.map((entry, index) => parseUpgradeDef(entry, index))
+  const seen = new Set<string>()
+  for (const def of defs) {
+    if (seen.has(def.id)) throw new Error(`upgrades: duplicate id "${def.id}"`)
+    seen.add(def.id)
+  }
+  return defs
+}
+
+export const upgrades: readonly UpgradeDef[] = Object.freeze(parseUpgrades(upgradesJson))
+
+export function upgradeById(id: string, defs: readonly UpgradeDef[] = upgrades): UpgradeDef | undefined {
+  return defs.find((def) => def.id === id)
+}
+
+/* Queries */
+
+export function isOwned(campaign: Pick<Campaign, 'owned'>, id: string): boolean {
+  return campaign.owned.includes(id)
+}
+
+export function isOffered(campaign: Pick<Campaign, 'rover'>, def: UpgradeDef): boolean {
+  return campaign.rover.stop >= def.stop
+}
+
+export function canAfford(campaign: Pick<Campaign, 'insight'>, def: UpgradeDef): boolean {
+  return campaign.insight >= def.cost
+}
+
+/** Everything on offer at this stop, owned ones included, in content order. */
+export function offeredUpgrades(
+  campaign: Pick<Campaign, 'rover'>,
+  defs: readonly UpgradeDef[] = upgrades,
+): UpgradeDef[] {
+  return defs.filter((def) => isOffered(campaign, def))
+}
+
+/** What the workshop shows: on offer here and not yet installed, in content order. */
+export function availableUpgrades(
+  campaign: Pick<Campaign, 'rover' | 'owned'>,
+  defs: readonly UpgradeDef[] = upgrades,
+): UpgradeDef[] {
+  return defs.filter((def) => isOffered(campaign, def) && !isOwned(campaign, def.id))
+}
+
+/** Upgrades first offered on arriving at a stop after `fromStop`, up to and including `toStop`. */
+export function newlyOffered(fromStop: number, toStop: number, defs: readonly UpgradeDef[] = upgrades): UpgradeDef[] {
+  return defs.filter((def) => def.stop > fromStop && def.stop <= toStop)
+}
+
+/** Upgrades a later stop will offer. */
+export function upcomingUpgrades(
+  campaign: Pick<Campaign, 'rover'>,
+  defs: readonly UpgradeDef[] = upgrades,
+): UpgradeDef[] {
+  return defs.filter((def) => !isOffered(campaign, def))
+}
+
+export type BuyCheck = 'ok' | 'unknown' | 'owned' | 'not-offered' | 'insight'
+
+export function buyCheck(
+  campaign: Pick<Campaign, 'owned' | 'rover' | 'insight'>,
+  id: string,
+  defs: readonly UpgradeDef[] = upgrades,
+): BuyCheck {
+  const def = upgradeById(id, defs)
+  if (!def) return 'unknown'
+  if (isOwned(campaign, id)) return 'owned'
+  if (!isOffered(campaign, def)) return 'not-offered'
+  if (!canAfford(campaign, def)) return 'insight'
+  return 'ok'
+}
+
+/**
+ * Pays for an upgrade and hands it to Percy's arm. It counts as installed only
+ * once finishInstall runs, after the arm has fitted it. `ok` is false, with a
+ * notice saying why, when it cannot be bought.
+ */
+export function beginInstall(
+  campaign: Campaign,
+  id: string,
+  defs: readonly UpgradeDef[] = upgrades,
+): { campaign: Campaign; ok: boolean } {
+  const check = buyCheck(campaign, id, defs)
+  const def = upgradeById(id, defs)
+  if (check !== 'ok' || !def) return { campaign: say(campaign, buyNotice(check, def)), ok: false }
+  return {
+    campaign: say({ ...campaign, insight: campaign.insight - def.cost }, `Percy is fitting ${def.name}.`),
+    ok: true,
+  }
+}
+
+/** The arm is done: the upgrade is on the craft. The stored battery charge stays as it is. */
+export function finishInstall(campaign: Campaign, id: string, defs: readonly UpgradeDef[] = upgrades): Campaign {
+  const def = upgradeById(id, defs)
+  if (!def || isOwned(campaign, id)) return campaign
+  return say({ ...campaign, owned: [...campaign.owned, def.id] }, `${def.name} installed.`)
+}
+
+/** Pays and installs at once, skipping the arm's work. For tests and tools. */
+export function buyUpgrade(
+  campaign: Campaign,
+  id: string,
+  defs: readonly UpgradeDef[] = upgrades,
+): Campaign {
+  const started = beginInstall(campaign, id, defs)
+  if (!started.ok) return started.campaign
+  const def = upgradeById(id, defs)!
+  return {
+    ...started.campaign,
+    owned: [...campaign.owned, def.id],
+    notice: `${def.name} installed. ${def.cost} Insight spent.`,
+  }
+}
+
+function buyNotice(check: BuyCheck, def: UpgradeDef | undefined): string {
+  if (!def || check === 'unknown') return 'That upgrade does not exist.'
+  if (check === 'owned') return `${def.name} is already installed.`
+  if (check === 'not-offered') return `${def.name} is not on offer at this stop.`
+  return `${def.name} needs ${def.cost} Insight.`
+}
+
+function say(campaign: Campaign, notice: string): Campaign {
+  return { ...campaign, notice, noticeId: campaign.noticeId + 1 }
+}
+
+/** Parts with at least one upgrade installed, for the model. */
+export function ownedParts(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): Set<UpgradePart> {
+  const parts = new Set<UpgradePart>()
+  for (const id of owned) {
+    const def = upgradeById(id, defs)
+    if (def) parts.add(def.part)
+  }
+  return parts
+}
+
+/* Derived configs */
+
+type Combined = {
+  capacityWh?: number
+  panelPeakWatts?: number
+  radioRangeMetres?: number
+  linkRateScale: number
+  linkFalloffScale: number
+  massKg: number
+  hoverPowerScale: number
+  thrustScale: number
+  legStrengthScale: number
+  bladeToughness: number
+  dustRateScale: number
+  windScale: number
+}
+
+function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combined {
+  const total: Combined = {
+    linkRateScale: 1,
+    linkFalloffScale: 1,
+    massKg: 0,
+    hoverPowerScale: 1,
+    thrustScale: 1,
+    legStrengthScale: 1,
+    bladeToughness: 1,
+    dustRateScale: 1,
+    windScale: 1,
+  }
+  const target = (current: number | undefined, value: number | undefined) =>
+    value == null ? current : Math.max(current ?? 0, value)
+  for (const id of new Set(owned)) {
+    const effects = upgradeById(id, defs)?.effects
+    if (!effects) continue
+    total.capacityWh = target(total.capacityWh, effects.capacityWh)
+    total.panelPeakWatts = target(total.panelPeakWatts, effects.panelPeakWatts)
+    total.radioRangeMetres = target(total.radioRangeMetres, effects.radioRangeMetres)
+    total.linkRateScale *= effects.linkRateScale ?? 1
+    total.linkFalloffScale *= effects.linkFalloffScale ?? 1
+    total.massKg += effects.massKg ?? 0
+    total.hoverPowerScale *= effects.hoverPowerScale ?? 1
+    total.thrustScale *= effects.thrustScale ?? 1
+    total.legStrengthScale *= effects.legStrengthScale ?? 1
+    total.bladeToughness *= effects.bladeToughness ?? 1
+    total.dustRateScale *= effects.dustRateScale ?? 1
+    total.windScale *= effects.windScale ?? 1
+  }
+  return total
+}
+
+export function powerConfigFor(
+  owned: readonly string[],
+  base: BatteryConfig = powerTuning,
+  defs: readonly UpgradeDef[] = upgrades,
+): BatteryConfig {
+  const total = combine(owned, defs)
+  return {
+    ...base,
+    capacityWh: Math.max(base.capacityWh, total.capacityWh ?? 0),
+    panelPeakWatts: Math.max(base.panelPeakWatts, total.panelPeakWatts ?? 0),
+  }
+}
+
+export function radioConfigFor(
+  owned: readonly string[],
+  base: RadioConfig = radioTuning,
+  defs: readonly UpgradeDef[] = upgrades,
+): RadioConfig {
+  const total = combine(owned, defs)
+  return {
+    nearBytesPerSecond: base.nearBytesPerSecond * total.linkRateScale,
+    falloffMetres: base.falloffMetres * total.linkFalloffScale,
+    maxRangeMetres: Math.max(base.maxRangeMetres, total.radioRangeMetres ?? 0),
+  }
+}
+
+/**
+ * Same rotors, heavier craft: full thrust stays T = TWR₀·m₀·g·thrustScale, so
+ *   TWR = TWR₀ · thrustScale · m₀ / m.
+ * Hover power follows momentum theory, P ∝ T^1.5 at hover (T = m·g):
+ *   P_hover = P₀ · (m / m₀)^1.5 · hoverPowerScale.
+ * Power at full rotor (P_hover · TWR^1.5) is then unchanged by mass alone.
+ * Inertia scales with mass, and the assisted tilt limit never passes
+ * acos(1 / TWR), where full thrust stops holding altitude. Stronger legs raise
+ * the touchdown speed and skid load a leg survives; tougher blades raise how
+ * hard a rotor can clip something.
+ */
+export function flightConfigFor(
+  base: FlightConfig,
+  owned: readonly string[],
+  defs: readonly UpgradeDef[] = upgrades,
+): FlightConfig {
+  const key = owned.join(',')
+  if (cache && cache.base === base && cache.key === key && cache.defs === defs) return cache.config
+  const total = combine(owned, defs)
+  let config = base
+  if (total.legStrengthScale !== 1 || total.bladeToughness !== 1) {
+    config = {
+      ...config,
+      hardLandingSpeed: base.hardLandingSpeed * total.legStrengthScale,
+      legBreakImpulse: base.legBreakImpulse * total.legStrengthScale,
+      bladeToughness: (base.bladeToughness ?? 1) * total.bladeToughness,
+    }
+  }
+  if (total.massKg !== 0 || total.hoverPowerScale !== 1 || total.thrustScale !== 1) {
+    const mass = base.mass + total.massKg
+    const ratio = mass / base.mass
+    const thrustToWeight = (base.thrustToWeight * total.thrustScale) / ratio
+    const tiltLimit = thrustToWeight > 1 ? Math.acos(1 / thrustToWeight) : 0
+    config = {
+      ...config,
+      mass,
+      thrustToWeight,
+      hoverPowerWatts: base.hoverPowerWatts * ratio ** 1.5 * total.hoverPowerScale,
+      inertia: base.inertia * ratio,
+      maxTilt: Math.min(base.maxTilt, tiltLimit),
+    }
+  }
+  cache = { base, key, defs, config }
+  return config
+}
+
+let cache: { base: FlightConfig; key: string; defs: readonly UpgradeDef[]; config: FlightConfig } | null = null
+
+/* Small helpers so callers don't thread owned lists around */
+
+export function powerFor(campaign: Pick<Campaign, 'owned'>): BatteryConfig {
+  return powerConfigFor(campaign.owned)
+}
+
+export function radioFor(campaign: Pick<Campaign, 'owned'>): RadioConfig {
+  return radioConfigFor(campaign.owned)
+}
+
+/** Panel dust with the owned coating: it builds slower. */
+export function dustConfigFor(
+  owned: readonly string[],
+  base: DustConfig = dustTuning,
+  defs: readonly UpgradeDef[] = upgrades,
+): DustConfig {
+  const scale = combine(owned, defs).dustRateScale
+  return scale === 1 ? base : { ...base, perSecond: base.perSecond * scale }
+}
+
+/** How much of the wind the craft feels with what is owned, 1 for stock. */
+export function windScaleFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
+  return combine(owned, defs).windScale
+}
+
+/* Stats, for the workshop */
+
+/** The numbers the workshop shows for Ginny as fitted. */
+export type CraftStats = {
+  massKg: number
+  capacityWh: number
+  hoverPowerWatts: number
+  /** Seconds a full pack holds a hover out of ground effect. */
+  hoverSeconds: number
+  thrustToWeight: number
+  panelPeakWatts: number
+  /** Best link rate, right beside Percy, kilobits per second. */
+  peakUploadKbps: number
+  radioRangeMetres: number
+  /** Fastest touchdown the legs survive, m/s. */
+  safeLandingSpeed: number
+  /** 1 is stock. */
+  bladeToughness: number
+  /** Share of the stock dust build-up, 1 is stock. */
+  dustRate: number
+  /** Share of the wind's push the craft feels, 1 is stock. */
+  windFelt: number
+}
+
+export function craftStats(
+  owned: readonly string[],
+  base: FlightConfig = flightTuning,
+  defs: readonly UpgradeDef[] = upgrades,
+): CraftStats {
+  const flight = flightConfigFor(base, owned, defs)
+  const power = powerConfigFor(owned, powerTuning, defs)
+  const radio = radioConfigFor(owned, radioTuning, defs)
+  const total = combine(owned, defs)
+  return {
+    massKg: flight.mass,
+    capacityWh: power.capacityWh,
+    hoverPowerWatts: flight.hoverPowerWatts,
+    hoverSeconds: (power.capacityWh * 3600) / flight.hoverPowerWatts,
+    thrustToWeight: flight.thrustToWeight,
+    panelPeakWatts: power.panelPeakWatts,
+    peakUploadKbps: (radio.nearBytesPerSecond * 8) / 1000,
+    radioRangeMetres: radio.maxRangeMetres,
+    safeLandingSpeed: flight.hardLandingSpeed,
+    bladeToughness: flight.bladeToughness ?? 1,
+    dustRate: total.dustRateScale,
+    windFelt: total.windScale,
+  }
+}
+
+export type StatKey = keyof CraftStats
+
+type StatSpec = {
+  label: string
+  /** Higher is better, or lower is. */
+  better: 'higher' | 'lower'
+  format: (value: number) => string
+  /** Smaller changes than this are not worth a line. */
+  epsilon: number
+}
+
+function minutesSeconds(seconds: number): string {
+  const whole = Math.round(seconds)
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`
+}
+
+const percent = (value: number) => `${Math.round(value * 100)}%`
+
+export const statSpecs: Record<StatKey, StatSpec> = {
+  massKg: { label: 'Mass', better: 'lower', format: (v) => `${v.toFixed(2)} kg`, epsilon: 0.001 },
+  capacityWh: { label: 'Battery', better: 'higher', format: (v) => `${+v.toFixed(1)} Wh`, epsilon: 0.01 },
+  hoverSeconds: { label: 'Hover time', better: 'higher', format: minutesSeconds, epsilon: 0.5 },
+  hoverPowerWatts: { label: 'Hover draw', better: 'lower', format: (v) => `${Math.round(v)} W`, epsilon: 0.5 },
+  thrustToWeight: { label: 'Thrust / weight', better: 'higher', format: (v) => v.toFixed(2), epsilon: 0.005 },
+  panelPeakWatts: { label: 'Solar peak', better: 'higher', format: (v) => `${+v.toFixed(1)} W`, epsilon: 0.05 },
+  peakUploadKbps: { label: 'Peak upload', better: 'higher', format: (v) => `${Math.round(v)} kbps`, epsilon: 0.5 },
+  radioRangeMetres: { label: 'Radio range', better: 'higher', format: (v) => `${Math.round(v)} m`, epsilon: 0.5 },
+  safeLandingSpeed: { label: 'Safe touchdown', better: 'higher', format: (v) => `${v.toFixed(1)} m/s`, epsilon: 0.05 },
+  bladeToughness: { label: 'Blade toughness', better: 'higher', format: (v) => (v === 1 ? 'stock' : `${+v.toFixed(1)}×`), epsilon: 0.01 },
+  dustRate: { label: 'Panel dust build-up', better: 'lower', format: percent, epsilon: 0.005 },
+  windFelt: { label: 'Gust push', better: 'lower', format: percent, epsilon: 0.005 },
+}
+
+/** The stats the workshop lists for Ginny, in order. Others appear only as changes. */
+export const shownStats: readonly StatKey[] = [
+  'massKg',
+  'capacityWh',
+  'hoverSeconds',
+  'thrustToWeight',
+  'panelPeakWatts',
+  'peakUploadKbps',
+  'radioRangeMetres',
+  'safeLandingSpeed',
+]
+
+const changeOrder: readonly StatKey[] = [
+  'capacityWh',
+  'peakUploadKbps',
+  'radioRangeMetres',
+  'panelPeakWatts',
+  'safeLandingSpeed',
+  'bladeToughness',
+  'dustRate',
+  'windFelt',
+  'hoverSeconds',
+  'hoverPowerWatts',
+  'thrustToWeight',
+  'massKg',
+]
+
+export type StatChange = {
+  key: StatKey
+  label: string
+  from: string
+  to: string
+  improves: boolean
+}
+
+/** What installing `id` on top of `owned` would change, best news first and costs last. */
+export function statChanges(
+  owned: readonly string[],
+  id: string,
+  base: FlightConfig = flightTuning,
+  defs: readonly UpgradeDef[] = upgrades,
+): StatChange[] {
+  const before = craftStats(owned, base, defs)
+  const after = craftStats([...owned, id], base, defs)
+  const changes: StatChange[] = []
+  for (const key of changeOrder) {
+    const spec = statSpecs[key]
+    const delta = after[key] - before[key]
+    if (Math.abs(delta) < spec.epsilon) continue
+    changes.push({
+      key,
+      label: spec.label,
+      from: spec.format(before[key]),
+      to: spec.format(after[key]),
+      improves: spec.better === 'higher' ? delta > 0 : delta < 0,
+    })
+  }
+  // Gains first, then the costs (usually weight).
+  return [...changes.filter((change) => change.improves), ...changes.filter((change) => !change.improves)]
+}

@@ -1,5 +1,8 @@
 /** Original dusty rocks for the Jezero ground, in metres. */
 
+import { playArea } from './playArea.ts'
+import { terrainTuning } from './tuning.ts'
+
 export type RockRole = 'pebble' | 'cobble' | 'stone' | 'slab' | 'boulder' | 'paver' | 'flag'
 
 export type RockAsset = {
@@ -41,3 +44,66 @@ export const rockAssets = [
   { file: 'models/rocks/boulder_pale.glb', role: 'boulder', radius: 0.71 },
   { file: 'models/rocks/cobble_rust.glb', role: 'cobble', radius: 0.17 },
 ] as const
+
+/** Camera distances, metres. Full detail inside `full`, the middle mesh to `mid`, the coarsest to `max`. */
+export type RockLodRange = {
+  full: number
+  mid: number
+  max: number
+}
+
+/** The 200 m detail patch around the pad. Tests scatter this whole area at once. */
+export const rockPatch = {
+  minX: -terrainTuning.size / 2,
+  maxX: terrainTuning.size / 2,
+  minZ: -terrainTuning.size / 2,
+  maxZ: terrainTuning.size / 2,
+}
+
+/**
+ * Where rocks may be scattered, metres: everything meshed. Chunks stream in
+ * around the camera, so the size costs nothing until a chunk is near, and the
+ * plain sand past the play area (playArea.ts) scatters nothing at all.
+ */
+export const rockArea = { ...playArea.bounds }
+
+/**
+ * Draw distance per role. A 7 cm pebble is two or three pixels at 30 m on a 1080p
+ * screen, so it can drop out well before the stones that shape the skyline.
+ */
+export const rockLod: Record<RockRole, RockLodRange> = {
+  pebble: { full: 8, mid: 18, max: 70 },
+  cobble: { full: 12, mid: 30, max: 120 },
+  flag: { full: 15, mid: 45, max: 240 },
+  paver: { full: 20, mid: 60, max: 280 },
+  stone: { full: 25, mid: 70, max: 440 },
+  slab: { full: 30, mid: 90, max: 1200 },
+  boulder: { full: 40, mid: 120, max: 1200 },
+}
+
+export const rockLodSettings = {
+  /** Fraction of the source triangles kept by each simplified level. */
+  ratios: [0.35, 0.12],
+  /** A simplified level never drops below this many triangles. */
+  minTriangles: 24,
+  /** Camera travel, metres, before the visible lists are rebuilt. */
+  refresh: 1.5,
+  /** Spatial grid cell, metres. */
+  cell: 12,
+} as const
+
+/**
+ * Rock chunks load around the camera in tiers, most complete first. A chunk
+ * loads at the first tier whose reach covers it and steps down once past that
+ * tier's keep distance. Higher tiers hold only `roles`: the small layers after
+ * them are skipped, which makes them far cheaper to scatter. Every role must be
+ * in each tier that is needed out to its `rockLod` max. Distances are to the
+ * chunk's square, metres.
+ */
+export const rockStream: { tiers: readonly { reach: number; keep: number; roles: readonly RockRole[] | null }[] } = {
+  tiers: [
+    { reach: 160, keep: 220, roles: null },
+    { reach: 500, keep: 580, roles: ['boulder', 'paver', 'slab', 'stone', 'flag'] },
+    { reach: 1260, keep: 1350, roles: ['slab', 'boulder'] },
+  ],
+}

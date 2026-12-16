@@ -1,5 +1,7 @@
 import { fbm, hash2 } from './noise.ts'
-import { terrainBounds, terrainHeight, terrainNormal, terrainRockiness, type TerrainConfig } from './terrain.ts'
+import { playCoverage, playDetail } from './playArea.ts'
+import { eulerXYZToQuat, quatMul, quatNormalize, type Quat } from './quat.ts'
+import { terrainBounds, terrainLocalHeight, terrainNormal, terrainRockiness, type TerrainConfig } from './terrain.ts'
 import { clamp } from './vec.ts'
 
 export type ScatterRole = 'pebble' | 'cobble' | 'stone' | 'slab' | 'boulder' | 'paver' | 'flag'
@@ -33,6 +35,11 @@ export type RockBounds = {
 export type RockKeepOut =
   | { kind: 'circle'; x: number; z: number; radius: number }
   | { kind: 'box'; x: number; z: number; hx: number; hz: number; yaw: number }
+  /**
+   * Capsule around the segment a→b, for corridors such as the rover's track.
+   * `loose` lets pebbles and cobbles lie inside, the way they do on the pad.
+   */
+  | { kind: 'segment'; ax: number; az: number; bx: number; bz: number; radius: number; loose?: boolean }
 
 type ScatterLayer = {
   role: ScatterRole
@@ -135,11 +142,59 @@ function chance(
   return Math.min(0.2, onHill * (0.06 + grouped * 0.16))
 }
 
-/** Upper bound used to skip terrain samples. Must stay above every chance() for that role. */
-function chanceCeiling(role: ScatterRole): number {
-  if (role === 'pebble') return 0.62
-  if (role === 'cobble') return 0.7
-  return 1
+/**
+ * Inputs to chance(), each in 0..1, sampled only as far as needed. chance()
+ * rises with every input, so with the unknown ones at 0 and at 1 it brackets
+ * the answer, and most rolls are settled before the terrain is touched.
+ */
+type Site = {
+  x: number
+  z: number
+  config: TerrainConfig
+  pavement: number
+  grouped: number
+  rockiness: number
+  rise: number
+  steep: number
+  /** How many of the inputs above are known, in that order. */
+  known: number
+}
+
+const siteInputs = 5
+
+function sampleNext(site: Site): void {
+  const { x, z, config } = site
+  if (site.known === 0) site.pavement = pavementAt(x, z, config)
+  else if (site.known === 1) site.grouped = clusterAt(x, z, config)
+  else if (site.known === 2) site.rockiness = terrainRockiness(x, z, config)
+  else if (site.known === 3) site.rise = groundBias(terrainLocalHeight(x, z, config), 0).rise
+  else {
+    const normal = terrainNormal(x, z, config)
+    site.steep = groundBias(0, Math.acos(clamp(normal.y, -1, 1))).steep
+  }
+  site.known += 1
+}
+
+function chanceBound(role: ScatterRole, site: Site, unknown: number): number {
+  const k = site.known
+  return chance(
+    role,
+    k > 2 ? site.rockiness : unknown,
+    k > 3 ? site.rise : unknown,
+    k > 4 ? site.steep : unknown,
+    k > 1 ? site.grouped : unknown,
+    k > 0 ? site.pavement : unknown,
+  )
+}
+
+/** Same answer as `roll <= chance(...)` on fully sampled ground. */
+function rollPasses(role: ScatterRole, roll: number, site: Site): boolean {
+  for (;;) {
+    if (roll > chanceBound(role, site, 1)) return false
+    if (roll <= chanceBound(role, site, 0)) return true
+    if (site.known >= siteInputs) return roll <= chanceBound(role, site, 0)
+    sampleNext(site)
+  }
 }
 
 function scaleFor(role: ScatterRole, radius: number, unit: number): number {
@@ -166,19 +221,24 @@ function sinkFor(role: ScatterRole, radius: number, scale: number, unit: number)
 
 const binSize = 1.2
 
+/** Packs a bin index into one number. Exact for maps within about 39 km of the origin. */
+function binKey(ix: number, iz: number): number {
+  return (ix + 32768) * 65536 + (iz + 32768)
+}
+
 function overlaps(
   x: number,
   z: number,
   radius: number,
   pack: number,
-  bins: ReadonlyMap<string, { x: number; z: number; radius: number }[]>,
+  bins: ReadonlyMap<number, { x: number; z: number; radius: number }[]>,
 ): boolean {
   const ix = Math.floor(x / binSize)
   const iz = Math.floor(z / binSize)
   const span = Math.ceil((radius + maxRadius) / binSize)
   for (let dz = -span; dz <= span; dz += 1) {
     for (let dx = -span; dx <= span; dx += 1) {
-      const bin = bins.get(`${ix + dx},${iz + dz}`)
+      const bin = bins.get(binKey(ix + dx, iz + dz))
       if (!bin) continue
       for (let index = 0; index < bin.length; index += 1) {
         const other = bin[index]
@@ -204,9 +264,20 @@ const reach = jitterReach + overlapReach * 2 + 2
 /** Loose stones that can cross the landing pad. Plates and blocks stay off it. */
 const padRoles = new Set<ScatterRole>(['pebble', 'cobble'])
 
-function rockHitsKeepOut(x: number, z: number, radius: number, keepOuts: readonly RockKeepOut[]): boolean {
+function rockHitsKeepOut(
+  x: number,
+  z: number,
+  radius: number,
+  keepOuts: readonly RockKeepOut[],
+  loose: boolean,
+): boolean {
   for (let index = 0; index < keepOuts.length; index += 1) {
     const zone = keepOuts[index]
+    if (zone.kind === 'segment') {
+      if (loose && zone.loose) continue
+      if (segmentHit(x, z, radius, zone)) return true
+      continue
+    }
     if (zone.kind === 'circle') {
       if (Math.hypot(x - zone.x, z - zone.z) < zone.radius + radius) return true
       continue
@@ -222,15 +293,39 @@ function rockHitsKeepOut(x: number, z: number, radius: number, keepOuts: readonl
   return false
 }
 
+/** Bounding-box reject first: a scatter checks every rock against every corridor segment. */
+function segmentHit(
+  x: number,
+  z: number,
+  radius: number,
+  zone: { ax: number; az: number; bx: number; bz: number; radius: number },
+): boolean {
+  const reach = zone.radius + radius
+  if (x < Math.min(zone.ax, zone.bx) - reach || x > Math.max(zone.ax, zone.bx) + reach) return false
+  if (z < Math.min(zone.az, zone.bz) - reach || z > Math.max(zone.az, zone.bz) + reach) return false
+  const dx = zone.bx - zone.ax
+  const dz = zone.bz - zone.az
+  const lengthSq = dx * dx + dz * dz
+  const t = lengthSq > 0 ? Math.min(1, Math.max(0, ((x - zone.ax) * dx + (z - zone.az) * dz) / lengthSq)) : 0
+  const px = zone.ax + dx * t - x
+  const pz = zone.az + dz * t - z
+  return px * px + pz * pz < reach * reach
+}
+
 /**
  * One rock per grid cell, large roles first. The grid is in world metres, so a later
  * chunk can pass its rectangle and get the same rocks the full map would.
+ *
+ * `roles` keeps only those roles. Larger layers still run when a kept role comes
+ * after them, since they decide where it fits; smaller layers after the last kept
+ * one are skipped, so the result matches the full scatter filtered to `roles`.
  */
 export function scatterRocks(
   config: TerrainConfig,
   assets: readonly ScatterAsset[],
   bounds: RockBounds = terrainBounds(config),
   keepOuts: readonly RockKeepOut[] = [],
+  roles?: ReadonlySet<ScatterRole>,
 ): RockInstance[] {
   const byRole = new Map<ScatterRole, number[]>()
   for (let index = 0; index < assets.length; index += 1) {
@@ -242,7 +337,7 @@ export function scatterRocks(
   }
 
   const rocks: RockInstance[] = []
-  const bins = new Map<string, { x: number; z: number; radius: number }[]>()
+  const bins = new Map<number, { x: number; z: number; radius: number }[]>()
   const padClear = config.padRadius + 0.6
   const field = {
     minX: bounds.minX - reach,
@@ -251,7 +346,20 @@ export function scatterRocks(
     maxZ: bounds.maxZ + reach,
   }
 
-  for (const layer of layers) {
+  // Plain sand past the play area has no rocks. Near its edge they thin out with the terrain.
+  const area = config.playArea
+  const coverage = area ? playCoverage(field, area) : 'full'
+  if (coverage === 'sand') return []
+  const thin = area && coverage === 'edge' ? area : null
+
+  const site: Site = { x: 0, z: 0, config, pavement: 0, grouped: 0, rockiness: 0, rise: 0, steep: 0, known: 0 }
+
+  let lastLayer = layers.length - 1
+  if (roles) while (lastLayer >= 0 && !roles.has(layers[lastLayer].role)) lastLayer -= 1
+
+  for (let layerIndex = 0; layerIndex <= lastLayer; layerIndex += 1) {
+    const layer = layers[layerIndex]
+    const keep = !roles || roles.has(layer.role)
     const choices = byRole.get(layer.role)
     if (!choices || choices.length === 0) continue
     const cellPad = Math.ceil(0.5 * layer.jitter + 1.5)
@@ -259,7 +367,6 @@ export function scatterRocks(
     const i1 = Math.floor(field.maxX / layer.spacing) + cellPad
     const k0 = Math.floor(field.minZ / layer.spacing) - cellPad
     const k1 = Math.floor(field.maxZ / layer.spacing) + cellPad
-    const ceiling = chanceCeiling(layer.role)
 
     for (let iz = k0; iz <= k1; iz += 1) {
       for (let ix = i0; ix <= i1; ix += 1) {
@@ -267,29 +374,24 @@ export function scatterRocks(
         const z = (iz + 0.5) * layer.spacing + (hash2(ix, iz, layer.salt + 5) - 0.5) * layer.spacing * layer.jitter
         if (x < field.minX || x >= field.maxX || z < field.minZ || z >= field.maxZ) continue
         if (Math.hypot(x, z) < padClear && !padRoles.has(layer.role)) continue
+        if (thin && hash2(ix, iz, layer.salt + 31) >= playDetail(x, z, thin)) continue
 
         const roll = hash2(ix, iz, layer.salt + 1)
-        if (roll > ceiling) continue
-
-        const rockiness = terrainRockiness(x, z, config)
-        const height = terrainHeight(x, z, config)
-        const normal = terrainNormal(x, z, config)
-        const slope = Math.acos(clamp(normal.y, -1, 1))
-        const { rise, steep } = groundBias(height, slope)
-        const grouped = clusterAt(x, z, config)
-        const pavement = pavementAt(x, z, config)
-        if (roll > chance(layer.role, rockiness, rise, steep, grouped, pavement)) continue
+        site.x = x
+        site.z = z
+        site.known = 0
+        if (!rollPasses(layer.role, roll, site)) continue
 
         const asset = choices[Math.floor(hash2(ix, iz, layer.salt + 9) * choices.length)]
         const spec = asset === undefined ? undefined : assets[asset]
         if (asset === undefined || !spec || spec.radius <= 0) continue
         const scale = scaleFor(layer.role, spec.radius, hash2(ix, iz, layer.salt + 13))
         const radius = spec.radius * scale
-        if (rockHitsKeepOut(x, z, radius, keepOuts)) continue
+        if (rockHitsKeepOut(x, z, radius, keepOuts, padRoles.has(layer.role))) continue
         if (overlaps(x, z, radius, layer.pack, bins)) continue
 
         const inside = x >= bounds.minX && x < bounds.maxX && z >= bounds.minZ && z < bounds.maxZ
-        if (inside) {
+        if (inside && keep) {
           rocks.push({
             asset,
             x,
@@ -302,7 +404,7 @@ export function scatterRocks(
           })
         }
         const placed = { x, z, radius }
-        const key = `${Math.floor(x / binSize)},${Math.floor(z / binSize)}`
+        const key = binKey(Math.floor(x / binSize), Math.floor(z / binSize))
         const bin = bins.get(key)
         if (bin) bin.push(placed)
         else bins.set(key, [placed])
@@ -311,4 +413,29 @@ export function scatterRocks(
   }
 
   return rocks
+}
+
+/**
+ * A rock's orientation on the ground: its scattered tilt, yaw and roll, then
+ * turned so its base lies along the slope under it. `height` is the terrain;
+ * the slope is read across the rock's footprint, so big rocks follow the
+ * hillside rather than a bump under their middle. The scene and the physics
+ * both place rocks with this.
+ */
+export function rockOrientation(
+  rock: Pick<RockInstance, 'x' | 'z' | 'tilt' | 'yaw' | 'roll'>,
+  height: (x: number, z: number) => number,
+  footprint: number,
+  centre = height(rock.x, rock.z),
+): Quat {
+  const step = Math.max(0.35, footprint * 0.7)
+  const hx = height(rock.x + step, rock.z)
+  const hz = height(rock.x, rock.z + step)
+  // Normal of the plane through the three samples: (-dh/dx, 1, -dh/dz), not yet normalised.
+  const nx = -(hx - centre) / step
+  const nz = -(hz - centre) / step
+  const length = Math.hypot(nx, 1, nz)
+  // Shortest turn from straight up to the normal.
+  const slope = quatNormalize({ x: nz / length, y: 0, z: -nx / length, w: 1 + 1 / length })
+  return quatMul(slope, eulerXYZToQuat(rock.tilt, rock.yaw, rock.roll))
 }

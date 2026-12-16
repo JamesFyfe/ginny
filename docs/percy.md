@@ -1,0 +1,58 @@
+# Percy
+
+Updated Dec 15, 2026. Percy is Perseverance: the rover Ginny works with. Built behaviour is in `src/config/rover.ts` and `src/game/rover.ts`; this doc marks what is **(target)**.
+
+Goals: the player sees Percy **moving** for a fair share of the time they are awake (aim for 30–40% of waking daytime), Percy **finds things itself**, and Percy **analyses** what Ginny brings back.
+
+## Clock
+
+- Awake, game time runs at real time (a Mars hour is about 1 h 1.65 min). Sleeping skips time. Flights are real-time; charging takes game hours, so most game time passes asleep.
+- Percy drives at 0.45 m/s (about 1 mph), only between 09:00 and 16:00 local time. Night pauses driving and science.
+
+## Driving
+
+- **Departure.** A stop's departure missions are listed in [missions.md](missions.md). When the last one completes inside the drive window, Percy sets off **at once**; outside it, at 09:00 next sol. The pad releases Percy when its required missions are done (built). Stops can also set a `departSol`, which none use now.
+- **Daily drive (target).** Percy drives a planned distance each sol, then parks for the sol, like a real rover team's plan:
+  - open ground: 500–600 m a sol, about 18–22 real minutes of driving;
+  - rough ground (scouted legs): 150–300 m a sol.
+  A long sleep therefore can't jump Percy a kilometre. Its driving falls into the hours the player is awake and flying.
+- **Scouting (target).** Only rough legs need a scout flight: Knolls → Quarry rim (fracture pavement), canyon mouth → canyon head (the Stair and the rim), Umbra → foothills (a'a). A scout mission photographs the next stretch of track. When those files reach Percy in the drive window, it rolls straight away. Ordinary legs open when the departure missions are done.
+- **Mission density.** On slow legs (the three rough legs and the long plateau leg), each stop has 2–3 missions flyable while Percy drives, including drive-by shots of Percy moving. The player should rarely wait with nothing to do; when they do, "sleep until Percy parks" covers it.
+- **Yielding.** Percy stops short of Ginny when she is on the track ahead, low (built).
+- Percy holds still while the workshop is open (built).
+
+## Science stops
+
+Once or twice a leg Percy parks to work a rock in front of its wheels: abrade, drill, or close-up (built, `roverScienceStops`). Each lasts 3–6 game minutes, which is real minutes while awake. The board says when it stops; the HUD says what it is doing. A shot with `roverWorking` only counts during one.
+
+**Percy's finds (target).** Some science stops produce a find that opens a mission, shown as a notice ("Percy's abrasion shows rounded pebbles cemented in the rock"). Finds by leg:
+
+| Leg | Find | Opens |
+| --- | --- | --- |
+| Silt Flats → Knolls | Rounded pebbles in an abraded rock | Rounded pebbles |
+| Quarry → Stillwater | A carbonate vein in a drill core | Carbonate vein |
+| Canyon head → Sinter | Sinter-like texture in a close-up | Sinter texture (briefing context) |
+| At Sinter | **The tone** in SuperCam's microphone | The tone |
+| Umbra → foothills | The tone strongest toward the summit | Relay ridge context, The climb |
+
+## Lab (target)
+
+- Ginny collects samples (scoop from the start; drill sampler later, see [upgrades.md](upgrades.md)). She carries one at a time, two with the drill sampler.
+- **Hand-over:** land beside Percy within arm's reach with the rotors stopped, as for the workshop. The arm takes the sample.
+- **Analysis** takes 1–4 game hours and is the **last step** of a sample mission. The mission completes and pays Insight when the result comes back, and the result can open the next mission. The board shows "Percy: analysing <sample>, 2 h". The player usually sleeps through it while charging.
+- **Materials:** analysed samples go into Percy's store. From tier 2, upgrades need one named sample as well as Insight ("Percy is refining the iron from the float rock"). Every required material comes from a required mission, so the player always has it.
+- Percy keeps sealed sample tubes like the real rover; the workshop shows how many are filled.
+
+## Workshop
+
+Parked beside Percy with the rotors stopped (F): buy upgrades, which the arm installs; the arm blows dust off the panel in a few seconds; the visit sets a save point (built). Sample hand-over happens here too (target).
+
+## Sleep (target)
+
+- Options: **until charged**, **until morning**, **until Percy parks**, and **until analysis is done** when one is running.
+- **Time-lapse:** while time skips, show a short view of the sun crossing, shadows sweeping, and Percy driving its leg, ending on the wake-up view. Even driving the player skips is seen.
+- Night flight and sleeping on exposed volcano ledges cost charge for battery heating (see [missions.md](missions.md#night-and-cold)).
+
+## In the finale
+
+Percy cannot climb Cinder Mons. It parks on the foothills relay ridge (stop 10), which is what lets it hear Ginny on the upper ledges with Antenna II. It is the last thing the player sees on the surface before the vent.

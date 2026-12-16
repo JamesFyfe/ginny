@@ -34,19 +34,42 @@ export type FlightConfig = SurfaceTuning &
   airDensity: number
   /** Cd * area, m². Fuselage only; Mars drag stays small. */
   dragArea: number
+  /**
+   * Game drag on horizontal ground speed, N per (m/s)². Not physical: it sets
+   * top speed at full tilt. Ground speed, not airspeed, so hover drift in wind is unchanged.
+   */
+  speedDrag: number
   /** Max thrust divided by weight. Hover sits below full rotor speed. */
   thrustToWeight: number
   /** Seconds for rotor speed to catch the collective. */
   rotorTau: number
   /** How fast the collective moves at full stick, per second. */
   collectiveRate: number
+  /** On the ground, lowering the collective is this fast, so a short hold stops the rotors. */
+  groundCollectiveDrop: number
+  /**
+   * Assisted, holding power down with the lowest foot this close to the ground, m,
+   * or touching it, drops the collective at groundCollectiveDrop to cut the rotor.
+   */
+  rotorCutClearance: number
+  /** Parked with the rotors turning and no power held for this long, seconds, they shut down. */
+  autoShutdownSeconds: number
   /** How fast collective tracks a vertical-speed target in assisted mode, per second. */
   hoverCollectiveRate: number
   /**
-   * Largest assisted pitch or roll, radians. Manual is not clamped.
-   * At this tilt, full thrust is vertically neutral out of ground effect.
+   * Assisted, while pitching or rolling: share of the lift lost to tilt that
+   * power makes up, 0..1. Below 1 the craft still sinks a little in a turn.
+   */
+  tiltLiftAssist: number
+  /**
+   * Largest assisted pitch or roll, radians, reached while holding power up.
+   * Manual is not clamped. Full thrust must still hold altitude at this tilt.
    */
   maxTilt: number
+  /** Share of maxTilt the assisted stick reaches with no power input, 0..1. */
+  hoverTiltShare: number
+  /** Share of maxTilt the assisted stick reaches while holding power down, 0..1. */
+  descentTiltShare: number
   attitudeStiffness: number
   attitudeDamping: number
   /** Softer spring used while a pitch or roll stick is released, so the disc returns lazily. */
@@ -117,8 +140,18 @@ export type FlightConfig = SurfaceTuning &
   manualAttitudeTau: number
   /** Power at out-of-ground-effect hover, watts. Scales with rotor speed cubed. */
   hoverPowerWatts: number
-  /** Skid friction. High enough that one foot can catch and rotate the craft. */
+  /** Extra draw at speedPowerRef, as a share of the rotor-speed draw. */
+  speedPowerGain: number
+  /** Horizontal ground speed, m/s, at which the extra draw is speedPowerGain. */
+  speedPowerRef: number
+  /** How steeply the extra draw grows with speed. 3 rises like parasite power. */
+  speedPowerExponent: number
+  /** Body and rotor friction. High enough that a shell strike catches and rotates the craft. */
   contactFriction: number
+  /** Leg and foot friction, combined with the ground by taking the lower. Low, so the skids slide instead of tripping. */
+  legFriction: number
+  /** Rotor speed (0…1) at which yaw on the ground has full authority. Stopped rotors cannot turn the craft. */
+  groundYawRotor: number
   /** Feet stay dead. The shell is a little livelier. */
   contactRestitution: number
   /** Yaw inertia, kg·m². Large enough that a catch tumbles instead of twitching. */
@@ -129,6 +162,10 @@ export type FlightConfig = SurfaceTuning &
   breakupSlide: number
   /** Friction one skid can take before it snaps, N·s. */
   legBreakImpulse: number
+  /** How hard a blade can clip the ground or a rock and keep turning. 1, or left out, is stock. */
+  bladeToughness?: number
+  /** Sandbox: impacts never break anything. */
+  invulnerable?: boolean
 }
 
 export type { CrashCause, CrashReason }
@@ -152,6 +189,8 @@ export type FlightState = {
   rotorSpeed: number
   /** Vertical speed, m/s, that assisted power is currently chasing. */
   assistedClimb: number
+  /** Seconds parked with the rotors turning and no power held. Shuts them down at the limit. */
+  groundIdle: number
   airborne: boolean
   crashed: boolean
   crashReason: CrashReason
@@ -214,6 +253,14 @@ export type BodyAxes = {
 
 export const flightFixedDt = 1 / 120
 
+/** Below this, with the collective at zero, the rotors are treated as stopped. */
+export const rotorStopSpeed = 0.01
+
+/** Any rotor motion at all. Charging and the radio link wait until this is false. */
+export function rotorsTurning(rotorSpeed: number): boolean {
+  return rotorSpeed > 0
+}
+
 const maxSubsteps = 8
 
 export function createFlightState(overrides: Partial<FlightState> = {}): FlightState {
@@ -232,6 +279,7 @@ export function createFlightState(overrides: Partial<FlightState> = {}): FlightS
     collective: 0,
     rotorSpeed: 0,
     assistedClimb: 0,
+    groundIdle: 0,
     airborne: false,
     crashed: false,
     crashReason: 'none',
@@ -304,6 +352,29 @@ export function rotorPowerWatts(rotorSpeed: number, config: FlightConfig): numbe
   return config.hoverPowerWatts * (rotorSpeed / hoverRotor) ** 3
 }
 
+/**
+ * Battery draw in flight: the rotor-speed draw, raised steeply with horizontal
+ * speed so fast flight costs range. A stopped rotor draws nothing at any speed.
+ */
+export function flightPowerWatts(
+  rotorSpeed: number,
+  velocity: Vec3,
+  config: FlightConfig,
+): number {
+  const rotor = rotorPowerWatts(rotorSpeed, config)
+  if (rotor <= 0 || config.speedPowerRef <= 0) return rotor
+  const speed = Math.hypot(velocity.x, velocity.z) / config.speedPowerRef
+  return rotor * (1 + config.speedPowerGain * speed ** config.speedPowerExponent)
+}
+
+/** Game drag that caps cruising speed smoothly. Horizontal only, so climbs and landings are untouched. */
+export function speedDrag(velocity: Vec3, config: FlightConfig): Vec3 {
+  const speed = Math.hypot(velocity.x, velocity.z)
+  if (speed < 1e-6) return { x: 0, y: 0, z: 0 }
+  const magnitude = config.speedDrag * speed
+  return { x: -magnitude * velocity.x, y: 0, z: -magnitude * velocity.z }
+}
+
 export function aerodynamicDrag(velocity: Vec3, config: FlightConfig): Vec3 {
   const airX = velocity.x - config.windX
   const airY = velocity.y
@@ -330,7 +401,9 @@ export function flightReadout(
   const agl = Math.max(0, state.position.y - ground)
   const axes = bodyAxes(state.pitch, state.roll, state.yaw)
   const tilt = angleBetween(axes.up, terrain.normal(state.position.x, state.position.z))
-  const low = state.airborne && agl < 10
+  // Warn only when coming down too fast close to the ground, where it matters.
+  const low = state.airborne && agl < 4 && !config.invulnerable
+  const descending = state.velocity.y < -config.hardLandingSpeed * 0.75
   return {
     agl,
     speed: Math.hypot(state.velocity.x, state.velocity.z),
@@ -340,14 +413,14 @@ export function flightReadout(
     tiltDeg: (tilt * 180) / Math.PI,
     rotor: state.rotorSpeed,
     collective: state.collective,
-    powerWatts: rotorPowerWatts(state.rotorSpeed, config),
+    powerWatts: flightPowerWatts(state.rotorSpeed, state.velocity, config),
     airborne: state.airborne,
     crashed: state.crashed,
     crashReason: state.crashReason,
     crashCause: state.crashCause,
-    sinkWarning: low && state.velocity.y < -config.hardLandingSpeed * 0.75,
-    slideWarning: low && Math.hypot(state.velocity.x, state.velocity.z) > config.hardLandingSlide * 0.75,
-    tiltWarning: low && tilt > config.hardLandingTilt * 0.75,
+    sinkWarning: low && descending,
+    slideWarning: low && descending && Math.hypot(state.velocity.x, state.velocity.z) > config.hardLandingSlide * 0.75,
+    tiltWarning: low && descending && tilt > config.hardLandingTilt * 0.75,
   }
 }
 
@@ -377,34 +450,51 @@ export function stepFlight(
   if (!s.airborne) {
     s.pitchRate = 0
     s.rollRate = 0
-    applyYaw(s, yawIn, dt, config, input.controlMode !== 'manual')
-    s.collective = clamp(s.collective + collectiveIn * config.collectiveRate * dt, 0, 1)
+    applyYaw(s, yawIn * groundYawAuthority(s.rotorSpeed, config), dt, config, input.controlMode !== 'manual')
+    const rate = collectiveIn < 0 ? config.groundCollectiveDrop : config.collectiveRate
+    s.collective = clamp(s.collective + collectiveIn * rate * dt, 0, 1)
+    if (collectiveIn > 0 || s.collective <= 0) {
+      s.groundIdle = 0
+    } else {
+      s.groundIdle += dt
+      if (s.groundIdle >= config.autoShutdownSeconds) {
+        s.collective = 0
+        s.groundIdle = 0
+      }
+    }
     s.assistedClimb = 0
     s.pitchCommand = 0
     s.rollCommand = 0
   } else if (s.touching) {
+    s.groundIdle = 0
     applyCollective(s, pitchIn, rollIn, collectiveIn, dt, config, agl, input.controlMode)
     // Rapier integrates spin itself. Doing it here as well would turn the craft twice.
     if (!obstacles.solids) integrateOrientation(s, dt)
   } else if (input.controlMode === 'assisted') {
-    applyAttitude(s, pitchIn, rollIn, yawIn, dt, config)
+    s.groundIdle = 0
+    applyAttitude(s, pitchIn, rollIn, yawIn, collectiveIn, dt, config)
     const tilting = Math.abs(pitchIn) >= 0.05 || Math.abs(rollIn) >= 0.05
     if (collectiveIn > 0) {
       s.collective = clamp(s.collective + collectiveIn * config.collectiveRate * dt, 0, 1)
       s.assistedClimb = s.velocity.y
+    } else if (collectiveIn < 0 && footClearance(s, terrain, obstacles) < config.rotorCutClearance) {
+      // Feet all but down: power down cuts the rotor, as it does when parked.
+      s.collective = clamp(s.collective + collectiveIn * config.groundCollectiveDrop * dt, 0, 1)
+      s.assistedClimb = s.velocity.y
     } else {
       const targetClimb = collectiveIn * config.assistedDescent
       s.assistedClimb = slewClimb(s.assistedClimb, targetClimb, dt, config)
-      // A pitch or roll spends lift sideways. Do not add power to cancel that.
-      if (!tilting || collectiveIn < 0) {
-        const target = hoverCollective(s, agl, s.assistedClimb, config)
-        const step = config.hoverCollectiveRate * dt
-        let delta = clamp(target - s.collective, -step, step)
-        if (tilting && delta > 0) delta = 0
-        s.collective = clamp(s.collective + delta, 0, 1)
-      }
+      // A pitch or roll spends lift sideways. Power makes up part of it, so a turn sinks only a little.
+      const assist = tilting && collectiveIn >= 0 ? config.tiltLiftAssist : 0
+      const target = tilting && collectiveIn >= 0
+        ? tiltHoverCollective(s, agl, assist, config)
+        : hoverCollective(s, agl, s.assistedClimb, config)
+      const step = config.hoverCollectiveRate * dt
+      const delta = clamp(target - s.collective, -step, step)
+      s.collective = clamp(s.collective + delta, 0, 1)
     }
   } else {
+    s.groundIdle = 0
     applyManualAttitude(s, pitchIn, rollIn, yawIn, dt, config)
     s.collective = clamp(s.collective + collectiveIn * config.collectiveRate * dt, 0, 1)
     s.assistedClimb = s.velocity.y
@@ -416,6 +506,8 @@ export function stepFlight(
     const spool = 1 - Math.exp(-dt / Math.max(config.rotorTau, 1e-4))
     s.rotorSpeed += (s.collective - s.rotorSpeed) * spool
   }
+  // The spool-down tail would never quite reach zero. Stopped means stopped, so charging can resume.
+  if (s.collective <= 0 && s.rotorSpeed < rotorStopSpeed) s.rotorSpeed = 0
 
   if (!s.touching) syncOrientation(s)
   const axes = bodyAxes(s.pitch, s.roll, s.yaw)
@@ -446,9 +538,10 @@ export function stepFlight(
   }
 
   const drag = aerodynamicDrag(s.velocity, config)
-  const forceX = axes.up.x * thrust + drag.x + config.mass * config.windAccelX
+  const governor = speedDrag(s.velocity, config)
+  const forceX = axes.up.x * thrust + drag.x + governor.x + config.mass * config.windAccelX
   const forceY = axes.up.y * thrust + drag.y - config.mass * config.gravity
-  const forceZ = axes.up.z * thrust + drag.z + config.mass * config.windAccelZ
+  const forceZ = axes.up.z * thrust + drag.z + governor.z + config.mass * config.windAccelZ
 
   s.velocity.x += (forceX / config.mass) * dt
   s.velocity.y += (forceY / config.mass) * dt
@@ -559,13 +652,18 @@ function applyCollective(
     state.assistedClimb = state.velocity.y
     return
   }
-  const targetClimb = collectiveIn * config.assistedDescent
-  state.assistedClimb = slewClimb(state.assistedClimb, targetClimb, dt, config)
-  if (!tilting || collectiveIn < 0) {
+  if (collectiveIn < 0) {
+    // On a foot, power down cuts the rotor, so a slope landing can be finished.
+    state.collective = clamp(state.collective + collectiveIn * config.groundCollectiveDrop * dt, 0, 1)
+    state.assistedClimb = state.velocity.y
+    return
+  }
+  state.assistedClimb = slewClimb(state.assistedClimb, 0, dt, config)
+  if (!tilting) {
+    // With a foot down the assist only lowers power. A cut rotor stays cut until power up.
     const target = hoverCollective(state, agl, state.assistedClimb, config)
     const step = config.hoverCollectiveRate * dt
-    let delta = clamp(target - state.collective, -step, step)
-    if (tilting && delta > 0) delta = 0
+    const delta = clamp(target - state.collective, -step, 0)
     state.collective = clamp(state.collective + delta, 0, 1)
   }
 }
@@ -578,16 +676,20 @@ export function advanceFlight(
   config: FlightConfig,
   terrain: TerrainSampler,
   obstacles: ObstacleIndex = noObstacles,
-): { state: FlightState; accumulator: number } {
+): { state: FlightState; accumulator: number; previous: FlightState | null } {
   let acc = accumulator + Math.min(Math.max(frameDt, 0), flightFixedDt * maxSubsteps)
   let next = state
+  let previous: FlightState | null = null
   let steps = 0
   while (acc >= flightFixedDt && steps < maxSubsteps) {
+    previous = next
     next = stepFlight(next, input, flightFixedDt, config, terrain, obstacles)
     acc -= flightFixedDt
     steps += 1
   }
-  return { state: next, accumulator: acc }
+  // Steps capped: drop the backlog rather than carry it, so the render blend stays within one step.
+  if (steps >= maxSubsteps) acc = Math.min(acc, flightFixedDt * 0.999)
+  return { state: next, accumulator: acc, previous }
 }
 
 export function simulateFlight(
@@ -618,6 +720,18 @@ function hoverCollective(state: FlightState, agl: number, climb: number, config:
   return clamp(Math.sqrt(rotor2), 0, 1)
 }
 
+/**
+ * Collective while tilted in assisted flight: level-hover thrust raised to make
+ * up `assist` of the lift the tilt spends sideways. No climb-rate feedback, so
+ * some sink remains and the player still feels the turn.
+ */
+function tiltHoverCollective(state: FlightState, agl: number, assist: number, config: FlightConfig): number {
+  const up = Math.max(0.5, bodyAxes(state.pitch, state.roll, state.yaw).up.y)
+  const ge = groundEffectFactor(agl, config)
+  const rotor2 = 1 / (config.thrustToWeight * ge * (1 - assist * (1 - up)))
+  return clamp(Math.sqrt(rotor2), 0, 1)
+}
+
 function slewClimb(current: number, target: number, dt: number, config: FlightConfig): number {
   const easingOff = Math.abs(target) < Math.abs(current)
   const rate = easingOff ? config.assistedRecoverSlew : config.assistedDescentSlew
@@ -630,6 +744,7 @@ function applyAttitude(
   pitchCmd: number,
   rollCmd: number,
   yawCmd: number,
+  collectiveCmd: number,
   dt: number,
   config: FlightConfig,
 ) {
@@ -642,10 +757,13 @@ function applyAttitude(
     ? rampCommand(state.rollCommand, shapedStick(rollCmd, config.attitudeExpo), dt, config)
     : 0
   // Positive euler roll raises the right wing. The stick's positive direction is right wing down.
+  // The stick aims inside a power-dependent limit; the hard clamp stays at maxTilt,
+  // so letting go of power eases the disc back rather than snapping it.
+  const stickTilt = assistedTiltLimit(collectiveCmd, config)
   const aimed = limitTilt(
-    state.pitchCommand * config.maxTilt,
-    -state.rollCommand * config.maxTilt,
-    config.maxTilt,
+    state.pitchCommand * stickTilt,
+    -state.rollCommand * stickTilt,
+    stickTilt,
   )
   const pitchGains = attitudeGains(pitchCmd, config)
   const rollGains = attitudeGains(rollCmd, config)
@@ -668,6 +786,15 @@ function applyAttitude(
   state.pitch = limited.pitch
   state.roll = limited.roll
   applyYaw(state, yawCmd, dt, config, true)
+}
+
+/** Power up opens the full limit, hover trims it, power down trims it further. */
+function assistedTiltLimit(collectiveCmd: number, config: FlightConfig): number {
+  const hover = config.hoverTiltShare
+  const share = collectiveCmd >= 0
+    ? hover + (1 - hover) * collectiveCmd
+    : hover + (config.descentTiltShare - hover) * -collectiveCmd
+  return config.maxTilt * share
 }
 
 function shapedStick(cmd: number, expo: number): number {
@@ -708,7 +835,7 @@ function bleedFlick(angle: number, rate: number, dt: number, config: FlightConfi
   // Only while the nose is still moving away from level. A return from a held
   // attitude is left alone until it swings past flat.
   if (rate === 0 || Math.sign(angle) !== Math.sign(rate)) return rate
-  const nearLevel = 1 - clamp(Math.abs(angle) / Math.max(config.maxTilt, 1e-3), 0, 1)
+  const nearLevel = 1 - clamp(Math.abs(angle) / Math.max(config.maxTilt * config.hoverTiltShare, 1e-3), 0, 1)
   const bleed = config.attitudeFlickDamping * nearLevel * nearLevel
   if (bleed <= 0) return rate
   return rate * Math.exp(-dt * bleed)
@@ -738,6 +865,12 @@ function applyManualAttitude(
   state.pitch += state.pitchRate * dt
   state.roll += state.rollRate * dt
   applyYaw(state, yawCmd, dt, config, false)
+}
+
+/** On the skids, yaw comes from rotor torque: none with the rotors stopped, full from groundYawRotor up. */
+export function groundYawAuthority(rotorSpeed: number, config: Pick<FlightConfig, 'groundYawRotor'>): number {
+  if (!(rotorSpeed > 0)) return 0
+  return clamp(rotorSpeed / Math.max(config.groundYawRotor, 1e-3), 0, 1)
 }
 
 function applyYaw(state: FlightState, yawCmd: number, dt: number, config: FlightConfig, limited: boolean) {

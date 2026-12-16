@@ -5,8 +5,9 @@ import { skyTuning, skyZenith } from '../config/sky.ts'
 import { cameraTuning, type FlightViewConfig } from '../config/tuning.ts'
 import { rendererBackendName } from './backend.ts'
 import { FlightWorld } from './FlightWorld.tsx'
+import { Horizon } from './Horizon.tsx'
 import { useFlightHud } from './hud.ts'
-import { MarsSky, SolLight } from './MarsSky.tsx'
+import { MarsSky, SolLight, SunDisc } from './MarsSky.tsx'
 
 type GameCanvasProps = {
   background: string
@@ -53,6 +54,8 @@ export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCa
       />
       <SolLight dayHorizon={background} />
       <MarsSky dayHorizon={background} />
+      <Horizon dayHorizon={background} />
+      <SunDisc />
       <FlightWorld groundColor={groundColor} view={view} />
     </Canvas>
   )

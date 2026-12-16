@@ -1,48 +1,62 @@
-import { campaignTuning } from '../config/campaign.ts'
-import { powerTuning } from '../config/power.ts'
+import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { timeTuning } from '../config/time.ts'
-import { formatDuration, hasUnsavedProgress } from '../game/campaign.ts'
-import { batteryFraction, chargeRateWatts, secondsToFull } from '../game/power.ts'
-import { clockAt, formatClock, sunAt, sunFactor } from '../game/time.ts'
+import { panelFactor } from '../game/dust.ts'
+import { batteryFraction, chargeRateWatts } from '../game/power.ts'
+import { focusedMission, missions, openShots, shotTarget } from '../game/mission.ts'
+import { roverActivity, roverPose } from '../game/rover.ts'
+import { roverScienceText } from '../config/rover.ts'
+import { windAt } from '../game/wind.ts'
+import { bearingTo } from '../game/compass.ts'
+import { Compass, type CompassMark } from './Compass.tsx'
+import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
+import { powerConfigFor } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { useFlightHud, type HudState } from './hud.ts'
+import type { Campaign } from '../game/campaign.ts'
+import { useFlightHud } from './hud.ts'
 import { Sleep } from './Sleep.tsx'
 
-/** Top-left flight readout: battery, altitude, speed, and only the warnings that matter now. */
+/** Top-left flight readout: sol, local time and Insight, battery, altitude, speed and rotor, then the compass. */
 export function Hud() {
   const hud = useFlightHud()
   const live = useCampaign((state) => state.live)
-  const savePoint = useCampaign((state) => state.savePoint)
   const clock = clockAt(live.absSeconds, timeTuning)
   const sun = sunAt(live.absSeconds, timeTuning)
-  const fraction = batteryFraction(live.batteryWh, powerTuning)
+  const power = powerConfigFor(live.owned)
+  const panel = panelFactor(live.panelDust)
+  const fraction = batteryFraction(live.batteryWh, power)
   const sunAmount = sunFactor(sun.elevation)
-  const rate = chargeRateWatts(
-    fraction,
-    sunAmount,
-    campaignTuning.weather,
-    campaignTuning.panel,
-    powerTuning,
-  )
-  const fillSeconds = secondsToFull(
-    live.batteryWh,
-    sunAmount,
-    campaignTuning.weather,
-    campaignTuning.panel,
-    powerTuning,
-  )
-  const charge = chargeLabel(fraction, rate, fillSeconds, hud.powerWatts)
+  const rate = chargeRateWatts(fraction, sunAmount, campaignTuning.weather, panel, power)
+  const dust = live.panelDust >= dustTuning.showAbove ? live.panelDust : 0
+  const spinning = !hud.crashed && hud.rotor > 0
+  const charge = chargeLabel(fraction, rate, sunAmount, hud.powerWatts, spinning, hud.grounded)
   const pct = Math.round(fraction * 100)
   const level = fraction < 0.15 ? 'critical' : fraction < 0.3 ? 'low' : 'ok'
   const totalSpeed = Math.hypot(hud.speed, hud.verticalSpeed)
-  const keep = hasUnsavedProgress(live, savePoint) && !(hud.grounded && hud.nearRover)
-  const alerts = warnings(hud, fraction, keep)
+  const percyAt = roverPose(live.rover)
+  const percy = {
+    bearing: bearingTo(hud.craftX, hud.craftZ, percyAt.x, percyAt.z),
+    metres: Math.hypot(percyAt.x - hud.craftX, percyAt.z - hud.craftZ),
+  }
 
   return (
     <section className="hud panel" aria-label="Flight status">
-      <div className="hud-battery">
+      <div className="hud-clock">
+        <div className="hud-clock-item">
+          <span className="label">Sol</span>
+          <span className="value">{clock.sol}</span>
+        </div>
+        <div className="hud-clock-item">
+          <span className="label">Local time</span>
+          <span className="value">{formatLocalTime(clock)}</span>
+        </div>
+        <div className="hud-clock-item">
+          <span className="label">Insight</span>
+          <span className="value hud-insight">{live.insight}</span>
+        </div>
+      </div>
+      <div className={`hud-battery ${level}`}>
         <div className="hud-row">
-          <span className="label">Battery</span>
+          <span className="label">{level === 'ok' ? 'Battery' : level === 'low' ? 'Battery low' : 'Battery critical'}</span>
           <span className={`value ${level}`}>
             {pct}
             <small>%</small>
@@ -52,7 +66,12 @@ export function Hud() {
           <span style={{ width: `${pct}%` }} />
         </div>
         {charge ? <p className="hud-charge">{charge}</p> : null}
-        <Sleep full={fraction >= 0.995} fillSeconds={fillSeconds} />
+        {dust > 0 ? (
+          <p className={dust >= 0.3 ? 'hud-charge hud-dust heavy' : 'hud-charge hud-dust'}>
+            Panel dust {Math.round(dust * 100)}% · solar at {Math.round(panel * 100)}%
+          </p>
+        ) : null}
+        <Sleep full={fraction >= campaignTuning.chargedFraction} />
       </div>
       <div className="hud-stats">
         <div className={hud.sinkWarning ? 'stat warn' : 'stat'}>
@@ -69,56 +88,64 @@ export function Hud() {
             <small>m/s</small>
           </span>
         </div>
+        <div className="stat" title="Rotor speed, and the power it draws">
+          <span className="label">Rotor</span>
+          <span className="value">
+            {Math.round(hud.rotor * 100)}
+            <small>%</small>
+          </span>
+          <small className="stat-sub">{Math.round(hud.powerWatts)} W</small>
+        </div>
       </div>
-      <p className="hud-meta">
-        {formatClock(clock)} · {live.insight} Insight
-      </p>
-      {alerts.length > 0 ? (
-        <ul className="hud-alerts">
-          {alerts.map((alert) => (
-            <li key={alert.text} className={alert.severe ? 'severe' : undefined}>
-              {alert.text}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <Compass
+        headingDeg={hud.headingDeg}
+        percy={percy}
+        mission={missionMark(live, hud.craftX, hud.craftZ)}
+        wind={windAt(live.absSeconds)}
+      />
+      {hud.crashed ? null : roverLine(live.rover)}
     </section>
   )
 }
 
-type Alert = { text: string; severe: boolean }
-
-function warnings(hud: HudState, fraction: number, keep: boolean): Alert[] {
-  if (hud.crashed) {
-    return [{ text: 'Crashed · Backspace to restart from the last save', severe: true }]
-  }
-  const list: Alert[] = []
-  if (fraction <= 0.001) {
-    list.push({
-      text: hud.airborne ? 'Battery empty · land now' : 'Battery empty · wait for the sun',
-      severe: true,
-    })
-  } else if (fraction < 0.15 && hud.airborne) {
-    list.push({ text: 'Battery low · land soon', severe: true })
-  }
-  if (hud.sinkWarning) list.push({ text: 'Sinking too fast', severe: true })
-  if (hud.slideWarning) list.push({ text: 'Too fast to land', severe: true })
-  if (hud.tiltWarning) list.push({ text: 'Too much tilt', severe: true })
-  if (keep) list.push({ text: 'Land by the rover to save progress', severe: false })
-  return list
+/** What Percy is up to, when it has stopped to work a rock. */
+function roverLine(rover: Campaign['rover']) {
+  const activity = roverActivity(rover)
+  return activity ? <p className="hud-meta hud-rover">Percy is {roverScienceText[activity.site.kind].doing}</p> : null
 }
 
-/** Only shown when charging or draining matters; a full, idle battery needs no line. */
+/** The next place the board's mission needs Ginny, or null when it has none. */
+function missionMark(live: Campaign, x: number, z: number): CompassMark | null {
+  const open = focusedMission(live.missions, missions, live.focus)
+  if (!open) return null
+  const index = openShots(open.def, open.state)[0]
+  if (index == null) return null
+  const target = shotTarget(open.def.shots[index], roverPose(live.rover))
+  if (!target) return null
+  return { bearing: bearingTo(x, z, target.x, target.z), metres: Math.hypot(target.x - x, target.z - z) }
+}
+
+/** Below this much sun (sine of its elevation) the panel line says the sun is low. */
+const lowSun = 0.35
+
+/**
+ * The panel's charge rate right now, and why it is weak when the sun is low.
+ * Only shown when charging or draining matters; a full, idle battery needs no line.
+ */
 function chargeLabel(
   fraction: number,
   rate: number,
-  fillSeconds: number | null,
+  sun: number,
   drawWatts: number,
+  spinning: boolean,
+  grounded: boolean,
 ): string {
-  if (fraction >= 0.995 && drawWatts < 5) return ''
-  // The fill estimate assumes the rotors are stopped, so it is only shown when they are.
+  // Any rotor motion stops charging. In the air that is obvious; on the ground, say so.
+  if (spinning) return grounded && fraction < campaignTuning.chargedFraction ? 'Not charging · rotors turning' : ''
+  if (fraction >= campaignTuning.chargedFraction && drawWatts < 5) return ''
   if (drawWatts > rate) return ''
-  if (rate < 0.1) return 'No sun · not charging'
-  if (fillSeconds == null) return `Charging +${rate.toFixed(1)} W`
-  return `Charging · full in ${formatDuration(fillSeconds)}`
+  if (sun <= 0) return 'Sun down · not charging'
+  if (rate < 0.05) return 'Sun too low · not charging'
+  if (sun < lowSun) return `Charging +${rate.toFixed(1)} W · sun low`
+  return `Charging +${rate.toFixed(1)} W`
 }

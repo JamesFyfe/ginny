@@ -7,6 +7,7 @@ export {
   bodyAxes,
   createFlightState,
   flightFixedDt,
+  flightPowerWatts,
   flightReadout,
   groundEffectFactor,
   rotorPowerWatts,
@@ -45,13 +46,15 @@ export {
 } from './input.ts'
 export type { GamepadButtons, RawStick } from './input.ts'
 export {
-  acceptTestFlight,
+  bonusTargetSol,
   campaignFromSave,
   cloneCampaign,
   createCampaign,
   describeTransfer,
+  focusMission,
   formatDuration,
   hasUnsavedProgress,
+  refreshMissions,
   skipLink,
   stepCampaign,
   takePhoto,
@@ -62,21 +65,35 @@ export type { Campaign, CampaignTick, Outbound, StoredFile } from './campaign.ts
 export { insightOnDelivery } from './insight.ts'
 export type { InsightAward } from './insight.ts'
 export {
-  acceptMission,
-  activeMission,
+  focusedMission,
+  framing,
   initialMissions,
-  judgePhoto,
-  markCaptured,
+  isOpen,
+  judgeMissionShot,
+  judgeShot,
+  lockReasons,
   markComplete,
   missionById,
   missions,
+  normalizeMissions,
+  openMissions,
+  openShots,
+  parseMissions,
+  recordShot,
+  refreshAvailability,
+  shotTarget,
+  takesShots,
 } from './mission.ts'
 export type {
+  CameraView,
+  LockReason,
   MissionDef,
   MissionState,
   MissionStatus,
-  ShutterReason,
-  ShutterResult,
+  ShotDef,
+  ShotRefusal,
+  ShotVerdict,
+  ShutterContext,
 } from './mission.ts'
 export {
   batteryFraction,

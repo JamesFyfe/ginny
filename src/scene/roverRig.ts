@@ -1,0 +1,134 @@
+import { create } from 'zustand'
+import { cleanTiming, roverTuning } from '../config/rover.ts'
+import { upgradeById, type UpgradePart } from '../game/upgrades.ts'
+import { useCampaign } from '../state/campaign.ts'
+import { useWorkshop } from './workshop.ts'
+
+/**
+ * What the rover model needs each frame that only FlightWorld knows. Written there,
+ * read by Rover.tsx. Plain mutable data: nothing renders from it through React.
+ */
+export const roverLive = {
+  /** Per wheel, in roverWheels order: travel above (+) the body's plane, metres. */
+  wheelOffsets: [0, 0, 0, 0, 0, 0] as number[],
+  /** Metres along the route, for wheel spin. */
+  distance: 0,
+  /** Yaw change per metre along the route here, for steering the corner wheels. */
+  curvature: 0,
+  /** Ginny's solar panel in world space, for the cleaning arm. */
+  panel: { x: 0, y: 0, z: 0 },
+  /** Ginny's feet (craft origin) and attitude in world space, for the install arm. */
+  craft: { x: 0, y: 0, z: 0 },
+  craftQuat: { x: 0, y: 0, z: 0, w: 1 },
+  /** How much dust is on Ginny's panel, 0..1, for the dust it blows off. */
+  panelDust: 0,
+  /** How fast the arm's busiest joint is turning, rad/s, for the servo sound. */
+  armSpeed: 0,
+  /** The arm is folded away. Percy does not drive until it is. */
+  armStowed: true,
+  /** How fast the mast head (and high-gain antenna) is turning, rad/s, for its servo sound. */
+  mastSpeed: 0,
+  /** Ginny is close enough for the mast to notice her. */
+  mastWatching: false,
+  /** Set by roverPace: the head should face straight ahead as Percy sets off, until it is up to speed. */
+  mastFaceAhead: false,
+  /** Written by Rover.tsx: the head is facing straight ahead (true when there is no head to turn). */
+  mastAhead: true,
+}
+
+type ArmJob = { kind: 'clean'; started: number; applied: boolean } | null
+
+/** Percy's arm cleaning Ginny's panel. Science stops come from the campaign's rover state instead. */
+export const useRoverArm = create<{ job: ArmJob }>(() => ({ job: null }))
+
+function now(): number {
+  return typeof performance === 'undefined' ? Date.now() / 1000 : performance.now() / 1000
+}
+
+export function startCleaning() {
+  useRoverArm.setState({ job: { kind: 'clean', started: now(), applied: false } })
+}
+
+export function cancelCleaning() {
+  if (useRoverArm.getState().job) useRoverArm.setState({ job: null })
+}
+
+/** Seconds since the cleaning button, or null when the arm is not cleaning. */
+export function cleaningElapsed(): number | null {
+  const job = useRoverArm.getState().job
+  return job ? now() - job.started : null
+}
+
+/** How much of the panel's dust the puff has taken off so far, 0..1, for drawing it. */
+export function cleaningRemoved(): number {
+  const t = cleaningElapsed()
+  if (t == null) return 0
+  const span = cleanTiming.blowEnd - cleanTiming.blowStart
+  return Math.min(1, Math.max(0, (t - cleanTiming.blowStart) / span))
+}
+
+export function markCleaningApplied() {
+  const job = useRoverArm.getState().job
+  if (job && !job.applied) useRoverArm.setState({ job: { ...job, applied: true } })
+}
+
+let resumeAt = 0
+
+/**
+ * Percy sets its own work aside while the workshop is open, an upgrade is being
+ * fitted or the arm is cleaning Ginny, and for a few seconds after all of that is done.
+ */
+export function roverTaskHeld(): boolean {
+  const busy = useWorkshop.getState().open || installing() != null || useRoverArm.getState().job != null
+  const t = now()
+  if (busy) resumeAt = t + roverTuning.resumeSeconds
+  return busy || t < resumeAt
+}
+
+let startup: { phase: 'face'; since: number } | { phase: 'ramp'; since: number } | null = null
+
+/**
+ * Percy's drive speed this frame as a share of full, 0..1. After a hold for Ginny
+ * (roverTaskHeld) it does not jump straight back to speed: it turns its head to face
+ * ahead, then eases up to full over startRampSeconds. A science stop's work just
+ * resumes, with no startup.
+ */
+export function roverPace(atScienceStop: boolean): number {
+  const t = now()
+  if (roverTaskHeld()) {
+    startup = atScienceStop ? null : { phase: 'face', since: t }
+    roverLive.mastFaceAhead = false
+    return 0
+  }
+  if (startup?.phase === 'face') {
+    if (atScienceStop) startup = null
+    else if (roverLive.mastAhead || t - startup.since >= roverTuning.faceAheadMaxSeconds) {
+      startup = { phase: 'ramp', since: t }
+    } else {
+      roverLive.mastFaceAhead = true
+      return 0
+    }
+  }
+  if (startup?.phase !== 'ramp') {
+    roverLive.mastFaceAhead = false
+    return 1
+  }
+  const share = (t - startup.since) / roverTuning.startRampSeconds
+  // Keep looking where it is going until it is up to speed.
+  roverLive.mastFaceAhead = share < 1
+  if (share >= 1) {
+    startup = null
+    return 1
+  }
+  // Ease in: gentle off the mark, a starting crawl so it visibly moves.
+  return Math.max(0.05, share * share * (3 - 2 * share))
+}
+
+/** The upgrade Percy's arm is fitting and how far along it is, 0..1, or null. */
+export function installing(): { id: string; part: UpgradePart; progress: number } | null {
+  const run = useCampaign.getState().sleep
+  if (run?.goal !== 'install' || !run.upgradeId) return null
+  const def = upgradeById(run.upgradeId)
+  if (!def) return null
+  return { id: def.id, part: def.part, progress: run.seconds > 0 ? Math.min(1, run.elapsed / run.seconds) : 1 }
+}

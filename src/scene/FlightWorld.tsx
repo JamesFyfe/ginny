@@ -1,13 +1,18 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
-import { Vector3, type Camera, type Group, type Mesh } from 'three'
-import { rockAssets } from '../config/rocks.ts'
+import { Quaternion, Vector3, type Camera, type Group } from 'three'
+import { rockArea, rockAssets } from '../config/rocks.ts'
+import { siteRocks } from '../config/sites.ts'
 import { campaignTuning } from '../config/campaign.ts'
+import { particleTuning } from '../config/particles.ts'
+import { cleanTiming, roverArmTuning } from '../config/rover.ts'
+import { timeTuning } from '../config/time.ts'
+import { rockKeepOuts } from '../config/keepOuts.ts'
+import { boundaryTuning, playArea } from '../config/playArea.ts'
 import {
   cameraTuning,
   presentation,
   roverPlacement,
-  spawnKeepOuts,
   terrainTuning,
   type FlightViewConfig,
 } from '../config/tuning.ts'
@@ -15,23 +20,58 @@ import {
   advanceFlight,
   createFlightState,
   flightFixedDt,
+  flightPowerWatts,
   flightReadout,
-  rotorPowerWatts,
+  rotorsTurning,
   zeroFlightInput,
   type ControlMode,
+  type FlightConfig,
   type FlightState,
 } from '../game/flight.ts'
+import { framing, missionById, missions, type CameraView, type ShutterContext } from '../game/mission.ts'
 import { createWorldObstacles, type ObstacleIndex } from '../game/obstacles.ts'
+import { outsideWorld, worldEdgeDistance } from '../game/playArea.ts'
 import { axesFromQuat } from '../game/quat.ts'
 import { terrainHeight, createTerrain } from '../game/terrain.ts'
+import { flightConfigFor, windScaleFor } from '../game/upgrades.ts'
+import { zeroStick } from '../game/input.ts'
 import { clamp } from '../game/vec.ts'
 import { focusPoint } from '../game/wreck.ts'
+import { sunAt, sunFactor } from '../game/time.ts'
+import { windAt, withWind } from '../game/wind.ts'
+import {
+  roverActivity,
+  roverCurvature,
+  roverPose,
+  roverSuspensionPose,
+  spawnStart,
+  type RoverPose,
+  type RoverState,
+} from '../game/rover.ts'
+import { play } from '../audio/engine.ts'
 import { Drone } from './Drone.tsx'
+import { MissionMarkers } from './MissionMarkers.tsx'
+import { emitCount, emitParticle, particleLight, particleWind } from './particlePool.ts'
+import { Particles } from './Particles.tsx'
+import { liftFrom, roverBumps } from './roverGround.ts'
+import { cancelCleaning, cleaningElapsed, markCleaningApplied, roverLive, roverPace, useRoverArm } from './roverRig.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useFlightHud, type CameraMode } from './hud.ts'
 import { Rover } from './Rover.tsx'
+import { RoverRoute } from './RoverRoute.tsx'
+import { SurveyCamera } from './SurveyCamera.tsx'
+import { cameraDetached } from './freeFly.ts'
+import { FreeFlyCamera } from './FreeFlyCamera.tsx'
+import { SiteFeatures } from './SiteFeatures.tsx'
+import { Soundscape } from './Soundscape.tsx'
 import { Terrain } from './Terrain.tsx'
 import { useFlightInput } from './useFlightInput.ts'
+import { setWorkshopOpen, useWorkshop } from './workshop.ts'
+import { takeResetRequest, useMenu } from './menu.ts'
+import { aimOnboard, canvasToJpeg, capturePhoto, createOnboardCamera } from './photo.ts'
+import { useGallery, type PhotoMeta } from '../state/gallery.ts'
+import { sandboxOn } from '../state/sandbox.ts'
+import { clockAt as solClockAt, formatLocalTime } from '../game/time.ts'
 
 type SimBag = {
   state: FlightState
@@ -40,11 +80,25 @@ type SimBag = {
   cameraMode: CameraMode
   lookYaw: number
   lookPitch: number
+  /** Onboard camera tilt below the nose, radians. Mouse Y aims it. */
+  cameraTilt: number
   crashTimer: number
+  /**
+   * Seconds since NASA shut Ginny down for flying off the mission area, or -1.
+   * The rotors stay off until the last save is restored.
+   */
+  terminated: number
+  /** The physics pose one fixed step back. The craft is drawn between it and `state`, so frames do not judder. */
+  prevPosition: Vector3
+  prevOrientation: Quaternion
+  prevYaw: number
 }
 
 const terrain = createTerrain(terrainTuning)
 const desiredCam = new Vector3()
+const drawnPosition = new Vector3()
+const drawnOrientation = new Quaternion()
+const stepOrientation = new Quaternion()
 
 type FlightWorldProps = {
   groundColor: string
@@ -52,26 +106,39 @@ type FlightWorldProps = {
 }
 
 export function FlightWorld({ groundColor, view }: FlightWorldProps) {
-  const sim = useRef<SimBag>({
-    state: createFlightState(),
-    accumulator: 0,
-    controlMode: 'assisted',
-    cameraMode: 'chase',
-    lookYaw: 0,
-    lookPitch: 0,
-    crashTimer: 0,
-  })
+  const sim = useRef<SimBag>(
+    (() => {
+      const state = craftAtSpawn()
+      return {
+        state,
+        accumulator: 0,
+        controlMode: 'assisted',
+        cameraMode: 'chase',
+        lookYaw: 0,
+        lookPitch: 0,
+        cameraTilt: cameraTuning.droneTilt,
+        crashTimer: 0,
+        terminated: -1,
+        ...poseOf(state),
+      }
+    })(),
+  )
   const readInput = useFlightInput()
   const drone = useRef<Group>(null)
-  const shadow = useRef<Mesh>(null)
   const rotorSpeed = useRef(0)
   const flight = useRef(createFlightState())
   const obstacles = useRef<ObstacleIndex | null>(null)
+  const roverGroup = useRef<Group>(null)
+  const roverSync = useRef<RoverSync>({ distance: Number.NaN, world: null, group: null, bumps: -1 })
+  const washCarry = useRef({ value: 0 })
   const camera = useThree((state) => state.camera)
+  const gl = useThree((state) => state.gl)
+  const scene = useThree((state) => state.scene)
+  const onboard = useRef(createOnboardCamera())
 
   useEffect(() => {
     let live = true
-    void createWorldObstacles(terrainTuning, rockAssets, roverPlacement, spawnKeepOuts).then((index) => {
+    void createWorldObstacles(terrainTuning, rockAssets, roverPlacement, rockKeepOuts, rockArea, siteRocks).then((index) => {
       if (!live) {
         index.solids?.free()
         return
@@ -86,18 +153,31 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   }, [])
 
   useLayoutEffect(() => {
-    camera.position.set(0, cameraTuning.chaseHeight, cameraTuning.chaseDistance)
+    // Behind the craft, which starts at the last save point's spot rather than always the pad.
+    const { position, yaw } = sim.current.state
+    camera.position.set(
+      position.x + Math.sin(yaw) * cameraTuning.chaseDistance,
+      position.y + cameraTuning.chaseHeight,
+      position.z + Math.cos(yaw) * cameraTuning.chaseDistance,
+    )
     camera.up.set(0, 1, 0)
-    camera.lookAt(0, cameraTuning.lookHeight, 0)
+    camera.lookAt(position.x, position.y + cameraTuning.lookHeight, position.z)
   }, [camera])
 
   useFrame((_, dt) => {
     const bag = sim.current
     const frame = readInput.current()
     const campaign = useCampaign.getState()
+    // The survey view or free fly has the camera: Ginny holds and the keys are theirs.
+    const surveying = cameraDetached()
+    // Only the menu pauses. With the cursor free (Escape) the world runs on and the
+    // sticks are idle, so assisted flight holds a hover.
+    const paused = useMenu.getState().page != null
+    if (useFlightHud.getState().paused !== paused) useFlightHud.setState({ paused })
+    if (paused) return
     if (frame.cameraEdge) bag.cameraMode = bag.cameraMode === 'chase' ? 'drone' : 'chase'
     if (frame.modeEdge) bag.controlMode = bag.controlMode === 'assisted' ? 'manual' : 'assisted'
-    if (frame.resetEdge) {
+    if (frame.resetEdge || takeResetRequest()) {
       campaign.restore()
       resetCraft(bag)
     }
@@ -107,17 +187,50 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       bag.state.assistedClimb = 0
       useCampaign.setState({ spoolDown: false })
     }
-    if (bag.cameraMode === 'chase') {
+    if (bag.cameraMode === 'chase' && !surveying) {
       bag.lookYaw -= frame.lookX * cameraTuning.lookSensitivity
       bag.lookPitch = clamp(
         bag.lookPitch + frame.lookY * cameraTuning.lookSensitivity,
         cameraTuning.lookPitchMin,
         cameraTuning.lookPitchMax,
       )
+      recenterLook(bag, frame, dt)
+    }
+    if (bag.cameraMode === 'drone' && !surveying) {
+      bag.cameraTilt = clamp(
+        bag.cameraTilt + frame.lookY * cameraTuning.lookSensitivity,
+        cameraTuning.droneTiltMin,
+        cameraTuning.droneTiltMax,
+      )
     }
 
-    const config = view.flight
-    if (bag.state.crashed) {
+    // A light breeze from the campaign clock, weaker near the ground. It only moves Ginny in the air.
+    const wind = windAt(useCampaign.getState().live.absSeconds)
+    const aglNow = bag.state.position.y - terrain.height(bag.state.position.x, bag.state.position.z)
+    const owned = useCampaign.getState().live.owned
+    const sandbox = sandboxOn()
+    const config = {
+      ...withWind(flightConfigFor(view.flight, owned), wind, aglNow, windScaleFor(owned)),
+      invulnerable: sandbox,
+    }
+    particleWind.x = wind.x
+    particleWind.z = wind.z
+    // Past the sand at the edge of the world, NASA ends the flight: the rotors stop and Ginny falls.
+    if (bag.terminated < 0 && outsideWorld(bag.state.position.x, bag.state.position.z, playArea)) {
+      bag.terminated = 0
+      play('batteryDead')
+    }
+    if (bag.terminated >= 0) {
+      bag.terminated += dt
+      bag.state.collective = 0
+      bag.state.assistedClimb = 0
+      if (bag.terminated >= boundaryTuning.terminatedHoldSeconds) {
+        useCampaign.getState().restore()
+        resetCraft(bag)
+        useCampaign.setState({ spoolDown: false })
+      }
+    }
+    if (bag.state.crashed && bag.terminated < 0) {
       bag.crashTimer += dt
       const hold = bag.state.damage.apart ? presentation.breakupHoldSeconds : presentation.crashHoldSeconds
       if (bag.crashTimer >= hold) {
@@ -129,47 +242,114 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       bag.crashTimer = 0
     }
     const batteryDead = useCampaign.getState().live.batteryWh <= 1e-4
+    // Asleep, Ginny sits still with the rotors stopped while the world fast-forwards.
+    const sleeping = useCampaign.getState().sleep != null
     const stick = bag.state.crashed
       ? zeroFlightInput()
+      : bag.terminated >= 0
+      ? { ...zeroFlightInput(), collective: -1 }
       : {
-          ...frame.stick,
+          // The survey camera owns the mouse and keys stay idle, so the craft holds.
+          ...(surveying || sleeping ? zeroStick : frame.stick),
           controlMode: bag.controlMode,
-          collective: batteryDead ? -1 : frame.stick.collective,
+          collective: batteryDead ? -1 : surveying || sleeping ? 0 : frame.stick.collective,
         }
+    const roverAt = placeRover(
+      roverGroup.current,
+      useCampaign.getState().live.rover,
+      obstacles.current,
+      roverSync.current,
+      performance.now() / 1000,
+    )
     const world = obstacles.current
     if (!world) return
     const advanced = advanceFlight(bag.state, stick, dt, bag.accumulator, config, terrain, world)
+    if (advanced.previous) rememberPose(bag, advanced.previous)
     bag.state = advanced.state
     bag.accumulator = advanced.accumulator
 
     const state = bag.state
-    const range = roverRange(state.position)
-    if (!state.crashed) {
+    const range = roverRange(state.position, roverAt)
+    const parkedByRover = !state.airborne && range.horizontal <= campaignTuning.roverRadius
+    const cleaning = superviseCleaning(parkedByRover && !state.crashed && !rotorsTurning(state.rotorSpeed), range.horizontal)
+    let shutterPressed = false
+    const craftNear = {
+      x: state.position.x,
+      z: state.position.z,
+      agl: state.position.y - terrain.height(state.position.x, state.position.z),
+    }
+    if (sleeping) {
+      // Sleep only starts parked. If Ginny is somehow not, wake her before anything else runs.
+      if (state.airborne || state.crashed) useCampaign.getState().wake(range.radio, range.horizontal)
+      else useCampaign.getState().sleepTick(dt, range.radio, range.horizontal, craftNear)
+    } else if (!state.crashed) {
+      const atScienceStop = roverActivity(useCampaign.getState().live.rover) != null
+      // Zero while Percy's work is set aside for Ginny, then a head turn and a gentle start.
+      const pace = roverPace(atScienceStop)
       const simulatedDt = Math.min(Math.max(dt, 0), flightFixedDt * 8)
       useCampaign.getState().tick({
         dt: simulatedDt,
-        drawWatts: rotorPowerWatts(state.rotorSpeed, config),
+        drawWatts: flightPowerWatts(state.rotorSpeed, state.velocity, config),
         roverDistance: range.radio,
+        agl: flightReadout(state, config, terrain).agl,
+        rotorSpeed: state.rotorSpeed,
+        airborne: state.airborne,
+        grounded: !state.airborne,
+        // Percy holds still while the workshop is open, its arm is busy with Ginny (and a
+        // few seconds after, then while it turns to face ahead), or the arm is still folding
+        // away after a job (a science stop's own work keeps it parked).
+        holdRover: useWorkshop.getState().open || cleaning || pace <= 0 || (!roverLive.armStowed && !atScienceStop),
+        roverPace: pace,
+        craft: craftNear,
       })
-      if (frame.photoEdge) {
-        const readout = flightReadout(state, config, terrain)
-        useCampaign.getState().shutter(readout.agl, state.airborne, bag.cameraMode === 'drone')
+      if (!parkedByRover) setWorkshopOpen(false)
+      // The gamepad's X shoots through the onboard camera and opens the workshop from the chase view.
+      const onboardView = bag.cameraMode === 'drone'
+      const photoPressed = frame.photoEdge || (frame.padInteractEdge && onboardView)
+      const workshopPressed = frame.workshopEdge || (frame.padInteractEdge && !onboardView)
+      // F opens the workshop beside the rover; Escape or its × closes it.
+      if (workshopPressed && parkedByRover && !useWorkshop.getState().open) setWorkshopOpen(true)
+      // P takes a picture, only through the onboard camera, so what is on screen is what is shot.
+      if (photoPressed && !useWorkshop.getState().open && !surveying) {
+        if (onboardView) shutterPressed = true
+        else useCampaign.getState().notify('Switch to the onboard camera (C) to take a picture.')
       }
-      useCampaign.getState().noteVisit(range.horizontal, !state.airborne)
+      useCampaign.getState().noteVisit(range.horizontal, !state.airborne, {
+        x: state.position.x,
+        z: state.position.z,
+        yaw: state.yaw,
+      })
     }
 
     flight.current = state
-    const focus = focusPoint(state)
+    const live = useCampaign.getState().live
+    const panelUp = axesFromQuat(state.orientation).up
+    roverLive.panel.x = state.position.x + panelUp.x * roverArmTuning.panelHeight
+    roverLive.panel.y = state.position.y + panelUp.y * roverArmTuning.panelHeight
+    roverLive.panel.z = state.position.z + panelUp.z * roverArmTuning.panelHeight
+    roverLive.panelDust = live.panelDust
+    roverLive.craft.x = state.position.x
+    roverLive.craft.y = state.position.y
+    roverLive.craft.z = state.position.z
+    roverLive.craftQuat.x = state.orientation.x
+    roverLive.craftQuat.y = state.orientation.y
+    roverLive.craftQuat.z = state.orientation.z
+    roverLive.craftQuat.w = state.orientation.w
+    particleLight.value = 0.3 + 0.7 * sunFactor(sunAt(live.absSeconds, timeTuning).elevation)
+    if (!state.crashed) emitRotorWash(state, dt, washCarry.current)
+    const drawn = drawnPose(bag)
+    const focus = state.damage.apart ? focusPoint(state) : drawn.position
     const group = drone.current
     if (group) {
-      group.position.set(state.position.x, state.position.y, state.position.z)
-      group.quaternion.set(state.orientation.x, state.orientation.y, state.orientation.z, state.orientation.w)
+      // The onboard camera sits on the craft; hiding the body keeps it out of a downward shot.
+      group.visible = bag.cameraMode === 'chase' || state.damage.apart || surveying
+      group.position.copy(drawn.position)
+      group.quaternion.copy(drawn.orientation)
     }
     rotorSpeed.current = state.crashed ? 0 : state.rotorSpeed
-    placeShadow(shadow.current, state, focus)
-    placeCamera(
+    if (!surveying) placeCamera(
       camera,
-      state,
+      { orientation: drawn.orientation, yaw: drawn.yaw, damage: state.damage },
       focus,
       bag.cameraMode,
       dt,
@@ -177,7 +357,14 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       view.chaseHeight,
       bag.lookYaw,
       bag.lookPitch,
+      bag.cameraTilt,
     )
+    // Ginny's own camera, whichever view is on screen: photos and the frame check use it.
+    aimOnboard(onboard.current, focus, drawn.orientation, bag.cameraTilt)
+    if (shutterPressed) {
+      takePicture(gl, scene, onboard.current, group, shutterContext(state, config, onboard.current))
+    }
+    const roverPoint = roverMiddle(useCampaign.getState().live.rover)
     useFlightHud.setState({
       ...flightReadout(state, config, terrain),
       cameraMode: bag.cameraMode,
@@ -187,67 +374,297 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       nearRover: range.horizontal <= campaignTuning.roverRadius,
       roverDistance: range.radio,
       horizontalToRover: range.horizontal,
+      craftX: state.position.x,
+      craftZ: state.position.z,
+      cameraTiltDeg: (bag.cameraTilt * 180) / Math.PI,
+      view: cameraView(onboard.current),
+      roverY: roverPoint.y,
+      boundary:
+        bag.terminated >= 0
+          ? 'terminated'
+          : worldEdgeDistance(state.position.x, state.position.z, playArea) < boundaryTuning.warnWithin
+            ? 'warn'
+            : 'clear',
     })
   })
 
   return (
     <>
       <Terrain color={groundColor} />
+      <RoverRoute />
+      <SiteFeatures />
+      <SurveyCamera />
+      <FreeFlyCamera />
+      <MissionMarkers />
+      <Soundscape flight={flight} />
+      <Particles />
       <group ref={drone}>
         <Suspense fallback={null}>
           <Drone rotorSpeed={rotorSpeed} flight={flight} />
         </Suspense>
       </group>
       <Suspense fallback={null}>
-        <group
-          position={[
-            roverPlacement.x,
-            terrainHeight(roverPlacement.x, roverPlacement.z, terrainTuning),
-            roverPlacement.z,
-          ]}
-          rotation={[0, roverPlacement.yaw, 0]}
-        >
+        {/* Placed each frame from the campaign's rover by placeRover. */}
+        <group ref={roverGroup}>
           <Rover />
         </group>
       </Suspense>
-      {/* Blob until shadow maps exist. Rotor dust can read this same height and rotorSpeed. */}
-      <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]}>
-        <circleGeometry args={[0.75, 24]} />
-        <meshBasicMaterial color="#2c2c2c" transparent opacity={0.4} depthWrite={false} />
-      </mesh>
     </>
   )
 }
 
-function roverRange(position: { x: number; y: number; z: number }) {
-  const x = position.x - roverPlacement.x
-  const z = position.z - roverPlacement.z
-  const y = position.y - terrainHeight(roverPlacement.x, roverPlacement.z, terrainTuning)
+const viewDirection = new Vector3()
+
+/** Where the rendered camera is and which way it looks, for the frame check. */
+function cameraView(camera: Camera): CameraView {
+  camera.getWorldDirection(viewDirection)
+  return {
+    x: camera.position.x,
+    y: camera.position.y,
+    z: camera.position.z,
+    dx: viewDirection.x,
+    dy: viewDirection.y,
+    dz: viewDirection.z,
+  }
+}
+
+/** The rover's middle, which the frame check aims at. */
+function roverMiddle(rover: RoverState) {
+  const pose = roverPose(rover)
+  return { x: pose.x, z: pose.z, y: terrainHeight(pose.x, pose.z, terrainTuning) + framing.roverMiddle }
+}
+
+function shutterContext(state: FlightState, config: FlightConfig, onboardCamera: Camera): ShutterContext {
+  const readout = flightReadout(state, config, terrain)
+  return {
+    x: state.position.x,
+    z: state.position.z,
+    yaw: state.yaw,
+    agl: readout.agl,
+    airborne: state.airborne,
+    grounded: !state.airborne && !state.crashed,
+    crashed: state.crashed,
+    rover: roverMiddle(useCampaign.getState().live.rover),
+    view: cameraView(onboardCamera),
+    roverWorking: roverActivity(useCampaign.getState().live.rover) != null,
+  }
+}
+
+/**
+ * The shutter: every press keeps a picture from the onboard camera in the gallery.
+ * If it fits a shot on the board, it also counts for that mission and starts sending.
+ */
+function takePicture(
+  gl: Parameters<typeof capturePhoto>[0],
+  scene: Parameters<typeof capturePhoto>[1],
+  onboardCamera: Parameters<typeof capturePhoto>[2],
+  body: Group | null,
+  context: ShutterContext,
+) {
+  play('shutter')
+  const before = useCampaign.getState().live.files
+  useCampaign.getState().shutter(context)
+  const live = useCampaign.getState().live
+  const counted = live.files.length > before.length ? live.files[live.files.length - 1] : null
+  const def = counted ? missionById(missions, counted.missionId) : undefined
+  const shotIndex = counted ? Number(counted.id.split('-').pop()) : -1
+  const clock = solClockAt(live.absSeconds, timeTuning)
+  const meta: PhotoMeta = {
+    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    takenAt: Date.now(),
+    sol: clock.sol,
+    localTime: formatLocalTime(clock),
+    agl: context.airborne ? Math.round(context.agl * 10) / 10 : null,
+    headingDeg: Math.round(useFlightHud.getState().headingDeg) % 360,
+    ...(def ? { mission: def.title, shot: def.shots[shotIndex]?.label } : {}),
+  }
+  const shot = capturePhoto(gl, scene, onboardCamera, body)
+  if (!shot) return
+  void Promise.all([canvasToJpeg(shot.image), canvasToJpeg(shot.thumb)]).then(([image, thumb]) => {
+    if (image && thumb) void useGallery.getState().add(meta, image, thumb)
+  })
+}
+
+/**
+ * Runs Percy's cleaning job: it stops if Ginny leaves or spins up, and clears the
+ * panel in the campaign when the puff ends. True while the arm is busy.
+ */
+function superviseCleaning(allowed: boolean, horizontalMetres: number): boolean {
+  const job = useRoverArm.getState().job
+  if (!job) return false
+  const elapsed = cleaningElapsed() ?? 0
+  if (!allowed && !job.applied) {
+    cancelCleaning()
+    return false
+  }
+  if (!job.applied && elapsed >= cleanTiming.blowEnd) {
+    useCampaign.getState().clean(horizontalMetres)
+    markCleaningApplied()
+  }
+  if (elapsed >= cleanTiming.done) {
+    cancelCleaning()
+    return false
+  }
+  return true
+}
+
+/** Dust the downwash lifts off the ground under Ginny, stronger low down and spooled up. */
+function emitRotorWash(state: FlightState, dt: number, carry: { value: number }) {
+  const wash = particleTuning.rotorWash
+  const ground = terrain.height(state.position.x, state.position.z)
+  const agl = state.position.y - ground
+  if (agl > wash.height || state.rotorSpeed <= 0.15) return
+  const strength = state.rotorSpeed * state.rotorSpeed * (1 - Math.max(0, agl) / wash.height)
+  const dust = particleTuning.dust
+  for (let i = emitCount(wash.rate * strength, dt, carry); i > 0; i -= 1) {
+    const angle = Math.random() * Math.PI * 2
+    const ring = wash.ring + Math.random() * wash.ringSpread
+    const cos = Math.cos(angle)
+    const sin = Math.sin(angle)
+    const x = state.position.x + cos * ring
+    const z = state.position.z + sin * ring
+    const speed = (wash.speed + Math.random() * wash.speedSpread) * (0.4 + 0.6 * strength)
+    const shade = 0.85 + Math.random() * 0.25
+    emitParticle({
+      x,
+      y: terrain.height(x, z) + 0.06,
+      z,
+      vx: cos * speed,
+      vy: wash.lift * (0.4 + Math.random()),
+      vz: sin * speed,
+      life: wash.life + Math.random() * wash.lifeSpread,
+      size: wash.size * (0.7 + Math.random() * 0.6),
+      grow: wash.grow,
+      r: dust.r * shade,
+      g: dust.g * shade,
+      b: dust.b * shade,
+      alpha: wash.alpha * (0.5 + 0.5 * strength),
+      drag: wash.drag,
+      rise: 0.05,
+    })
+  }
+}
+
+function roverRange(position: { x: number; y: number; z: number }, rover: RoverPose) {
+  const x = position.x - rover.x
+  const z = position.z - rover.z
+  const y = position.y - terrainHeight(rover.x, rover.z, terrainTuning)
   return { radio: Math.hypot(x, y, z), horizontal: Math.hypot(x, z) }
 }
 
-function resetCraft(bag: SimBag) {
-  bag.state = createFlightState()
-  bag.accumulator = 0
-  bag.crashTimer = 0
-  bag.lookYaw = 0
-  bag.lookPitch = 0
+type RoverSync = { distance: number; world: ObstacleIndex | null; group: Group | null; bumps: number }
+
+const groundAt = (x: number, z: number) => terrainHeight(x, z, terrainTuning)
+
+/**
+ * Sit the rover model and its collision body where the campaign says it is, on
+ * its six wheels over the ground and any rocks under them. Both only change when
+ * it has moved, its rocks have loaded, or the model or the world first appear.
+ */
+function placeRover(
+  group: Group | null,
+  rover: RoverState,
+  world: ObstacleIndex | null,
+  sync: RoverSync,
+  seconds: number,
+): RoverPose {
+  const pose = roverPose(rover)
+  const rocks = roverBumps(pose.x, pose.z, seconds)
+  if (sync.distance === rover.distance && sync.world === world && sync.group === group && sync.bumps === rocks.version) {
+    return pose
+  }
+  const ground = roverSuspensionPose(pose, groundAt, liftFrom(rocks.bumps))
+  group?.position.set(ground.position.x, ground.position.y, ground.position.z)
+  group?.quaternion.set(ground.orientation.x, ground.orientation.y, ground.orientation.z, ground.orientation.w)
+  world?.solids?.setRover(ground.position, ground.orientation)
+  roverLive.wheelOffsets = ground.wheelOffsets
+  roverLive.distance = rover.distance
+  roverLive.curvature = roverCurvature(rover.distance)
+  sync.distance = rover.distance
+  sync.world = world
+  sync.group = group
+  sync.bumps = rocks.version
+  return pose
 }
 
-function placeShadow(shadow: Mesh | null, state: FlightState, focus: { x: number; y: number; z: number }) {
-  if (!shadow) return
-  const ground = terrainHeight(focus.x, focus.z, terrainTuning)
-  const agl = Math.max(0, focus.y - ground)
-  const fade = Math.min(1, agl / 22)
-  shadow.position.set(focus.x, ground + 0.06, focus.z)
-  shadow.scale.setScalar(1 + fade * 1.6)
-  const material = shadow.material
-  if (!Array.isArray(material)) material.opacity = state.damage.apart ? 0 : 0.42 * (1 - fade * 0.85)
+/** The last save point's parked spot beside the rover, or the pad. */
+function craftAtSpawn(): FlightState {
+  const start = spawnStart(useCampaign.getState().live.spawn, groundAt)
+  return createFlightState({ position: start.position, yaw: start.yaw })
+}
+
+/** Copies of a state's pose, for the render blend. */
+function poseOf(state: FlightState): Pick<SimBag, 'prevPosition' | 'prevOrientation' | 'prevYaw'> {
+  const { position: p, orientation: q } = state
+  return { prevPosition: new Vector3(p.x, p.y, p.z), prevOrientation: new Quaternion(q.x, q.y, q.z, q.w), prevYaw: state.yaw }
+}
+
+function rememberPose(bag: SimBag, state: FlightState) {
+  const { position: p, orientation: q } = state
+  bag.prevPosition.set(p.x, p.y, p.z)
+  bag.prevOrientation.set(q.x, q.y, q.z, q.w)
+  bag.prevYaw = state.yaw
+}
+
+/**
+ * Where to draw the craft: between the last two physics steps, by how far the
+ * clock has run into the next one. The fixed 120 Hz step rarely lines up with
+ * the display, so drawing the raw state moves it unevenly from frame to frame.
+ */
+function drawnPose(bag: SimBag): { position: Vector3; orientation: Quaternion; yaw: number } {
+  const { position: p, orientation: q } = bag.state
+  const blend = clamp(bag.accumulator / flightFixedDt, 0, 1)
+  drawnPosition.set(p.x, p.y, p.z)
+  stepOrientation.set(q.x, q.y, q.z, q.w)
+  // A respawn or a wreck teleport is not motion: snap to it.
+  if (drawnPosition.distanceToSquared(bag.prevPosition) > 9) {
+    return { position: drawnPosition, orientation: drawnOrientation.copy(stepOrientation), yaw: bag.state.yaw }
+  }
+  drawnPosition.lerpVectors(bag.prevPosition, drawnPosition, blend)
+  drawnOrientation.slerpQuaternions(bag.prevOrientation, stepOrientation, blend)
+  const turn = Math.atan2(Math.sin(bag.state.yaw - bag.prevYaw), Math.cos(bag.state.yaw - bag.prevYaw))
+  return { position: drawnPosition, orientation: drawnOrientation, yaw: bag.prevYaw + turn * blend }
+}
+
+function resetCraft(bag: SimBag) {
+  bag.state = craftAtSpawn()
+  rememberPose(bag, bag.state)
+  bag.accumulator = 0
+  bag.crashTimer = 0
+  bag.terminated = -1
+  bag.lookYaw = 0
+  bag.lookPitch = 0
+  bag.cameraTilt = cameraTuning.droneTilt
+  setWorkshopOpen(false)
+}
+
+/**
+ * Swing the chase camera back behind the craft only while a flight control is held,
+ * so forward always tips away from view. Otherwise it stays where the mouse put it.
+ */
+function recenterLook(
+  bag: SimBag,
+  frame: {
+    lookX: number
+    lookY: number
+    stick: { pitch: number; roll: number; yaw: number; collective: number }
+  },
+  dt: number,
+) {
+  if (frame.lookX !== 0 || frame.lookY !== 0) return
+  const { stick } = frame
+  const steering = stick.pitch !== 0 || stick.roll !== 0 || stick.yaw !== 0 || stick.collective !== 0
+  if (!steering) return
+  // Take the short way round after a long orbit.
+  bag.lookYaw = Math.atan2(Math.sin(bag.lookYaw), Math.cos(bag.lookYaw))
+  const keep = Math.exp(-dt * cameraTuning.recenterRate)
+  bag.lookYaw *= keep
+  bag.lookPitch *= keep
 }
 
 function placeCamera(
   camera: Camera,
-  state: FlightState,
+  state: { orientation: { x: number; y: number; z: number; w: number }; yaw: number; damage: { apart: boolean } },
   focus: { x: number; y: number; z: number },
   mode: CameraMode,
   dt: number,
@@ -255,22 +672,13 @@ function placeCamera(
   chaseHeight: number,
   lookYaw: number,
   lookPitch: number,
+  cameraTilt: number,
 ) {
-  const axes = axesFromQuat(state.orientation)
   const view = state.damage.apart ? 'chase' : mode
   if (view === 'drone') {
-    desiredCam.set(
-      focus.x + axes.up.x * cameraTuning.droneHeight + axes.forward.x * cameraTuning.droneForward,
-      focus.y + axes.up.y * cameraTuning.droneHeight + axes.forward.y * cameraTuning.droneForward,
-      focus.z + axes.up.z * cameraTuning.droneHeight + axes.forward.z * cameraTuning.droneForward,
-    )
-    camera.position.lerp(desiredCam, 1 - Math.exp(-dt * 16))
-    camera.up.set(axes.up.x, axes.up.y, axes.up.z)
-    camera.lookAt(
-      camera.position.x + axes.forward.x * 4 - axes.up.x * 0.2,
-      camera.position.y + axes.forward.y * 4 - axes.up.y * 0.2,
-      camera.position.z + axes.forward.z * 4 - axes.up.z * 0.2,
-    )
+    // Gimbal on the nose: tilt turns the view from straight ahead to straight down.
+    // On screen it is exactly the camera photos come from.
+    aimOnboard(camera, focus, state.orientation, cameraTilt)
     return
   }
 

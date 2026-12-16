@@ -1,88 +1,135 @@
-# Ginny ground plan
+# Ginny: map
 
-One dried lake, about 4 km², driven from the deep floor upstream into a lava tube. The hook below is the mission ground. A plain skirt fills out a 3.0 by 2.4 km heightmap around it.
+Updated Dec 15, 2026. `src/config/map.ts` holds this layout, blocked out at low detail: positions, heights and scale are right; fine shapes are not there yet. It is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
 
-Names are local. Jezero is the reference for this kind of geology, compressed. Relief is already shallow compared with fresh Martian craters, so a stretched Ingenuity can fly it. Quarry is 45 m from rim to floor for that reason.
+## Frame
 
-![Plan of the Ginny map, north up. Blue is lake and river ground, amber is the impact, teal is volcanic. The dark line is the rover route.](map.png)
+- Plan points are `[east, north]` metres from the pad. World space is x east, z **south** (`plan()` in `map.ts` flips north to −z). Missions and `src/config/sites.ts` use world metres.
+- Heights are metres above the Silt Flats datum.
+- The wind is from the north on the whole map. Dune horns and yardang fins point south.
+- Map bounds: **8.55 × 3.9 km**, x from −2050 to 6500, north from −620 to 3300, plus 1 km of plain sand past every edge.
+- Everything up to the canyon mouth keeps its current world position: Silt Flats, Knolls, Quarry, Slipface, Stillwater, Kite Butte. Silt Flats, Knolls and Quarry's rim are built at full detail.
 
-The rover drives the dark line, about 3.9 km, for the whole game. It pauses for science, to charge, and at night, then rolls on. Landing beside it and interacting saves the game, wherever it is along the track. Dashed lines are flights off the route: into Quarry, and up to Cinder Knob. Dune horns and the yardang fins point south. The wind is from the north on the whole map.
+## Layout, west to east
 
-The route is the line the wheels can take. Fracture pavement shoves it west onto Quarry's rim. The bowl keeps it on that rim. Slipface keeps it on the west edge of the dunes. A dry fall in Inlet Vallis keeps it on a bench in the south wall until the canyon opens at the head.
+One dried lake, a scarp, and a plateau rising east to a volcano. Percy drives about **8 km** for the whole game, from the pad to the foothills.
 
-Silt Flats are already the deep floor of the lake. Stillwater, further along the track, is the shore and the delta, where that becomes readable. After that the rover drives upstream: the canyon, the volcanic ground, then the tube that sealed the warm water in.
+1. **Lake floor** (south-west): Silt Flats, Knolls, Quarry, Slipface Hollow. Low relief.
+2. **Shore** (north-west): Stillwater's two benches, Kite Butte, the Fin Yard, an inverted channel.
+3. **Scarp and canyon**: an 80 m scarp along the north of the shore. Inlet Vallis cuts east into the plateau from the scarp.
+4. **Plateau**: rises east from +95 m at the scarp (x = 100) to +290 m at x = 1250, then stays level. Inlet Wash runs on it.
+5. **Ember Table**: volcanic plateau at about +300–310 m. Sinter Terrace on its west edge, Umbra Tube under it.
+6. **Foothills**: about 1 km of rough lava ground climbing from +320 m to +400 m toward the volcano.
+7. **Cinder Mons**: the volcano, summit about +1000 m.
 
-Early flights are about 150 m. Late flights reach past 1 km. Insight still waits until the rover has the data.
+## Route and stops
 
-## Drive order
+Stop numbers are shared with [percy.md](percy.md) and [missions.md](missions.md). Positions are plan `[east, north]`. The route never doubles back: every stop is further along the general direction of travel than the one before, starting with the first leg off the pad.
 
-1. **Silt Flats.** Dust, sand, float rocks, a few 8 m hummocks. Ventifacts and a spherule patch. The briefing calls it ordinary ground.
-2. **Knolls.** Larger hills, 18–35 m, and a conglomerate: rounded pebbles, so a river existed somewhere. The fracture pavement to the east is why the track bends west.
-3. **Quarry.** A 640 m crater cut into the lakebed. The east wall is a stack of pale beds over dark rock. Earth asks for names and waits. The floor is a return flight after the battery upgrade.
-4. **Stillwater shore.** Benches at about 14 m and 18 m above the flats. Mud cracks, carbonates. The orbiter message can now say the landing site was the deep end.
-5. **Kite Butte.** The delta front. Foreset beds are the set-piece photograph. A mudstone carries a weak organic signal that could still be meteoritic.
-6. **Inlet Vallis.** The river course. An alcove on the north wall holds organics that were buried quickly. The walls eat the radio signal.
-7. **Sinter Terrace.** Hot-spring silica where the lava met the wet inlet. On Earth this texture is microbial. Cinder Knob, half a kilometre east, shows the whole traverse.
-8. **Umbra.** A tone in the tube gets cleaner with every chamber. The last mission follows it to the source. Arrival plays the ending.
+| # | Stop | Where | Height | Leg into it |
+| --- | --- | --- | --- | --- |
+| 0 | Landing pad | [0, 0] | 0 | |
+| 1 | Silt Flats | about [−130, 210], on the way to the Knolls, by the pedestal crater **(target: built at [161, −101], south-east of the pad, which makes Percy turn back past the pad)** | 0 | Open |
+| 2 | Knolls | [−441, 679] | ~10 | Open |
+| 3 | Quarry rim | [−764, 679] | ~30 | Rough: pushed west by the fracture pavement onto Quarry's rim (scouted) |
+| 4 | Stillwater shore | [−944, 1217] | 14 | Open, along Slipface's west edge |
+| 5 | Kite Butte | [−523, 1458] | 18 | Open |
+| 6 | Inlet Vallis mouth | [−250, 1505], below the scarp | 16 | Open |
+| 7 | Canyon head | [1540, 1770], South Rim overlook 40 m from the edge | 290 | Rough: along the scarp foot, up the Stair, round the side canyon, along the South Rim (scouted) |
+| 8 | Sinter Terrace | [2200, 1750] | ~305 | Open plateau, south of Inlet Wash |
+| 9 | Umbra | Middle Eye's south rim, [2650, 1460] | ~305 | Open |
+| 10 | Foothills camp | [3700, 1760], at the volcano's west foot, line of sight up the climb | ~352 | Rough a'a, on a graded track (scouted) |
 
-## Along the route
+**The Stair**: a talus ramp about 470 m long running back west up the scarp face at about 10°, from +10 m to the rim at +90 m, 25 m from the canyon edge, then a graded road east onto the rising plateau. The rover's only way onto the plateau. The foothills leg is also a graded track (`ramps` in `map.ts`) so Percy can cross the a'a.
 
-Region areas sum to about 4.0 km². Borders are shared, so this is the target. The rover pauses in each area for the science there, then rolls on.
+## Inlet Vallis
 
-| Place | Area | What comes back | What makes it hard |
-| --- | --- | --- | --- |
-| Silt Flats | 0.52 km² | Sand, dust, and a float rock. Tools only. | Short hops, open ground, easy landings |
-| Knoll Grounds | 0.48 km² | Conglomerate. First evidence of flowing water. | Fracture pavement blocks the east |
-| Quarry Crater | 0.60 km² | Wall strata, unnamed. Floor sediments on the return. | About 400 m to the floor, then the climb out |
-| Slipface Hollow | 0.22 km² | Ripple wavelength and grain size. | The rover skirts it. Storms lift dust here |
-| Stillwater shore | 0.95 km² | Clays and carbonates. The lake, named. | Two benches to tell apart |
-| Kite Butte | in Stillwater | Delta beds and an ambiguous organic. | A hover or a tight landing on the butte |
-| Inlet Vallis | 0.45 km² | In-place organics from the alcove. | Radio loss under the walls. Low light in the alcove |
-| Ember Table | 0.78 km² | Sinter texture. A summit view of the whole map. | Exposed to storms. The knob is a 500 m flight |
-| Umbra Tube | in Ember | The source of the tone. Arrival is the ending. | Recharge in the skylight light. The last leg fits in one full charge |
+The set piece, a Grand Canyon in miniature: layered walls stepping down in cliffs and terraces, a free-standing butte, a side canyon, an inner gorge and a box head where the river fell in. The floor is about **2 km**, winding, from the mouth at about [−160, 1600] to the head at about [1500, 1950]. It must take **at least two flights** with Battery II and Rotors II.
+
+| Part | From the mouth | Floor width | Rim to rim | Depth | Notes |
+| --- | --- | --- | --- | --- | --- |
+| The Gate | 0–500 m | 120–140 m | 320–380 m | 75–105 m | Cuts the scarp. Pale beds over dark rock, the same stack as Quarry's wall |
+| The Temple | ~700 m | splits the floor | 500 m | ~125 m | Butte about 130 m across at [480, 1840], cap +144 m, 15 m under the rim |
+| Amphitheater | 900–1100 m | 280–300 m | 600–640 m | 160–185 m | Widest bowl, stepped terraces. Side canyon from the south. The Sunbar |
+| The Narrows | 1280–1750 m | 20–28 m | 130–150 m | 205–235 m | Inner gorge, overhangs on the north side, gusts and downdrafts. Alcove at the entrance |
+| The head | 1750–2000 m | 120–150 m | 260–300 m | ~205 m | Box head. A 25 m dry fall pours off Inlet Wash into a plunge pool 70 m across |
+
+Floor heights: +16 m at the mouth, about +40 m in the Amphitheater, +60 m at the foot of the dry fall, +85 m at the head. Exact stations are in `map.ts`. The station joins still show as thin slits in the blockout; the detail pass should smooth them.
+
+- **Sunbar**: sand terrace against the Amphitheater's north wall at [835, 1880], about 150 × 50 m. The only floor with direct sun, about 10:00–14:00. Land, charge and sleep here between the halves. A second, smaller sunlit ledge near the Temple allows a three-flight run.
+- **Alcove**: dark overhang in the north wall at the Narrows entrance, 3 m above the floor. Organics. Needs the landing light.
+- **Light**: the Narrows are shaded all day; the rest of the floor gets sun only near midday.
+- **Radio**: the walls block it. Percy is out of sight of almost the whole floor, so files wait until Ginny lands where Percy can see her.
+- **Flights**: mouth → Sunbar about 1.1 km. Sunbar → plunge pool about 0.9 km, then about 205 m up the head wall to Percy at stop 7.
+
+## Ember Table and Umbra Tube
+
+- **Sinter Terrace**: a pale silica mound on Ember Table's west edge where the last lava met the wet inlet. Rootless cones cluster nearby.
+- **Umbra Tube**: a drained lava tube about 1 km long running east-north-east from near Sinter toward the foothills, about 18 m wide and 12 m tall, its floor at +285 m, 20 m under the table. Perennial ice inside. Skylights, west to east:
+  - **First Light** about [2400, 1450]: the scout skylight.
+  - **Middle Eye** about [2650, 1500]: the door; Percy parks on its south rim.
+  - **Dim Eye** about [2900, 1560]: the ice.
+  - **The choke** about [3300, 1650]: the tube is blocked by collapse under the foothills edge. Flow marks show it drained from Cinder Mons.
+- Skylights stay warmer than the ground at night and breathe vapour (the night mission).
+- Also on Ember Table: patterned polygonal ground (shallow ice, the radar lesson), a lava channel from the foothills toward Inlet Wash beside the river channel, dark olivine sand between flows.
+
+## Foothills
+
+About 1 km of rough ground between Ember Table and the volcano, climbing from +320 m to +400 m (ridged noise, `rough` on the region):
+
+- jagged a'a flow fields with few flat spots, and rocks that clip blades;
+- small side cones, 30–80 m high, with landable rims;
+- pressure ridges and collapsed lava channels;
+- Percy's slowest drive. Stop 10 is a ridge with line of sight to the summit, so Percy can relay.
+
+## Cinder Mons
+
+The finale and the hardest flying in the game. A rough, broken volcano, not a smooth cone.
+
+- Centre [5000, 1700]. Base radius 1.3 km; its west foot merges into the foothills, and it rises from an apron at +400 m.
+- Summit rim **+1000 m**, about 700 m above Ember Table. Summit crater 320 m across and 60 m deep, with a **vent** 30 m wide and 80 m deep in its floor: the way in for the ending.
+- Flanks: concave (gentle at the foot, steep near the top), roughened, cut by 14 gullies. Lava lobes, spatter, a collapse scarp and side craters come with the detail pass. Average slope about 30° on the climb, steeper near the top.
+- **Ledges** for landing and sleeping, about every 150 m of height on the climb route (west and south flanks):
+
+| Ledge | Height | Sun |
+| --- | --- | --- |
+| Lava Bench | +450, [3953, 1515] | All day |
+| Spatter Cone rim | +600, [4398, 1278] | Morning (east-facing side) |
+| Collapse Shelf | +750, [4752, 1270] | Afternoon (west-facing) |
+| Shoulder | +880, [4944, 1383] | Midday |
+| Summit rim | +1000 | Dawn to dusk |
+
+- Gusts grow with height. Percy hears Ginny above the Lava Bench only with Antenna II and only from the relay ridge.
+- The climb is several flights: land, sleep, climb again. With Battery III it should take 4–5 flights.
+
+## Craters
+
+- **Scattered craters** use a realistic size spread: many small (a few metres), fewer medium, very few large. Placed at random, avoiding the route corridor. No hand-placed patterns.
+- **Quarry**: about 960 m across, rim +34 m, floor −34 m, a 30 m pit and a small dune on the floor, dunes against the south wall. Lobate ejecta to the south-east (the ground was icy or muddy when it formed).
+- **Secondary chain**: five small craters in a line on the flats, from rocks thrown out by the Quarry impact. They are elongated and point back toward Quarry. Real geology that looks staged to a layperson, so the briefing says so in plain words.
+- **Pedestal crater** near stop 1, standing about 3 m above the plain. It, the spherule hummock and the float rock move with stop 1 (target).
+
+## Other surface features
+
+- Slipface Hollow: barchan dunes in the lee of the knolls; storms lift dust here.
+- Fracture pavement east of the Knolls: why the route bends west.
+- Fin Yard: yardangs in lake silt south-west of the canyon mouth.
+- Inverted channel: a ridge from the canyon mouth across Stillwater, the river's skeleton.
+- Transverse aeolian ridges in the Amphitheater; a gully and a landslide on the canyon walls; boulder tracks on the knoll slopes; dust-devil tracks on the flats.
+- The North Rim: plateau the rover never reaches, the far wall in canyon photographs.
 
 ## Heights
 
-Datum is the Silt Flats.
-
-| Height | Place | Notes |
-| --- | --- | --- |
-| 0–8 m | Silt Flats | Hummocks only. The pedestal crater stands about 3 m above the plain. |
-| 18–35 m | Knoll tops | Above the last lake stand, so the tall ones were islands. Fracture pavement sits in this range. |
-| +28 m | Quarry rim | Floor at −17 m, 45 m below the rim. A dune patch banks against the south interior wall. |
-| +14 m | Lower lake bench | Upper bench near +18 m. Kite Butte rises to about +30 m. |
-| +16 to +48 m | Canyon floor | Mouth to head. Walls stand 25 m above the mouth and about 55 m in the slot. |
-| +60 m | Ember Table | Sinter Terrace is a pale mound on the north lip of the canyon head. |
-| +105 m | Cinder Knob | Highest landing. The summit crater is the panorama before the tube. |
-| 12 m tall | Umbra interior | About 18 m wide and 500 m long. Floor near +50 m, under the plateau edge. |
-
-## Umbra and the ending
-
-The tube is the ice cave: perennial ice in a drained lava tube, entered through skylights. First Light is a scout from the rim. Middle Eye is the door, where the rover pauses. Dim Eye holds the ice, and the tone is unmistakable there. Past that, the passage continues to the source.
-
-![Umbra Tube in plan. Three skylights, then the source of the tone.](umbra.png)
-
-The last mission is to find where the tone comes from. It is a narrow repeating signal, absent from the rover and the orbiters, and each chamber makes it cleaner. The sinter texture on the walls grows more regular on the same path, so the rock pulls the same direction as the objective. The flashlight upgrade is what makes those deeper walls readable. Reaching the source starts the scene: the helicopter loses power, goes down, is picked up, and the city is there. Everyone who finishes the mission sees it.
-
-Samples from the lake, the alcove, the sinter, and the ice still pay Insight, and the orbiter messages still teach what those samples mean, so the city arrives after a story. They all lead to this one ending. Charging inside the tube is the same act as anywhere else: land in the light at a skylight. The flight from Dim Eye to the source fits in one full charge.
-
-## The rest of the surface
-
-Sinter Terrace is the feature added beyond the original region list. It is the surface version of the tube: heat and water in the same place, then a sealed copy of that place underground. Rootless cones cluster where those last flows crossed the wet inlet. Quarry's southeast ejecta is lobate, which says the ground was icy or muddy when the crater formed, and points at the ice in the tube before the player can reach it.
-
-- Slipface Hollow, between Quarry and Stillwater: barchan dunes in the lee of the knolls. A side trip, and the open ground where dust storms hurt.
-- Fin Yard, just south of the canyon mouth: yardangs carved in lake silt, a landmark with a thin science yield.
-- A southeast secondary chain of five small craters on the flats, plus one pedestal crater. Rocky patches for the first sols.
-- An inverted channel, the dashed ridge from the canyon mouth across Stillwater. The river's skeleton, easy to drive past, worth a bonus sample.
-- Transverse aeolian ridges on the canyon floor and a strip on the basin.
-- Patterned polygonal ground on the way from Sinter to Umbra. The ground-radar lesson, shallow ice, before the tube.
-- A lava channel from Cinder Knob toward the canyon head, beside the river channel, so the two can be told apart.
-- Dark olivine sand caught between flows on Ember Table.
-- A gully and one landslide on the canyon walls, boulder tracks on the knoll slopes, dust-devil tracks on the flats and the basin.
-- A 20 m pit and a small dune on Quarry's floor.
-
-## What to build first
-
-The first terrain check is a 2 × 2 km flight. That square is the south of this map: Silt Flats, the knolls, the fracture pavement, and Quarry's east rim as a horizon. Slipface, Stillwater, Inlet Vallis, Ember, and Umbra are painted when their missions start. The rover begins on the flats and drives on as those regions exist.
-
-Storms are forecast the same way across the map. Slipface and Ember are where staying put is the right call, and the canyon is where the radio is the problem.
+| Height | Place |
+| --- | --- |
+| 0–8 m | Silt Flats; hummocks, pedestal crater +3 m |
+| 18–35 m | Knoll tops, fracture pavement |
+| −34 to +34 m | Quarry floor to rim |
+| +14 / +18 m | Stillwater lower and upper benches; Kite Butte about +30 m |
+| +16 to +85 m | Canyon floor, mouth to head |
+| +95 to +290 m | Plateau rim, scarp to canyon head |
+| +305 m | Ember Table; Sinter Terrace a few metres above |
+| +285 m | Umbra Tube floor |
+| +320 to +400 m | Foothills; side cones 35–75 m high |
+| +400 m | Volcano apron |
+| +1000 m | Cinder Mons summit rim; crater floor +940 m, vent floor +860 m |

@@ -1,10 +1,1111 @@
 import { useGLTF } from '@react-three/drei'
-import { modelFiles, modelUrl } from '../config/models.ts'
+import { useFrame, useThree } from '@react-three/fiber'
+import { useEffect, useMemo } from 'react'
+import {
+  AdditiveBlending,
+  Box3,
+  BufferGeometry,
+  CircleGeometry,
+  CylinderGeometry,
+  Group,
+  Matrix4,
+  Mesh,
+  MeshBasicMaterial,
+  Object3D,
+  PropertyBinding,
+  Quaternion,
+  SphereGeometry,
+  Vector3,
+  type BufferAttribute,
+  type Material,
+} from 'three'
+import { armJoints, modelFiles, modelUrl } from '../config/models.ts'
+import { useFlightHud } from './hud.ts'
+import { particleTuning } from '../config/particles.ts'
+import {
+  cleanTiming,
+  installTuning,
+  roverArmTuning,
+  roverLedTuning,
+  roverMastTuning,
+  roverTuning,
+  type InstallArea,
+  type InstallPhase,
+  type RoverScienceKind,
+} from '../config/rover.ts'
+import { roverWheels, terrainTuning } from '../config/tuning.ts'
+import { roverActivity } from '../game/rover.ts'
+import { terrainHeight } from '../game/terrain.ts'
+import { useCampaign } from '../state/campaign.ts'
+import { emitCount, emitParticle } from './particlePool.ts'
+import type { UpgradePart } from '../game/upgrades.ts'
+import { cleaningElapsed, installing, roverLive, roverTaskHeld } from './roverRig.ts'
 
 const perseveranceUrl = modelUrl(modelFiles.perseverance)
 useGLTF.preload(perseveranceUrl)
 
+/**
+ * Percy. The model's six wheels come as one mesh, so they are split per wheel
+ * at load to spin, steer and ride over rocks. The arm is posed by a small IK:
+ * stowed while driving, down on the rock at a science stop, reaching for
+ * Ginny's panel when it blows the dust off, and working round Ginny with laser
+ * and welder while it fits an upgrade. The mast is stood up at load; its head
+ * watches Ginny when she is close and glances round the plain otherwise, and the
+ * high-gain antenna re-points now and then.
+ */
 export function Rover() {
   const { scene } = useGLTF(perseveranceUrl)
+  const world = useThree((state) => state.scene)
+  const rig = useMemo(() => rigFor(scene), [scene])
+  // The laser, weld glow and LEDs live in world space, outside the rover's moving group.
+  useEffect(() => {
+    world.add(installFx.group, ledFx.group)
+    return () => {
+      world.remove(installFx.group, ledFx.group)
+    }
+  }, [world])
+  useFrame((state, dt) => {
+    // The menu freezes the arm with everything else.
+    if (useFlightHud.getState().paused) return
+    animate(rig, Math.min(Math.max(dt, 0), 0.1), state.clock.elapsedTime)
+  })
   return <primitive object={scene} />
+}
+
+/* The install's laser beam and weld glow. Shared, since there is one Percy. */
+
+const beamGeometry = new CylinderGeometry(0.0035, 0.0035, 1, 6)
+beamGeometry.translate(0, 0.5, 0)
+const installFx = (() => {
+  const group = new Group()
+  group.name = 'install_fx'
+  const beam = new Mesh(
+    beamGeometry,
+    new MeshBasicMaterial({ color: '#ff4a1f', transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false }),
+  )
+  const glow = new Mesh(
+    new SphereGeometry(1, 12, 8),
+    new MeshBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false }),
+  )
+  beam.visible = false
+  glow.visible = false
+  beam.renderOrder = 3
+  glow.renderOrder = 3
+  group.add(beam, glow)
+  return { group, beam, glow }
+})()
+
+/* WATSON's white LEDs and PIXL's flood lamps, lit while the arm images a rock up close. */
+
+const ledFx = (() => {
+  const group = new Group()
+  group.name = 'rover_leds'
+  const material = new MeshBasicMaterial({
+    color: roverLedTuning.colour,
+    transparent: true,
+    blending: AdditiveBlending,
+    depthWrite: false,
+  })
+  const dotGeometry = new SphereGeometry(roverLedTuning.dotSize, 6, 4)
+  const dots = Array.from({ length: roverLedTuning.count }, () => {
+    const dot = new Mesh(dotGeometry, material)
+    dot.renderOrder = 3
+    group.add(dot)
+    return dot
+  })
+  const pool = new Mesh(
+    new CircleGeometry(roverLedTuning.poolRadius, 24),
+    new MeshBasicMaterial({
+      color: roverLedTuning.colour,
+      transparent: true,
+      opacity: 0,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    }),
+  )
+  pool.rotation.x = -Math.PI / 2
+  pool.renderOrder = 3
+  group.add(pool)
+  group.visible = false
+  return { group, dots, pool }
+})()
+
+type Wheel = {
+  /** Wheel centre in the Wheels_objs frame. */
+  rest: Vector3
+  steer: Object3D
+  spin: Object3D
+  /** Front and rear wheels steer; the middle pair does not. */
+  steers: boolean
+  /** Distance from the middle axle along the body, metres, signed toward the nose. */
+  fromMiddle: number
+}
+
+type Arm = {
+  joints: Object3D[]
+  rest: Quaternion[]
+  /** Tool points in the turret's own frame. */
+  tools: { drill: Vector3; watson: Vector3; center: Vector3 }
+  cable: Object3D | null
+  /** Smoothed pose the joints are actually in. */
+  current: Quaternion[]
+  /**
+   * Past the ready pose: working, or moving between jobs out in front. The arm only
+   * folds or unfolds through the ready pose, a joint group at a time, so the folded
+   * links never sweep through each other or the body.
+   */
+  out: boolean
+  /** Joint group of the fold or unfold under way, an index into the sequence. */
+  stage: number
+  /** Where the last fold or unfold was headed, so a change of mind restarts the sequence. */
+  folding: boolean | null
+  /** Joint speed of the last job, rad/s. */
+  speed: number
+}
+
+type Mast = {
+  /** Turns the head about the mast's long axis (its own y). */
+  pan: Object3D
+  /** Tips the head up and down about the elevation axle (its own y). */
+  tilt: Object3D
+  panRest: Quaternion
+  tiltRest: Quaternion
+  /** The camera face's direction in each joint's own frame, with both angles at zero. */
+  facePan: Vector3
+  faceTilt: Vector3
+  panAngle: number
+  tiltAngle: number
+  /** Where the idle head is looking, in the rover's frame, and when it picks somewhere new. */
+  glance: Vector3
+  glanceAt: number
+  lastDistance: number
+  /** While busy: looking at Ginny until glimpseUntil, and not again before nextGlimpse. */
+  glimpseUntil: number
+  nextGlimpse: number
+}
+
+type Antenna = { node: Object3D; rest: Quaternion; angle: number; goal: number; nextAt: number }
+
+type Rig = {
+  root: Object3D
+  wheels: Wheel[]
+  wheelRadius: number
+  arm: Arm | null
+  mast: Mast | null
+  antenna: Antenna | null
+  dustCarry: { value: number }
+  jetCarry: { value: number }
+  panelCarry: { value: number }
+  sparkCarry: { value: number }
+}
+
+function rigFor(root: Object3D): Rig {
+  const cached = root.userData.percyRig as Rig | undefined
+  if (cached) return cached
+  root.updateMatrixWorld(true)
+  const rig: Rig = {
+    root,
+    wheels: splitWheels(root),
+    wheelRadius: roverTuning.wheelRadius,
+    arm: rigArm(root),
+    mast: rigMast(root),
+    antenna: rigAntenna(root),
+    dustCarry: { value: 0 },
+    jetCarry: { value: 0 },
+    panelCarry: { value: 0 },
+    sparkCarry: { value: 0 },
+  }
+  root.userData.percyRig = rig
+  return rig
+}
+
+/** A node by its name in the file. The loader drops dots from names (arm.001 becomes arm001), so try both. */
+function nodeNamed(root: Object3D, name: string): Object3D | undefined {
+  return root.getObjectByName(name) ?? root.getObjectByName(PropertyBinding.sanitizeNodeName(name))
+}
+
+/** obj's transform relative to root, whether or not root sits in a scene yet. */
+function relativeMatrix(root: Object3D, obj: Object3D): Matrix4 {
+  return new Matrix4().copy(root.matrixWorld).invert().multiply(obj.matrixWorld)
+}
+
+function splitWheels(root: Object3D): Wheel[] {
+  const holder = root.getObjectByName('Wheels_objs')
+  if (!holder) return []
+  const meshes: Mesh[] = []
+  holder.traverse((child) => {
+    if (child instanceof Mesh) meshes.push(child)
+  })
+  const toHolder = relativeMatrix(root, holder).invert()
+  // roverWheels is in the model's frame (after its 180° root turn); seeds are in the holder's.
+  const seeds = roverWheels.map((wheel) => new Vector3(wheel.x, 0, wheel.z).applyMatrix4(toHolder))
+  const boxes = seeds.map(() => new Box3())
+  const parts = seeds.map(() => [] as { mesh: Mesh; index: number[]; local: Matrix4 }[])
+  const point = new Vector3()
+  for (const mesh of meshes) {
+    const geometry = mesh.geometry as BufferGeometry
+    const position = geometry.getAttribute('position') as BufferAttribute
+    const local = new Matrix4().copy(holder.matrixWorld).invert().multiply(mesh.matrixWorld)
+    const source = geometry.index ? Array.from(geometry.index.array) : Array.from({ length: position.count }, (_, i) => i)
+    const buckets = seeds.map(() => [] as number[])
+    const corners = [new Vector3(), new Vector3(), new Vector3()]
+    for (let t = 0; t + 2 < source.length; t += 3) {
+      let cx = 0
+      let cz = 0
+      for (let k = 0; k < 3; k += 1) {
+        corners[k].fromBufferAttribute(position, source[t + k]).applyMatrix4(local)
+        cx += corners[k].x / 3
+        cz += corners[k].z / 3
+      }
+      let best = 0
+      let bestDistance = Number.POSITIVE_INFINITY
+      seeds.forEach((seed, index) => {
+        const d = (seed.x - cx) ** 2 + (seed.z - cz) ** 2
+        if (d < bestDistance) {
+          bestDistance = d
+          best = index
+        }
+      })
+      buckets[best].push(source[t], source[t + 1], source[t + 2])
+      for (const corner of corners) boxes[best].expandByPoint(corner)
+    }
+    buckets.forEach((index, wheel) => {
+      if (index.length > 0) parts[wheel].push({ mesh, index, local })
+    })
+  }
+
+  const middleZ = seeds.reduce((sum, seed, index) => (Math.abs(roverWheels[index].z) < 0.5 ? seed.z : sum), 0)
+  const wheels = seeds.map((seed, index) => {
+    const centre = boxes[index].isEmpty() ? seed.clone() : boxes[index].getCenter(point).clone()
+    const steer = new Object3D()
+    steer.name = `wheel_steer_${index}`
+    steer.position.copy(centre)
+    const spin = new Object3D()
+    spin.name = `wheel_spin_${index}`
+    steer.add(spin)
+    holder.add(steer)
+    const shift = new Matrix4().makeTranslation(-centre.x, -centre.y, -centre.z)
+    for (const part of parts[index]) {
+      const geometry = new BufferGeometry()
+      const source = part.mesh.geometry as BufferGeometry
+      for (const [name, attribute] of Object.entries(source.attributes)) geometry.setAttribute(name, attribute)
+      geometry.setIndex(part.index)
+      geometry.boundingSphere = source.boundingSphere?.clone() ?? null
+      if (!geometry.boundingSphere) geometry.computeBoundingSphere()
+      const piece = new Mesh(geometry, part.mesh.material as Material | Material[])
+      piece.castShadow = part.mesh.castShadow
+      piece.receiveShadow = part.mesh.receiveShadow
+      piece.matrixAutoUpdate = false
+      piece.matrix.copy(shift).multiply(part.local)
+      // Culling uses the whole set's sphere around the old origin; keep it simple and always draw.
+      piece.frustumCulled = false
+      spin.add(piece)
+    }
+    return {
+      rest: centre,
+      steer,
+      spin,
+      steers: Math.abs(roverWheels[index].z) > 0.5,
+      // Holder frame faces the other way from the model frame: its +z is the nose.
+      fromMiddle: centre.z - middleZ,
+    }
+  })
+  for (const mesh of meshes) mesh.visible = false
+  return wheels
+}
+
+function rigArm(root: Object3D): Arm | null {
+  const joints = armJoints.map((name) => root.getObjectByName(name))
+  if (joints.some((joint) => !joint)) return null
+  const chain = joints as Object3D[]
+  const [, , , wrist, turret] = chain
+  // The wrist housing is a separate node; it belongs with the wrist.
+  const housing = nodeNamed(root, 'arm.001')
+  if (housing && housing.parent !== wrist) wrist.attach(housing)
+  const toTurret = relativeMatrix(root, turret).invert()
+  const inTurret = (name: string, fallback: Vector3) => {
+    const node = root.getObjectByName(name)
+    if (!node) return fallback
+    const box = new Box3().setFromObject(node)
+    const centre = box.isEmpty() ? new Vector3().setFromMatrixPosition(node.matrixWorld) : box.getCenter(new Vector3())
+    // setFromObject is in world; bring it into root space, then turret space.
+    centre.applyMatrix4(new Matrix4().copy(root.matrixWorld).invert())
+    return centre.applyMatrix4(toTurret)
+  }
+  const turretBox = new Box3().setFromObject(turret)
+  const centreWorld = turretBox.getCenter(new Vector3())
+  const center = centreWorld.applyMatrix4(new Matrix4().copy(root.matrixWorld).invert()).applyMatrix4(toTurret)
+  return {
+    joints: chain,
+    rest: chain.map((joint) => joint.quaternion.clone()),
+    tools: { drill: inTurret('corring_drill', center), watson: inTurret('WATSON', center), center },
+    cable: root.getObjectByName('arm_cable_etc') ?? null,
+    current: chain.map((joint) => joint.quaternion.clone()),
+    out: false,
+    stage: 0,
+    folding: null,
+    speed: roverArmTuning.scienceSpeed,
+  }
+}
+
+/**
+ * Stand the mast up (the model has it folded on the deck) and find the head's pan
+ * and tilt joints. The face direction comes from the model: the side carrying
+ * Mastcam-Z, the NavCams and SuperCam's lens.
+ */
+function rigMast(root: Object3D): Mast | null {
+  const hinge = nodeNamed(root, 'Cylinder')
+  const pan = nodeNamed(root, 'top')
+  const tilt = nodeNamed(root, 'Cylinder.002')
+  if (!hinge || !pan || !tilt || !tilt.children.some((child) => child.name === 'head')) return null
+  hinge.quaternion.multiply(new Quaternion().setFromAxisAngle(yAxis, roverMastTuning.deployAngle))
+  hinge.updateMatrixWorld(true)
+  const face = new Vector3(roverMastTuning.face.x, 0, roverMastTuning.face.z).normalize()
+  const inFrame = (node: Object3D) => {
+    const turn = new Quaternion()
+    relativeMatrix(root, node).decompose(new Vector3(), turn, new Vector3())
+    return face.clone().applyQuaternion(turn.invert())
+  }
+  return {
+    pan,
+    tilt,
+    panRest: pan.quaternion.clone(),
+    tiltRest: tilt.quaternion.clone(),
+    facePan: inFrame(pan),
+    faceTilt: inFrame(tilt),
+    panAngle: 0,
+    tiltAngle: 0,
+    glance: new Vector3(0, 0, -8),
+    glanceAt: 0,
+    lastDistance: 0,
+    glimpseUntil: 0,
+    nextGlimpse: 0,
+  }
+}
+
+function rigAntenna(root: Object3D): Antenna | null {
+  const node = nodeNamed(root, 'antenna_hg')
+  return node ? { node, rest: node.quaternion.clone(), angle: 0, goal: 0, nextAt: 4 } : null
+}
+
+// ---------------------------------------------------------------------------
+// Per frame
+
+const up = new Vector3()
+const tmpQ = new Quaternion()
+const parentQ = new Quaternion()
+const changeQ = new Quaternion()
+const crossV = new Vector3()
+const rootQ = new Quaternion()
+
+function animate(rig: Rig, dt: number, time: number) {
+  animateWheels(rig)
+  if (rig.arm) animateArm(rig, rig.arm, dt, time)
+  else ledFx.group.visible = false
+  if (rig.mast) animateMast(rig, rig.mast, dt, time)
+  if (rig.antenna) animateAntenna(rig.antenna, dt, time)
+}
+
+const yAxis = new Vector3(0, 1, 0)
+const headAt = new Vector3()
+const lookAt = new Vector3()
+const inJoint = new Vector3()
+const toJoint = new Matrix4()
+const turnQ = new Quaternion()
+
+/** Signed step toward `delta` radians this frame, easing over the last stretch. */
+function easeStep(delta: number, speed: number, ease: number, dt: number): number {
+  const size = Math.abs(delta)
+  if (size < 1e-5) return 0
+  return Math.sign(delta) * Math.min(size, speed * Math.min(1, Math.max(0.2, size / ease)) * dt)
+}
+
+function wrapAngle(angle: number): number {
+  return Math.atan2(Math.sin(angle), Math.cos(angle))
+}
+
+/** Angle to turn a joint about its own y so `face` (in the joint's frame at zero) points at a world point. */
+function aimAngle(joint: Object3D, face: Vector3, point: Vector3): number {
+  joint.updateMatrixWorld(true)
+  inJoint.copy(point).applyMatrix4(toJoint.copy(joint.matrixWorld).invert())
+  return wrapAngle(Math.atan2(inJoint.x, inJoint.z) - Math.atan2(face.x, face.z))
+}
+
+/** The head follows Ginny when she is close, and otherwise looks about. */
+function animateMast(rig: Rig, mast: Mast, dt: number, time: number) {
+  const tuning = roverMastTuning
+  mast.pan.parent?.updateWorldMatrix(true, false)
+  mast.tilt.getWorldPosition(headAt)
+  const craft = roverLive.craft
+  lookAt.set(craft.x, craft.y + tuning.lookHeight, craft.z)
+  const near = headAt.distanceTo(lookAt) < tuning.watchRange
+  roverLive.mastWatching = near
+  const driving = Math.abs(roverLive.distance - mast.lastDistance) > 1e-4
+  mast.lastDistance = roverLive.distance
+  // Working a rock (not set aside for Ginny) or driving is a job: Ginny only gets a glimpse.
+  const working = roverActivity(useCampaign.getState().live.rover) != null && !roverTaskHeld()
+  let watching = false
+  if (!near) {
+    // Out of range: she gets a fresh look as soon as she comes back.
+    mast.glimpseUntil = 0
+    mast.nextGlimpse = 0
+  } else if (!working && !driving) {
+    watching = true
+  } else {
+    if (time >= mast.nextGlimpse) {
+      mast.glimpseUntil = time + tuning.glimpseSeconds
+      mast.nextGlimpse =
+        mast.glimpseUntil + tuning.glimpseGap.min + Math.random() * (tuning.glimpseGap.max - tuning.glimpseGap.min)
+    }
+    watching = time < mast.glimpseUntil
+  }
+  if (!watching && working) {
+    // Watch the arm's work on the rock in front.
+    const spot = roverArmTuning.workSpot
+    lookAt.set(spot.x, 0, spot.z).applyMatrix4(rig.root.matrixWorld)
+  } else if (!watching) {
+    if (time >= mast.glanceAt) {
+      // Somewhere on the ground: mostly ahead while driving, anywhere round the front otherwise.
+      const back = !driving && Math.random() < tuning.lookBackChance
+      const spread = driving ? tuning.glanceBearing * 0.35 : tuning.glanceBearing
+      const bearing = (back ? Math.PI : 0) + (Math.random() * 2 - 1) * spread
+      const distance = tuning.glanceDistance.min + Math.random() * (tuning.glanceDistance.max - tuning.glanceDistance.min)
+      mast.glance.set(Math.sin(bearing) * distance, 0, -Math.cos(bearing) * distance)
+      mast.glanceAt = time + tuning.glanceSeconds.min + Math.random() * (tuning.glanceSeconds.max - tuning.glanceSeconds.min)
+    }
+    lookAt.copy(mast.glance).applyMatrix4(rig.root.matrixWorld)
+  }
+  if (roverLive.mastFaceAhead) {
+    // About to set off again: look straight down the track first.
+    watching = false
+    lookAt.set(0, 0, -tuning.glanceDistance.max).applyMatrix4(rig.root.matrixWorld)
+  }
+  const speed = watching ? tuning.trackSpeed : tuning.glanceSpeed
+
+  // Pan first, measured with the head level, then tilt with the pan applied.
+  mast.pan.quaternion.copy(mast.panRest)
+  mast.tilt.quaternion.copy(mast.tiltRest)
+  const wantPan = aimAngle(mast.pan, mast.facePan, lookAt)
+  const panTurn = easeStep(wrapAngle(wantPan - mast.panAngle), speed, tuning.easeAngle, dt)
+  mast.panAngle = wrapAngle(mast.panAngle + panTurn)
+  mast.pan.quaternion.multiply(turnQ.setFromAxisAngle(yAxis, mast.panAngle))
+  // The tilt joint is measured in the panned frame, so carry the pan down to it first.
+  mast.pan.updateMatrixWorld(true)
+  const wantTilt = Math.min(tuning.tiltLimit, Math.max(-tuning.tiltLimit, aimAngle(mast.tilt, mast.faceTilt, lookAt)))
+  const tiltTurn = easeStep(wantTilt - mast.tiltAngle, speed, tuning.easeAngle, dt)
+  mast.tiltAngle += tiltTurn
+  mast.tilt.quaternion.multiply(turnQ.setFromAxisAngle(yAxis, mast.tiltAngle))
+  mast.pan.updateMatrixWorld(true)
+  roverLive.mastAhead =
+    roverLive.mastFaceAhead &&
+    Math.abs(wrapAngle(wantPan - mast.panAngle)) < 0.12 &&
+    Math.abs(wantTilt - mast.tiltAngle) < 0.12
+  roverLive.mastSpeed = dt > 0 ? (Math.abs(panTurn) + Math.abs(tiltTurn)) / dt : 0
+}
+
+/** The high-gain antenna re-points a little every half minute or so, as if tracking Earth. */
+function animateAntenna(antenna: Antenna, dt: number, time: number) {
+  if (time >= antenna.nextAt) {
+    antenna.goal = (Math.random() * 2 - 1) * 0.35
+    antenna.nextAt = time + 20 + Math.random() * 25
+  }
+  const turn = easeStep(antenna.goal - antenna.angle, 0.12, 0.1, dt)
+  if (turn === 0) return
+  antenna.angle += turn
+  // About the rover's up axis, which is also the antenna's parent's y.
+  antenna.node.quaternion.copy(antenna.rest).premultiply(turnQ.setFromAxisAngle(yAxis, antenna.angle))
+  roverLive.mastSpeed += Math.abs(turn) / Math.max(dt, 1e-3)
+}
+
+function animateWheels(rig: Rig) {
+  const roll = roverLive.distance / rig.wheelRadius
+  const curvature = roverLive.curvature
+  rig.wheels.forEach((wheel, index) => {
+    wheel.steer.position.set(wheel.rest.x, wheel.rest.y + (roverLive.wheelOffsets[index] ?? 0), wheel.rest.z)
+    // Corner wheels point along the arc the body follows: atan(distance from the middle axle · curvature).
+    wheel.steer.rotation.y = wheel.steers ? Math.atan(wheel.fromMiddle * curvature) : 0
+    wheel.spin.rotation.x = roll
+  })
+}
+
+type Goal = {
+  target: Vector3
+  /** Unit direction the tool points, world. */
+  aim: Vector3
+  tool: keyof Arm['tools']
+  /** Twist of the turret about the wrist, radians. */
+  twist: number
+  speed: number
+  /** Rock grit thrown up while the tool is down, 0..1. */
+  grit: number
+  /** Fitting an upgrade: what the tool does, at which point on Ginny. */
+  install?: { phase: InstallPhase; spot: Vector3 }
+}
+
+const goalTarget = new Vector3()
+const goalAim = new Vector3()
+const local = new Vector3()
+
+const readyPose = [new Quaternion(), new Quaternion(), new Quaternion(), new Quaternion(), new Quaternion()]
+const readyTarget = new Vector3()
+const readyAim = new Vector3()
+
+function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
+  rig.root.updateWorldMatrix(true, false)
+  rig.root.getWorldQuaternion(rootQ)
+  up.set(0, 1, 0).applyQuaternion(rootQ)
+  installFx.beam.visible = false
+  installFx.glow.visible = false
+  // A science stop set aside for Ginny: the arm lifts to its ready pose and waits there.
+  const sciencePaused = roverTaskHeld() && roverActivity(useCampaign.getState().live.rover) != null
+  const goal = installGoal(rig, time) ?? cleaningGoal(rig, time) ?? (sciencePaused ? null : scienceGoal(rig, time))
+  // Folding away runs at the pace of the job it finished.
+  if (goal) arm.speed = goal.speed
+  const speed = arm.speed
+
+  // Out in front the arm moves straight to the job (or back to ready). Between ready and
+  // the stow it folds or unfolds one joint group at a time.
+  let target: readonly Quaternion[]
+  let joints: readonly number[] | null = null
+  if (arm.out) {
+    if (goal) target = solveArm(arm, goal)
+    else {
+      target = solveReady(rig, arm)
+      if (!sciencePaused && arrived(arm, target, allJoints)) arm.out = false
+    }
+  } else {
+    const unfolding = goal != null
+    if (arm.folding !== unfolding) {
+      arm.folding = unfolding
+      arm.stage = 0
+    }
+    const order = unfolding ? roverArmTuning.unfoldOrder : roverArmTuning.foldOrder
+    target = unfolding ? solveReady(rig, arm) : arm.rest
+    while (arm.stage < order.length && arrived(arm, target, order[arm.stage])) arm.stage += 1
+    if (arm.stage >= order.length) {
+      if (unfolding) arm.out = true
+      arm.folding = null
+    } else {
+      joints = order[arm.stage]
+    }
+  }
+
+  const turned = moveJoints(arm, target, joints ?? allJoints, speed, dt)
+  roverLive.armSpeed = dt > 0 ? turned / dt : 0
+  roverLive.armStowed = !arm.out && arm.folding == null && goal == null
+  let fromRest = 0
+  arm.joints.forEach((joint, index) => {
+    fromRest = Math.max(fromRest, arm.current[index].angleTo(arm.rest[index]))
+    joint.quaternion.copy(arm.current[index])
+  })
+  arm.joints[0].updateMatrixWorld(true)
+  // The cable bundle is modelled for the stowed arm only.
+  if (arm.cable) arm.cable.visible = fromRest < 0.04
+  if (goal && arm.out) emitArmEffects(rig, arm, goal, dt)
+  showLeds(arm, goal, time)
+}
+
+const ledSide = new Vector3()
+const ledUp = new Vector3()
+
+/** WATSON's LED ring and PIXL's lamps, blinking once per exposure while it studies a rock up close. */
+function showLeds(arm: Arm, goal: Goal | null, time: number) {
+  const tuning = roverLedTuning
+  const lit =
+    goal != null &&
+    arm.out &&
+    goal.tool === 'watson' &&
+    time % (tuning.onSeconds + tuning.offSeconds) < tuning.onSeconds
+  if (!lit) {
+    ledFx.group.visible = false
+    return
+  }
+  const lens = toolWorld.copy(arm.tools.watson).applyMatrix4(arm.joints[4].matrixWorld)
+  if (lens.distanceTo(goal.target) > 0.25) {
+    ledFx.group.visible = false
+    return
+  }
+  ledFx.group.visible = true
+  // A ring across the tool's aim, just in front of the lens.
+  ledSide.set(1, 0, 0)
+  if (Math.abs(ledSide.dot(goal.aim)) > 0.9) ledSide.set(0, 0, 1)
+  ledSide.addScaledVector(goal.aim, -ledSide.dot(goal.aim)).normalize()
+  ledUp.crossVectors(goal.aim, ledSide)
+  ledFx.dots.forEach((dot, index) => {
+    const angle = (index / ledFx.dots.length) * Math.PI * 2
+    dot.position
+      .copy(lens)
+      .addScaledVector(goal.aim, 0.03)
+      .addScaledVector(ledSide, Math.cos(angle) * tuning.ringRadius)
+      .addScaledVector(ledUp, Math.sin(angle) * tuning.ringRadius)
+  })
+  const ground = terrainHeight(lens.x, lens.z, terrainTuning)
+  ledFx.pool.position.set(lens.x, ground + 0.006, lens.z)
+  ;(ledFx.pool.material as MeshBasicMaterial).opacity = tuning.poolOpacity
+}
+
+const allJoints = [0, 1, 2, 3, 4] as const
+
+function arrived(arm: Arm, target: readonly Quaternion[], joints: readonly number[]): boolean {
+  return joints.every((index) => arm.current[index].angleTo(target[index]) < 0.01)
+}
+
+/**
+ * Turn `joints` toward `target` together, so they all arrive at once and the arm
+ * moves along a straight line between poses. Slows near the end. Returns the largest
+ * angle turned this frame, radians.
+ */
+function moveJoints(arm: Arm, target: readonly Quaternion[], joints: readonly number[], speed: number, dt: number): number {
+  let longest = 0
+  // The elbow turns the long way round (opening through straight) when the short way
+  // would fold it tighter than the stow, which passes the forearm through the upper arm.
+  const elbowLong = joints.includes(elbowIndex) && foldsThrough(arm, arm.current[elbowIndex], target[elbowIndex])
+  const remaining = (index: number) => {
+    const angle = arm.current[index].angleTo(target[index])
+    return index === elbowIndex && elbowLong ? Math.PI * 2 - angle : angle
+  }
+  for (const index of joints) longest = Math.max(longest, remaining(index))
+  if (longest < 1e-5) return 0
+  const ease = Math.min(1, Math.max(0.2, longest / roverArmTuning.easeAngle))
+  const step = Math.min(longest, speed * ease * dt)
+  for (const index of joints) {
+    turnToward(arm.current[index], target[index], (step * remaining(index)) / longest, index === elbowIndex && elbowLong)
+  }
+  return step
+}
+
+const elbowIndex = 2
+const relQ = new Quaternion()
+const stepQ = new Quaternion()
+const stepAxis = new Vector3()
+const bendQ = new Quaternion()
+const towardUpper = new Vector3()
+const towardWrist = new Vector3()
+
+/** Turn `current` toward `target` by `step` radians about the rotation between them, or away round the long way. */
+function turnToward(current: Quaternion, target: Quaternion, step: number, longWay: boolean) {
+  relQ.copy(current).invert().multiply(target)
+  if (relQ.w < 0) relQ.set(-relQ.x, -relQ.y, -relQ.z, -relQ.w)
+  const angle = 2 * Math.acos(Math.min(1, relQ.w))
+  if (angle < 1e-6) return
+  const sine = Math.sqrt(Math.max(1e-12, 1 - relQ.w * relQ.w))
+  stepAxis.set(relQ.x / sine, relQ.y / sine, relQ.z / sine)
+  current.multiply(stepQ.setFromAxisAngle(stepAxis, longWay ? -step : Math.min(step, angle)))
+}
+
+/** Angle between upper arm and forearm at the elbow for an elbow rotation, radians: small is folded shut. */
+function elbowBend(arm: Arm, elbowQ: Quaternion): number {
+  const elbow = arm.joints[elbowIndex]
+  towardUpper.copy(elbow.position).negate()
+  towardWrist.copy(arm.joints[elbowIndex + 1].position).multiply(elbow.scale).applyQuaternion(elbowQ)
+  return towardUpper.angleTo(towardWrist)
+}
+
+/** Whether the short way from one elbow rotation to another folds tighter than either end. */
+function foldsThrough(arm: Arm, from: Quaternion, to: Quaternion): boolean {
+  const floor = Math.min(elbowBend(arm, from), elbowBend(arm, to)) - 0.02
+  for (let k = 1; k < 8; k += 1) {
+    if (elbowBend(arm, bendQ.copy(from).slerp(to, k / 8)) < floor) return true
+  }
+  return false
+}
+
+/** The ready pose: unfolded and clear of the body, the turret hanging over the ground in front. */
+function solveReady(rig: Rig, arm: Arm): readonly Quaternion[] {
+  const spot = roverArmTuning.ready
+  readyTarget.set(spot.x, spot.y, spot.z).applyMatrix4(rig.root.matrixWorld)
+  readyAim.copy(up).negate()
+  const pose = solveArm(arm, { target: readyTarget, aim: readyAim, tool: 'center', twist: 0, speed: 0, grit: 0 })
+  pose.forEach((q, index) => readyPose[index].copy(q))
+  return readyPose
+}
+
+/** Cleaning Ginny: reach toward the panel, blow, then let go. */
+function cleaningGoal(rig: Rig, time: number): Goal | null {
+  const elapsed = cleaningElapsed()
+  if (elapsed == null || elapsed >= cleanTiming.blowEnd) return null
+  const panel = goalTarget.set(roverLive.panel.x, roverLive.panel.y, roverLive.panel.z)
+  // Aim down onto the panel from above and from Percy's side.
+  const shoulder = rig.arm!.joints[0].getWorldPosition(local)
+  goalAim.copy(panel).sub(shoulder)
+  goalAim.addScaledVector(up, -goalAim.dot(up))
+  goalAim.normalize().multiplyScalar(0.6).addScaledVector(up, -0.8).normalize()
+  const wobble = Math.sin(time * 5) * 0.05
+  return { target: panel, aim: goalAim, tool: 'center', twist: wobble, speed: roverArmTuning.cleanSpeed, grit: 0 }
+}
+
+const installArea: Record<UpgradePart, InstallArea> = {
+  battery: 'body',
+  antenna: 'panel',
+  solar: 'panel',
+  coating: 'panel',
+  gyro: 'panel',
+  rotors: 'rotors',
+  bladeEdges: 'rotors',
+  longBlades: 'rotors',
+  legs: 'legs',
+  camera: 'body',
+  spectrometer: 'body',
+  sampler: 'body',
+  radar: 'body',
+  flashlight: 'body',
+}
+
+const installSpot = new Vector3()
+const craftQ = new Quaternion()
+
+/** Fitting an upgrade: step round the part's spots on Ginny, cutting, welding, then pressing it home. */
+function installGoal(rig: Rig, time: number): Goal | null {
+  const job = installing()
+  if (!job) return null
+  const step = Math.floor(time / installTuning.stepSeconds)
+  const phases = installTuning.phases
+  const phase: InstallPhase = job.progress >= installTuning.fitFrom ? 'fit' : phases[step % phases.length]
+  const spots = installTuning.spots[installArea[job.part]]
+  const spot = spots[step % spots.length]
+  const c = roverLive.craftQuat
+  craftQ.set(c.x, c.y, c.z, c.w)
+  installSpot.set(spot.x, spot.y, spot.z).applyQuaternion(craftQ)
+  installSpot.x += roverLive.craft.x
+  installSpot.y += roverLive.craft.y
+  installSpot.z += roverLive.craft.z
+  // Reach in from Percy's side and a little above, like the cleaning puff.
+  const shoulder = rig.arm!.joints[0].getWorldPosition(local)
+  goalAim.copy(installSpot).sub(shoulder)
+  goalAim.addScaledVector(up, -goalAim.dot(up))
+  goalAim.normalize().multiplyScalar(0.7).addScaledVector(up, -0.7).normalize()
+  goalTarget.copy(installSpot).addScaledVector(goalAim, -installTuning.standoff[phase])
+  const twist = phase === 'weld' ? Math.sin(time * 9) * 0.06 : Math.sin(time * 1.3) * 0.12
+  return {
+    target: goalTarget,
+    aim: goalAim,
+    tool: 'center',
+    twist,
+    speed: roverArmTuning.installSpeed,
+    grit: 0,
+    install: { phase, spot: installSpot },
+  }
+}
+
+function scienceGoal(rig: Rig, time: number): Goal | null {
+  const activity = roverActivity(useCampaign.getState().live.rover)
+  if (!activity) return null
+  const kind = activity.site.kind
+  const spot = roverArmTuning.workSpot
+  let offsetX = 0
+  let offsetZ = 0
+  if (kind === 'proximity') {
+    const spots = roverArmTuning.proximitySpots
+    const pick = spots[Math.floor(time / roverArmTuning.proximitySeconds) % spots.length]
+    offsetX = pick.x
+    offsetZ = pick.z
+  }
+  local.set(spot.x + offsetX, 0, spot.z + offsetZ).applyMatrix4(rig.root.matrixWorld)
+  const ground = terrainHeight(local.x, local.z, terrainTuning)
+  const press = kind === 'proximity' ? 0.05 : kind === 'drill' ? -0.015 + Math.sin(time * 0.7) * 0.01 : 0.005 + Math.sin(time * 2.2) * 0.008
+  goalTarget.set(local.x, ground + press, local.z)
+  goalAim.copy(up).negate()
+  const twist = kind === 'abrade' ? Math.sin(time * 0.9) * 0.25 : kind === 'drill' ? 0 : Math.sin(time * 0.2) * 0.15
+  return {
+    target: goalTarget,
+    aim: goalAim,
+    tool: kind === 'proximity' ? 'watson' : 'drill',
+    twist,
+    speed: roverArmTuning.scienceSpeed,
+    grit: scienceGrit[kind],
+  }
+}
+
+const toolWorld = new Vector3()
+const jetDir = new Vector3()
+const scienceGrit: Record<RoverScienceKind, number> = { abrade: 1, drill: 0.5, proximity: 0 }
+
+const sparkDir = new Vector3()
+
+function emitArmEffects(rig: Rig, arm: Arm, goal: Goal, dt: number) {
+  toolWorld.copy(arm.tools[goal.tool]).applyMatrix4(arm.joints[4].matrixWorld)
+  const reached = toolWorld.distanceTo(goal.target) < 0.25
+  if (goal.install) {
+    if (reached) emitInstallEffects(rig, goal.install.phase, goal.install.spot, dt)
+    return
+  }
+  const elapsed = cleaningElapsed()
+  if (elapsed != null) {
+    if (elapsed < cleanTiming.blowStart) return
+    // The jet: faint gas from the tool to the panel.
+    const jet = particleTuning.airJet
+    const panel = goalTarget.set(roverLive.panel.x, roverLive.panel.y, roverLive.panel.z)
+    jetDir.copy(panel).sub(toolWorld)
+    const span = jetDir.length()
+    jetDir.normalize()
+    for (let i = emitCount(jet.rate, dt, rig.jetCarry); i > 0; i -= 1) {
+      emitParticle({
+        x: toolWorld.x,
+        y: toolWorld.y,
+        z: toolWorld.z,
+        vx: jetDir.x * jet.speed + (Math.random() - 0.5) * 0.6,
+        vy: jetDir.y * jet.speed + (Math.random() - 0.5) * 0.6,
+        vz: jetDir.z * jet.speed + (Math.random() - 0.5) * 0.6,
+        life: Math.max(0.15, span / jet.speed) * 1.1,
+        size: jet.size,
+        grow: jet.grow,
+        r: jet.colour.r,
+        g: jet.colour.g,
+        b: jet.colour.b,
+        alpha: jet.alpha,
+        drag: 0.2,
+        rise: 0,
+      })
+    }
+    // The dust coming off the panel, carried off by the jet and the wind.
+    const blown = particleTuning.panelDust
+    const dust = particleTuning.dust
+    const amount = Math.max(0.15, roverLive.panelDust)
+    for (let i = emitCount(blown.rate * amount, dt, rig.panelCarry); i > 0; i -= 1) {
+      const spread = 0.22
+      emitParticle({
+        x: panel.x + (Math.random() - 0.5) * spread,
+        y: panel.y + 0.02,
+        z: panel.z + (Math.random() - 0.5) * spread,
+        vx: jetDir.x * blown.speed + (Math.random() - 0.5) * 1.2,
+        vy: 0.4 + Math.random() * 0.8,
+        vz: jetDir.z * blown.speed + (Math.random() - 0.5) * 1.2,
+        life: blown.life * (0.6 + Math.random() * 0.8),
+        size: blown.size,
+        grow: blown.grow,
+        r: dust.r,
+        g: dust.g,
+        b: dust.b,
+        alpha: blown.alpha,
+        drag: 1.1,
+        rise: -0.25,
+      })
+    }
+    return
+  }
+  // Rock grit while the abrasion tool or the drill is down on the rock.
+  const strength = goal.grit
+  if (!reached || strength <= 0) return
+  const grit = particleTuning.rockDust
+  const dust = particleTuning.dust
+  for (let i = emitCount(grit.rate * strength, dt, rig.dustCarry); i > 0; i -= 1) {
+    const angle = Math.random() * Math.PI * 2
+    emitParticle({
+      x: goal.target.x + Math.cos(angle) * 0.05,
+      y: goal.target.y + 0.02,
+      z: goal.target.z + Math.sin(angle) * 0.05,
+      vx: Math.cos(angle) * grit.speed,
+      vy: 0.15 + Math.random() * 0.25,
+      vz: Math.sin(angle) * grit.speed,
+      life: grit.life * (0.6 + Math.random() * 0.8),
+      size: grit.size,
+      grow: grit.grow,
+      r: dust.r * 1.05,
+      g: dust.g * 1.02,
+      b: dust.b,
+      alpha: grit.alpha,
+      drag: 1.5,
+      rise: -0.05,
+    })
+  }
+}
+
+/** Laser and sparks while cutting, a flickering glow and a shower while welding. */
+function emitInstallEffects(rig: Rig, phase: InstallPhase, spot: Vector3, dt: number) {
+  if (phase === 'fit') return
+  const { beam, glow } = installFx
+  if (phase === 'cut') {
+    jetDir.copy(spot).sub(toolWorld)
+    const span = jetDir.length()
+    if (span > 1e-3) {
+      beam.visible = true
+      beam.position.copy(toolWorld)
+      beam.quaternion.setFromUnitVectors(beamUp, jetDir.multiplyScalar(1 / span))
+      beam.scale.set(1, span, 1)
+      ;(beam.material as MeshBasicMaterial).opacity = 0.65 + Math.random() * 0.35
+    }
+  }
+  const flicker = phase === 'weld' ? 0.5 + Math.random() * 0.5 : 0.4 + Math.random() * 0.2
+  glow.visible = true
+  glow.position.copy(spot)
+  glow.scale.setScalar(phase === 'weld' ? 0.03 + flicker * 0.025 : 0.018)
+  const glowMaterial = glow.material as MeshBasicMaterial
+  glowMaterial.color.set(phase === 'weld' ? '#d8e6ff' : '#ff7a3a')
+  glowMaterial.opacity = flicker * (phase === 'weld' ? installTuning.weldLight : installTuning.cutLight) * 0.5
+
+  const sparks = installTuning.sparks
+  const colour = installTuning.sparkColour[phase]
+  for (let i = emitCount(sparks[phase], dt, rig.sparkCarry); i > 0; i -= 1) {
+    sparkDir.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).normalize()
+    const speed = sparks.speed * (0.4 + Math.random())
+    // Bright enough to read in daylight, and still glowing at dusk.
+    const boost = 2.5
+    emitParticle({
+      x: spot.x,
+      y: spot.y,
+      z: spot.z,
+      vx: sparkDir.x * speed,
+      vy: sparkDir.y * speed,
+      vz: sparkDir.z * speed,
+      life: sparks.life * (0.5 + Math.random()),
+      size: sparks.size * (0.6 + Math.random() * 0.8),
+      grow: -0.7,
+      r: colour.r * boost,
+      g: colour.g * boost,
+      b: colour.b * boost,
+      alpha: 1,
+      drag: 0.4,
+      rise: -3.7,
+    })
+  }
+  // A wisp of fume now and then.
+  if (Math.random() < dt * 4) {
+    emitParticle({
+      x: spot.x,
+      y: spot.y + 0.02,
+      z: spot.z,
+      vx: (Math.random() - 0.5) * 0.1,
+      vy: 0.15,
+      vz: (Math.random() - 0.5) * 0.1,
+      life: 1.4,
+      size: 0.03,
+      grow: 3,
+      r: 0.75,
+      g: 0.72,
+      b: 0.7,
+      alpha: 0.18,
+      drag: 1,
+      rise: 0.05,
+    })
+  }
+}
+
+const beamUp = new Vector3(0, 1, 0)
+
+// ---------------------------------------------------------------------------
+// IK. Everything below works in world space on the live joints, from the rest
+// pose each time, then hands back the local rotations it found.
+
+const S = new Vector3()
+const U = new Vector3()
+const E = new Vector3()
+const W = new Vector3()
+const P = new Vector3()
+const wristGoal = new Vector3()
+const horizontal = new Vector3()
+const normal = new Vector3()
+const a = new Vector3()
+const b = new Vector3()
+const solved = [new Quaternion(), new Quaternion(), new Quaternion(), new Quaternion(), new Quaternion()]
+const azimuthQ = new Quaternion()
+
+function rotateWorld(joint: Object3D, axis: Vector3, angle: number) {
+  if (!joint.parent || !Number.isFinite(angle) || Math.abs(angle) < 1e-7) return
+  joint.parent.getWorldQuaternion(parentQ)
+  tmpQ.setFromAxisAngle(axis, angle)
+  // local' = parent⁻¹ · R · parent · local
+  changeQ.copy(parentQ).invert().multiply(tmpQ).multiply(parentQ)
+  joint.quaternion.premultiply(changeQ)
+  joint.updateMatrixWorld(true)
+}
+
+function signedAngle(from: Vector3, to: Vector3, axis: Vector3): number {
+  crossV.crossVectors(from, to)
+  return Math.atan2(crossV.dot(axis), from.dot(to))
+}
+
+function inPlane(v: Vector3, axis: Vector3): Vector3 {
+  return v.addScaledVector(axis, -v.dot(axis))
+}
+
+function worldOf(obj: Object3D, out: Vector3): Vector3 {
+  return out.setFromMatrixPosition(obj.matrixWorld)
+}
+
+function setChain(arm: Arm, quats: readonly Quaternion[]) {
+  arm.joints.forEach((joint, index) => joint.quaternion.copy(quats[index]))
+  arm.joints[0].updateMatrixWorld(true)
+}
+
+function solveArm(arm: Arm, goal: Goal): Quaternion[] {
+  const [shoulder, upper, elbow, wrist, turret] = arm.joints
+  setChain(arm, arm.rest)
+  const toolLocal = arm.tools[goal.tool]
+  const toolPoint = (out: Vector3) => out.copy(toolLocal).applyMatrix4(turret.matrixWorld)
+  const toolReach = toolPoint(P).distanceTo(worldOf(wrist, W))
+  wristGoal.copy(goal.target).addScaledVector(goal.aim, -toolReach)
+
+  // Swing the whole arm round to face the goal.
+  worldOf(shoulder, S)
+  a.copy(worldOf(elbow, E)).sub(S)
+  b.copy(wristGoal).sub(S)
+  rotateWorld(shoulder, up, signedAngle(inPlane(a, up), inPlane(b, up), up))
+  azimuthQ.copy(shoulder.quaternion)
+
+  worldOf(upper, U)
+  const L1 = worldOf(elbow, E).distanceTo(U)
+  const L2 = worldOf(wrist, W).distanceTo(E)
+  let D = wristGoal.distanceTo(U)
+  const maxD = (L1 + L2) * 0.97
+  const minD = Math.abs(L1 - L2) + 0.05
+  if (D > maxD) {
+    // Out of reach: stretch toward it and point the tool at it from there.
+    wristGoal.sub(U).multiplyScalar(maxD / D).add(U)
+    D = maxD
+    goalAim.copy(goal.target).sub(wristGoal).normalize()
+    goal = { ...goal, aim: goalAim }
+  } else if (D < minD) {
+    wristGoal.sub(U).multiplyScalar(minD / Math.max(D, 1e-4)).add(U)
+    D = minD
+  }
+
+  horizontal.copy(wristGoal).sub(S)
+  inPlane(horizontal, up)
+  if (horizontal.lengthSq() < 1e-6) horizontal.set(0, 0, -1).applyQuaternion(rootQ)
+  horizontal.normalize()
+  normal.crossVectors(up, horizontal).normalize()
+
+  // Elbow: try both bends (and both ways round from the folded rest) and keep the one that lands highest.
+  const wanted = Math.acos(Math.min(1, Math.max(-1, (L1 * L1 + L2 * L2 - D * D) / (2 * L1 * L2))))
+  const restBend = a.copy(U).sub(worldOf(elbow, E)).angleTo(b.copy(worldOf(wrist, W)).sub(E))
+  let best: { angle: number; error: number; height: number } | null = null
+  for (const angle of [wanted - restBend, restBend - wanted, wanted + restBend, -(wanted + restBend)]) {
+    resetAfterAzimuth(arm)
+    rotateWorld(elbow, normal, angle)
+    alignUpper(upper, wrist)
+    const error = worldOf(wrist, W).distanceTo(wristGoal)
+    const height = worldOf(elbow, E).dot(up)
+    if (
+      !best ||
+      (error < 0.04 && (best.error >= 0.04 || height > best.height)) ||
+      (best.error >= 0.04 && error < best.error)
+    ) {
+      best = { angle, error, height }
+    }
+  }
+  resetAfterAzimuth(arm)
+  rotateWorld(elbow, normal, best?.angle ?? 0)
+  alignUpper(upper, wrist)
+
+  // Wrist: point the chosen tool along the aim, then twist the turret.
+  a.copy(toolPoint(P)).sub(worldOf(wrist, W))
+  b.copy(goal.aim)
+  rotateWorld(wrist, normal, signedAngle(inPlane(a, normal), inPlane(b, normal), normal))
+  a.copy(toolPoint(P)).sub(worldOf(wrist, W)).normalize()
+  rotateWorld(turret, a, goal.twist)
+
+  arm.joints.forEach((joint, index) => solved[index].copy(joint.quaternion))
+  setChain(arm, arm.current)
+  return solved
+
+  function resetAfterAzimuth(armToReset: Arm) {
+    armToReset.joints.forEach((joint, index) => joint.quaternion.copy(index === 0 ? azimuthQ : armToReset.rest[index]))
+    armToReset.joints[0].updateMatrixWorld(true)
+  }
+
+  function alignUpper(upperJoint: Object3D, wristJoint: Object3D) {
+    a.copy(worldOf(wristJoint, W)).sub(U)
+    b.copy(wristGoal).sub(U)
+    rotateWorld(upperJoint, normal, signedAngle(inPlane(a, normal), inPlane(b, normal), normal))
+  }
 }

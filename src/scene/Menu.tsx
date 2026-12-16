@@ -1,19 +1,29 @@
-import { useEffect, useState } from 'react'
+import { setVolume, toggleMute, useSoundSettings } from '../audio/settings.ts'
 import { eraseSave } from '../state/save.ts'
+import { toggleSandbox, useSandbox } from '../state/sandbox.ts'
+import { useEscapeLayer } from './escape.ts'
+import { setFreeFly, useFreeFly } from './freeFly.ts'
+import { Gallery } from './Gallery.tsx'
+import { closeMenu, openMenu, requestReset, useMenu, type MenuPage } from './menu.ts'
+import { captureMouse } from './pointer.ts'
 import { keepFlightKeys } from './ui.ts'
 
 const keyboard: ReadonlyArray<[string, string]> = [
   ['W / S', 'Pitch forward / back'],
-  ['A / D', 'Roll left / right'],
   ['Q / E', 'Yaw left / right'],
+  ['A / D', 'Roll left / right'],
   ['R or Space', 'Power up'],
-  ['F or Ctrl', 'Power down'],
+  ['Left Shift', 'Power down'],
   ['C', 'Switch chase / onboard camera'],
-  ['P', 'Take a photo (onboard camera only)'],
+  ['P', 'Take a photo with the onboard camera (saved to the gallery)'],
+  ['F', 'Beside the rover, open the workshop'],
   ['H', 'Assisted / manual flight'],
-  ['Mouse', 'Orbit the camera (click the scene to capture)'],
+  ['M', 'Mute / unmute sound'],
+  ['V', 'Sandbox: free fly camera on / off (WASD, Space/E up, Q down, Shift faster, wheel sets speed)'],
+  ['Click the view', 'Capture the mouse and fly'],
+  ['Mouse', 'Orbit the chase camera / tilt the onboard camera'],
   ['Backspace', 'Restart from the last save'],
-  ['Esc', 'Release the mouse / back / close the menu'],
+  ['Esc', 'Free the mouse for the panels · again for the menu · closes windows'],
 ]
 
 const gamepad: ReadonlyArray<[string, string]> = [
@@ -21,34 +31,38 @@ const gamepad: ReadonlyArray<[string, string]> = [
   ['Right stick', 'Yaw'],
   ['Triggers', 'Power up / down'],
   ['Y', 'Switch camera'],
-  ['X', 'Take a photo (onboard camera only)'],
+  ['X', 'Take a photo (onboard camera) · beside the rover, open the workshop'],
   ['A', 'Assisted / manual flight'],
   ['B', 'Restart from the last save'],
 ]
 
-type MenuPage = 'main' | 'controls' | 'restart'
-
 const titles: Record<MenuPage, string> = {
-  main: 'Menu',
+  main: 'Paused',
+  gallery: 'Gallery',
   controls: 'Controls',
   restart: 'Restart game',
 }
 
-/** Corner button that opens the pause menu: controls and a full restart. */
+/**
+ * Corner button for the pause menu: resume, the photo gallery, controls, sound
+ * and a full restart. The game pauses while it is open. Escape steps back a page,
+ * then closes it.
+ */
 export function Menu() {
-  const [page, setPage] = useState<MenuPage | null>(null)
-  const close = () => setPage(null)
-
-  useEffect(() => {
-    if (!page) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'Escape') return
-      // Esc steps back to the main page first, then closes.
-      setPage((current) => (current === 'main' ? null : 'main'))
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [page])
+  const page = useMenu((state) => state.page)
+  const setPage = (next: MenuPage) => useMenu.setState({ page: next })
+  const close = () => closeMenu()
+  // Resume is a click, so the mouse can be captured straight back for flying.
+  const resume = () => {
+    closeMenu()
+    captureMouse()
+  }
+  // Back to the last spawn, as Backspace does, then straight back to flying.
+  const resetToSpawn = () => {
+    requestReset()
+    resume()
+  }
+  useEscapeLayer(page != null, () => (page === 'main' ? close() : setPage('main')))
 
   const restart = () => {
     eraseSave()
@@ -59,19 +73,21 @@ export function Menu() {
     <>
       <button
         type="button"
-        className="menu-button panel"
+        className="menu-button panel quiet"
         aria-expanded={page !== null}
         aria-label="Menu"
         onMouseDown={keepFlightKeys}
-        onClick={() => setPage((current) => (current ? null : 'main'))}
+        onClick={() => (page ? close() : openMenu())}
       >
         <span className="menu-icon" aria-hidden="true" />
         Menu
       </button>
       {page ? (
-        <div className="modal-backdrop" onMouseDown={keepFlightKeys} onClick={close}>
+        <div className="modal-backdrop quiet" onMouseDown={keepFlightKeys} onClick={close}>
           <div
-            className={page === 'controls' ? 'modal panel' : 'modal modal-narrow panel'}
+            className={
+              page === 'gallery' ? 'modal modal-wide panel' : page === 'controls' ? 'modal panel' : 'modal modal-narrow panel'
+            }
             role="dialog"
             aria-modal="true"
             aria-label={titles[page]}
@@ -103,18 +119,29 @@ export function Menu() {
 
             {page === 'main' ? (
               <nav className="menu-list">
-                <button type="button" onMouseDown={keepFlightKeys} onClick={close}>
+                <button type="button" onMouseDown={keepFlightKeys} onClick={resume}>
                   Resume
+                </button>
+                <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={resetToSpawn}>
+                  Reset to last spawn
+                </button>
+                <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('gallery')}>
+                  Gallery
                 </button>
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('controls')}>
                   Controls
                 </button>
+                <SoundControls />
+                <SandboxToggle />
+                <FreeFlyToggle onPick={resume} />
                 <button type="button" className="secondary danger" onMouseDown={keepFlightKeys} onClick={() => setPage('restart')}>
                   Restart game
                 </button>
                 <p className="credit">Helicopter and rover models: NASA/JPL-Caltech</p>
               </nav>
             ) : null}
+
+            {page === 'gallery' ? <Gallery /> : null}
 
             {page === 'controls' ? (
               <div className="controls-grid">
@@ -127,7 +154,7 @@ export function Menu() {
               <div className="menu-list">
                 <p className="menu-text">
                   This erases all progress: missions, Insight and the sol count. You start again at the
-                  rover on the first mission.
+                  rover on the first mission. Your photo gallery is kept.
                 </p>
                 <button type="button" className="danger" onMouseDown={keepFlightKeys} onClick={restart}>
                   Erase progress and restart
@@ -159,5 +186,68 @@ function ControlList({ title, rows }: { title: string; rows: ReadonlyArray<[stri
         ))}
       </dl>
     </section>
+  )
+}
+
+/** Sandbox: unlimited battery, no damage, and a Skip button on each mission. */
+function SandboxToggle() {
+  const on = useSandbox((state) => state.on)
+  return (
+    <button type="button" className="secondary" aria-pressed={on} onMouseDown={keepFlightKeys} onClick={toggleSandbox}>
+      {on ? 'Sandbox mode: on' : 'Sandbox mode: off'}
+      <small className="menu-sub"> · unlimited battery, no crashes, skip missions</small>
+    </button>
+  )
+}
+
+/** Sandbox only: a camera that flies anywhere with the fog lifted. Picking it resumes the game. */
+function FreeFlyToggle({ onPick }: { onPick: () => void }) {
+  const sandbox = useSandbox((state) => state.on)
+  const on = useFreeFly((state) => state.on)
+  if (!sandbox) return null
+  return (
+    <button
+      type="button"
+      className="secondary"
+      aria-pressed={on}
+      onMouseDown={keepFlightKeys}
+      onClick={() => {
+        setFreeFly(!on)
+        onPick()
+      }}
+    >
+      {on ? 'Free fly camera: on' : 'Free fly camera: off'}
+      <small className="menu-sub"> · move the camera anywhere, no fog (V)</small>
+    </button>
+  )
+}
+
+function SoundControls() {
+  const volume = useSoundSettings((state) => state.volume)
+  const muted = useSoundSettings((state) => state.muted)
+  const pct = Math.round(volume * 100)
+  return (
+    <div className="sound-controls">
+      <label className="sound-slider">
+        <span className="sleep-slider-head">
+          <span>Sound</span>
+          <span className="sleep-time">{muted ? 'Muted' : `${pct}%`}</span>
+        </span>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={muted ? 0 : pct}
+          aria-label="Sound volume"
+          onChange={(event) => setVolume(Number(event.currentTarget.value) / 100)}
+          // Keys fly the craft; give focus back once the slider is let go.
+          onPointerUp={(event) => event.currentTarget.blur()}
+        />
+      </label>
+      <button type="button" className="secondary sound-mute" aria-pressed={muted} onMouseDown={keepFlightKeys} onClick={toggleMute}>
+        {muted ? 'Unmute' : 'Mute'}
+      </button>
+    </div>
   )
 }

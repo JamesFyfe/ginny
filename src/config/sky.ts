@@ -1,7 +1,7 @@
 import { Color } from 'three'
 
 export const skyTuning = {
-  /** Leva default and the fog colour. Terrain edge vertices also fade to this. */
+  /** Leva default and the fog colour. */
   horizon: '#d3a078',
   /** How far the overhead colour moves toward white from the horizon colour. */
   zenithLift: 0.38,
@@ -10,8 +10,9 @@ export const skyTuning = {
   sun: '#ffe4c8',
   ambient: '#f4c4a0',
   fill: '#e8b48c',
-  fogNear: 55,
-  fogFar: 150,
+  /** Haze starts here and hides everything past fogFar. About 1 km stays readable by day. */
+  fogNear: 300,
+  fogFar: 1250,
   ambientIntensity: 0.55,
   sunIntensity: 2.05,
   fillIntensity: 0.4,

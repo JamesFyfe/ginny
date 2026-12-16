@@ -3,7 +3,7 @@
 import type { BatteryConfig } from '../game/power.ts'
 
 export const powerTuning = {
-  capacityWh: 16,
+  capacityWh: 7,
   panelPeakWatts: 14,
   taper: 0.85,
 } satisfies BatteryConfig

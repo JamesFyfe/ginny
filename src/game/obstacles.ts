@@ -1,8 +1,10 @@
 import type { SolidWorld } from './physics.ts'
 import { createMeshSolids, createPrimitiveSolids, loadCollisionLibrary } from './physics.ts'
-import type { RockKeepOut, ScatterAsset, ScatterRole } from './rocks.ts'
-import { rockHeightRatio, scatterRocks } from './rocks.ts'
-import { createTerrain, terrainBounds, terrainHeight, type TerrainConfig } from './terrain.ts'
+import { rockArea } from '../config/rocks.ts'
+import { rockField, rocksInRect } from './rockChunks.ts'
+import type { RockBounds, RockInstance, RockKeepOut, ScatterAsset, ScatterRole } from './rocks.ts'
+import { rockHeightRatio } from './rocks.ts'
+import { createTerrain, terrainHeight, type TerrainConfig } from './terrain.ts'
 import { clamp, type Vec3 } from './vec.ts'
 
 export type ObstacleSurface = 'rock' | 'rover'
@@ -54,21 +56,38 @@ const flatRoles = new Set<ScatterRole>(['paver', 'flag', 'slab'])
 /**
  * Pebbles stay visual. Everything else is the convex hull of its mesh, placed
  * with the same position, tilt and scale as the instance the scene draws.
- * The rover is a few boxes around the body, belly, RTG and wheels.
+ * Rocks stream in per height tile around the craft, read from the rock chunk
+ * cache the scene fills ahead of it. `fixed` rocks, such as the hand-placed
+ * ones at mission sites, join the scatter in whichever tile holds them. The
+ * rover is a few boxes around the body, belly, RTG and wheels.
  */
 export async function createWorldObstacles(
   config: TerrainConfig,
   assets: readonly ScatterAsset[],
   rover: { x: number; z: number; yaw: number },
   keepOuts: readonly RockKeepOut[] = [],
+  area: RockBounds = rockArea,
+  fixed: readonly RockInstance[] = [],
 ): Promise<ObstacleIndex> {
   const library = await loadCollisionLibrary()
   const terrain = createTerrain(config)
-  const rocks = scatterRocks(config, assets, terrainBounds(config), keepOuts)
+  const field = rockField(config, assets, keepOuts, area)
   return {
     query: () => [],
-    solids: createMeshSolids(terrain, rocks, assets, rover, library),
+    solids: createMeshSolids(terrain, (bounds) => withFixedRocks(rocksInRect(field, bounds), fixed, bounds), assets, rover, library),
   }
+}
+
+/** Adds the fixed rocks whose centres fall inside the rectangle (max edges exclusive). */
+export function withFixedRocks(
+  rocks: RockInstance[],
+  fixed: readonly RockInstance[],
+  bounds: RockBounds,
+): RockInstance[] {
+  for (const rock of fixed) {
+    if (rock.x >= bounds.minX && rock.x < bounds.maxX && rock.z >= bounds.minZ && rock.z < bounds.maxZ) rocks.push(rock)
+  }
+  return rocks
 }
 
 export function indexObstacles(obstacles: readonly Obstacle[]): ObstacleIndex {

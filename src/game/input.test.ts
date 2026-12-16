@@ -21,14 +21,12 @@ describe('keyboard stick', () => {
     expect(keyboardStick(new Set(['KeyQ'])).yaw).toBe(-1)
   })
 
-  it('raises collective on R or Space and lowers it on F or Ctrl', () => {
+  it('raises collective on R or Space and lowers it on Left Shift', () => {
     expect(keyboardStick(new Set(['KeyR'])).collective).toBe(1)
     expect(keyboardStick(new Set(['Space'])).collective).toBe(1)
-    expect(keyboardStick(new Set(['KeyF'])).collective).toBe(-1)
-    expect(keyboardStick(new Set(['ControlLeft'])).collective).toBe(-1)
-    expect(keyboardStick(new Set(['ControlRight'])).collective).toBe(-1)
-    expect(keyboardStick(new Set(['KeyR', 'KeyF'])).collective).toBe(0)
-    expect(keyboardStick(new Set(['Space', 'ControlLeft'])).collective).toBe(0)
+    expect(keyboardStick(new Set(['ShiftLeft'])).collective).toBe(-1)
+    expect(keyboardStick(new Set(['KeyF'])).collective).toBe(0)
+    expect(keyboardStick(new Set(['KeyR', 'ShiftLeft'])).collective).toBe(0)
   })
 })
 
@@ -64,10 +62,10 @@ describe('gamepad stick', () => {
       mode: true,
       camera: false,
       reset: false,
-      photo: false,
+      interact: false,
     })
     expect(gamepadButtons(buttons(3))).toMatchObject({ camera: true })
-    expect(gamepadButtons(buttons(2)).photo).toBe(true)
+    expect(gamepadButtons(buttons(2)).interact).toBe(true)
     expect(gamepadButtons(buttons(1)).reset).toBe(true)
     expect(gamepadButtons(buttons(9)).reset).toBe(true)
   })

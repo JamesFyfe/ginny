@@ -20,7 +20,7 @@ describe('save store', () => {
         schemaVersion: saveConfig.schemaVersion,
         insight: 0,
         batteryWh: fresh.batteryWh,
-        missions: [{ id: 'test-flight', status: 'available' }],
+        missions: expect.arrayContaining([expect.objectContaining({ id: 'test-flight', status: 'available' })]),
       },
     })
   })
@@ -32,9 +32,9 @@ describe('save store', () => {
     )
 
     expect(migrated).toMatchObject({
-      schemaVersion: 2,
+      schemaVersion: saveConfig.schemaVersion,
       insight: 0,
-      missions: [{ id: 'test-flight', status: 'available' }],
+      missions: expect.arrayContaining([expect.objectContaining({ id: 'test-flight', status: 'available' })]),
     })
   })
 })

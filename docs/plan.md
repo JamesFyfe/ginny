@@ -1,141 +1,93 @@
-# Ginny: design and build plan
+# Ginny: plan
 
-Dec 14, 2026 · @James Fyfe
+Updated Dec 15, 2026. Start at [README.md](README.md) for which doc covers what.
 
-## Game design
+Ginny is a browser game. You fly a stretched Mars helicopter beside the rover Percy (Perseverance) on science missions across a dried lake, a canyon and volcanic ground, and piece together the planet's history. Physics are believable; time and distance are stretched.
 
-Ginny is a browser game where you fly a Mars helicopter on science missions and piece together the planet's history. It starts from Ingenuity and Perseverance, with believable physics and stretched time and distance.
+## Pillars
 
-### Core loop
+- **Believable until the last minute.** Every finding fits current Mars science and imagery, and the clues lead the player to expect microbial life. Only the ending breaks this, on purpose. See [story.md](story.md).
+- **Distance is limited by charge, not by caps.** Going fast is fun and allowed; it costs power.
+- **Percy is a partner.** It drives where you can see it, finds things itself, and analyses what you bring back. See [percy.md](percy.md).
+- **Get to the good places fast.** The start area is short. The canyon and the volcano get the time.
 
-1. Pick a mission at the rover.
-2. Fly out, scan or photograph the target, and land.
-3. Recharge and fly again, or return to the rover.
-4. Send data to the rover and earn Insight.
-5. Return to the rover for upgrades, repairs and panel cleaning.
+## Core loop
 
-### Flight and power
+1. Pick a mission on the board (no accept step).
+2. Fly out, photograph, sample or scan the target, land.
+3. Land in radio range of Percy with the rotors stopped: files send. Samples are handed over at Percy's arm.
+4. Insight is paid when the last file arrives, or when Percy's analysis comes back for sample missions.
+5. Sleep to charge (time skips). Return to Percy for upgrades, panel cleaning and a save.
 
-- Manual flight. You control power, yaw, pitch and roll, with a button to auto hover.
-- Start with making the gravity, power, and handling realistic and we can change things if it isn't fun.
-- Third-person camera by default, with a switch to the drone camera.
-- Solar charging with time estimate/charge rate (based on weather and current percentage). A "sleep for X hours" button advances time, so there is no real-time waiting.
-- Visiting the rover sets a save point. A crash restarts from the last one. An optional setting restarts from just before takeoff instead.
+Files never send in flight, and the panel never charges while the rotors turn. This is deliberate: landing somewhere Percy can see you is the end of every mission, and the canyon's radio shadow depends on it.
 
-### Time, data and range
+## Playtime target
 
-- A sol counter tracks progress. Missions never expire. Finishing in fewer sols from their target date earns bonus Insight.
-- Ginny-to-rover transfers take from seconds to hours of game time, based on distance and file size. They continue in the background, and a time-advance button skips the wait.
-- Insight is awarded as soon as the rover has the data.
-- The rover relays to Earth through orbiters automatically. Replies arrive later with story reveals and new missions.
-- Radio strength limits useful range. Antenna upgrades extend it and speed up transfers.
-
-### Rover and storms
-
-- Perseverance moves along a set route as sols pass, opening new regions.
-- Its arm installs upgrades and cleans the solar panel. Dust will slowly build up on the panel when flying near the ground.
-- Dust storms are forecast shortly before occurring. They cut visibility and charging, coat the panel and can make flying harder.
-
-### Upgrades
-
-| Part | Effect |
+| | Target |
 | --- | --- |
-| Battery | Larger capacity |
-| Solar panel | Faster charging |
-| Rotors and motors | Power, efficiency |
-| Antenna | Longer range, faster transfers |
-| Science camera | Resolution, zoom, mineral filters, low light, 3D mapping |
-| Spectrometer | Mineral identification |
-| Ground radar | Buried ice and layers |
-| Sampler | Material for the rover to analyze |
-| Flash light | Used to see inside dark areas like lava tubes or if flying at night |
+| Required path | About 3 h |
+| Everything | About 4 h; missions can be added later |
+| Start area (Silt Flats, stops 0–1) | About 15 min required |
+| Canyon (stops 6–7) | About 40 min required, the largest share |
+| Volcano climb and ending | About 30 min |
 
-### Story
+Per-area budgets are in [missions.md](missions.md#playtime-budget).
 
-Regions run from the deep lake floor through a delta, canyon, volcanic ground, and a lava tube. Clues build from water, to habitable conditions, to organic molecules, to the tube. There is one ending: the last mission follows a signal to the end of the tube, the helicopter loses power, and the scene shows it picked up in an underground city. The ground layout is in [map.md](map.md).
+## Flight and power targets
 
-## Technical plan
+These are what the next flight retune aims at. Numbers are starting values to tune, checked by tests in `src/game/flight.test.ts` and `power.test.ts`.
 
-Use react three fiber with a custom flight model and a hand-designed map. Game rules stay in plain TypeScript, separate from rendering.
+| | Now (code) | Target |
+| --- | --- | --- |
+| Top speed, early | About 19 m/s at full tilt with power held (37°), holding altitude; about 14 m/s at full stick without power (22°). Game drag on ground speed (`speedDrag`), no hard cap | **15–20 m/s** at full tilt, from added speed-dependent drag (a game term, not physical). No hard cap |
+| Power with speed | Rotor draw × (1 + 0.2 × (speed / 19 m/s)³): about 1.1× hover at 11–12 m/s, 1.2× at 14 m/s, 1.7× flat out | Rises steeply: about 1.1× hover draw at 10–12 m/s cruise, about 1.7× flat out |
+| Max assisted tilt | About 37° holding power up, acos(1 / thrust to weight), where full thrust holds altitude; 22° with no power input, 16° holding power down | About 32° |
+| Thrust to weight | 1.25 | About 1.25 |
+| Starting pack | 7 Wh (done) | 7 Wh |
+| Hover on a full starting pack | About 75 s at 336 W | About 75 s |
+| Range per charge, early | About 790 m at a steady 12 m/s cruise (about 700 m counting the speed-up from a hover); flat out about 850 m in 45 s | About 800 m at cruise; flat out is about the same distance in about 45 s |
+| Range per charge, Battery II + Rotors II | | About 1.2–1.5 km |
+| Battery ladder | 7 → 9 Wh built | 7 → 9 → 12 → 16 Wh (see [upgrades.md](upgrades.md)) |
+
+Other flight rules: gravity 3.72 m/s², air about 1% of Earth's, rotor speed lags the collective, ground effect near landing, hard or tilted landings damage or crash. Assisted mode (default) levels and holds hover; manual keeps inputs. Third-person camera by default, drone camera for photos.
+
+## Tech
 
 | Area | Choice |
 | --- | --- |
 | App | Vite, React, TypeScript |
-| 3D | react three fiber, drei, three.js WebGPU renderer with WebGL fallback |
+| 3D | react three fiber, drei, three.js WebGPU with WebGL fallback |
 | State and saves | Zustand, saved in the browser |
-| Flight | Custom fixed-timestep model |
-| Collision | Terrain height sampling; Rapier for rocks and the rover |
-| Content | Missions, upgrades and storms as JSON |
-| Tools | Leva tuning panel, Vitest for flight and transfer maths |
-| Controls | Keyboard and gamepad |
+| Flight | Custom fixed-timestep model, pure TypeScript in `src/game` |
+| Collision | Terrain height sampling, plus obstacle shapes for rocks and the rover |
+| Content | Missions, upgrades, storms as JSON in `src/content` |
+| Tuning | Config files in `src/config`; Leva panel; Vitest |
+| Controls | Keyboard and gamepad (see the root README) |
+| Deploy | Pushes to `main` go to GitHub Pages |
 
-### Flight model
+Terrain: a painted heightmap for the large shapes, noise for detail, chunks at several levels of detail, instanced rocks, materials by slope and height. Performance: 60 fps at 1080p on a mid-range desktop, with quality settings for shadows, rock density and view distance.
 
-- Forces: gravity 3.72 m/s², rotor thrust, drag and wind.
-- Air is about 1% as dense as Earth's, so drag is small and braking relies on tilting.
-- Rotor speed responds with a short lag. Thrust and power draw rise with it.
-- Ground effect adds lift near landing. Hard or tilted landings cause damage.
+## Assets
 
-### Terrain
+NASA's Perseverance and Ingenuity models, exported as GLB in metres, rotors separate, rover arm rigged, upgrades as GLBs on named attachment points. NASA media rules: do not imply endorsement, remove insignia and logos, credit NASA/JPL-Caltech, check each file for third-party notices.
 
-- Start with a 2 × 2 km map and expand by region.
-- A painted 16-bit heightmap sets the large shapes. Noise adds fine detail.
-- Chunks load at several levels of detail.
-- Rocks are instanced. Materials blend sand, bedrock and dust by slope and height.
-- Real Jezero elevation data serves as reference or as stamps.
+## Rules for agents
 
-### Map
+- Read this file, then only the doc for your task.
+- Game rules (flight, power, radio, time, missions, rover schedule) stay in pure TypeScript in `src/game`, separate from rendering.
+- Tuning numbers go in `src/config`, content in `src/content`, never in components.
+- Use the latest stable libraries and check current documentation.
+- When a change makes a doc wrong, fix the doc in the same change. Keep docs short; link, do not repeat.
+- Stop when the piece works and list what needs playtesting. Commit after each working step.
 
-- There is an openable map which shows the playable area in low quality (fake satellite imagery)
-for areas unexplored and higher detail for areas the rover or drone have gone through with labels on features.
+## Status
 
-### Rover
+**Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map (Silt Flats, Knolls, Quarry's rim) at full detail; the whole new layout ([map.md](map.md)) blocked out at low detail, including the 2 km canyon, foothills and Cinder Mons with its ledges; sky and sun; battery, solar, panel dust and cleaning; sols, clock and sleep; radio transfer; save points; the mission board with the Silt Flats missions; Percy's drive with science stops and yielding; the workshop with 9 upgrades; wind; audio; sandbox mode.
 
-- Perseverance will move along a preset path throughout the landscape, following the route in [map.md](map.md).
-- It will move at 0.1 mph when in motion but often stop for science, charging, and at night.
-- When within range of it's arm you can interact with it which is where you can purchase upgrades and get a cleaning. That will also act as a save point. 
-
-### Performance targets
-
-60 fps at 1080p on a mid-range desktop. Include quality settings for shadows, rock density and view distance.
-
-### Assets
-
-- Start with NASA's [Perseverance](https://nasa3d.arc.nasa.gov/detail/perseverance) and [Ingenuity](https://science.nasa.gov/resource/mars-ingenuity-helicopter-3d-model/) models.
-- [NASA's media guidelines](https://nasa.gov/nasa-brand-center/images-and-media) allow commercial use with limits. Do not imply NASA endorsement, and remove NASA insignia and logos. Credit NASA/JPL-Caltech and check each file for third-party notices.
-- Export GLB in metres. Keep rotors as separate objects and rig the rover arm.
-- Each upgrade is its own GLB, with its origin at a named attachment point on the drone.
-
-## Build phases
-
-Build in order, and finish each check before starting the next phase. Flight comes first because everything else depends on it feeling good.
-
-| Phase | Build | Done when |
-| --- | --- | --- |
-| 0. Setup | Project, folder structure, tuning panel, tests, deploy | An empty scene runs locally and online |
-| 1. Flight | Grey terrain, placeholder drone, physics, keyboard and gamepad, both cameras | Flying and landing is fun for five minutes with no objectives |
-| 2. Models | NASA drone and rover, spinning rotors, attachment points | Both load at correct scale and the rotors spin |
-| 3. Terrain and look | Heightmap, chunk detail levels, rocks, materials, sky, shadows, rotor dust | A low flight over 2 × 2 km holds 60 fps |
-| 4. First mission | Battery, sols, landing damage, photo scan, data transfer, Insight, save points |
-| 5. Rover and upgrades | Rover movement, docking, arm animation, panel cleaning, swappable parts | Buying an upgrade changes both the model and the flight stats |
-| 6. Storms and radio | Forecasts, wind, dust visuals, signal loss behind terrain | A storm creates a real stay-or-fly choice |
-| 7. Story | Instruments, mission chains, regions, orbiter messages, ending | The Umbra mission can be finished |
-| 8. Polish | Sound, menus, tutorial, settings, performance, credits | A new player finishes the first missions unaided |
-
-### Starting values to tune
-
-- First flights: about 2 minutes and 150 m from the rover.
-- Late game: 10 minutes or more and over 1 km per flight.
-- Early data transfers: several seconds to a minute beside the rover, hours at the range limit.
-
-## Working with Cursor and Blender
-
-Export this doc as Markdown, save it in the project as `docs/plan.md`, and give Cursor one phase at a time.
-
-### Rules for Cursor
-
-- Read `docs/plan.md` first and work only on the current phase.
-- Use the latest stable libraries and check their current documentation.
-- Keep flight, power and data rules in pure TypeScript.
-- Put tuning numbers in config files, not in components.
-- Stop at the phase check and list what needs playtesting. Commit after each working step.
+**Next, in order:**
+1. Flight retune to the remaining targets above (drag, power with speed, tilt, thrust).
+2. Terrain detail for the new areas: canyon walls and terraces, the volcano's lobes and side craters, foothills rock.
+3. Percy changes: daily drive, scouting legs, departure on the spot, sleep options and time-lapse ([percy.md](percy.md)).
+4. Samples and the lab: scoop, hand-over, analysis as a mission's last step, materials on upgrades.
+5. Missions for stops 2 onward, then new instruments (spectrometer, drill sampler, landing light, radar), night flight rules, storms.
+6. Story messages and the ending. Then polish: menus, tutorial, settings, credits.

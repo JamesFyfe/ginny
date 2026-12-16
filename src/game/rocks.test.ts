@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { rockAssets } from '../config/rocks.ts'
 import { roverPlacement, spawnKeepOuts, terrainTuning } from '../config/tuning.ts'
-import { rockVisibleAtLod, scatterRocks, type RockKeepOut } from './rocks.ts'
+import { eulerXYZToQuat, quatRotate } from './quat.ts'
+import { rockOrientation, rockVisibleAtLod, scatterRocks, type RockKeepOut } from './rocks.ts'
 import { type TerrainConfig } from './terrain.ts'
 
 const padSmall = new Set(['pebble', 'cobble'])
 
 function overlapsKeepOut(x: number, z: number, radius: number, zone: RockKeepOut): boolean {
   if (zone.kind === 'circle') return Math.hypot(x - zone.x, z - zone.z) < zone.radius + radius
+  if (zone.kind === 'segment') {
+    const sx = zone.bx - zone.ax
+    const sz = zone.bz - zone.az
+    const t = Math.min(1, Math.max(0, ((x - zone.ax) * sx + (z - zone.az) * sz) / (sx * sx + sz * sz || 1)))
+    return Math.hypot(zone.ax + sx * t - x, zone.az + sz * t - z) < zone.radius + radius
+  }
   const dx = x - zone.x
   const dz = z - zone.z
   const cos = Math.cos(zone.yaw)
@@ -228,5 +235,22 @@ describe('rock scatter', () => {
     expect(rockVisibleAtLod('paver', 2)).toBe(true)
     expect(rockVisibleAtLod('flag', 1)).toBe(true)
     expect(rockVisibleAtLod('flag', 2)).toBe(false)
+  })
+})
+
+describe('rock orientation', () => {
+  it('turns a rock so its up axis follows the slope under it', () => {
+    // A plane rising 0.5 m per metre east.
+    const slope = (x: number) => 0.5 * x
+    const turn = rockOrientation({ x: 3, z: 2, tilt: 0, yaw: 1.2, roll: 0 }, (x) => slope(x), 0.8)
+    const up = quatRotate(turn, { x: 0, y: 1, z: 0 })
+    const length = Math.hypot(-0.5, 1)
+    expect(up.x).toBeCloseTo(-0.5 / length, 5)
+    expect(up.y).toBeCloseTo(1 / length, 5)
+    expect(up.z).toBeCloseTo(0, 5)
+    // Flat ground leaves the scattered pose alone.
+    const flat = rockOrientation({ x: 0, z: 0, tilt: 0.1, yaw: 0.4, roll: -0.05 }, () => 2, 0.5)
+    const plain = eulerXYZToQuat(0.1, 0.4, -0.05)
+    expect(Math.abs(flat.x * plain.x + flat.y * plain.y + flat.z * plain.z + flat.w * plain.w)).toBeCloseTo(1, 6)
   })
 })

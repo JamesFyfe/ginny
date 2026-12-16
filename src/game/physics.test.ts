@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { Euler, Quaternion } from 'three'
-import { rockAssets } from '../config/rocks.ts'
-import { flightTuning, roverPlacement, terrainTuning } from '../config/tuning.ts'
+import { mapLayout } from '../config/map.ts'
+import { rockAssets, rockPatch } from '../config/rocks.ts'
+import { flightTuning, roverPlacement, spawnKeepOuts, terrainTuning } from '../config/tuning.ts'
 import { createFlightState, flightFixedDt, simulateFlight, stepFlight, zeroFlightInput } from './flight.ts'
-import { indexObstacles } from './obstacles.ts'
-import { createMeshSolids, createPrimitiveSolids, loadCollisionLibrary } from './physics.ts'
+import { createWorldObstacles, indexObstacles } from './obstacles.ts'
+import { createMeshSolids, createPrimitiveSolids, loadCollisionLibrary, type SolidWorld } from './physics.ts'
+import { rockField, rocksInRect } from './rockChunks.ts'
 import { eulerXYZToQuat } from './quat.ts'
 import { rockHeightRatio } from './rocks.ts'
 import { createTerrain, terrainHeight } from './terrain.ts'
@@ -33,6 +35,41 @@ describe('rigid surfaces', () => {
     const ground = terrainHeight(site.x, site.z, terrainTuning)
     const sloped = createFlightState({ position: { x: site.x, y: ground + 2, z: site.z } })
     for (const gap of solids.footGaps(sloped, terrain)) expect(gap).toBeCloseTo(2, 1)
+    solids.free()
+  })
+
+  it('finds the ground kilometres from the pad', () => {
+    const solids = createPrimitiveSolids([])
+    for (const site of [
+      { x: -640, z: -910 },
+      { x: 480, z: -1500 },
+      { x: -1500, z: -1800 },
+    ]) {
+      const ground = terrainHeight(site.x, site.z, terrainTuning)
+      const state = createFlightState({ position: { x: site.x, y: ground + 3, z: site.z } })
+      for (const gap of solids.footGaps(state, terrain)) expect(gap).toBeCloseTo(3, 0)
+    }
+    solids.free()
+  })
+
+  it('lands and rests on far ground instead of falling through', () => {
+    const solids = createPrimitiveSolids([])
+    const site = { x: -720, z: -1180 }
+    const ground = terrainHeight(site.x, site.z, terrainTuning)
+    let state = createFlightState({
+      airborne: true,
+      position: { x: site.x, y: ground + 0.32, z: site.z },
+      velocity: { x: 0, y: -0.2, z: 0 },
+    })
+    const config = { ...flightTuning, windX: 0, windZ: 0, windAccelX: 0, windAccelZ: 0 }
+    const world = { query: () => [], solids }
+    for (let step = 0; step < Math.round(3 / flightFixedDt); step += 1) {
+      state = stepFlight(state, zeroFlightInput(), flightFixedDt, config, terrain, world)
+    }
+    expect(state.crashed).toBe(false)
+    expect(state.airborne).toBe(false)
+    expect(state.position.y).toBeGreaterThan(ground - 0.3)
+    for (const gap of solids.footGaps(state, terrain)) expect(Math.abs(gap)).toBeLessThan(0.06)
     solids.free()
   })
 
@@ -147,4 +184,81 @@ describe('mesh colliders', () => {
     expect(outside.length).toBeGreaterThan(8)
     world.free()
   }, 30000)
+})
+
+describe('streamed rock colliders', () => {
+  const wideArea = mapLayout.bounds
+  const site = { x: -720, z: -1180 }
+
+  /** The rock with the most height above the ground near the site. */
+  function tallRock() {
+    const field = rockField(terrainTuning, rockAssets, spawnKeepOuts, wideArea)
+    const rocks = rocksInRect(field, { minX: site.x - 60, maxX: site.x + 60, minZ: site.z - 60, maxZ: site.z + 60 })
+    let best = rocks[0]
+    let bestTop = -Infinity
+    for (const rock of rocks) {
+      const asset = rockAssets[rock.asset]
+      if (asset.role !== 'stone' && asset.role !== 'boulder' && asset.role !== 'cobble') continue
+      const top = asset.radius * rock.scale * rockHeightRatio[asset.role] - rock.sink
+      if (top > bestTop) {
+        best = rock
+        bestTop = top
+      }
+    }
+    return { rock: best, top: bestTop }
+  }
+
+  function surfaceAbove(solids: SolidWorld, x: number, z: number, from: number): number {
+    for (let y = from; y >= from - 4; y -= 0.01) {
+      if (solids.signedDistance({ x, y, z }) < 0.02) return y
+    }
+    return -Infinity
+  }
+
+  it('loads rocks around the craft far from the pad and drops them behind it', async () => {
+    const { rock, top } = tallRock()
+    expect(top).toBeGreaterThan(0.12)
+    const ground = terrainHeight(rock.x, rock.z, terrainTuning)
+    const index = await createWorldObstacles(terrainTuning, rockAssets, roverPlacement, spawnKeepOuts, wideArea)
+    const solids = index.solids!
+    const streamed = solids as unknown as { rockTileKeys(): string[] }
+    expect(streamed.rockTileKeys()).toEqual([])
+
+    const state = createFlightState({ position: { x: rock.x, y: ground + 3, z: rock.z } })
+    solids.footGaps(state, terrain)
+    const key = `${Math.floor(rock.x / 64)},${Math.floor(rock.z / 64)}`
+    expect(streamed.rockTileKeys()).toContain(key)
+    expect(surfaceAbove(solids, rock.x, rock.z, ground + 2)).toBeGreaterThan(ground + top * 0.5)
+
+    // The same spot with rocks kept to the pad patch is bare ground.
+    const bare = await createWorldObstacles(terrainTuning, rockAssets, roverPlacement, spawnKeepOuts, rockPatch)
+    bare.solids!.footGaps(state, terrain)
+    expect(surfaceAbove(bare.solids!, rock.x, rock.z, ground + 2)).toBeLessThan(ground + 0.05)
+    bare.solids!.free()
+
+    const away = createFlightState({ position: { x: rock.x + 300, y: ground + 3, z: rock.z } })
+    solids.footGaps(away, terrain)
+    expect(streamed.rockTileKeys()).not.toContain(key)
+    solids.free()
+  })
+
+  it('lands on a streamed rock instead of the ground under it', async () => {
+    const { rock, top } = tallRock()
+    const ground = terrainHeight(rock.x, rock.z, terrainTuning)
+    const index = await createWorldObstacles(terrainTuning, rockAssets, roverPlacement, spawnKeepOuts, wideArea)
+    let state = createFlightState({
+      airborne: true,
+      position: { x: rock.x, y: ground + top + 0.6, z: rock.z },
+      velocity: { x: 0, y: -0.3, z: 0 },
+    })
+    const config = { ...flightTuning, windX: 0, windZ: 0, windAccelX: 0, windAccelZ: 0 }
+    for (let step = 0; step < Math.round(3 / flightFixedDt); step += 1) {
+      state = stepFlight(state, zeroFlightInput(), flightFixedDt, config, terrain, index)
+    }
+    // Something under the craft held it up: the lowest foot is not on bare ground.
+    const gaps = index.solids!.footGaps(state, terrain)
+    expect(gaps.length).toBe(4)
+    expect(state.position.y).toBeGreaterThan(ground + 0.05)
+    index.solids!.free()
+  })
 })

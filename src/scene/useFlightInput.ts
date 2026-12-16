@@ -8,6 +8,8 @@ import {
   zeroStick,
   type RawStick,
 } from '../game/input.ts'
+import { notePad, usePointer } from './pointer.ts'
+import { useSurvey } from './survey.ts'
 
 export type InputFrame = {
   stick: RawStick
@@ -15,11 +17,19 @@ export type InputFrame = {
   modeEdge: boolean
   cameraEdge: boolean
   resetEdge: boolean
+  /** P: take a photo with the onboard camera. */
   photoEdge: boolean
-  /** Pixels of mouse movement since the last read. */
+  /** F: by the rover, open the workshop. */
+  workshopEdge: boolean
+  /** Gamepad X: a photo in the onboard view, else the workshop. */
+  padInteractEdge: boolean
+  /** Pixels of mouse movement since the last read. Only while the mouse is captured. */
   lookX: number
   lookY: number
 }
+
+/** Keys that fly the craft. They only work while the mouse is captured. */
+const flightKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'Space', 'ShiftLeft'])
 
 const blockedKeys = new Set([
   'KeyW',
@@ -30,12 +40,11 @@ const blockedKeys = new Set([
   'KeyE',
   'KeyR',
   'KeyF',
+  'KeyP',
   'Space',
-  'ControlLeft',
-  'ControlRight',
+  'ShiftLeft',
   'KeyH',
   'KeyC',
-  'KeyP',
   'Backspace',
 ])
 
@@ -46,14 +55,16 @@ const idleFrame: InputFrame = {
   cameraEdge: false,
   resetEdge: false,
   photoEdge: false,
+  workshopEdge: false,
+  padInteractEdge: false,
   lookX: 0,
   lookY: 0,
 }
 
 export function useFlightInput(): RefObject<() => InputFrame> {
   const held = useRef(new Set<string>())
-  const edges = useRef({ mode: false, camera: false, reset: false, photo: false })
-  const pending = useRef({ mode: false, camera: false, reset: false, photo: false })
+  const edges = useRef({ mode: false, camera: false, reset: false, interact: false })
+  const pending = useRef({ mode: false, camera: false, reset: false, photo: false, workshop: false })
   const look = useRef({ x: 0, y: 0 })
   const read = useRef<() => InputFrame>(() => idleFrame)
 
@@ -62,10 +73,13 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       if (isTyping(event)) return
       if (blockedKeys.has(event.code)) event.preventDefault()
       held.current.add(event.code)
+      // Flying from the keyboard again: the gamepad no longer keeps the controls live on its own.
+      if (flightKeys.has(event.code)) notePad(false)
       if (event.repeat) return
       if (event.code === 'KeyH') pending.current.mode = true
       if (event.code === 'KeyC') pending.current.camera = true
       if (event.code === 'KeyP') pending.current.photo = true
+      if (event.code === 'KeyF') pending.current.workshop = true
       if (event.code === 'Backspace') pending.current.reset = true
     }
     const onKeyUp = (event: KeyboardEvent) => {
@@ -75,8 +89,8 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       held.current.clear()
     }
     const onMouseMove = (event: MouseEvent) => {
-      const locked = document.pointerLockElement !== null
-      if (!locked && !(event.target instanceof HTMLCanvasElement)) return
+      // A free cursor is for the HUD; only a captured mouse turns the view.
+      if (document.pointerLockElement === null) return
       look.current.x += event.movementX
       look.current.y += event.movementY
     }
@@ -84,6 +98,8 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       if (event.button !== 0) return
       const target = event.target
       if (!(target instanceof HTMLCanvasElement)) return
+      // The survey camera drags with the mouse, so it needs the pointer free.
+      if (useSurvey.getState().on) return
       if (document.pointerLockElement !== target) target.requestPointerLock()
     }
     window.addEventListener('keydown', onKeyDown)
@@ -104,15 +120,19 @@ export function useFlightInput(): RefObject<() => InputFrame> {
     read.current = () => {
       const pad = firstGamepad()
       const buttonValues = pad ? pad.buttons.map((button) => button.value) : null
-      const stick = mergeSticks(
-        keyboardStick(held.current),
-        pad && buttonValues
-          ? stickFromGamepad(pad.axes, buttonValues, inputTuning.deadzone)
-          : zeroStick,
-      )
+      const padStick = pad && buttonValues ? stickFromGamepad(pad.axes, buttonValues, inputTuning.deadzone) : zeroStick
+      const padUsed =
+        padStick.pitch !== 0 ||
+        padStick.roll !== 0 ||
+        padStick.yaw !== 0 ||
+        padStick.collective !== 0 ||
+        (buttonValues?.some((value) => value > 0.5) ?? false)
+      if (padUsed) notePad(true)
+      // The keyboard only flies with the mouse captured; with a free cursor the keys are for the HUD.
+      const stick = mergeSticks(usePointer.getState().locked ? keyboardStick(held.current) : zeroStick, padStick)
       const buttons = buttonValues
         ? gamepadButtons(buttonValues)
-        : { mode: false, camera: false, reset: false, photo: false }
+        : { mode: false, camera: false, reset: false, interact: false }
       const previous = edges.current
       const frame: InputFrame = {
         stick,
@@ -120,7 +140,9 @@ export function useFlightInput(): RefObject<() => InputFrame> {
         modeEdge: pending.current.mode || (buttons.mode && !previous.mode),
         cameraEdge: pending.current.camera || (buttons.camera && !previous.camera),
         resetEdge: pending.current.reset || (buttons.reset && !previous.reset),
-        photoEdge: pending.current.photo || (buttons.photo && !previous.photo),
+        photoEdge: pending.current.photo,
+        workshopEdge: pending.current.workshop,
+        padInteractEdge: buttons.interact && !previous.interact,
         lookX: look.current.x,
         lookY: look.current.y,
       }
@@ -128,12 +150,13 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       pending.current.camera = false
       pending.current.reset = false
       pending.current.photo = false
+      pending.current.workshop = false
       look.current.x = 0
       look.current.y = 0
       previous.mode = buttons.mode
       previous.camera = buttons.camera
       previous.reset = buttons.reset
-      previous.photo = buttons.photo
+      previous.interact = buttons.interact
       return frame
     }
   }, [])

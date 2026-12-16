@@ -1,4 +1,9 @@
+import type { MapLayout } from '../config/map.ts'
+import type { PlayAreaLayout } from '../config/playArea.ts'
+import { mapBroadHeight, mapHeight } from './map.ts'
+import { sandTileSpacing, tileSize, tileSpacing } from './heightTiles.ts'
 import { fbm } from './noise.ts'
+import { playCoverage, playDetail } from './playArea.ts'
 import { clamp, normalize, type Vec3 } from './vec.ts'
 
 export type TerrainHill = {
@@ -26,11 +31,17 @@ export type TerrainConfig = {
   rockThreshold: number
   /** Isolated mounds. Empty on configs that are only a noise field. */
   hills?: readonly TerrainHill[]
+  /** Whole-map layout beyond the detailed patch. Adds nothing near the pad. */
+  map?: MapLayout
+  /** Where full terrain is drawn. Past it the ground is the map's broad level only. */
+  playArea?: PlayAreaLayout
 }
 
 export type TerrainSampler = {
   height(x: number, z: number): number
   normal(x: number, z: number): Vec3
+  /** Metres between collider samples for the height tile at (tx, tz). Plain sand is sampled coarsely. */
+  tileSpacing?(tx: number, tz: number): number
 }
 
 function smoothstep(edge0: number, edge1: number, value: number): number {
@@ -93,10 +104,37 @@ function mounds(x: number, z: number, config: TerrainConfig): number {
   return height
 }
 
-export function terrainHeight(x: number, z: number, config: TerrainConfig): number {
+/** Share of the full terrain at a point: 1 in the play area, 0 on the plain sand past it. */
+export function terrainDetail(x: number, z: number, config: TerrainConfig): number {
+  return config.playArea ? playDetail(x, z, config.playArea) : 1
+}
+
+function fullHeight(x: number, z: number, config: TerrainConfig): number {
   const fade = padFade(x, z, config)
   if (fade === 0) return 0
-  return (relief(x, z, config) + mounds(x, z, config)) * fade
+  const map = config.map ? mapHeight(x, z, config.map) : 0
+  return (relief(x, z, config) + mounds(x, z, config)) * fade + map
+}
+
+export function terrainHeight(x: number, z: number, config: TerrainConfig): number {
+  const detail = terrainDetail(x, z, config)
+  if (detail >= 1) return fullHeight(x, z, config)
+  const soften = config.playArea ? (1 - detail) * config.playArea.sandSoften : 0
+  const broad = config.map ? mapBroadHeight(x, z, config.map, soften) : 0
+  if (detail <= 0) return broad
+  return broad + (fullHeight(x, z, config) - broad) * detail
+}
+
+/**
+ * Height from the local relief and hummocks only, without the map's broad
+ * regions. Rock scatter reads this so a high plateau is not one big hillside.
+ */
+export function terrainLocalHeight(x: number, z: number, config: TerrainConfig): number {
+  const fade = padFade(x, z, config)
+  if (fade === 0) return 0
+  const detail = terrainDetail(x, z, config)
+  if (detail <= 0) return 0
+  return (relief(x, z, config) + mounds(x, z, config)) * fade * detail
 }
 
 export function terrainNormal(x: number, z: number, config: TerrainConfig): Vec3 {
@@ -118,7 +156,7 @@ export function terrainRockiness(x: number, z: number, config: TerrainConfig): n
     const dome = 0.5 * (1 + Math.cos(Math.PI * frame.t))
     hillRock = Math.max(hillRock, dome)
   }
-  return Math.min(1, Math.max(shaped, hillRock * 0.95) * fade)
+  return Math.min(1, Math.max(shaped, hillRock * 0.95) * fade * terrainDetail(x, z, config))
 }
 
 export function sampleSurface(
@@ -144,13 +182,46 @@ export function terrainBounds(config: TerrainConfig): {
   return { minX: -half, maxX: half, minZ: -half, maxZ: half }
 }
 
+/** Terrain chunk edge, metres: two height tiles. terrainChunks.ts meshes the ground in these. */
+export const terrainChunkSize = tileSize * 2
+
+/**
+ * True when the whole chunk is plain sand: no full terrain and no rocks touch
+ * it. Such chunks are meshed and collided coarsely.
+ */
+export function isSandChunk(config: TerrainConfig, ix: number, iz: number): boolean {
+  if (!config.playArea) return false
+  const minX = ix * terrainChunkSize
+  const minZ = iz * terrainChunkSize
+  return (
+    playCoverage({ minX, maxX: minX + terrainChunkSize, minZ, maxZ: minZ + terrainChunkSize }, config.playArea) ===
+    'sand'
+  )
+}
+
+/** A height tile is sand when its chunk is, so the collider always matches the drawn mesh. */
+export function isSandTile(config: TerrainConfig, tx: number, tz: number): boolean {
+  const perChunk = terrainChunkSize / tileSize
+  return isSandChunk(config, Math.floor(tx / perChunk), Math.floor(tz / perChunk))
+}
+
+const samplers = new WeakMap<TerrainConfig, TerrainSampler>()
+
+/** One sampler per config, so height caches keyed on it are shared by the scene and the physics. */
 export function createTerrain(config: TerrainConfig): TerrainSampler {
-  return {
+  const known = samplers.get(config)
+  if (known) return known
+  const sampler: TerrainSampler = {
     height(x, z) {
       return terrainHeight(x, z, config)
     },
     normal(x, z) {
       return terrainNormal(x, z, config)
     },
+    tileSpacing(tx, tz) {
+      return config.playArea && isSandTile(config, tx, tz) ? sandTileSpacing : tileSpacing
+    },
   }
+  samplers.set(config, sampler)
+  return sampler
 }

@@ -1,0 +1,76 @@
+/**
+ * Where the player is expected to fly, and the plain sand around it.
+ *
+ * Full terrain (relief, map features, rocks) lies within `radius` of these
+ * corridors and circles, and fades to the map's broad level over `feather`
+ * past them. Everything else is plain sand: the broad level only, no rocks,
+ * coarse meshes and coarse colliders. Points are plan [east, north] metres, as
+ * in map.ts. The start and the end reach past the designed map square.
+ */
+import { mapLayout, offRouteFlights, roverRoutePlan, type PlanPoint } from './map.ts'
+
+export type PlayCorridor = { points: readonly PlanPoint[]; radius: number }
+export type PlayCircle = { at: PlanPoint; radius: number }
+
+export type PlayAreaLayout = {
+  corridors: readonly PlayCorridor[]
+  circles: readonly PlayCircle[]
+  /** Metres past the edge over which full terrain fades to plain sand. */
+  feather: number
+  /** Extra metres added to every region border on the plain sand, so scarps there are gentle slopes. */
+  sandSoften: number
+  /** Metres between samples of the cached distance grid. */
+  gridSpacing: number
+  /** World-space bounds of everything meshed: the map square plus the sand margin. */
+  bounds: { minX: number; maxX: number; minZ: number; maxZ: number }
+}
+
+/** Plain sand added past the map square on every side, metres. */
+export const sandMargin = 1000
+
+const canyon = mapLayout.canyons[0].stations.map((station) => station.at)
+
+export const playArea: PlayAreaLayout = {
+  corridors: [
+    // Percy's whole drive. Flights leave it by a couple of hundred metres.
+    { points: roverRoutePlan, radius: 220 },
+    // Into Quarry, and up Cinder Mons by its ledges.
+    ...offRouteFlights.map((points) => ({ points, radius: 220 })),
+    // Inlet Vallis, both rims: the north rim is the far wall in every canyon picture.
+    { points: canyon, radius: 360 },
+    // Inlet Wash to the canyon head.
+    { points: mapLayout.troughs[0].points, radius: 200 },
+  ],
+  circles: [
+    // The start: the flats and the first missions, out past the old south edge.
+    { at: [0, 0], radius: 900 },
+    // Quarry's bowl and rim.
+    { at: mapLayout.quarry.at, radius: mapLayout.quarry.radius + 200 },
+    // Side trips off the drive.
+    { at: [-402, 1170], radius: 260 }, // Slipface Hollow
+    { at: [16, 756], radius: 280 }, // Fracture pavement
+    { at: [-1158, 1402], radius: 320 }, // Stillwater
+    // Sinter, Umbra and the tube.
+    { at: [2700, 1550], radius: 550 },
+    // The foothills and the whole of Cinder Mons.
+    { at: [3500, 1700], radius: 500 },
+    { at: mapLayout.volcano.at, radius: mapLayout.volcano.baseRadius + 400 },
+  ],
+  feather: 140,
+  sandSoften: 450,
+  gridSpacing: 32,
+  bounds: {
+    minX: mapLayout.bounds.minX - sandMargin,
+    maxX: mapLayout.bounds.maxX + sandMargin,
+    minZ: mapLayout.bounds.minZ - sandMargin,
+    maxZ: mapLayout.bounds.maxZ + sandMargin,
+  },
+}
+
+/** What happens near and past the edge of the sand. */
+export const boundaryTuning = {
+  /** Metres inside the edge at which the HUD warns. */
+  warnWithin: 250,
+  /** Seconds the termination notice shows before the last save is restored. */
+  terminatedHoldSeconds: 7,
+} as const

@@ -1,6 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { powerTuning } from '../config/power.ts'
-import { flightTuning } from '../config/tuning.ts'
 import {
   batteryFraction,
   chargeAcross,
@@ -8,9 +6,21 @@ import {
   fullBattery,
   secondsToFull,
   stepBattery,
+  type BatteryConfig,
 } from './power.ts'
+import { flightTuning } from '../config/tuning.ts'
+import { powerTuning } from '../config/power.ts'
+import {
+  createFlightState,
+  flightFixedDt,
+  flightPowerWatts,
+  simulateFlight,
+  stepFlight,
+  type FlightInput,
+} from './flight.ts'
 
-const config = powerTuning
+/** Fixed numbers for the maths, so tuning the real pack does not break these. */
+const config: BatteryConfig = { capacityWh: 8, panelPeakWatts: 14, taper: 0.85 }
 
 describe('chargeRateWatts', () => {
   it('charges an empty pack at peak panel output in ideal conditions', () => {
@@ -50,14 +60,14 @@ describe('stepBattery', () => {
   })
 
   it('returns clamped charge when dt is non-positive', () => {
-    expect(stepBattery(20, 0, 100, 1, 1, 1, config)).toBe(16)
+    expect(stepBattery(20, 0, 100, 1, 1, 1, config)).toBe(8)
     expect(stepBattery(-5, -1, 0, 1, 1, 1, config)).toBe(0)
   })
 })
 
 describe('batteryFraction', () => {
   it('maps stored energy to 0..1', () => {
-    expect(batteryFraction(8, config)).toBe(0.5)
+    expect(batteryFraction(4, config)).toBe(0.5)
     expect(batteryFraction(-1, config)).toBe(0)
     expect(batteryFraction(99, config)).toBe(1)
   })
@@ -66,7 +76,7 @@ describe('batteryFraction', () => {
 describe('secondsToFull', () => {
   it('matches the analytic taper integral from empty', () => {
     const expected =
-      (16 / (14 * 0.85)) * Math.log(1 / (1 - 0.85)) * 3600
+      (8 / (14 * 0.85)) * Math.log(1 / (1 - 0.85)) * 3600
     expect(secondsToFull(0, 1, 1, 1, config)).toBeCloseTo(expected, 6)
   })
 
@@ -93,15 +103,56 @@ describe('chargeAcross', () => {
   })
 })
 
-describe('hover endurance', () => {
-  it('gives roughly two minutes on a full pack at hover power', () => {
-    const hoverW = flightTuning.hoverPowerWatts
-    const durationSeconds = (fullBattery(config) * 3600) / hoverW
-    expect(durationSeconds).toBeGreaterThan(120)
-    expect(durationSeconds).toBeLessThan(200)
+describe('range per charge (real pack and flight tuning)', () => {
+  const flat = { height: () => 0, normal: () => ({ x: 0, y: 1, z: 0 }) }
+  const calm = { ...flightTuning, windX: 0, windZ: 0, windAccelX: 0, windAccelZ: 0 }
+  const hoverRotor = Math.sqrt(1 / calm.thrustToWeight)
+  const start = () =>
+    createFlightState({
+      airborne: true,
+      collective: hoverRotor,
+      rotorSpeed: hoverRotor,
+      position: { x: 0, y: 200, z: 0 },
+    })
+  const forward = (pitch: number, collective: number): FlightInput => ({
+    pitch,
+    roll: 0,
+    yaw: 0,
+    collective,
+    controlMode: 'assisted',
+  })
 
-    let wh = fullBattery(config)
-    const end = stepBattery(wh, durationSeconds, hoverW, 0, 1, 1, config)
-    expect(end).toBeCloseTo(0, 3)
+  /** Get up to speed, then fly a full pack flat with the fixed-step model. */
+  function flyPack(input: FlightInput) {
+    let state = simulateFlight(start(), input, 40, calm, flat)
+    let wh = fullBattery(powerTuning)
+    let metres = 0
+    let seconds = 0
+    while (wh > 0 && seconds < 600) {
+      const draw = flightPowerWatts(state.rotorSpeed, state.velocity, calm)
+      wh = stepBattery(wh, flightFixedDt, draw, 0, 1, 1, powerTuning)
+      state = stepFlight(state, input, flightFixedDt, calm, flat)
+      metres += Math.hypot(state.velocity.x, state.velocity.z) * flightFixedDt
+      seconds += flightFixedDt
+    }
+    return { metres, seconds }
+  }
+
+  it('hovers about 75 s', () => {
+    expect(flyPack(forward(0, 0)).seconds).toBeCloseTo(75, -1)
+  })
+
+  it('covers roughly 800 m at cruise', () => {
+    const { metres } = flyPack(forward(-0.8, 0))
+    expect(metres).toBeGreaterThan(720)
+    expect(metres).toBeLessThan(880)
+  })
+
+  it('covers about the same distance flat out in about 45 s', () => {
+    const { metres, seconds } = flyPack(forward(-1, 1))
+    expect(seconds).toBeGreaterThan(40)
+    expect(seconds).toBeLessThan(50)
+    expect(metres).toBeGreaterThan(700)
+    expect(metres).toBeLessThan(900)
   })
 })

@@ -1,0 +1,102 @@
+import { describe, expect, it } from 'vitest'
+import { soundTuning } from '../config/sound.ts'
+import { armMix, batteryAlert, distanceGain, landingStrength, mastMix, roverHumLevel, rotorMix, windMix } from './mix.ts'
+
+describe('distanceGain', () => {
+  it('is full inside the reference distance and falls off past it', () => {
+    expect(distanceGain(0, 3)).toBe(1)
+    expect(distanceGain(3, 3)).toBe(1)
+    expect(distanceGain(6, 3)).toBeCloseTo(0.5)
+    expect(distanceGain(300, 3)).toBeCloseTo(0.01)
+  })
+})
+
+describe('rotorMix', () => {
+  it('is silent with the rotors stopped', () => {
+    const mix = rotorMix(0, 0, 1)
+    expect(mix.hum).toBe(0)
+    expect(mix.chop).toBe(0)
+    expect(mix.whine).toBe(0)
+  })
+
+  it('reaches the blade-pass frequency at full speed', () => {
+    expect(rotorMix(1, 1, 1).hz).toBeCloseTo(soundTuning.rotor.bladeHz)
+  })
+
+  it('gets louder with rotor speed and load, quieter with distance', () => {
+    expect(rotorMix(0.9, 0.5, 3).hum).toBeGreaterThan(rotorMix(0.5, 0.5, 3).hum)
+    expect(rotorMix(0.9, 0.9, 3).chop).toBeGreaterThan(rotorMix(0.9, 0.2, 3).chop)
+    expect(rotorMix(0.9, 0.5, 30).hum).toBeLessThan(rotorMix(0.9, 0.5, 3).hum)
+  })
+})
+
+describe('windMix', () => {
+  it('never goes fully silent and rises with wind', () => {
+    expect(windMix(0, 1).gain).toBeGreaterThan(0)
+    expect(windMix(6, 1).gain).toBeGreaterThan(windMix(2, 1).gain)
+    expect(windMix(6, 1).hz).toBeGreaterThan(windMix(2, 1).hz)
+  })
+
+  it('is quieter where less of the wind reaches the craft', () => {
+    expect(windMix(6, 0.45).gain).toBeLessThan(windMix(6, 1).gain)
+  })
+})
+
+describe('armMix', () => {
+  it('is silent while the arm holds still', () => {
+    expect(armMix(0, 1).level).toBe(0)
+  })
+
+  it('gets louder and higher as the joints turn faster, and quieter with distance', () => {
+    const slow = armMix(0.3, 2)
+    const fast = armMix(1.1, 2)
+    expect(fast.level).toBeGreaterThan(slow.level)
+    expect(fast.hz).toBeGreaterThan(slow.hz)
+    expect(fast.hz).toBeCloseTo(soundTuning.rover.armHighHz)
+    expect(armMix(1.1, 40).level).toBeLessThan(fast.level)
+  })
+})
+
+describe('landingStrength', () => {
+  it('makes no thud for a feather-light touchdown', () => {
+    expect(landingStrength(0.05)).toBe(0)
+  })
+
+  it('grows with closing speed up to full', () => {
+    expect(landingStrength(1)).toBeGreaterThan(landingStrength(0.4))
+    expect(landingStrength(10)).toBe(1)
+  })
+})
+
+describe('batteryAlert', () => {
+  it('fires once as each threshold is crossed going down', () => {
+    expect(batteryAlert(0.31, 0.29, [0.3, 0.15])).toBe(0)
+    expect(batteryAlert(0.16, 0.14, [0.3, 0.15])).toBe(1)
+    expect(batteryAlert(0.29, 0.28, [0.3, 0.15])).toBe(-1)
+  })
+
+  it('ignores charging back up', () => {
+    expect(batteryAlert(0.14, 0.31, [0.3, 0.15])).toBe(-1)
+  })
+
+  it('sounds the most urgent alert for a big drop', () => {
+    expect(batteryAlert(0.5, 0.1, [0.3, 0.15])).toBe(1)
+  })
+})
+
+describe('mastMix', () => {
+  it('is silent while the head holds still and rises in pitch as it turns faster', () => {
+    expect(mastMix(0, 2).level).toBe(0)
+    expect(mastMix(soundTuning.rover.mastQuietBelow, 2).level).toBe(0)
+    expect(mastMix(1.6, 2).hz).toBeCloseTo(soundTuning.rover.mastHighHz)
+    expect(mastMix(1.6, 2).level).toBeGreaterThan(mastMix(0.4, 2).level)
+    expect(mastMix(1.6, 40).level).toBeLessThan(mastMix(1.6, 2).level)
+  })
+})
+
+describe('roverHumLevel', () => {
+  it('is only heard close by', () => {
+    expect(roverHumLevel(2)).toBeCloseTo(soundTuning.rover.hum)
+    expect(roverHumLevel(40)).toBeLessThan(soundTuning.rover.hum * 0.02)
+  })
+})

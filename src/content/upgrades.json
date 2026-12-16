@@ -1,1 +1,92 @@
-[]
+[
+  {
+    "id": "battery-1",
+    "name": "Battery I",
+    "part": "battery",
+    "description": "A second cell pack strapped to the back of the body. Longer flights, but a little more weight to lift.",
+    "cost": 30,
+    "stop": 0,
+    "installMinutes": 4,
+    "effects": { "capacityWh": 9, "massKg": 0.08 }
+  },
+  {
+    "id": "antenna-1",
+    "name": "Antenna I",
+    "part": "antenna",
+    "description": "A taller radio mast on the panel. Images reach Percy faster, and from further away.",
+    "cost": 30,
+    "stop": 0,
+    "installMinutes": 2,
+    "effects": { "radioRangeMetres": 450, "linkRateScale": 1.5, "linkFalloffScale": 1.4 }
+  },
+  {
+    "id": "legs-1",
+    "name": "Sturdy legs",
+    "part": "legs",
+    "description": "Shock-absorbing sleeves and wide foot pads. A hard landing that would snap a stock leg just bounces, for almost no extra weight.",
+    "cost": 20,
+    "stop": 0,
+    "installMinutes": 3,
+    "effects": { "legStrengthScale": 2.5, "massKg": 0.01 }
+  },
+  {
+    "id": "solar-1",
+    "name": "Solar I",
+    "part": "solar",
+    "description": "Wider cells around the panel, so the battery fills faster.",
+    "cost": 35,
+    "stop": 1,
+    "installMinutes": 3,
+    "effects": { "panelPeakWatts": 20 }
+  },
+  {
+    "id": "rotors-1",
+    "name": "Efficient blades",
+    "part": "rotors",
+    "description": "Reshaped blade tips that bite the thin air with less effort. Cheaper to hover, a touch more lift.",
+    "cost": 45,
+    "stop": 1,
+    "installMinutes": 4,
+    "effects": { "hoverPowerScale": 0.85, "thrustScale": 1.06 }
+  },
+  {
+    "id": "coating-1",
+    "name": "Dust-shedding coat",
+    "part": "coating",
+    "description": "An electrostatic film over the solar cells. Most of the dust kicked up on takeoff and landing slides off.",
+    "cost": 25,
+    "stop": 1,
+    "installMinutes": 2,
+    "effects": { "dustRateScale": 0.4 }
+  },
+  {
+    "id": "blades-tough",
+    "name": "Carbon blade edges",
+    "part": "bladeEdges",
+    "description": "Carbon-fibre leading edges. A blade can clip the dirt or a rock and keep turning.",
+    "cost": 40,
+    "stop": 1,
+    "installMinutes": 3,
+    "effects": { "bladeToughness": 2.5, "massKg": 0.01 }
+  },
+  {
+    "id": "rotors-long",
+    "name": "Long blades",
+    "part": "longBlades",
+    "description": "Longer blades sweep a bigger disc of air: more lift to spare, and a cheaper hover.",
+    "cost": 70,
+    "stop": 2,
+    "installMinutes": 5,
+    "effects": { "thrustScale": 1.14, "hoverPowerScale": 0.92, "massKg": 0.05 }
+  },
+  {
+    "id": "gyro-1",
+    "name": "Gust damper",
+    "part": "gyro",
+    "description": "A spinning reaction wheel above the panel that steadies Ginny against gusts.",
+    "cost": 50,
+    "stop": 6,
+    "installMinutes": 3,
+    "effects": { "windScale": 0.5, "massKg": 0.02 }
+  }
+]

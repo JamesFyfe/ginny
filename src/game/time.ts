@@ -5,7 +5,8 @@
 import { timeTuning } from '../config/time.ts'
 import { clamp, length, type Vec3 } from './vec.ts'
 
-export type TimeConfig = typeof timeTuning
+/** The clock's shape, with plain numbers, so tests can run it at a fixed start. */
+export type TimeConfig = { readonly [K in keyof typeof timeTuning]: number }
 
 export type SolClock = {
   /** 1-based sol index. */
@@ -49,8 +50,8 @@ const DAY_SKY = {
   ambientIntensity: 0.55,
   sunIntensity: 2.05,
   fillIntensity: 0.4,
-  fogNear: 55,
-  fogFar: 150,
+  fogNear: 300,
+  fogFar: 1250,
   belowDarken: 0.18,
   sunGlow: 0.16,
 } as const
@@ -64,8 +65,8 @@ const TWILIGHT_SKY = {
   ambientIntensity: 0.32,
   sunIntensity: 0.7,
   fillIntensity: 0.18,
-  fogNear: 40,
-  fogFar: 120,
+  fogNear: 220,
+  fogFar: 900,
   belowDarken: 0.28,
   sunGlow: 0.28,
 } as const
@@ -79,8 +80,8 @@ const NIGHT_SKY = {
   ambientIntensity: 0.22,
   sunIntensity: 0,
   fillIntensity: 0.08,
-  fogNear: 28,
-  fogFar: 90,
+  fogNear: 90,
+  fogFar: 420,
   belowDarken: 0.45,
   sunGlow: 0,
 } as const
@@ -171,8 +172,16 @@ function skyPaletteForElevation(elevation: number, day: SkyKeyframe): SkyKeyfram
   return lerpSky(TWILIGHT_SKY, day, t)
 }
 
+/**
+ * One Mars hour, in SI seconds. Local time on Mars splits the sol into 24 hours,
+ * each about 1 h 1.65 min long, so noon is always 12:00 and midnight 24:00.
+ */
+export function marsHourSeconds(config: Pick<TimeConfig, 'solSeconds'>): number {
+  return config.solSeconds / 24
+}
+
 export function startSeconds(config: TimeConfig): number {
-  return (config.startSol - 1) * config.solSeconds + config.startHour * 3600
+  return (config.startSol - 1) * config.solSeconds + config.startHour * marsHourSeconds(config)
 }
 
 export function clockAt(absSeconds: number, config: TimeConfig): SolClock {
@@ -180,7 +189,7 @@ export function clockAt(absSeconds: number, config: TimeConfig): SolClock {
   const secondOfSol = positiveMod(absSeconds, solSeconds)
   // Modulo can land a hair above the input. Floor would then report the previous sol.
   const sol = Math.round((absSeconds - secondOfSol) / solSeconds) + 1
-  const hour = secondOfSol / 3600
+  const hour = secondOfSol / marsHourSeconds(config)
   return { sol, secondOfSol, hour }
 }
 
@@ -188,12 +197,16 @@ export function addSeconds(absSeconds: number, delta: number): number {
   return absSeconds + delta
 }
 
+/** Mars local time, hh:mm in Mars hours and minutes. */
+export function formatLocalTime(clock: SolClock): string {
+  const minutes = Math.floor(clock.hour * 60 + 1e-6)
+  const hh = String(Math.floor(minutes / 60) % 24).padStart(2, '0')
+  const mm = String(minutes % 60).padStart(2, '0')
+  return `${hh}:${mm}`
+}
+
 export function formatClock(clock: SolClock): string {
-  const h = Math.floor(clock.secondOfSol / 3600)
-  const m = Math.floor((clock.secondOfSol % 3600) / 60)
-  const hh = String(h).padStart(2, '0')
-  const mm = String(m).padStart(2, '0')
-  return `Sol ${clock.sol} · ${hh}:${mm}`
+  return `Sol ${clock.sol} · ${formatLocalTime(clock)}`
 }
 
 export function sunAt(absSeconds: number, config: TimeConfig): SunPosition {
@@ -231,6 +244,22 @@ export function sunAt(absSeconds: number, config: TimeConfig): SunPosition {
 function normalizeSun(v: Vec3): Vec3 {
   const len = length(v)
   return { x: v.x / len, y: v.y / len, z: v.z / len }
+}
+
+/**
+ * Game seconds from `absSeconds` until the sun next clears the horizon, or null
+ * where it never sets or never rises. Sunrise is when the sun's centre reaches elevation 0.
+ */
+export function secondsToSunrise(absSeconds: number, config: TimeConfig): number | null {
+  const { solSeconds, latitude: phi, declination: delta } = config
+  const cosH0 = -Math.tan(phi) * Math.tan(delta)
+  if (!(cosH0 > -1 && cosH0 < 1)) return null
+  const H0 = Math.acos(cosH0)
+  const sunriseOfSol = solSeconds * (0.5 - H0 / (2 * Math.PI))
+  const { secondOfSol } = clockAt(absSeconds, config)
+  const wait = positiveMod(sunriseOfSol - secondOfSol, solSeconds)
+  // Right at sunrise, the next one is a sol away.
+  return wait < 1 ? wait + solSeconds : wait
 }
 
 export function sunFactor(elevation: number): number {

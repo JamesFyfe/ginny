@@ -4,7 +4,8 @@
  * The flight model still integrates thrust and attitude in open air. Near the
  * ground, Rapier moves the body so every touching foot is pushed out at once.
  * Rocks use the convex hull of each mesh, with the same placement as the
- * rendered instances. The rover is a few boxes. The ground is a heightfield.
+ * rendered instances. The rover is a few boxes. The ground is heightfield tiles,
+ * loaded around the craft as it flies and dropped once it is well clear.
  */
 import RAPIER from '@dimforge/rapier3d-compat'
 import { rockAssets } from '../config/rocks.ts'
@@ -24,8 +25,10 @@ import {
   type ProbeId,
 } from './craft.ts'
 import { meshesFromGlb, readModel, type MeshCloud } from './glbMesh.ts'
+import { heightTile, tileKey, tilesAround, tileSize } from './heightTiles.ts'
 import type { Obstacle } from './obstacles.ts'
-import { eulerToQuat, eulerXYZToQuat, localToWorld, quatToEuler, type Quat } from './quat.ts'
+import { eulerToQuat, localToWorld, quatToEuler, type Quat } from './quat.ts'
+import { rockOrientation } from './rocks.ts'
 import type { TerrainSampler } from './terrain.ts'
 import { add, cross, dot, type Vec3 } from './vec.ts'
 
@@ -49,6 +52,8 @@ export type SolidWorld = {
   footGaps(state: ContactBody, terrain: TerrainSampler): number[]
   signedDistance(point: Vec3): number
   pushSphere(center: Vec3, radius: number): SpherePush | null
+  /** Moves the rover's body as it drives. No-op in a world without the rover. */
+  setRover(position: Vec3, orientation: Quat): void
   free(): void
 }
 
@@ -69,11 +74,16 @@ export type CollisionLibrary = {
   drone: readonly DronePart[]
 }
 
-/** A few boxes around the body, belly, RTG and wheels. Not a mesh hull. */
+/**
+ * A few boxes around the body, belly, RTG and wheels, and the standing mast with
+ * its head (wide enough for any way the head turns). Not a mesh hull.
+ */
 const roverBoxes = [
   { x: 0, y: 0.55, z: 0.04, hx: 1.15, hy: 0.28, hz: 1.2 },
   { x: 0, y: 1.08, z: 0.14, hx: 0.8, hy: 0.42, hz: 1.05 },
   { x: 0, y: 1.16, z: 1.25, hx: 0.58, hy: 0.46, hz: 0.5 },
+  { x: 0.55, y: 1.65, z: -0.72, hx: 0.08, hy: 0.18, hz: 0.08 },
+  { x: 0.56, y: 2.0, z: -0.72, hx: 0.32, hy: 0.2, hz: 0.32 },
 ] as const
 
 type CraftCollider = {
@@ -90,18 +100,26 @@ type ProbeHit = {
   point: Vec3
 }
 
-const groundExtent = 320
-const groundSpacing = 1
+/** Ground tiles within this many metres of the craft are always loaded. */
+const groundReach = 24
+/** Loaded tiles farther than this from the craft are dropped. Wider than the reach so edges do not churn. */
+const groundKeep = tileSize * 1.5
 const rotorNames = new Set(['rotor_upper', 'rotor_lower'])
 const legNames = new Set<string>(['leg_01', 'leg_02', 'leg_03', 'leg_04'])
+const identityRotation = { x: 0, y: 0, z: 0, w: 1 }
+const probeBalls = new Map<number, RAPIER.Ball>()
+
+function probeBall(radius: number): RAPIER.Ball {
+  let ball = probeBalls.get(radius)
+  if (!ball) {
+    ball = new RAPIER.Ball(radius)
+    probeBalls.set(radius, ball)
+  }
+  return ball
+}
 
 let started: Promise<void> | null = null
 let libraryPromise: Promise<CollisionLibrary> | null = null
-
-const heightCache = new WeakMap<
-  TerrainSampler,
-  { nrows: number; ncols: number; heights: Float32Array; scale: { x: number; y: number; z: number } }
->()
 
 export function initRapier(): Promise<void> {
   started ??= RAPIER.init()
@@ -117,19 +135,29 @@ export function createPrimitiveSolids(obstacles: readonly Obstacle[]): SolidWorl
   return new Simulation(obstacles, null)
 }
 
+/** One rock as the scatter places it. */
+export type RockPlacement = {
+  asset: number
+  x: number
+  z: number
+  yaw: number
+  tilt: number
+  roll: number
+  scale: number
+  sink: number
+}
+
+/** Rocks inside a rectangle, max edges exclusive. Called as tiles stream in around the craft. */
+export type RockSource = (bounds: { minX: number; maxX: number; minZ: number; maxZ: number }) => readonly RockPlacement[]
+
+/**
+ * `rocks` is either a fixed list, all built now, or a source the world reads one
+ * height tile at a time as the craft moves.
+ */
 export function createMeshSolids(
   terrain: TerrainSampler,
-  rocks: readonly {
-    asset: number
-    x: number
-    z: number
-    yaw: number
-    tilt: number
-    roll: number
-    scale: number
-    sink: number
-  }[],
-  assets: readonly { role: string; file?: string }[],
+  rocks: readonly RockPlacement[] | RockSource,
+  assets: readonly { role: string; file?: string; radius?: number }[],
   rover: { x: number; z: number; yaw: number },
   library: CollisionLibrary,
 ): SolidWorld {
@@ -141,28 +169,29 @@ class Simulation {
   private readonly fixed: RAPIER.RigidBody
   private readonly craft: RAPIER.RigidBody
   private readonly craftColliders: CraftCollider[]
+  private roverBody: RAPIER.RigidBody | null = null
   private readonly surfaces = new Map<number, SurfaceId>()
-  private ground: RAPIER.Collider | null = null
+  private readonly ground = new Map<string, RAPIER.Collider>()
+  /** Rock colliders per height tile, streamed with the ground when the rocks come from a source. */
+  private readonly rockTiles = new Map<string, { tx: number; tz: number; colliders: RAPIER.Collider[] }>()
+  private rockSource: {
+    read: RockSource
+    terrain: TerrainSampler
+    assets: readonly { role: string; file?: string; radius?: number }[]
+    library: CollisionLibrary
+  } | null = null
   private groundSampler: TerrainSampler | null = null
   private mass = -1
   private inertia = -1
   private friction = -1
+  private legFriction = -1
 
   constructor(
     primitives: readonly Obstacle[],
     meshes: {
       terrain: TerrainSampler
-      rocks: readonly {
-        asset: number
-        x: number
-        z: number
-        yaw: number
-        tilt: number
-        roll: number
-        scale: number
-        sink: number
-      }[]
-      assets: readonly { role: string; file?: string }[]
+      rocks: readonly RockPlacement[] | RockSource
+      assets: readonly { role: string; file?: string; radius?: number }[]
       rover: { x: number; z: number; yaw: number }
       library: CollisionLibrary
     } | null,
@@ -203,7 +232,7 @@ class Simulation {
     terrain: TerrainSampler,
     attitude: SolidAttitude,
   ): Impact {
-    this.ensureGround(terrain)
+    this.ensureGround(terrain, state.position)
     this.syncMass(tuning)
     this.syncFriction(tuning)
     this.syncCraft(state)
@@ -234,7 +263,7 @@ class Simulation {
   }
 
   settle(state: ContactBody, terrain: TerrainSampler, tuning: SurfaceTuning & { gravity: number }): void {
-    this.ensureGround(terrain)
+    this.ensureGround(terrain, state.position)
     this.syncMass(tuning)
     this.syncFriction(tuning)
     this.syncCraft(state)
@@ -272,14 +301,14 @@ class Simulation {
   }
 
   clearance(state: ContactBody, terrain: TerrainSampler): number {
-    this.ensureGround(terrain)
+    this.ensureGround(terrain, state.position)
     const gaps = this.footGapList(state)
     if (gaps.length === 0) return 1
     return Math.min(...gaps)
   }
 
   footGaps(state: ContactBody, terrain: TerrainSampler): number[] {
-    this.ensureGround(terrain)
+    this.ensureGround(terrain, state.position)
     return feet.map((foot) => this.gapUnder(localToWorld(state.position, state.orientation, footCenter(foot.at)), footRadius))
   }
 
@@ -300,6 +329,13 @@ class Simulation {
     return { normal: hit.normal, penetration: hit.penetration }
   }
 
+  setRover(position: Vec3, orientation: Quat): void {
+    if (!this.roverBody) return
+    // Kinematic, moved a few millimetres a frame: a teleport each change is enough.
+    this.roverBody.setTranslation(position, true)
+    this.roverBody.setRotation(orientation, true)
+  }
+
   free(): void {
     this.world.free()
   }
@@ -318,36 +354,21 @@ class Simulation {
 
   private addMeshWorld(meshes: {
     terrain: TerrainSampler
-    rocks: readonly {
-      asset: number
-      x: number
-      z: number
-      yaw: number
-      tilt: number
-      roll: number
-      scale: number
-      sink: number
-    }[]
-    assets: readonly { role: string; file?: string }[]
+    rocks: readonly RockPlacement[] | RockSource
+    assets: readonly { role: string; file?: string; radius?: number }[]
     rover: { x: number; z: number; yaw: number }
     library: CollisionLibrary
   }) {
-    for (const rock of meshes.rocks) {
-      const asset = meshes.assets[rock.asset]
-      if (!asset?.file || asset.role === 'pebble') continue
-      const hull = meshes.library.rocks.get(asset.file)
-      if (!hull) continue
-      const scaled = scaleHull(hull, rock.scale)
-      const desc = RAPIER.ColliderDesc.convexMesh(scaled.vertices, scaled.indices)
-      if (!desc) continue
-      const ground = meshes.terrain.height(rock.x, rock.z)
-      desc
-        .setTranslation(rock.x, ground - rock.sink, rock.z)
-        .setRotation(eulerXYZToQuat(rock.tilt, rock.yaw, rock.roll))
-      this.track(desc, 'rock')
+    if (typeof meshes.rocks === 'function') {
+      this.rockSource = { read: meshes.rocks, terrain: meshes.terrain, assets: meshes.assets, library: meshes.library }
+    } else {
+      for (const rock of meshes.rocks) {
+        const collider = this.addRock(rock, meshes.terrain, meshes.assets, meshes.library)
+        if (collider) this.surfaces.set(collider.handle, 'rock')
+      }
     }
     const roverBody = this.world.createRigidBody(
-      RAPIER.RigidBodyDesc.fixed()
+      RAPIER.RigidBodyDesc.kinematicPositionBased()
         .setTranslation(meshes.rover.x, meshes.terrain.height(meshes.rover.x, meshes.rover.z), meshes.rover.z)
         .setRotation(eulerToQuat(0, meshes.rover.yaw, 0)),
     )
@@ -355,12 +376,35 @@ class Simulation {
       const collider = this.world.createCollider(surfaceDesc(desc), roverBody)
       this.surfaces.set(collider.handle, 'rover')
     }
+    this.roverBody = roverBody
     for (const box of roverBoxes) {
       addRover(RAPIER.ColliderDesc.cuboid(box.hx, box.hy, box.hz).setTranslation(box.x, box.y, box.z))
     }
     for (const wheel of roverWheels) {
       addRover(RAPIER.ColliderDesc.cuboid(0.19, 0.26, 0.28).setTranslation(wheel.x, 0.26, wheel.z))
     }
+  }
+
+  /** Convex hull of the rock's mesh at its scattered pose. Pebbles stay visual. */
+  private addRock(
+    rock: RockPlacement,
+    terrain: TerrainSampler,
+    assets: readonly { role: string; file?: string; radius?: number }[],
+    library: CollisionLibrary,
+  ): RAPIER.Collider | null {
+    const asset = assets[rock.asset]
+    if (!asset?.file || asset.role === 'pebble') return null
+    const hull = library.rocks.get(asset.file)
+    if (!hull) return null
+    const scaled = scaleHull(hull, rock.scale)
+    const desc = RAPIER.ColliderDesc.convexMesh(scaled.vertices, scaled.indices)
+    if (!desc) return null
+    const ground = terrain.height(rock.x, rock.z)
+    const footprint = (asset.radius ?? 0.5) * rock.scale
+    desc
+      .setTranslation(rock.x, ground - rock.sink, rock.z)
+      .setRotation(rockOrientation(rock, (x, z) => terrain.height(x, z), footprint, ground))
+    return this.world.createCollider(surfaceDesc(desc), this.fixed)
   }
 
   private addPrimitiveDrone() {
@@ -437,19 +481,101 @@ class Simulation {
     this.surfaces.set(collider.handle, surface)
   }
 
-  private ensureGround(terrain: TerrainSampler) {
-    if (this.groundSampler === terrain) return
-    if (this.ground) {
-      this.surfaces.delete(this.ground.handle)
-      this.world.removeCollider(this.ground, false)
-      this.ground = null
+  /**
+   * Keeps heightfield tiles loaded under and around the craft. The map is
+   * kilometres across, so one field for all of it would be millions of cells.
+   */
+  private ensureGround(terrain: TerrainSampler, at: Vec3) {
+    let changed = false
+    if (this.groundSampler !== terrain) {
+      for (const key of [...this.ground.keys()]) this.dropTile(key)
+      this.groundSampler = terrain
+      changed = true
     }
-    const field = groundField(terrain)
-    const desc = RAPIER.ColliderDesc.heightfield(field.nrows, field.ncols, field.heights, field.scale)
-    this.ground = this.world.createCollider(surfaceDesc(desc).setRestitution(0), this.fixed)
-    this.surfaces.set(this.ground.handle, 'ground')
-    this.groundSampler = terrain
-    this.refresh()
+    for (const [key, collider] of this.ground) {
+      const centre = collider.translation()
+      if (Math.abs(centre.x - at.x) > groundKeep || Math.abs(centre.z - at.z) > groundKeep) {
+        this.dropTile(key)
+        changed = true
+      }
+    }
+    if (this.ensureRocks(at)) changed = true
+    for (const { tx, tz } of tilesAround(at.x, at.z, groundReach)) {
+      const key = tileKey(tx, tz)
+      if (this.ground.has(key)) continue
+      const tile = heightTile(terrain, tx, tz)
+      const cells = tile.points - 1
+      const desc = RAPIER.ColliderDesc.heightfield(cells, cells, tile.heights, { x: tileSize, y: 1, z: tileSize })
+        .setTranslation(tile.originX + tileSize / 2, 0, tile.originZ + tileSize / 2)
+      const collider = this.world.createCollider(surfaceDesc(desc).setRestitution(0), this.fixed)
+      this.surfaces.set(collider.handle, 'ground')
+      this.ground.set(key, collider)
+      changed = true
+    }
+    if (changed) this.refresh()
+  }
+
+  private dropTile(key: string) {
+    const collider = this.ground.get(key)
+    if (!collider) return
+    this.surfaces.delete(collider.handle)
+    this.world.removeCollider(collider, false)
+    this.ground.delete(key)
+  }
+
+  /**
+   * Rock colliders follow the ground tiles: built for every tile within reach,
+   * dropped past the same keep distance. They sit on the sampler the world was
+   * created with, as the scene places them.
+   */
+  private ensureRocks(at: Vec3): boolean {
+    const source = this.rockSource
+    if (!source) return false
+    let changed = false
+    for (const [key, tile] of this.rockTiles) {
+      const cx = (tile.tx + 0.5) * tileSize
+      const cz = (tile.tz + 0.5) * tileSize
+      if (Math.abs(cx - at.x) > groundKeep || Math.abs(cz - at.z) > groundKeep) {
+        this.dropRockTile(key)
+        changed = true
+      }
+    }
+    for (const { tx, tz } of tilesAround(at.x, at.z, groundReach)) {
+      const key = tileKey(tx, tz)
+      if (this.rockTiles.has(key)) continue
+      const minX = tx * tileSize
+      const minZ = tz * tileSize
+      const colliders: RAPIER.Collider[] = []
+      for (const rock of source.read({ minX, maxX: minX + tileSize, minZ, maxZ: minZ + tileSize })) {
+        const collider = this.addRock(rock, source.terrain, source.assets, source.library)
+        if (!collider) continue
+        this.surfaces.set(collider.handle, 'rock')
+        colliders.push(collider)
+      }
+      this.rockTiles.set(key, { tx, tz, colliders })
+      changed = true
+    }
+    return changed
+  }
+
+  private dropRockTile(key: string) {
+    const tile = this.rockTiles.get(key)
+    if (!tile) return
+    for (const collider of tile.colliders) {
+      this.surfaces.delete(collider.handle)
+      this.world.removeCollider(collider, false)
+    }
+    this.rockTiles.delete(key)
+  }
+
+  /** Height tiles whose rocks are loaded now. For tests and debugging. */
+  rockTileKeys(): string[] {
+    return [...this.rockTiles.keys()]
+  }
+
+  /** Ground tiles loaded now. For tests and debugging. */
+  groundTiles(): string[] {
+    return [...this.ground.keys()]
   }
 
   private refresh() {
@@ -476,12 +602,16 @@ class Simulation {
   }
 
   private syncFriction(tuning: SurfaceTuning) {
-    if (this.friction === tuning.contactFriction) return
+    if (this.friction === tuning.contactFriction && this.legFriction === tuning.legFriction) return
     for (const part of this.craftColliders) {
-      part.collider.setFriction(tuning.contactFriction)
+      const leg = legNames.has(part.probe)
+      part.collider.setFriction(leg ? tuning.legFriction : tuning.contactFriction)
+      // The ground is grippy; Min keeps it from averaging the skids back up.
+      part.collider.setFrictionCombineRule(leg ? RAPIER.CoefficientCombineRule.Min : RAPIER.CoefficientCombineRule.Average)
       part.collider.setRestitution(tuning.contactRestitution)
     }
     this.friction = tuning.contactFriction
+    this.legFriction = tuning.legFriction
   }
 
   private syncCraft(state: ContactBody) {
@@ -545,6 +675,18 @@ class Simulation {
   }
 
   private projectSphere(center: Vec3, radius: number): Omit<ProbeHit, 'probe'> | null {
+    // projectPoint is unbounded: far from the ground it searches more and more of the
+    // heightfield. A probe only counts within its radius, so check that first.
+    const touching = this.world.intersectionWithShape(
+      center,
+      identityRotation,
+      probeBall(radius),
+      undefined,
+      undefined,
+      undefined,
+      this.craft,
+    )
+    if (!touching) return null
     const projection = this.world.projectPoint(center, true, undefined, undefined, undefined, this.craft)
     if (!projection) return null
     const surface = this.surfaces.get(projection.collider.handle)
@@ -724,26 +866,6 @@ function quatFromY(dir: Vec3): Quat {
     z: (axis.z / axisSpan) * sine,
     w: Math.sqrt((1 + y) / 2),
   }
-}
-
-function groundField(terrain: TerrainSampler) {
-  const cached = heightCache.get(terrain)
-  if (cached) return cached
-  // Rapier counts cells, and the height sample at column c, row r is stored at c * (nrows + 1) + r.
-  const segments = Math.round((groundExtent * 2) / groundSpacing)
-  const points = segments + 1
-  const heights = new Float32Array(points * points)
-  const span = segments * groundSpacing
-  const origin = -span / 2
-  for (let col = 0; col < points; col += 1) {
-    const x = origin + col * groundSpacing
-    for (let row = 0; row < points; row += 1) {
-      heights[col * points + row] = terrain.height(x, origin + row * groundSpacing)
-    }
-  }
-  const field = { nrows: segments, ncols: segments, heights, scale: { x: span, y: 1, z: span } }
-  heightCache.set(terrain, field)
-  return field
 }
 
 function scaleHull(hull: Hull, scale: number): Hull {

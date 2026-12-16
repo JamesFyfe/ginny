@@ -2,13 +2,244 @@
   {
     "id": "test-flight",
     "title": "Test flight",
-    "briefing": "Climb clear of the pad and bring back one picture from at least 10 metres. The rover will check the camera and the link.",
-    "objective": "Photograph the ground from 10 m or higher, then send the image to the rover.",
-    "kind": "photo",
-    "minAgl": 10,
-    "photoBytes": 1600000,
+    "briefing": "A flight and camera test. Climb to at least 10 metres, switch to the onboard camera with C, and press P to take a picture of anything you like: Percy, the ground, the horizon, a rock. Then land near the rover to send it: the link only works on the ground.",
+    "objective": "From 10 m or higher, photograph anything (C, then P), then land to send it.",
+    "stop": 0,
+    "shots": [
+      {
+        "label": "Any picture, 10 m or higher",
+        "minAgl": 10,
+        "bytes": 1600000
+      }
+    ],
     "insight": 10,
     "bonusInsight": 5,
-    "targetSol": 2
+    "bonusSols": 1
+  },
+  {
+    "id": "first-hop",
+    "title": "First hop",
+    "briefing": "The landing mark is 46 metres north of the pad, a little to the west: straight ahead and slightly left as you start, just short of a low hummock. A faint dotted circle on the ground marks the spot; set down inside it, within 5 metres of the centre. No picture this time: landing on the mark is the test.",
+    "objective": "Land within 5 m of the mark, 46 m north of the pad.",
+    "stop": 0,
+    "requires": [
+      "test-flight"
+    ],
+    "shots": [
+      {
+        "label": "Land on the mark",
+        "site": "first-hop",
+        "radius": 5,
+        "arrive": true
+      }
+    ],
+    "insight": 12,
+    "bonusInsight": 5,
+    "bonusSols": 1
+  },
+  {
+    "id": "rover-portrait",
+    "title": "Rover portrait",
+    "briefing": "Nobody has a picture of Percy at work out here. Climb to between 15 and 40 metres, stay within 25 metres of the rover sideways, and point the onboard camera at it. Any angle works, as long as the whole rover is in the middle of the frame.",
+    "objective": "Photograph the rover from 15–40 m up, within 25 m of it.",
+    "stop": 0,
+    "requires": [
+      "test-flight"
+    ],
+    "shots": [
+      {
+        "label": "Portrait of the rover",
+        "site": "rover",
+        "radius": 25,
+        "minAgl": 15,
+        "maxAgl": 40,
+        "bytes": 2000000
+      }
+    ],
+    "insight": 12,
+    "bonusInsight": 4,
+    "bonusSols": 1
+  },
+  {
+    "id": "percy-at-work",
+    "title": "Percy at work",
+    "briefing": "On its drives Percy stops now and then to work a rock in front of its wheels: it parks, unfolds its arm and abrades, drills or studies the surface. The board says when it has stopped. Fly out while it is busy, hold between 3 and 25 metres up within 20 metres of it, and photograph the rover with its arm down on the rock.",
+    "objective": "While Percy is stopped doing science on a drive, photograph it from 3–25 m up, within 20 m.",
+    "stop": 0,
+    "requires": [
+      "first-hop"
+    ],
+    "shots": [
+      {
+        "label": "Percy with its arm at work",
+        "site": "rover",
+        "radius": 20,
+        "minAgl": 3,
+        "maxAgl": 25,
+        "frame": "rover",
+        "roverWorking": true,
+        "bytes": 1800000
+      }
+    ],
+    "insight": 15,
+    "bonusInsight": 5,
+    "bonusSols": 2
+  },
+  {
+    "id": "ventifacts",
+    "title": "Ventifacts",
+    "briefing": "Half a dozen grey-brown rocks, the biggest about a metre and a half long, sit in a tight cluster 85 metres north-east of the pad, off the eastern end of the low hummock north of the first hop. Sand on the wind has cut their north faces flat and grooved them. The faces only show from low down: hover between 1.5 and 6 metres within 8 metres of the cluster, face the camera at the rocks, and shoot. Rotor wash this low throws dust onto the panel, so don't linger.",
+    "objective": "Photograph the wind-cut rocks 85 m north-east of the pad from 1.5–6 m up, within 8 m.",
+    "stop": 0,
+    "requires": [
+      "first-hop"
+    ],
+    "shots": [
+      {
+        "label": "Photograph the ventifacts",
+        "site": "ventifacts",
+        "radius": 8,
+        "minAgl": 1.5,
+        "maxAgl": 6,
+        "bytes": 2400000
+      }
+    ],
+    "insight": 15,
+    "bonusInsight": 5,
+    "bonusSols": 1
+  },
+  {
+    "id": "dust-devil-tracks",
+    "title": "Dust-devil tracks",
+    "briefing": "Dark curving streaks run west-north-west from the pad, where dust devils have scoured the pale surface dust away. Follow the widest one. Take three frames looking down from 20 to 45 metres, in order: first 47 metres out, then 94 metres out where the track climbs over the long ridge west of the pad (the tallest ground nearby, about 8 m high), then 137 metres out on the ridge's far side. Each spot has a dotted circle on the ground.",
+    "objective": "Three photos along the main track, 20–45 m up, in order: 47 m, 94 m and 137 m west-north-west of the pad.",
+    "stop": 0,
+    "requires": [
+      "first-hop"
+    ],
+    "shots": [
+      {
+        "label": "Tracks, first frame",
+        "site": "tracks-1",
+        "radius": 12,
+        "minAgl": 20,
+        "maxAgl": 45,
+        "bytes": 1100000
+      },
+      {
+        "label": "Tracks, second frame",
+        "site": "tracks-2",
+        "radius": 12,
+        "minAgl": 20,
+        "maxAgl": 45,
+        "bytes": 1100000
+      },
+      {
+        "label": "Tracks, third frame",
+        "site": "tracks-3",
+        "radius": 12,
+        "minAgl": 20,
+        "maxAgl": 45,
+        "bytes": 1100000
+      }
+    ],
+    "insight": 20,
+    "bonusInsight": 6,
+    "bonusSols": 2
+  },
+  {
+    "id": "spherule-patch",
+    "title": "Spherule patch",
+    "briefing": "From the rover's stop at Silt Flats, fly 66 metres south-east. Look for a dark stain about 7 metres across on the pale silt, tucked in beside a hummock: the ground there is covered in small round dark grains. Land within 4 metres of the middle of the stain and photograph the grains close up from the ground.",
+    "objective": "Land within 4 m of the dark spherule patch, 66 m south-east of Silt Flats, and photograph it.",
+    "stop": 1,
+    "shots": [
+      {
+        "label": "Land by the patch and photograph",
+        "site": "spherules",
+        "radius": 4,
+        "landed": true,
+        "bytes": 1400000
+      }
+    ],
+    "insight": 20,
+    "bonusInsight": 6,
+    "bonusSols": 2
+  },
+  {
+    "id": "pedestal-crater",
+    "title": "Pedestal crater",
+    "briefing": "The crater 150 metres east-north-east of the rover's stop at Silt Flats is about 28 metres across and sits on a platform about 3 metres above the plain, where its ejecta armoured the ground against the wind. Get the whole thing in one frame: fly over its middle, within 12 metres of the centre, climb to between 30 and 70 metres, and look straight down.",
+    "objective": "Photograph the crater from 30–70 m up, within 12 m of its centre, 150 m east-north-east of Silt Flats.",
+    "stop": 1,
+    "shots": [
+      {
+        "label": "Photograph the whole crater",
+        "site": "pedestal-crater",
+        "radius": 12,
+        "minAgl": 30,
+        "maxAgl": 70,
+        "bytes": 3000000
+      }
+    ],
+    "insight": 25,
+    "bonusInsight": 8,
+    "bonusSols": 2
+  },
+  {
+    "id": "float-rock",
+    "title": "Float rock",
+    "briefing": "A lone boulder about 3 metres across sits 190 metres south-south-west of the rover's stop at Silt Flats. It is nearly black, far darker than anything around it, so it stands out from the air against the pale silt. It may have come from far away. Land within 6 metres of it and photograph it from the ground. The round trip needs the bigger battery.",
+    "objective": "Land within 6 m of the dark boulder, 190 m south-south-west of Silt Flats, and photograph it.",
+    "stop": 1,
+    "upgrades": [
+      "battery-1"
+    ],
+    "shots": [
+      {
+        "label": "Land by the boulder and photograph",
+        "site": "float-rock",
+        "radius": 6,
+        "landed": true,
+        "bytes": 1800000
+      }
+    ],
+    "insight": 25,
+    "bonusInsight": 8,
+    "bonusSols": 2
+  },
+  {
+    "id": "secondary-chain",
+    "title": "Secondary chain",
+    "briefing": "A line of five small craters runs west-north-west across the flats beyond the long ridge west of the pad. A line of craters looks planned, but it is ordinary geology: when a big impact digs out a crater, it throws boulders high and far, and where a spray of them lands together it leaves a string of small craters. These are a little stretched along the line, and the line points back to where the boulders came from: Quarry, the big crater to the west-north-west. Photograph the two nearest the pad from 25 to 60 metres up, in order: the first, about 30 metres across, is 345 metres west-north-west of Silt Flats (160 m west of the pad); the second, smaller one is 505 metres out on the same line. The second is past radio range: land near it, sleep to recharge, and fly back to send.",
+    "objective": "Photograph two chain craters from 25–60 m up, in order: 345 m and 505 m west-north-west of Silt Flats.",
+    "stop": 1,
+    "requires": [
+      "spherule-patch"
+    ],
+    "upgrades": [
+      "antenna-1"
+    ],
+    "shots": [
+      {
+        "label": "Chain crater 1",
+        "site": "chain-1",
+        "radius": 20,
+        "minAgl": 25,
+        "maxAgl": 60,
+        "bytes": 2500000
+      },
+      {
+        "label": "Chain crater 2",
+        "site": "chain-2",
+        "radius": 20,
+        "minAgl": 25,
+        "maxAgl": 60,
+        "bytes": 2500000
+      }
+    ],
+    "insight": 40,
+    "bonusInsight": 10,
+    "bonusSols": 3
   }
 ]

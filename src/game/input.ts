@@ -12,7 +12,8 @@ export type GamepadButtons = {
   mode: boolean
   camera: boolean
   reset: boolean
-  photo: boolean
+  /** Photo, or the rover workshop when parked beside it. */
+  interact: boolean
 }
 
 export const zeroStick: RawStick = {
@@ -34,7 +35,7 @@ export function keyboardStick(held: ReadonlySet<string>): RawStick {
   const roll = (down('KeyD') ? 1 : 0) - (down('KeyA') ? 1 : 0)
   const yaw = (down('KeyE') ? 1 : 0) - (down('KeyQ') ? 1 : 0)
   const raise = down('KeyR') || down('Space')
-  const lower = down('KeyF') || down('ControlLeft') || down('ControlRight')
+  const lower = down('ShiftLeft')
   return {
     pitch,
     roll,
@@ -82,7 +83,7 @@ export function gamepadButtons(buttons: ArrayLike<number>): GamepadButtons {
     mode: down(0),
     camera: down(3),
     reset: down(1) || down(9),
-    photo: down(2),
+    interact: down(2),
   }
 }
 

@@ -1,8 +1,8 @@
 # Ginny
 
-A Mars helicopter game. The design and build plan is in [docs/plan.md](docs/plan.md).
+A Mars helicopter game. Design docs start at [docs/README.md](docs/README.md); the plan and build status are in [docs/plan.md](docs/plan.md).
 
-Phase 2 is the aircraft: NASA's Ingenuity and Perseverance models, in metres, with the rotors spinning and named attachment points on the helicopter. The rover's arm is a joint chain from `arm_shoulder` to `arm_turret`. The flight model is plain TypeScript with Vitest.
+The aircraft are NASA's Ingenuity and Perseverance models, in metres, with the rotors spinning and named attachment points on the helicopter. The rover's arm is a joint chain from `arm_shoulder` to `arm_turret`. The flight model is plain TypeScript with Vitest.
 
 The models are NASA/JPL-Caltech. Ginny is not a NASA product and is not endorsed by NASA. NASA insignia and the JPL logo have been removed from the textures.
 
@@ -14,10 +14,17 @@ npm run build
 
 ## Controls
 
-- W/S pitch, A/D roll, Q/E yaw
-- R or Space raises power, F or Ctrl lowers it
+- W/S pitch, Q/E yaw, A/D roll
+- R or Space raises power, Left Shift lowers it
 - H switches between assisted and manual flight. Assisted is the default: releasing the sticks levels the helicopter, power holds a hover, power-down targets a descent, and horizontal speed bleeds off. Manual keeps pitch, roll, and power where you leave them.
-- C switches between the chase camera and the drone camera. Move the mouse to orbit the chase camera, and click the scene to capture it. Backspace resets to the pad.
-- Gamepad: left stick pitch and roll, right stick yaw, triggers power, A flight mode, Y camera, B reset
+- C switches between the chase camera and the drone camera. Move the mouse to orbit the chase camera or tilt the drone camera down, and click the scene to capture it. Backspace resets to the last save.
+- P takes a photo, only in the drone camera view, so what is on screen is what is shot. Parked beside the rover, F opens the rover workshop; Esc or its × closes it. Percy (Perseverance) holds still while it is open, and its arm blows the dust off Ginny's panel in a few seconds.
+- Esc frees the mouse without pausing; only the menu pauses. Esc again opens the menu.
+- Menu → Sandbox mode: unlimited battery, no crashes or damage, and a Skip button on each mission.
+- Gamepad: left stick pitch and roll, right stick yaw, triggers power, A flight mode, Y camera, X photo (drone view) / workshop (chase view), B reset
 
 Pushes to `main` deploy to GitHub Pages.
+
+## HUD
+
+Top left: sol, time and Insight; battery and panel dust; altitude, speed and rotor speed with the power it draws. Charging and the radio link pause whenever the rotors turn at all. The compass is heading-up: the teal pip points at Percy, the amber one at the board's mission target, and the line under it gives the wind, a light breeze that drifts Ginny in the air.

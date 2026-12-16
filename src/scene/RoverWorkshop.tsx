@@ -1,0 +1,220 @@
+import { panelFactor } from '../game/dust.ts'
+import {
+  availableUpgrades,
+  canAfford,
+  craftStats,
+  shownStats,
+  statChanges,
+  statSpecs,
+  upgradeById,
+  type UpgradeDef,
+} from '../game/upgrades.ts'
+import { useCampaign } from '../state/campaign.ts'
+import { useEscapeLayer } from './escape.ts'
+import { useFlightHud } from './hud.ts'
+import { captureMouse } from './pointer.ts'
+import { installing, startCleaning, useRoverArm } from './roverRig.ts'
+import { keepFlightKeys } from './ui.ts'
+import { UpgradeArt } from './UpgradeArt.tsx'
+import { setWorkshopOpen, useWorkshop } from './workshop.ts'
+
+/**
+ * The rover's arm, offered only while Ginny is parked beside Percy:
+ * spend Insight on upgrades and blow dust off the solar panel. F opens it as a
+ * window in the middle of the screen; its ×, Esc, or taking off closes it. Percy
+ * holds still while it is open.
+ */
+export function RoverWorkshop() {
+  const parked = useFlightHud((state) => state.nearRover && state.grounded && !state.crashed)
+  const open = useWorkshop((state) => state.open)
+  const cleaning = useRoverArm((state) => state.job != null)
+  const fitting = useCampaign((state) =>
+    state.sleep?.goal === 'install' && state.sleep.upgradeId ? upgradeById(state.sleep.upgradeId)?.name : undefined,
+  )
+  if (!parked) return null
+  if (fitting) return null
+  if (cleaning) {
+    return <p className="interact-prompt panel">Percy is cleaning the panel…</p>
+  }
+  if (!open) {
+    return (
+      <p className="interact-prompt panel">
+        <kbd>F</kbd> Rover workshop
+      </p>
+    )
+  }
+  return <WorkshopWindow />
+}
+
+function WorkshopWindow() {
+  const live = useCampaign((state) => state.live)
+  const busy = useCampaign((state) => state.sleep != null)
+  const close = () => setWorkshopOpen(false)
+  // The × button goes straight back to flying; Escape steps back to the cursor first.
+  const closeAndFly = () => {
+    close()
+    captureMouse()
+  }
+  useEscapeLayer(true, close)
+
+  const available = availableUpgrades(live)
+  const stats = craftStats(live.owned)
+  const installed = live.owned.flatMap((id) => upgradeById(id) ?? [])
+  const dustPct = Math.round(live.panelDust * 100)
+  const dusty = live.panelDust >= 0.005
+  // The gas puff would be lost in the downwash, and a moving rotor is no place for an arm.
+  const spinning = useFlightHud((state) => state.rotor > 0)
+
+  const buy = (def: UpgradeDef) => {
+    if (installing()) return
+    // Close the window so the arm's work can be watched.
+    setWorkshopOpen(false)
+    useCampaign.getState().buy(def.id)
+  }
+  const clean = () => {
+    // Close the window so the arm can be watched; FlightWorld applies the clean when the puff ends.
+    setWorkshopOpen(false)
+    startCleaning()
+  }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={keepFlightKeys} onClick={close}>
+      <section
+        className="workshop modal panel"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Rover workshop"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <header className="modal-head">
+          <h2>Rover workshop</h2>
+          <span className="workshop-insight">{live.insight} Insight</span>
+          <button type="button" className="icon-button" aria-label="Close" onMouseDown={keepFlightKeys} onClick={closeAndFly}>
+            ×
+          </button>
+        </header>
+
+        <div className="workshop-body">
+          <aside className="workshop-ginny">
+            <h3 className="label">Ginny</h3>
+            <dl className="workshop-stats">
+              {shownStats.map((key) => (
+                <div key={key}>
+                  <dt>{statSpecs[key].label}</dt>
+                  <dd>{statSpecs[key].format(stats[key])}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <h3 className="label workshop-subhead">Installed</h3>
+            {installed.length > 0 ? (
+              <ul className="workshop-installed">
+                {installed.map((def) => (
+                  <li key={def.id}>{def.name}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="workshop-note">Stock, as she landed.</p>
+            )}
+
+            <div className="workshop-clean">
+              <span className="workshop-item">
+                <span className="workshop-name">Solar panel</span>
+                <small>
+                  {dusty ? `Dust ${dustPct}% · solar at ${Math.round(panelFactor(live.panelDust) * 100)}%` : 'Clean'}
+                  {dusty && spinning ? ' · stop the rotors first' : ''}
+                </small>
+              </span>
+              <button
+                type="button"
+                className="workshop-secondary"
+                disabled={!dusty || spinning || busy}
+                title={spinning && dusty ? 'Stop the rotors first: hold Left Shift' : undefined}
+                onMouseDown={keepFlightKeys}
+                onClick={clean}
+              >
+                Clean panel
+              </button>
+            </div>
+          </aside>
+
+          <div className="workshop-shop">
+            <h3 className="label">Upgrades</h3>
+            {available.length > 0 ? (
+              <ul className="upgrade-cards">
+                {available.map((def) => (
+                  <UpgradeCard
+                    key={def.id}
+                    def={def}
+                    owned={live.owned}
+                    affordable={canAfford(live, def)}
+                    short={def.cost - live.insight}
+                    disabled={busy}
+                    onBuy={() => buy(def)}
+                  />
+                ))}
+              </ul>
+            ) : (
+              <p className="workshop-note workshop-empty">
+                Every part Percy carries is fitted. More will turn up as Percy drives on.
+              </p>
+            )}
+          </div>
+        </div>
+
+      </section>
+    </div>
+  )
+}
+
+function UpgradeCard({
+  def,
+  owned,
+  affordable,
+  short,
+  disabled,
+  onBuy,
+}: {
+  def: UpgradeDef
+  owned: readonly string[]
+  affordable: boolean
+  short: number
+  disabled: boolean
+  onBuy: () => void
+}) {
+  const changes = statChanges(owned, def.id)
+  return (
+    <li className="upgrade-card">
+      <UpgradeArt part={def.part} />
+      <div className="upgrade-main">
+        <div className="upgrade-head">
+          <span className="upgrade-name">{def.name}</span>
+          <span className="upgrade-time">{def.installMinutes} min to fit</span>
+        </div>
+        <p className="upgrade-description">{def.description}</p>
+        <ul className="upgrade-stats">
+          {changes.map((change) => (
+            <li key={change.key} className={change.improves ? 'gain' : 'cost'}>
+              <span className="upgrade-stat-label">{change.label}</span>
+              <span className="upgrade-stat-value">
+                {change.from} <span aria-label="to">→</span> <strong>{change.to}</strong>
+              </span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div className="upgrade-buy">
+        <span className="upgrade-cost">{def.cost} Insight</span>
+        <button
+          type="button"
+          className="workshop-buy"
+          disabled={!affordable || disabled}
+          onMouseDown={keepFlightKeys}
+          onClick={onBuy}
+        >
+          {affordable ? 'Install' : `${short} more`}
+        </button>
+      </div>
+    </li>
+  )
+}

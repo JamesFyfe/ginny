@@ -56,12 +56,14 @@ describe('terrain height', () => {
   })
 
   it('keeps the plain landable and the hills steeper', () => {
+    // This sweep reaches past the patch, so it leaves out the map's craters and knolls.
+    const patch = { ...terrainTuning, map: undefined }
     let plainTilt = 0
     let hillTilt = 0
     const margin = (3 * Math.PI) / 180
     for (let x = -240; x <= 240; x += 4) {
       for (let z = -240; z <= 240; z += 4) {
-        const normal = terrainNormal(x, z, terrainTuning)
+        const normal = terrainNormal(x, z, patch)
         const tilt = Math.acos(Math.min(1, normal.y))
         const onHill = terrainTuning.hills.some(
           (hill) => Math.hypot(x - hill.x, z - hill.z) < hill.radius * (hill.stretch ?? 1) + 10,

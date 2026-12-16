@@ -1,0 +1,195 @@
+# Missions
+
+Updated Dec 15, 2026. Rules and every mission, by stop. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md).
+
+## Rules (built unless marked)
+
+- Every available mission is on the board; switch any time, in the air or on the ground. No accept step. The shutter tries the picked mission first, then any other on offer; a picture counts for the first it fits. Each mission keeps its own pictures.
+- A mission has one or more **shots**, optionally **ordered**. Photos use the drone camera (C, then P; mouse tilts it).
+- Each picture becomes a file queued for Percy. The link runs only on the ground with the rotors stopped, in radio range. The panel does not charge while the rotors turn either.
+- A mission completes when all its files reach Percy, or, for sample missions, when Percy's **analysis** returns **(target)**. Insight is paid then. **Bonus** Insight if completion is within `bonusSols` of the mission becoming available; not shown ahead, announced on completion. Missions never expire.
+- **Available** when Percy has reached the mission's stop, its required missions are complete, and its upgrades are owned. Missions left behind stay on the board.
+- **Each stop's plan arrives whole.** Every mission whose stop, requirements and upgrades are met is on the board at once, with no limit, and follow-ups open the moment what they need is done (`refreshMissions` in `src/game/campaign.ts`). Nothing waits on Earth. In the fiction, the team plans each stop ahead, contingencies included, and uplinks it while Percy drives. The light-time delay is never shown. The only planned waits are Percy's analyses, which the player sleeps through while charging. The notice says "New mission: X" and does not credit Earth.
+- **Required** missions are on the main path: they are a stop's departure missions or lead to them. **Optional** missions pay Insight and story colour; no stop waits on them **(target: a `required` flag in the JSON)**.
+- The only in-world marker is a thin dotted circle around the next shot's site. Briefings give a landmark, a distance and a compass direction from the pad or Percy's stop.
+
+### Shot conditions
+
+| Condition | Meaning | Status |
+| --- | --- | --- |
+| `site` + `radius` | Within a horizontal radius of a named site, or of the rover | Built |
+| `minAgl` / `maxAgl` | Height band above the ground | Built |
+| `landed` | Taken on the ground after a clean landing | Built |
+| `frame` | Subject within 21° of the middle of the view | Built |
+| `overhead` | With a frame, looking down at least 50° | Built |
+| `arrive` | No picture: landing inside the circle completes the shot, no file | Built |
+| `roverWorking` | Percy is at a science stop with its arm on a rock | Built |
+| `sample` | Landed in the circle, scoop or drill; the sample is carried until hand-over, then analysed | Target |
+| `instrument` | Spectrometer reading or radar pass instead of a photo | Target |
+| `night` | Sun below the horizon | Target |
+| `light` | Landing light on | Target |
+
+### Night and cold (target)
+
+- At night the ground is dark and photos come out black without the **landing light**. Flying at night is allowed; nothing charges until sunrise.
+- Parked at night, the battery spends a little on heating, like the real Ingenuity. Sized so a full pack ends a night on the lake floor above about 70%. Colder and windier on the volcano ledges, so sleeping high costs more. The Battery heater halves it. Never a failure: an empty pack just means a late, slow morning.
+
+## Playtime budget
+
+| Stops | Area | Required | Optional | Required min | Optional min |
+| --- | --- | --- | --- | --- | --- |
+| 0–1 | Silt Flats | 5 | 5 | 15 | 15 |
+| 2 | Knolls | 2 | 2 | 12 | 6 |
+| 3 | Quarry | 2 | 2 | 18 | 6 |
+| 4–5 | Stillwater, Kite Butte | 3 | 3 | 20 | 8 |
+| 6–7 | Inlet Vallis | 5 | 5 | 40 | 12 |
+| 8 | Sinter | 2 | 2 | 12 | 5 |
+| 9 | Umbra | 4 | 2 | 20 | 5 |
+| 10 | Foothills, Cinder Mons | 2 | 1 | 40 | 3 |
+| | **Total** | **25** | **22** | **~3 h** | **~1 h** |
+
+Minutes include reading, retries and charging stops, not time skipped asleep.
+
+## Stop 0: Landing pad (built)
+
+Percy is parked beside you. Teaches liftoff, the camera, landing on a mark, low flight and dust.
+
+| Mission | id | R/O | Shots | Needs | Insight |
+| --- | --- | --- | --- | --- | --- |
+| Test flight | `test-flight` | R | Any picture from 10 m or higher | | 10 + 5 |
+| First hop | `first-hop` | R | Land within 5 m of the mark 46 m north (arrive) | Test flight | 12 + 5 |
+| Ventifacts | `ventifacts` | R | Wind-cut rocks 85 m north-east, 1.5–6 m up, within 8 m. Panel dust builds | First hop | 15 + 5 |
+| Rover portrait | `rover-portrait` | O | Percy from 15–40 m up, within 25 m | Test flight | 12 + 4 |
+| Percy at work | `percy-at-work` | O | Percy at a science stop, 3–25 m up, within 20 m | First hop | 15 + 5 |
+| Dust-devil tracks | `dust-devil-tracks` | O | Three shots along the tracks west, 20–45 m up, in order | First hop | 20 + 6 |
+
+**Departs** when Test flight, First hop and Ventifacts are done. Battery I, Antenna I and Sturdy legs on offer.
+
+## Stop 1: Silt Flats (built, needs sample changes)
+
+About 250 m north-west of the pad, on the way to the Knolls, between a hummock and the pedestal crater **(target: built 190 m south-east of the pad, which makes Percy double back; move the stop, and move the spherule hummock, pedestal crater and float rock with it, keeping each one's distance from the stop and rewriting the briefings' directions)**. Teaches tight landings, the first sample and hand-over, and land-sleep-continue (optional).
+
+| Mission | id | R/O | Shots | Needs | Insight |
+| --- | --- | --- | --- | --- | --- |
+| Spherule patch | `spherule-patch` | R | Land within 4 m of the dark patch 65 m from Percy beside a hummock, photograph, **scoop** (target). Analysis: impact glass from the big crater to the west | Stop 1 | 20 + 6 |
+| Float rock | `float-rock` | R | Land within 6 m of the lone dark boulder 190 m from the stop, photograph, **scoop fragments** (target). Analysis: an iron meteorite; material for the drill sampler | Battery I | 25 + 8 |
+| Pedestal crater | `pedestal-crater` | O | Whole crater from 30–70 m up, within 12 m of its centre, 150 m from the stop | Stop 1 | 25 + 8 |
+| Secondary chain | `secondary-chain` | O | The two nearest chain craters, 25–60 m up, in order. The chain stays where it is; the briefing's distances from the new stop are recalculated, and the second crater must still be past radio range from Percy. The briefing explains secondary craters plainly. Fly out, land, sleep, continue | Spherule patch, Antenna I | 40 + 10 |
+
+**Departs** when Spherule patch and Float rock are done. Solar I, Efficient blades, Dust-shedding coat, Carbon blade edges on offer.
+
+## Stop 2: Knolls
+
+Teaches landing on high ground and slopes. First water evidence.
+
+| Mission | id | R/O | Shots | Needs | Insight |
+| --- | --- | --- | --- | --- | --- |
+| Rounded pebbles | `rounded-pebbles` | R | Opened by Percy's find on the leg. Photograph the pebble bed on two knoll flanks, then land on a knoll top and scoop loose pebbles. Analysis: river-rounded; a river flowed here | Stop 2 | 30 + 8 |
+| Why the route bends | `route-bend` | R | **Scout.** Photograph the fracture pavement and the rim track west of it, three shots in order, 20–50 m up | Stop 2 | 25 + 6 |
+| Island tops | `island-tops` | O | Land on three knoll summits (arrive), any order | Stop 2 | 30 + 8 |
+| Boulder tracks | `boulder-tracks` | O | Two shots along boulder tracks on a knoll slope | Stop 2 | 20 + 6 |
+
+**Departs** when Rounded pebbles and Why the route bends are done; slow rough leg. Long blades on offer.
+
+## Stop 3: Quarry rim
+
+Teaches descending into a bowl, climbing out, and holding a precise height.
+
+| Mission | id | R/O | Shots | Needs | Insight |
+| --- | --- | --- | --- | --- | --- |
+| Wall strata | `wall-strata` | R | The east wall at three heights, in order. The team holds off naming them until Stillwater | Stop 3 | 35 + 10 |
+| Quarry floor | `quarry-floor` | R | About 600 m out and 68 m down: land on the floor, drill a sample, climb out. Analysis: thin layers of fine mud that settle only in still water | Battery II, Drill sampler | 60 + 15 |
+| Lobate ejecta | `lobate-ejecta` | O | Two overhead shots of the south-east ejecta lobes | Stop 3 | 30 + 8 |
+| The pit | `quarry-pit` | O | Return mission: photograph inside the 30 m pit on the floor with the light on | Landing light | 40 + 10 |
+
+**Departs** when Wall strata and Quarry floor are done. Battery II and Drill sampler on offer.
+
+## Stop 4: Stillwater shore
+
+Teaches the spectrometer, telling two benches apart, and the first storm forecast.
+
+| Mission | id | R/O | Shots | Needs | Insight |
+| --- | --- | --- | --- | --- | --- |
+| Two benches | `two-benches` | R | Spectrometer readings landed on the lower (+14 m) and upper (+18 m) benches. Clay below, carbonate above. The science team names the lake; you landed on its deep floor | Spectrometer | 60 + 15 |
+| Carbonate vein | `carbonate-vein` | O | Opened by Percy's find. Three shots following the vein along the bench, in order | Stop 4 | 35 + 10 |
+| Ripple wavelength | `ripples` | O | Low hover in Slipface Hollow, 2–5 m up, two shots | Stop 4 | 30 + 8 |
+| Inverted channel | `inverted-channel` | O | Land on the ridge, scoop a sample | Stop 4 | 35 + 10 |
+
+**Departs** when Two benches is done. Spectrometer and Solar II on offer.
+
+## Stop 5: Kite Butte
+
+Teaches a set-piece photo from an exact position and heading, and a tight landing on a butte top.
+
+| Mission | id | R/O | Shots | Needs | Insight |
+| --- | --- | --- | --- | --- | --- |
+| Foresets | `foresets` | R | The delta beds from a set spot, height and heading (framed) | Stop 5 | 50 + 12 |
+| Butte-top mudstone | `butte-mudstone` | R | Land on the butte top, drill. Analysis: a weak organic signal that could still have come from meteorites | Stop 5, Drill sampler | 60 + 15 |
+
+**Departs** when both are done. Camera II and Rotors II on offer.
+
+## Stops 6–7: Inlet Vallis
+
+The set piece. At least two flights through the canyon, charging on the Sunbar at midday. Percy cannot see into the canyon, so files wait. Percy drives the Stair and the South Rim to stop 7 while you fly, so flight two ends at Percy.
+
+### Stop 6: Canyon mouth
+
+| Mission | id | R/O | Shots | Needs | Insight |
+| --- | --- | --- | --- | --- | --- |
+| The Gate | `the-gate` | R | The layered walls from inside, 15–40 m above the floor, within 60 m of the Gate marker. Fly back into sight of Percy to send | Stop 6 | 40 + 10 |
+| The Stair | `stair-scout` | R | **Scout.** Three shots up the talus ramp, in order | Stop 6 | 35 + 8 |
+| Canyon section | `canyon-section` | R | Land on the Sunbar (arrive), then the north wall at four heights in order. Files send at stop 7 or back at the mouth | The Gate, Battery II, Rotors II | 80 + 20 |
+| Alcove organics | `alcove-organics` | R | Land within 4 m of the alcove, photograph inside with the light on, drill. Analysis: organics buried fast, better kept and more varied than meteorite material | Canyon section, Landing light, Drill sampler | 90 + 22 |
+| The Temple | `the-temple` | O | The butte's cap from overhead, then its foot from 3–15 m up, in order | The Gate | 50 + 12 |
+| Fin Yard | `fin-yard` | O | Two shots along the yardangs, 10–30 m up | Stop 6 | 25 + 6 |
+| Percy on the Stair | `percy-stair` | O | Drive-by: Percy on the ramp while it climbs, framed | The Stair | 30 + 8 |
+| Dawn frost | `dawn-frost` | O | **Night.** Take off before dawn, photograph frost on the shaded floor with the light on before sunrise, land on the Sunbar | Landing light | 60 + 15 |
+
+**Departs** when The Gate and The Stair are done; slow rough leg. Canyon section is not a departure mission because its files usually reach Percy at stop 7. Gust damper and Landing light on offer.
+
+### Stop 7: Canyon head
+
+| Mission | id | R/O | Shots | Needs | Insight |
+| --- | --- | --- | --- | --- | --- |
+| Threading the Narrows | `narrows` | R | Two shots in the slot, 5–30 m above the floor (the entrance, the dry fall from below), then land in the plunge pool and scoop. Climb about 205 m to Percy. Analysis: waterfall sediments | Canyon section | 90 + 22 |
+| Meet Percy | `meet-percy` | O | Rendezvous: be landed at the marked spot on the plateau before Percy arrives on its drive to Sinter | Stop 7 | 30 + 8 |
+
+**Departs** when Canyon section, Alcove organics and Threading the Narrows are done. Antenna II on offer.
+
+## Stop 8: Sinter Terrace
+
+Long exposed flights; storms matter here.
+
+| Mission | id | R/O | Shots | Needs | Insight |
+| --- | --- | --- | --- | --- | --- |
+| Sinter texture | `sinter-texture` | R | Close-up landed, then drill. Analysis: hot-spring silica with layering that on Earth is built by microbial mats | Stop 8 | 80 + 20 |
+| The tone | `the-tone` | R | Opened by **Percy's find**: its microphone records a repeating tone. Land at three marked spots around Sinter so Ginny's radio can sample the interference. It is strongest to the east, over a suspected lava tube | Sinter texture | 60 + 15 |
+| Two channels | `two-channels` | O | Overhead shots of the lava channel and Inlet Wash side by side | Stop 8 | 40 + 10 |
+| Polygonal ground | `polygons` | O | Radar pass over the polygons: shallow ice | Ground radar | 50 + 12 |
+
+**Departs** when both required missions are done. Battery III and Ground radar on offer.
+
+## Stop 9: Umbra
+
+Flying inside the tube between skylights, charging in their light. The night mission.
+
+| Mission | id | R/O | Shots | Needs | Insight |
+| --- | --- | --- | --- | --- | --- |
+| Warm skylights | `warm-skylights` | R | **Night.** Photograph First Light and Middle Eye after dark with the light on: they stay warm and breathe vapour. Land and wait for dawn | Landing light | 80 + 20 |
+| Dim Eye | `dim-eye` | R | Fly the tube from Middle Eye to Dim Eye, radar pass, land in the skylight light, scoop ice. Analysis: ice with salts and traces of organics. The tone is clearer | Warm skylights, Ground radar | 90 + 22 |
+| The choke | `the-choke` | R | Fly on past Dim Eye to the collapse; photograph it and the flow marks. The tone carries on beyond; the tube drained from Cinder Mons | Dim Eye | 70 + 18 |
+| Foothills scout | `foothills-scout` | R | **Scout.** Three shots of the a'a track toward the relay ridge | The choke | 50 + 12 |
+| First Light | `first-light` | O | Scout the first skylight from its rim, overhead | Stop 9 | 35 + 8 |
+| Percy in the a'a | `percy-aa` | O | Drive-by: Percy crossing the flow field, framed | Foothills scout | 30 + 8 |
+
+**Departs** when Dim Eye, The choke and Foothills scout are done; slow rough leg. Battery heater on offer.
+
+## Stop 10: Foothills and Cinder Mons
+
+Percy parks on the relay ridge. The longest, hardest flying in the game.
+
+| Mission | id | R/O | Shots | Needs | Insight |
+| --- | --- | --- | --- | --- | --- |
+| The climb | `the-climb` | R | Land on each ledge in order (arrive): Lava Bench, Spatter Cone rim, Collapse Shelf, Shoulder, summit rim. Then a panorama from the rim, sent through Percy's relay. Sleep on ledges between flights | Antenna II, Battery III | 120 + 30 |
+| The source | `the-source` | R | Descend into the summit vent following the tone. Arrival plays the ending | The climb | — |
+| Side cone | `side-cone` | O | Land on a side cone's rim in the foothills | Stop 10 | 40 + 10 |

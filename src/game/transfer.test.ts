@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vitest'
-import { radioTuning } from '../config/radio.ts'
+import type { RadioConfig } from '../config/radio.ts'
 import {
   beginTransfer,
   linkBytesPerSecond,
+  signalBars,
+  signalMaxBars,
   stepTransfer,
   transferDone,
   transferRemainingSeconds,
 } from './transfer.ts'
 
-const cfg = radioTuning
+/** Fixed numbers for the maths, so tuning the real radio does not break these. */
+const cfg: RadioConfig = { nearBytesPerSecond: 80_000, falloffMetres: 15, maxRangeMetres: 280 }
 const imageBytes = 1_600_000
 
 describe('linkBytesPerSecond', () => {
@@ -80,5 +83,15 @@ describe('transferRemainingSeconds', () => {
     const t = { bytesTotal: imageBytes, bytesSent: imageBytes }
     expect(transferRemainingSeconds(t, 0, cfg)).toBe(0)
     expect(transferDone(t)).toBe(true)
+  })
+})
+
+describe('signalBars', () => {
+  it('is full beside the rover, fades with distance, and is zero out of range', () => {
+    expect(signalBars(0, cfg)).toBe(signalMaxBars)
+    const bars = [0, 20, 60, 150, 270].map((d) => signalBars(d, cfg))
+    for (let i = 1; i < bars.length; i += 1) expect(bars[i]).toBeLessThanOrEqual(bars[i - 1]!)
+    expect(signalBars(270, cfg)).toBeGreaterThan(0)
+    expect(signalBars(cfg.maxRangeMetres + 1, cfg)).toBe(0)
   })
 })

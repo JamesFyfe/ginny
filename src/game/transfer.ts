@@ -18,6 +18,21 @@ export function linkBytesPerSecond(distanceMetres: number, config: RadioConfig):
   return config.nearBytesPerSecond / (1 + ratio ** 2)
 }
 
+/** Link-rate shares, best first, that light each signal bar. */
+const signalSteps = [0.5, 0.15, 0.04, 0] as const
+
+export const signalMaxBars = signalSteps.length
+
+/**
+ * Signal bars, 0 to signalMaxBars, from the link rate as a share of its best,
+ * so they track what a transfer actually gets. 0 is out of range.
+ */
+export function signalBars(distanceMetres: number, config: RadioConfig): number {
+  const share = linkBytesPerSecond(distanceMetres, config) / config.nearBytesPerSecond
+  if (share <= 0) return 0
+  return signalSteps.length - signalSteps.findIndex((step) => share > step)
+}
+
 export function stepTransfer(
   transfer: Transfer,
   dtSeconds: number,
