@@ -50,13 +50,15 @@ Built in `src/game/lab.ts`; tests in `lab.test.ts`.
 
 ## Workshop
 
-Parked beside Percy with the rotors stopped (F): buy upgrades, which the arm installs; the arm blows dust off the panel in a few seconds; the visit sets a save point (built). Sample hand-over happens here too.
+Parked within reach of Percy's arm (`armRadius`, about 4.5 m from its centre; the pad is inside it) with the rotors stopped (F): buy upgrades, which the arm installs; the arm blows dust off the panel in a few seconds; the visit sets a save point (built). Sample hand-over happens here too.
+
+Power: parked within arm's reach with the rotors stopped, Percy shares its RTG's power with Ginny (`percyChargeWatts`, 12 W), day or night, so a visit is also a quick recharge. Far from Percy, only the panel charges.
 
 Saves: the save point at Percy is what a crash restores (it says so when the charge it restarts with is low). Separately, every safe landing anywhere writes a **resume point** (`saveConfig.resumeKey`), so a reload puts Ginny back where she last landed with everything finished so far. A crash also resets the resume point, so reloading cannot undo it.
 
 ## Sleep
 
-- Options: **until charged**, **until morning**, **until Percy parks** (when it is driving or will drive; it ends when Percy reaches its stop, hits its daily limit or the window closes), and **until the analysis is done** when one is running, plus send and the time slider.
+- Options: **until charged**, **until morning** (only from 16:00 or after dark), **until Percy parks** (when it is driving or will drive; it ends when Percy reaches its stop, hits its daily limit or the window closes), and **until the analysis is done** when one is running, plus send and the time slider.
 - **Time-lapse:** while time skips, the camera pulls out to a high three-quarter view framing Percy (and Ginny near it) and circles slowly: the sun crosses and Percy drives its leg, then the view eases back to Ginny at wake. Not for installs or very short sleeps (`timeLapseTuning` in `src/config/campaign.ts`).
 - Night flight and sleeping on exposed volcano ledges cost charge for battery heating (see [missions.md](missions.md#night-and-cold)).
 

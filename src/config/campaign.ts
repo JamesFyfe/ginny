@@ -6,8 +6,19 @@
 import { timeTuning } from './time.ts'
 
 export const campaignTuning = {
-  /** Horizontal metres. The pad sits about 4 m from the rover, so this includes a landing beside it. */
+  /** Horizontal metres: a landing this close to Percy is a visit and refreshes the save. */
   roverRadius: 8,
+  /**
+   * Within reach of Percy's arm, horizontal metres from its centre: the workshop, the
+   * sample hand-over, panel cleaning and Percy's power top-up. The pad (about 3.6 m) is inside it.
+   */
+  armRadius: 4.5,
+  /**
+   * Parked within arm's reach with the rotors stopped, Percy shares its RTG's power
+   * through the umbilical, day or night, W. The real Ingenuity charged from
+   * Perseverance the same way before it was set down.
+   */
+  percyChargeWatts: 12,
   /** A crash restart below this charge share says so, and suggests sleeping before flying again. */
   restartChargeHint: 0.6,
   weather: 1,
@@ -20,6 +31,8 @@ export const campaignTuning = {
   maxChargeSeconds: timeTuning.solSeconds * 5,
   /** Sleep-until-sunrise wakes this long after the sun is up, so the panel is already charging. Game seconds (30 Mars minutes). */
   sunriseExtraSeconds: timeTuning.solSeconds / 48,
+  /** Local hour from which the sleep menu offers "until morning" (it always does with the sun down). */
+  eveningHour: 16,
   /** Close enough to call the pack full. The taper never needs the last sliver. */
   chargedFraction: 0.995,
   /**

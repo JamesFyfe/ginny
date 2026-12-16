@@ -32,7 +32,8 @@ Updated Dec 15, 2026. Rules and every mission, by stop. Built missions are in `s
 ### Night and cold
 
 - At night the ground is dark and photos come out black without the **landing light** (L toggles it once fitted; it lights the ground ahead and below). Below about -4° sun a picture without it keeps only faint starlight; with it, the lit middle of the frame shows. Flying at night is allowed; nothing charges until sunrise.
-- Parked at night (sun below the horizon, rotors stopped), the battery spends a little on heating, like the real Ingenuity: `heatingTuning` in `src/config/power.ts`. A night is about 11.9 h; the lake floor costs about 1.8 Wh, so a full 7 Wh pack wakes near 75%. It scales with ground height from +350 m to three times that at +1000 m, so a ledge or crater night costs 4–5 Wh (a full Battery III, 16 Wh, still wakes near 70%). The Battery heater halves it. Never a failure: the pack clamps at empty and the panel charges it after sunrise.
+- Parked at night (sun below the horizon, rotors stopped), the battery spends a little on heating, like the real Ingenuity: `heatingTuning` in `src/config/power.ts`. A night is about 11.9 h; the lake floor costs about 0.8 Wh, so a full 7 Wh pack wakes near 88%. It scales with ground height from +350 m to three times that at +1000 m, so a ledge night costs about 2.5 Wh (a full Battery III, 16 Wh, wakes near 85%). The Battery heater halves it. The HUD's charge line names the heater and its draw whenever it runs. Never a failure: the pack clamps at empty and the panel charges it after sunrise.
+- Parked within reach of Percy's arm, Percy's RTG tops Ginny up (`percyChargeWatts`), day or night.
 
 ## Playtime budget
 

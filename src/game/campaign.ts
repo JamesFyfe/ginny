@@ -517,10 +517,11 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   const sun = spinning ? 0 : sunlight(campaign.absSeconds)
   // Parked, the pack keeps itself warm at night; in flight the motors do.
   const heating = spinning ? 0 : heatingWatts(campaign.owned, campaign.absSeconds, tick.craft ?? null)
+  const topUp = tick.grounded && !spinning ? percyChargeWatts(tick.roverDistance) : 0
   const batteryWh = stepBattery(
     campaign.batteryWh,
     tick.dt,
-    tick.drawWatts + heating,
+    tick.drawWatts + heating - topUp,
     sun,
     campaignTuning.weather,
     panelFactor(campaign.panelDust),
@@ -537,7 +538,7 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
     tick.airborne || spinning ? refreshMissions(stepped) : advanceOutbound(stepped, tick.dt, tick.roverDistance)
   if (tick.grounded && tick.craft) next = landAt(next, tick.craft.x, tick.craft.z)
   // Beside Percy with the rotors stopped: the arm takes any samples.
-  if (tick.grounded && !spinning && tick.roverDistance <= campaignTuning.roverRadius) next = handOver(next)
+  if (tick.grounded && !spinning && tick.roverDistance <= campaignTuning.armRadius) next = handOver(next)
   next = labStep(next)
   next = advanceRover(next, campaign.absSeconds, tick.dt, tick.craft, tick.holdRover, tick.roverPace)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
@@ -852,11 +853,11 @@ function advanceWait(
     panelFactor(campaign.panelDust),
     powerFor(campaign),
     undefined,
-    (offset) => heatingWatts(campaign.owned, addSeconds(campaign.absSeconds, offset), craft ?? null),
+    (offset) => heatingWatts(campaign.owned, addSeconds(campaign.absSeconds, offset), craft ?? null) - percyChargeWatts(roverDistance),
   )
   const absSeconds = addSeconds(campaign.absSeconds, seconds)
   // Asleep beside Percy, the arm still takes samples.
-  const handed = roverDistance <= campaignTuning.roverRadius ? handOver(campaign) : campaign
+  const handed = roverDistance <= campaignTuning.armRadius ? handOver(campaign) : campaign
   // Step in two so an analysis that returns part way through can pay before the rest.
   const next = labStep(advanceOutbound({ ...handed, batteryWh, absSeconds }, seconds, roverDistance))
   return tellStory(campaign, advanceRover(next, campaign.absSeconds, seconds, craft, holdRover))
@@ -967,6 +968,11 @@ function advanceOutbound(campaign: Campaign, dt: number, distance: number): Camp
         : `${title} complete. Insight +${award.total}.`
   }
   return refreshMissions({ ...campaign, insight, missions: missionStates, files, outbound }, awardText)
+}
+
+/** Watts Percy's RTG gives Ginny when she is parked within arm's reach, rotors stopped; 0 farther off. */
+export function percyChargeWatts(roverDistance: number): number {
+  return roverDistance <= campaignTuning.armRadius ? campaignTuning.percyChargeWatts : 0
 }
 
 function sunlight(absSeconds: number): number {

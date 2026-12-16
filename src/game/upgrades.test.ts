@@ -365,8 +365,9 @@ describe('panel dust', () => {
   it('dust slows charging', () => {
     expect(panelFactor(0)).toBe(1)
     expect(panelFactor(1)).toBeCloseTo(1 - dustTuning.panelLoss)
-    const clean = waitSeconds(campaign({ batteryWh: 2 }), 3600, 4)
-    const dusty = waitSeconds(campaign({ batteryWh: 2, panelDust: 0.5 }), 3600, 4)
+    // Out of reach of Percy's arm, so only the panel charges.
+    const clean = waitSeconds(campaign({ batteryWh: 2 }), 3600, 100)
+    const dusty = waitSeconds(campaign({ batteryWh: 2, panelDust: 0.5 }), 3600, 100)
     expect(clean.batteryWh).toBeGreaterThan(2)
     expect(dusty.batteryWh).toBeGreaterThan(2)
     expect(dusty.batteryWh).toBeLessThan(clean.batteryWh)

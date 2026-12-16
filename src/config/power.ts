@@ -10,12 +10,12 @@ export const powerTuning = {
 
 /**
  * Battery heating while parked at night (docs/missions.md "Night and cold").
- * A night at Jezero is about 11.9 h, so the lake floor costs about 1.8 Wh
- * (a full 7 Wh pack wakes near 75%); the summit about three times that.
+ * A night at Jezero is about 11.9 h, so the lake floor costs about 0.8 Wh
+ * (a full 7 Wh pack wakes near 88%); the summit about three times that.
  */
 export const heatingTuning = {
   /** Watts on the lake floor, sun below the horizon. */
-  baseWatts: 0.15,
+  baseWatts: 0.07,
   /** Ground height, m, where the cold starts to bite (the foothills' top). */
   coldFrom: 350,
   /** Ground height, m, where it is coldest and windiest (the summit rim). */

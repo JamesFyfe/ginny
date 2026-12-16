@@ -274,7 +274,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
 
     const state = bag.state
     const range = roverRange(state.position, roverAt)
-    const parkedByRover = !state.airborne && range.horizontal <= campaignTuning.roverRadius
+    // Within reach of Percy's arm: the workshop, cleaning and the hand-over.
+    const parkedByRover = !state.airborne && range.horizontal <= campaignTuning.armRadius
     const cleaning = superviseCleaning(parkedByRover && !state.crashed && !rotorsTurning(state.rotorSpeed), range.horizontal)
     let shutterPressed = false
     let shutterOnboard = false
@@ -380,7 +381,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       controlMode: bag.controlMode,
       gamepad: frame.gamepad,
       grounded: !state.airborne && !state.crashed,
-      nearRover: range.horizontal <= campaignTuning.roverRadius,
+      nearRover: range.horizontal <= campaignTuning.armRadius,
       roverDistance: range.radio,
       horizontalToRover: range.horizontal,
       craftX: state.position.x,

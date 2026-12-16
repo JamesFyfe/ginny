@@ -9,7 +9,7 @@ import { analysisEtaSeconds } from '../game/lab.ts'
 import { departureReady, roverNextPark, roverPose, roverStopName } from '../game/rover.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { upgradeById } from '../game/upgrades.ts'
-import { clockAt, formatLocalTime } from '../game/time.ts'
+import { clockAt, formatLocalTime, sunAt } from '../game/time.ts'
 import { sleepPlaySeconds, useCampaign } from '../state/campaign.ts'
 import { useFlightHud } from './hud.ts'
 import { useEscapeLayer } from './escape.ts'
@@ -108,7 +108,8 @@ export function Sleep({ full }: { full: boolean }) {
       run: () => store.startSleep('charge', hud.roverDistance),
     })
   }
-  const sunrise = sunriseWakeSeconds(now)
+  // Only offered in the evening and at night: by day "morning" would mean tomorrow.
+  const sunrise = eveningOrNight(now) ? sunriseWakeSeconds(now) : null
   if (sunrise != null) {
     options.push({
       key: 'sunrise',
@@ -210,6 +211,11 @@ export function Sleep({ full }: { full: boolean }) {
       ) : null}
     </div>
   )
+}
+
+/** After the drive window closes (16:00) or with the sun down: when "until morning" makes sense. */
+function eveningOrNight(now: number): boolean {
+  return sunAt(now, timeTuning).elevation <= 0 || clockAt(now, timeTuning).hour >= campaignTuning.eveningHour
 }
 
 /** A soft dusk over the view while a sleep plays, so the fast-forward reads as time passing. */

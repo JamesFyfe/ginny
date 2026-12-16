@@ -395,11 +395,19 @@ function tracksReadyFar(): Campaign {
 describe('time skips', () => {
   it('charges through the night and stops once the pack is full', () => {
     const night = { ...createCampaign(), absSeconds: 0, batteryWh: 0.5 }
-    const charged = waitUntilCharged(night, 0)
+    // Out of reach of Percy's arm, so only the panel charges.
+    const charged = waitUntilCharged(night, 100)
     expect(batteryFraction(charged.batteryWh, powerTuning)).toBeGreaterThanOrEqual(0.995)
     expect(charged.absSeconds).toBeGreaterThan(3 * 3600)
     expect(charged.absSeconds - night.absSeconds).toBeLessThan(timeTuning.solSeconds * 2)
     expect(charged.notice).toMatch(/Waited/)
+  })
+
+  it('tops Ginny up from Percy when she sleeps within reach of its arm, even at night', () => {
+    const night = { ...createCampaign(), absSeconds: 0, batteryWh: 0.5 }
+    const beside = waitSeconds(night, 1800, 3)
+    const away = waitSeconds(night, 1800, 100)
+    expect(beside.batteryWh).toBeGreaterThan(away.batteryWh + 4)
   })
 
   it('does not skip time when the link cannot carry the file', () => {

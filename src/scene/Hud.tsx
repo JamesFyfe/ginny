@@ -12,7 +12,8 @@ import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
-import type { Campaign } from '../game/campaign.ts'
+import { percyChargeWatts, type Campaign } from '../game/campaign.ts'
+import { heatingWatts } from '../game/cold.ts'
 import { useFlightHud } from './hud.ts'
 import { Sleep } from './Sleep.tsx'
 
@@ -29,7 +30,10 @@ export function Hud() {
   const rate = chargeRateWatts(fraction, sunAmount, campaignTuning.weather, panel, power)
   const dust = live.panelDust >= dustTuning.showAbove ? live.panelDust : 0
   const spinning = !hud.crashed && hud.rotor > 0
-  const charge = chargeLabel(fraction, rate, sunAmount, hud.powerWatts, spinning, hud.grounded)
+  const parked = hud.grounded && !spinning
+  const heating = parked ? heatingWatts(live.owned, live.absSeconds, { x: hud.craftX, z: hud.craftZ }) : 0
+  const topUp = parked ? percyChargeWatts(hud.horizontalToRover) : 0
+  const charge = chargeLabel(fraction, rate, sunAmount, hud.powerWatts, spinning, hud.grounded, heating, topUp)
   const pct = Math.round(fraction * 100)
   const level = fraction < 0.15 ? 'critical' : fraction < 0.3 ? 'low' : 'ok'
   const totalSpeed = Math.hypot(hud.speed, hud.verticalSpeed)
@@ -148,8 +152,9 @@ function missionMark(live: Campaign, x: number, z: number): CompassMark | null {
 const lowSun = 0.35
 
 /**
- * The panel's charge rate right now, and why it is weak when the sun is low.
- * Only shown when charging or draining matters; a full, idle battery needs no line.
+ * What is filling or emptying the battery right now: the panel (and why it is weak
+ * when the sun is low), Percy's top-up, and the battery heater at night. Only shown
+ * when it matters; a full, idle battery needs no line.
  */
 function chargeLabel(
   fraction: number,
@@ -158,13 +163,24 @@ function chargeLabel(
   drawWatts: number,
   spinning: boolean,
   grounded: boolean,
+  heating = 0,
+  topUp = 0,
 ): string {
   // Any rotor motion stops charging. In the air that is obvious; on the ground, say so.
   if (spinning) return grounded && fraction < campaignTuning.chargedFraction ? 'Not charging · rotors turning' : ''
-  if (fraction >= campaignTuning.chargedFraction && drawWatts < 5) return ''
-  if (drawWatts > rate) return ''
-  if (sun <= 0) return 'Sun down · not charging'
-  if (rate < 0.05) return 'Sun too low · not charging'
-  if (sun < lowSun) return `Charging +${rate.toFixed(1)} W · sun low`
-  return `Charging +${rate.toFixed(1)} W`
+  const full = fraction >= campaignTuning.chargedFraction
+  if (full && drawWatts < 5 && heating <= 0) return ''
+  if (drawWatts > rate + topUp) return ''
+  const sources: string[] = []
+  if (topUp > 0) sources.push(`Percy +${topUp.toFixed(0)} W`)
+  if (sun <= 0) sources.push('sun down')
+  else if (rate < 0.05) sources.push('sun too low')
+  else sources.push(sun < lowSun ? `solar +${rate.toFixed(1)} W, sun low` : `solar +${rate.toFixed(1)} W`)
+  // The pack keeps itself warm at night: say so, since it is the only drain on the ground.
+  if (heating > 0) sources.push(`battery heater −${heating.toFixed(2)} W`)
+  const net = (sun > 0 ? rate : 0) + topUp - heating
+  if (full && net >= 0) return ''
+  if (net > 0.01) return `Charging +${net.toFixed(1)} W · ${sources.join(' · ')}`
+  if (heating > 0) return `Draining −${(-net).toFixed(2)} W · ${sources.join(' · ')}`
+  return `Not charging · ${sources.join(' · ')}`
 }
