@@ -6,6 +6,7 @@ import { mapLabels, offRouteFlights, plan, roverRoutePlan, routeStops, type Plan
 import { terrainTuning } from '../config/tuning.ts'
 import { resamplePolyline } from '../game/map.ts'
 import { terrainHeight } from '../game/terrain.ts'
+import { SleepTimeLapse } from './Sleep.tsx'
 import { useSurvey } from './survey.ts'
 
 /** Same blue as the mission circles, kept thin and faint so it guides without covering the ground. */
@@ -19,6 +20,7 @@ type P = { x: number; z: number }
  * The rover's route from docs/map.md, painted on the ground, with a pole at each
  * stop. Percy drives this line (src/game/rover.ts); near the pad its wheels
  * leave the painted start to skirt the helicopter's pad (padExit in config/rover.ts).
+ * It also hosts the sleep time-lapse camera.
  */
 export function RoverRoute() {
   const route = useMemo(() => ribbon(roverRoutePlan, routeStyle.width, routeStyle.step), [])
@@ -55,6 +57,8 @@ export function RoverRoute() {
         <StopPole key={stop.name} name={stop.name} at={stop.at} />
       ))}
       <MapLabels />
+      {/* The sleep time-lapse camera lives in the flight scene; see Sleep.tsx. */}
+      <SleepTimeLapse />
     </group>
   )
 }
