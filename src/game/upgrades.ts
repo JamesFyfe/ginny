@@ -91,6 +91,37 @@ export type UpgradeDef = {
   material?: string
 }
 
+/**
+ * Materials: the samples Percy's lab can refine for upgrades (missions.json
+ * `sample.id`), with the names the workshop shows. Fixed by the plan.
+ */
+export const materialNames = {
+  'spherule-glass': 'Spherule glass',
+  'float-rock': 'Float rock',
+  'knoll-pebbles': 'Knolls pebbles',
+  'quarry-mud': 'Quarry floor mud',
+  'channel-sandstone': 'Channel sandstone',
+  'butte-mudstone': 'Butte mudstone',
+  'alcove-organics': 'Alcove organics',
+  'plunge-sediment': 'Plunge pool sediment',
+  'sinter-silica': 'Sinter silica',
+  'dim-eye-ice': 'Dim Eye ice',
+} as const satisfies Record<string, string>
+
+export type MaterialId = keyof typeof materialNames
+
+export const materialIds = Object.keys(materialNames) as MaterialId[]
+
+/** The workshop name for a sample id, or the id itself if it is not a known material. */
+export function materialName(id: string): string {
+  return (materialNames as Record<string, string>)[id] ?? id
+}
+
+/** Whether Percy holds the material `def` needs, analysed. True when it needs none. */
+export function hasMaterial(campaign: Partial<Pick<Campaign, 'materials'>>, def: UpgradeDef): boolean {
+  return !def.material || (campaign.materials ?? []).includes(def.material)
+}
+
 const effectKeys = [
   'capacityWh',
   'panelPeakWatts',
@@ -261,7 +292,7 @@ export function buyCheck(
   if (isOwned(campaign, id)) return 'owned'
   if (!isOffered(campaign, def)) return 'not-offered'
   if (!canAfford(campaign, def)) return 'insight'
-  if (def.material && !(campaign.materials ?? []).includes(def.material)) return 'material'
+  if (!hasMaterial(campaign, def)) return 'material'
   return 'ok'
 }
 
@@ -311,7 +342,7 @@ function buyNotice(check: BuyCheck, def: UpgradeDef | undefined): string {
   if (!def || check === 'unknown') return 'That upgrade does not exist.'
   if (check === 'owned') return `${def.name} is already installed.`
   if (check === 'not-offered') return `${def.name} is not on offer at this stop.`
-  if (check === 'material') return `${def.name} needs a material Percy does not have yet.`
+  if (check === 'material') return `${def.name} needs a ${materialName(def.material ?? '')} sample from Percy's lab.`
   return `${def.name} needs ${def.cost} Insight.`
 }
 
@@ -327,6 +358,29 @@ export function ownedParts(owned: readonly string[], defs: readonly UpgradeDef[]
     if (def) parts.add(def.part)
   }
   return parts
+}
+
+/** An upgrade's tier within its part, in content order: Battery I is 1, Battery III is 3. */
+export function upgradeTier(def: UpgradeDef, defs: readonly UpgradeDef[] = upgrades): number {
+  const same = defs.filter((other) => other.part === def.part)
+  return same.findIndex((other) => other.id === def.id) + 1
+}
+
+/**
+ * The highest tier installed for each part, for the model: Battery III alone
+ * draws all three packs. An id in `extra` (the one being fitted) counts too.
+ */
+export function partLevels(
+  owned: readonly string[],
+  extra?: string,
+  defs: readonly UpgradeDef[] = upgrades,
+): Map<UpgradePart, number> {
+  const levels = new Map<UpgradePart, number>()
+  for (const id of extra ? [...owned, extra] : owned) {
+    const def = upgradeById(id, defs)
+    if (def) levels.set(def.part, Math.max(levels.get(def.part) ?? 0, upgradeTier(def, defs)))
+  }
+  return levels
 }
 
 /* Derived configs */
@@ -500,6 +554,20 @@ export type CraftStats = {
   dustRate: number
   /** Share of the wind's push the craft feels, 1 is stock. */
   windFelt: number
+  /** Samples Ginny can carry at once. */
+  carryCapacity: number
+  /** 1 with the drill sampler fitted. */
+  drill: number
+  /** 1 with the spectrometer fitted. */
+  spectrometer: number
+  /** 1 with the ground radar fitted. */
+  radar: number
+  /** 1 with the landing light fitted. */
+  landingLight: number
+  /** How far a shot can be taken from, 1 is stock. */
+  shotReach: number
+  /** Share of the stock night heating draw, 1 is stock. */
+  heaterDraw: number
 }
 
 export function craftStats(
@@ -524,6 +592,13 @@ export function craftStats(
     bladeToughness: flight.bladeToughness ?? 1,
     dustRate: total.dustRateScale,
     windFelt: total.windScale,
+    carryCapacity: carryCapacityFor(owned, defs),
+    drill: hasEffect(owned, 'drill', defs) ? 1 : 0,
+    spectrometer: hasEffect(owned, 'spectrometer', defs) ? 1 : 0,
+    radar: hasEffect(owned, 'radar', defs) ? 1 : 0,
+    landingLight: hasLandingLight(owned, defs) ? 1 : 0,
+    shotReach: shotRadiusScaleFor(owned, defs),
+    heaterDraw: heaterScaleFor(owned, defs),
   }
 }
 
@@ -544,6 +619,7 @@ function minutesSeconds(seconds: number): string {
 }
 
 const percent = (value: number) => `${Math.round(value * 100)}%`
+const fitted = (value: number) => (value > 0 ? 'fitted' : 'none')
 
 export const statSpecs: Record<StatKey, StatSpec> = {
   massKg: { label: 'Mass', better: 'lower', format: (v) => `${v.toFixed(2)} kg`, epsilon: 0.001 },
@@ -558,6 +634,18 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   bladeToughness: { label: 'Blade toughness', better: 'higher', format: (v) => (v === 1 ? 'stock' : `${+v.toFixed(1)}×`), epsilon: 0.01 },
   dustRate: { label: 'Panel dust build-up', better: 'lower', format: percent, epsilon: 0.005 },
   windFelt: { label: 'Gust push', better: 'lower', format: percent, epsilon: 0.005 },
+  carryCapacity: {
+    label: 'Sample box',
+    better: 'higher',
+    format: (v) => `${v} ${v === 1 ? 'sample' : 'samples'}`,
+    epsilon: 0.5,
+  },
+  drill: { label: 'Rock drill', better: 'higher', format: fitted, epsilon: 0.5 },
+  spectrometer: { label: 'Spectrometer', better: 'higher', format: fitted, epsilon: 0.5 },
+  radar: { label: 'Ground radar', better: 'higher', format: fitted, epsilon: 0.5 },
+  landingLight: { label: 'Landing light', better: 'higher', format: fitted, epsilon: 0.5 },
+  shotReach: { label: 'Camera reach', better: 'higher', format: percent, epsilon: 0.005 },
+  heaterDraw: { label: 'Night heating draw', better: 'lower', format: percent, epsilon: 0.005 },
 }
 
 /** The stats the workshop lists for Ginny, in order. Others appear only as changes. */
@@ -570,9 +658,17 @@ export const shownStats: readonly StatKey[] = [
   'peakUploadKbps',
   'radioRangeMetres',
   'safeLandingSpeed',
+  'carryCapacity',
 ]
 
 const changeOrder: readonly StatKey[] = [
+  'drill',
+  'carryCapacity',
+  'spectrometer',
+  'radar',
+  'landingLight',
+  'shotReach',
+  'heaterDraw',
   'capacityWh',
   'peakUploadKbps',
   'radioRangeMetres',

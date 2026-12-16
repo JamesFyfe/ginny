@@ -107,8 +107,55 @@ const drawings: Partial<Record<UpgradePart, ReactNode>> = {
   ),
   camera: (
     <>
-      <circle cx="32" cy="32" r="10" />
-      <circle cx="32" cy="32" r="4" fill={accent} stroke={accent} />
+      <rect x="12" y="22" width="22" height="20" rx="3" />
+      <path d="M34 26h8l8-4v20l-8-4h-8" />
+      <circle cx="23" cy="32" r="5" fill={accent} stroke={accent} />
+      <path d="M54 26v12" stroke={accent} />
+    </>
+  ),
+  spectrometer: (
+    <>
+      <rect x="14" y="16" width="26" height="18" rx="2" />
+      <circle cx="27" cy="34" r="3" fill={accent} stroke={accent} />
+      <path d="M27 38l-8 16M27 38l0 16M27 38l8 16" stroke={dim} />
+      <path d="M44 46h3M48 46h3M52 46h3" stroke={accent} strokeWidth="3" />
+      <path d="M44 52h12" stroke={dim} />
+    </>
+  ),
+  sampler: (
+    <>
+      <path d="M10 14h44" />
+      <rect x="24" y="14" width="16" height="12" rx="2" />
+      <path d="M32 26v16l-3 4 3 4 3-4-3-4" stroke={accent} />
+      <path d="M8 54h48" stroke={dim} />
+      <path d="M26 50c2 2 10 2 12 0" stroke={dim} />
+    </>
+  ),
+  radar: (
+    <>
+      <path d="M14 14h36" />
+      <rect x="18" y="16" width="28" height="4" rx="1" fill={accent} stroke={accent} />
+      <path d="M22 30a14 6 0 0 0 20 0M18 38a20 8 0 0 0 28 0" stroke={accent} />
+      <path d="M8 46h48" stroke={dim} />
+      <path d="M14 54h12M32 52h18" stroke={dim} />
+    </>
+  ),
+  flashlight: (
+    <>
+      <path d="M10 14h44" />
+      <path d="M26 14v6h12v-6" />
+      <path d="M28 20h8" stroke={accent} strokeWidth="3" />
+      <path d="M28 22l-12 30M36 22l12 30" stroke={accent} />
+      <path d="M8 54h48" stroke={dim} />
+    </>
+  ),
+  heater: (
+    <>
+      <rect x="14" y="20" width="32" height="26" rx="3" />
+      <rect x="46" y="28" width="4" height="10" rx="1" />
+      <path d="M14 27h32M14 33h32M14 39h32" stroke={accent} />
+      <path d="M22 16c-2-3 2-5 0-8M32 16c-2-3 2-5 0-8M42 16c-2-3 2-5 0-8" stroke={accent} />
+      <path d="M10 54l4-4M54 54l-4-4" stroke={dim} />
     </>
   ),
 }

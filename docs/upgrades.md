@@ -16,20 +16,22 @@ Rule of thumb: Insight from an area's required missions roughly pays for the nex
 | Dust-shedding coat | `coating-1` | 1 | 25 | | 60% less panel dust | | Built |
 | Carbon blade edges | `blades-tough` | 1 | 40 | | Blades survive clipping rocks | Pays off in the foothills | Built |
 | Long blades | `rotors-long` | 2 | 70 | | 14% more thrust, 8% less hover power, +0.05 kg | | Built |
-| Battery II | `battery-2` | 3 | 60 | Knolls pebbles (iron and manganese oxides for the electrodes) | 9 → 12 Wh | Quarry floor, the canyon | Planned |
-| Drill sampler | `sampler-1` | 3 | 60 | Float rock (iron-nickel for the bit) | Rock cores; carry 2 samples | Quarry floor and later samples | Planned |
-| Spectrometer | `spectrometer` | 4 | 50 | Quarry floor mud | Mineral readings, a new shot kind | Two benches | Planned |
-| Solar II | `solar-2` | 4 | 60 | Knolls pebbles | Panel 20 → 28 W peak | | Planned |
-| Camera II | `camera-2` | 5 | 40 | | Zoom: shot radius limits relax | Foresets helps | Planned |
-| Rotors II | `rotors-2` | 5 | 60 | Float rock (iron for the motor magnets) | Less hover power, more thrust | The canyon | Planned |
+| Battery II | `battery-2` | 3 | 60 | Knolls pebbles (iron and manganese oxides for the electrodes) | 9 → 12 Wh, +0.06 kg | Quarry floor, the canyon | Built |
+| Drill sampler | `sampler-1` | 3 | 60 | Float rock (iron-nickel for the bit) | Drill tool for rock cores; carry 1 → 2 samples | Quarry floor and later samples | Built |
+| Spectrometer | `spectrometer` | 4 | 50 | Quarry floor mud | Mineral readings, a new shot kind | Two benches | Built |
+| Solar II | `solar-2` | 4 | 60 | Knolls pebbles | Panel 20 → 28 W peak | | Built |
+| Camera II | `camera-2` | 5 | 40 | | Zoom: shot radii 1.4× | Foresets helps | Built |
+| Rotors II | `rotors-2` | 5 | 60 | Float rock (iron for the motor magnets) | 12% less hover power, 8% more thrust; stacks with Rotors I and Long blades | The canyon | Built |
 | Gust damper | `gyro-1` | 6 | 50 | | Wind effect halved | The Narrows helps | Built |
-| Landing light | `light-1` | 6 | 50 | Spherule glass (the lens) | Lights the ground ahead and below; dark shots | Alcove, night mission, Umbra, the pit | Planned |
-| Antenna II | `antenna-2` | 7 | 70 | Plunge pool sediment | Longer range; relay from the volcano ledges | The climb | Planned |
-| Battery III | `battery-3` | 8 | 90 | Sinter silica | 12 → 16 Wh | The climb | Planned |
-| Ground radar | `radar-1` | 8 | 80 | | Buried ice and layers, a new shot kind | Dim Eye | Planned |
-| Battery heater | `heater-1` | 9 | 60 | Dim Eye ice (salts for the insulation) | Halves the night heating drain | The climb helps | Planned |
+| Landing light | `light-1` | 6 | 50 | Spherule glass (the lens) | Lights the ground ahead and below; dark shots (toggle L) | Alcove, night mission, Umbra, the pit | Built |
+| Antenna II | `antenna-2` | 7 | 70 | Plunge pool sediment | Range 1500 m (Percy on the foothills ridge hears the summit), faster link | The climb | Built |
+| Battery III | `battery-3` | 8 | 90 | Sinter silica | 12 → 16 Wh, +0.08 kg | The climb | Built |
+| Ground radar | `radar-1` | 8 | 80 | | Buried ice and layers, a new shot kind | Dim Eye | Built |
+| Battery heater | `heater-1` | 9 | 60 | Dim Eye ice (salts for the insulation) | Halves the night heating drain | The climb helps | Built |
 
-Planned ids are suggestions; keep them if nothing else claims them.
+Material ids in `upgrades.json` are sample ids (`knoll-pebbles`, `float-rock`, `quarry-mud`, `spherule-glass`, `plunge-sediment`, `sinter-silica`, `dim-eye-ice`); the workshop names them, shows Percy's store and the filled sample tubes, and refuses a buy without its material. Every upgrade draws placeholder hardware on Ginny (`src/scene/Drone.tsx`); GLBs can replace them on the same attachment points.
+
+With Battery I, Battery II and Rotors II (the main path), a pack cruises about 1.4 km (`upgrades.test.ts`).
 
 ## Required purchases on the main path
 

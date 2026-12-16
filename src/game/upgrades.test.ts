@@ -15,14 +15,33 @@ import {
   type Campaign,
 } from './campaign.ts'
 import { panelFactor, stepDust } from './dust.ts'
-import { rotorPowerWatts, thrustNewtons } from './flight.ts'
+import {
+  createFlightState,
+  flightFixedDt,
+  flightPowerWatts,
+  rotorPowerWatts,
+  simulateFlight,
+  stepFlight,
+  thrustNewtons,
+  type FlightInput,
+} from './flight.ts'
+import { fullBattery, stepBattery } from './power.ts'
 import { linkBytesPerSecond } from './transfer.ts'
 import {
   availableUpgrades,
   beginInstall,
   buyCheck,
   buyUpgrade,
+  carryCapacityFor,
   craftStats,
+  hasLandingLight,
+  heaterScaleFor,
+  instrumentsFor,
+  materialIds,
+  materialName,
+  partLevels,
+  shotRadiusScaleFor,
+  toolsFor,
   dustConfigFor,
   flightConfigFor,
   newlyOffered,
@@ -87,7 +106,21 @@ describe('offers and buying', () => {
       'coating-1',
       'blades-tough',
     ])
-    expect(upcomingUpgrades(silt).map((def) => def.id)).toEqual(['rotors-long', 'gyro-1'])
+    expect(upcomingUpgrades(silt).map((def) => def.id)).toEqual([
+      'rotors-long',
+      'battery-2',
+      'sampler-1',
+      'spectrometer',
+      'solar-2',
+      'camera-2',
+      'rotors-2',
+      'gyro-1',
+      'light-1',
+      'antenna-2',
+      'battery-3',
+      'radar-1',
+      'heater-1',
+    ])
   })
 
   it('the workshop shows only what is on offer and not yet installed', () => {
@@ -99,7 +132,8 @@ describe('offers and buying', () => {
     expect(newlyOffered(0, 1).map((def) => def.id)).toEqual(['solar-1', 'rotors-1', 'coating-1', 'blades-tough'])
     expect(newlyOffered(1, 1)).toEqual([])
     expect(upgradeNews(1, 2)).toBe(' New upgrade at the rover workshop: Long blades.')
-    expect(upgradeNews(5, 6)).toBe(' New upgrade at the rover workshop: Gust damper.')
+    expect(upgradeNews(5, 6)).toBe(' New upgrades at the rover workshop: Gust damper and Landing light.')
+    expect(upgradeNews(8, 9)).toBe(' New upgrade at the rover workshop: Battery heater.')
     expect(upgradeNews(1, 1)).toBe('')
   })
 
@@ -361,5 +395,218 @@ describe('panel dust', () => {
     const owned = campaign({ owned: ['battery-1'], batteryWh: powerTuning.capacityWh - 0.1 })
     const after = waitSeconds(owned, 3 * 3600, 4)
     expect(after.batteryWh).toBeGreaterThan(powerTuning.capacityWh)
+  })
+})
+
+/* The full ladder (docs/upgrades.md) */
+
+const ladder: [id: string, stop: number, cost: number, material?: string][] = [
+  ['battery-1', 0, 30],
+  ['antenna-1', 0, 30],
+  ['legs-1', 0, 20],
+  ['solar-1', 1, 35],
+  ['rotors-1', 1, 45],
+  ['coating-1', 1, 25],
+  ['blades-tough', 1, 40],
+  ['rotors-long', 2, 70],
+  ['battery-2', 3, 60, 'knoll-pebbles'],
+  ['sampler-1', 3, 60, 'float-rock'],
+  ['spectrometer', 4, 50, 'quarry-mud'],
+  ['solar-2', 4, 60, 'knoll-pebbles'],
+  ['camera-2', 5, 40],
+  ['rotors-2', 5, 60, 'float-rock'],
+  ['gyro-1', 6, 50],
+  ['light-1', 6, 50, 'spherule-glass'],
+  ['antenna-2', 7, 70, 'plunge-sediment'],
+  ['battery-3', 8, 90, 'sinter-silica'],
+  ['radar-1', 8, 80],
+  ['heater-1', 9, 60, 'dim-eye-ice'],
+]
+
+/** Upgrades the main path needs (docs/upgrades.md "Required purchases"). */
+const requiredUpgrades = [
+  'battery-1',
+  'battery-2',
+  'sampler-1',
+  'spectrometer',
+  'rotors-2',
+  'light-1',
+  'antenna-2',
+  'battery-3',
+  'radar-1',
+]
+
+/** Samples from optional missions. Every other material comes from a required one. */
+const optionalMaterials = ['channel-sandstone']
+
+describe('the upgrade ladder', () => {
+  it('has all 20 upgrades with their stops, costs and materials', () => {
+    expect(upgrades.map((def) => [def.id, def.stop, def.cost, def.material])).toEqual(
+      ladder.map(([id, stop, cost, material]) => [id, stop, cost, material]),
+    )
+  })
+
+  it('lists stops in order, so the workshop reads down the ladder', () => {
+    const stops = upgrades.map((def) => def.stop)
+    expect(stops).toEqual([...stops].sort((a, b) => a - b))
+  })
+
+  it('every material is a known sample id with a name', () => {
+    expect(materialIds).toHaveLength(10)
+    for (const def of upgrades) {
+      if (!def.material) continue
+      expect(materialIds, def.id).toContain(def.material)
+      expect(materialName(def.material)).not.toBe(def.material)
+    }
+  })
+
+  it('the main path never needs a material from an optional mission', () => {
+    for (const id of requiredUpgrades) {
+      const material = def(id).material
+      if (material) expect(optionalMaterials, id).not.toContain(material)
+    }
+  })
+
+  it('tier 1 needs no material', () => {
+    for (const id of ['battery-1', 'antenna-1', 'legs-1', 'solar-1', 'rotors-1', 'coating-1', 'blades-tough']) {
+      expect(def(id).material, id).toBeUndefined()
+    }
+  })
+
+  it('refuses a buy without its material, and allows it once Percy holds it (not used up)', () => {
+    const rich = campaign({ insight: 1000, rover: atStop(5), materials: [] })
+    expect(buyCheck(rich, 'rotors-2')).toBe('material')
+    const refused = buyUpgrade(rich, 'rotors-2')
+    expect(refused.owned).toEqual([])
+    expect(refused.insight).toBe(1000)
+    expect(refused.notice).toMatch(/Float rock/)
+    const stocked = { ...rich, materials: ['float-rock'] }
+    expect(buyCheck(stocked, 'rotors-2')).toBe('ok')
+    const once = buyUpgrade(stocked, 'rotors-2')
+    expect(once.owned).toEqual(['rotors-2'])
+    expect(once.materials).toEqual(['float-rock'])
+    expect(buyCheck(once, 'sampler-1')).toBe('ok')
+    // Insight is checked before the material.
+    expect(buyCheck({ ...rich, insight: 0 }, 'rotors-2')).toBe('insight')
+    // Upgrades without one never ask.
+    expect(buyCheck(rich, 'camera-2')).toBe('ok')
+  })
+})
+
+describe('new upgrade effects', () => {
+  it('Battery II and III: 12 and 16 Wh, each heavier', () => {
+    expect(powerConfigFor(['battery-1', 'battery-2']).capacityWh).toBe(12)
+    expect(powerConfigFor(['battery-2']).capacityWh).toBe(12)
+    expect(powerConfigFor(['battery-1', 'battery-2', 'battery-3']).capacityWh).toBe(16)
+    const two = flightConfigFor(flightTuning, ['battery-1', 'battery-2']).mass
+    const three = flightConfigFor(flightTuning, ['battery-1', 'battery-2', 'battery-3']).mass
+    expect(two).toBeGreaterThan(flightConfigFor(flightTuning, ['battery-1']).mass)
+    expect(three).toBeGreaterThan(two)
+  })
+
+  it('Solar II: 28 W peak', () => {
+    expect(powerConfigFor(['solar-1', 'solar-2']).panelPeakWatts).toBe(28)
+  })
+
+  it('Rotors II stacks with Rotors I and Long blades', () => {
+    const one = flightConfigFor(flightTuning, ['rotors-1'])
+    const both = flightConfigFor(flightTuning, ['rotors-1', 'rotors-2'])
+    expect(both.hoverPowerWatts).toBeCloseTo(one.hoverPowerWatts * def('rotors-2').effects.hoverPowerScale!)
+    expect(both.thrustToWeight).toBeCloseTo(one.thrustToWeight * def('rotors-2').effects.thrustScale!)
+    const all = flightConfigFor(flightTuning, ['rotors-1', 'rotors-long', 'rotors-2'])
+    expect(all.hoverPowerWatts).toBeLessThan(both.hoverPowerWatts)
+  })
+
+  it('Antenna II: Percy at the foothills camp hears Ginny at the summit, about 1.3 km off', () => {
+    const radio = radioConfigFor(['antenna-2'])
+    expect(radio.maxRangeMetres).toBeGreaterThanOrEqual(1400)
+    expect(linkBytesPerSecond(1300, radio)).toBeGreaterThan(0)
+    expect(linkBytesPerSecond(1300, radioConfigFor(['antenna-1']))).toBe(0)
+    // A 2 MB picture sends from the summit within a few game hours.
+    expect(2_000_000 / linkBytesPerSecond(1300, radio)).toBeLessThan(4 * 3600)
+    expect(linkBytesPerSecond(200, radio)).toBeGreaterThan(linkBytesPerSecond(200, radioConfigFor(['antenna-1'])))
+  })
+
+  it('tools: the scoop always, the drill with the Drill sampler', () => {
+    expect(toolsFor([])).toEqual(['scoop'])
+    expect(toolsFor(['battery-1', 'sampler-1'])).toEqual(['scoop', 'drill'])
+  })
+
+  it('carry: one sample, two with the Drill sampler', () => {
+    expect(carryCapacityFor([])).toBe(1)
+    expect(carryCapacityFor(['battery-2'])).toBe(1)
+    expect(carryCapacityFor(['sampler-1'])).toBe(2)
+  })
+
+  it('instruments: spectrometer and ground radar', () => {
+    expect(instrumentsFor([])).toEqual([])
+    expect(instrumentsFor(['spectrometer'])).toEqual(['spectrometer'])
+    expect(instrumentsFor(['radar-1', 'spectrometer'])).toEqual(['spectrometer', 'radar'])
+  })
+
+  it('landing light, battery heater and Camera II', () => {
+    expect(hasLandingLight([])).toBe(false)
+    expect(hasLandingLight(['light-1'])).toBe(true)
+    expect(heaterScaleFor([])).toBe(1)
+    expect(heaterScaleFor(['heater-1'])).toBe(0.5)
+    expect(shotRadiusScaleFor([])).toBe(1)
+    expect(shotRadiusScaleFor(['camera-2'])).toBeCloseTo(1.4)
+  })
+
+  it('the workshop names the new effects', () => {
+    expect(statChanges([], 'sampler-1').slice(0, 2)).toMatchObject([
+      { key: 'drill', from: 'none', to: 'fitted', improves: true },
+      { key: 'carryCapacity', from: '1 sample', to: '2 samples', improves: true },
+    ])
+    expect(statChanges([], 'spectrometer')[0]).toMatchObject({ key: 'spectrometer', improves: true })
+    expect(statChanges([], 'radar-1')[0]).toMatchObject({ key: 'radar', improves: true })
+    expect(statChanges([], 'light-1')[0]).toMatchObject({ key: 'landingLight', improves: true })
+    expect(statChanges([], 'camera-2')[0]).toMatchObject({ key: 'shotReach', from: '100%', to: '140%' })
+    expect(statChanges([], 'heater-1')[0]).toMatchObject({ key: 'heaterDraw', to: '50%', improves: true })
+  })
+
+  it('counts part levels for the model', () => {
+    const levels = partLevels(['battery-1', 'battery-2', 'antenna-1'], 'battery-3')
+    expect(levels.get('battery')).toBe(3)
+    expect(levels.get('antenna')).toBe(1)
+    expect(partLevels(['battery-1'], 'battery-1').get('battery')).toBe(1)
+    expect(partLevels(['battery-3']).get('battery')).toBe(3)
+    expect(partLevels(['antenna-2']).get('antenna')).toBe(2)
+    expect(partLevels([]).size).toBe(0)
+  })
+})
+
+describe('range per charge with Battery II and Rotors II', () => {
+  const flat = { height: () => 0, normal: () => ({ x: 0, y: 1, z: 0 }) }
+
+  /** Cruise a full pack flat with the fixed-step model, as power.test.ts does for stock. */
+  function cruise(owned: string[]): number {
+    const config = { ...flightConfigFor(flightTuning, owned), windX: 0, windZ: 0, windAccelX: 0, windAccelZ: 0 }
+    const power = powerConfigFor(owned)
+    const hover = Math.sqrt(1 / config.thrustToWeight)
+    const input: FlightInput = { pitch: -0.8, roll: 0, yaw: 0, collective: 0, controlMode: 'assisted' }
+    const start = createFlightState({
+      airborne: true,
+      collective: hover,
+      rotorSpeed: hover,
+      position: { x: 0, y: 200, z: 0 },
+    })
+    let state = simulateFlight(start, input, 40, config, flat)
+    let wh = fullBattery(power)
+    let metres = 0
+    let seconds = 0
+    while (wh > 0 && seconds < 900) {
+      wh = stepBattery(wh, flightFixedDt, flightPowerWatts(state.rotorSpeed, state.velocity, config), 0, 1, 1, power)
+      state = stepFlight(state, input, flightFixedDt, config, flat)
+      metres += Math.hypot(state.velocity.x, state.velocity.z) * flightFixedDt
+      seconds += flightFixedDt
+    }
+    return metres
+  }
+
+  it('the main path (Battery I, II, Rotors II) cruises about 1.2–1.5 km', () => {
+    const metres = cruise(['battery-1', 'battery-2', 'rotors-2'])
+    expect(metres).toBeGreaterThan(1200)
+    expect(metres).toBeLessThan(1550)
   })
 })

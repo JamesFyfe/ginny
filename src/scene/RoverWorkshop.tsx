@@ -1,8 +1,14 @@
 import { panelFactor } from '../game/dust.ts'
+import { tubesFilled } from '../game/lab.ts'
 import {
   availableUpgrades,
   canAfford,
   craftStats,
+  hasLandingLight,
+  hasMaterial,
+  instrumentsFor,
+  materialName,
+  toolsFor,
   shownStats,
   statChanges,
   statSpecs,
@@ -60,6 +66,9 @@ function WorkshopWindow() {
   const available = availableUpgrades(live)
   const stats = craftStats(live.owned)
   const installed = live.owned.flatMap((id) => upgradeById(id) ?? [])
+  const tools = toolsFor(live.owned)
+  const instruments = instrumentsFor(live.owned)
+  const tubes = tubesFilled(live)
   const dustPct = Math.round(live.panelDust * 100)
   const dusty = live.panelDust >= 0.005
   // The gas puff would be lost in the downwash, and a moving rotor is no place for an arm.
@@ -106,6 +115,34 @@ function WorkshopWindow() {
               ))}
             </dl>
 
+            <h3 className="label workshop-subhead">Equipment</h3>
+            <dl className="workshop-stats">
+              <div>
+                <dt>Sample tools</dt>
+                <dd>{tools.map(capitalise).join(', ')}</dd>
+              </div>
+              <div>
+                <dt>Instruments</dt>
+                <dd>{instruments.length > 0 ? instruments.map(instrumentName).join(', ') : 'Camera only'}</dd>
+              </div>
+              <div>
+                <dt>Landing light</dt>
+                <dd>{hasLandingLight(live.owned) ? 'Fitted (L)' : 'None'}</dd>
+              </div>
+            </dl>
+
+            <h3 className="label workshop-subhead">Percy's store</h3>
+            {live.materials.length > 0 ? (
+              <ul className="workshop-installed">
+                {live.materials.map((id) => (
+                  <li key={id}>{materialName(id)}</li>
+                ))}
+              </ul>
+            ) : (
+              <p className="workshop-note">No analysed samples yet.</p>
+            )}
+            <p className="workshop-note">Sample tubes filled: {tubes}</p>
+
             <h3 className="label workshop-subhead">Installed</h3>
             {installed.length > 0 ? (
               <ul className="workshop-installed">
@@ -148,6 +185,7 @@ function WorkshopWindow() {
                     def={def}
                     owned={live.owned}
                     affordable={canAfford(live, def)}
+                    stocked={hasMaterial(live, def)}
                     short={def.cost - live.insight}
                     disabled={busy}
                     onBuy={() => buy(def)}
@@ -171,6 +209,7 @@ function UpgradeCard({
   def,
   owned,
   affordable,
+  stocked,
   short,
   disabled,
   onBuy,
@@ -178,6 +217,8 @@ function UpgradeCard({
   def: UpgradeDef
   owned: readonly string[]
   affordable: boolean
+  /** Percy holds the material it needs, or it needs none. */
+  stocked: boolean
   short: number
   disabled: boolean
   onBuy: () => void
@@ -201,6 +242,16 @@ function UpgradeCard({
               </span>
             </li>
           ))}
+          {def.material ? (
+            <li className={stocked ? 'gain' : 'cost'}>
+              <span className="upgrade-stat-label">Needs</span>
+              <span className="upgrade-stat-value">
+                {stocked
+                  ? `${materialName(def.material)} (in store)`
+                  : `a ${materialName(def.material)} sample from Percy's lab`}
+              </span>
+            </li>
+          ) : null}
         </ul>
       </div>
       <div className="upgrade-buy">
@@ -208,13 +259,21 @@ function UpgradeCard({
         <button
           type="button"
           className="workshop-buy"
-          disabled={!affordable || disabled}
+          disabled={!affordable || !stocked || disabled}
           onMouseDown={keepFlightKeys}
           onClick={onBuy}
         >
-          {affordable ? 'Install' : `${short} more`}
+          {!affordable ? `${short} more` : stocked ? 'Install' : 'Needs sample'}
         </button>
       </div>
     </li>
   )
+}
+
+function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
+}
+
+function instrumentName(kind: string): string {
+  return kind === 'radar' ? 'Ground radar' : capitalise(kind)
 }
