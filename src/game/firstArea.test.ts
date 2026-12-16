@@ -47,12 +47,19 @@ function fly(campaign: Campaign, id: string): Campaign {
       // Camera straight down from over the spot: frames the rover on rover shots.
       view: { x: at.x + 1, y: agl + 1, z: at.z, dx: -1 / Math.hypot(1, agl), dy: -agl / Math.hypot(1, agl), dz: 0 },
     }
+    if (shot.sample) {
+      // Landed at the site: the scoop or drill takes a sample, carried to Percy's arm.
+      const carried = next.carried.length
+      next = takePhoto(next, ctx)
+      expect(next.carried.length, `${id} / ${shot.label}: ${next.notice}`).toBe(carried + 1)
+      continue
+    }
     const before = next.files.length
     next = takePhoto(next, ctx)
     expect(next.files.length, `${id} / ${shot.label}: ${next.notice}`).toBe(before + 1)
   }
-  // Fly home and let it send.
-  for (let hour = 0; hour < 6 && status(next, id) !== 'complete'; hour += 1) {
+  // Fly home and wait beside Percy: files send, samples are handed over and analysed.
+  for (let hour = 0; hour < 12 && status(next, id) !== 'complete'; hour += 1) {
     next = waitSeconds(next, 3600, beside)
   }
   expect(status(next, id)).toBe('complete')

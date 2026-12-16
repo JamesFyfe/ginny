@@ -27,6 +27,7 @@ import { hash2 } from '../game/noise.ts'
 import { rockOrientation, type RockInstance } from '../game/rocks.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { rockFullGeometry } from './rockLodGeometry.ts'
+import { UmbraTube } from './UmbraTube.tsx'
 import { ventifactGeometry } from './ventifactGeometry.ts'
 
 const dummy = new Object3D()
@@ -36,12 +37,13 @@ const dummy = new Object3D()
  * grains and the float rock. The dust-devil tracks and the stain
  * under the spherules are in the ground colour (game/siteGround.ts). The
  * ventifacts and the float rock are also in the collision world, from the same
- * placements (config/sites.ts siteRocks).
+ * placements (config/sites.ts siteRocks). Umbra Tube's roof is here too.
  */
 export function SiteFeatures() {
   return (
     <group>
       <Spherules />
+      <UmbraTube />
       <Suspense fallback={null}>
         <SiteRocks />
       </Suspense>

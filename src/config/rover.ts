@@ -153,10 +153,10 @@ export const roverScienceText: Record<RoverScienceKind, { start: string; doing: 
 
 /**
  * Off the pad first. The route on the map starts at the helicopter's pad, but
- * the rover is parked beside it, so it backs out north-east before turning
- * for Silt Flats, which keeps it about 4 m or more from the pad centre.
+ * the rover is parked beside it, facing it, so it swings out west, away from
+ * the helicopter, before heading north-north-west for Silt Flats.
  */
-export const padExit: readonly { x: number; z: number }[] = [{ x: 5, z: -6.5 }]
+export const padExit: readonly { x: number; z: number }[] = [{ x: -7, z: -1 }]
 
 /** Stop 0 is the pad; then the nine route stops from docs/map.md. */
 export const roverStops: readonly RoverStopDef[] = [

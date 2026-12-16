@@ -160,8 +160,10 @@ export function createMeshSolids(
   assets: readonly { role: string; file?: string; radius?: number }[],
   rover: { x: number; z: number; yaw: number },
   library: CollisionLibrary,
+  /** Fixed boxes beside the ground and rocks, such as Umbra Tube's roof. */
+  fixed: readonly Obstacle[] = [],
 ): SolidWorld {
-  return new Simulation([], { terrain, rocks, assets, rover, library })
+  return new Simulation(fixed, { terrain, rocks, assets, rover, library })
 }
 
 class Simulation {
@@ -216,6 +218,7 @@ class Simulation {
     this.craftColliders = []
     if (meshes) {
       this.addMeshWorld(meshes)
+      this.addObstacles(primitives)
       this.addDrone(meshes.library.drone)
     } else {
       this.addObstacles(primitives)
