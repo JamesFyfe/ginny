@@ -10,7 +10,7 @@ import { useCampaign } from '../state/campaign.ts'
 
 /**
  * A thin dotted circle on the ground around each place the open mission's next
- * shot is taken from. Nothing else: the briefing says how to find it. Follows the
+ * shot is taken from, or, for a picture of something, a small one round the subject. Nothing else: the briefing says how to find it. Follows the
  * mission picked on the board. Nothing when the board is empty.
  */
 export function MissionMarkers() {
@@ -36,7 +36,8 @@ export function MissionMarkers() {
 
 function ShotMarker({ shot }: { shot: ShotDef }) {
   const group = useRef<Group>(null)
-  const radius = shot.radius ?? 5
+  // A framed picture marks its subject; a landing, sample or arrival marks the area to land in.
+  const radius = shot.frame ? markerTuning.subjectRingMetres : (shot.radius ?? 5)
   const ring = useMemo(() => dottedRing(radius), [radius])
   const placed = useRef<{ x: number; z: number } | null>(null)
   useEffect(() => () => ring.dispose(), [ring])

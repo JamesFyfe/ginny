@@ -94,13 +94,14 @@ describe('upgrade content', () => {
 describe('offers and buying', () => {
   it('offers by rover stop', () => {
     const pad = campaign()
-    expect(offeredUpgrades(pad).map((def) => def.id)).toEqual(['battery-1', 'antenna-1', 'legs-1'])
+    expect(offeredUpgrades(pad).map((def) => def.id)).toEqual(['battery-1', 'antenna-1', 'legs-1', 'scoop-1'])
     expect(upcomingUpgrades(pad).map((def) => def.id)).toContain('solar-1')
     const silt = campaign({ rover: atStop(1) })
     expect(offeredUpgrades(silt).map((def) => def.id)).toEqual([
       'battery-1',
       'antenna-1',
       'legs-1',
+      'scoop-1',
       'solar-1',
       'rotors-1',
       'coating-1',
@@ -125,7 +126,7 @@ describe('offers and buying', () => {
 
   it('the workshop shows only what is on offer and not yet installed', () => {
     const c = campaign({ owned: ['antenna-1'] })
-    expect(availableUpgrades(c).map((def) => def.id)).toEqual(['battery-1', 'legs-1'])
+    expect(availableUpgrades(c).map((def) => def.id)).toEqual(['battery-1', 'legs-1', 'scoop-1'])
   })
 
   it('names what a newly reached stop offers', () => {
@@ -405,6 +406,7 @@ const ladder: [id: string, stop: number, cost: number, material?: string][] = [
   ['battery-1', 0, 30],
   ['antenna-1', 0, 30],
   ['legs-1', 0, 20],
+  ['scoop-1', 0, 15],
   ['solar-1', 1, 35],
   ['rotors-1', 1, 45],
   ['coating-1', 1, 25],
@@ -426,6 +428,7 @@ const ladder: [id: string, stop: number, cost: number, material?: string][] = [
 
 /** Upgrades the main path needs (docs/upgrades.md "Required purchases"). */
 const requiredUpgrades = [
+  'scoop-1',
   'battery-1',
   'battery-2',
   'sampler-1',
@@ -441,7 +444,7 @@ const requiredUpgrades = [
 const optionalMaterials = ['channel-sandstone']
 
 describe('the upgrade ladder', () => {
-  it('has all 20 upgrades with their stops, costs and materials', () => {
+  it('has all 21 upgrades with their stops, costs and materials', () => {
     expect(upgrades.map((def) => [def.id, def.stop, def.cost, def.material])).toEqual(
       ladder.map(([id, stop, cost, material]) => [id, stop, cost, material]),
     )
@@ -528,8 +531,9 @@ describe('new upgrade effects', () => {
     expect(linkBytesPerSecond(200, radio)).toBeGreaterThan(linkBytesPerSecond(200, radioConfigFor(['antenna-1'])))
   })
 
-  it('tools: the scoop always, the drill with the Drill sampler', () => {
-    expect(toolsFor([])).toEqual(['scoop'])
+  it('tools: the scoop with the Sample scoop, both with the Drill sampler', () => {
+    expect(toolsFor([])).toEqual([])
+    expect(toolsFor(['scoop-1'])).toEqual(['scoop'])
     expect(toolsFor(['battery-1', 'sampler-1'])).toEqual(['scoop', 'drill'])
   })
 

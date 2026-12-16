@@ -176,7 +176,8 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
       for (const [rotor, id] of [[upper, 'rotor_upper'], [lower, 'rotor_lower']] as const) {
         const rest = parts.current.get(id)
         if (!rotor || !rest || loose.has(id)) continue
-        rotor.scale.set(rest.scale.x, rest.scale.y * blade, rest.scale.z * blade)
+        // Blades run along the rotor's z: stretch the span, keep the chord.
+        rotor.scale.set(rest.scale.x, rest.scale.y, rest.scale.z * blade)
       }
       upperBlurMesh.current?.scale.set(1, blade, blade)
       lowerBlurMesh.current?.scale.set(1, blade, blade)
@@ -241,14 +242,17 @@ function attachBlur(rotor: Object3D): Mesh<CircleGeometry, MeshBasicMaterial> {
  */
 
 const upgradeLook = {
-  /** A gold-foil pack strapped to the back of the body, where the chase camera sees it. */
-  battery: { size: [0.12, 0.085, 0.04], offset: [0, -0.02, 0.1], strap: '#3a3632', color: '#c9a24a' },
+  /**
+   * A flat gold-foil pack strapped under the body, centred so the craft stays balanced.
+   * attach_battery sits mid-body; the body's underside is about 0.09 m below it.
+   */
+  battery: { size: [0.12, 0.022, 0.1], offset: [0, -0.103, 0.002], strap: '#3a3632', color: '#c9a24a' },
   /** Whip mast on the solar panel, where Ingenuity's radio antenna sits. */
   antenna: { height: 0.17, radius: 0.004, tip: 0.016, color: '#d9d4cc' },
   /** Wider cell sheet just under the stock panel, so its rim shows all round. */
   solar: { size: [0.53, 0.006, 0.23], offset: [0.025, -0.019, 0], color: '#22314f' },
-  /** Battery II: a second pack behind the first. Battery III: slim packs down each side. */
-  battery2: { size: [0.12, 0.085, 0.035], offset: [0, -0.02, 0.1395] },
+  /** Battery II: a second flat pack under the first. Battery III: slim packs down each side, matched left and right. */
+  battery2: { size: [0.12, 0.02, 0.1], offset: [0, -0.125, 0.002] },
   battery3: { size: [0.035, 0.085, 0.08], offset: [0.1, -0.02, -0.002], color: '#d8d2c4' },
   /** Battery heater: a white insulating wrap over the packs, or a blanket on the body's back with none. */
   heater: { margin: 0.006, blanket: [0.15, 0.1, 0.004], blanketOffset: [0, -0.02, 0.082], color: '#f1ede4' },
@@ -266,14 +270,16 @@ const upgradeLook = {
   spectrometer: { size: [0.03, 0.022, 0.028], offset: [0.034, -0.012, 0.004], color: '#8c939c', window: '#3fa7c9' },
   /** Lamp housing under the body beside the camera; the beam is LandingLight.tsx's. */
   flashlight: { radius: 0.012, height: 0.018, offset: [-0.034, -0.012, 0.004], color: '#3a3632', lens: '#fff6d8' },
-  /** A short coring drill hanging under the body, toward the back. */
-  sampler: { offset: [-0.045, 0.088, 0.03], body: [0.026, 0.03, 0.026], bit: 0.045, bitRadius: 0.005, color: '#9aa1a8', bitColor: '#5b5f66' },
-  /** A flat radar plate under the body, toward the back. */
-  radar: { size: [0.1, 0.005, 0.07], offset: [0.01, 0.1, 0.02], color: '#c7c2b6', edge: '#e08a4c' },
+  /** A short coring drill hanging under the body, toward the back, clear of the battery packs. */
+  sampler: { offset: [-0.078, 0.088, 0.03], body: [0.026, 0.03, 0.026], bit: 0.045, bitRadius: 0.005, color: '#9aa1a8', bitColor: '#5b5f66' },
+  /** A flat radar plate under the body, below the battery packs. */
+  radar: { size: [0.1, 0.005, 0.07], offset: [0.01, 0.066, 0.02], color: '#c7c2b6', edge: '#e08a4c' },
+  /** The sample scoop: a small open cup on a stub arm under the body's front edge. */
+  scoop: { offset: [0.07, 0.085, -0.02], cup: [0.03, 0.016, 0.034], arm: [0.006, 0.03, 0.006], color: '#b8bcc2' },
   /** Graphite tint for the carbon leading edges. */
   bladeEdges: { color: '#2b2d31' },
-  /** How much longer the long blades are. */
-  longBlades: { scale: 1.15 },
+  /** How much longer the long blades are (span only; the chord stays). Big enough to see from the chase view. */
+  longBlades: { scale: 1.3 },
   /**
    * A shock sleeve on each leg, centred between sleeveFrom and sleeveTo of the way
    * from hip to foot (measured off the leg mesh), and a flat pad under the foot. Metres.
@@ -357,6 +363,11 @@ const drillBitGeometry = new CylinderGeometry(drill.bitRadius, drill.bitRadius *
 drillBitGeometry.translate(0, -drill.body[1] / 2 - drill.bit / 2, 0)
 const drillMaterial = new MeshStandardMaterial({ color: drill.color, metalness: 0.7, roughness: 0.35 })
 const drillBitMaterial = new MeshStandardMaterial({ color: drill.bitColor, metalness: 0.9, roughness: 0.3 })
+const scoopLook = upgradeLook.scoop
+const scoopCupGeometry = new BoxGeometry(...scoopLook.cup)
+const scoopArmGeometry = new BoxGeometry(...scoopLook.arm)
+scoopArmGeometry.translate(0, scoopLook.arm[1] / 2, 0)
+const scoopMaterial = new MeshStandardMaterial({ color: scoopLook.color, metalness: 0.75, roughness: 0.35 })
 const radarLook = upgradeLook.radar
 const radarGeometry = new BoxGeometry(...radarLook.size)
 const radarEdgeGeometry = new BoxGeometry(radarLook.size[0] + 0.004, radarLook.size[1] * 0.6, 0.006)
@@ -558,6 +569,10 @@ function fitUpgrades(
   if (level('sampler') >= 1) {
     const head = fit('sampler', 'attach_sampler', new Mesh(drillBodyGeometry, drillMaterial), drill.offset)
     head?.add(new Mesh(drillBitGeometry, drillBitMaterial))
+  }
+  if (level('scoop') >= 1) {
+    const cup = fit('scoop', 'attach_sampler', new Mesh(scoopCupGeometry, scoopMaterial), scoopLook.offset)
+    cup?.add(new Mesh(scoopArmGeometry, scoopMaterial))
   }
   if (level('radar') >= 1) {
     const plate = fit('radar', 'attach_radar', new Mesh(radarGeometry, radarMaterial), radarLook.offset)

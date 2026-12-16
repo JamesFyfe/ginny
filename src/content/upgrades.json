@@ -3,7 +3,7 @@
     "id": "battery-1",
     "name": "Battery I",
     "part": "battery",
-    "description": "A second cell pack strapped to the back of the body. Longer flights, but a little more weight to lift.",
+    "description": "A second, flat cell pack strapped under the body, centred to keep Ginny balanced. Longer flights, but a little more weight to lift.",
     "cost": 30,
     "stop": 0,
     "installMinutes": 4,
@@ -28,6 +28,16 @@
     "stop": 0,
     "installMinutes": 3,
     "effects": { "legStrengthScale": 2.5, "legDamping": 14, "massKg": 0.01 }
+  },
+  {
+    "id": "scoop-1",
+    "name": "Sample scoop",
+    "part": "scoop",
+    "description": "A small sprung scoop under the body that bites up loose grains and fragments when Ginny is landed (F). Percy's arm empties it at the hand-over.",
+    "cost": 15,
+    "stop": 0,
+    "installMinutes": 2,
+    "effects": { "scoop": 1, "massKg": 0.01 }
   },
   {
     "id": "solar-1",

@@ -36,9 +36,15 @@ export const roverLive = {
   mastAhead: true,
 }
 
-type ArmJob = { kind: 'clean'; started: number; applied: boolean } | null
+/**
+ * Percy's arm working on Ginny: blowing the panel clean, or taking the sample box
+ * at the hand-over. `reachedAt` is when the tool got to her (or the reach timed
+ * out); the puff or the hand-over only starts then, so the arm is always seen to
+ * get there first, however long the unfold takes.
+ */
+type ArmJob = { kind: 'clean' | 'handover'; started: number; applied: boolean; reachedAt: number | null } | null
 
-/** Percy's arm cleaning Ginny's panel. Science stops come from the campaign's rover state instead. */
+/** Percy's arm cleaning Ginny's panel or taking a sample. Science stops come from the campaign's rover state instead. */
 export const useRoverArm = create<{ job: ArmJob }>(() => ({ job: null }))
 
 function now(): number {
@@ -46,21 +52,49 @@ function now(): number {
 }
 
 export function startCleaning() {
-  useRoverArm.setState({ job: { kind: 'clean', started: now(), applied: false } })
+  useRoverArm.setState({ job: { kind: 'clean', started: now(), applied: false, reachedAt: null } })
+}
+
+/** The arm reaches over to take the sample box. The campaign has already handed the samples over. */
+export function startHandOverArm() {
+  useRoverArm.setState({ job: { kind: 'handover', started: now(), applied: true, reachedAt: null } })
 }
 
 export function cancelCleaning() {
   if (useRoverArm.getState().job) useRoverArm.setState({ job: null })
 }
 
-/** Seconds since the cleaning button, or null when the arm is not cleaning. */
+/** Rover.tsx: the tool is at Ginny (or as close as it will get). Starts the puff or the hand-over. */
+export function markArmReached() {
+  const job = useRoverArm.getState().job
+  if (job && job.reachedAt == null) useRoverArm.setState({ job: { ...job, reachedAt: now() } })
+}
+
+/**
+ * Seconds into the arm job on cleanTiming's timeline, or null with no job. The reach
+ * holds just short of blowStart until the tool gets there (or reachTimeout passes);
+ * from then on it runs at the clock's pace.
+ */
 export function cleaningElapsed(): number | null {
   const job = useRoverArm.getState().job
-  return job ? now() - job.started : null
+  if (!job) return null
+  const t = now()
+  if (job.reachedAt == null) {
+    if (t - job.started < cleanTiming.reachTimeout) return Math.min(t - job.started, cleanTiming.blowStart - 0.01)
+    markArmReached()
+    return cleanTiming.blowStart
+  }
+  return cleanTiming.blowStart + (t - job.reachedAt)
+}
+
+/** The arm job under way, or null. */
+export function armJobKind(): 'clean' | 'handover' | null {
+  return useRoverArm.getState().job?.kind ?? null
 }
 
 /** How much of the panel's dust the puff has taken off so far, 0..1, for drawing it. */
 export function cleaningRemoved(): number {
+  if (armJobKind() !== 'clean') return 0
   const t = cleaningElapsed()
   if (t == null) return 0
   const span = cleanTiming.blowEnd - cleanTiming.blowStart

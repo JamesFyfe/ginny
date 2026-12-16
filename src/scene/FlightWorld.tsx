@@ -29,7 +29,7 @@ import {
   type FlightState,
 } from '../game/flight.ts'
 import { framing, missionById, missions, type CameraView, type ShotDef, type ShutterContext } from '../game/mission.ts'
-import { shutterHit, wantsReading } from '../game/campaign.ts'
+import { shutterHit, wantsReading, wantsSample } from '../game/campaign.ts'
 import { createWorldObstacles, type ObstacleIndex } from '../game/obstacles.ts'
 import { outsideWorld, worldEdgeDistance } from '../game/playArea.ts'
 import { axesFromQuat } from '../game/quat.ts'
@@ -57,7 +57,7 @@ import { MissionMarkers } from './MissionMarkers.tsx'
 import { emitCount, emitParticle, particleLight, particleWind } from './particlePool.ts'
 import { Particles } from './Particles.tsx'
 import { liftFrom, roverBumps } from './roverGround.ts'
-import { cancelCleaning, cleaningElapsed, markCleaningApplied, roverLive, roverPace, useRoverArm } from './roverRig.ts'
+import { cancelCleaning, cleaningElapsed, markCleaningApplied, roverLive, roverPace, startHandOverArm, useRoverArm } from './roverRig.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useFlightHud, type CameraMode } from './hud.ts'
 import { Rover } from './Rover.tsx'
@@ -314,8 +314,16 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       const onboardView = bag.cameraMode === 'drone'
       const photoPressed = frame.photoEdge || (frame.padInteractEdge && onboardView)
       const workshopPressed = frame.workshopEdge || (frame.padInteractEdge && !onboardView)
-      // F opens the workshop beside the rover; Escape or its × closes it.
-      if (workshopPressed && parkedByRover && !useWorkshop.getState().open) setWorkshopOpen(true)
+      // F: beside Percy, hand over any samples (the arm reaches for the box), else open the
+      // workshop; Escape or its × closes it. Landed elsewhere, F scoops or drills a sample.
+      if (workshopPressed && !useWorkshop.getState().open && !surveying) {
+        const stopped = !rotorsTurning(state.rotorSpeed)
+        if (parkedByRover && useCampaign.getState().live.carried.length > 0) {
+          if (useCampaign.getState().handOver(range.horizontal, stopped)) startHandOverArm()
+        } else if (parkedByRover) setWorkshopOpen(true)
+        else if (!state.airborne) useCampaign.getState().sample(shutterContext(state, config, onboard.current))
+        else if (wantsSample(useCampaign.getState().live)) useCampaign.getState().notify('Land first: samples are taken on the ground.')
+      }
       // P takes a picture, only through the onboard camera, so what is on screen is what is shot.
       // Samples and instrument readings take no picture, so P works for them from either view.
       if (photoPressed && !useWorkshop.getState().open && !surveying) {
@@ -463,9 +471,9 @@ function shutterContext(state: FlightState, config: FlightConfig, onboardCamera:
   }
 }
 
-/** Samples and instrument readings: P counts them, but they are not pictures. */
+/** Instrument readings: P counts them, but they are not pictures. */
 function isReading(shot: ShotDef | undefined): boolean {
-  return shot?.sample != null || shot?.instrument != null
+  return shot?.instrument != null
 }
 
 /**
@@ -480,8 +488,12 @@ function takePicture(
   context: ShutterContext,
   onboardView: boolean,
 ) {
-  // A sample or an instrument reading is not a picture: no gallery shot, and no camera needed.
-  const hit = shutterHit(useCampaign.getState().live, context)
+  // An instrument reading is not a picture: no gallery shot, and no camera needed. Samples are F.
+  const hit = shutterHit(useCampaign.getState().live, context, 'shutter')
+  if (!hit && wantsSample(useCampaign.getState().live)) {
+    useCampaign.getState().notify('Samples are taken with F, landed at the site.')
+    return
+  }
   const noPicture = hit != null ? isReading(hit.def.shots[hit.index]) : wantsReading(useCampaign.getState().live)
   if (!onboardView && !noPicture) {
     useCampaign.getState().notify('Switch to the onboard camera (C) to take a picture.')
@@ -523,7 +535,7 @@ function superviseCleaning(allowed: boolean, horizontalMetres: number): boolean 
   const job = useRoverArm.getState().job
   if (!job) return false
   const elapsed = cleaningElapsed() ?? 0
-  if (!allowed && !job.applied) {
+  if (!allowed && (!job.applied || job.kind === 'handover')) {
     cancelCleaning()
     return false
   }

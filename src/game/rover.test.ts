@@ -388,7 +388,6 @@ describe('campaign drive', () => {
     const campaign = ready(createCampaign())
     const first = stepCampaign(campaign, { dt: 1, drawWatts: 0, roverDistance: 4 })
     expect(first.rover.distance).toBeCloseTo(roverTuning.speed, 9)
-    expect(first.notice).toBe('Percy is driving to Silt Flats.')
     const rover: RoverState = { distance: 40, stop: 0 }
     const blocker = { ...roverPoseAt(45), agl: 0 }
     let blocked = { ...campaign, rover }
@@ -655,7 +654,6 @@ describe('departure at once', () => {
     for (const hour of [roverTuning.driveStartHour + 0.01, 13, roverTuning.driveEndHour - 0.05]) {
       const next = stepCampaign(lastDone(createCampaign(), at(1, hour)), { dt: 1, drawWatts: 0, roverDistance: 4 })
       expect(next.rover.distance).toBeCloseTo(roverTuning.speed, 9)
-      expect(next.notice).toMatch(/Percy is driving to/)
     }
   })
 

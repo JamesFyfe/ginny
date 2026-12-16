@@ -5,8 +5,8 @@
  */
 import { describe, expect, it } from 'vitest'
 import { siteById } from '../config/sites.ts'
-import { createCampaign, landAt, takePhoto, waitSeconds, type Campaign } from './campaign.ts'
-import { missionById, missions, type ShutterContext } from './mission.ts'
+import { createCampaign, handOverNow, landAt, takePhoto, takeSampleNow, waitSeconds, type Campaign } from './campaign.ts'
+import { missionById, missions, shotSubject, type ShutterContext } from './mission.ts'
 import { roverPose } from './rover.ts'
 import { buyUpgrade, upgrades } from './upgrades.ts'
 
@@ -34,23 +34,35 @@ function fly(campaign: Campaign, id: string): Campaign {
     }
     const low = shot.minAgl ?? 0
     const high = shot.maxAgl ?? low + 20
-    const agl = shot.landed ? 0 : (low + high) / 2
+    let agl = shot.landed ? 0 : (low + high) / 2
+    // Framed pictures: stand off from the subject (far enough to fit it all in) and aim at
+    // it; from above, climb over it instead.
+    const percy = { x: rover.x, z: rover.z, y: 1 }
+    const subject = shotSubject(shot, { rover: percy })
+    const back = shot.minRange !== undefined ? shot.minRange + 2 : 3
+    let from = { x: at.x + 1, z: at.z }
+    if (subject && shot.overhead) {
+      agl = Math.max(agl, back)
+      from = { x: subject.x + 0.5, z: subject.z }
+    } else if (subject) from = { x: subject.x + back, z: subject.z }
+    const eye = { x: from.x, y: (subject?.y ?? 0) + agl, z: from.z }
+    const aim = subject ?? { x: at.x, y: 0, z: at.z }
+    const length = Math.hypot(aim.x - eye.x, aim.y - eye.y, aim.z - eye.z)
     const ctx: ShutterContext = {
-      x: at.x + 1,
-      z: at.z,
+      x: from.x,
+      z: from.z,
       yaw: 0,
       agl,
       airborne: !shot.landed,
       grounded: Boolean(shot.landed),
       crashed: false,
-      rover: { x: rover.x, z: rover.z, y: 1 },
-      // Camera straight down from over the spot: frames the rover on rover shots.
-      view: { x: at.x + 1, y: agl + 1, z: at.z, dx: -1 / Math.hypot(1, agl), dy: -agl / Math.hypot(1, agl), dz: 0 },
+      rover: percy,
+      view: { ...eye, dx: (aim.x - eye.x) / length, dy: (aim.y - eye.y) / length, dz: (aim.z - eye.z) / length },
     }
     if (shot.sample) {
       // Landed at the site: the scoop or drill takes a sample, carried to Percy's arm.
       const carried = next.carried.length
-      next = takePhoto(next, ctx)
+      next = takeSampleNow(next, ctx)
       expect(next.carried.length, `${id} / ${shot.label}: ${next.notice}`).toBe(carried + 1)
       continue
     }
@@ -58,7 +70,8 @@ function fly(campaign: Campaign, id: string): Campaign {
     next = takePhoto(next, ctx)
     expect(next.files.length, `${id} / ${shot.label}: ${next.notice}`).toBe(before + 1)
   }
-  // Fly home and wait beside Percy: files send, samples are handed over and analysed.
+  // Fly home and land beside Percy: F opens the sample box; files send while she waits.
+  next = handOverNow(next, beside, true)
   for (let hour = 0; hour < 12 && status(next, id) !== 'complete'; hour += 1) {
     next = waitSeconds(next, 3600, beside)
   }
@@ -79,14 +92,15 @@ describe('first area playthrough', () => {
   it('runs from the pad to the rover leaving for the Knolls', () => {
     let game = createCampaign()
 
-    for (const id of ['test-flight', 'first-hop', 'rover-portrait', 'ventifacts', 'dust-devil-tracks']) {
+    for (const id of ['test-flight', 'first-hop', 'dust-devil-tracks', 'ventifacts']) {
       game = fly(game, id)
     }
     expect(game.missions.find((m) => m.id === 'float-rock')?.status).toBe('locked')
 
     game = buyUpgrade(game, 'battery-1')
+    game = buyUpgrade(game, 'scoop-1')
     game = buyUpgrade(game, 'antenna-1')
-    expect(game.owned).toEqual(['battery-1', 'antenna-1'])
+    expect(game.owned).toEqual(['battery-1', 'scoop-1', 'antenna-1'])
 
     game = waitForStop(game, 1)
     for (const id of ['spherule-patch', 'pedestal-crater', 'float-rock', 'secondary-chain']) {

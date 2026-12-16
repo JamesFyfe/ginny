@@ -11,7 +11,7 @@ The findings build one expectation: **this place could have held microbial life*
 ## How the story is told
 
 - **Briefings** on the board: where to go and why, in a scientist's voice.
-- **Percy's analysis results** on samples Ginny brings back, hours later. These carry most of the discoveries. See [percy.md](percy.md#lab).
+- **Percy's analysis results** on samples Ginny brings back, minutes later. These carry most of the discoveries. See [percy.md](percy.md#lab).
 - **Percy's own finds** at its science stops, which open missions.
 - **The science team** writes the briefings, in a plain scientist's voice, without saying where they come from: all missions come from them, so pointing it out would be odd.
 - **Messages from the science team** (`src/content/messages.json`, ten of them) are rare and only for story: a name for something, the meaning of a result, the next big question (the lake named at Stillwater, the tone explained as wind in a cavity). They arrive with a completion notice, never as a wait.

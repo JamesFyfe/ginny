@@ -64,9 +64,6 @@ export const soundTuning = {
     mastFullSpeed: 1.6,
     mastLowHz: 520,
     mastHighHz: 820,
-    /** Electronics and the RTG's cooling: a faint steady hum heard only right beside Percy. */
-    hum: 0.03,
-    humHz: 118,
     /** Relay clicks and soft electronic ticks while it sits, seconds apart, heard within tickRange metres. */
     tickSeconds: { min: 4, max: 11 },
     tickRange: 14,
@@ -78,7 +75,6 @@ export const soundTuning = {
     notice: 0.1,
     shutter: 0.32,
     delivered: 0.16,
-    install: 0.3,
     landing: 0.5,
     crash: 0.65,
     alert: 0.12,

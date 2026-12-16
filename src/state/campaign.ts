@@ -14,8 +14,10 @@ import {
   planInstall,
   planSleep,
   sleepStep,
+  handOverNow,
   stepCampaign,
   takePhoto,
+  takeSampleNow,
   toggleLight,
   readMessages,
   wakeFromSleep,
@@ -35,6 +37,12 @@ type CampaignStore = {
   /** Board: show mission `id` and aim the shutter at it first. Allowed any time. */
   focus: (id: string) => void
   shutter: (context: ShutterContext) => void
+  /** F, landed at a sample site: scoop or drill. */
+  sample: (context: ShutterContext) => void
+  /** F beside Percy: open the sample box for its arm. True when samples went over. */
+  handOver: (roverDistance: number, rotorsStopped: boolean) => boolean
+  /** The message card was closed: mark message `id` read. */
+  readMessage: (id: string) => void
   tick: (tick: CampaignTick) => void
   /** The sleep being played forward, or null when awake. Ginny holds still while it runs. */
   sleep: SleepRun | null
@@ -90,6 +98,8 @@ function diverged(live: Campaign, saved: Campaign): boolean {
   if (live.carried.length !== saved.carried.length || live.analyses.length !== saved.analyses.length) return true
   if (live.materials.length !== saved.materials.length || live.finds.length !== saved.finds.length) return true
   if (live.messages.length !== saved.messages.length || live.lightOn !== saved.lightOn) return true
+  if (live.seen.length !== saved.seen.length) return true
+  if (live.messages.filter((item) => item.read).length !== saved.messages.filter((item) => item.read).length) return true
   if (Math.abs(live.panelDust - saved.panelDust) > 0.01) return true
   if (live.spawn && spawnMoved(saved.spawn, live.spawn)) return true
   return live.missions.some(
@@ -172,6 +182,20 @@ export const useCampaign = create<CampaignStore>((set, get) => ({
   },
   shutter: (context) => {
     set({ live: takePhoto(get().live, context) })
+  },
+  sample: (context) => {
+    set({ live: takeSampleNow(get().live, context) })
+  },
+  handOver: (roverDistance, rotorsStopped) => {
+    const before = get().live
+    const live = handOverNow(before, roverDistance, rotorsStopped)
+    set({ live })
+    return live.carried.length < before.carried.length
+  },
+  readMessage: (id) => {
+    const live = get().live
+    if (!live.messages.some((item) => item.id === id && !item.read)) return
+    set({ live: { ...live, messages: live.messages.map((item) => (item.id === id ? { ...item, read: true } : item)) } })
   },
   tick: (tick) => {
     set({ live: topUp(stepCampaign(get().live, tick)) })

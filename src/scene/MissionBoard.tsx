@@ -1,12 +1,22 @@
 import type { RadioConfig } from '../config/radio.ts'
 import { routeStops } from '../config/map.ts'
-import { equipContext, formatDuration, type Campaign, type Outbound } from '../game/campaign.ts'
+import {
+  equipContext,
+  formatDuration,
+  isNewMission,
+  roverWorkLine,
+  type Campaign,
+  type Outbound,
+} from '../game/campaign.ts'
+import { timeTuning } from '../config/time.ts'
 import { analysisLines, formatLabTime, sampleStage } from '../game/lab.ts'
 import {
   focusedMission,
   instrumentName,
   judgeFrame,
   judgeShot,
+  expiresAt,
+  shotSubject,
   shotRadius,
   lockReasons,
   missionById,
@@ -22,6 +32,7 @@ import {
 import { roverActivity, roverPose } from '../game/rover.ts'
 import { useSandbox } from '../state/sandbox.ts'
 import { linkBytesPerSecond, signalBars, signalMaxBars, transferRemainingSeconds } from '../game/transfer.ts'
+import type { TeamMessage } from '../game/story.ts'
 import { radioFor, shotRadiusScaleFor, upgradeById } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { hudShutterContext, useFlightHud, type HudState } from './hud.ts'
@@ -49,15 +60,19 @@ export function MissionBoard() {
   const hud = useFlightHud()
   const live = useCampaign((state) => state.live)
 
-  const finished = live.missions
-    .filter((state) => state.status === 'complete')
-    .map((state) => missionById(missions, state.id))
-    .filter((def): def is MissionDef => def != null)
-  const open = openMissions(live.missions, missions)
+  const history = live.missions
+    .filter((state) => state.status === 'complete' || state.status === 'expired')
+    .map((state) => ({ state, def: missionById(missions, state.id) }))
+    .filter((item): item is { state: MissionState; def: MissionDef } => item.def != null)
+  // Required missions lead the list; otherwise the order the content gives.
+  const open = [...openMissions(live.missions, missions)].sort(
+    (a, b) => Number(b.def.required) - Number(a.def.required),
+  )
   const focused = focusedMission(live.missions, missions, live.focus)
   const lab = analysisLines(live)
   return (
     <section className="mission panel" aria-label="Missions">
+      <MessageCard live={live} />
       {lab.length > 0 ? (
         <div className="mission-lab">
           {lab.map((line, index) => (
@@ -67,28 +82,25 @@ export function MissionBoard() {
           ))}
         </div>
       ) : null}
-      {finished.length > 0 ? (
-        <ul className="mission-finished">
-          {finished.map((def) => (
-            <li key={def.id}>
-              <span className="check" aria-hidden="true" />
-              <span className="mission-finished-title">{def.title}</span>
-              <span className="mission-finished-insight">+{def.insight}</span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
       {open.length === 0 ? (
         <EmptyBoard live={live} />
       ) : (
         <div className="mission-card">
           {open.length > 1 ? (
-            <ul className="mission-pick" aria-label="Switch mission">
+            <ul className="mission-pick quiet" aria-label="Switch mission">
               {open.map(({ def, state }) => (
-                <li key={def.id} className={focused?.def.id === def.id ? 'chosen' : undefined}>
+                <li
+                  key={def.id}
+                  className={[focused?.def.id === def.id ? 'chosen' : '', def.required ? 'required' : '']
+                    .filter(Boolean)
+                    .join(' ') || undefined}
+                >
                   <button type="button" onMouseDown={keepFlightKeys} onClick={() => useCampaign.getState().focus(def.id)}>
-                    <span className="mission-pick-title">{def.title}</span>
-                    <span className="mission-pick-insight">{pickStatus(def, state, live)}</span>
+                    <span className="mission-pick-title">
+                      {def.title}
+                      {isNewMission(live, def.id) ? <small className="mission-new">New</small> : null}
+                    </span>
+                    <span className="mission-pick-insight">{pickStatus(def, state, live, hud)}</span>
                   </button>
                 </li>
               ))}
@@ -97,20 +109,87 @@ export function MissionBoard() {
           {focused ? <MissionCard key={focused.def.id} def={focused.def} state={focused.state} hud={hud} live={live} /> : null}
         </div>
       )}
+      <MissionHistory items={history} />
       <MessageLog live={live} />
     </section>
   )
 }
 
-/** Right-hand note on a mission in the switch list: progress once started, else the reward. */
-function pickStatus(def: MissionDef, state: MissionState, live: Campaign): string {
+/**
+ * Finished and expired missions, folded away; each opens to its briefing and
+ * what it paid.
+ */
+function MissionHistory({ items }: { items: { state: MissionState; def: MissionDef }[] }) {
+  if (items.length === 0) return null
+  const done = items.filter((item) => item.state.status === 'complete').length
+  return (
+    <details className="mission-messages mission-history quiet">
+      <summary className="label" onMouseDown={keepFlightKeys}>
+        Mission log · {done} done{items.length > done ? `, ${items.length - done} expired` : ''}
+      </summary>
+      <ul className="mission-history-list">
+        {items.map(({ def, state }) => (
+          <li key={def.id}>
+            <details>
+              <summary onMouseDown={keepFlightKeys}>
+                <span className={state.status === 'complete' ? 'check done' : 'check'} aria-hidden="true" />
+                <span className="mission-finished-title">{def.title}</span>
+                <span className="mission-finished-insight">
+                  {state.status === 'complete' ? `+${def.insight}` : 'Expired'}
+                </span>
+              </summary>
+              <p>{def.briefing}</p>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </details>
+  )
+}
+
+/**
+ * The newest unread message from the science team or Percy, held on screen
+ * until closed, so a long analysis result can be read at leisure.
+ */
+function MessageCard({ live }: { live: Campaign }) {
+  const unread = live.messages.filter((item: TeamMessage) => !item.read).sort((a, b) => a.at - b.at)
+  const first = unread[0]
+  if (!first) return null
+  return (
+    <div className="message-card" role="status">
+      <span className="label">Science team{unread.length > 1 ? ` · 1 of ${unread.length}` : ''}</span>
+      <p>{first.text}</p>
+      <button
+        type="button"
+        className="message-close"
+        onMouseDown={keepFlightKeys}
+        onClick={() => useCampaign.getState().readMessage(first.id)}
+      >
+        {unread.length > 1 ? 'Next' : 'Close'}
+      </button>
+    </div>
+  )
+}
+
+/**
+ * Right-hand note on a mission in the switch list: the reward until started,
+ * then progress. "Sending" only while the link is really running.
+ */
+function pickStatus(def: MissionDef, state: MissionState, live: Campaign, hud: HudState): string {
   const stage = sampleStage(live, def)
   if (stage === 'carried') return 'Sample box'
   if (stage === 'analysing') return 'Analysing'
-  if (state.status === 'captured' && live.outbound.some((item) => item.missionId === def.id)) return 'Sending'
-  if (state.status === 'captured') return 'Waiting'
+  const files = live.outbound.filter((item) => item.missionId === def.id)
+  if (files.length > 0) {
+    const linked =
+      hud.grounded &&
+      !hud.crashed &&
+      hud.rotor <= 0 &&
+      files.some((item) => transferRemainingSeconds(item.transfer, hud.roverDistance, radioFor(live)) != null)
+    return linked ? 'Sending' : 'To send'
+  }
   if (state.status === 'active' && def.shots.length > 1) return `${state.taken.length}/${def.shots.length}`
-  if (state.status === 'active') return 'Sending'
+  if (state.status === 'active' || state.status === 'captured') return 'In progress'
   return `+${def.insight}`
 }
 
@@ -131,6 +210,8 @@ function MissionCard({
   const steps = checklist(def, state, hud, live, flew, sending.length > 0)
   const next = steps.findIndex((step) => !step.done)
   const sandbox = useSandbox((value) => value.on)
+  const ends = expiresAt(def, state, timeTuning.solSeconds)
+  const expiry = ends != null ? Math.max(0, ends - live.absSeconds) : null
 
   return (
     <>
@@ -139,6 +220,7 @@ function MissionCard({
         <h2>{def.title}</h2>
       </header>
       <p className="mission-brief">{state.taken.length === 0 ? def.briefing : def.objective}</p>
+      {expiry != null ? <p className="mission-expiry">Optional · goes off the board in {formatDuration(expiry)} if not started</p> : null}
       <ol className="checklist">
         {steps.map((step, index) => (
           <li key={step.key} className={step.done ? 'done' : index === next ? 'current' : undefined}>
@@ -292,7 +374,7 @@ function checklist(
       key: `shot-${index}`,
       label: shot.label,
       done,
-      ...(done || !open.has(index) ? { detail: shotRule(shot, rover, scale) } : shotReadout(shot, hud, rover, live)),
+      ...(done || !open.has(index) ? { detail: shotRule(shot, rover, scale, live) } : shotReadout(shot, hud, rover, live)),
     })
   })
   if (def.sample) steps.push(...sampleSteps(def, live))
@@ -318,7 +400,7 @@ function sampleSteps(def: MissionDef, live: Campaign): Step[] {
       key: 'hand-over',
       label: `Hand the ${name.toLowerCase()} to Percy`,
       done: stage === 'analysing' || stage === 'analysed',
-      detail: 'Land beside the rover, within reach of its arm, and stop the rotors',
+      detail: 'Land beside Percy, within reach of its arm, stop the rotors and press F to open the sample box',
     },
     {
       key: 'analysis',
@@ -326,14 +408,14 @@ function sampleSteps(def: MissionDef, live: Campaign): Step[] {
       done: stage === 'analysed',
       detail: analysis
         ? `Percy: analysing ${name}, ${formatLabTime(analysis.readyAt - live.absSeconds)}. Sleep through it while charging`
-        : `About ${def.sample?.hours ?? 1} h once Percy has it`,
+        : `About ${def.sample?.minutes ?? 15} min once Percy has it`,
       ...(analysis ? { value: { text: formatLabTime(analysis.readyAt - live.absSeconds), good: true } } : {}),
     },
   ]
 }
 
 /** What a shot asks for, in one line. */
-function shotRule(shot: ShotDef, rover: { x: number; z: number }, scale = 1): string {
+function shotRule(shot: ShotDef, rover: { x: number; z: number }, scale = 1, live?: Campaign): string {
   const target = shotTarget(shot, rover)
   const radius = shotRadius(shot, scale)
   const where = radius !== undefined ? Math.round(radius * 10) / 10 : undefined
@@ -342,13 +424,15 @@ function shotRule(shot: ShotDef, rover: { x: number; z: number }, scale = 1): st
   else if (target) parts.push(`Within ${where} m of ${lower(target.label)}`)
   const band = bandText(shot)
   if (band) parts.push(band)
-  if (shot.sample) parts.push(shot.sample === 'drill' ? 'drill a core here (Drill sampler)' : 'scoop a sample here')
+  if (shot.sample) parts.push(shot.sample === 'drill' ? 'land and drill a core, F (Drill sampler)' : 'land and scoop, F (Sample scoop)')
   if (shot.instrument === 'spectrometer') parts.push('spectrometer reading')
   if (shot.instrument === 'radar') parts.push('radar pass')
   if (shot.night) parts.push('after dark')
   if (shot.light) parts.push('with the landing light (L)')
-  if (shot.frame) parts.push(shot.overhead ? 'rover in frame, from above' : 'rover in frame')
-  if (shot.roverWorking) parts.push('while Percy is at work')
+  const subject = shotSubject(shot, { rover })
+  if (subject) parts.push(`${lower(subject.label)} in the picture${shot.overhead ? ', from above' : ''}`)
+  if (shot.minRange !== undefined) parts.push(`at least ${shot.minRange} m back to fit it all in`)
+  if (shot.roverWorking) parts.push(live ? roverWorkLine(live) : 'while Percy is at work')
   return parts.join(' · ')
 }
 
@@ -356,7 +440,7 @@ function shotRule(shot: ShotDef, rover: { x: number; z: number }, scale = 1): st
 const conditionText: Partial<Record<string, string>> = {
   'need-night': 'Wait for dark',
   'need-light': 'Light on (L)',
-  'need-tool': 'Needs the drill',
+  'too-close': 'Back off',
   'hands-full': 'Hands full',
 }
 
@@ -385,12 +469,12 @@ function shotReadout(
         ? ' · mouse to tilt the camera down'
         : ''
       : ' · C to aim the onboard camera'
-  const detail = `${shotRule(shot, rover, scale) || 'Anywhere'}${camera}`
+  const detail = `${shotRule(shot, rover, scale, live) || 'Anywhere'}${camera}`
   const distance = target ? Math.hypot(hud.craftX - target.x, hud.craftZ - target.z) : 0
   if (target && radius !== undefined && distance > radius) {
     return { detail, value: { text: `${Math.round(distance)} m away`, good: false } }
   }
-  if (shot.arrive) return { detail: shotRule(shot, rover, scale), value: { text: 'Land', good: true } }
+  if (shot.arrive) return { detail: shotRule(shot, rover, scale, live), value: { text: 'Land', good: true } }
   // Equipment, darkness, the light and a full sample box: judged as the shutter will.
   if (shot.sample || shot.instrument || shot.night || shot.light) {
     const ctx = equipContext(live, hudShutterContext(hud, rover, roverActivity(live.rover) != null))
@@ -399,22 +483,27 @@ function shotReadout(
       if (verdict.reason === 'need-instrument' && shot.instrument) {
         return { detail, value: { text: `Needs the ${instrumentName(shot.instrument)}`, good: false } }
       }
+      if (verdict.reason === 'need-tool') {
+        return { detail, value: { text: shot.sample === 'drill' ? 'Needs the drill' : 'Needs the scoop', good: false } }
+      }
       const text = conditionText[verdict.reason]
       if (text) return { detail, value: { text, good: false } }
     }
   }
   if (shot.landed) {
     const ready = hud.grounded && !hud.crashed
-    return { detail, value: { text: ready ? 'Landed · P' : 'Land', good: ready } }
+    const key = shot.sample ? 'F' : 'P'
+    return { detail, value: { text: ready ? `Landed · ${key}` : 'Land', good: ready } }
+  }
+  // Said before anything else in the air: no point lining up while Percy is idle.
+  if (shot.roverWorking && roverActivity(live.rover) == null) {
+    return { detail, value: { text: 'Percy not at work', good: false } }
   }
   const agl = hud.agl
   const low = shot.minAgl !== undefined && agl < shot.minAgl
   const high = shot.maxAgl !== undefined && agl > shot.maxAgl
   const inAir = hud.airborne && !hud.crashed
   const good = inAir && !low && !high
-  if (good && shot.roverWorking && roverActivity(useCampaign.getState().live.rover) == null) {
-    return { detail, value: { text: 'Percy not working yet', good: false } }
-  }
   if (good && shot.frame) {
     const framed = judgeFrame(shot, {
       x: hud.craftX,
@@ -428,7 +517,8 @@ function shotReadout(
       view: hud.view ?? undefined,
     })
     if (!framed.ok) {
-      const text = framed.reason === 'not-overhead' ? 'Get above it' : 'Not in frame'
+      const text =
+        framed.reason === 'not-overhead' ? 'Get above it' : framed.reason === 'too-close' ? 'Back off' : 'Not in frame'
       return { detail, value: { text, good: false } }
     }
   }
@@ -437,7 +527,7 @@ function shotReadout(
 }
 
 function lower(label: string): string {
-  return label === 'The rover' ? 'the rover' : label
+  return label === 'The rover' || label === 'the rover' ? 'Percy' : label
 }
 
 /** Nothing else holding it back means the board is full. */

@@ -4,7 +4,7 @@ import { cleanTiming } from '../config/rover.ts'
 import { soundTuning } from '../config/sound.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { play, secondsSinceShot, setWorldMix, silenceWorld } from '../audio/engine.ts'
-import { armMix, batteryAlert, distanceGain, landingStrength, mastMix, roverHumLevel, rotorMix, windMix } from '../audio/mix.ts'
+import { armMix, batteryAlert, distanceGain, landingStrength, mastMix, rotorMix, windMix } from '../audio/mix.ts'
 import type { FlightState } from '../game/flight.ts'
 import { batteryFraction } from '../game/power.ts'
 import { roverPose } from '../game/rover.ts'
@@ -14,7 +14,7 @@ import { clamp } from '../game/vec.ts'
 import { windAt, windHeightFactor } from '../game/wind.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useFlightHud } from './hud.ts'
-import { cleaningElapsed, installing, roverLive } from './roverRig.ts'
+import { armJobKind, cleaningElapsed, installing, roverLive } from './roverRig.ts'
 
 type Memory = {
   ready: boolean
@@ -117,7 +117,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     const roverListener = Math.hypot(at.x - rover.x, at.y - roverGround - 1, at.z - rover.z)
     const roverNear = distanceGain(roverListener, soundTuning.rover.refDistance)
     const cleaning = cleaningElapsed()
-    const puffing = cleaning != null && cleaning >= cleanTiming.blowStart && cleaning < cleanTiming.blowEnd
+    const puffing = armJobKind() === 'clean' && cleaning != null && cleaning >= cleanTiming.blowStart && cleaning < cleanTiming.blowEnd
     // Fitting an upgrade, the laser and welder hiss softly in bursts.
     const fitting = installing()
     const hissing = fitting != null && fitting.progress < 0.85 && Math.sin(performance.now() / 180) > 0.2
@@ -129,7 +129,6 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
       arm: armMix(roverLive.armSpeed, roverListener),
       puff: puffing ? soundTuning.rover.puff * roverNear : hissing ? soundTuning.rover.puff * 0.35 * roverNear : 0,
       mast: mastMix(roverLive.mastSpeed, roverListener),
-      roverHum: roverHumLevel(roverListener),
     })
 
     // Percy sounds alive: a relay ticks over now and then, and it chirps when it spots Ginny.
@@ -189,7 +188,6 @@ function events(
 
   if (live.absSeconds - m.absSeconds > soundTuning.sleepJumpSeconds) play('sleep')
   if (live.insight > m.insight) play('delivered')
-  if (live.owned.length > m.owned) play('install')
 
   const alert = batteryAlert(m.battery, battery)
   if (battery <= 1e-4 && m.battery > 1e-4) play('batteryDead')

@@ -6,17 +6,17 @@ import { forgetResumeMark, useCampaign } from './campaign.ts'
 import { clearResume, readResume, saveFromCampaign, useSave } from './save.ts'
 
 const rover = roverPose(createCampaign().rover)
-/** Over the rover with the camera straight down: the test flight's picture. */
+/** 7 m up, 6 m south of the rover, the camera on it: the test flight's picture. */
 const inAir: ShutterContext = {
   x: rover.x,
-  z: rover.z,
+  z: rover.z + 6,
   yaw: 0,
-  agl: 12,
+  agl: 7,
   airborne: true,
   grounded: false,
   crashed: false,
   rover: { x: rover.x, z: rover.z, y: 1 },
-  view: { x: rover.x, y: 13, z: rover.z, dx: 0, dy: 0, dz: -1 },
+  view: { x: rover.x, y: 8, z: rover.z + 6, dx: 0, dy: -7 / Math.hypot(6, 7), dz: -6 / Math.hypot(6, 7) },
 }
 
 describe('campaign save point', () => {

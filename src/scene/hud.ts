@@ -84,8 +84,8 @@ export function hudShutterContext(hud: HudState, rover: { x: number; z: number }
 
 /** "P to scoop", "P to take a spectrometer reading": what a counting press of P does for `shot`. */
 export function shutterVerb(shot: ShotDef): string {
-  if (shot.sample === 'scoop') return 'P to scoop'
-  if (shot.sample === 'drill') return 'P to drill'
+  if (shot.sample === 'scoop') return 'F to scoop'
+  if (shot.sample === 'drill') return 'F to drill'
   if (shot.instrument === 'spectrometer') return 'P to take a spectrometer reading'
   if (shot.instrument === 'radar') return 'P to record a radar pass'
   return 'P to capture'

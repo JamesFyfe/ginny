@@ -120,3 +120,11 @@ export const stopNames = [
   'the foothills',
 ] as const
 
+
+/** Mission rules that are numbers (docs/missions.md). */
+export const missionTuning = {
+  /** An optional mission left untouched this many sols expires, so the board never piles up. */
+  optionalLifeSols: 1.5,
+  /** Height above the ground of a site's subject for the frame check, m, unless the shot says otherwise. */
+  subjectHeight: 0.5,
+} as const

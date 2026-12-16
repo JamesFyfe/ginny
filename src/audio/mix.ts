@@ -83,12 +83,6 @@ export function mastMix(headSpeed: number, distance: number, tuning: SoundTuning
   }
 }
 
-/** Percy's idle electronics hum: only heard close by, so it falls off faster than the other voices. */
-export function roverHumLevel(distance: number, tuning: SoundTuning['rover'] = soundTuning.rover): number {
-  const near = distanceGain(distance, tuning.refDistance)
-  return tuning.hum * near * near
-}
-
 /** Thud strength 0..1 from the closing speed at touchdown, m/s. 0 means no thud. */
 export function landingStrength(closingSpeed: number, tuning: SoundTuning['landing'] = soundTuning.landing): number {
   const speed = Math.abs(closingSpeed)

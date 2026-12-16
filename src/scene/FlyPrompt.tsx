@@ -40,16 +40,35 @@ export function FlyPrompt() {
 }
 
 /**
- * In the chase view, P still takes samples and instrument readings (they are not
- * pictures). A line says so, only when a press would count right now.
+ * Keys that do something right now and are not on screen elsewhere: F to open the
+ * sample box beside Percy, F to scoop or drill on a sample site, and (in the chase
+ * view) P for instrument readings, which take no picture.
  */
 function ReadingHint() {
   const hud = useFlightHud()
   const campaign = useCampaign((state) => state.live)
+  const grounded = hud.grounded && !hud.crashed
+  if (grounded && hud.nearRover && campaign.carried.length > 0) {
+    return (
+      <p className="fly-hint panel" role="status">
+        <kbd>F</kbd> open the sample box for Percy{hud.rotor > 0 ? ' (once the rotors stop)' : ''}
+      </p>
+    )
+  }
+  const ctx = hudShutterContext(hud, roverPose(campaign.rover), roverActivity(campaign.rover) != null)
+  const sample = grounded ? shutterHit(campaign, ctx, 'sample') : null
+  const sampleShot = sample?.def.shots[sample.index]
+  if (sample && sampleShot) {
+    return (
+      <p className="fly-hint panel" role="status">
+        <kbd>F</kbd> {shutterVerb(sampleShot).replace(/^F /, '')} · {sample.def.title}
+      </p>
+    )
+  }
   if (hud.cameraMode !== 'chase') return null
-  const hit = shutterHit(campaign, hudShutterContext(hud, roverPose(campaign.rover), roverActivity(campaign.rover) != null))
+  const hit = shutterHit(campaign, ctx, 'shutter')
   const shot = hit?.def.shots[hit.index]
-  if (!hit || !shot || (!shot.sample && !shot.instrument)) return null
+  if (!hit || !shot || !shot.instrument) return null
   return (
     <p className="fly-hint panel" role="status">
       <kbd>P</kbd> {shutterVerb(shot).replace(/^P /, '')} · {hit.def.title}

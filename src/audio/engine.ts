@@ -20,8 +20,6 @@ export type WorldMix = {
   puff: number
   /** Rover mast head servos. */
   mast: ArmMix
-  /** Rover electronics hum level. */
-  roverHum: number
 }
 
 export type OneShot =
@@ -30,7 +28,6 @@ export type OneShot =
   | 'notice'
   | 'shutter'
   | 'delivered'
-  | 'install'
   | 'landing'
   | 'crash'
   | 'breakup'
@@ -64,7 +61,6 @@ type Voices = {
   arm: { gain: GainNode; servo: OscillatorNode; ripple: OscillatorNode; hiss: BiquadFilterNode }
   puff: GainNode
   mast: { gain: GainNode; gears: BiquadFilterNode; tone: OscillatorNode }
-  roverHum: GainNode
 }
 
 /** Parameter smoothing for continuous voices, seconds. */
@@ -204,16 +200,6 @@ function build(): Voices | null {
   mastTone.connect(gain(ctx, 0.25)).connect(mastTexture)
   mastTexture.connect(mastGain).connect(world)
 
-  // Electronics hum: a soft mains-like tone with a breath of fan noise, slowly wavering.
-  const roverHum = gain(ctx)
-  const humTone = gain(ctx, 1)
-  osc(ctx, 'sine', soundTuning.rover.humHz).connect(humTone)
-  osc(ctx, 'sine', soundTuning.rover.humHz * 2.01).connect(gain(ctx, 0.3)).connect(humTone)
-  loopNoise(ctx, noise).connect(filter(ctx, 'bandpass', 520, 0.6)).connect(gain(ctx, 0.5)).connect(humTone)
-  const waver = osc(ctx, 'sine', 0.21)
-  waver.connect(gain(ctx, 0.2)).connect(humTone.gain)
-  humTone.connect(roverHum).connect(world)
-
   return {
     ctx,
     master,
@@ -226,7 +212,6 @@ function build(): Voices | null {
     arm: { gain: armGain, servo, ripple, hiss },
     puff,
     mast: { gain: mastGain, gears: mastGears, tone: mastTone },
-    roverHum,
   }
 }
 
@@ -271,14 +256,13 @@ export function setWorldMix(mix: WorldMix) {
   set(v.mast.gain.gain, mix.mast.level, ctx)
   set(v.mast.gears.frequency, mix.mast.hz, ctx)
   set(v.mast.tone.frequency, mix.mast.hz / 5, ctx)
-  set(v.roverHum.gain, mix.roverHum, ctx)
 }
 
 /** Fade the world out, for when the flight scene is not running. */
 export function silenceWorld() {
   const v = ready()
   if (!v) return
-  for (const param of [v.rotor.hum.gain, v.rotor.chop.gain, v.rotor.whine.gain, v.wind.gain.gain, v.drive.gain, v.arm.gain.gain, v.puff.gain, v.mast.gain.gain, v.roverHum.gain]) {
+  for (const param of [v.rotor.hum.gain, v.rotor.chop.gain, v.rotor.whine.gain, v.wind.gain.gain, v.drive.gain, v.arm.gain.gain, v.puff.gain, v.mast.gain.gain]) {
     set(param, 0, v.ctx)
   }
 }
@@ -377,13 +361,6 @@ export function play(name: OneShot, strength = 1) {
       ;[659, 880, 1319].forEach((hz, i) =>
         tone(v, ui, { hz, seconds: 0.32 - i * 0.04, level: s.delivered, type: 'triangle', delay: i * 0.09 }),
       )
-      return
-    case 'install':
-      // Servo sweep, then the part seating.
-      tone(v, world, { hz: 180, to: 320, seconds: 0.45, level: s.install * 0.35, type: 'sawtooth', attack: 0.05 })
-      tone(v, world, { hz: 140, to: 55, seconds: 0.22, level: s.install, delay: 0.45 })
-      burst(v, world, { seconds: 0.08, level: s.install * 0.6, type: 'bandpass', hz: 1800, q: 3, delay: 0.45 })
-      tone(v, ui, { hz: 1047, seconds: 0.25, level: s.delivered * 0.8, type: 'triangle', delay: 0.62 })
       return
     case 'landing':
       tone(v, world, { hz: 90, to: 38, seconds: 0.18 + 0.1 * strength, level: s.landing * strength })

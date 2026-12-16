@@ -39,7 +39,7 @@ import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
 import type { UpgradePart } from '../game/upgrades.ts'
-import { cleaningElapsed, installing, roverLive, roverTaskHeld } from './roverRig.ts'
+import { armJobKind, cleaningElapsed, installing, markArmReached, roverLive, roverTaskHeld } from './roverRig.ts'
 
 const perseveranceUrl = modelUrl(modelFiles.perseverance)
 useGLTF.preload(perseveranceUrl)
@@ -609,6 +609,11 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
 
   const turned = moveJoints(arm, target, joints ?? allJoints, speed, dt)
   roverLive.armSpeed = dt > 0 ? turned / dt : 0
+  // A job on Ginny starts its puff or hand-over once the tool is there, or as close as it will get.
+  if (goal && arm.out && !goal.install && cleaningElapsed() != null) {
+    toolWorld.copy(arm.tools[goal.tool]).applyMatrix4(arm.joints[4].matrixWorld)
+    if (toolWorld.distanceTo(goal.target) < cleanTiming.reachDistance || roverLive.armSpeed < 0.02) markArmReached()
+  }
   roverLive.armStowed = !arm.out && arm.folding == null && goal == null
   let fromRest = 0
   arm.joints.forEach((joint, index) => {
@@ -761,11 +766,14 @@ function solveReady(rig: Rig, arm: Arm): readonly Quaternion[] {
   return readyPose
 }
 
-/** Cleaning Ginny: reach toward the panel, blow, then let go. */
+/** Cleaning Ginny: reach toward the panel, blow, then let go. The hand-over reaches for her sample box the same way. */
 function cleaningGoal(rig: Rig, time: number): Goal | null {
   const elapsed = cleaningElapsed()
   if (elapsed == null || elapsed >= cleanTiming.blowEnd) return null
-  const panel = goalTarget.set(roverLive.panel.x, roverLive.panel.y, roverLive.panel.z)
+  const panel =
+    armJobKind() === 'handover'
+      ? goalTarget.set(roverLive.craft.x, roverLive.craft.y + roverArmTuning.sampleBoxHeight, roverLive.craft.z)
+      : goalTarget.set(roverLive.panel.x, roverLive.panel.y, roverLive.panel.z)
   // Aim down onto the panel from above and from Percy's side.
   const shoulder = rig.arm!.joints[0].getWorldPosition(local)
   goalAim.copy(panel).sub(shoulder)
@@ -788,6 +796,7 @@ const installArea: Record<UpgradePart, InstallArea> = {
   camera: 'body',
   spectrometer: 'body',
   sampler: 'body',
+  scoop: 'body',
   radar: 'body',
   flashlight: 'body',
   heater: 'body',
@@ -873,7 +882,8 @@ function emitArmEffects(rig: Rig, arm: Arm, goal: Goal, dt: number) {
   }
   const elapsed = cleaningElapsed()
   if (elapsed != null) {
-    if (elapsed < cleanTiming.blowStart) return
+    // The hand-over is a quiet grab; only cleaning blows.
+    if (elapsed < cleanTiming.blowStart || armJobKind() !== 'clean') return
     // The jet: faint gas from the tool to the panel.
     const jet = particleTuning.airJet
     const panel = goalTarget.set(roverLive.panel.x, roverLive.panel.y, roverLive.panel.z)

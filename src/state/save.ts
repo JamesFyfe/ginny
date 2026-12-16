@@ -32,6 +32,8 @@ export type SaveState = {
   finds: string[]
   messages: TeamMessage[]
   lightOn: boolean
+  /** Missions opened on the board. Older saves leave it out. */
+  seen?: string[]
 }
 
 const memory = new Map<string, string>()
@@ -86,6 +88,7 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     finds: [...campaign.finds],
     messages: campaign.messages.map((item) => ({ ...item })),
     lightOn: campaign.lightOn,
+    seen: [...campaign.seen],
   }
 }
 

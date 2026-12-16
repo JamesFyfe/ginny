@@ -16,10 +16,13 @@ import { analysisBack, analysisEtaSeconds, freeSlots, handOver, stepLab, takeSam
 import { messagesFor, type StoryEvent, type TeamMessage } from './story.ts'
 import {
   arrivalsAt,
+  expireMissions,
   focusedMission,
   initialMissions,
   isOpen,
   judgeMissionShot,
+  judgeShot,
+  shotDistance,
   markComplete,
   missionById,
   missions,
@@ -43,6 +46,8 @@ import {
   departureReady,
   initialRover,
   roverPose,
+  roverScienceEta,
+  roverStopName,
   roverEventNotice,
   roverParkEtaSeconds,
   roverParkedSince,
@@ -52,7 +57,7 @@ import {
   type CraftNearRover,
   type RoverState,
 } from './rover.ts'
-import { addSeconds, clockAt, secondsToSunrise, startSeconds, sunAt, sunFactor } from './time.ts'
+import { addSeconds, clockAt, formatLocalTime, marsHourSeconds, secondsToSunrise, startSeconds, sunAt, sunFactor } from './time.ts'
 import {
   beginTransfer,
   stepTransfer,
@@ -122,6 +127,8 @@ export type Campaign = {
   messages: TeamMessage[]
   /** The landing light is switched on. Only does anything with the Landing light fitted. */
   lightOn: boolean
+  /** Missions the player has opened on the board; the rest show as new. */
+  seen: string[]
   /** The mission the board shows and the shutter tries first. Not saved. */
   focus: string | null
   notice: string
@@ -175,6 +182,7 @@ export function createCampaign(): Campaign {
     finds: [],
     messages: [],
     lightOn: false,
+    seen: [],
     focus: null,
     notice: '',
     noticeId: 0,
@@ -199,6 +207,7 @@ export function campaignFromSave(saved: {
   finds?: string[]
   messages?: TeamMessage[]
   lightOn?: boolean
+  seen?: string[]
 }): Campaign {
   return {
     absSeconds: saved.absSeconds,
@@ -227,6 +236,8 @@ export function campaignFromSave(saved: {
     finds: [...(saved.finds ?? [])],
     messages: (saved.messages ?? []).map((item) => ({ ...item })),
     lightOn: saved.lightOn ?? false,
+    // Older saves have no list: count every mission already on the board as seen.
+    seen: saved.seen ? [...saved.seen] : saved.missions.flatMap((mission) => (mission.id && mission.status !== 'locked' ? [mission.id] : [])),
     focus: null,
     notice: '',
     noticeId: 0,
@@ -250,6 +261,7 @@ export function cloneCampaign(campaign: Campaign): Campaign {
     materials: [...campaign.materials],
     finds: [...campaign.finds],
     messages: campaign.messages.map((item) => ({ ...item })),
+    seen: [...campaign.seen],
   }
 }
 
@@ -298,51 +310,34 @@ export function bonusTargetSol(def: MissionDef, state: MissionState, now: number
 
 /** Shows mission `id` on the board. Switching is free and keeps every mission's pictures. */
 export function focusMission(campaign: Campaign, id: string): Campaign {
-  if (campaign.focus === id) return campaign
+  if (campaign.focus === id && campaign.seen.includes(id)) return campaign
   if (!openMissions(campaign.missions, missions).some((item) => item.def.id === id)) return campaign
-  return { ...campaign, focus: id }
+  return { ...campaign, focus: id, seen: campaign.seen.includes(id) ? campaign.seen : [...campaign.seen, id] }
 }
 
-/** What the shutter says when a picture counts for nothing on the board. */
-export const photoSavedNotice = 'Photo saved to the gallery.'
+/** On the board and not opened yet: the board tags it New. */
+export function isNewMission(campaign: Pick<Campaign, 'seen'>, id: string): boolean {
+  return !campaign.seen.includes(id)
+}
 
 /**
- * The shutter. Any picture can be taken at any time; the scene keeps every one
+ * The shutter (P). Any picture can be taken at any time; the scene keeps every one
  * in the gallery. It counts for the focused mission first, then any other one on
  * the board, wherever it fits; a counted shot is stored and starts sending to the
- * rover at once. A picture that fits nothing is just a picture: no warning.
+ * rover. The board's checklist shows it, so nothing is said. A picture that fits
+ * nothing says why only when Ginny was plainly lining up a shot: it explains the
+ * shot nearest to her (samples are F, not P).
  */
 export function takePhoto(campaign: Campaign, shutter: ShutterContext): Campaign {
   const ctx = equipContext(campaign, shutter)
-  const focused = focusedMission(campaign.missions, missions, campaign.focus)
-  const hit = shutterHit(campaign, shutter)
+  const hit = shutterHit(campaign, shutter, 'shutter')
   if (!hit) {
-    // Say why it missed the mission on the board, when that mission wants something in particular.
-    const verdict = focused ? judgeMissionShot(focused.def, focused.state, ctx) : null
-    const picky = focused?.def.shots.some(
-      (shot) => shot.site || shot.frame || shot.roverWorking || shot.sample || shot.instrument || shot.night || shot.light,
-    )
-    if (focused && verdict && !verdict.ok && picky) {
-      // A sample or reading that cannot be taken: say why, without talking about pictures.
-      if (wantsReading(campaign)) return say(campaign, `${focused.def.title}: ${verdict.message}`)
-      return say(campaign, `${photoSavedNotice} Not for ${focused.def.title}: ${verdict.message}`)
-    }
-    return say(campaign, photoSavedNotice)
+    const near = nearestRefusal(campaign, ctx, 'shutter')
+    if (!near) return campaign
+    return say(campaign, `${near.def.title}: ${near.message}`)
   }
-
   const { def, state, index } = hit
   const shot = def.shots[index]
-  if (shot.sample) {
-    const count = def.shots.length
-    const progress = count > 1 ? ` ${state.taken.length + 1} of ${count}.` : ''
-    const tool = shot.sample === 'drill' ? 'Drilled' : 'Scooped'
-    const room = freeSlots(campaign) - 1
-    const more = room > 0 ? ` Room for ${room} more.` : ''
-    return say(
-      { ...takeSample(campaign, def, index), focus: def.id },
-      `${tool} a sample: ${def.sample?.name ?? 'sample'}.${progress}${more} Hand it to Percy: land beside the rover and stop the rotors.`,
-    )
-  }
   const file: StoredFile = {
     id: `${shot.instrument ? 'reading' : 'photo'}-${def.id}-${index}`,
     missionId: def.id,
@@ -357,32 +352,96 @@ export function takePhoto(campaign: Campaign, shutter: ShutterContext): Campaign
     bonusInsight: def.bonusInsight,
     targetSol: bonusTargetSol(def, state, campaign.absSeconds),
   }
-  const count = def.shots.length
-  const where = shot.landed ? 'on the ground' : `at ${ctx.agl.toFixed(1)} m`
-  const progress = count > 1 ? ` ${state.taken.length + 1} of ${count}.` : ''
-  const forOther = def.id === focused?.def.id ? '' : ` For ${def.title}.`
-  const reading = shot.instrument ? (shot.instrument === 'radar' ? 'Radar pass' : 'Spectrometer reading') : 'Image'
-  return say(
-    {
-      ...campaign,
-      focus: def.id,
-      missions: recordShot(campaign.missions, def, index),
-      files: [...campaign.files, file],
-      outbound: [...campaign.outbound, outbound],
-    },
-    `${reading} stored ${where}.${forOther}${progress} Sending to the rover.`,
-  )
+  return {
+    ...campaign,
+    focus: def.id,
+    seen: campaign.seen.includes(def.id) ? campaign.seen : [...campaign.seen, def.id],
+    missions: recordShot(campaign.missions, def, index),
+    files: [...campaign.files, file],
+    outbound: [...campaign.outbound, outbound],
+  }
 }
 
 /**
- * The focused mission's next shots are all samples or instrument readings, not
- * pictures: P works for them from the chase view too, and a refusal is said plainly.
+ * F, landed at a sample site: scoop or drill the sample the board's missions want
+ * here. Says why not when the nearest sample shot cannot be taken.
+ */
+export function takeSampleNow(campaign: Campaign, shutter: ShutterContext): Campaign {
+  const ctx = equipContext(campaign, shutter)
+  const hit = shutterHit(campaign, shutter, 'sample')
+  if (!hit) {
+    const near = nearestRefusal(campaign, ctx, 'sample')
+    return near ? say(campaign, `${near.def.title}: ${near.message}`) : campaign
+  }
+  return { ...takeSample(campaign, hit.def, hit.index), focus: hit.def.id }
+}
+
+/**
+ * F beside Percy: open the sample box for its arm. Every carried sample goes into
+ * the lab. Ginny must be parked within arm's reach with the rotors stopped.
+ */
+export function handOverNow(campaign: Campaign, roverDistance: number, rotorsStopped: boolean): Campaign {
+  if (campaign.carried.length === 0) return campaign
+  if (!rotorsStopped) return say(campaign, 'Stop the rotors first, so Percy\'s arm can reach the sample box.')
+  if (roverDistance > campaignTuning.armRadius) return say(campaign, 'Land closer to Percy, within reach of its arm.')
+  return handOver(campaign)
+}
+
+/** The focused mission's next shots are all samples: F takes them, not P. */
+export function wantsSample(campaign: Campaign): boolean {
+  const focused = focusedMission(campaign.missions, missions, campaign.focus)
+  if (!focused) return false
+  const next = openShots(focused.def, focused.state).map((index) => focused.def.shots[index])
+  return next.length > 0 && next.every((shot) => shot.sample != null)
+}
+
+/** Shots P counts (pictures and readings) or F counts (samples). */
+export type ShotUse = 'shutter' | 'sample'
+
+function usesShot(use: ShotUse, shot: MissionDef['shots'][number]): boolean {
+  return use === 'sample' ? shot.sample != null : shot.sample == null && !shot.arrive
+}
+
+/** How far Ginny can be from a shot and still be "lining it up", so a miss says why. */
+const liningUpMetres = 2
+
+/**
+ * The refusal for the open shot nearest Ginny, among those this key counts, when
+ * she is close enough to be lining it up (within twice its radius, or a little
+ * more); null otherwise, so a casual picture says nothing.
+ */
+export function nearestRefusal(
+  campaign: Campaign,
+  ctx: ShutterContext,
+  use: ShotUse,
+): { def: MissionDef; message: string } | null {
+  let best: { def: MissionDef; message: string; distance: number } | null = null
+  const focused = focusedMission(campaign.missions, missions, campaign.focus)
+  for (const { def, state } of openMissions(campaign.missions, missions)) {
+    for (const index of openShots(def, state)) {
+      const shot = def.shots[index]
+      if (!usesShot(use, shot) || !shot.site || shot.radius === undefined) continue
+      const distance = shotDistance(shot, ctx)
+      if (distance == null || distance > shot.radius * liningUpMetres + 10) continue
+      const verdict = judgeShot(shot, ctx)
+      if (verdict.ok) continue
+      // Ties go to the mission on the board.
+      const rank = distance - (def.id === focused?.def.id ? 0.5 : 0)
+      if (!best || rank < best.distance) best = { def, message: verdict.message, distance: rank }
+    }
+  }
+  return best ? { def: best.def, message: best.message } : null
+}
+
+/**
+ * The focused mission's next shots are all instrument readings, not pictures: P
+ * works for them from the chase view too. (Samples are F.)
  */
 export function wantsReading(campaign: Campaign): boolean {
   const focused = focusedMission(campaign.missions, missions, campaign.focus)
   if (!focused) return false
   const next = openShots(focused.def, focused.state).map((index) => focused.def.shots[index])
-  return next.length > 0 && next.every((shot) => shot.sample != null || shot.instrument != null)
+  return next.length > 0 && next.every((shot) => shot.instrument != null)
 }
 
 /**
@@ -393,13 +452,14 @@ export function wantsReading(campaign: Campaign): boolean {
 export function shutterHit(
   campaign: Campaign,
   shutter: ShutterContext,
+  use?: ShotUse,
 ): { def: MissionDef; state: MissionState; index: number } | null {
   const ctx = equipContext(campaign, shutter)
   const focused = focusedMission(campaign.missions, missions, campaign.focus)
   const open = openMissions(campaign.missions, missions)
   const ordered = focused ? [focused, ...open.filter((item) => item.def.id !== focused.def.id)] : open
   for (const item of ordered) {
-    const verdict = judgeMissionShot(item.def, item.state, ctx)
+    const verdict = judgeMissionShot(item.def, item.state, ctx, use ? (shot) => usesShot(use, shot) : undefined)
     if (verdict?.ok) return { ...item, index: verdict.index }
   }
   return null
@@ -419,7 +479,18 @@ export function equipContext(campaign: Campaign, ctx: ShutterContext): ShutterCo
     tools: toolsFor(campaign.owned),
     freeSlots: freeSlots(campaign),
     radiusScale: shotRadiusScaleFor(campaign.owned),
+    roverWorkingHint: ctx.roverWorking ? undefined : roverWorkLine(campaign),
   }
+}
+
+/** When Percy is next at work with its arm on a rock, for the board and the shutter. */
+export function roverWorkLine(campaign: Pick<Campaign, 'rover' | 'missions' | 'absSeconds'>): string {
+  const canDepart = departureReady(campaign.rover.stop, campaign.missions, campaign.absSeconds)
+  const eta = roverScienceEta(campaign.rover, campaign.absSeconds, canDepart)
+  if (!eta) return 'Percy has no science stop coming up: it works rocks on its drives between stops.'
+  if (eta.seconds <= 0) return `Percy is at work now, about ${formatDuration(eta.workLeft)} left.`
+  const at = formatLocalTime(clockAt(campaign.absSeconds + eta.seconds, timeTuning))
+  return `Percy is not at work yet: its next science stop is in about ${formatDuration(eta.seconds)} (${at}).`
 }
 
 /** The landing light is fitted and switched on. */
@@ -468,9 +539,9 @@ export function tellStory(before: Campaign, after: Campaign): Campaign {
       texts.push(def.text)
     }
   }
+  // Messages are read on the message card (unread ones wait there until closed), not in the notice.
   if (texts.length === 0) return after
-  const lead = after.noticeId !== before.noticeId ? `${after.notice} ` : ''
-  return say({ ...after, messages: messagesNow }, `${lead}Message from the science team: ${texts.join(' ')}`)
+  return { ...after, messages: messagesNow }
 }
 
 /** Marks every science team message read (the board showed them). */
@@ -494,9 +565,11 @@ export function refreshMissions(campaign: Campaign, lead = ''): Campaign {
     campaign.absSeconds,
     campaign.finds,
   )
-  const next = refreshed.states !== campaign.missions ? { ...campaign, missions: refreshed.states } : campaign
-  const notice = [lead, newMissionsNotice(refreshed.unlocked.map((def) => def.title))].filter(Boolean).join(' ')
-  return notice ? say(next, notice) : next
+  // Optional missions left too long, or left behind by Percy, come off the board.
+  const aged = expireMissions(refreshed.states, missions, campaign.rover.stop, campaign.absSeconds, timeTuning.solSeconds)
+  const next = aged.states !== campaign.missions ? { ...campaign, missions: aged.states } : campaign
+  // New missions show on the board, tagged New; the notice only carries the lead (an award).
+  return lead ? say(next, lead) : next
 }
 
 /** "New mission: First hop." or "New missions: A, B and C." */
@@ -507,7 +580,32 @@ export function newMissionsNotice(titles: readonly string[]): string {
 }
 
 export function stepCampaign(campaign: Campaign, tick: CampaignTick): Campaign {
-  return tellStory(campaign, stepCampaignInner(campaign, tick))
+  return departureNews(campaign, tellStory(campaign, stepCampaignInner(campaign, tick)))
+}
+
+/**
+ * When the last mission holding Percy completes, the notice says when it sets off:
+ * now, inside the drive window, or at the window's start on a later sol.
+ */
+export function departureNews(before: Campaign, after: Campaign): Campaign {
+  if (after.rover.stop !== before.rover.stop) return after
+  if (departureReady(before.rover.stop, before.missions, before.absSeconds)) return after
+  if (!departureReady(after.rover.stop, after.missions, after.absSeconds)) return after
+  const where = roverStopName(after.rover.stop + 1)
+  const hour = (((after.absSeconds % timeTuning.solSeconds) + timeTuning.solSeconds) % timeTuning.solSeconds) / marsHourSeconds(timeTuning)
+  let line: string
+  if (hour >= roverTuning.driveStartHour && hour < roverTuning.driveEndHour) line = `Percy sets off for ${where} now.`
+  else {
+    const today = clockAt(after.absSeconds, timeTuning).sol
+    const sol = hour >= roverTuning.driveEndHour ? today + 1 : today
+    line = `Percy sets off for ${where} at ${formatHour(roverTuning.driveStartHour)} ${sol === today ? 'this morning' : `on sol ${sol}`}.`
+  }
+  const lead = after.noticeId !== before.noticeId && after.notice ? `${after.notice} ` : ''
+  return say(after, `${lead}${line}`)
+}
+
+function formatHour(hour: number): string {
+  return `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.round((hour % 1) * 60)).padStart(2, '0')}`
 }
 
 function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
@@ -537,8 +635,6 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   let next =
     tick.airborne || spinning ? refreshMissions(stepped) : advanceOutbound(stepped, tick.dt, tick.roverDistance)
   if (tick.grounded && tick.craft) next = landAt(next, tick.craft.x, tick.craft.z)
-  // Beside Percy with the rotors stopped: the arm takes any samples.
-  if (tick.grounded && !spinning && tick.roverDistance <= campaignTuning.armRadius) next = handOver(next)
   next = labStep(next)
   next = advanceRover(next, campaign.absSeconds, tick.dt, tick.craft, tick.holdRover, tick.roverPace)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
@@ -830,12 +926,12 @@ export function wakeFromSleep(campaign: Campaign, run: SleepRun, roverDistance: 
     return { ...installed, notice: `${installed.notice}${meanwhile}` }
   }
   if (campaign.insight !== run.insight) return campaign
-  const waited = `Waited ${formatDuration(run.elapsed)}.`
+  // The clock already shows how long it was. Only say what needs doing or what happened.
   if (campaign.outbound.length > 0 && sendRemainingSeconds(campaign, roverDistance) == null) {
-    return say(campaign, `${waited} No link to the rover from here: fly closer to finish sending.`)
+    return say(campaign, 'No link to the rover from here: fly closer to finish sending.')
   }
-  if (campaign.noticeId !== run.noticeId && campaign.notice) return say(campaign, `${waited} ${campaign.notice}`)
-  return say(campaign, waited)
+  if (campaign.noticeId !== run.noticeId && campaign.notice) return campaign
+  return { ...campaign, notice: '' }
 }
 
 function advanceWait(
@@ -856,11 +952,9 @@ function advanceWait(
     (offset) => heatingWatts(campaign.owned, addSeconds(campaign.absSeconds, offset), craft ?? null) - percyChargeWatts(roverDistance),
   )
   const absSeconds = addSeconds(campaign.absSeconds, seconds)
-  // Asleep beside Percy, the arm still takes samples.
-  const handed = roverDistance <= campaignTuning.armRadius ? handOver(campaign) : campaign
   // Step in two so an analysis that returns part way through can pay before the rest.
-  const next = labStep(advanceOutbound({ ...handed, batteryWh, absSeconds }, seconds, roverDistance))
-  return tellStory(campaign, advanceRover(next, campaign.absSeconds, seconds, craft, holdRover))
+  const next = labStep(advanceOutbound({ ...campaign, batteryWh, absSeconds }, seconds, roverDistance))
+  return departureNews(campaign, tellStory(campaign, advanceRover(next, campaign.absSeconds, seconds, craft, holdRover)))
 }
 
 /**
@@ -887,18 +981,23 @@ function advanceRover(
   const { rover, events } = stepRover(campaign.rover, span, from, canDepart, limit, roverRoute, tuning)
   if (rover === campaign.rover) return campaign
   const found = events.flatMap((event) => (event.kind === 'find' && !campaign.finds.includes(event.id) ? [event.id] : []))
-  const base = found.length > 0 ? { ...campaign, finds: [...campaign.finds, ...found] } : campaign
-  const findText = found.map((id) => findById(id)?.text ?? '').filter(Boolean).join(' ')
-  const roverText = [...events].reverse().map(roverEventNotice).find(Boolean) ?? ''
-  const text = [findText, roverText].filter(Boolean).join(' ')
-  if (!text) return found.length > 0 ? refreshMissions({ ...base, rover }) : { ...base, rover }
-  const moved = say({ ...base, rover }, text)
+  // A find is news worth reading: it waits on the message card, and stays in the log.
+  const findMessages: TeamMessage[] = found.flatMap((id) => {
+    const text = findById(id)?.text
+    return text && !campaign.messages.some((item) => item.id === `find-${id}`)
+      ? [{ id: `find-${id}`, text, at: campaign.absSeconds + dt, read: false }]
+      : []
+  })
+  const base =
+    found.length > 0 ? { ...campaign, finds: [...campaign.finds, ...found], messages: [...campaign.messages, ...findMessages] } : campaign
+  // Where Percy is and what it is doing shows on the board and the HUD; only being in its way is said.
+  const yielded = events.some((event) => event.kind === 'yield')
+  const moved = yielded ? say({ ...base, rover }, roverEventNotice({ kind: 'yield' })) : { ...base, rover }
   if (rover.stop === campaign.rover.stop && found.length === 0) return moved
   const refreshed = refreshMissions(moved)
-  const withMissions =
-    refreshed.noticeId === moved.noticeId ? refreshed : { ...refreshed, notice: `${text} ${refreshed.notice}` }
-  if (rover.stop === campaign.rover.stop) return withMissions
-  return { ...withMissions, notice: `${withMissions.notice}${upgradeNews(campaign.rover.stop, rover.stop)}` }
+  if (rover.stop === campaign.rover.stop) return refreshed
+  // Reaching a stop opens its missions: say where Percy is, and any new upgrades at the workshop.
+  return say(refreshed, `Percy has reached ${roverStopName(rover.stop)}.${upgradeNews(campaign.rover.stop, rover.stop)}`)
 }
 
 /** " New at the rover workshop: …" for upgrades a newly reached stop offers, or "". */

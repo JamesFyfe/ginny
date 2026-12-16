@@ -17,7 +17,7 @@ const upgradeDefs = parseUpgrades(upgrades)
 const lastStop = departures.length - 1
 
 /** docs/upgrades.md, "Required purchases on the main path". */
-const requiredPurchases = ['battery-1', 'battery-2', 'sampler-1', 'spectrometer', 'rotors-2', 'light-1', 'antenna-2', 'battery-3', 'radar-1']
+const requiredPurchases = ['scoop-1', 'battery-1', 'battery-2', 'sampler-1', 'spectrometer', 'rotors-2', 'light-1', 'antenna-2', 'battery-3', 'radar-1']
 /** Costs from docs/upgrades.md, used until an upgrade is in upgrades.json. */
 const plannedCosts: Record<string, number> = {
   'battery-1': 30,
@@ -42,7 +42,7 @@ describe('content files', () => {
 
   it('loads every mission in docs/missions.md and keeps storms empty for now', () => {
     expect(storms).toEqual([])
-    expect(defs).toHaveLength(47)
+    expect(defs).toHaveLength(46)
     expect(required).toHaveLength(25)
     for (const def of defs) {
       if (def.ending) expect(def.insight, def.id).toBe(0)

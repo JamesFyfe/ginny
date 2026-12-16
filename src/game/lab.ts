@@ -1,7 +1,7 @@
 /**
  * Samples and Percy's lab (docs/percy.md "Lab"). Ginny takes a sample on a
  * `sample` shot and carries it (one at a time, two with the Drill sampler); the
- * arm takes it at the hand-over beside Percy; the analysis runs 1–4 game hours;
+ * arm takes it at the hand-over beside Percy; the analysis runs 5–60 Mars minutes;
  * when it returns, the mission completes and pays, and the sample stays in
  * Percy's store as a material for upgrades.
  *
@@ -69,16 +69,16 @@ export function takeSample(campaign: Campaign, def: MissionDef, index: number): 
 export function handOver(campaign: Campaign): Campaign {
   if (campaign.carried.length === 0) return campaign
   const started: Analysis[] = campaign.carried.map((item) => {
-    const hours = missionById(missions, item.missionId)?.sample?.hours ?? 1
-    return { ...item, readyAt: campaign.absSeconds + hours * marsHourSeconds(timeTuning) }
+    const minutes = missionById(missions, item.missionId)?.sample?.minutes ?? 15
+    return { ...item, readyAt: campaign.absSeconds + (minutes / 60) * marsHourSeconds(timeTuning) }
   })
-  const names = started.map((item) => sampleName(item.sampleId))
+  const names = started.map((item) => sampleName(item.sampleId).toLowerCase())
   const longest = Math.max(...started.map((item) => item.readyAt)) - campaign.absSeconds
   return {
     ...campaign,
     carried: [],
     analyses: [...campaign.analyses, ...started],
-    notice: `Percy's arm took the ${names.join(' and the ')}. Analysis under way: about ${formatLabTime(longest)}.`,
+    notice: `Percy has the ${names.join(' and the ')}: analysis about ${formatLabTime(longest)}.`,
     noticeId: campaign.noticeId + 1,
   }
 }
@@ -106,12 +106,12 @@ export function stepLab(campaign: Campaign): Campaign {
   for (const item of done) {
     const def = missionById(missions, item.missionId)
     if (!def?.sample) continue
-    lines.push(`Analysis back: ${def.sample.name}. ${def.sample.result}`)
+    // The result itself is read on the message card; the notice carries only the award.
     const id = `analysis-${def.sample.id}`
     if (!next.messages.some((message) => message.id === id)) {
       next = {
         ...next,
-        messages: [...next.messages, { id, text: `${def.sample.name}: ${def.sample.result}`, at: campaign.absSeconds, read: false }],
+        messages: [...next.messages, { id, text: `Analysis back: ${def.sample.name}. ${def.sample.result}`, at: campaign.absSeconds, read: false }],
       }
     }
     const paid = payIfReady(next, def)

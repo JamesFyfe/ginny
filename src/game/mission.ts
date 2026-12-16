@@ -3,16 +3,20 @@
  * pure rules for availability and for judging a shot. See docs/missions.md.
  */
 import missionsJson from '../content/missions.json'
+import { missionTuning } from '../config/campaign.ts'
 import { siteById } from '../config/sites.ts'
+import { terrainTuning } from '../config/tuning.ts'
 import { resolveBriefing } from './briefing.ts'
+import { terrainHeight } from './terrain.ts'
 
 /**
  * locked: not offered yet. available: on the board, no shots yet. active: some
  * shots taken. captured: every shot taken, files still sending. complete: the
- * rover has them all. Any available or active mission can take shots; there is
+ * rover has them all. expired: an optional mission that was left too long or left
+ * behind (missionTuning). Any available or active mission can take shots; there is
  * no accept step.
  */
-export type MissionStatus = 'locked' | 'available' | 'active' | 'captured' | 'complete'
+export type MissionStatus = 'locked' | 'available' | 'active' | 'captured' | 'complete' | 'expired'
 
 /** "rover" means Percy (Perseverance) itself, wherever it is parked. */
 export const roverSite = 'rover'
@@ -27,10 +31,18 @@ export type ShotDef = {
   maxAgl?: number
   /** Grounded and not crashed. Otherwise the shot is taken in the air. */
   landed: boolean
-  /** Something that has to be in the picture. Only "rover" so far. */
-  frame?: string
+  /**
+   * What has to be in the picture: "rover" (Percy), or the site itself. Photos taken
+   * in the air at a site frame the site by default; "none" turns that off (walls shot
+   * at set heights). Landed photos frame nothing unless they say so.
+   */
+  frame?: 'rover' | 'site'
   /** The framed subject has to be seen from above, looking steeply down at it. */
   overhead?: boolean
+  /** The camera must be at least this far from the subject, m: a whole crater, a whole track. */
+  minRange?: number
+  /** Height above the ground at the site of the point to frame, m. Default missionTuning.subjectHeight. */
+  subjectHeight?: number
   /** Percy has to be parked at a science stop with its arm at work. */
   roverWorking?: boolean
   /**
@@ -69,8 +81,8 @@ export type SampleDef = {
   id: string
   /** "Spherule glass", for the board and the workshop. */
   name: string
-  /** Game hours the analysis takes, 1–4. */
-  hours: number
+  /** Mars minutes the analysis takes, 5–60. */
+  minutes: number
   /** The result text, in the science team's voice. Carries the story. */
   result: string
 }
@@ -101,6 +113,10 @@ export type MissionDef = {
   bonusInsight: number
   /** Bonus is paid when the last file arrives by sol (unlock sol + bonusSols). */
   bonusSols: number
+  /** Optional missions only: sols on the board untouched before it expires. Default missionTuning.optionalLifeSols. */
+  lifeSols?: number
+  /** Optional missions only: stops Percy may reach past where it was offered before it expires. Default 1. */
+  lifeStops?: number
 }
 
 export type MissionState = {
@@ -110,6 +126,8 @@ export type MissionState = {
   taken: number[]
   /** Campaign absSeconds when it became available. Null while locked. */
   availableAt: number | null
+  /** Percy's stop when it became available, for optional missions' expiry. */
+  availableStop?: number
 }
 
 /** What the shutter knows about the craft at the moment P is pressed. Pictures always come from the onboard camera. */
@@ -142,6 +160,8 @@ export type ShutterContext = {
    * shotRadiusScaleFor). Landed shots, arrivals, samples and readings keep theirs. Absent is 1.
    */
   radiusScale?: number
+  /** What to say when a roverWorking shot is refused: when Percy will next be at work. */
+  roverWorkingHint?: string
 }
 
 export type CameraView = {
@@ -182,6 +202,7 @@ export type ShotRefusal =
   | 'need-instrument'
   | 'need-tool'
   | 'hands-full'
+  | 'too-close'
 
 export type ShotVerdict = { ok: true } | { ok: false; reason: ShotRefusal; message: string }
 
@@ -274,16 +295,29 @@ function parseShot(raw: unknown, label: string): ShotDef {
   if (minAgl !== undefined && maxAgl !== undefined && minAgl >= maxAgl) {
     throw new Error(`${label}: "minAgl" must be below "maxAgl"`)
   }
+  const photoInAir = !shot.landed && !arrive && raw.sample === undefined && raw.instrument === undefined
   if (raw.frame !== undefined) {
     const frame = requireString(raw, 'frame', label)
-    if (frame !== roverSite) throw new Error(`${label}: "frame" can only be "${roverSite}"`)
-    shot.frame = frame
+    if (frame !== roverSite && frame !== 'site' && frame !== 'none') throw new Error(`${label}: "frame" must be "rover", "site" or "none"`)
+    if (frame === 'site' && shot.site === undefined) throw new Error(`${label}: "frame": "site" needs a "site"`)
+    if (frame !== 'none') shot.frame = frame
+  } else if (photoInAir && shot.site !== undefined) {
+    // A picture taken at a site has the site in it, or it is a picture of something else.
+    shot.frame = shot.site === roverSite ? roverSite : 'site'
   }
   if (raw.overhead !== undefined) {
     if (typeof raw.overhead !== 'boolean') throw new Error(`${label}: "overhead" must be true or false`)
-    if (raw.overhead && shot.frame === undefined) throw new Error(`${label}: "overhead" needs a "frame"`)
+    if (raw.overhead && shot.frame === undefined) throw new Error(`${label}: "overhead" needs a framed subject`)
     if (raw.overhead) shot.overhead = true
   }
+  const minRange = optionalNumber(raw, 'minRange', label)
+  if (minRange !== undefined) {
+    if (shot.frame === undefined) throw new Error(`${label}: "minRange" needs a framed subject`)
+    if (minRange <= 0) throw new Error(`${label}: "minRange" must be positive`)
+    shot.minRange = minRange
+  }
+  const subjectHeight = optionalNumber(raw, 'subjectHeight', label)
+  if (subjectHeight !== undefined) shot.subjectHeight = subjectHeight
   if (raw.roverWorking !== undefined) {
     if (typeof raw.roverWorking !== 'boolean') throw new Error(`${label}: "roverWorking" must be true or false`)
     if (arrive) throw new Error(`${label}: an arrive shot takes no picture, so no "roverWorking"`)
@@ -315,12 +349,12 @@ function parseShot(raw: unknown, label: string): ShotDef {
 
 function parseSample(raw: unknown, label: string): SampleDef {
   if (!isRecord(raw)) throw new Error(`${label}: "sample" must be an object`)
-  const hours = requireNumber(raw, 'hours', label)
-  if (hours < 1 || hours > 4) throw new Error(`${label}: sample "hours" must be 1–4`)
+  const minutes = requireNumber(raw, 'minutes', label)
+  if (minutes < 5 || minutes > 60) throw new Error(`${label}: sample "minutes" must be 5–60`)
   return {
     id: requireString(raw, 'id', label),
     name: requireString(raw, 'name', label),
-    hours,
+    minutes,
     result: requireString(raw, 'result', label),
   }
 }
@@ -365,7 +399,17 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
     insight: requireNumber(raw, 'insight', where),
     bonusInsight: requireNumber(raw, 'bonusInsight', where),
     bonusSols,
+    ...lifeOf(raw, where),
   }
+}
+
+function lifeOf(raw: Record<string, unknown>, where: string): Pick<MissionDef, 'lifeSols' | 'lifeStops'> {
+  const lifeSols = optionalNumber(raw, 'lifeSols', where)
+  const lifeStops = optionalNumber(raw, 'lifeStops', where)
+  if ((lifeSols !== undefined || lifeStops !== undefined) && raw.required === true) {
+    throw new Error(`${where}: required missions never expire, so no "lifeSols" or "lifeStops"`)
+  }
+  return { ...(lifeSols !== undefined ? { lifeSols } : {}), ...(lifeStops !== undefined ? { lifeStops } : {}) }
 }
 
 export function parseMissions(raw: unknown): MissionDef[] {
@@ -406,7 +450,7 @@ export function initialMissions(defs: readonly MissionDef[]): MissionState[] {
   return defs.map((def) => ({ id: def.id, status: 'locked', taken: [], availableAt: null }))
 }
 
-const statuses: readonly MissionStatus[] = ['locked', 'available', 'active', 'captured', 'complete']
+const statuses: readonly MissionStatus[] = ['locked', 'available', 'active', 'captured', 'complete', 'expired']
 
 /**
  * One state per def, in def order, from whatever an older save holds.
@@ -426,7 +470,9 @@ export function normalizeMissions(
         )
       : []
     const availableAt = typeof found?.availableAt === 'number' ? found.availableAt : null
-    return { id: def.id, status, taken: status === 'available' || status === 'locked' ? [] : taken, availableAt }
+    const state: MissionState = { id: def.id, status, taken: status === 'available' || status === 'locked' ? [] : taken, availableAt }
+    if (typeof found?.availableStop === 'number') state.availableStop = found.availableStop
+    return state
   })
 }
 
@@ -489,10 +535,46 @@ export function refreshAvailability(
     if (open >= maxOpen) continue
     open += 1
     next ??= copyStates(states)
-    next[i] = { ...next[i], status: 'available', availableAt: now }
+    next[i] = { ...next[i], status: 'available', availableAt: now, availableStop: roverStop }
     unlocked.push(def)
   }
   return { states: next ?? states, unlocked }
+}
+
+/**
+ * Optional missions do not pile up: one still untouched after its life in sols, or
+ * one not finished by the time Percy has moved its life in stops past where it was
+ * offered, expires. Required missions, and ones whose shots are all in, never do.
+ * Returns the same array when nothing changed.
+ */
+export function expireMissions(
+  states: MissionState[],
+  defs: readonly MissionDef[],
+  roverStop: number,
+  now: number,
+  solSeconds: number,
+): { states: MissionState[]; expired: MissionDef[] } {
+  let next: MissionState[] | null = null
+  const expired: MissionDef[] = []
+  states.forEach((state, i) => {
+    if (!takesShots(state)) return
+    const def = missionById(defs, state.id)
+    if (!def || def.required) return
+    const leftBehind = state.availableStop != null && roverStop > state.availableStop + (def.lifeStops ?? 1) - 1
+    const life = (def.lifeSols ?? missionTuning.optionalLifeSols) * solSeconds
+    const stale = state.status === 'available' && state.availableAt != null && now - state.availableAt > life
+    if (!leftBehind && !stale) return
+    next ??= copyStates(states)
+    next[i] = { ...next[i], status: 'expired' }
+    expired.push(def)
+  })
+  return { states: next ?? states, expired }
+}
+
+/** When an optional mission will expire from the clock, absSeconds, or null (required, started, or not on the board). */
+export function expiresAt(def: MissionDef, state: MissionState, solSeconds: number): number | null {
+  if (def.required || state.status !== 'available' || state.availableAt == null) return null
+  return state.availableAt + (def.lifeSols ?? missionTuning.optionalLifeSols) * solSeconds
 }
 
 /** Stores shot `index`; once every shot is in, the mission waits on its files. */
@@ -597,10 +679,12 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   }
   if (shot.sample) {
     if (!(ctx.tools ?? ['scoop']).includes(shot.sample)) {
-      return { ok: false, reason: 'need-tool', message: 'Needs the drill: this rock is too hard for the scoop. Percy can fit the Drill sampler.' }
+      return shot.sample === 'drill'
+        ? { ok: false, reason: 'need-tool', message: 'Needs the drill: this rock is too hard for the scoop. Percy can fit the Drill sampler.' }
+        : { ok: false, reason: 'need-tool', message: 'Needs the Sample scoop. Percy can fit one at its workshop.' }
     }
     if ((ctx.freeSlots ?? 1) <= 0) {
-      return { ok: false, reason: 'hands-full', message: 'Hands full: hand the sample to Percy first (land beside the rover).' }
+      return { ok: false, reason: 'hands-full', message: 'Hands full: hand the sample to Percy first (land beside it and press F).' }
     }
   }
   const what = shotNoun(shot)
@@ -640,11 +724,26 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
     return {
       ok: false,
       reason: 'rover-idle',
-      message: 'Percy is not doing science right now. Wait for it to stop at a rock on its drive.',
+      message: ctx.roverWorkingHint ?? 'Percy is not doing science right now. Wait for it to stop at a rock on its drive.',
     }
   }
   if (shot.frame) return judgeFrame(shot, ctx)
   return { ok: true }
+}
+
+/** The thing a framed shot must have in the picture, in world metres, or null when it frames nothing. */
+export function shotSubject(
+  shot: ShotDef,
+  ctx: Pick<ShutterContext, 'rover'>,
+): { x: number; y: number; z: number; label: string; isRover: boolean } | null {
+  if (!shot.frame) return null
+  if (shot.frame === roverSite) {
+    return { x: ctx.rover.x, y: ctx.rover.y ?? 0, z: ctx.rover.z, label: 'the rover', isRover: true }
+  }
+  const site = shot.site ? siteById(shot.site) : undefined
+  if (!site) return null
+  const height = shot.subjectHeight ?? missionTuning.subjectHeight
+  return { x: site.x, y: terrainHeight(site.x, site.z, terrainTuning) + height, z: site.z, label: site.label, isRover: false }
 }
 
 /** The sun is below the horizon. Absent counts as day. */
@@ -682,23 +781,32 @@ export function shotAction(shot: ShotDef): string {
   return 'picture'
 }
 
-/** Whether the onboard camera has the subject in the picture, and from above when asked. */
+/** Whether the onboard camera has the subject in the picture, far enough off when asked, and from above when asked. */
 export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   const view = ctx.view
-  const subject = { x: ctx.rover.x, y: ctx.rover.y ?? 0, z: ctx.rover.z }
-  if (!view) return { ok: false, reason: 'not-in-frame', message: 'Put the rover in the picture.' }
+  const subject = shotSubject(shot, ctx)
+  if (!subject) return { ok: true }
+  const name = subject.label
+  if (!view) return { ok: false, reason: 'not-in-frame', message: `Put ${name} in the picture.` }
   const tx = subject.x - view.x
   const ty = subject.y - view.y
   const tz = subject.z - view.z
   const length = Math.hypot(tx, ty, tz)
-  if (length < 1e-6) return { ok: false, reason: 'not-in-frame', message: 'Too close to the rover.' }
+  if (length < 1e-6) return { ok: false, reason: 'not-in-frame', message: `Too close to ${name}.` }
+  if (shot.minRange !== undefined && length < shot.minRange) {
+    return {
+      ok: false,
+      reason: 'too-close',
+      message: `Too close to get all of ${name} in: ${metres(length)} m, back off to ${metres(shot.minRange)} m.`,
+    }
+  }
   if (shot.overhead) {
     const down = Math.asin(Math.min(1, -ty / length))
     if (down < framing.minDownAngle) {
       return {
         ok: false,
         reason: 'not-overhead',
-        message: 'Get above the rover: fly over it so the camera looks down on it.',
+        message: `Get above ${name}: fly over it so the camera looks down on it.`,
       }
     }
   }
@@ -708,11 +816,15 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
       ok: false,
       reason: 'not-in-frame',
       message: shot.overhead
-        ? 'The rover is not in the picture. Aim the camera down at it (move the mouse).'
-        : 'The rover is not in the picture. Point the camera at it.',
+        ? `${capital(name)} is not in the picture. Aim the camera down at it (move the mouse).`
+        : `${capital(name)} is not in the picture. Point the camera at it.`,
     }
   }
   return { ok: true }
+}
+
+function capital(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
 /** Arrive shots on the board that a landing at (x, z) completes, by mission. */
@@ -743,8 +855,9 @@ export function judgeMissionShot(
   def: MissionDef,
   state: MissionState,
   ctx: ShutterContext,
+  only?: (shot: ShotDef) => boolean,
 ): { ok: true; index: number } | { ok: false; reason: ShotRefusal; message: string } | null {
-  const open = openShots(def, state)
+  const open = openShots(def, state).filter((index) => !only || only(def.shots[index]))
   if (open.length === 0) return null
   let refusal: { reason: ShotRefusal; message: string; distance: number } | null = null
   for (const index of open) {

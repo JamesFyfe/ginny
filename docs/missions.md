@@ -1,17 +1,20 @@
 # Missions
 
-Updated Dec 15, 2026. Rules and every mission, by stop. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md).
+Updated Dec 16, 2026. Rules and every mission, by stop. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md).
 
 ## Rules (built unless marked)
 
-- Every available mission is on the board; switch any time, in the air or on the ground. No accept step. The shutter tries the picked mission first, then any other on offer; a picture counts for the first it fits. Each mission keeps its own pictures.
+- Every available mission is on the board; switch any time, in the air or on the ground. No accept step. Required missions are listed first, with an accent rule; missions not yet opened are tagged New. The shutter tries the picked mission first, then any other on offer; a picture counts for the first it fits, silently (the checklist ticks). A picture that fits nothing says why only when Ginny was lining up a shot, and names the mission of the shot nearest her (`nearestRefusal`). Each mission keeps its own pictures.
+- Finished and expired missions fold into the **Mission log** under the board; each opens to its briefing.
+- **Notices are few.** The board, the HUD and the checklist show progress, so the toast carries only awards, refusals, Percy reaching a stop or setting off, and new upgrades. Analysis results, finds and the science team's messages wait on a **message card** at the top of the board until closed, and stay in the message log.
 - A mission has one or more **shots**, optionally **ordered**. Photos use the drone camera (C, then P; mouse tilts it).
-- Each picture becomes a file queued for Percy. The link runs only on the ground with the rotors stopped, in radio range. The panel does not charge while the rotors turn either.
-- A mission completes when all its files reach Percy, or, for sample missions, when Percy's **analysis** returns as well. Insight is paid then. **Bonus** Insight if completion is within `bonusSols` of the mission becoming available; not shown ahead, announced on completion. Missions never expire.
-- **Available** when Percy has reached the mission's stop, its required missions are complete, and its upgrades are owned. Missions left behind stay on the board.
-- **Each stop's plan arrives whole.** Every mission whose stop, requirements and upgrades are met is on the board at once, with no limit, and follow-ups open the moment what they need is done (`refreshMissions` in `src/game/campaign.ts`). Nothing waits on Earth. In the fiction, the team plans each stop ahead, contingencies included, and uplinks it while Percy drives. The light-time delay is never shown. The only planned waits are Percy's analyses, which the player sleeps through while charging. The notice says "New mission: X" and does not credit Earth.
+- Each picture becomes a file queued for Percy. The link runs only on the ground with the rotors stopped, in radio range. The panel does not charge while the rotors turn either. The switch list says "Sending" only while the link is really running, "To send" otherwise, and "In progress" for a mission under way.
+- A mission completes when all its files reach Percy, or, for sample missions, when Percy's **analysis** returns as well. Insight is paid then. **Bonus** Insight if completion is within `bonusSols` of the mission becoming available; not shown ahead, announced on completion.
+- **Optional missions expire** so they do not pile up: one still untouched `lifeSols` after it opened (default `missionTuning.optionalLifeSols`, 1.5 sols), or one not finished once Percy has moved `lifeStops` stops past where it was offered (default 1), goes to the Mission log as expired. The card shows the time left. Required missions never expire.
+- **Available** when Percy has reached the mission's stop, its required missions are complete, and its upgrades are owned.
+- **Each stop's plan arrives whole.** Every mission whose stop, requirements and upgrades are met is on the board at once, with no limit, and follow-ups open the moment what they need is done (`refreshMissions` in `src/game/campaign.ts`). Nothing waits on Earth. In the fiction, the team plans each stop ahead, contingencies included, and uplinks it while Percy drives. The light-time delay is never shown. The only planned waits are Percy's analyses, which the player sleeps through while charging. New missions appear on the board tagged New; no notice.
 - **Required** missions are on the main path: they are a stop's departure missions or lead to them. **Optional** missions pay Insight and story colour; no stop waits on them. Every mission states `required` in the JSON and the board tags it Required or Optional; each stop's departure list is `src/config/departures.ts`.
-- The only in-world marker is a thin dotted circle around the next shot's site. Briefings give a landmark, a distance and a compass direction from the pad or Percy's stop.
+- The only in-world marker is a thin dotted circle: around the area to land in for landings and samples, or a small one (`markerTuning.subjectRingMetres`) round the subject of a picture. Briefings give a landmark, a distance and a compass direction from the pad or Percy's stop.
 
 ### Shot conditions
 
@@ -20,11 +23,12 @@ Updated Dec 15, 2026. Rules and every mission, by stop. Built missions are in `s
 | `site` + `radius` | Within a horizontal radius of a named site, or of the rover. Camera II scales the radius of photos taken in the air | Built |
 | `minAgl` / `maxAgl` | Height band above the ground | Built |
 | `landed` | Taken on the ground after a clean landing | Built |
-| `frame` | Subject within 21° of the middle of the view | Built |
+| `frame` | Subject within 21° of the middle of the view. Air photos with a site frame that site by default (`"frame": "none"` turns it off, for walls shot at set heights); `"rover"` frames Percy. The site's subject point is `subjectHeight` above its ground (default `missionTuning.subjectHeight`) | Built |
+| `minRange` | With a frame, at least this far from the subject, so all of it fits in | Built |
 | `overhead` | With a frame, looking down at least 50° | Built |
 | `arrive` | No picture: landing inside the circle completes the shot, no file | Built |
-| `roverWorking` | Percy is at a science stop with its arm on a rock | Built |
-| `sample` | Landed in the circle, P with the scoop or (Drill sampler) the drill; no file. Carried until the hand-over at Percy's arm, then analysed. Refused with full hands or without the drill | Built |
+| `roverWorking` | Percy is at a science stop with its arm on a rock. The card says when it is next at work (`roverWorkLine`) | Built |
+| `sample` | Landed in the circle, **F** with the Sample scoop or (Drill sampler) the drill; no file. Carried until Ginny lands within reach of Percy's arm, stops the rotors and presses **F** to open the sample box; the arm takes it and the analysis runs `minutes` (5–60 game minutes). Refused with full hands or without the tool | Built |
 | `instrument` | A reading instead of a photo, taken with P (file is a "reading"). Needs the instrument. Spectrometer readings are `landed`; radar passes are flown | Built |
 | `night` | Sun at or below the horizon. Ordinary photos are allowed at night too | Built |
 | `light` | Landing light fitted and switched on (L) | Built |
@@ -47,11 +51,11 @@ Updated Dec 15, 2026. Rules and every mission, by stop. Built missions are in `s
 | 8 | Sinter | 2 | 2 | 12 | 5 |
 | 9 | Umbra | 4 | 2 | 20 | 5 |
 | 10 | Foothills, Cinder Mons | 2 | 1 | 40 | 3 |
-| | **Total** | **25** | **22** | **~3 h** | **~1 h** |
+| | **Total** | **25** | **21** | **~3 h** | **~1 h** |
 
 Minutes include reading, retries and charging stops, not time skipped asleep.
 
-**Insight rule** (checked in `src/content/content.test.ts`): base Insight from required missions at stops 0..N pays for every required upgrade needed at stops 0..N+1. Required base Insight by stop: 37, 55, 60, 95, 60, 110, 245, 90, 140, 290, 120. To meet it at Quarry, Spherule patch went 20 → 25, Float rock 25 → 30 and Rounded pebbles 30 → 35.
+**Insight rule** (checked in `src/content/content.test.ts`): base Insight from required missions at stops 0..N pays for every required upgrade needed at stops 0..N+1. Required base Insight by stop: 50, 55, 60, 95, 60, 110, 245, 90, 140, 290, 120. To meet it at Quarry, Spherule patch went 20 → 25, Float rock 25 → 30 and Rounded pebbles 30 → 35; the Sample scoop costs 15 so stop 2 still balances.
 
 ## Stop 0: Landing pad (built)
 
@@ -59,14 +63,13 @@ Percy is parked beside you. Teaches liftoff, the camera, landing on a mark, low 
 
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
-| Test flight | `test-flight` | R | Any picture from 10 m or higher | | 10 + 5 |
-| First hop | `first-hop` | R | Land within 5 m of the mark 46 m north (arrive) | Test flight | 12 + 5 |
-| Ventifacts | `ventifacts` | R | Wind-cut rocks 85 m north-east, 1.5–6 m up, within 8 m. Panel dust builds | First hop | 15 + 5 |
-| Rover portrait | `rover-portrait` | O | Percy from 15–40 m up, within 25 m | Test flight | 12 + 4 |
-| Percy at work | `percy-at-work` | O | Percy at a science stop, 3–25 m up, within 20 m | First hop | 15 + 5 |
-| Dust-devil tracks | `dust-devil-tracks` | O | Three shots along the tracks west, 20–45 m up, in order | First hop | 20 + 6 |
+| Check on Percy | `test-flight` | R | Percy in the picture from 5–10 m up, within 30 m: is it in good shape after landing? | | 15 + 5 |
+| First hop | `first-hop` | R | Land within 3 m of the mark 46 m north (arrive) | Check on Percy | 15 + 5 |
+| Ventifacts | `ventifacts` | R | Wind-cut rocks 85 m north-east in the picture, under 10 m up, within 25 m. Panel dust builds | First hop | 20 + 5 |
+| Percy at work | `percy-at-work` | O | Percy at a science stop, in the picture, within 35 m. Expires two stops on | Ventifacts | 15 + 5 |
+| Dust-devil tracks | `dust-devil-tracks` | O | Three shots along the tracks west, each track in the picture from at least 15 m back, in order | First hop | 20 + 6 |
 
-**Departs** when Test flight, First hop and Ventifacts are done. Battery I, Antenna I and Sturdy legs on offer.
+**Departs** when Check on Percy, First hop and Ventifacts are done. Battery I, Antenna I, Sturdy legs and the Sample scoop on offer.
 
 ## Stop 1: Silt Flats (built)
 
@@ -74,10 +77,10 @@ About 250 m north-west of the pad, on the way to the Knolls, between a hummock a
 
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
-| Spherule patch | `spherule-patch` | R | Land within 4 m of the dark patch 65 m from Percy beside a hummock, photograph, scoop. Analysis: impact glass from the big crater to the west | Stop 1 | 25 + 8 |
-| Float rock | `float-rock` | R | Land within 6 m of the lone dark boulder 190 m from the stop, photograph, scoop fragments. Analysis: an iron meteorite; material for the drill sampler | Battery I | 30 + 8 |
-| Pedestal crater | `pedestal-crater` | O | Whole crater from 30–70 m up, within 12 m of its centre, 150 m from the stop | Stop 1 | 25 + 8 |
-| Secondary chain | `secondary-chain` | O | Two chain craters, 25–60 m up, in order: the third from the east (about 310 m, past stock radio range) and the westmost (about 630 m, past Antenna I's range and one charge). The briefing explains secondary craters plainly. Fly out, land, sleep, continue | Spherule patch, Antenna I | 40 + 10 |
+| Spherule patch | `spherule-patch` | R | Land within 4 m of the dark patch 65 m from Percy beside a hummock, photograph, scoop (F). Analysis (15 min): impact glass from the big crater to the west | Stop 1, Sample scoop | 25 + 8 |
+| Float rock | `float-rock` | R | Land within 6 m of the lone dark boulder 190 m from the stop, photograph, scoop fragments (F). Analysis (20 min): an iron meteorite; material for the drill sampler | Battery I, Sample scoop | 30 + 8 |
+| Pedestal crater | `pedestal-crater` | O | Whole crater in the picture from above, at least 30 m back, within 40 m of its centre, 150 m from the stop | Stop 1 | 25 + 8 |
+| Secondary chain | `secondary-chain` | O | Two chain craters in the picture, at least 20 m back, in order: the third from the east (about 310 m, past stock radio range) and the westmost (about 630 m, past Antenna I's range and one charge). The briefing explains secondary craters plainly and says to land out there, sleep until the battery is full, and fly on | Spherule patch, Antenna I | 40 + 10 |
 
 **Departs** when Spherule patch and Float rock are done. Solar I, Efficient blades, Dust-shedding coat, Carbon blade edges on offer.
 
@@ -88,7 +91,7 @@ Teaches landing on high ground and slopes. First water evidence.
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
 | Rounded pebbles | `rounded-pebbles` | R | Opened by Percy's find on the leg. Photograph the pebble bed on two knoll flanks, then land on a knoll top and scoop loose pebbles. Analysis: river-rounded; a river flowed here | Find `pebbles` | 35 + 10 |
-| Why the route bends | `route-bend` | R | **Scout.** Photograph the fracture pavement and the rim track west of it, three shots in order, 20–50 m up | Stop 2 | 25 + 6 |
+| Why the route bends | `route-bend` | R | **Scout.** Photograph the fracture pavement and the rim track west of it, three shots in order, each in the picture from at least 12 m back | Stop 2 | 25 + 6 |
 | Island tops | `island-tops` | O | Land on three knoll summits (arrive), any order | Stop 2 | 30 + 8 |
 | Boulder tracks | `boulder-tracks` | O | Two shots along boulder tracks on a knoll slope | Stop 2 | 20 + 6 |
 

@@ -28,6 +28,7 @@ export const upgradeParts = [
   'camera',
   'spectrometer',
   'sampler',
+  'scoop',
   'radar',
   'flashlight',
   'heater',
@@ -66,6 +67,8 @@ export type UpgradeEffects = {
   landingLight?: number
   /** 1: the drill sampler is fitted, so drill samples can be taken. */
   drill?: number
+  /** 1: the sample scoop is fitted, so loose samples can be taken. */
+  scoop?: number
   /** Samples Ginny can carry at once, target. Default 1. */
   carryCapacity?: number
   /** 1: the spectrometer is fitted. */
@@ -140,6 +143,7 @@ const effectKeys = [
   'windScale',
   'landingLight',
   'drill',
+  'scoop',
   'carryCapacity',
   'spectrometer',
   'radar',
@@ -565,6 +569,8 @@ export type CraftStats = {
   carryCapacity: number
   /** 1 with the drill sampler fitted. */
   drill: number
+  /** 1 with the sample scoop fitted. */
+  scoop: number
   /** 1 with the spectrometer fitted. */
   spectrometer: number
   /** 1 with the ground radar fitted. */
@@ -601,6 +607,7 @@ export function craftStats(
     windFelt: total.windScale,
     carryCapacity: carryCapacityFor(owned, defs),
     drill: hasEffect(owned, 'drill', defs) ? 1 : 0,
+    scoop: hasEffect(owned, 'scoop', defs) ? 1 : 0,
     spectrometer: hasEffect(owned, 'spectrometer', defs) ? 1 : 0,
     radar: hasEffect(owned, 'radar', defs) ? 1 : 0,
     landingLight: hasLandingLight(owned, defs) ? 1 : 0,
@@ -648,6 +655,7 @@ export const statSpecs: Record<StatKey, StatSpec> = {
     epsilon: 0.5,
   },
   drill: { label: 'Rock drill', better: 'higher', format: fitted, epsilon: 0.5 },
+  scoop: { label: 'Sample scoop', better: 'higher', format: fitted, epsilon: 0.5 },
   spectrometer: { label: 'Spectrometer', better: 'higher', format: fitted, epsilon: 0.5 },
   radar: { label: 'Ground radar', better: 'higher', format: fitted, epsilon: 0.5 },
   landingLight: { label: 'Landing light', better: 'higher', format: fitted, epsilon: 0.5 },
@@ -669,6 +677,7 @@ export const shownStats: readonly StatKey[] = [
 ]
 
 const changeOrder: readonly StatKey[] = [
+  'scoop',
   'drill',
   'carryCapacity',
   'spectrometer',
@@ -740,9 +749,13 @@ export function hasLandingLight(owned: readonly string[], defs: readonly Upgrade
   return hasEffect(owned, 'landingLight', defs)
 }
 
-/** The scoop always; the drill with the Drill sampler. */
+/** The scoop with the Sample scoop; the drill (and a scoop beside it) with the Drill sampler. */
 export function toolsFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): SampleTool[] {
-  return hasEffect(owned, 'drill', defs) ? ['scoop', 'drill'] : ['scoop']
+  const tools: SampleTool[] = []
+  const drill = hasEffect(owned, 'drill', defs)
+  if (drill || hasEffect(owned, 'scoop', defs)) tools.push('scoop')
+  if (drill) tools.push('drill')
+  return tools
 }
 
 export function instrumentsFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): InstrumentKind[] {

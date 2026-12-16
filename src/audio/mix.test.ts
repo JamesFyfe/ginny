@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { soundTuning } from '../config/sound.ts'
-import { armMix, batteryAlert, distanceGain, landingStrength, mastMix, roverHumLevel, rotorMix, windMix } from './mix.ts'
+import { armMix, batteryAlert, distanceGain, landingStrength, mastMix, rotorMix, windMix } from './mix.ts'
 
 describe('distanceGain', () => {
   it('is full inside the reference distance and falls off past it', () => {
@@ -94,9 +94,4 @@ describe('mastMix', () => {
   })
 })
 
-describe('roverHumLevel', () => {
-  it('is only heard close by', () => {
-    expect(roverHumLevel(2)).toBeCloseTo(soundTuning.rover.hum)
-    expect(roverHumLevel(40)).toBeLessThan(soundTuning.rover.hum * 0.02)
-  })
-})
+

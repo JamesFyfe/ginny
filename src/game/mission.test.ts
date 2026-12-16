@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { sites } from '../config/sites.ts'
+import { terrainTuning } from '../config/tuning.ts'
+import { terrainHeight } from './terrain.ts'
 import {
+  expireMissions,
+  expiresAt,
   focusedMission,
   initialMissions,
   judgeFrame,
@@ -40,6 +44,18 @@ function ctx(overrides: Partial<ShutterContext> = {}): ShutterContext {
 }
 
 const landedCtx = (x: number, z: number) => ctx({ x, z, agl: 0, airborne: false, grounded: true })
+
+function lookAt(x: number, y: number, z: number, tx: number, ty: number, tz: number) {
+  const length = Math.hypot(tx - x, ty - y, tz - z)
+  return { x, y, z, dx: (tx - x) / length, dy: (ty - y) / length, dz: (tz - z) / length }
+}
+
+/** `back` m south of a site and `agl` up, the onboard camera on it. */
+function facing(id: string, agl: number, back = 20): ShutterContext {
+  const site = sites[id as keyof typeof sites]
+  const ground = terrainHeight(site.x, site.z, terrainTuning)
+  return ctx({ x: site.x, z: site.z + back, agl, view: lookAt(site.x, ground + agl, site.z + back, site.x, ground + 0.5, site.z) })
+}
 
 function def(id: string): MissionDef {
   const found = missionById(missions, id)
@@ -95,7 +111,7 @@ describe('parseMissions', () => {
   })
 
   it('ships every mission against real sites', () => {
-    expect(missions).toHaveLength(47)
+    expect(missions).toHaveLength(46)
     for (const mission of missions) {
       for (const shot of mission.shots) {
         if (shot.site && shot.site !== 'rover') expect(sites).toHaveProperty(shot.site)
@@ -112,7 +128,7 @@ describe('parseMissions', () => {
       requires: ['spherule-patch'],
       upgrades: ['antenna-1'],
     })
-    expect(def('float-rock').upgrades).toEqual(['battery-1'])
+    expect(def('float-rock').upgrades).toEqual(['battery-1', 'scoop-1'])
     expect(def('secondary-chain').briefing).toMatch(/Quarry/)
   })
 })
@@ -123,7 +139,7 @@ describe('availability', () => {
     expect(start.every((state) => state.status === 'locked' && state.availableAt === null)).toBe(true)
     const { states, unlocked } = refreshAvailability(start, missions, 0, [], 100)
     expect(unlocked.map((mission) => mission.id)).toEqual(['test-flight'])
-    expect(states[0]).toEqual({ id: 'test-flight', status: 'available', taken: [], availableAt: 100 })
+    expect(states[0]).toEqual({ id: 'test-flight', status: 'available', taken: [], availableAt: 100, availableStop: 0 })
     const again = refreshAvailability(states, missions, 0, [], 200)
     expect(again.states).toBe(states)
     expect(again.unlocked).toEqual([])
@@ -133,22 +149,25 @@ describe('availability', () => {
     let states = refreshAvailability(initialMissions(missions), missions, 0, [], 0).states
     states = withStatus(states, 'test-flight', 'complete')
     const next = refreshAvailability(states, missions, 0, [], 50)
-    expect(next.unlocked.map((mission) => mission.id)).toEqual(['first-hop', 'rover-portrait'])
+    expect(next.unlocked.map((mission) => mission.id)).toEqual(['first-hop'])
     expect(next.states.find((state) => state.id === 'first-hop')?.availableAt).toBe(50)
   })
 
   it('waits on the rover stop and on owned upgrades', () => {
     const states = initialMissions(missions)
-    expect(lockReasons(def('spherule-patch'), states, 0, [])).toEqual([{ kind: 'stop', stop: 1 }])
-    expect(lockReasons(def('spherule-patch'), states, 1, [])).toEqual([])
-    expect(lockReasons(def('float-rock'), states, 1, [])).toEqual([{ kind: 'upgrade', id: 'battery-1' }])
-    expect(lockReasons(def('float-rock'), states, 1, ['battery-1'])).toEqual([])
+    expect(lockReasons(def('spherule-patch'), states, 0, [])).toEqual([
+      { kind: 'stop', stop: 1 },
+      { kind: 'upgrade', id: 'scoop-1' },
+    ])
+    expect(lockReasons(def('spherule-patch'), states, 1, ['scoop-1'])).toEqual([])
+    expect(lockReasons(def('float-rock'), states, 1, ['scoop-1'])).toEqual([{ kind: 'upgrade', id: 'battery-1' }])
+    expect(lockReasons(def('float-rock'), states, 1, ['battery-1', 'scoop-1'])).toEqual([])
     expect(lockReasons(def('secondary-chain'), states, 0, [])).toEqual([
       { kind: 'stop', stop: 1 },
       { kind: 'mission', id: 'spherule-patch' },
       { kind: 'upgrade', id: 'antenna-1' },
     ])
-    const atStop = refreshAvailability(states, missions, 1, ['battery-1'], 0)
+    const atStop = refreshAvailability(states, missions, 1, ['battery-1', 'scoop-1'], 0)
     const ids = atStop.unlocked.map((mission) => mission.id)
     expect(ids).toEqual(expect.arrayContaining(['spherule-patch', 'pedestal-crater', 'float-rock']))
     expect(ids).not.toContain('secondary-chain')
@@ -200,18 +219,19 @@ describe('judgeShot', () => {
   it('never takes a picture for an arrive shot: landing in the circle is the shot', () => {
     const hop = def('first-hop')
     const site = sites['first-hop']
-    expect(hop.shots).toEqual([{ label: 'Land on the mark', site: 'first-hop', radius: 5, landed: true, arrive: true, bytes: 0 }])
+    expect(hop.shots).toEqual([{ label: 'Land on the mark', site: 'first-hop', radius: 3, landed: true, arrive: true, bytes: 0 }])
     expect(judgeShot(hop.shots[0], landedCtx(site.x + 1, site.z))).toMatchObject({ reason: 'arrive' })
   })
 
   it('measures rover shots from wherever the rover is', () => {
-    const portrait = def('rover-portrait').shots[0]
-    expect(judgeShot(portrait, ctx({ x: rover.x + 10, z: rover.z, agl: 20 }))).toEqual({ ok: true })
-    expect(judgeShot(portrait, ctx({ x: rover.x + 30, z: rover.z, agl: 20 }))).toMatchObject({
-      message: 'The rover is 30 m away, get within 25 m.',
-    })
-    const moved = ctx({ x: rover.x + 10, z: rover.z, agl: 20, rover: { x: 200, z: 200 } })
-    expect(judgeShot(portrait, moved)).toMatchObject({ reason: 'too-far' })
+    const check = def('test-flight').shots[0]
+    const percy = { ...rover, y: 1 }
+    const from = (dx: number) =>
+      ctx({ x: rover.x + dx, z: rover.z, agl: 7, rover: percy, view: lookAt(rover.x + dx, 8, rover.z, rover.x, 1, rover.z) })
+    expect(judgeShot(check, from(10))).toEqual({ ok: true })
+    expect(judgeShot(check, from(40))).toMatchObject({ message: 'The rover is 40 m away, get within 30 m.' })
+    const moved = { ...from(10), rover: { x: 200, z: 200, y: 1 } }
+    expect(judgeShot(check, moved)).toMatchObject({ reason: 'too-far' })
   })
 })
 
@@ -228,8 +248,8 @@ describe('mission flow', () => {
   })
 
   it('focuses the picked mission, else the one under way, else the first offered', () => {
-    let states = withStatus(active(), 'rover-portrait', 'available')
-    expect(focusedMission(states, missions, null)?.def.id).toBe('rover-portrait')
+    let states = withStatus(active(), 'ventifacts', 'available')
+    expect(focusedMission(states, missions, null)?.def.id).toBe('ventifacts')
     expect(focusedMission(states, missions, tracks.id)?.def.id).toBe(tracks.id)
     states = recordShot(states, tracks, 0)
     expect(focusedMission(states, missions, null)?.def.id).toBe(tracks.id)
@@ -239,11 +259,10 @@ describe('mission flow', () => {
   it('takes ordered shots in order and captures after the last', () => {
     let states = active()
     expect(openShots(tracks, stateOf(states))).toEqual([0])
-    const second = sites['tracks-2']
-    const early = judgeMissionShot(tracks, stateOf(states), ctx({ x: second.x, z: second.z, agl: 30 }))
-    expect(early).toMatchObject({ ok: false, reason: 'too-far', message: expect.stringMatching(/^Tracks 1 is/) })
+    const early = judgeMissionShot(tracks, stateOf(states), facing('tracks-2', 8))
+    expect(early).toMatchObject({ ok: false, message: expect.stringMatching(/^Tracks 1 is/) })
     states = recordShot(states, tracks, 0)
-    expect(judgeMissionShot(tracks, stateOf(states), ctx({ x: second.x, z: second.z, agl: 30 }))).toEqual({
+    expect(judgeMissionShot(tracks, stateOf(states), facing('tracks-2', 8))).toEqual({
       ok: true,
       index: 1,
     })
@@ -259,8 +278,7 @@ describe('mission flow', () => {
     const loose = { ...tracks, ordered: false }
     const states = active()
     expect(openShots(loose, stateOf(states))).toEqual([0, 1, 2])
-    const third = sites['tracks-3']
-    expect(judgeMissionShot(loose, stateOf(states), ctx({ x: third.x, z: third.z, agl: 30 }))).toEqual({
+    expect(judgeMissionShot(loose, stateOf(states), facing('tracks-3', 8))).toEqual({
       ok: true,
       index: 2,
     })
@@ -294,8 +312,8 @@ describe('framing', () => {
     const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1, bonusInsight: 0, bonusSols: 1 }
     const parsed = parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'rover', overhead: true }] }])
     expect(parsed[0]?.shots[0]).toMatchObject({ frame: 'rover', overhead: true })
-    expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, overhead: true }] }])).toThrow(/needs a "frame"/)
-    expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'flag' }] }])).toThrow(/can only be/)
+    expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, overhead: true }] }])).toThrow(/needs a framed subject/)
+    expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'flag' }] }])).toThrow(/must be "rover", "site" or "none"/)
   })
 
 })
@@ -371,7 +389,7 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
     const parsed = parseMissions([
       {
         ...base,
-        sample: { id: 's', name: 'S', hours: 2, result: 'r' },
+        sample: { id: 's', name: 'S', minutes: 15, result: 'r' },
         shots: [
           { label: 'a', bytes: 1, night: true, light: true },
           { label: 'b', bytes: 1, landed: true, instrument: 'spectrometer' },
@@ -382,7 +400,60 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
     expect(parsed[0]?.shots[0]).toMatchObject({ night: true, light: true })
     expect(parsed[0]?.shots[1]).toMatchObject({ instrument: 'spectrometer', landed: true })
     expect(parsed[0]?.shots[2]).toMatchObject({ sample: 'drill', bytes: 0 })
-    expect(() => parseMissions([{ ...base, sample: { id: 's', name: 'S', hours: 6, result: 'r' }, shots: [{ label: 'c', site, radius: 4, landed: true, sample: 'scoop' }] }])).toThrow(/1–4/)
+    expect(() => parseMissions([{ ...base, sample: { id: 's', name: 'S', minutes: 90, result: 'r' }, shots: [{ label: 'c', site, radius: 4, landed: true, sample: 'scoop' }] }])).toThrow(/5–60/)
     expect(() => parseMissions([{ ...base, shots: [{ label: 'c', site, radius: 4, sample: 'scoop' }] }])).toThrow(/landed/)
+  })
+})
+
+describe('framing a site, and backing off', () => {
+  const chain = def('secondary-chain').shots[0]
+
+  it('frames a site photo by default, and wants the whole subject in from minRange back', () => {
+    expect(chain).toMatchObject({ frame: 'site' })
+    expect(judgeShot(chain, facing('chain-1', 30, 30))).toEqual({ ok: true })
+    expect(judgeShot(chain, facing('chain-1', 30, 30)).ok).toBe(true)
+    const close = facing('chain-1', 5, 2)
+    expect(judgeShot(chain, close)).toMatchObject({ reason: 'too-close' })
+    const away = { ...facing('chain-1', 30, 30), view: { ...facing('chain-1', 30, 30).view!, dx: 0, dy: 0, dz: 1 } }
+    expect(judgeShot(chain, away)).toMatchObject({ reason: 'not-in-frame' })
+  })
+
+  it('lets content turn the framing off', () => {
+    const parsed = parseMissions([{ ...minimal, shots: [{ label: 'w', bytes: 1, site: 'chain-1', radius: 10, frame: 'none' }] }])
+    expect(parsed[0]?.shots[0]?.frame).toBeUndefined()
+    expect(() => parseMissions([{ ...minimal, shots: [{ label: 'w', bytes: 1, minRange: 5 }] }])).toThrow(/needs a framed subject/)
+  })
+})
+
+describe('expiry', () => {
+  const sol = 1000
+  const tracks = def('dust-devil-tracks')
+  const offered = (at: number, stop = 0): MissionState[] =>
+    initialMissions(missions).map((state) =>
+      state.id === tracks.id ? { ...state, status: 'available', availableAt: at, availableStop: stop } : state,
+    )
+
+  it('takes an untouched optional mission off the board after its life in sols', () => {
+    const states = offered(0)
+    const life = expiresAt(tracks, states.find((s) => s.id === tracks.id)!, sol)!
+    expect(life).toBeGreaterThan(0)
+    expect(expireMissions(states, missions, 0, life - 1, sol).expired).toEqual([])
+    const late = expireMissions(states, missions, 0, life + 1, sol)
+    expect(late.expired.map((d) => d.id)).toEqual([tracks.id])
+    expect(late.states.find((s) => s.id === tracks.id)?.status).toBe('expired')
+  })
+
+  it('keeps a started one until Percy moves on, then drops it', () => {
+    const started = recordShot(offered(0), tracks, 0)
+    expect(expireMissions(started, missions, 0, 1e9, sol).expired).toEqual([])
+    expect(expireMissions(started, missions, 1, 0, sol).expired.map((d) => d.id)).toEqual([tracks.id])
+  })
+
+  it('never expires a required mission', () => {
+    const states = initialMissions(missions).map((state) =>
+      state.id === 'ventifacts' ? { ...state, status: 'available' as const, availableAt: 0, availableStop: 0 } : state,
+    )
+    expect(expireMissions(states, missions, 5, 1e9, sol).expired).toEqual([])
+    expect(() => parseMissions([{ ...minimal, required: true, lifeSols: 1 }])).toThrow(/never expire/)
   })
 })

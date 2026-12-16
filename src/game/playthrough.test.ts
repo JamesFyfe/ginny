@@ -15,21 +15,23 @@ import { terrainTuning } from '../config/tuning.ts'
 import { timeTuning } from '../config/time.ts'
 import {
   createCampaign,
+  handOverNow,
   isEnded,
   landAt,
   takePhoto,
+  takeSampleNow,
   toggleLight,
   waitSeconds,
   type Campaign,
 } from './campaign.ts'
-import { lockReasons, missionById, missions, openShots, type MissionDef, type ShotDef, type ShutterContext } from './mission.ts'
+import { lockReasons, missionById, missions, openShots, shotSubject, type MissionDef, type ShotDef, type ShutterContext } from './mission.ts'
 import { roverPose } from './rover.ts'
 import { terrainHeight } from './terrain.ts'
 import { clockAt, sunAt } from './time.ts'
 import { buyCheck, buyUpgrade, hasLandingLight, upgradeById } from './upgrades.ts'
 
 /** docs/upgrades.md, "Required purchases on the main path", in order. */
-const requiredUpgrades = ['battery-1', 'battery-2', 'sampler-1', 'spectrometer', 'rotors-2', 'light-1', 'antenna-2', 'battery-3', 'radar-1']
+const requiredUpgrades = ['scoop-1', 'battery-1', 'battery-2', 'sampler-1', 'spectrometer', 'rotors-2', 'light-1', 'antenna-2', 'battery-3', 'radar-1']
 
 /** Metres from Percy while waiting: inside the arm's reach and the radio link. */
 const beside = 4
@@ -87,14 +89,24 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
     } else {
       const low = shot.minAgl ?? 0
       const high = shot.maxAgl ?? low + 20
-      const agl = shot.landed ? 0 : (low + high) / 2
+      let agl = shot.landed ? 0 : (low + high) / 2
       const rover = roverPose(next.rover)
-      const ground = terrainHeight(at.x, at.z, terrainTuning)
       const roverY = terrainHeight(rover.x, rover.z, terrainTuning) + 1
-      const eye = { x: at.x + 0.5, y: ground + agl + 0.3, z: at.z }
-      const dx = rover.x - eye.x
-      const dy = roverY - eye.y
-      const dz = rover.z - eye.z
+      const percy = { x: rover.x, z: rover.z, y: roverY }
+      // Framed pictures: stand off far enough to fit the subject in and aim at it; from
+      // above, climb over it. Anything else is taken over the spot.
+      const subject = shotSubject(shot, { rover: percy })
+      const back = shot.minRange !== undefined ? shot.minRange + 2 : 3
+      let from = { x: at.x + 0.5, z: at.z }
+      if (subject && shot.overhead) {
+        agl = Math.max(agl, back)
+        from = { x: subject.x + 0.5, z: subject.z }
+      } else if (subject) from = { x: subject.x + back, z: subject.z }
+      const eye = { x: from.x, y: terrainHeight(from.x, from.z, terrainTuning) + agl + 0.3, z: from.z }
+      const aim = subject ?? percy
+      const dx = aim.x - eye.x
+      const dy = aim.y - eye.y
+      const dz = aim.z - eye.z
       const length = Math.hypot(dx, dy, dz) || 1
       const ctx: ShutterContext = {
         x: eye.x,
@@ -104,16 +116,18 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
         airborne: !shot.landed,
         grounded: shot.landed,
         crashed: false,
-        rover: { x: rover.x, z: rover.z, y: roverY },
+        rover: percy,
         view: { ...eye, dx: dx / length, dy: dy / length, dz: dz / length },
         roverWorking: true,
       }
-      next = takePhoto(next, ctx)
+      // F for samples, P for pictures and readings.
+      next = shot.sample ? takeSampleNow(next, ctx) : takePhoto(next, ctx)
     }
     expect(state(next, def.id).taken, `${label}: ${next.notice}`).toContain(index)
   }
   if (next.lightOn) next = toggleLight(next)
-  // Home to Percy: files send, samples go to the lab, analyses come back.
+  // Home to Percy: F opens the sample box for the arm; files send, analyses come back.
+  next = handOverNow(next, beside, true)
   for (let hour = 0; hour < 24 && state(next, def.id).status !== 'complete'; hour += 1) {
     next = waitSeconds(next, 3600, beside)
   }

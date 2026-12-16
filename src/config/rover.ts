@@ -224,6 +224,8 @@ export const roverArmTuning = {
   proximitySeconds: 14,
   /** Height of Ginny's solar panel above its feet, metres. */
   panelHeight: 0.47,
+  /** Height of the sample box under Ginny's body above her feet, metres: where the hand-over reaches. */
+  sampleBoxHeight: 0.15,
   /** The air jet aims at the panel from this far off when the arm can reach. */
   jetStandoff: 0.45,
   /** Joint speed while fitting an upgrade, rad/s: brisk, since the install is fast-forwarded. */
@@ -331,9 +333,17 @@ export const installTuning = {
 
 export type InstallArea = keyof typeof installTuning.spots
 
-/** The cleaning job, in seconds from the button: unfold and reach, puff, then let go. The fold back follows. */
+/**
+ * The arm's jobs on Ginny (cleaning, the sample hand-over), in seconds: unfold and
+ * reach (as long as it takes, up to reachTimeout), then the puff or hand-over from
+ * blowStart to blowEnd, then let go. The fold back follows.
+ */
 export const cleanTiming = {
   blowStart: 3.2,
   blowEnd: 6,
   done: 6.4,
+  /** Real seconds the reach may take before the puff starts from wherever the tool is. */
+  reachTimeout: 12,
+  /** The tool counts as at Ginny within this many metres, or once the arm has stopped moving. */
+  reachDistance: 0.6,
 } as const

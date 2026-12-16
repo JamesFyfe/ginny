@@ -15,6 +15,11 @@ export const markerTuning = {
   minDashes: 18,
   /** Points along each dash, so it bends with the ground and the circle. */
   dashSegments: 3,
+  /**
+   * Ring radius for a picture of a subject, m: it marks the thing to put in frame,
+   * not the (much wider) area the picture may be taken from.
+   */
+  subjectRingMetres: 4,
   /** Rebuild the draped circle when a moving target (the rover) shifts this far. */
   followRebuildMetres: 0.5,
 } as const

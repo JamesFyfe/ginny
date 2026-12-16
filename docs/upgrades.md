@@ -1,6 +1,6 @@
 # Upgrades
 
-Updated Dec 15, 2026. Built upgrades are in `src/content/upgrades.json` (the code is right about their current numbers). Effects are applied in `src/game/upgrades.ts`.
+Updated Dec 16, 2026. Built upgrades are in `src/content/upgrades.json` (the code is right about their current numbers). Effects are applied in `src/game/upgrades.ts`.
 
 Each upgrade is offered at Percy from the stop listed and stays on offer after. It costs Insight, and from tier 2 also one **material**: a sample Percy has already analysed ([percy.md](percy.md#lab)). Materials always come from required missions and are not used up, so one sample can feed several upgrades. Each upgrade is a GLB on a named attachment point, so buying it changes the model and the stats.
 
@@ -8,14 +8,15 @@ Rule of thumb: Insight from an area's required missions roughly pays for the nex
 
 | Upgrade | id | Stop | Cost | Material | Effect | Needed for | Status |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Battery I | `battery-1` | 0 | 30 | | 7 → 9 Wh, +0.08 kg | Float rock | Built |
+| Battery I | `battery-1` | 0 | 30 | | 7 → 9 Wh, +0.08 kg. A flat pack under the body, low and centred for balance | Float rock | Built |
 | Antenna I | `antenna-1` | 0 | 30 | | Range 280 → 450 m, faster link | Secondary chain (optional) | Built |
+| Sample scoop | `scoop-1` | 0 | 15 | | Scoops loose grains and fragments, landed, with F. Without it there is no sampling at all | Spherule patch, Float rock | Built |
 | Sturdy legs | `legs-1` | 0 | 20 | | Legs take 2.5× the impact; touchdowns settle instead of bouncing (`legDamping`) | | Built |
 | Solar I | `solar-1` | 1 | 35 | | Panel 14 → 20 W peak | | Built |
 | Efficient blades (Rotors I) | `rotors-1` | 1 | 45 | | 15% less hover power, 6% more thrust | | Built |
 | Dust-shedding coat | `coating-1` | 1 | 25 | | 60% less panel dust | | Built |
 | Carbon blade edges | `blades-tough` | 1 | 40 | | Blades survive clipping rocks | Pays off in the foothills | Built |
-| Long blades | `rotors-long` | 2 | 70 | | 14% more thrust, 8% less hover power, +0.05 kg | | Built |
+| Long blades | `rotors-long` | 2 | 70 | | 14% more thrust, 8% less hover power, +0.05 kg. The rotors are drawn 30% wider | | Built |
 | Battery II | `battery-2` | 3 | 60 | Knolls pebbles (iron and manganese oxides for the electrodes) | 9 → 12 Wh, +0.06 kg | Quarry floor, the canyon | Built |
 | Drill sampler | `sampler-1` | 3 | 60 | Float rock (iron-nickel for the bit) | Drill tool for rock cores; carry 1 → 2 samples | Quarry floor and later samples | Built |
 | Spectrometer | `spectrometer` | 4 | 50 | Quarry floor mud | Mineral readings, a new shot kind | Two benches | Built |
@@ -35,4 +36,4 @@ With Battery I, Battery II and Rotors II (the main path), a pack cruises about 1
 
 ## Required purchases on the main path
 
-Battery I → Battery II, Drill sampler → Spectrometer → Rotors II → Landing light → Antenna II → Battery III, Ground radar. Everything else is optional and makes flying easier.
+Sample scoop, Battery I → Battery II, Drill sampler → Spectrometer → Rotors II → Landing light → Antenna II → Battery III, Ground radar. Everything else is optional and makes flying easier.
