@@ -27,11 +27,11 @@ export const sites = {
   'tracks-1': { id: 'tracks-1', label: 'Tracks 1', kind: 'tracks', x: -45, z: -15 },
   'tracks-2': { id: 'tracks-2', label: 'Tracks 2', kind: 'tracks', x: -85, z: -40 },
   'tracks-3': { id: 'tracks-3', label: 'Tracks 3', kind: 'tracks', x: -125, z: -55 },
-  spherules: { id: 'spherules', label: 'Spherule patch', kind: 'spherules', x: 206, z: 150 },
-  'pedestal-crater': { id: 'pedestal-crater', label: 'Pedestal crater', kind: 'crater', x: 297.4, z: 40.2 },
-  'float-rock': { id: 'float-rock', label: 'Float rock', kind: 'float-rock', x: 112, z: 282 },
-  'chain-1': { id: 'chain-1', label: 'Chain crater 1', kind: 'crater', x: -162.4, z: -19.3 },
-  'chain-2': { id: 'chain-2', label: 'Chain crater 2', kind: 'crater', x: -302.2, z: -99.7 },
+  spherules: { id: 'spherules', label: 'Spherule patch', kind: 'spherules', x: -66, z: -221 },
+  'pedestal-crater': { id: 'pedestal-crater', label: 'Pedestal crater', kind: 'crater', x: -271, z: -261 },
+  'float-rock': { id: 'float-rock', label: 'Float rock', kind: 'float-rock', x: -35, z: -374.5 },
+  'chain-1': { id: 'chain-1', label: 'Chain crater 1', kind: 'crater', x: -442.1, z: -199.4 },
+  'chain-2': { id: 'chain-2', label: 'Chain crater 2', kind: 'crater', x: -741.2, z: -358.5 },
   // Stops 2–10. Placeholder positions from docs/map.md (Phase A); the world workstream makes each landable.
   'pebble-flank-1': { id: 'pebble-flank-1', label: 'Pebble bed, west flank', kind: 'feature', x: -420, z: -740 },
   'pebble-flank-2': { id: 'pebble-flank-2', label: 'Pebble bed, east flank', kind: 'feature', x: -275, z: -725 },
@@ -49,14 +49,14 @@ export const sites = {
   'quarry-pit': { id: 'quarry-pit', label: 'The pit', kind: 'feature', x: -1415, z: -515 },
   'ejecta-1': { id: 'ejecta-1', label: 'Ejecta lobe', kind: 'feature', x: -960, z: -140 },
   'ejecta-2': { id: 'ejecta-2', label: 'Outer ejecta lobe', kind: 'feature', x: -1200, z: -40 },
-  'bench-lower': { id: 'bench-lower', label: 'Lower bench', kind: 'feature', x: -1000, z: -1300 },
+  'bench-lower': { id: 'bench-lower', label: 'Lower bench', kind: 'feature', x: -850, z: -1490 },
   'bench-upper': { id: 'bench-upper', label: 'Upper bench', kind: 'feature', x: -1180, z: -1460 },
   'vein-1': { id: 'vein-1', label: 'Vein start', kind: 'feature', x: -1040, z: -1330 },
   'vein-2': { id: 'vein-2', label: 'Vein middle', kind: 'feature', x: -1080, z: -1345 },
   'vein-3': { id: 'vein-3', label: 'Vein end', kind: 'feature', x: -1120, z: -1360 },
   'ripples-1': { id: 'ripples-1', label: 'Ripples', kind: 'feature', x: -500, z: -1140 },
   'ripples-2': { id: 'ripples-2', label: 'Ripples, east', kind: 'feature', x: -385, z: -1160 },
-  'inverted-channel': { id: 'inverted-channel', label: 'Inverted channel', kind: 'feature', x: -643.1, z: -1398.7 },
+  'inverted-channel': { id: 'inverted-channel', label: 'Inverted channel', kind: 'feature', x: -546.6, z: -1463 },
   foresets: { id: 'foresets', label: 'Foresets viewpoint', kind: 'feature', x: -643, z: -1495 },
   'butte-top': { id: 'butte-top', label: 'Kite Butte top', kind: 'feature', x: -643.1, z: -1562.7 },
   'the-gate': { id: 'the-gate', label: 'The Gate', kind: 'feature', x: 100, z: -1660 },
@@ -65,7 +65,7 @@ export const sites = {
   'stair-3': { id: 'stair-3', label: 'Stair top', kind: 'feature', x: 60, z: -1460 },
   sunbar: { id: 'sunbar', label: 'The Sunbar', kind: 'feature', x: 835, z: -1880 },
   'north-wall': { id: 'north-wall', label: 'Amphitheater north wall', kind: 'feature', x: 835, z: -1915 },
-  alcove: { id: 'alcove', label: 'The alcove', kind: 'feature', x: 1150, z: -1925 },
+  alcove: { id: 'alcove', label: 'The alcove', kind: 'feature', x: 1044.9, z: -1863.1 },
   temple: { id: 'temple', label: 'The Temple', kind: 'feature', x: 480, z: -1840 },
   'temple-foot': { id: 'temple-foot', label: 'Temple foot', kind: 'feature', x: 480, z: -1765 },
   'fin-yard-1': { id: 'fin-yard-1', label: 'Fin Yard', kind: 'feature', x: -370, z: -1440 },
@@ -76,7 +76,7 @@ export const sites = {
   'plunge-pool': { id: 'plunge-pool', label: 'Plunge pool', kind: 'feature', x: 1515, z: -1932 },
   'meet-percy': { id: 'meet-percy', label: 'Rendezvous', kind: 'feature', x: 1750, z: -1720 },
   sinter: { id: 'sinter', label: 'Sinter Terrace', kind: 'feature', x: 2230, z: -1800 },
-  'tone-1': { id: 'tone-1', label: 'Listening spot 1', kind: 'feature', x: 2150, z: -1700 },
+  'tone-1': { id: 'tone-1', label: 'Listening spot 1', kind: 'feature', x: 2175, z: -1695 },
   'tone-2': { id: 'tone-2', label: 'Listening spot 2', kind: 'feature', x: 2320, z: -1660 },
   'tone-3': { id: 'tone-3', label: 'Listening spot 3', kind: 'feature', x: 2420, z: -1760 },
   'two-channels': { id: 'two-channels', label: 'Two channels', kind: 'feature', x: 2300, z: -1910 },
@@ -84,7 +84,7 @@ export const sites = {
   'first-light': { id: 'first-light', label: 'First Light', kind: 'feature', x: 2400, z: -1450 },
   'middle-eye': { id: 'middle-eye', label: 'Middle Eye', kind: 'feature', x: 2650, z: -1500 },
   'dim-eye': { id: 'dim-eye', label: 'Dim Eye', kind: 'feature', x: 2900, z: -1560 },
-  'the-choke': { id: 'the-choke', label: 'The choke', kind: 'feature', x: 3300, z: -1650 },
+  'the-choke': { id: 'the-choke', label: 'The choke', kind: 'feature', x: 3246.3, z: -1637.9 },
   'aa-1': { id: 'aa-1', label: 'A\'a track 1', kind: 'feature', x: 2900, z: -1450 },
   'aa-2': { id: 'aa-2', label: 'A\'a track 2', kind: 'feature', x: 3150, z: -1520 },
   'aa-3': { id: 'aa-3', label: 'A\'a track 3', kind: 'feature', x: 3400, z: -1600 },
@@ -104,13 +104,26 @@ export function siteById(id: string): Site | undefined {
 }
 
 /**
- * Sites the craft sets down on, with the radius the mission allows (see
- * missions.json) and the rock-free circle kept around it, metres.
+ * Sites the craft sets down on (arrive, landed, sample and instrument shots in
+ * docs/missions.md), with the radius the mission allows (see missions.json) and
+ * the rock-free circle kept around it, metres. The ground is level across each
+ * radius (sites.test.ts). Sites past stop 1 use 4 m until their missions are built.
  */
 export const landingSites: readonly { id: SiteId; radius: number; clear: number }[] = [
   { id: 'first-hop', radius: 5, clear: 7 },
   { id: 'spherules', radius: 4, clear: 6 },
   { id: 'float-rock', radius: 6, clear: 9 },
+  ...(
+    [
+      'knoll-top', 'knoll-summit-1', 'knoll-summit-2', 'knoll-summit-3',
+      'quarry-floor', 'quarry-pit',
+      'bench-lower', 'bench-upper', 'inverted-channel', 'butte-top',
+      'sunbar', 'alcove', 'temple', 'temple-foot', 'plunge-pool', 'meet-percy',
+      'sinter', 'tone-1', 'tone-2', 'tone-3',
+      'first-light', 'middle-eye', 'dim-eye', 'the-choke',
+      'lava-bench', 'spatter-rim', 'collapse-shelf', 'shoulder', 'summit-rim', 'summit-vent', 'side-cone',
+    ] as const
+  ).map((id) => ({ id, radius: 4, clear: 7 })),
 ]
 
 function assetIndex(file: string): number {

@@ -8,7 +8,7 @@ import { fbm } from './noise.ts'
 
 type P = { x: number; z: number }
 type Poly = { points: P[]; minX: number; maxX: number; minZ: number; maxZ: number }
-type Line = { points: P[]; halfWidth: number; height: number; reach: Box }
+type Line = { points: P[]; halfWidth: number; height: number; flat: number; reach: Box }
 type Box = { minX: number; maxX: number; minZ: number; maxZ: number }
 type Rise = { from: P; dirX: number; dirZ: number; length: number; toLevel: number }
 type CanyonStation = { p: P; floor: number; halfWidth: number; rimHalfWidth: number; rim: number }
@@ -16,9 +16,9 @@ type CanyonStation = { p: P; floor: number; halfWidth: number; rimHalfWidth: num
 type Compiled = {
   skirt: { p: P; level: number }[]
   regions: { poly: Poly; level: number; feather: number; rise?: Rise; rough?: { amplitude: number; wavelength: number } }[]
-  mounds: { p: P; rx: number; ry: number; cos: number; sin: number; height: number; tint?: string }[]
+  mounds: { p: P; rx: number; ry: number; cos: number; sin: number; height: number; flat: number; tint?: string }[]
   mesas: { p: P; radius: number; top: number }[]
-  craters: { p: P; radius: number; depth: number; rim: number; pedestal: number }[]
+  craters: { p: P; radius: number; depth: number; rim: number; pedestal: number; floorRadius: number }[]
   dunes: { p: P; radius: number; height: number }[]
   ridges: Line[]
   troughs: Line[]
@@ -40,10 +40,25 @@ type Compiled = {
     ventDepth: number
     ledges: { p: P; radius: number; top: number }[]
   }
+  pads: { p: P; radius: number; top: number }[]
   skylights: { p: P; radius: number }[]
   tubeFloor: number
+  tube: CompiledTube
   quietRadius: number
   swell: { wavelength: number; amplitude: number }
+}
+
+export type CompiledTube = {
+  points: P[]
+  /** Metres along the centreline at each point. */
+  cumulative: number[]
+  length: number
+  halfWidth: number
+  wall: number
+  floor: number
+  ceiling: number
+  chokeLength: number
+  reach: Box
 }
 
 const cache = new WeakMap<MapLayout, Compiled>()
@@ -85,9 +100,50 @@ function compilePoly(points: readonly PlanPoint[]): Poly {
   return { points: world, ...box(world, 0) }
 }
 
-function compileLine(line: { points: readonly PlanPoint[]; halfWidth: number; height: number }): Line {
+function compileLine(line: { points: readonly PlanPoint[]; halfWidth: number; height: number; flat?: number }): Line {
   const points = line.points.map((point) => toWorld(point))
-  return { points, halfWidth: line.halfWidth, height: line.height, reach: box(points, line.halfWidth * 2) }
+  return { points, halfWidth: line.halfWidth, height: line.height, flat: line.flat ?? 0, reach: box(points, line.halfWidth * 2) }
+}
+
+/** Raised-cosine profile across a line: 1 on the flat crest, 0 at the half-width. */
+function lineProfile(d: number, line: Line): number {
+  if (d >= line.halfWidth) return 0
+  if (d <= line.flat) return 1
+  return 0.5 * (1 + Math.cos((Math.PI * (d - line.flat)) / (line.halfWidth - line.flat)))
+}
+
+function compileTube(tube: MapLayout['tube']): CompiledTube {
+  const points = tube.points.map((point) => toWorld(point))
+  const cumulative = [0]
+  for (let i = 1; i < points.length; i += 1) {
+    cumulative.push(cumulative[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z))
+  }
+  return {
+    points,
+    cumulative,
+    length: cumulative[cumulative.length - 1],
+    halfWidth: tube.halfWidth,
+    wall: tube.wall,
+    floor: tube.floor,
+    ceiling: tube.ceiling,
+    chokeLength: tube.chokeLength,
+    reach: box(points, tube.halfWidth + tube.wall + 1),
+  }
+}
+
+/**
+ * Floor of the tube trench at a point, or null outside it. The floor is level
+ * except the last `chokeLength` metres, which rise past the ceiling: the choke.
+ */
+export function tubeFloorAt(x: number, z: number, tube: CompiledTube): { floor: number; distance: number } | null {
+  if (!inBox(x, z, tube.reach)) return null
+  const hit = polylineDistance(x, z, tube.points)
+  if (hit.distance >= tube.halfWidth + tube.wall) return null
+  const a = tube.cumulative[hit.segment]
+  const b = tube.cumulative[hit.segment + 1]
+  const remaining = tube.length - (a + (b - a) * hit.t)
+  const rise = 1 - smoothstep(0, tube.chokeLength, remaining)
+  return { floor: lerp(tube.floor, tube.ceiling + 3, rise), distance: hit.distance }
 }
 
 export function compileMap(layout: MapLayout): Compiled {
@@ -113,6 +169,7 @@ export function compileMap(layout: MapLayout): Compiled {
       cos: Math.cos(mound.yaw ?? 0),
       sin: Math.sin(mound.yaw ?? 0),
       height: mound.height,
+      flat: mound.flat ?? 0,
       tint: mound.tint,
     })),
     mesas: layout.mesas.map((mesa) => ({ p: toWorld(mesa.at), radius: mesa.radius, top: mesa.top })),
@@ -122,6 +179,7 @@ export function compileMap(layout: MapLayout): Compiled {
       depth: crater.depth,
       rim: crater.rim,
       pedestal: crater.pedestal ?? 0,
+      floorRadius: crater.floorRadius ?? 0,
     })),
     dunes: layout.dunes.map((dune) => ({ p: toWorld(dune.at), radius: dune.radius, height: dune.height })),
     ridges: layout.ridges.map((line) => compileLine(line)),
@@ -161,8 +219,10 @@ export function compileMap(layout: MapLayout): Compiled {
       p: toWorld(layout.volcano.at),
       ledges: layout.volcano.ledges.map((ledge) => ({ p: toWorld(ledge.at), radius: ledge.radius, top: ledge.top })),
     },
+    pads: layout.pads.map((pad) => ({ p: toWorld(pad.at), radius: pad.radius, top: pad.top })),
     skylights: layout.skylights.map((light) => ({ p: toWorld(light.at), radius: light.radius })),
     tubeFloor: layout.tubeFloor,
+    tube: compileTube(layout.tube),
     quietRadius: layout.quietRadius,
     swell: layout.swell,
   }
@@ -280,9 +340,12 @@ function skirtLevel(x: number, z: number, map: Compiled): number {
   return sum / weights
 }
 
-function craterProfile(r: number, radius: number, depth: number, rim: number): number {
+function craterProfile(r: number, radius: number, depth: number, rim: number, floorRadius = 0): number {
   const t = r / radius
-  if (t < 1) return -depth + (depth + rim) * t * t
+  if (t < 1) {
+    const u = Math.max(0, (r - floorRadius) / (radius - floorRadius))
+    return -depth + (depth + rim) * u * u
+  }
   return rim * Math.exp(-((t - 1) * 3.2))
 }
 
@@ -347,21 +410,26 @@ export function mapHeight(x: number, z: number, layout: MapLayout): number {
     }
   }
 
-  // Fracture pavement: parallel grooves across the raised slab.
-  const fracture = map.fracture
-  const fw = regionWeight(x, z, fracture.poly, 10)
-  if (fw > 0) {
-    const u = (x * fracture.acrossX + z * fracture.acrossZ) / fracture.spacing
-    h -= fracture.depth * Math.abs(Math.sin(Math.PI * u)) ** 6 * fw
-  }
-
+  let moundCover = 0
   for (const mound of map.mounds) {
     const dx = x - mound.p.x
     const dz = z - mound.p.z
     const lx = dx * mound.cos + dz * mound.sin
     const lz = -dx * mound.sin + dz * mound.cos
-    const t = Math.hypot(lx / mound.rx, lz / mound.ry)
-    if (t < 1) h += mound.height * 0.5 * (1 + Math.cos(Math.PI * t))
+    const t = Math.max(0, (Math.hypot(lx / mound.rx, lz / mound.ry) - mound.flat) / (1 - mound.flat))
+    if (t < 1) {
+      const dome = 0.5 * (1 + Math.cos(Math.PI * t))
+      h += mound.height * dome
+      moundCover = Math.max(moundCover, dome)
+    }
+  }
+
+  // Fracture pavement: parallel grooves across the raised slab, fading up a knoll's sides.
+  const fracture = map.fracture
+  const fw = regionWeight(x, z, fracture.poly, 10) * (1 - moundCover)
+  if (fw > 0) {
+    const u = (x * fracture.acrossX + z * fracture.acrossZ) / fracture.spacing
+    h -= fracture.depth * Math.abs(Math.sin(Math.PI * u)) ** 6 * fw
   }
 
   for (const dune of map.dunes) {
@@ -375,8 +443,7 @@ export function mapHeight(x: number, z: number, layout: MapLayout): number {
 
   for (const ridge of map.ridges) {
     if (!inBox(x, z, ridge.reach)) continue
-    const d = polylineDistance(x, z, ridge.points).distance
-    if (d < ridge.halfWidth) h += ridge.height * 0.5 * (1 + Math.cos((Math.PI * d) / ridge.halfWidth))
+    h += ridge.height * lineProfile(polylineDistance(x, z, ridge.points).distance, ridge)
   }
 
   // Canyons: carve the floor and walls out of whatever stands there.
@@ -397,13 +464,12 @@ export function mapHeight(x: number, z: number, layout: MapLayout): number {
     if (crater.pedestal > 0) {
       h += crater.pedestal * (1 - smoothstep(crater.radius * 1.6, crater.radius * 2, r))
     }
-    if (r < crater.radius * 2.2) h += craterProfile(r, crater.radius, crater.depth, crater.rim)
+    if (r < crater.radius * 2.2) h += craterProfile(r, crater.radius, crater.depth, crater.rim, crater.floorRadius)
   }
 
   for (const trough of map.troughs) {
     if (!inBox(x, z, trough.reach)) continue
-    const d = polylineDistance(x, z, trough.points).distance
-    if (d < trough.halfWidth) h -= trough.height * 0.5 * (1 + Math.cos((Math.PI * d) / trough.halfWidth))
+    h -= trough.height * lineProfile(polylineDistance(x, z, trough.points).distance, trough)
   }
 
   // Cinder Mons: a concave, broken cone with gullies, landing ledges, a summit crater and its vent.
@@ -431,9 +497,22 @@ export function mapHeight(x: number, z: number, layout: MapLayout): number {
     h = lerp(h, floor, 1 - smoothstep(volcano.ventRadius * 0.8, volcano.ventRadius * 1.3, vr))
   }
 
+  for (const pad of map.pads) {
+    const r = Math.hypot(x - pad.p.x, z - pad.p.z)
+    const w = 1 - smoothstep(pad.radius * 0.7, pad.radius, r)
+    if (w > 0) h = lerp(h, pad.top, w)
+  }
+
   for (const light of map.skylights) {
     const r = Math.hypot(x - light.p.x, z - light.p.z)
     if (r < light.radius) h = lerp(h, map.tubeFloor, 1 - smoothstep(light.radius * 0.75, light.radius, r))
+  }
+
+  // Umbra Tube: a trench cut to the tube floor, roofed in game/tube.ts.
+  const tube = tubeFloorAt(x, z, map.tube)
+  if (tube) {
+    const cut = lerp(tube.floor, h, smoothstep(map.tube.halfWidth, map.tube.halfWidth + map.tube.wall, tube.distance))
+    h = Math.min(h, cut)
   }
 
   // Ease in from the detailed patch so its edge meets the map without a step.

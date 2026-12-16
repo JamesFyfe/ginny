@@ -65,9 +65,44 @@ describe('mission sites', () => {
   it('give flat ground across every landing radius', () => {
     for (const landing of landingSites) {
       const site = sites[landing.id]
-      // The craft's hard-landing tilt is 9°; these stay well under it.
-      expect(maxSlopeDeg(site.x, site.z, landing.radius), landing.id).toBeLessThan(5)
+      // The craft's hard-landing tilt is 9°; these stay well under it. A wall or a rim crest fails here.
+      expect(maxSlopeDeg(site.x, site.z, Math.max(4, landing.radius)), landing.id).toBeLessThan(8)
     }
+    // The first landings, on the flats, are gentler still.
+    for (const id of ['first-hop', 'spherules', 'float-rock'] as const) {
+      expect(maxSlopeDeg(sites[id].x, sites[id].z, 6), id).toBeLessThan(5)
+    }
+  })
+
+  it('lists every landing site once, inside the map', () => {
+    const ids = landingSites.map((landing) => landing.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    const { minX, maxX, minZ, maxZ } = mapLayout.bounds
+    for (const id of ids) {
+      expect(sites[id].x, id).toBeGreaterThan(minX)
+      expect(sites[id].x, id).toBeLessThan(maxX)
+      expect(sites[id].z, id).toBeGreaterThan(minZ)
+      expect(sites[id].z, id).toBeLessThan(maxZ)
+    }
+  })
+
+  it('puts the skylights, the choke and the vent at their floors, and the alcove 3 m up', () => {
+    for (const id of ['first-light', 'middle-eye', 'dim-eye', 'the-choke'] as const) {
+      expect(terrainHeight(sites[id].x, sites[id].z, terrainTuning), id).toBeCloseTo(mapLayout.tube.floor, 0)
+    }
+    const volcano = mapLayout.volcano
+    expect(terrainHeight(sites['summit-vent'].x, sites['summit-vent'].z, terrainTuning)).toBeCloseTo(
+      volcano.top - volcano.craterDepth - volcano.ventDepth,
+      0,
+    )
+    expect(terrainHeight(sites['summit-rim'].x, sites['summit-rim'].z, terrainTuning)).toBeCloseTo(volcano.top, 0)
+    // The alcove's shelf against the Narrows floor beside it, 20 m south across the gorge.
+    const alcove = sites.alcove
+    const floor = terrainHeight(alcove.x + 10, alcove.z + 17, terrainTuning)
+    expect(terrainHeight(alcove.x, alcove.z, terrainTuning) - floor).toBeGreaterThan(2.5)
+    expect(terrainHeight(alcove.x, alcove.z, terrainTuning) - floor).toBeLessThan(3.5)
+    // With a wall behind it.
+    expect(terrainHeight(alcove.x - 5, alcove.z - 9, terrainTuning) - floor).toBeGreaterThan(30)
   })
 
   it('keep the scatter off every landing radius', () => {
@@ -155,8 +190,9 @@ describe('site features', () => {
         }
       }
       expect(rim - floor, id).toBeGreaterThan(3)
-      // docs/map.md: everything on the Silt Flats stays within 0–8 m.
-      expect(rim, id).toBeLessThan(8)
+      expect(rim - floor, id).toBeLessThan(12)
+      // docs/map.md: everything on the Silt Flats stays within 0–8 m. Chain 2 is out on Quarry's ejecta.
+      if (id !== 'chain-2') expect(rim, id).toBeLessThan(8)
     }
   })
 

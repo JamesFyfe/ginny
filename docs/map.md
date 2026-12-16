@@ -29,7 +29,7 @@ Stop numbers are shared with [percy.md](percy.md) and [missions.md](missions.md)
 | # | Stop | Where | Height | Leg into it |
 | --- | --- | --- | --- | --- |
 | 0 | Landing pad | [0, 0] | 0 | |
-| 1 | Silt Flats | about [−130, 210], on the way to the Knolls, by the pedestal crater **(target: built at [161, −101], south-east of the pad, which makes Percy turn back past the pad)** | 0 | Open |
+| 1 | Silt Flats | [−130, 210], about 250 m north-west of the pad, on the way to the Knolls | 0 | Open |
 | 2 | Knolls | [−441, 679] | ~10 | Open |
 | 3 | Quarry rim | [−764, 679] | ~30 | Rough: pushed west by the fracture pavement onto Quarry's rim (scouted) |
 | 4 | Stillwater shore | [−944, 1217] | 14 | Open, along Slipface's west edge |
@@ -39,6 +39,8 @@ Stop numbers are shared with [percy.md](percy.md) and [missions.md](missions.md)
 | 8 | Sinter Terrace | [2200, 1750] | ~305 | Open plateau, south of Inlet Wash |
 | 9 | Umbra | Middle Eye's south rim, [2650, 1460] | ~305 | Open |
 | 10 | Foothills camp | [3700, 1760], at the volcano's west foot, line of sight up the climb | ~352 | Rough a'a, on a graded track (scouted) |
+
+Percy leaves the pad by swinging out west, away from the helicopter, then heads straight for stop 1; the first leg already points at the Knolls. Every turn on the route is under 100° except the Stair's switchback (`map.test.ts`). Between Sinter and Umbra the route goes round the west end of Umbra Tube, south of First Light, so Percy never crosses the trench.
 
 **The Stair**: a talus ramp about 470 m long running back west up the scarp face at about 10°, from +10 m to the rim at +90 m, 25 m from the canyon edge, then a graded road east onto the rising plateau. The rover's only way onto the plateau. The foothills leg is also a graded track (`ramps` in `map.ts`) so Percy can cross the a'a.
 
@@ -57,7 +59,7 @@ The set piece, a Grand Canyon in miniature: layered walls stepping down in cliff
 Floor heights: +16 m at the mouth, about +40 m in the Amphitheater, +60 m at the foot of the dry fall, +85 m at the head. Exact stations are in `map.ts`. The station joins still show as thin slits in the blockout; the detail pass should smooth them.
 
 - **Sunbar**: sand terrace against the Amphitheater's north wall at [835, 1880], about 150 × 50 m. The only floor with direct sun, about 10:00–14:00. Land, charge and sleep here between the halves. A second, smaller sunlit ledge near the Temple allows a three-flight run.
-- **Alcove**: dark overhang in the north wall at the Narrows entrance, 3 m above the floor. Organics. Needs the landing light.
+- **Alcove**: dark notch in the north wall at the Narrows entrance, a level shelf 3 m above the floor with a sheer wall behind (a `pads` entry in `map.ts`; a height field cannot overhang). Organics. Needs the landing light.
 - **Light**: the Narrows are shaded all day; the rest of the floor gets sun only near midday.
 - **Radio**: the walls block it. Percy is out of sight of almost the whole floor, so files wait until Ginny lands where Percy can see her.
 - **Flights**: mouth → Sunbar about 1.1 km. Sunbar → plunge pool about 0.9 km, then about 205 m up the head wall to Percy at stop 7.
@@ -65,11 +67,12 @@ Floor heights: +16 m at the mouth, about +40 m in the Amphitheater, +60 m at the
 ## Ember Table and Umbra Tube
 
 - **Sinter Terrace**: a pale silica mound on Ember Table's west edge where the last lava met the wet inlet. Rootless cones cluster nearby.
-- **Umbra Tube**: a drained lava tube about 1 km long running east-north-east from near Sinter toward the foothills, about 18 m wide and 12 m tall, its floor at +285 m, 20 m under the table. Perennial ice inside. Skylights, west to east:
-  - **First Light** about [2400, 1450]: the scout skylight.
-  - **Middle Eye** about [2650, 1500]: the door; Percy parks on its south rim.
-  - **Dim Eye** about [2900, 1560]: the ice.
-  - **The choke** about [3300, 1650]: the tube is blocked by collapse under the foothills edge. Flow marks show it drained from Cinder Mons.
+- **Umbra Tube**: a drained lava tube about 1 km long running east-north-east from First Light toward the foothills, about 18 m wide and 12 m tall, its floor at +285 m, 20 m under the table. Perennial ice inside. Skylights, west to east:
+  - **First Light** [2400, 1450]: the scout skylight and the tube's west end.
+  - **Middle Eye** [2650, 1500]: the door; Percy parks on its south rim.
+  - **Dim Eye** [2900, 1560]: the ice.
+  - **The choke** [3300, 1650]: the tube is blocked by collapse under the foothills edge; the floor rises over the last 40 m into the roof. The landing spot is on the level floor 55 m before it. Flow marks show it drained from Cinder Mons.
+- **How the tube is built**: a height field cannot hold a cave, so the tube is a roofed trench. `mapHeight` cuts the ground to +285 m within 9 m of the centreline (2 m walls); `game/tube.ts` lays flat roof slabs from the ceiling (+297 m) up to the ground beside, 24 m wide, open over the skylights. The same slabs are drawn (`scene/UmbraTube.tsx`, from `SiteFeatures`) and added to the collision world as fixed rock boxes, so the craft cannot fly out through the roof; a blade strike on the ceiling is a crash. Inside is dark because the roof shades it.
 - Skylights stay warmer than the ground at night and breathe vapour (the night mission).
 - Also on Ember Table: patterned polygonal ground (shallow ice, the radar lesson), a lava channel from the foothills toward Inlet Wash beside the river channel, dark olivine sand between flows.
 
@@ -89,7 +92,7 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 - Centre [5000, 1700]. Base radius 1.3 km; its west foot merges into the foothills, and it rises from an apron at +400 m.
 - Summit rim **+1000 m**, about 700 m above Ember Table. Summit crater 320 m across and 60 m deep, with a **vent** 30 m wide and 80 m deep in its floor: the way in for the ending.
 - Flanks: concave (gentle at the foot, steep near the top), roughened, cut by 14 gullies. Lava lobes, spatter, a collapse scarp and side craters come with the detail pass. Average slope about 30° on the climb, steeper near the top.
-- **Ledges** for landing and sleeping, about every 150 m of height on the climb route (west and south flanks):
+- **Ledges** for landing and sleeping, about every 150 m of height on the climb route (west and south flanks), plus a level spot on the south rim:
 
 | Ledge | Height | Sun |
 | --- | --- | --- |
@@ -97,7 +100,7 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 | Spatter Cone rim | +600, [4398, 1278] | Morning (east-facing side) |
 | Collapse Shelf | +750, [4752, 1270] | Afternoon (west-facing) |
 | Shoulder | +880, [4944, 1383] | Midday |
-| Summit rim | +1000 | Dawn to dusk |
+| Summit rim | +1000, [5000, 1545] | Dawn to dusk |
 
 - Gusts grow with height. Percy hears Ginny above the Lava Bench only with Antenna II and only from the relay ridge.
 - The climb is several flights: land, sleep, climb again. With Battery III it should take 4–5 flights.
@@ -106,13 +109,14 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 
 - **Scattered craters** use a realistic size spread: many small (a few metres), fewer medium, very few large. Placed at random, avoiding the route corridor. No hand-placed patterns.
 - **Quarry**: about 960 m across, rim +34 m, floor −34 m, a 30 m pit and a small dune on the floor, dunes against the south wall. Lobate ejecta to the south-east (the ground was icy or muddy when it formed).
-- **Secondary chain**: five small craters in a line on the flats, from rocks thrown out by the Quarry impact. They are elongated and point back toward Quarry. Real geology that looks staged to a layperson, so the briefing says so in plain words.
-- **Pedestal crater** near stop 1, standing about 3 m above the plain. It, the spherule hummock and the float rock move with stop 1 (target).
+- **Secondary chain**: five small craters in a line on the flats, from rocks thrown out by the Quarry impact. They are elongated and point back toward Quarry. Real geology that looks staged to a layperson, so the briefing says so in plain words. The mission photographs the third from the east (chain-1, about 310 m from stop 1, past stock radio range) and the westmost (chain-2, about 630 m, on Quarry's ejecta, past Antenna I's 450 m).
+- **Stop 1's features**, around the stop: the spherule patch about 65 m east at the south foot of a hummock, the **pedestal crater** about 150 m west-north-west (standing about 3 m above the plain), and the float rock about 190 m north-north-east. All are clear of the pad missions and the chain.
 
 ## Other surface features
 
 - Slipface Hollow: barchan dunes in the lee of the knolls; storms lift dust here.
-- Fracture pavement east of the Knolls: why the route bends west.
+- Fracture pavement east of the Knolls: why the route bends west. Its grooves fade up the knoll sides.
+- Knolls have small level tops (`flat` on their mounds); the inverted channel, the side cone's rim and the alcove have level `pads`; Quarry's pit has a flat floor. Every landing site is checked level across its radius in `sites.test.ts`.
 - Fin Yard: yardangs in lake silt south-west of the canyon mouth.
 - Inverted channel: a ridge from the canyon mouth across Stillwater, the river's skeleton.
 - Transverse aeolian ridges in the Amphitheater; a gully and a landslide on the canyon walls; boulder tracks on the knoll slopes; dust-devil tracks on the flats.

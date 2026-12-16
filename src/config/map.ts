@@ -25,16 +25,45 @@ export type MapRegion = {
   rough?: { amplitude: number; wavelength: number }
 }
 
-/** Round or oval mound added on top of the ground. */
-export type MapMound = { at: PlanPoint; rx: number; ry: number; yaw?: number; height: number; tint?: string }
+/**
+ * Round or oval mound added on top of the ground. `flat` is the fraction of the
+ * radius that is a level top (0 is a dome), so a knoll has somewhere to land.
+ */
+export type MapMound = { at: PlanPoint; rx: number; ry: number; yaw?: number; height: number; tint?: string; flat?: number }
 /** Flat-topped hill at an absolute height. Applied after the canyons, so a butte can stand inside one. */
 export type MapMesa = { at: PlanPoint; radius: number; top: number }
-/** Bowl crater with a raised rim. Applied after the canyons, so a pool can sit on a canyon floor. */
-export type MapCrater = { at: PlanPoint; radius: number; depth: number; rim: number; pedestal?: number }
+/**
+ * Bowl crater with a raised rim. Applied after the canyons, so a pool can sit on a canyon floor.
+ * `floorRadius` gives it a flat floor that wide, with the walls steepened to keep the depth.
+ */
+export type MapCrater = { at: PlanPoint; radius: number; depth: number; rim: number; pedestal?: number; floorRadius?: number }
 /** Crescent dune. Horns point downwind (south). */
 export type MapDune = { at: PlanPoint; radius: number; height: number }
-/** Line feature. Half-width in metres. */
-export type MapLine = { points: readonly PlanPoint[]; halfWidth: number; height: number }
+/** Line feature. Half-width in metres. `flat` is a level crest (or floor) that many metres either side. */
+export type MapLine = { points: readonly PlanPoint[]; halfWidth: number; height: number; flat?: number }
+/** A small level spot at an absolute height, cut or filled: a landing notch, a flat bit of rim. */
+export type MapPad = { name: string; at: PlanPoint; radius: number; top: number }
+
+/**
+ * Umbra Tube, as a roofed trench: the ground is cut to `floor` within `halfWidth`
+ * of the centreline (walls `wall` metres wide), and a roof (game/tube.ts) spans it
+ * at `ceiling` except over the skylights. The last `chokeLength` metres rise to
+ * above the ceiling: the collapse that blocks the east end.
+ */
+export type MapTube = {
+  points: readonly PlanPoint[]
+  halfWidth: number
+  wall: number
+  floor: number
+  ceiling: number
+  /** Roof half-width: wider than the trench, so it rests on the walls. */
+  roofHalfWidth: number
+  /** Roof pieces are at most this long, each topped at the ground beside it. */
+  roofPiece: number
+  chokeLength: number
+  /** Colour of the roof slabs: the table's dark basalt. */
+  roofColor: string
+}
 
 /**
  * A cross-section of a canyon. The floor is flat out to `halfWidth`; the walls
@@ -85,7 +114,7 @@ export type MapLayout = {
   dunes: readonly MapDune[]
   /** Raised lines: the inverted channel, yardang fins. */
   ridges: readonly MapLine[]
-  /** Shallow troughs: Inlet Wash, the lava channel, the tube roof sag. Height is depth. */
+  /** Shallow troughs: Inlet Wash, the lava channel. Height is depth. */
   troughs: readonly MapLine[]
   ramps: readonly MapRamp[]
   quarry: { at: PlanPoint; radius: number; floorRadius: number; rim: number; floor: number }
@@ -97,9 +126,12 @@ export type MapLayout = {
    */
   canyonWall: readonly PlanPoint[]
   volcano: MapVolcano
+  /** Level landing spots, applied after the volcano: notches, rim spots. */
+  pads: readonly MapPad[]
   /** Skylights into Umbra Tube, cut down to the tube floor. */
   skylights: readonly { name: string; at: PlanPoint; radius: number }[]
   tubeFloor: number
+  tube: MapTube
   /** Broad undulation off the pad, metres. */
   swell: { wavelength: number; amplitude: number }
 }
@@ -237,13 +269,13 @@ export const mapLayout: MapLayout = {
     // Silt Flats hummocks.
     { at: [57.9, 159.2], rx: 35.4, ry: 19.3, height: 5 },
     { at: [-262.1, 80.4], rx: 49.8, ry: 25.7, yaw: -0.15, height: 7 },
-    // Its south foot is the spherule patch (sites.ts).
-    { at: [196.1, -125.4], rx: 40.2, ry: 19.3, height: 4 },
-    // Knolls: tops 18–35 m.
-    { at: [-482.3, 918], rx: 70.7, ry: 35.4, height: 17 },
-    { at: [-342.4, 758.8], rx: 109.3, ry: 54.7, yaw: 0.05, height: 30 },
-    { at: [-561.1, 578.8], rx: 90, ry: 48.2, height: 20 },
-    { at: [-102.9, 638.3], rx: 80.4, ry: 40.2, height: 14 },
+    // Near stop 1. Its south foot is the spherule patch (sites.ts).
+    { at: [-75.9, 245.6], rx: 40.2, ry: 19.3, height: 4 },
+    // Knolls: tops 18–35 m, each with a small level top to land on.
+    { at: [-482.3, 918], rx: 70.7, ry: 35.4, height: 17, flat: 0.25 },
+    { at: [-342.4, 758.8], rx: 109.3, ry: 54.7, yaw: 0.05, height: 30, flat: 0.2 },
+    { at: [-561.1, 578.8], rx: 90, ry: 48.2, height: 20, flat: 0.2 },
+    { at: [-102.9, 638.3], rx: 80.4, ry: 40.2, height: 14, flat: 0.25 },
     // Quarry's lobate ejecta to the southeast.
     { at: [-960, 140], rx: 240, ry: 105, yaw: -0.2, height: 4 },
     { at: [-1200, 40], rx: 160, ry: 90, height: 3 },
@@ -270,17 +302,17 @@ export const mapLayout: MapLayout = {
     { at: [480, 1840], radius: 65, top: 144 },
   ],
   craters: [
-    // Secondary chain on the flats.
+    // Secondary chain on the flats. The mission photographs the third (chain-1) and the
+    // fifth (chain-2), which is past Antenna I's range from stop 1.
     { at: [-741.2, 358.5], radius: 25.7, depth: 6, rim: 1.5 },
     { at: [-601.3, 279.7], radius: 16.1, depth: 4, rim: 1 },
     { at: [-442.1, 199.4], radius: 22.5, depth: 5, rim: 1.2 },
-    // Chain 2 in the Secondary chain mission: widened a little so it reads from 60 m.
     { at: [-302.2, 99.7], radius: 14.5, depth: 3, rim: 1.1 },
     { at: [-162.4, 19.3], radius: 19.3, depth: 4, rim: 1 },
-    // Pedestal crater, standing about 3 m above the plain.
-    { at: [297.4, -40.2], radius: 22.5, depth: 4, rim: 1, pedestal: 3 },
-    // The 30 m pit on Quarry's floor.
-    { at: [-1415, 515], radius: 26, depth: 30, rim: 0 },
+    // Pedestal crater near stop 1, standing about 3 m above the plain.
+    { at: [-271, 261], radius: 22.5, depth: 4, rim: 1, pedestal: 3 },
+    // The 30 m pit on Quarry's floor, with a small flat floor.
+    { at: [-1415, 515], radius: 26, depth: 30, rim: 0, floorRadius: 9 },
     // The plunge pool under the dry fall at the canyon head.
     { at: [1515, 1932], radius: 35, depth: 8, rim: 0 },
     // Side-cone summit craters in the foothills.
@@ -324,8 +356,6 @@ export const mapLayout: MapLayout = {
     { points: [[2150, 1800], [1900, 1880], [1700, 1990]], halfWidth: 15, height: 4 },
     // Lava channel from the foothills toward the wash, beside it.
     { points: [[3300, 1900], [2950, 1960], [2600, 1960], [2300, 1940]], halfWidth: 12, height: 4 },
-    // Umbra Tube roof sag, First Light to the choke.
-    { points: [[2400, 1450], [2650, 1500], [2900, 1560], [3300, 1650]], halfWidth: 14, height: 2 },
   ],
   ramps: [
     // The Stair: a talus ramp that climbs west along the scarp face to the South Rim, about 10°,
@@ -405,23 +435,44 @@ export const mapLayout: MapLayout = {
       { name: 'Spatter Cone rim', at: [4398, 1278], radius: 40, top: 600 },
       { name: 'Collapse Shelf', at: [4752, 1270], radius: 35, top: 750 },
       { name: 'Shoulder', at: [4944, 1383], radius: 30, top: 880 },
+      // A level spot on the crater's south rim, where the climb ends.
+      { name: 'Summit rim', at: [5000, 1545], radius: 24, top: 1000 },
     ],
   },
+  pads: [
+    // The alcove: a notch in the Narrows' north wall at the entrance, 3 m above the floor.
+    { name: 'Alcove', at: [1045.4, 1862.2], radius: 9, top: 51.9 },
+    // A level spot on the inverted channel's crest, off Percy's track beside it.
+    { name: 'Inverted channel', at: [-546.6, 1463], radius: 9, top: 19.1 },
+    // A level stretch of the side cone's north rim.
+    { name: 'Side cone rim', at: [3450, 1447], radius: 14, top: 372 },
+  ],
   skylights: [
     { name: 'First Light', at: [2400, 1450], radius: 20 },
     { name: 'Middle Eye', at: [2650, 1500], radius: 28 },
     { name: 'Dim Eye', at: [2900, 1560], radius: 18 },
   ],
   tubeFloor: 285,
+  // West to east: First Light is the west end, the choke the east end. Percy drives round the west end.
+  tube: {
+    points: [[2400, 1450], [2650, 1500], [2900, 1560], [3300, 1650]],
+    halfWidth: 9,
+    wall: 2,
+    floor: 285,
+    ceiling: 297,
+    roofHalfWidth: 12,
+    roofPiece: 25,
+    chokeLength: 40,
+    roofColor: '#4a3428',
+  },
   swell: { wavelength: 320, amplitude: 3 },
 }
 
 /** Rover route, docs/map.png's dark line, from the pad to Middle Eye. */
 export const roverRoutePlan: readonly PlanPoint[] = [
   [0, 0],
-  [160.8, -101.3],
-  [-40.2, 119],
-  [-225.1, 300.6],
+  // Stop 1, already on the way to the Knolls.
+  [-130, 210],
   [-361.7, 501.6],
   [-440.5, 678.5],
   [-622.2, 739.5],
@@ -448,10 +499,10 @@ export const roverRoutePlan: readonly PlanPoint[] = [
   [1540, 1770],
   [1750, 1720],
   [1980, 1740],
-  // Sinter Terrace.
+  // Sinter Terrace, then round the west end of Umbra Tube, clear of First Light.
   [2200, 1750],
-  [2380, 1640],
-  [2560, 1520],
+  [2340, 1410],
+  [2500, 1390],
   // On the south rim of Middle Eye, the door into the tube.
   [2650, 1460],
   // Through the foothills to the relay ridge.
@@ -464,7 +515,7 @@ export const roverRoutePlan: readonly PlanPoint[] = [
 
 /** Where the rover pauses, in drive order from docs/map.md. */
 export const routeStops: readonly { name: string; at: PlanPoint }[] = [
-  { name: '1 · Silt Flats', at: [160.8, -101.3] },
+  { name: '1 · Silt Flats', at: [-130, 210] },
   { name: '2 · Knolls', at: [-440.5, 678.5] },
   { name: '3 · Quarry rim', at: [-763.7, 678.5] },
   { name: '4 · Stillwater shore', at: [-943.7, 1217] },
@@ -483,7 +534,7 @@ export const offRouteFlights: readonly (readonly PlanPoint[])[] = [
 ]
 
 export const mapLabels: readonly { name: string; at: PlanPoint; minor?: boolean }[] = [
-  { name: 'Silt Flats', at: [160, 245] },
+  { name: 'Silt Flats', at: [140, 180] },
   { name: 'Knoll Grounds', at: [-338, 887] },
   { name: 'Fracture pavement', at: [16, 756], minor: true },
   { name: 'Quarry Crater', at: [-1320, 560] },
@@ -508,7 +559,7 @@ export const mapLabels: readonly { name: string; at: PlanPoint; minor?: boolean 
   { name: 'The choke', at: [3300, 1650], minor: true },
   { name: 'Foothills', at: [3500, 2250] },
   { name: 'Cinder Mons', at: [5000, 1700] },
-  { name: 'Pedestal crater', at: [297.4, -40.2], minor: true },
+  { name: 'Pedestal crater', at: [-271, 261], minor: true },
 ]
 
 /** Plan point [east, north] to world metres (north is -z). */
