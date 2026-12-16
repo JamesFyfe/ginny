@@ -10,7 +10,7 @@ Updated Dec 15, 2026. Rules and every mission, by stop. Built missions are in `s
 - A mission completes when all its files reach Percy, or, for sample missions, when Percy's **analysis** returns **(target)**. Insight is paid then. **Bonus** Insight if completion is within `bonusSols` of the mission becoming available; not shown ahead, announced on completion. Missions never expire.
 - **Available** when Percy has reached the mission's stop, its required missions are complete, and its upgrades are owned. Missions left behind stay on the board.
 - **Each stop's plan arrives whole.** Every mission whose stop, requirements and upgrades are met is on the board at once, with no limit, and follow-ups open the moment what they need is done (`refreshMissions` in `src/game/campaign.ts`). Nothing waits on Earth. In the fiction, the team plans each stop ahead, contingencies included, and uplinks it while Percy drives. The light-time delay is never shown. The only planned waits are Percy's analyses, which the player sleeps through while charging. The notice says "New mission: X" and does not credit Earth.
-- **Required** missions are on the main path: they are a stop's departure missions or lead to them. **Optional** missions pay Insight and story colour; no stop waits on them **(target: a `required` flag in the JSON)**.
+- **Required** missions are on the main path: they are a stop's departure missions or lead to them. **Optional** missions pay Insight and story colour; no stop waits on them. Every mission states `required` in the JSON; each stop's departure list is `src/config/departures.ts`.
 - The only in-world marker is a thin dotted circle around the next shot's site. Briefings give a landmark, a distance and a compass direction from the pad or Percy's stop.
 
 ### Shot conditions
@@ -50,6 +50,8 @@ Updated Dec 15, 2026. Rules and every mission, by stop. Built missions are in `s
 
 Minutes include reading, retries and charging stops, not time skipped asleep.
 
+**Insight rule** (checked in `src/content/content.test.ts`): base Insight from required missions at stops 0..N pays for every required upgrade needed at stops 0..N+1. Required base Insight by stop: 37, 55, 60, 95, 60, 110, 245, 90, 140, 290, 120. To meet it at Quarry, Spherule patch went 20 → 25, Float rock 25 → 30 and Rounded pebbles 30 → 35.
+
 ## Stop 0: Landing pad (built)
 
 Percy is parked beside you. Teaches liftoff, the camera, landing on a mark, low flight and dust.
@@ -65,16 +67,16 @@ Percy is parked beside you. Teaches liftoff, the camera, landing on a mark, low 
 
 **Departs** when Test flight, First hop and Ventifacts are done. Battery I, Antenna I and Sturdy legs on offer.
 
-## Stop 1: Silt Flats (built, needs sample changes)
+## Stop 1: Silt Flats (built)
 
-About 250 m north-west of the pad, on the way to the Knolls, between a hummock and the pedestal crater **(target: built 190 m south-east of the pad, which makes Percy double back; move the stop, and move the spherule hummock, pedestal crater and float rock with it, keeping each one's distance from the stop and rewriting the briefings' directions)**. Teaches tight landings, the first sample and hand-over, and land-sleep-continue (optional).
+About 250 m north-west of the pad, on the way to the Knolls, between a hummock and the pedestal crater **(target: built 190 m south-east of the pad, which makes Percy double back; move the stop, and move the spherule hummock, pedestal crater and float rock with it, keeping each one's distance from the stop; briefings use `{dist:…}`/`{dir:…}` templates, so their directions follow)**. Teaches tight landings, the first sample and hand-over, and land-sleep-continue (optional).
 
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
-| Spherule patch | `spherule-patch` | R | Land within 4 m of the dark patch 65 m from Percy beside a hummock, photograph, **scoop** (target). Analysis: impact glass from the big crater to the west | Stop 1 | 20 + 6 |
-| Float rock | `float-rock` | R | Land within 6 m of the lone dark boulder 190 m from the stop, photograph, **scoop fragments** (target). Analysis: an iron meteorite; material for the drill sampler | Battery I | 25 + 8 |
+| Spherule patch | `spherule-patch` | R | Land within 4 m of the dark patch 65 m from Percy beside a hummock, photograph, scoop. Analysis: impact glass from the big crater to the west | Stop 1 | 25 + 8 |
+| Float rock | `float-rock` | R | Land within 6 m of the lone dark boulder 190 m from the stop, photograph, scoop fragments. Analysis: an iron meteorite; material for the drill sampler | Battery I | 30 + 8 |
 | Pedestal crater | `pedestal-crater` | O | Whole crater from 30–70 m up, within 12 m of its centre, 150 m from the stop | Stop 1 | 25 + 8 |
-| Secondary chain | `secondary-chain` | O | The two nearest chain craters, 25–60 m up, in order. The chain stays where it is; the briefing's distances from the new stop are recalculated, and the second crater must still be past radio range from Percy. The briefing explains secondary craters plainly. Fly out, land, sleep, continue | Spherule patch, Antenna I | 40 + 10 |
+| Secondary chain | `secondary-chain` | O | The two nearest chain craters, 25–60 m up, in order. The chain stays where it is; briefing distances come from templates. Once stop 1 moves, both craters are about 200 m from Percy, inside radio range, so the briefing only suggests sleeping out if one charge will not do. The briefing explains secondary craters plainly. Fly out, land, sleep, continue | Spherule patch, Antenna I | 40 + 10 |
 
 **Departs** when Spherule patch and Float rock are done. Solar I, Efficient blades, Dust-shedding coat, Carbon blade edges on offer.
 
@@ -84,7 +86,7 @@ Teaches landing on high ground and slopes. First water evidence.
 
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
-| Rounded pebbles | `rounded-pebbles` | R | Opened by Percy's find on the leg. Photograph the pebble bed on two knoll flanks, then land on a knoll top and scoop loose pebbles. Analysis: river-rounded; a river flowed here | Stop 2 | 30 + 8 |
+| Rounded pebbles | `rounded-pebbles` | R | Opened by Percy's find on the leg. Photograph the pebble bed on two knoll flanks, then land on a knoll top and scoop loose pebbles. Analysis: river-rounded; a river flowed here | Find `pebbles` | 35 + 10 |
 | Why the route bends | `route-bend` | R | **Scout.** Photograph the fracture pavement and the rim track west of it, three shots in order, 20–50 m up | Stop 2 | 25 + 6 |
 | Island tops | `island-tops` | O | Land on three knoll summits (arrive), any order | Stop 2 | 30 + 8 |
 | Boulder tracks | `boulder-tracks` | O | Two shots along boulder tracks on a knoll slope | Stop 2 | 20 + 6 |
@@ -139,7 +141,7 @@ The set piece. At least two flights through the canyon, charging on the Sunbar a
 | The Gate | `the-gate` | R | The layered walls from inside, 15–40 m above the floor, within 60 m of the Gate marker. Fly back into sight of Percy to send | Stop 6 | 40 + 10 |
 | The Stair | `stair-scout` | R | **Scout.** Three shots up the talus ramp, in order | Stop 6 | 35 + 8 |
 | Canyon section | `canyon-section` | R | Land on the Sunbar (arrive), then the north wall at four heights in order. Files send at stop 7 or back at the mouth | The Gate, Battery II, Rotors II | 80 + 20 |
-| Alcove organics | `alcove-organics` | R | Land within 4 m of the alcove, photograph inside with the light on, drill. Analysis: organics buried fast, better kept and more varied than meteorite material | Canyon section, Landing light, Drill sampler | 90 + 22 |
+| Alcove organics | `alcove-organics` | R | Land within 6 m of the alcove, photograph inside with the light on, drill. Analysis: organics buried fast, better kept and more varied than meteorite material | Canyon section, Landing light, Drill sampler | 90 + 22 |
 | The Temple | `the-temple` | O | The butte's cap from overhead, then its foot from 3–15 m up, in order | The Gate | 50 + 12 |
 | Fin Yard | `fin-yard` | O | Two shots along the yardangs, 10–30 m up | Stop 6 | 25 + 6 |
 | Percy on the Stair | `percy-stair` | O | Drive-by: Percy on the ramp while it climbs, framed | The Stair | 30 + 8 |
