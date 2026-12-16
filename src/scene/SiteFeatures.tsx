@@ -17,8 +17,10 @@ import { rockAssets } from '../config/rocks.ts'
 import {
   floatRock,
   floatRockInstance,
+  siteScatters,
   sites,
   spherulePatch,
+  type SiteScatter,
   ventifactRocks,
   ventifactShape,
 } from '../config/sites.ts'
@@ -34,7 +36,8 @@ const dummy = new Object3D()
 
 /**
  * What the Silt Flats missions point at: the ventifact cluster, the spherule
- * grains and the float rock. The dust-devil tracks and the stain
+ * grains and the float rock; and placeholder stones at the Knolls sites (the
+ * fracture pavement itself is terrain, config/map.ts). The dust-devil tracks and the stain
  * under the spherules are in the ground colour (game/siteGround.ts). The
  * ventifacts and the float rock are also in the collision world, from the same
  * placements (config/sites.ts siteRocks). Umbra Tube's roof is here too.
@@ -43,6 +46,9 @@ export function SiteFeatures() {
   return (
     <group>
       <Spherules />
+      {siteScatters.map((scatter) => (
+        <Scatter key={scatter.site} scatter={scatter} />
+      ))}
       <UmbraTube />
       <Suspense fallback={null}>
         <SiteRocks />
@@ -90,6 +96,66 @@ function Spherules() {
   }, [])
 
   return <instancedMesh ref={mesh} args={[geometry, material, spherulePatch.count]} />
+}
+
+/** Placeholder stones at one site: a cloud, or a line toward another site with a boulder at its head. */
+function Scatter({ scatter }: { scatter: SiteScatter }) {
+  const mesh = useRef<InstancedMesh>(null)
+  const geometry = useMemo(() => new IcosahedronGeometry(1, 1), [])
+  const material = useMemo(() => new MeshStandardMaterial({ color: scatter.color, roughness: 0.85 }), [scatter.color])
+  useEffect(
+    () => () => {
+      geometry.dispose()
+      material.dispose()
+    },
+    [geometry, material],
+  )
+  const total = scatter.count + (scatter.boulder ? 1 : 0)
+
+  useLayoutEffect(() => {
+    const stones = mesh.current
+    if (!stones) return
+    const site = sites[scatter.site]
+    const end = scatter.toward ? sites[scatter.toward] : null
+    const seed = Math.round(Math.abs(site.x * 7 + site.z * 3))
+    for (let index = 0; index < scatter.count; index += 1) {
+      const size = scatter.minSize + (scatter.maxSize - scatter.minSize) * hash2(index, 3, seed) ** 2
+      let x: number
+      let z: number
+      if (end) {
+        // Along the track, wobbling across it.
+        const t = hash2(index, 1, seed)
+        const across = (hash2(index, 2, seed) - 0.5) * 2 * scatter.radius
+        const dx = end.x - site.x
+        const dz = end.z - site.z
+        const length = Math.hypot(dx, dz) || 1
+        x = site.x + dx * t - (dz / length) * across
+        z = site.z + dz * t + (dx / length) * across
+      } else {
+        const r = scatter.radius * Math.sqrt(hash2(index, 1, seed))
+        const angle = hash2(index, 2, seed) * Math.PI * 2
+        x = site.x + Math.cos(angle) * r
+        z = site.z + Math.sin(angle) * r
+      }
+      dummy.position.set(x, terrainHeight(x, z, terrainTuning) + size * 0.35, z)
+      dummy.rotation.set(hash2(index, 4, seed) * 3, hash2(index, 5, seed) * 3, 0)
+      dummy.scale.set(size, size * 0.7, size * 1.1)
+      dummy.updateMatrix()
+      stones.setMatrixAt(index, dummy.matrix)
+    }
+    if (scatter.boulder) {
+      const r = scatter.boulder
+      dummy.position.set(site.x, terrainHeight(site.x, site.z, terrainTuning) + r * 0.6, site.z)
+      dummy.rotation.set(0.3, 0.8, 0.1)
+      dummy.scale.set(r, r * 0.85, r * 1.1)
+      dummy.updateMatrix()
+      stones.setMatrixAt(scatter.count, dummy.matrix)
+    }
+    stones.instanceMatrix.needsUpdate = true
+    stones.computeBoundingSphere()
+  }, [scatter])
+
+  return <instancedMesh ref={mesh} args={[geometry, material, total]} />
 }
 
 const ventifactAssets = [...new Set(ventifactRocks.map((rock) => rock.asset))]

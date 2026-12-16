@@ -91,9 +91,11 @@ Teaches landing on high ground and slopes. First water evidence.
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
 | Rounded pebbles | `rounded-pebbles` | R | Opened by Percy's find on the leg. Photograph the pebble bed on two knoll flanks, then land on a knoll top and scoop loose pebbles. Analysis: river-rounded; a river flowed here | Find `pebbles` | 35 + 10 |
-| Why the route bends | `route-bend` | R | **Scout.** Photograph the fracture pavement and the rim track west of it, three shots in order, each in the picture from at least 12 m back | Stop 2 | 25 + 6 |
+| Why the route bends | `route-bend` | R | **Scout.** Photograph the fracture pavement on the straight line west toward Quarry, its edge, and the rim track the route bends onto, three shots in order, each in the picture from at least 12 m back. All three lie along Percy's next leg | Stop 2 | 25 + 6 |
 | Island tops | `island-tops` | O | Land on three knoll summits (arrive), any order | Stop 2 | 30 + 8 |
 | Boulder tracks | `boulder-tracks` | O | Two shots along boulder tracks on a knoll slope | Stop 2 | 20 + 6 |
+
+The pebble beds, the knoll top and the boulder track have placeholder stones (`siteScatters` in `src/config/sites.ts`) until they get models.
 
 **Departs** when Rounded pebbles and Why the route bends are done; slow rough leg. Long blades on offer.
 

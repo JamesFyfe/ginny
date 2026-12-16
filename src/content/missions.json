@@ -303,8 +303,8 @@
   {
     "id": "route-bend",
     "title": "Why the route bends",
-    "briefing": "The fracture pavement {dist:fracture-1} {dir:fracture-1} of Percy is cracked into blocks with gaps that could trap a wheel, which is why the drive to Quarry bends onto the rim track. Before Percy commits, photograph the pavement, its edge {dist:fracture-2} {dir:fracture-2}, and the rim track {dist:rim-track} {dir:rim-track}, in that order, looking down on them. Percy rolls as soon as the pictures arrive.",
-    "objective": "Scout: photograph the pavement, its edge, then the rim track, from above, in order.",
+    "briefing": "The fracture pavement {dist:fracture-1} {dir:fracture-1} of Percy is cracked into blocks with gaps that could trap a wheel, which is why the drive to Quarry bends onto the rim track. Before Percy commits, photograph the pavement, its edge {dist:fracture-2} {dir:fracture-2}, and the rim track {dist:rim-track} {dir:rim-track}, in that order, each from at least 12 m back so all of it is in the picture. They lie along Percy's next leg, so Percy is never far behind. Percy rolls as soon as the pictures arrive.",
+    "objective": "Scout: photograph the pavement, its edge, then the rim track, in order.",
     "stop": 2,
     "required": true,
     "shots": [

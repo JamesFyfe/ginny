@@ -209,7 +209,9 @@ export const mapLayout: MapLayout = {
     },
     {
       name: 'Fracture pavement',
-      outline: [[-289.4, 975.9], [225.1, 938.9], [184.9, 590], [-281.4, 557.9]],
+      // On the straight line from the Knolls to Quarry, north of the rim track: the reason
+      // Percy's route bends south onto the rim.
+      outline: [[-715, 672], [-500, 655], [-500, 615], [-715, 615]],
       level: 20,
       feather: 30,
       tint: '#b8977a',
@@ -371,7 +373,9 @@ export const mapLayout: MapLayout = {
   ],
   quarry: { at: [-1320, 560], radius: 480, floorRadius: 210, rim: 34, floor: -34 },
   fracture: {
-    outline: [[-289.4, 975.9], [225.1, 938.9], [184.9, 590], [-281.4, 557.9]],
+    // On the straight line from the Knolls to Quarry, north of the rim track: the reason
+    // Percy's route bends south onto the rim.
+    outline: [[-715, 672], [-500, 655], [-500, 615], [-715, 615]],
     spacing: 38.6,
     depth: 3,
     along: [-85, -255],

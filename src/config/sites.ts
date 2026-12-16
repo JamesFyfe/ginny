@@ -36,8 +36,8 @@ export const sites = {
   'pebble-flank-1': { id: 'pebble-flank-1', label: 'Pebble bed, west flank', kind: 'feature', x: -420, z: -740 },
   'pebble-flank-2': { id: 'pebble-flank-2', label: 'Pebble bed, east flank', kind: 'feature', x: -275, z: -725 },
   'knoll-top': { id: 'knoll-top', label: 'Knoll top', kind: 'feature', x: -342.4, z: -758.8 },
-  'fracture-1': { id: 'fracture-1', label: 'Fracture pavement', kind: 'feature', x: -150, z: -640 },
-  'fracture-2': { id: 'fracture-2', label: 'Fracture pavement edge', kind: 'feature', x: -260, z: -700 },
+  'fracture-1': { id: 'fracture-1', label: 'Fracture pavement', kind: 'feature', x: -560, z: -638 },
+  'fracture-2': { id: 'fracture-2', label: 'Fracture pavement edge', kind: 'feature', x: -665, z: -652 },
   'rim-track': { id: 'rim-track', label: 'Rim track', kind: 'feature', x: -622.2, z: -739.5 },
   'knoll-summit-1': { id: 'knoll-summit-1', label: 'North knoll', kind: 'feature', x: -482.3, z: -918 },
   'knoll-summit-2': { id: 'knoll-summit-2', label: 'South-west knoll', kind: 'feature', x: -561.1, z: -578.8 },
@@ -177,6 +177,34 @@ export const spherulePatch = {
   stainRadius: 3.4,
   stainStrength: 0.62,
 } as const
+
+/**
+ * Placeholder art for the Knolls feature sites, so there is something to find and
+ * frame: rounded pale pebbles on the beds and the knoll top, and a line of stones
+ * from each boulder track's boulder downslope. Visual only, no collision. Real
+ * models can replace these later.
+ */
+export type SiteScatter = {
+  site: SiteId
+  /** Stones in the cloud, or along the line. */
+  count: number
+  /** Cloud radius, or the line's half-width, m. */
+  radius: number
+  minSize: number
+  maxSize: number
+  color: string
+  /** Lay the stones along a line from `site` to this site instead of in a cloud. */
+  toward?: SiteId
+  /** A boulder this big (radius, m) at `site`, where the track starts. */
+  boulder?: number
+}
+
+export const siteScatters: readonly SiteScatter[] = [
+  { site: 'pebble-flank-1', count: 260, radius: 5, minSize: 0.03, maxSize: 0.09, color: '#c9b59e' },
+  { site: 'pebble-flank-2', count: 260, radius: 5, minSize: 0.03, maxSize: 0.09, color: '#c9b59e' },
+  { site: 'knoll-top', count: 120, radius: 3, minSize: 0.03, maxSize: 0.08, color: '#c2ad95' },
+  { site: 'boulder-track-1', toward: 'boulder-track-2', count: 90, radius: 0.6, minSize: 0.08, maxSize: 0.22, color: '#5a4436', boulder: 0.9 },
+]
 
 /** Mesh height at scale 1, metres, measured from the GLBs. Sets how far each rock is sunk. */
 const assetHeights: Record<string, number> = {
