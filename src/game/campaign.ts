@@ -25,6 +25,7 @@ import {
   missions,
   normalizeMissions,
   openMissions,
+  openShots,
   recordShot,
   refreshAvailability,
   type MissionDef,
@@ -68,6 +69,7 @@ import {
   powerConfigFor,
   powerFor,
   radioFor,
+  shotRadiusScaleFor,
   toolsFor,
   upgradeById,
 } from './upgrades.ts'
@@ -313,21 +315,16 @@ export const photoSavedNotice = 'Photo saved to the gallery.'
 export function takePhoto(campaign: Campaign, shutter: ShutterContext): Campaign {
   const ctx = equipContext(campaign, shutter)
   const focused = focusedMission(campaign.missions, missions, campaign.focus)
-  const open = openMissions(campaign.missions, missions)
-  const ordered = focused ? [focused, ...open.filter((item) => item.def.id !== focused.def.id)] : open
-  let hit: { def: MissionDef; state: MissionState; index: number } | null = null
-  for (const item of ordered) {
-    const verdict = judgeMissionShot(item.def, item.state, ctx)
-    if (verdict?.ok) {
-      hit = { ...item, index: verdict.index }
-      break
-    }
-  }
+  const hit = shutterHit(campaign, shutter)
   if (!hit) {
     // Say why it missed the mission on the board, when that mission wants something in particular.
     const verdict = focused ? judgeMissionShot(focused.def, focused.state, ctx) : null
-    const picky = focused?.def.shots.some((shot) => shot.site || shot.frame || shot.roverWorking)
+    const picky = focused?.def.shots.some(
+      (shot) => shot.site || shot.frame || shot.roverWorking || shot.sample || shot.instrument || shot.night || shot.light,
+    )
     if (focused && verdict && !verdict.ok && picky) {
+      // A sample or reading that cannot be taken: say why, without talking about pictures.
+      if (wantsReading(campaign)) return say(campaign, `${focused.def.title}: ${verdict.message}`)
       return say(campaign, `${photoSavedNotice} Not for ${focused.def.title}: ${verdict.message}`)
     }
     return say(campaign, photoSavedNotice)
@@ -339,13 +336,15 @@ export function takePhoto(campaign: Campaign, shutter: ShutterContext): Campaign
     const count = def.shots.length
     const progress = count > 1 ? ` ${state.taken.length + 1} of ${count}.` : ''
     const tool = shot.sample === 'drill' ? 'Drilled' : 'Scooped'
+    const room = freeSlots(campaign) - 1
+    const more = room > 0 ? ` Room for ${room} more.` : ''
     return say(
       { ...takeSample(campaign, def, index), focus: def.id },
-      `${tool} a sample: ${def.sample?.name ?? 'sample'}.${progress} Hand it to Percy: land beside the rover.`,
+      `${tool} a sample: ${def.sample?.name ?? 'sample'}.${progress}${more} Hand it to Percy: land beside the rover and stop the rotors.`,
     )
   }
   const file: StoredFile = {
-    id: `photo-${def.id}-${index}`,
+    id: `${shot.instrument ? 'reading' : 'photo'}-${def.id}-${index}`,
     missionId: def.id,
     bytes: shot.bytes,
     agl: ctx.agl,
@@ -376,6 +375,37 @@ export function takePhoto(campaign: Campaign, shutter: ShutterContext): Campaign
 }
 
 /**
+ * The focused mission's next shots are all samples or instrument readings, not
+ * pictures: P works for them from the chase view too, and a refusal is said plainly.
+ */
+export function wantsReading(campaign: Campaign): boolean {
+  const focused = focusedMission(campaign.missions, missions, campaign.focus)
+  if (!focused) return false
+  const next = openShots(focused.def, focused.state).map((index) => focused.def.shots[index])
+  return next.length > 0 && next.every((shot) => shot.sample != null || shot.instrument != null)
+}
+
+/**
+ * The shot a press of P would count for right now, by the shutter's rule: the
+ * focused mission first, then any other one on the board. Null when it would
+ * count for nothing. The viewfinder and the scene use it for hints.
+ */
+export function shutterHit(
+  campaign: Campaign,
+  shutter: ShutterContext,
+): { def: MissionDef; state: MissionState; index: number } | null {
+  const ctx = equipContext(campaign, shutter)
+  const focused = focusedMission(campaign.missions, missions, campaign.focus)
+  const open = openMissions(campaign.missions, missions)
+  const ordered = focused ? [focused, ...open.filter((item) => item.def.id !== focused.def.id)] : open
+  for (const item of ordered) {
+    const verdict = judgeMissionShot(item.def, item.state, ctx)
+    if (verdict?.ok) return { ...item, index: verdict.index }
+  }
+  return null
+}
+
+/**
  * The shutter context with what the campaign knows filled in: instruments and
  * tools owned, free sample slots, the light, and the sun. The scene may pass
  * these itself; the campaign's own values win, since it owns them.
@@ -388,6 +418,7 @@ export function equipContext(campaign: Campaign, ctx: ShutterContext): ShutterCo
     instruments: instrumentsFor(campaign.owned),
     tools: toolsFor(campaign.owned),
     freeSlots: freeSlots(campaign),
+    radiusScale: shotRadiusScaleFor(campaign.owned),
   }
 }
 
@@ -507,7 +538,7 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   if (tick.grounded && tick.craft) next = landAt(next, tick.craft.x, tick.craft.z)
   // Beside Percy with the rotors stopped: the arm takes any samples.
   if (tick.grounded && !spinning && tick.roverDistance <= campaignTuning.roverRadius) next = handOver(next)
-  next = stepLab(next)
+  next = labStep(next)
   next = advanceRover(next, campaign.absSeconds, tick.dt, tick.craft, tick.holdRover, tick.roverPace)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
   if (emptied && next.notice === campaign.notice) {
@@ -516,6 +547,17 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
     next = { ...next, notice: '' }
   }
   return next
+}
+
+/**
+ * Percy's lab: returns finished analyses (lab.ts stepLab), then re-checks the
+ * board with the result and award as the lead, so a result can open the next
+ * mission ("New mission: …").
+ */
+function labStep(campaign: Campaign): Campaign {
+  const after = stepLab(campaign)
+  if (after === campaign) return campaign
+  return refreshMissions(after, after.noticeId !== campaign.noticeId ? after.notice : '')
 }
 
 /**
@@ -815,7 +857,7 @@ function advanceWait(
   // Asleep beside Percy, the arm still takes samples.
   const handed = roverDistance <= campaignTuning.roverRadius ? handOver(campaign) : campaign
   // Step in two so an analysis that returns part way through can pay before the rest.
-  const next = stepLab(advanceOutbound({ ...handed, batteryWh, absSeconds }, seconds, roverDistance))
+  const next = labStep(advanceOutbound({ ...handed, batteryWh, absSeconds }, seconds, roverDistance))
   return tellStory(campaign, advanceRover(next, campaign.absSeconds, seconds, craft, holdRover))
 }
 

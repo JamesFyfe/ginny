@@ -137,6 +137,11 @@ export type ShutterContext = {
   tools?: readonly SampleTool[]
   /** Samples Ginny can still carry. Only sample shots need it; absent counts as room. */
   freeSlots?: number
+  /**
+   * Multiplies the radius of photos taken in the air (Camera II's zoom,
+   * shotRadiusScaleFor). Landed shots, arrivals, samples and readings keep theirs. Absent is 1.
+   */
+  radiusScale?: number
 }
 
 export type CameraView = {
@@ -586,20 +591,34 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
     const where = target ? ` within ${shot.radius} m of ${target.label === 'The rover' ? 'the rover' : target.label}` : ''
     return { ok: false, reason: 'arrive', message: `No picture needed. Land${where}.` }
   }
+  // What Ginny carries cannot be fixed out in the field, so say it first.
+  if (shot.instrument && !(ctx.instruments ?? []).includes(shot.instrument)) {
+    return { ok: false, reason: 'need-instrument', message: `Needs the ${instrumentName(shot.instrument)}: Percy can fit one at the workshop.` }
+  }
+  if (shot.sample) {
+    if (!(ctx.tools ?? ['scoop']).includes(shot.sample)) {
+      return { ok: false, reason: 'need-tool', message: 'Needs the drill: this rock is too hard for the scoop. Percy can fit the Drill sampler.' }
+    }
+    if ((ctx.freeSlots ?? 1) <= 0) {
+      return { ok: false, reason: 'hands-full', message: 'Hands full: hand the sample to Percy first (land beside the rover).' }
+    }
+  }
+  const what = shotNoun(shot)
   if (shot.landed && !ctx.grounded) {
-    return { ok: false, reason: 'land', message: 'Land first. This picture is taken on the ground.' }
+    return { ok: false, reason: 'land', message: `Land first. ${what} is taken on the ground.` }
   }
   if (!shot.landed && !ctx.airborne) {
-    return { ok: false, reason: 'lift-off', message: 'Lift off first. This picture is taken in the air.' }
+    return { ok: false, reason: 'lift-off', message: `Lift off first. ${what} is taken in the air.` }
   }
   const target = shotTarget(shot, ctx.rover)
-  if (target && shot.radius !== undefined) {
+  const radius = shotRadius(shot, ctx.radiusScale)
+  if (target && radius !== undefined) {
     const distance = Math.hypot(ctx.x - target.x, ctx.z - target.z)
-    if (distance > shot.radius) {
+    if (distance > radius) {
       return {
         ok: false,
         reason: 'too-far',
-        message: `${target.label} is ${metres(distance)} m away, get within ${shot.radius} m.`,
+        message: `${target.label} is ${metres(distance)} m away, get within ${metres(radius)} m.`,
       }
     }
   }
@@ -611,23 +630,11 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
       return { ok: false, reason: 'too-high', message: `Too high: ${metres(ctx.agl)} m, stay under ${shot.maxAgl} m.` }
     }
   }
-  if (shot.night && (ctx.sunElevation ?? 1) > 0) {
-    return { ok: false, reason: 'need-night', message: 'This one is taken after dark. Wait for sunset.' }
+  if (shot.night && !isNight(ctx.sunElevation)) {
+    return { ok: false, reason: 'need-night', message: 'This one is taken after dark. Wait for sunset (sleep until evening).' }
   }
   if (shot.light && !ctx.lightOn) {
     return { ok: false, reason: 'need-light', message: 'Too dark to see. Switch the landing light on (L).' }
-  }
-  if (shot.instrument && !(ctx.instruments ?? []).includes(shot.instrument)) {
-    const name = shot.instrument === 'radar' ? 'ground radar' : 'spectrometer'
-    return { ok: false, reason: 'need-instrument', message: `This needs the ${name}.` }
-  }
-  if (shot.sample) {
-    if (!(ctx.tools ?? ['scoop']).includes(shot.sample)) {
-      return { ok: false, reason: 'need-tool', message: 'This rock needs the drill sampler.' }
-    }
-    if ((ctx.freeSlots ?? 1) <= 0) {
-      return { ok: false, reason: 'hands-full', message: 'Ginny is carrying all the samples she can. Hand them to Percy first.' }
-    }
   }
   if (shot.roverWorking && !ctx.roverWorking) {
     return {
@@ -638,6 +645,41 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   }
   if (shot.frame) return judgeFrame(shot, ctx)
   return { ok: true }
+}
+
+/** The sun is below the horizon. Absent counts as day. */
+export function isNight(sunElevation: number | undefined): boolean {
+  return (sunElevation ?? 1) <= 0
+}
+
+/**
+ * The radius a shot is judged by: photos taken in the air scale with the camera's
+ * zoom (Camera II); landed shots, arrivals, samples and instrument readings do not.
+ */
+export function shotRadius(shot: ShotDef, scale = 1): number | undefined {
+  if (shot.radius === undefined) return undefined
+  const photoInAir = !shot.landed && !shot.arrive && !shot.sample && !shot.instrument
+  return photoInAir && scale > 0 ? shot.radius * scale : shot.radius
+}
+
+export function instrumentName(kind: InstrumentKind): string {
+  return kind === 'radar' ? 'ground radar' : 'spectrometer'
+}
+
+/** "This picture", "This sample", "This reading", "This radar pass": for refusal lines. */
+function shotNoun(shot: ShotDef): string {
+  if (shot.sample) return 'This sample'
+  if (shot.instrument === 'radar') return 'This radar pass'
+  if (shot.instrument) return 'This reading'
+  return 'This picture'
+}
+
+/** What a press of P does for this shot: "scoop", "drill", "spectrometer reading", "radar pass" or "picture". */
+export function shotAction(shot: ShotDef): string {
+  if (shot.sample) return shot.sample
+  if (shot.instrument === 'radar') return 'radar pass'
+  if (shot.instrument) return 'spectrometer reading'
+  return 'picture'
 }
 
 /** Whether the onboard camera has the subject in the picture, and from above when asked. */
@@ -673,10 +715,6 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   return { ok: true }
 }
 
-/**
- * Judges the mission's open shots. Returns the first that passes, else the
- * refusal for the nearest one (which is the only one when ordered).
- */
 /** Arrive shots on the board that a landing at (x, z) completes, by mission. */
 export function arrivalsAt(
   states: readonly MissionState[],
@@ -697,6 +735,10 @@ export function arrivalsAt(
   return found
 }
 
+/**
+ * Judges the mission's open shots. Returns the first that passes, else the
+ * refusal for the nearest one (which is the only one when ordered).
+ */
 export function judgeMissionShot(
   def: MissionDef,
   state: MissionState,

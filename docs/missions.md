@@ -7,27 +7,27 @@ Updated Dec 15, 2026. Rules and every mission, by stop. Built missions are in `s
 - Every available mission is on the board; switch any time, in the air or on the ground. No accept step. The shutter tries the picked mission first, then any other on offer; a picture counts for the first it fits. Each mission keeps its own pictures.
 - A mission has one or more **shots**, optionally **ordered**. Photos use the drone camera (C, then P; mouse tilts it).
 - Each picture becomes a file queued for Percy. The link runs only on the ground with the rotors stopped, in radio range. The panel does not charge while the rotors turn either.
-- A mission completes when all its files reach Percy, or, for sample missions, when Percy's **analysis** returns **(target)**. Insight is paid then. **Bonus** Insight if completion is within `bonusSols` of the mission becoming available; not shown ahead, announced on completion. Missions never expire.
+- A mission completes when all its files reach Percy, or, for sample missions, when Percy's **analysis** returns as well. Insight is paid then. **Bonus** Insight if completion is within `bonusSols` of the mission becoming available; not shown ahead, announced on completion. Missions never expire.
 - **Available** when Percy has reached the mission's stop, its required missions are complete, and its upgrades are owned. Missions left behind stay on the board.
 - **Each stop's plan arrives whole.** Every mission whose stop, requirements and upgrades are met is on the board at once, with no limit, and follow-ups open the moment what they need is done (`refreshMissions` in `src/game/campaign.ts`). Nothing waits on Earth. In the fiction, the team plans each stop ahead, contingencies included, and uplinks it while Percy drives. The light-time delay is never shown. The only planned waits are Percy's analyses, which the player sleeps through while charging. The notice says "New mission: X" and does not credit Earth.
-- **Required** missions are on the main path: they are a stop's departure missions or lead to them. **Optional** missions pay Insight and story colour; no stop waits on them **(target: a `required` flag in the JSON)**.
+- **Required** missions are on the main path: they are a stop's departure missions or lead to them. **Optional** missions pay Insight and story colour; no stop waits on them. `required` in the JSON; the board tags each mission Required or Optional.
 - The only in-world marker is a thin dotted circle around the next shot's site. Briefings give a landmark, a distance and a compass direction from the pad or Percy's stop.
 
 ### Shot conditions
 
 | Condition | Meaning | Status |
 | --- | --- | --- |
-| `site` + `radius` | Within a horizontal radius of a named site, or of the rover | Built |
+| `site` + `radius` | Within a horizontal radius of a named site, or of the rover. Camera II scales the radius of photos taken in the air | Built |
 | `minAgl` / `maxAgl` | Height band above the ground | Built |
 | `landed` | Taken on the ground after a clean landing | Built |
 | `frame` | Subject within 21° of the middle of the view | Built |
 | `overhead` | With a frame, looking down at least 50° | Built |
 | `arrive` | No picture: landing inside the circle completes the shot, no file | Built |
 | `roverWorking` | Percy is at a science stop with its arm on a rock | Built |
-| `sample` | Landed in the circle, scoop or drill; the sample is carried until hand-over, then analysed | Target |
-| `instrument` | Spectrometer reading or radar pass instead of a photo | Target |
-| `night` | Sun below the horizon | Target |
-| `light` | Landing light on | Target |
+| `sample` | Landed in the circle, P with the scoop or (Drill sampler) the drill; no file. Carried until the hand-over at Percy's arm, then analysed. Refused with full hands or without the drill | Built |
+| `instrument` | A reading instead of a photo, taken with P (file is a "reading"). Needs the instrument. Spectrometer readings are `landed`; radar passes are flown | Built |
+| `night` | Sun at or below the horizon. Ordinary photos are allowed at night too | Built |
+| `light` | Landing light fitted and switched on (L) | Built |
 
 ### Night and cold (target)
 

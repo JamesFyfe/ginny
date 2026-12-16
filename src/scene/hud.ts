@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import type { ControlMode, FlightReadout } from '../game/flight.ts'
-import type { CameraView } from '../game/mission.ts'
+import type { CameraView, ShotDef, ShutterContext } from '../game/mission.ts'
 
 export type CameraMode = 'chase' | 'drone'
 
@@ -62,3 +62,31 @@ export const useFlightHud = create<HudState>(() => ({
   paused: false,
   boundary: 'clear',
 }))
+
+/**
+ * The shutter context the HUD can see: enough for the hints to judge a press of
+ * P the way the shutter will (the campaign fills in equipment, light and sun).
+ */
+export function hudShutterContext(hud: HudState, rover: { x: number; z: number }, roverWorking: boolean): ShutterContext {
+  return {
+    x: hud.craftX,
+    z: hud.craftZ,
+    yaw: 0,
+    agl: hud.agl,
+    airborne: hud.airborne,
+    grounded: hud.grounded,
+    crashed: hud.crashed,
+    rover: { ...rover, y: hud.roverY },
+    view: hud.view ?? undefined,
+    roverWorking,
+  }
+}
+
+/** "P to scoop", "P to take a spectrometer reading": what a counting press of P does for `shot`. */
+export function shutterVerb(shot: ShotDef): string {
+  if (shot.sample === 'scoop') return 'P to scoop'
+  if (shot.sample === 'drill') return 'P to drill'
+  if (shot.instrument === 'spectrometer') return 'P to take a spectrometer reading'
+  if (shot.instrument === 'radar') return 'P to record a radar pass'
+  return 'P to capture'
+}

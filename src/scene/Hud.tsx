@@ -10,6 +10,7 @@ import { bearingTo } from '../game/compass.ts'
 import { Compass, type CompassMark } from './Compass.tsx'
 import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
+import { analysisLines, sampleBoxLine } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
 import type { Campaign } from '../game/campaign.ts'
 import { useFlightHud } from './hud.ts'
@@ -104,6 +105,7 @@ export function Hud() {
         wind={windAt(live.absSeconds)}
       />
       {hud.crashed ? null : roverLine(live.rover)}
+      {sampleLines(live)}
     </section>
   )
 }
@@ -112,6 +114,23 @@ export function Hud() {
 function roverLine(rover: Campaign['rover']) {
   const activity = roverActivity(rover)
   return activity ? <p className="hud-meta hud-rover">Percy is {roverScienceText[activity.site.kind].doing}</p> : null
+}
+
+/** The sample box, and what Percy's lab is working on. */
+function sampleLines(live: Campaign) {
+  const box = sampleBoxLine(live)
+  const lab = analysisLines(live)
+  if (!box && lab.length === 0) return null
+  return (
+    <>
+      {box ? <p className="hud-meta hud-samples">{box}</p> : null}
+      {lab.map((line, index) => (
+        <p key={index} className="hud-meta hud-lab">
+          {line}
+        </p>
+      ))}
+    </>
+  )
 }
 
 /** The next place the board's mission needs Ginny, or null when it has none. */
