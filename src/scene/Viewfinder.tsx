@@ -1,39 +1,25 @@
-import { focusedMission, judgeMissionShot, missions, openMissions, type ShutterContext } from '../game/mission.ts'
+import { shutterHit } from '../game/campaign.ts'
 import { roverActivity, roverPose } from '../game/rover.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { useFlightHud } from './hud.ts'
+import { hudShutterContext, shutterVerb, useFlightHud } from './hud.ts'
 
 /**
  * Onboard camera frame: corner brackets, a REC tag, the camera tilt, and the
- * shutter hint. The hint lights up when a picture would count for a mission,
- * by the shutter's rule: the focused mission first, then any other one on the board.
+ * shutter hint. The hint lights up when a press would count for a mission, by
+ * the shutter's rule (the focused mission first, then any other one on the
+ * board), with the campaign's equipment, light and sun, and says what it does:
+ * a picture, a scoop or drill sample, or an instrument reading.
  */
 export function Viewfinder() {
   const hud = useFlightHud()
-  const states = useCampaign((state) => state.live.missions)
-  const focus = useCampaign((state) => state.live.focus)
-  const rover = useCampaign((state) => state.live.rover)
+  const live = useCampaign((state) => state.live)
   if (hud.cameraMode !== 'drone' || hud.crashed) return null
 
-  const ctx: ShutterContext = {
-    x: hud.craftX,
-    z: hud.craftZ,
-    yaw: 0,
-    agl: hud.agl,
-    airborne: hud.airborne,
-    grounded: hud.grounded,
-    crashed: hud.crashed,
-    rover: { ...roverPose(rover), y: hud.roverY },
-    view: hud.view ?? undefined,
-    roverWorking: roverActivity(rover) != null,
-  }
+  const ctx = hudShutterContext(hud, roverPose(live.rover), roverActivity(live.rover) != null)
   // Any picture can be taken; the hint only says when one would count, and for what.
-  const focused = focusedMission(states, missions, focus)
-  const open = openMissions(states, missions)
-  const ordered = focused ? [focused, ...open.filter((item) => item.def.id !== focused.def.id)] : open
-  const counts = ordered.find((item) => judgeMissionShot(item.def, item.state, ctx)?.ok)
-  const ready = counts != null
-  const hint = counts ? `P to capture · counts for ${counts.def.title}` : 'P to capture'
+  const hit = shutterHit(live, ctx)
+  const ready = hit != null
+  const hint = hit ? `${shutterVerb(hit.def.shots[hit.index])} · counts for ${hit.def.title}` : 'P to capture'
   const tilt = Math.round(hud.cameraTiltDeg)
 
   return (

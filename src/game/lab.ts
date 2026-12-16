@@ -5,8 +5,8 @@
  * when it returns, the mission completes and pays, and the sample stays in
  * Percy's store as a material for upgrades.
  *
- * Phase A contract: a minimal working version. The samples workstream owns this
- * file and refines it (notices, the board line, edge cases, tests).
+ * The result text is the notice and is kept in the science team's message log
+ * (id `analysis-<sampleId>`), so the board can show it again.
  */
 import { timeTuning } from '../config/time.ts'
 import type { Campaign } from './campaign.ts'
@@ -21,6 +21,9 @@ export type CarriedSample = { sampleId: string; missionId: string }
 /** A sample in Percy's lab. `readyAt` is campaign absSeconds. */
 export type Analysis = { sampleId: string; missionId: string; readyAt: number }
 
+/** Where a mission's sample is: in Ginny's box, in Percy's lab, or analysed. Null before it is taken. */
+export type SampleStage = 'carried' | 'analysing' | 'analysed'
+
 /** Samples Ginny can still take before a hand-over. */
 export function freeSlots(campaign: Pick<Campaign, 'carried' | 'owned'>): number {
   return Math.max(0, carryCapacityFor(campaign.owned) - campaign.carried.length)
@@ -31,9 +34,30 @@ export function tubesFilled(campaign: Pick<Campaign, 'materials' | 'analyses'>):
   return campaign.materials.length + campaign.analyses.length
 }
 
-/** The sample shot `index` of `def` was taken: Ginny now carries it. No file. */
+/** Where mission `def`'s sample is now, or null when it has none or it is not taken yet. */
+export function sampleStage(
+  campaign: Pick<Campaign, 'carried' | 'analyses' | 'materials'>,
+  def: MissionDef,
+): SampleStage | null {
+  if (!def.sample) return null
+  if (campaign.materials.includes(def.sample.id)) return 'analysed'
+  if (campaign.analyses.some((item) => item.missionId === def.id)) return 'analysing'
+  if (campaign.carried.some((item) => item.missionId === def.id)) return 'carried'
+  return null
+}
+
+/** The display name of a sample id, from the mission that takes it. */
+export function sampleName(sampleId: string, defs: readonly MissionDef[] = missions): string {
+  return defs.find((def) => def.sample?.id === sampleId)?.sample?.name ?? sampleId
+}
+
+/**
+ * The sample shot `index` of `def` was taken: Ginny now carries it. No file.
+ * A mission's sample is taken once: a second press while it is carried, in the
+ * lab or analysed changes nothing.
+ */
 export function takeSample(campaign: Campaign, def: MissionDef, index: number): Campaign {
-  if (!def.sample) return campaign
+  if (!def.sample || sampleStage(campaign, def) != null) return campaign
   return {
     ...campaign,
     missions: recordShot(campaign.missions, def, index),
@@ -48,12 +72,13 @@ export function handOver(campaign: Campaign): Campaign {
     const hours = missionById(missions, item.missionId)?.sample?.hours ?? 1
     return { ...item, readyAt: campaign.absSeconds + hours * marsHourSeconds(timeTuning) }
   })
-  const names = started.map((item) => missionById(missions, item.missionId)?.sample?.name ?? 'sample')
+  const names = started.map((item) => sampleName(item.sampleId))
+  const longest = Math.max(...started.map((item) => item.readyAt)) - campaign.absSeconds
   return {
     ...campaign,
     carried: [],
     analyses: [...campaign.analyses, ...started],
-    notice: `Percy's arm took the ${names.join(' and the ')}. Analysis under way.`,
+    notice: `Percy's arm took the ${names.join(' and the ')}. Analysis under way: about ${formatLabTime(longest)}.`,
     noticeId: campaign.noticeId + 1,
   }
 }
@@ -64,8 +89,10 @@ export function analysisBack(campaign: Pick<Campaign, 'materials'>, def: Mission
 }
 
 /**
- * Returns analyses that are done: the sample goes into the store, and its
- * mission completes and pays when its files are all in. The result text is the notice.
+ * Returns analyses that are done: the sample goes into the store, the result
+ * is kept in the message log, and its mission completes and pays when its files
+ * are all in. The notice is the result, then the award. campaign.ts re-checks
+ * the board afterwards, so a result can open the next mission.
  */
 export function stepLab(campaign: Campaign): Campaign {
   const done = campaign.analyses.filter((item) => item.readyAt <= campaign.absSeconds)
@@ -80,24 +107,46 @@ export function stepLab(campaign: Campaign): Campaign {
     const def = missionById(missions, item.missionId)
     if (!def?.sample) continue
     lines.push(`Analysis back: ${def.sample.name}. ${def.sample.result}`)
-    next = completeIfReady(next, def)
+    const id = `analysis-${def.sample.id}`
+    if (!next.messages.some((message) => message.id === id)) {
+      next = {
+        ...next,
+        messages: [...next.messages, { id, text: `${def.sample.name}: ${def.sample.result}`, at: campaign.absSeconds, read: false }],
+      }
+    }
+    const paid = payIfReady(next, def)
+    next = paid.campaign
+    if (paid.text) lines.push(paid.text)
   }
+  if (lines.length === 0) return next
   return { ...next, notice: lines.join(' '), noticeId: next.noticeId + 1 }
 }
 
 /** Completes and pays `def` when every shot is in, no file is still sending, and its analysis is back. */
 export function completeIfReady(campaign: Campaign, def: MissionDef): Campaign {
+  return payIfReady(campaign, def).campaign
+}
+
+/** completeIfReady, with the award line ("Spherule patch complete. Insight +26.") or '' when nothing paid. */
+export function payIfReady(campaign: Campaign, def: MissionDef): { campaign: Campaign; text: string } {
   const state = campaign.missions.find((mission) => mission.id === def.id)
-  if (state?.status !== 'captured') return campaign
-  if (campaign.outbound.some((item) => item.missionId === def.id)) return campaign
-  if (!analysisBack(campaign, def)) return campaign
+  if (state?.status !== 'captured') return { campaign, text: '' }
+  if (campaign.outbound.some((item) => item.missionId === def.id)) return { campaign, text: '' }
+  if (!analysisBack(campaign, def)) return { campaign, text: '' }
   const award = insightOnDelivery({
     base: def.insight,
     bonus: def.bonusInsight,
     deliveredSol: clockAt(campaign.absSeconds, timeTuning).sol,
     targetSol: clockAt(state.availableAt ?? campaign.absSeconds, timeTuning).sol + def.bonusSols,
   })
-  return { ...campaign, insight: campaign.insight + award.total, missions: markComplete(campaign.missions, def.id) }
+  const text =
+    award.bonus > 0
+      ? `${def.title} complete. Insight +${award.total}, including a +${award.bonus} bonus for being ahead of schedule.`
+      : `${def.title} complete. Insight +${award.total}.`
+  return {
+    campaign: { ...campaign, insight: campaign.insight + award.total, missions: markComplete(campaign.missions, def.id) },
+    text,
+  }
 }
 
 /** Game seconds until the next analysis returns, or null with none running. */
@@ -106,3 +155,26 @@ export function analysisEtaSeconds(campaign: Pick<Campaign, 'analyses' | 'absSec
   return Math.max(0, Math.min(...campaign.analyses.map((item) => item.readyAt)) - campaign.absSeconds)
 }
 
+/** Lab time in Mars hours: "2 h", "1.5 h", "40 min". */
+export function formatLabTime(seconds: number): string {
+  const hours = Math.max(0, seconds) / marsHourSeconds(timeTuning)
+  if (hours >= 0.95) {
+    const halves = Math.round(hours * 2) / 2
+    return `${Number.isInteger(halves) ? halves : halves.toFixed(1)} h`
+  }
+  return `${Math.max(1, Math.round(hours * 60))} min`
+}
+
+/** Board lines for the lab: "Percy: analysing Spherule glass, 2 h", soonest first. */
+export function analysisLines(campaign: Pick<Campaign, 'analyses' | 'absSeconds'>): string[] {
+  return [...campaign.analyses]
+    .sort((a, b) => a.readyAt - b.readyAt)
+    .map((item) => `Percy: analysing ${sampleName(item.sampleId)}, ${formatLabTime(item.readyAt - campaign.absSeconds)}`)
+}
+
+/** HUD line for the sample box: "Sample box: Spherule glass (1/2)", or '' when empty. */
+export function sampleBoxLine(campaign: Pick<Campaign, 'carried' | 'owned'>): string {
+  if (campaign.carried.length === 0) return ''
+  const names = campaign.carried.map((item) => sampleName(item.sampleId))
+  return `Sample box: ${names.join(', ')} (${campaign.carried.length}/${carryCapacityFor(campaign.owned)})`
+}

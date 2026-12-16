@@ -6,7 +6,9 @@ import {
   judgeFrame,
   judgeMissionShot,
   judgeShot,
+  isNight,
   lockReasons,
+  shotRadius,
   markComplete,
   missionById,
   missions,
@@ -296,4 +298,91 @@ describe('framing', () => {
     expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'flag' }] }])).toThrow(/can only be/)
   })
 
+})
+
+describe('shot conditions: night, light, instruments, samples, zoom', () => {
+  const air: ShotDef = { label: 'Air', landed: false, bytes: 1 }
+  const ground: ShotDef = { label: 'Ground', landed: true, bytes: 1 }
+  const night = -0.1
+  const day = 0.5
+
+  it('night needs the sun at or below the horizon', () => {
+    const shot = { ...air, night: true }
+    expect(judgeShot(shot, ctx({ sunElevation: day }))).toMatchObject({ ok: false, reason: 'need-night' })
+    expect(judgeShot(shot, ctx())).toMatchObject({ ok: false, reason: 'need-night' })
+    expect(judgeShot(shot, ctx({ sunElevation: night }))).toEqual({ ok: true })
+    expect(judgeShot(shot, ctx({ sunElevation: 0 }))).toEqual({ ok: true })
+    expect(isNight(0)).toBe(true)
+    expect(isNight(undefined)).toBe(false)
+  })
+
+  it('an ordinary photo is still allowed at night without the light', () => {
+    expect(judgeShot(air, ctx({ sunElevation: night, lightOn: false }))).toEqual({ ok: true })
+  })
+
+  it('light needs the landing light on', () => {
+    const shot = { ...air, night: true, light: true }
+    expect(judgeShot(shot, ctx({ sunElevation: night }))).toMatchObject({ ok: false, reason: 'need-light' })
+    expect(judgeShot(shot, ctx({ sunElevation: night, lightOn: true }))).toEqual({ ok: true })
+  })
+
+  it('a spectrometer reading is landed and needs the spectrometer', () => {
+    const shot: ShotDef = { ...ground, instrument: 'spectrometer' }
+    const down = ctx({ agl: 0, airborne: false, grounded: true })
+    expect(judgeShot(shot, down)).toMatchObject({ ok: false, reason: 'need-instrument', message: expect.stringMatching(/spectrometer/) })
+    expect(judgeShot(shot, { ...down, instruments: ['spectrometer'] })).toEqual({ ok: true })
+    expect(judgeShot(shot, ctx({ instruments: ['spectrometer'] }))).toMatchObject({ reason: 'land', message: expect.stringMatching(/This reading/) })
+  })
+
+  it('a radar pass is flown and needs the radar', () => {
+    const shot: ShotDef = { ...air, instrument: 'radar', maxAgl: 10 }
+    expect(judgeShot(shot, ctx({ agl: 5, instruments: ['spectrometer'] }))).toMatchObject({ reason: 'need-instrument', message: expect.stringMatching(/ground radar/) })
+    expect(judgeShot(shot, ctx({ agl: 5, instruments: ['radar'] }))).toEqual({ ok: true })
+    expect(judgeShot(shot, ctx({ agl: 0, airborne: false, grounded: true, instruments: ['radar'] }))).toMatchObject({ reason: 'lift-off' })
+  })
+
+  it('samples: scoop by default, drill with the tool, refused with full hands', () => {
+    const site = sites['first-hop']
+    const scoop: ShotDef = { label: 'Scoop', landed: true, bytes: 0, site: site.id, radius: 5, sample: 'scoop' }
+    const drill: ShotDef = { ...scoop, sample: 'drill' }
+    const here = landedCtx(site.x, site.z)
+    expect(judgeShot(scoop, here)).toEqual({ ok: true })
+    expect(judgeShot(drill, here)).toMatchObject({ reason: 'need-tool', message: expect.stringMatching(/Needs the drill/) })
+    expect(judgeShot(drill, { ...here, tools: ['scoop', 'drill'] })).toEqual({ ok: true })
+    expect(judgeShot(scoop, { ...here, freeSlots: 0 })).toMatchObject({ reason: 'hands-full', message: expect.stringMatching(/Hands full: hand the sample to Percy first/) })
+  })
+
+  it('Camera II zoom relaxes only photos taken in the air', () => {
+    const site = sites['first-hop']
+    const photo: ShotDef = { ...air, site: site.id, radius: 10 }
+    const from = ctx({ x: site.x + 13, z: site.z })
+    expect(judgeShot(photo, from)).toMatchObject({ reason: 'too-far' })
+    expect(judgeShot(photo, { ...from, radiusScale: 1.5 })).toEqual({ ok: true })
+    expect(shotRadius(photo, 1.5)).toBe(15)
+    expect(shotRadius({ ...photo, landed: true }, 1.5)).toBe(10)
+    expect(shotRadius({ ...photo, instrument: 'radar' }, 1.5)).toBe(10)
+    const landedPhoto: ShotDef = { ...ground, site: site.id, radius: 10 }
+    expect(judgeShot(landedPhoto, { ...landedCtx(site.x + 13, site.z), radiusScale: 1.5 })).toMatchObject({ reason: 'too-far' })
+  })
+
+  it('parses the new conditions', () => {
+    const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1, bonusInsight: 0, bonusSols: 1 }
+    const site = sites['first-hop'].id
+    const parsed = parseMissions([
+      {
+        ...base,
+        sample: { id: 's', name: 'S', hours: 2, result: 'r' },
+        shots: [
+          { label: 'a', bytes: 1, night: true, light: true },
+          { label: 'b', bytes: 1, landed: true, instrument: 'spectrometer' },
+          { label: 'c', site, radius: 4, landed: true, sample: 'drill' },
+        ],
+      },
+    ])
+    expect(parsed[0]?.shots[0]).toMatchObject({ night: true, light: true })
+    expect(parsed[0]?.shots[1]).toMatchObject({ instrument: 'spectrometer', landed: true })
+    expect(parsed[0]?.shots[2]).toMatchObject({ sample: 'drill', bytes: 0 })
+    expect(() => parseMissions([{ ...base, sample: { id: 's', name: 'S', hours: 6, result: 'r' }, shots: [{ label: 'c', site, radius: 4, landed: true, sample: 'scoop' }] }])).toThrow(/1–4/)
+    expect(() => parseMissions([{ ...base, shots: [{ label: 'c', site, radius: 4, sample: 'scoop' }] }])).toThrow(/landed/)
+  })
 })

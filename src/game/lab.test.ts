@@ -1,0 +1,337 @@
+import { describe, expect, it, vi } from 'vitest'
+
+/*
+ * Fake sample missions and equipment, added to the real content for this file
+ * only, so these tests do not wait on missions.json or upgrades.json.
+ */
+const fake = vi.hoisted(() => {
+  const landedSample = (tool: 'scoop' | 'drill') => ({ label: `Take a ${tool} sample`, site: 'rover', radius: 20, landed: true, sample: tool })
+  const missions = [
+    {
+      id: 'lab-scoop',
+      title: 'Lab scoop',
+      briefing: 'Scoop beside Percy.',
+      objective: 'Scoop.',
+      stop: 0,
+      required: true,
+      shots: [landedSample('scoop')],
+      sample: { id: 'lab-glass', name: 'Lab glass', hours: 2, result: 'Impact glass from far away.' },
+      insight: 20,
+      bonusInsight: 5,
+      bonusSols: 2,
+    },
+    {
+      id: 'lab-scoop-2',
+      title: 'Second scoop',
+      briefing: 'Scoop again.',
+      objective: 'Scoop.',
+      stop: 0,
+      shots: [landedSample('scoop')],
+      sample: { id: 'lab-sand', name: 'Lab sand', hours: 1, result: 'Basaltic sand.' },
+      insight: 10,
+      bonusInsight: 0,
+      bonusSols: 2,
+    },
+    {
+      id: 'lab-drill',
+      title: 'Lab drill',
+      briefing: 'Drill beside Percy.',
+      objective: 'Drill.',
+      stop: 0,
+      shots: [landedSample('drill')],
+      sample: { id: 'lab-core', name: 'Lab core', hours: 4, result: 'Mudstone with clay.' },
+      insight: 30,
+      bonusInsight: 0,
+      bonusSols: 2,
+    },
+    {
+      id: 'lab-photo-sample',
+      title: 'Photo and sample',
+      briefing: 'Photograph, then scoop.',
+      objective: 'Both.',
+      stop: 0,
+      ordered: true,
+      shots: [
+        { label: 'Photograph it', site: 'rover', radius: 20, landed: true, bytes: 2000 },
+        landedSample('scoop'),
+      ],
+      sample: { id: 'lab-mud', name: 'Lab mud', hours: 1, result: 'Fine mud.' },
+      insight: 15,
+      bonusInsight: 0,
+      bonusSols: 2,
+    },
+    {
+      id: 'lab-follow',
+      title: 'Lab follow-up',
+      briefing: 'Opens with the glass result.',
+      objective: 'Any picture.',
+      stop: 0,
+      requires: ['lab-scoop'],
+      shots: [{ label: 'Any picture', bytes: 1000 }],
+      insight: 5,
+      bonusInsight: 0,
+      bonusSols: 2,
+    },
+  ]
+  const upgrades = [
+    { id: 'lab-sampler', name: 'Lab sampler', part: 'sampler', description: 'Drill.', cost: 0, stop: 0, installMinutes: 1, effects: { drill: 1, carryCapacity: 2 } },
+    { id: 'lab-light', name: 'Lab light', part: 'flashlight', description: 'Light.', cost: 0, stop: 0, installMinutes: 1, effects: { landingLight: 1 } },
+    { id: 'lab-camera', name: 'Lab camera', part: 'camera', description: 'Zoom.', cost: 0, stop: 0, installMinutes: 1, effects: { shotRadiusScale: 1.5 } },
+  ]
+  const messages = [{ id: 'lab-message', on: { kind: 'mission-complete', id: 'lab-scoop' }, text: 'The team is thrilled with the glass.' }]
+  return { missions, upgrades, messages }
+})
+
+vi.mock('../content/missions.json', async (importOriginal) => {
+  const actual = (await importOriginal()) as { default: unknown[] }
+  return { default: [...actual.default, ...fake.missions] }
+})
+vi.mock('../content/upgrades.json', async (importOriginal) => {
+  const actual = (await importOriginal()) as { default: unknown[] }
+  return { default: [...actual.default, ...fake.upgrades] }
+})
+vi.mock('../content/messages.json', () => ({ default: fake.messages }))
+
+import { timeTuning } from '../config/time.ts'
+import { campaignFromSave, cloneCampaign, createCampaign, equipContext, lightShining, planSleep, sleepStep, stepCampaign, takePhoto, toggleLight, waitSeconds, wakeFromSleep, type Campaign } from './campaign.ts'
+import { analysisEtaSeconds, analysisLines, formatLabTime, freeSlots, handOver, sampleBoxLine, sampleStage, takeSample, tubesFilled } from './lab.ts'
+import { missionById, missions, type ShutterContext } from './mission.ts'
+import { roverPose } from './rover.ts'
+import { marsHourSeconds } from './time.ts'
+import { saveFromCampaign } from '../state/save.ts'
+
+const hour = marsHourSeconds(timeTuning)
+const def = (id: string) => missionById(missions, id)!
+const status = (campaign: Campaign, id: string) => campaign.missions.find((m) => m.id === id)?.status
+
+/** Landed 3 m from Percy, rotors stopped. */
+function landed(campaign: Campaign, overrides: Partial<ShutterContext> = {}): ShutterContext {
+  const rover = roverPose(campaign.rover)
+  return { x: rover.x + 3, z: rover.z, yaw: 0, agl: 0, airborne: false, grounded: true, crashed: false, rover, ...overrides }
+}
+
+/** Focus `id`, and take the other fake missions off the board so a press cannot fall through to them. */
+function focusOn(campaign: Campaign, id: string): Campaign {
+  const fakeIds = fake.missions.map((m) => m.id)
+  const missions = campaign.missions.map((m) =>
+    m.id !== id && fakeIds.includes(m.id) && (m.status === 'available' || m.status === 'active')
+      ? { ...m, status: 'locked' as const }
+      : m,
+  )
+  return { ...campaign, missions, focus: id }
+}
+
+/** Puts a fake mission back on the board (focusOn took it off). */
+function reopen(campaign: Campaign, id: string): Campaign {
+  return { ...campaign, missions: campaign.missions.map((m) => (m.id === id && m.status === 'locked' ? { ...m, status: 'available' as const } : m)) }
+}
+
+/** Beside Percy, landed, rotors stopped, for one tick. */
+const besidePercy = { dt: 0.1, drawWatts: 0, roverDistance: 3, grounded: true, rotorSpeed: 0 }
+
+function scooped(id = 'lab-scoop', start = createCampaign()): Campaign {
+  return takePhoto(focusOn(start, id), landed(start))
+}
+
+describe('taking samples', () => {
+  it('scoops a sample from the start: carried, no file, mission waits', () => {
+    const c = scooped()
+    expect(c.carried).toEqual([{ sampleId: 'lab-glass', missionId: 'lab-scoop' }])
+    expect(c.files).toHaveLength(0)
+    expect(c.outbound).toHaveLength(0)
+    expect(status(c, 'lab-scoop')).toBe('captured')
+    expect(c.notice).toMatch(/Scooped a sample: Lab glass/)
+    expect(sampleStage(c, def('lab-scoop'))).toBe('carried')
+    expect(sampleBoxLine(c)).toBe('Sample box: Lab glass (1/1)')
+  })
+
+  it('needs the drill sampler for a drill sample', () => {
+    const start = focusOn(createCampaign(), 'lab-drill')
+    const refused = takePhoto(start, landed(start))
+    expect(refused.carried).toHaveLength(0)
+    expect(refused.notice).toMatch(/^Lab drill: Needs the drill/)
+    const equipped = { ...start, owned: ['lab-sampler'] }
+    const drilled = takePhoto(equipped, landed(equipped))
+    expect(drilled.carried.map((item) => item.sampleId)).toEqual(['lab-core'])
+    expect(drilled.notice).toMatch(/Drilled a sample/)
+  })
+
+  it('carries one sample, two with the sampler', () => {
+    const one = scooped()
+    expect(freeSlots(one)).toBe(0)
+    const full = takePhoto(focusOn(reopen(one, 'lab-scoop-2'), 'lab-scoop-2'), landed(one))
+    expect(full.carried).toHaveLength(1)
+    expect(full.notice).toMatch(/Hands full: hand the sample to Percy first/)
+
+    const roomy = scooped('lab-scoop', { ...createCampaign(), owned: ['lab-sampler'] })
+    expect(freeSlots(roomy)).toBe(1)
+    expect(roomy.notice).toMatch(/Room for 1 more/)
+    const both = takePhoto(focusOn(reopen(roomy, 'lab-scoop-2'), 'lab-scoop-2'), landed(roomy))
+    expect(both.carried.map((item) => item.sampleId)).toEqual(['lab-glass', 'lab-sand'])
+    expect(sampleBoxLine(both)).toBe('Sample box: Lab glass, Lab sand (2/2)')
+  })
+
+  it('takes a mission sample only once', () => {
+    const c = scooped()
+    expect(takeSample(c, def('lab-scoop'), 0)).toBe(c)
+  })
+
+  it('refuses a sample in the air or outside the circle', () => {
+    const start = focusOn(createCampaign(), 'lab-scoop')
+    const air = takePhoto(start, landed(start, { airborne: true, grounded: false, agl: 5 }))
+    expect(air.carried).toHaveLength(0)
+    expect(air.notice).toMatch(/Land first. This sample is taken on the ground/)
+    const rover = roverPose(start.rover)
+    const far = takePhoto(start, landed(start, { x: rover.x + 50 }))
+    expect(far.carried).toHaveLength(0)
+    expect(far.notice).toMatch(/get within 20 m/)
+  })
+})
+
+describe('hand-over and analysis', () => {
+  it('hands every carried sample over beside Percy with the rotors stopped', () => {
+    const c = scooped()
+    expect(stepCampaign(c, { ...besidePercy, rotorSpeed: 1 }).carried).toHaveLength(1)
+    expect(stepCampaign(c, { ...besidePercy, roverDistance: 30 }).carried).toHaveLength(1)
+    const handed = stepCampaign(c, besidePercy)
+    expect(handed.carried).toHaveLength(0)
+    expect(handed.analyses).toHaveLength(1)
+    expect(handed.notice).toMatch(/Percy's arm took the Lab glass. Analysis under way: about 2 h/)
+    expect(sampleStage(handed, def('lab-scoop'))).toBe('analysing')
+    expect(tubesFilled(handed)).toBe(1)
+  })
+
+  it('takes the mission sample hours, 1–4 game hours', () => {
+    const start = { ...createCampaign(), owned: ['lab-sampler'] }
+    let c = takePhoto(focusOn(start, 'lab-drill'), landed(start))
+    c = takePhoto(focusOn(reopen(c, 'lab-scoop-2'), 'lab-scoop-2'), landed(c))
+    const handed = handOver(c)
+    const core = handed.analyses.find((item) => item.sampleId === 'lab-core')!
+    const sand = handed.analyses.find((item) => item.sampleId === 'lab-sand')!
+    expect(core.readyAt - c.absSeconds).toBeCloseTo(4 * hour)
+    expect(sand.readyAt - c.absSeconds).toBeCloseTo(1 * hour)
+    expect(analysisEtaSeconds(handed)).toBeCloseTo(hour)
+    expect(analysisLines(handed)).toEqual(['Percy: analysing Lab sand, 1 h', 'Percy: analysing Lab core, 4 h'])
+    expect(handed.notice).toMatch(/Lab core and the Lab sand/)
+  })
+
+  it('completes and pays only when the result returns, then opens the follow-up', () => {
+    const handed = stepCampaign(scooped(), besidePercy)
+    const eta = analysisEtaSeconds(handed)!
+    const before = waitSeconds(handed, eta - 30, 3)
+    expect(status(before, 'lab-scoop')).toBe('captured')
+    expect(before.insight).toBe(0)
+    expect(before.materials).toEqual([])
+    expect(status(before, 'lab-follow')).toBe('locked')
+
+    const after = waitSeconds(before, 60, 3)
+    expect(status(after, 'lab-scoop')).toBe('complete')
+    expect(after.insight).toBe(25)
+    expect(after.materials).toEqual(['lab-glass'])
+    expect(after.analyses).toEqual([])
+    expect(status(after, 'lab-follow')).toBe('available')
+    expect(after.notice).toMatch(/Analysis back: Lab glass. Impact glass from far away./)
+    expect(after.notice).toMatch(/Lab scoop complete. Insight \+25, including a \+5 bonus/)
+    expect(after.notice).toMatch(/New mission: Lab follow-up/)
+    // The result stays in the message log, and the team's own message arrives with the award.
+    expect(after.messages.find((m) => m.id === 'analysis-lab-glass')).toMatchObject({ read: false, text: 'Lab glass: Impact glass from far away.' })
+    expect(after.messages.some((m) => m.id === 'lab-message')).toBe(true)
+    expect(after.notice).toMatch(/Message from the science team: The team is thrilled/)
+  })
+
+  it('a stepCampaign tick shows the award and the science team message together', () => {
+    const handed = stepCampaign(scooped(), besidePercy)
+    const ready = { ...handed, absSeconds: handed.analyses[0].readyAt + 1 }
+    const after = stepCampaign(ready, besidePercy)
+    expect(after.notice).toMatch(/Lab scoop complete/)
+    expect(after.notice).toMatch(/Message from the science team/)
+    expect(after.messages.map((m) => m.id)).toEqual(['analysis-lab-glass', 'lab-message'])
+  })
+
+  it('waits for the files too: a result back before the photo is sent pays on delivery', () => {
+    const start = focusOn(createCampaign(), 'lab-photo-sample')
+    let c = takePhoto(start, landed(start))
+    c = takePhoto(c, landed(c))
+    expect(c.carried).toHaveLength(1)
+    expect(c.outbound).toHaveLength(1)
+    c = handOver(c)
+    // Out of radio range while the lab works.
+    c = waitSeconds(c, hour + 60, 1e6)
+    expect(c.materials).toEqual(['lab-mud'])
+    expect(status(c, 'lab-photo-sample')).toBe('captured')
+    expect(c.insight).toBe(0)
+    c = waitSeconds(c, 600, 3)
+    expect(status(c, 'lab-photo-sample')).toBe('complete')
+    expect(c.insight).toBe(15)
+  })
+
+  it('sleeping until the analysis is done wakes right after the result and pays', () => {
+    let c = stepCampaign(scooped(), besidePercy)
+    const readyAt = c.analyses[0].readyAt
+    let run = planSleep(c, 'analysis', 3)!
+    expect(run.seconds).toBeCloseTo(readyAt - c.absSeconds + 1)
+    let done = false
+    for (let i = 0; i < 1000 && !done; i += 1) {
+      const step = sleepStep(c, run, 600, 3)
+      c = step.campaign
+      run = step.run
+      done = step.done
+    }
+    expect(done).toBe(true)
+    c = wakeFromSleep(c, run, 3)
+    expect(c.absSeconds - readyAt).toBeGreaterThan(0)
+    expect(c.absSeconds - readyAt).toBeLessThanOrEqual(1.01)
+    expect(status(c, 'lab-scoop')).toBe('complete')
+    expect(c.insight).toBe(25)
+    expect(c.notice).toMatch(/Lab scoop complete/)
+    expect(planSleep(c, 'analysis', 3)).toBeNull()
+  })
+
+  it('formats lab time in Mars hours', () => {
+    expect(formatLabTime(2 * hour)).toBe('2 h')
+    expect(formatLabTime(1.5 * hour)).toBe('1.5 h')
+    expect(formatLabTime(hour / 3)).toBe('20 min')
+  })
+})
+
+describe('equipment', () => {
+  it('switches the landing light only when fitted', () => {
+    const bare = toggleLight(createCampaign())
+    expect(bare.lightOn).toBe(false)
+    expect(bare.notice).toMatch(/No landing light/)
+    const fitted = toggleLight({ ...createCampaign(), owned: ['lab-light'] })
+    expect(lightShining(fitted)).toBe(true)
+    expect(lightShining({ ...fitted, owned: [] })).toBe(false)
+  })
+
+  it('fills the shutter context from the campaign, including Camera II zoom', () => {
+    const c = { ...createCampaign(), owned: ['lab-sampler', 'lab-camera'] }
+    const ctx = equipContext(c, landed(c))
+    expect(ctx.tools).toEqual(['scoop', 'drill'])
+    expect(ctx.freeSlots).toBe(2)
+    expect(ctx.radiusScale).toBeCloseTo(1.5)
+    expect(ctx.sunElevation).toBeGreaterThan(0)
+  })
+})
+
+describe('save round trip', () => {
+  it('keeps carried samples, analyses, materials, finds, messages and the light', () => {
+    let c = stepCampaign(scooped('lab-scoop', { ...createCampaign(), owned: ['lab-sampler', 'lab-light'] }), besidePercy)
+    c = takePhoto(focusOn(reopen(c, 'lab-scoop-2'), 'lab-scoop-2'), landed(c))
+    c = {
+      ...c,
+      materials: ['spare-material'],
+      finds: ['pebbles'],
+      messages: [{ id: 'm1', text: 'Hello', at: c.absSeconds, read: false }],
+      lightOn: true,
+    }
+    const restored = campaignFromSave(JSON.parse(JSON.stringify(saveFromCampaign(c))))
+    expect(restored.carried).toEqual(c.carried)
+    expect(restored.analyses).toEqual(c.analyses)
+    expect(restored.materials).toEqual(['spare-material'])
+    expect(restored.finds).toEqual(['pebbles'])
+    expect(restored.messages).toEqual(c.messages)
+    expect(restored.lightOn).toBe(true)
+    expect(cloneCampaign(restored).carried).toEqual(c.carried)
+  })
+})

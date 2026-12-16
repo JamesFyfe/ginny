@@ -1,7 +1,9 @@
+import { shutterHit } from '../game/campaign.ts'
+import { roverActivity, roverPose } from '../game/rover.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useGallery } from '../state/gallery.ts'
 import { useFreeFly } from './freeFly.ts'
-import { useFlightHud } from './hud.ts'
+import { hudShutterContext, shutterVerb, useFlightHud } from './hud.ts'
 import { useMenu } from './menu.ts'
 import { usePointer } from './pointer.ts'
 import { useSurvey } from './survey.ts'
@@ -28,10 +30,29 @@ export function FlyPrompt() {
       </p>
     )
   }
-  if (live || menu || workshop || surveying || sleeping || crashed) return null
+  if (menu || workshop || surveying || sleeping || crashed) return null
+  if (live) return <ReadingHint />
   return (
     <p className="fly-hint panel" role="status">
       Click the view to fly · <kbd>Esc</kbd> for the menu
+    </p>
+  )
+}
+
+/**
+ * In the chase view, P still takes samples and instrument readings (they are not
+ * pictures). A line says so, only when a press would count right now.
+ */
+function ReadingHint() {
+  const hud = useFlightHud()
+  const campaign = useCampaign((state) => state.live)
+  if (hud.cameraMode !== 'chase') return null
+  const hit = shutterHit(campaign, hudShutterContext(hud, roverPose(campaign.rover), roverActivity(campaign.rover) != null))
+  const shot = hit?.def.shots[hit.index]
+  if (!hit || !shot || (!shot.sample && !shot.instrument)) return null
+  return (
+    <p className="fly-hint panel" role="status">
+      <kbd>P</kbd> {shutterVerb(shot).replace(/^P /, '')} · {hit.def.title}
     </p>
   )
 }

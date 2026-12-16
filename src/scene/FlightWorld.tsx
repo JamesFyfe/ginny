@@ -28,7 +28,8 @@ import {
   type FlightConfig,
   type FlightState,
 } from '../game/flight.ts'
-import { framing, missionById, missions, type CameraView, type ShutterContext } from '../game/mission.ts'
+import { framing, missionById, missions, type CameraView, type ShotDef, type ShutterContext } from '../game/mission.ts'
+import { shutterHit, wantsReading } from '../game/campaign.ts'
 import { createWorldObstacles, type ObstacleIndex } from '../game/obstacles.ts'
 import { outsideWorld, worldEdgeDistance } from '../game/playArea.ts'
 import { axesFromQuat } from '../game/quat.ts'
@@ -273,6 +274,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const parkedByRover = !state.airborne && range.horizontal <= campaignTuning.roverRadius
     const cleaning = superviseCleaning(parkedByRover && !state.crashed && !rotorsTurning(state.rotorSpeed), range.horizontal)
     let shutterPressed = false
+    let shutterOnboard = false
     const craftNear = {
       x: state.position.x,
       z: state.position.z,
@@ -310,9 +312,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       // F opens the workshop beside the rover; Escape or its × closes it.
       if (workshopPressed && parkedByRover && !useWorkshop.getState().open) setWorkshopOpen(true)
       // P takes a picture, only through the onboard camera, so what is on screen is what is shot.
+      // Samples and instrument readings take no picture, so P works for them from either view.
       if (photoPressed && !useWorkshop.getState().open && !surveying) {
-        if (onboardView) shutterPressed = true
-        else useCampaign.getState().notify('Switch to the onboard camera (C) to take a picture.')
+        shutterPressed = true
+        shutterOnboard = onboardView
       }
       useCampaign.getState().noteVisit(range.horizontal, !state.airborne, {
         x: state.position.x,
@@ -362,7 +365,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // Ginny's own camera, whichever view is on screen: photos and the frame check use it.
     aimOnboard(onboard.current, focus, drawn.orientation, bag.cameraTilt)
     if (shutterPressed) {
-      takePicture(gl, scene, onboard.current, group, shutterContext(state, config, onboard.current))
+      takePicture(gl, scene, onboard.current, group, shutterContext(state, config, onboard.current), shutterOnboard)
     }
     const roverPoint = roverMiddle(useCampaign.getState().live.rover)
     useFlightHud.setState({
@@ -450,6 +453,11 @@ function shutterContext(state: FlightState, config: FlightConfig, onboardCamera:
   }
 }
 
+/** Samples and instrument readings: P counts them, but they are not pictures. */
+function isReading(shot: ShotDef | undefined): boolean {
+  return shot?.sample != null || shot?.instrument != null
+}
+
 /**
  * The shutter: every press keeps a picture from the onboard camera in the gallery.
  * If it fits a shot on the board, it also counts for that mission and starts sending.
@@ -460,8 +468,20 @@ function takePicture(
   onboardCamera: Parameters<typeof capturePhoto>[2],
   body: Group | null,
   context: ShutterContext,
+  onboardView: boolean,
 ) {
+  // A sample or an instrument reading is not a picture: no gallery shot, and no camera needed.
+  const hit = shutterHit(useCampaign.getState().live, context)
+  const noPicture = hit != null ? isReading(hit.def.shots[hit.index]) : wantsReading(useCampaign.getState().live)
+  if (!onboardView && !noPicture) {
+    useCampaign.getState().notify('Switch to the onboard camera (C) to take a picture.')
+    return
+  }
   play('shutter')
+  if (noPicture) {
+    useCampaign.getState().shutter(context)
+    return
+  }
   const before = useCampaign.getState().live.files
   useCampaign.getState().shutter(context)
   const live = useCampaign.getState().live

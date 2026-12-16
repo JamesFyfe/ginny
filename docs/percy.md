@@ -35,17 +35,20 @@ Once or twice a leg Percy parks to work a rock in front of its wheels: abrade, d
 | At Sinter | **The tone** in SuperCam's microphone | The tone |
 | Umbra → foothills | The tone strongest toward the summit | Relay ridge context, The climb |
 
-## Lab (target)
+## Lab
 
-- Ginny collects samples (scoop from the start; drill sampler later, see [upgrades.md](upgrades.md)). She carries one at a time, two with the drill sampler.
-- **Hand-over:** land beside Percy within arm's reach with the rotors stopped, as for the workshop. The arm takes the sample.
-- **Analysis** takes 1–4 game hours and is the **last step** of a sample mission. The mission completes and pays Insight when the result comes back, and the result can open the next mission. The board shows "Percy: analysing <sample>, 2 h". The player usually sleeps through it while charging.
+Built in `src/game/lab.ts`; tests in `lab.test.ts`.
+
+- Ginny collects samples with the shutter (P) on a mission's `sample` shot, landed inside its circle, from either camera view: the scoop from the start, the drill with the Drill sampler (see [upgrades.md](upgrades.md)). She carries one at a time, two with the sampler. A full box or a missing drill is refused with a plain line. Each mission's sample is taken once. The HUD shows the sample box ("Sample box: Spherule glass (1/2)").
+- **Hand-over:** land beside Percy within arm's reach (the workshop radius) with the rotors stopped, awake or asleep. The arm takes every carried sample.
+- **Analysis** takes the mission's 1–4 game (Mars) hours and is the **last step** of a sample mission. The mission completes and pays Insight (bonus rule as usual) when the result comes back and its files are all in; the board is re-checked then, so a result can open the next mission. The result is the notice and stays in the science team's message log on the board. The board and HUD show "Percy: analysing <sample>, 2 h". Sleep "until analysis is done" wakes right after the result.
 - **Materials:** analysed samples go into Percy's store. From tier 2, upgrades need one named sample as well as Insight ("Percy is refining the iron from the float rock"). Every required material comes from a required mission, so the player always has it.
-- Percy keeps sealed sample tubes like the real rover; the workshop shows how many are filled.
+- Percy keeps sealed sample tubes like the real rover; the workshop shows how many are filled (`tubesFilled`).
+- A crash restores the last save point, carried samples included.
 
 ## Workshop
 
-Parked beside Percy with the rotors stopped (F): buy upgrades, which the arm installs; the arm blows dust off the panel in a few seconds; the visit sets a save point (built). Sample hand-over happens here too (target).
+Parked beside Percy with the rotors stopped (F): buy upgrades, which the arm installs; the arm blows dust off the panel in a few seconds; the visit sets a save point (built). Sample hand-over happens here too.
 
 ## Sleep (target)
 
