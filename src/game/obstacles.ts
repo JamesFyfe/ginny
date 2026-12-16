@@ -5,6 +5,7 @@ import { rockField, rocksInRect } from './rockChunks.ts'
 import type { RockBounds, RockInstance, RockKeepOut, ScatterAsset, ScatterRole } from './rocks.ts'
 import { rockHeightRatio } from './rocks.ts'
 import { createTerrain, terrainHeight, type TerrainConfig } from './terrain.ts'
+import { tubeRoofObstacles } from './tube.ts'
 import { clamp, type Vec3 } from './vec.ts'
 
 export type ObstacleSurface = 'rock' | 'rover'
@@ -74,7 +75,14 @@ export async function createWorldObstacles(
   const field = rockField(config, assets, keepOuts, area)
   return {
     query: () => [],
-    solids: createMeshSolids(terrain, (bounds) => withFixedRocks(rocksInRect(field, bounds), fixed, bounds), assets, rover, library),
+    solids: createMeshSolids(
+      terrain,
+      (bounds) => withFixedRocks(rocksInRect(field, bounds), fixed, bounds),
+      assets,
+      rover,
+      library,
+      config.map ? tubeRoofObstacles(config.map) : [],
+    ),
   }
 }
 
