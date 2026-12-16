@@ -687,3 +687,13 @@ export function roverParkEtaSeconds(campaign: {
 }): number | null {
   return roverEta(campaign)
 }
+
+/**
+ * Whether Percy, which was `start` when a sleep began, has since stopped driving
+ * for now: reached a stop or parked at its daily limit. Contract stub (Phase A):
+ * a new stop counts.
+ */
+export function roverParkedSince(start: RoverState, now: RoverState, absSeconds: number): boolean {
+  void absSeconds
+  return now.stop !== start.stop
+}

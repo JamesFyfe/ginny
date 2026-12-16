@@ -44,6 +44,7 @@ import {
   roverPose,
   roverEventNotice,
   roverParkEtaSeconds,
+  roverParkedSince,
   roverRoute,
   stepRover,
   yieldLimit,
@@ -654,6 +655,8 @@ export type SleepRun = {
   roverStop: number
   /** Analyses running when the sleep began: an analysis sleep ends when one returns. */
   analyses?: number
+  /** Percy as it was when the sleep began: a parked sleep ends when roverParkedSince says so. */
+  rover?: RoverState
   /** For an install: the upgrade being fitted. */
   upgradeId?: string
 }
@@ -738,6 +741,7 @@ export function planSleep(
     noticeId: campaign.noticeId,
     roverStop: campaign.rover.stop,
     analyses: campaign.analyses.length,
+    rover: { ...campaign.rover },
   }
 }
 
@@ -768,7 +772,7 @@ function sleepGoalMet(campaign: Campaign, run: SleepRun, roverDistance: number):
   if (run.goal === 'send') {
     return campaign.outbound.length === 0 || sendRemainingSeconds(campaign, roverDistance) == null
   }
-  if (run.goal === 'parked') return campaign.rover.stop !== run.roverStop
+  if (run.goal === 'parked') return roverParkedSince(run.rover ?? campaign.rover, campaign.rover, campaign.absSeconds)
   if (run.goal === 'analysis') return campaign.analyses.length < (run.analyses ?? 0)
   return false
 }
