@@ -135,7 +135,57 @@ export const useSave = create<SaveState>()(
 // until the first real change. Seed the key when the module loads.
 useSave.setState(useSave.getState())
 
+/** Where Ginny was parked when the resume point was written. */
+export type ResumePose = { x: number; z: number; yaw: number }
+
+export type ResumePoint = { schemaVersion: typeof saveConfig.schemaVersion; state: SaveState; craft: ResumePose }
+
+function rawStorage(): Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> {
+  if (typeof window === 'undefined') {
+    return {
+      getItem: (name) => memory.get(name) ?? null,
+      setItem: (name, value) => {
+        memory.set(name, value)
+      },
+      removeItem: (name) => {
+        memory.delete(name)
+      },
+    }
+  }
+  return localStorage
+}
+
+/** Stores the resume point: the campaign at Ginny's latest safe landing and where she sits. */
+export function writeResume(campaign: Campaign, craft: ResumePose): void {
+  const point: ResumePoint = { schemaVersion: saveConfig.schemaVersion, state: saveFromCampaign(campaign), craft: { ...craft } }
+  try {
+    rawStorage().setItem(saveConfig.resumeKey, JSON.stringify(point))
+  } catch {
+    // Storage full or blocked: the save at Percy still holds.
+  }
+}
+
+/** The stored resume point, or null when there is none or it is from another version. */
+export function readResume(): ResumePoint | null {
+  try {
+    const text = rawStorage().getItem(saveConfig.resumeKey)
+    if (!text) return null
+    const point = JSON.parse(text) as Partial<ResumePoint>
+    if (point.schemaVersion !== saveConfig.schemaVersion || !isSaveState(point.state)) return null
+    const craft = point.craft
+    if (!craft || ![craft.x, craft.z, craft.yaw].every((value) => typeof value === 'number' && Number.isFinite(value))) return null
+    return point as ResumePoint
+  } catch {
+    return null
+  }
+}
+
+export function clearResume(): void {
+  rawStorage().removeItem(saveConfig.resumeKey)
+}
+
 /** Wipes the stored game. The caller reloads the page so every store starts fresh. */
 export function eraseSave(): void {
   useSave.persist.clearStorage()
+  clearResume()
 }

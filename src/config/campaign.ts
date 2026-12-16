@@ -8,6 +8,8 @@ import { timeTuning } from './time.ts'
 export const campaignTuning = {
   /** Horizontal metres. The pad sits about 4 m from the rover, so this includes a landing beside it. */
   roverRadius: 8,
+  /** A crash restart below this charge share says so, and suggests sleeping before flying again. */
+  restartChargeHint: 0.6,
   weather: 1,
   /** The sleep slider: steps and where it starts, seconds. Its top end is one sol. */
   sleepStepSeconds: 15 * 60,

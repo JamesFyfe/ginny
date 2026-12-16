@@ -52,6 +52,8 @@ Built in `src/game/lab.ts`; tests in `lab.test.ts`.
 
 Parked beside Percy with the rotors stopped (F): buy upgrades, which the arm installs; the arm blows dust off the panel in a few seconds; the visit sets a save point (built). Sample hand-over happens here too.
 
+Saves: the save point at Percy is what a crash restores (it says so when the charge it restarts with is low). Separately, every safe landing anywhere writes a **resume point** (`saveConfig.resumeKey`), so a reload puts Ginny back where she last landed with everything finished so far. A crash also resets the resume point, so reloading cannot undo it.
+
 ## Sleep
 
 - Options: **until charged**, **until morning**, **until Percy parks** (when it is driving or will drive; it ends when Percy reaches its stop, hits its daily limit or the window closes), and **until the analysis is done** when one is running, plus send and the time slider.

@@ -2,8 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createCampaign, takePhoto } from '../game/campaign.ts'
 import type { ShutterContext } from '../game/mission.ts'
 import { roverPose } from '../game/rover.ts'
-import { useCampaign } from './campaign.ts'
-import { saveFromCampaign, useSave } from './save.ts'
+import { forgetResumeMark, useCampaign } from './campaign.ts'
+import { clearResume, readResume, saveFromCampaign, useSave } from './save.ts'
 
 const rover = roverPose(createCampaign().rover)
 /** Over the rover with the camera straight down: the test flight's picture. */
@@ -62,6 +62,27 @@ describe('campaign save point', () => {
     useCampaign.setState({ live: shot })
     useCampaign.getState().noteVisit(40, true)
     expect(useSave.getState().files).toEqual([])
+  })
+
+  it('keeps progress made away from Percy in the resume point, with where Ginny landed', () => {
+    clearResume()
+    forgetResumeMark()
+    const live = useCampaign.getState().live
+    useCampaign.setState({ live: { ...live, insight: 17 } })
+    useCampaign.getState().autosave({ x: 40, z: -60, yaw: 0.5 })
+    const resume = readResume()
+    expect(resume?.state.insight).toBe(17)
+    expect(resume?.craft).toEqual({ x: 40, z: -60, yaw: 0.5 })
+    // The save at Percy is untouched: a crash still goes back there.
+    expect(useSave.getState().insight).toBe(0)
+  })
+
+  it('makes a crash stick across a reload: the resume point goes back to the save', () => {
+    forgetResumeMark()
+    useCampaign.setState({ live: { ...useCampaign.getState().live, insight: 17 } })
+    useCampaign.getState().autosave({ x: 40, z: -60, yaw: 0.5 })
+    useCampaign.getState().restore()
+    expect(readResume()?.state.insight).toBe(0)
   })
 
   it('shutters through the store with a context', () => {

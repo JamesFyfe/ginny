@@ -1,7 +1,8 @@
 import { create } from 'zustand'
 import { campaignTuning } from '../config/campaign.ts'
 import { timeTuning } from '../config/time.ts'
-import { fullBattery } from '../game/power.ts'
+import { batteryFraction, fullBattery } from '../game/power.ts'
+import { saveConfig } from '../config/tuning.ts'
 import { beginInstall, powerFor } from '../game/upgrades.ts'
 import { sandboxOn } from './sandbox.ts'
 import {
@@ -25,7 +26,7 @@ import {
 } from '../game/campaign.ts'
 import type { ShutterContext } from '../game/mission.ts'
 import { spawnMoved, type CraftNearRover, type SpawnPose } from '../game/rover.ts'
-import { saveFromCampaign, subscribeSaveRehydrate, useSave } from './save.ts'
+import { readResume, saveFromCampaign, subscribeSaveRehydrate, useSave, writeResume, type ResumePose } from './save.ts'
 
 type CampaignStore = {
   live: Campaign
@@ -57,6 +58,11 @@ type CampaignStore = {
   clean: (horizontalMetres: number) => void
   /** Parked beside the rover: Ginny's spot becomes the restart point, and the save is refreshed. */
   noteVisit: (horizontalMetres: number, grounded: boolean, craft?: SpawnPose) => void
+  /**
+   * Parked safely anywhere (not crashed, not asleep): refresh the resume point, so a
+   * reload puts Ginny back here with everything done so far. Throttled.
+   */
+  autosave: (craft: ResumePose) => void
   commit: () => void
   restore: () => void
   clearNotice: () => void
@@ -98,6 +104,48 @@ function applySaved(saved: Campaign): Pick<CampaignStore, 'live' | 'savePoint' |
   return { live: point, savePoint: cloneCampaign(point), spoolDown: false, sleep: null }
 }
 
+/**
+ * The save at Percy, with the resume point on top when it is as new or newer: the
+ * live game picks up where Ginny last landed; a crash still restores the save at Percy.
+ */
+function startFrom(saved: Campaign): Pick<CampaignStore, 'live' | 'savePoint' | 'spoolDown' | 'sleep'> {
+  const applied = applySaved(saved)
+  const resume = readResume()
+  if (!resume || resume.state.absSeconds < saved.absSeconds - 1) return applied
+  const live = { ...campaignFromSave(resume.state), spawn: { ...resume.craft } }
+  resumeMark = { campaign: live, craft: { ...resume.craft }, at: 0 }
+  return { ...applied, live }
+}
+
+/** The last resume write: what it held and when (performance seconds). */
+let resumeMark: { campaign: Campaign; craft: ResumePose; at: number } | null = null
+
+/** Tests: forget the last resume write, so the next autosave is not throttled. */
+export function forgetResumeMark(): void {
+  resumeMark = null
+}
+
+function nowSeconds(): number {
+  return typeof performance === 'undefined' ? Date.now() / 1000 : performance.now() / 1000
+}
+
+function storeResume(campaign: Campaign, craft: ResumePose) {
+  writeResume(campaign, craft)
+  resumeMark = { campaign, craft: { ...craft }, at: nowSeconds() }
+}
+
+/** Where the save point restarts Ginny: its parked spot, or the pad. */
+function spawnPose(campaign: Campaign): ResumePose {
+  return campaign.spawn ? { ...campaign.spawn } : { x: 0, z: 0, yaw: 0 }
+}
+
+/** The line after a crash restart: it says the charge it restarted with when that is low. */
+export function restartNotice(saved: Campaign): string {
+  const pct = Math.round(batteryFraction(saved.batteryWh, powerFor(saved)) * 100)
+  if (pct >= campaignTuning.restartChargeHint * 100) return 'Restarted from the last save at Percy.'
+  return `Restarted from the last save at Percy, with ${pct}% charge. Sleep to charge before you fly again.`
+}
+
 /** Real seconds a sleep plays over: longer sleeps run longer, up to the cap at a sol. Installs play slower. */
 export function sleepPlaySeconds(gameSeconds: number, goal?: SleepGoal): number {
   if (goal === 'install') {
@@ -118,7 +166,7 @@ function topUp(live: Campaign): Campaign {
 }
 
 export const useCampaign = create<CampaignStore>((set, get) => ({
-  ...applySaved(campaignFromSave(useSave.getState())),
+  ...startFrom(campaignFromSave(useSave.getState())),
   focus: (id) => {
     set({ live: focusMission(get().live, id) })
   },
@@ -180,15 +228,27 @@ export const useCampaign = create<CampaignStore>((set, get) => ({
     if (!diverged(get().live, get().savePoint)) return
     get().commit()
   },
+  autosave: (craft) => {
+    if (get().sleep) return
+    const live = get().live
+    const mark = resumeMark
+    if (mark && nowSeconds() - mark.at < saveConfig.resumeEverySeconds) return
+    if (mark && !diverged(live, mark.campaign) && !spawnMoved(mark.craft, craft)) return
+    storeResume(cloneCampaign(live), craft)
+  },
   commit: () => {
     const saved = { ...cloneCampaign(get().live), notice: '', noticeId: 0 }
     set({ savePoint: saved })
     useSave.setState(saveFromCampaign(saved))
+    storeResume(saved, spawnPose(saved))
   },
   restore: () => {
     const noticeId = get().live.noticeId + 1
-    const live = { ...cloneCampaign(get().savePoint), notice: 'Restarted from the last save.', noticeId }
+    const point = get().savePoint
+    const live = { ...cloneCampaign(point), notice: restartNotice(point), noticeId }
     set({ live, spoolDown: true, sleep: null })
+    // A reload after a crash must not undo the crash.
+    storeResume(cloneCampaign(point), spawnPose(point))
   },
   notify: (text) => {
     const live = get().live
@@ -208,5 +268,5 @@ export const useCampaign = create<CampaignStore>((set, get) => ({
 }))
 
 subscribeSaveRehydrate((saved) => {
-  useCampaign.setState(applySaved(campaignFromSave(saved)))
+  useCampaign.setState(startFrom(campaignFromSave(saved)))
 })

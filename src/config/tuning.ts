@@ -92,7 +92,7 @@ export const flightTuning = {
   groundEffectHeight: 2.2,
   liftoffFactor: 1.06,
   groundSettle: 10,
-  hardLandingSpeed: 2.4,
+  hardLandingSpeed: 3.0,
   hardLandingSlide: 4.2,
   hardLandingTilt: (14 * Math.PI) / 180,
   windX: 1.5,
@@ -300,5 +300,13 @@ export function viewConfigFromLeva(values: FlightLevaValues): FlightViewConfig {
 /** Browser save. The snapshot is the last visit to the rover. */
 export const saveConfig = {
   key: 'ginny-save',
+  /**
+   * The resume point: the campaign as it was at Ginny's last safe landing, wherever
+   * that was, so closing the tab never loses finished work. A crash still goes back
+   * to the save at Percy (`key`).
+   */
+  resumeKey: 'ginny-resume',
+  /** Least real seconds between resume writes while parked. */
+  resumeEverySeconds: 2,
   schemaVersion: 4,
 } as const

@@ -321,11 +321,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         shutterPressed = true
         shutterOnboard = onboardView
       }
-      useCampaign.getState().noteVisit(range.horizontal, !state.airborne, {
-        x: state.position.x,
-        z: state.position.z,
-        yaw: state.yaw,
-      })
+      const pose = { x: state.position.x, z: state.position.z, yaw: state.yaw }
+      useCampaign.getState().noteVisit(range.horizontal, !state.airborne, pose)
+      // Parked safely anywhere: a reload resumes here, with everything done so far.
+      if (!state.airborne && bag.terminated < 0) useCampaign.getState().autosave(pose)
     }
 
     flight.current = state
