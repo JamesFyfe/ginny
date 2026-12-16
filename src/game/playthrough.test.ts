@@ -1,0 +1,238 @@
+/**
+ * The required path, from a new campaign to the ending, through the pure rules.
+ * Ginny flies only required missions and buys only the required upgrades, in
+ * order, as soon as they can be bought. Every shot is taken at its site, every
+ * sample handed over and analysed, every file sent from beside Percy, and Percy
+ * drives on its own schedule. Fails on anything that blocks progress: a mission
+ * that can't open, a departure that never fires, an upgrade or material out of
+ * reach, a site off the map or not landable.
+ */
+import { describe, expect, it } from 'vitest'
+import { departures } from '../config/departures.ts'
+import { plan, routeStops } from '../config/map.ts'
+import { siteById } from '../config/sites.ts'
+import { terrainTuning } from '../config/tuning.ts'
+import { timeTuning } from '../config/time.ts'
+import {
+  createCampaign,
+  isEnded,
+  landAt,
+  takePhoto,
+  toggleLight,
+  waitSeconds,
+  type Campaign,
+} from './campaign.ts'
+import { lockReasons, missionById, missions, openShots, type MissionDef, type ShotDef, type ShutterContext } from './mission.ts'
+import { roverPose } from './rover.ts'
+import { terrainHeight } from './terrain.ts'
+import { clockAt, sunAt } from './time.ts'
+import { buyCheck, buyUpgrade, hasLandingLight, upgradeById } from './upgrades.ts'
+
+/** docs/upgrades.md, "Required purchases on the main path", in order. */
+const requiredUpgrades = ['battery-1', 'battery-2', 'sampler-1', 'spectrometer', 'rotors-2', 'light-1', 'antenna-2', 'battery-3', 'radar-1']
+
+/** Metres from Percy while waiting: inside the arm's reach and the radio link. */
+const beside = 4
+
+const required = missions.filter((def) => def.required)
+
+function state(campaign: Campaign, id: string) {
+  return campaign.missions.find((mission) => mission.id === id)!
+}
+
+function where(shot: ShotDef, campaign: Campaign): { x: number; z: number } {
+  if (shot.site === 'rover') return roverPose(campaign.rover)
+  if (shot.site) return siteById(shot.site)!
+  return roverPose(campaign.rover)
+}
+
+/** Steepest slope, degrees, between the site and a ring 4 m out. */
+function slopeAt(x: number, z: number): number {
+  const centre = terrainHeight(x, z, terrainTuning)
+  let worst = 0
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2
+    const h = terrainHeight(x + 4 * Math.cos(a), z + 4 * Math.sin(a), terrainTuning)
+    worst = Math.max(worst, (Math.atan2(Math.abs(h - centre), 4) * 180) / Math.PI)
+  }
+  return worst
+}
+
+function untilNight(campaign: Campaign): Campaign {
+  let next = campaign
+  for (let i = 0; i < 48 && sunAt(next.absSeconds, timeTuning).elevation > -0.02; i += 1) next = waitSeconds(next, 1800, beside)
+  return next
+}
+
+/** Takes every open shot of `def` in turn, then waits beside Percy until it completes. */
+function fly(campaign: Campaign, def: MissionDef): Campaign {
+  let next = campaign
+  for (let guard = 0; guard < def.shots.length + 2; guard += 1) {
+    const open = openShots(def, state(next, def.id))
+    if (open.length === 0) break
+    const index = open[0]
+    const shot = def.shots[index]
+    const at = where(shot, next)
+    const label = `${def.id} / ${shot.label}`
+    if (shot.landed || shot.arrive) {
+      expect(slopeAt(at.x, at.z), `${label}: the site is not landable`).toBeLessThan(12)
+    }
+    if (shot.night) next = untilNight(next)
+    if (shot.light && !next.lightOn) {
+      expect(hasLandingLight(next.owned), `${label}: needs the landing light`).toBe(true)
+      next = toggleLight(next)
+    }
+    if (shot.arrive) {
+      next = landAt(next, at.x + 0.5, at.z)
+    } else {
+      const low = shot.minAgl ?? 0
+      const high = shot.maxAgl ?? low + 20
+      const agl = shot.landed ? 0 : (low + high) / 2
+      const rover = roverPose(next.rover)
+      const ground = terrainHeight(at.x, at.z, terrainTuning)
+      const roverY = terrainHeight(rover.x, rover.z, terrainTuning) + 1
+      const eye = { x: at.x + 0.5, y: ground + agl + 0.3, z: at.z }
+      const dx = rover.x - eye.x
+      const dy = roverY - eye.y
+      const dz = rover.z - eye.z
+      const length = Math.hypot(dx, dy, dz) || 1
+      const ctx: ShutterContext = {
+        x: eye.x,
+        z: eye.z,
+        yaw: 0,
+        agl,
+        airborne: !shot.landed,
+        grounded: shot.landed,
+        crashed: false,
+        rover: { x: rover.x, z: rover.z, y: roverY },
+        view: { ...eye, dx: dx / length, dy: dy / length, dz: dz / length },
+        roverWorking: true,
+      }
+      next = takePhoto(next, ctx)
+    }
+    expect(state(next, def.id).taken, `${label}: ${next.notice}`).toContain(index)
+  }
+  if (next.lightOn) next = toggleLight(next)
+  // Home to Percy: files send, samples go to the lab, analyses come back.
+  for (let hour = 0; hour < 24 && state(next, def.id).status !== 'complete'; hour += 1) {
+    next = waitSeconds(next, 3600, beside)
+  }
+  expect(state(next, def.id).status, `${def.id} should complete: ${next.notice}`).toBe('complete')
+  return next
+}
+
+/** Buys the next required upgrades, strictly in order, as far as they can be bought. */
+function shop(campaign: Campaign, bought: string[]): Campaign {
+  let next = campaign
+  for (const id of requiredUpgrades) {
+    if (next.owned.includes(id)) continue
+    if (buyCheck(next, id) !== 'ok') break
+    next = buyUpgrade(next, id)
+    bought.push(id)
+  }
+  return next
+}
+
+/** Anything that counts as the game moving on. */
+function progress(campaign: Campaign): string {
+  const statuses = campaign.missions.map((mission) => mission.status[0]).join('')
+  return `${campaign.rover.stop}:${campaign.rover.distance.toFixed(1)}:${statuses}:${campaign.materials.length}:${campaign.analyses.length}:${campaign.finds.length}`
+}
+
+function stuck(campaign: Campaign): string {
+  const lines = required
+    .filter((def) => state(campaign, def.id).status === 'locked')
+    .map((def) => `${def.id}: ${JSON.stringify(lockReasons(def, campaign.missions, campaign.rover.stop, campaign.owned, campaign.finds))}`)
+  const unbought = requiredUpgrades
+    .filter((id) => !campaign.owned.includes(id))
+    .map((id) => `${id}: ${buyCheck(campaign, id)}`)
+  return `Percy at stop ${campaign.rover.stop}, ${campaign.insight} Insight, finds [${campaign.finds}], materials [${campaign.materials}]\n${lines.join('\n')}\nupgrades: ${unbought.join(', ')}`
+}
+
+describe('required path', () => {
+  it('plays from a new campaign to the ending', () => {
+    let game = createCampaign()
+    const bought: string[] = []
+    const flown: string[] = []
+    let idleHours = 0
+    let sleptHours = 0
+    for (let step = 0; step < 4000 && !isEnded(game); step += 1) {
+      game = shop(game, bought)
+      const def = required.find((item) => ['available', 'active'].includes(state(game, item.id).status))
+      if (def) {
+        game = fly(game, def)
+        flown.push(def.id)
+        idleHours = 0
+        continue
+      }
+      const before = progress(game)
+      game = waitSeconds(game, 3600, beside)
+      sleptHours += 1
+      idleHours = progress(game) === before ? idleHours + 1 : 0
+      expect(idleHours, `Nothing to do for 10 sols:\n${stuck(game)}`).toBeLessThan(24 * 10)
+    }
+    expect(isEnded(game), `Did not reach the ending:\n${stuck(game)}`).toBe(true)
+    expect(bought).toEqual(requiredUpgrades)
+    expect(game.rover.stop).toBe(routeStops.length)
+    // Every required mission done.
+    for (const def of required) expect(state(game, def.id).status, def.id).toBe('complete')
+    const sols = clockAt(game.absSeconds, timeTuning).sol - clockAt(createCampaign().absSeconds, timeTuning).sol
+    console.info(`Required path: ${flown.length} missions, ${sols} sols, ~${sleptHours} game hours waited.`)
+  }, 120_000)
+
+  it('stops every departure list at its own stop with required missions', () => {
+    departures.forEach((list, stop) => {
+      for (const id of list ?? []) {
+        const def = missionById(missions, id)
+        expect(def, `${id} at stop ${stop}`).toBeDefined()
+        expect(def!.required, id).toBe(true)
+        expect(def!.stop, id).toBeLessThanOrEqual(stop)
+      }
+    })
+  })
+
+  it('earns enough required Insight to pay for the required upgrades in order', () => {
+    // A mission depends on an upgrade when it lists it, or something it needs does:
+    // a required mission, or a departure mission of any stop before its own.
+    const memo = new Map<string, Set<string>>()
+    function needs(def: MissionDef): Set<string> {
+      const known = memo.get(def.id)
+      if (known) return known
+      const set = new Set<string>(def.upgrades)
+      memo.set(def.id, set)
+      const parents = [
+        ...def.requires,
+        ...departures.slice(0, def.stop).flatMap((list) => list ?? []),
+      ]
+      for (const id of parents) for (const up of needs(missionById(missions, id)!)) set.add(up)
+      return set
+    }
+    let spent = 0
+    requiredUpgrades.forEach((id, index) => {
+      const cost = upgradeById(id)!.cost
+      spent += cost
+      // Insight from required missions that need none of this upgrade or the ones after it.
+      const later = new Set(requiredUpgrades.slice(index))
+      const earnable = required
+        .filter((def) => ![...needs(def)].some((up) => later.has(up)))
+        .reduce((sum, def) => sum + def.insight, 0)
+      expect(earnable, `before ${id}: ${earnable} earnable vs ${spent} spent`).toBeGreaterThanOrEqual(spent)
+    })
+  })
+
+  it('never turns Percy back by more than about 120° between consecutive stops', () => {
+    const points = [{ x: 0, z: 0 }, ...routeStops.map((stop) => plan(stop.at))]
+    for (let i = 1; i < points.length - 1; i += 1) {
+      const a = { x: points[i].x - points[i - 1].x, z: points[i].z - points[i - 1].z }
+      const b = { x: points[i + 1].x - points[i].x, z: points[i + 1].z - points[i].z }
+      const cos = (a.x * b.x + a.z * b.z) / (Math.hypot(a.x, a.z) * Math.hypot(b.x, b.z))
+      const turn = (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI
+      expect(turn, `turn at stop ${i}`).toBeLessThanOrEqual(120)
+    }
+    // The first leg off the pad already heads toward the Knolls (stop 2).
+    const first = points[1]
+    const knolls = points[2]
+    const cos = (first.x * knolls.x + first.z * knolls.z) / (Math.hypot(first.x, first.z) * Math.hypot(knolls.x, knolls.z))
+    expect(cos).toBeGreaterThan(Math.cos((45 * Math.PI) / 180))
+  })
+})

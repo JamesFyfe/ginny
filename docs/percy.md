@@ -18,7 +18,7 @@ Goals: the player sees Percy **moving** for a fair share of the time they are aw
   - it finishes a leg rather than park within a quarter of a day's limit of the stop;
   - the canyon leg is the exception: 3 km, planned as one sol's drive (`roverLegSols`), so Percy reaches the canyon head while the player flies the two canyon flights.
   A long sleep therefore can't jump Percy a kilometre. With today's route the legs take 1, 2, 2, 1, 1, 1, 1, 1, 1 and 5 sols (pad to foothills).
-- **Scouting (target).** Only rough legs need a scout flight: Knolls → Quarry rim (fracture pavement), canyon mouth → canyon head (the Stair and the rim), Umbra → foothills (a'a). A scout mission photographs the next stretch of track. When those files reach Percy in the drive window, it rolls straight away. Ordinary legs open when the departure missions are done.
+- **Scouting.** Only rough legs need a scout flight: Knolls → Quarry rim (fracture pavement), canyon mouth → canyon head (the Stair and the rim), Umbra → foothills (a'a). A scout mission photographs the next stretch of track. When those files reach Percy in the drive window, it rolls straight away. Ordinary legs open when the departure missions are done.
 - **Mission density.** On slow legs (the three rough legs and the long plateau leg), each stop has 2–3 missions flyable while Percy drives, including drive-by shots of Percy moving. The player should rarely wait with nothing to do; when they do, "sleep until Percy parks" covers it.
 - **Yielding.** Percy stops short of Ginny when she is on the track ahead, low (built).
 - Percy holds still while the workshop is open (built).

@@ -98,9 +98,10 @@ describe('first area playthrough', () => {
 
     game = waitForStop(game, 2)
     // Percy at work is shot during a science stop on a drive, which this run sleeps through.
-    expect(game.missions.every((mission) => mission.id === 'percy-at-work' || mission.status === 'complete')).toBe(true)
+    const firstArea = missions.filter((def) => def.stop <= 1 && def.id !== 'percy-at-work')
+    for (const def of firstArea) expect(game.missions.find((m) => m.id === def.id)?.status, def.id).toBe('complete')
     // At least the base Insight earned, minus what was spent, read from the content.
-    const earned = missions.filter((def) => def.id !== 'percy-at-work').reduce((sum, def) => sum + def.insight, 0)
+    const earned = firstArea.reduce((sum, def) => sum + def.insight, 0)
     const spent = upgrades.filter((def) => game.owned.includes(def.id)).reduce((sum, def) => sum + def.cost, 0)
     expect(game.insight).toBeGreaterThanOrEqual(earned - spent)
   })

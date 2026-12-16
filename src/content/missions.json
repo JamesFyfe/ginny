@@ -246,8 +246,8 @@
   {
     "id": "secondary-chain",
     "title": "Secondary chain",
-    "briefing": "A line of five small craters runs across the flats beyond the long ridge by the pad. It looks planned, but it is ordinary geology: a big impact throws boulders high and far, and where a spray of them lands together it leaves a string of small, slightly stretched craters pointing back to where they came from, here Quarry, {dir:chain-2>quarry-floor} along the line. Photograph the two nearest from 25 to 60 metres up, in order: {dist:chain-1} {dir:chain-1} of Percy, then {dist:chain-2} {dir:chain-2}. If one charge will not cover it, land anywhere, sleep to recharge, and carry on.",
-    "objective": "Photograph two chain craters from 25–60 m up, in order: {dist:chain-1} {dir:chain-1}, then {dist:chain-2} {dir:chain-2}.",
+    "briefing": "A line of five small craters runs across the flats {dir:chain-1} of Percy. It looks planned, but it is ordinary geology: a big impact throws boulders high and far, and where a spray of them lands together it leaves a string of small, slightly stretched craters pointing back to where they came from, here Quarry, {dir:chain-2>quarry-floor} along the line. Photograph two of them from 25 to 60 metres up, in order: the one {dist:chain-1} {dir:chain-1} of Percy, then the far one, {dist:chain-2} {dir:chain-2}. The far crater is past radio range and past one charge: land out there, sleep to recharge, and fly back into range to send.",
+    "objective": "Photograph two chain craters from 25–60 m up, in order: {dist:chain-1} {dir:chain-1}, then {dist:chain-2} {dir:chain-2}. Land, sleep and fly back into range to send.",
     "stop": 1,
     "required": false,
     "requires": [

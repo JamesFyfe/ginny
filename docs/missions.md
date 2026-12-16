@@ -69,14 +69,14 @@ Percy is parked beside you. Teaches liftoff, the camera, landing on a mark, low 
 
 ## Stop 1: Silt Flats (built)
 
-About 250 m north-west of the pad, on the way to the Knolls, between a hummock and the pedestal crater **(target: built 190 m south-east of the pad, which makes Percy double back; move the stop, and move the spherule hummock, pedestal crater and float rock with it, keeping each one's distance from the stop; briefings use `{dist:…}`/`{dir:…}` templates, so their directions follow)**. Teaches tight landings, the first sample and hand-over, and land-sleep-continue (optional).
+About 250 m north-west of the pad, on the way to the Knolls, between a hummock and the pedestal crater; the spherule hummock, pedestal crater and float rock sit around it. Briefings use `{dist:…}`/`{dir:…}` templates, so their directions follow the map. Teaches tight landings, the first sample and hand-over, and land-sleep-continue (optional).
 
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
 | Spherule patch | `spherule-patch` | R | Land within 4 m of the dark patch 65 m from Percy beside a hummock, photograph, scoop. Analysis: impact glass from the big crater to the west | Stop 1 | 25 + 8 |
 | Float rock | `float-rock` | R | Land within 6 m of the lone dark boulder 190 m from the stop, photograph, scoop fragments. Analysis: an iron meteorite; material for the drill sampler | Battery I | 30 + 8 |
 | Pedestal crater | `pedestal-crater` | O | Whole crater from 30–70 m up, within 12 m of its centre, 150 m from the stop | Stop 1 | 25 + 8 |
-| Secondary chain | `secondary-chain` | O | The two nearest chain craters, 25–60 m up, in order. The chain stays where it is; briefing distances come from templates. Once stop 1 moves, both craters are about 200 m from Percy, inside radio range, so the briefing only suggests sleeping out if one charge will not do. The briefing explains secondary craters plainly. Fly out, land, sleep, continue | Spherule patch, Antenna I | 40 + 10 |
+| Secondary chain | `secondary-chain` | O | Two chain craters, 25–60 m up, in order: the third from the east (about 310 m, past stock radio range) and the westmost (about 630 m, past Antenna I's range and one charge). The briefing explains secondary craters plainly. Fly out, land, sleep, continue | Spherule patch, Antenna I | 40 + 10 |
 
 **Departs** when Spherule patch and Float rock are done. Solar I, Efficient blades, Dust-shedding coat, Carbon blade edges on offer.
 

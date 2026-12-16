@@ -82,12 +82,11 @@ NASA's Perseverance and Ingenuity models, exported as GLB in metres, rotors sepa
 
 ## Status
 
-**Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map (Silt Flats, Knolls, Quarry's rim) at full detail; the whole new layout ([map.md](map.md)) blocked out at low detail, including the 2 km canyon, foothills and Cinder Mons with its ledges; sky and sun; battery, solar, panel dust and cleaning; sols, clock and sleep; radio transfer; save points; the mission board with the Silt Flats missions; Percy's drive with science stops and yielding; the workshop with 9 upgrades; wind; audio; sandbox mode.
+**Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map at full detail; the whole layout ([map.md](map.md)) blocked out at low detail with every mission site landable, and Umbra Tube as a roofed trench; sky and sun; battery, solar, panel dust and cleaning, night battery heating; sols, clock, sleep options and the sleep time-lapse; radio transfer; save points; all 47 missions on the board, required and optional, with briefings resolved from the map; Percy's daily drive, scouted rough legs, finds and science stops; samples, hand-over and the lab with materials; instruments (spectrometer, radar), night and landing-light shots; the workshop with all 20 upgrades; science team messages; the ending; wind; audio; sandbox mode. A headless test plays the required path to the ending (`src/game/playthrough.test.ts`).
 
 **Next, in order:**
 1. Flight retune to the remaining targets above (drag, power with speed, tilt, thrust).
-2. Terrain detail for the new areas: canyon walls and terraces, the volcano's lobes and side craters, foothills rock.
-3. Percy changes: daily drive, scouting legs, departure on the spot, sleep options and time-lapse ([percy.md](percy.md)).
-4. Samples and the lab: scoop, hand-over, analysis as a mission's last step, materials on upgrades.
-5. Missions for stops 2 onward, then new instruments (spectrometer, drill sampler, landing light, radar), night flight rules, storms.
-6. Story messages and the ending. Then polish: menus, tutorial, settings, credits.
+2. Playtest the full path and tune: playtime, Percy's daily drive, heating, landing light, the ending.
+3. Terrain detail for the new areas: canyon walls and terraces, the volcano's lobes and side craters, foothills rock, the tube's interior.
+4. Storms.
+5. Polish: menus, tutorial, settings, credits.

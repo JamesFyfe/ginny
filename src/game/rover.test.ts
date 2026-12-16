@@ -83,10 +83,10 @@ describe('rover route', () => {
       const vertex = roverRoute.points[roverRoute.stopVertices[i]]
       expect(Math.hypot(vertex.x - target.x, vertex.z - target.z)).toBeLessThan(1e-9)
     }
-    // Stop 1 is the vertex after the pad exit, about 190 m out.
+    // Stop 1 is the vertex after the pad exit, about 248 m out.
     expect(roverRoute.stopVertices[1]).toBe(2)
-    expect(stop1).toBeGreaterThan(190)
-    expect(stop1).toBeLessThan(205)
+    expect(stop1).toBeGreaterThan(240)
+    expect(stop1).toBeLessThan(255)
   })
 
   it('estimates the drive to Silt Flats at its speed, plus the science stop on the way', () => {
@@ -295,7 +295,7 @@ describe('route keep-outs', () => {
   })
 
   it('keeps big rocks off the track and lets small ones lie on it', () => {
-    const bounds = { minX: 15, maxX: 70, minZ: 0, maxZ: 40 }
+    const bounds = { minX: -60, maxX: -15, minZ: -90, maxZ: -30 }
     const rocks = scatterRocks(terrainTuning, rockAssets, bounds, routeKeepOuts)
     const leg = { a: roverDriveLine[1], b: roverDriveLine[2] }
     const dx = leg.b.x - leg.a.x
