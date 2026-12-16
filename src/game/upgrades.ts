@@ -13,6 +13,7 @@ import type { Campaign } from './campaign.ts'
 import type { DustConfig } from './dust.ts'
 import type { FlightConfig } from './flight.ts'
 import type { BatteryConfig } from './power.ts'
+import type { InstrumentKind, SampleTool } from './mission.ts'
 
 export const upgradeParts = [
   'battery',
@@ -29,6 +30,7 @@ export const upgradeParts = [
   'sampler',
   'radar',
   'flashlight',
+  'heater',
 ] as const
 
 export type UpgradePart = (typeof upgradeParts)[number]
@@ -58,6 +60,20 @@ export type UpgradeEffects = {
   dustRateScale?: number
   /** Multiplies how much of the wind pushes the craft. */
   windScale?: number
+  /** 1: the landing light is fitted (toggle with L). */
+  landingLight?: number
+  /** 1: the drill sampler is fitted, so drill samples can be taken. */
+  drill?: number
+  /** Samples Ginny can carry at once, target. Default 1. */
+  carryCapacity?: number
+  /** 1: the spectrometer is fitted. */
+  spectrometer?: number
+  /** 1: the ground radar is fitted. */
+  radar?: number
+  /** Multiplies the battery's night heating draw (Battery heater: 0.5). */
+  heaterScale?: number
+  /** Multiplies shot radii (Camera II's zoom lets pictures be taken from further). */
+  shotRadiusScale?: number
 }
 
 export type UpgradeDef = {
@@ -71,6 +87,8 @@ export type UpgradeDef = {
   /** Game minutes Percy's arm takes to fit it. */
   installMinutes: number
   effects: UpgradeEffects
+  /** A sample id Percy must hold, analysed (missions.json `sample.id`). Not used up. */
+  material?: string
 }
 
 const effectKeys = [
@@ -86,6 +104,13 @@ const effectKeys = [
   'bladeToughness',
   'dustRateScale',
   'windScale',
+  'landingLight',
+  'drill',
+  'carryCapacity',
+  'spectrometer',
+  'radar',
+  'heaterScale',
+  'shotRadiusScale',
 ] as const satisfies readonly (keyof UpgradeEffects)[]
 
 const scaleKeys = [
@@ -97,6 +122,8 @@ const scaleKeys = [
   'bladeToughness',
   'dustRateScale',
   'windScale',
+  'heaterScale',
+  'shotRadiusScale',
 ] as const satisfies readonly (keyof UpgradeEffects)[]
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -158,6 +185,7 @@ function parseUpgradeDef(raw: unknown, index: number): UpgradeDef {
     stop,
     installMinutes,
     effects: parseEffects(raw.effects, label),
+    ...(raw.material === undefined ? {} : { material: requireString(raw, 'material', label) }),
   }
 }
 
@@ -221,10 +249,10 @@ export function upcomingUpgrades(
   return defs.filter((def) => !isOffered(campaign, def))
 }
 
-export type BuyCheck = 'ok' | 'unknown' | 'owned' | 'not-offered' | 'insight'
+export type BuyCheck = 'ok' | 'unknown' | 'owned' | 'not-offered' | 'insight' | 'material'
 
 export function buyCheck(
-  campaign: Pick<Campaign, 'owned' | 'rover' | 'insight'>,
+  campaign: Pick<Campaign, 'owned' | 'rover' | 'insight'> & Partial<Pick<Campaign, 'materials'>>,
   id: string,
   defs: readonly UpgradeDef[] = upgrades,
 ): BuyCheck {
@@ -233,6 +261,7 @@ export function buyCheck(
   if (isOwned(campaign, id)) return 'owned'
   if (!isOffered(campaign, def)) return 'not-offered'
   if (!canAfford(campaign, def)) return 'insight'
+  if (def.material && !(campaign.materials ?? []).includes(def.material)) return 'material'
   return 'ok'
 }
 
@@ -282,6 +311,7 @@ function buyNotice(check: BuyCheck, def: UpgradeDef | undefined): string {
   if (!def || check === 'unknown') return 'That upgrade does not exist.'
   if (check === 'owned') return `${def.name} is already installed.`
   if (check === 'not-offered') return `${def.name} is not on offer at this stop.`
+  if (check === 'material') return `${def.name} needs a material Percy does not have yet.`
   return `${def.name} needs ${def.cost} Insight.`
 }
 
@@ -589,4 +619,47 @@ export function statChanges(
   }
   // Gains first, then the costs (usually weight).
   return [...changes.filter((change) => change.improves), ...changes.filter((change) => !change.improves)]
+}
+
+/* Equipment queries (Phase A contract). */
+
+function hasEffect(owned: readonly string[], key: keyof UpgradeEffects, defs: readonly UpgradeDef[]): boolean {
+  return owned.some((id) => (upgradeById(id, defs)?.effects[key] ?? 0) > 0)
+}
+
+function product(owned: readonly string[], key: keyof UpgradeEffects, defs: readonly UpgradeDef[]): number {
+  let value = 1
+  for (const id of owned) value *= upgradeById(id, defs)?.effects[key] ?? 1
+  return value
+}
+
+export function hasLandingLight(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): boolean {
+  return hasEffect(owned, 'landingLight', defs)
+}
+
+/** The scoop always; the drill with the Drill sampler. */
+export function toolsFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): SampleTool[] {
+  return hasEffect(owned, 'drill', defs) ? ['scoop', 'drill'] : ['scoop']
+}
+
+export function instrumentsFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): InstrumentKind[] {
+  const list: InstrumentKind[] = []
+  if (hasEffect(owned, 'spectrometer', defs)) list.push('spectrometer')
+  if (hasEffect(owned, 'radar', defs)) list.push('radar')
+  return list
+}
+
+/** Samples Ginny can carry at once: 1, or the highest owned target. */
+export function carryCapacityFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
+  let capacity = 1
+  for (const id of owned) capacity = Math.max(capacity, upgradeById(id, defs)?.effects.carryCapacity ?? 0)
+  return capacity
+}
+
+export function heaterScaleFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
+  return product(owned, 'heaterScale', defs)
+}
+
+export function shotRadiusScaleFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
+  return product(owned, 'shotRadiusScale', defs)
 }

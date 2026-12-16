@@ -34,6 +34,10 @@ export type RoverState = {
   science?: number
   /** Drive-window seconds already worked at the science stop it is parked on. */
   working?: number
+  /** Daily drive (docs/percy.md): the sol `driven` counts for. */
+  driveSol?: number
+  /** Metres driven so far on `driveSol`. Percy parks for the sol at its leg's daily limit. */
+  driven?: number
 }
 
 /** A science stop placed on the route. */
@@ -70,6 +74,10 @@ export type RoverEvent =
   | { kind: 'yield' }
   | { kind: 'science'; science: RoverScienceKind }
   | { kind: 'science-done'; science: RoverScienceKind }
+  /** A science stop turned something up (finds.json id). Campaign records it and opens missions. */
+  | { kind: 'find'; id: string }
+  /** Percy has driven its planned distance for the sol and parked short of the stop. */
+  | { kind: 'parked' }
 
 export type RoverPose = { x: number; z: number; yaw: number }
 
@@ -359,6 +367,9 @@ export function roverEventNotice(event: RoverEvent): string {
   if (event.kind === 'arrive') return `Percy has reached ${event.name}.`
   if (event.kind === 'science') return roverScienceText[event.science].start
   if (event.kind === 'science-done') return ''
+  // Finds carry their own text (finds.json); campaign.ts shows it.
+  if (event.kind === 'find') return ''
+  if (event.kind === 'parked') return 'Percy has parked for the sol.'
   return 'Percy is waiting for Ginny to clear its path.'
 }
 
@@ -661,4 +672,18 @@ export function roverHint(
   const bearing = (Math.atan2(dx, -dz) * 180) / Math.PI
   const sector = Math.round((((bearing % 360) + 360) % 360) / 45) % 8
   return `Percy ${Math.round(metres)} m ${compass[sector]}`
+}
+
+/**
+ * Game seconds from `now` until Percy next stops driving: it reaches its next
+ * stop or parks at its daily limit. Null when it is not going anywhere (held at
+ * a stop by missions, or at the last stop). Used by the "until Percy parks" sleep.
+ * Contract stub (Phase A): falls back to the arrival time at the next stop.
+ */
+export function roverParkEtaSeconds(campaign: {
+  rover: RoverState
+  missions: readonly { id: string; status: string }[]
+  absSeconds: number
+}): number | null {
+  return roverEta(campaign)
 }

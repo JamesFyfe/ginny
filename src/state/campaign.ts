@@ -15,6 +15,8 @@ import {
   sleepStep,
   stepCampaign,
   takePhoto,
+  toggleLight,
+  readMessages,
   wakeFromSleep,
   type Campaign,
   type CampaignTick,
@@ -60,6 +62,10 @@ type CampaignStore = {
   clearNotice: () => void
   /** Show a one-off line in the notice, such as a hint for a key that did nothing. */
   notify: (text: string) => void
+  /** L: switch the landing light, when one is fitted. */
+  toggleLight: () => void
+  /** The board showed the science team's messages. */
+  readMessages: () => void
 }
 
 function parked(horizontalMetres: number): boolean {
@@ -75,6 +81,9 @@ function diverged(live: Campaign, saved: Campaign): boolean {
   if (Math.abs(live.absSeconds - saved.absSeconds) > 2) return true
   if (Math.abs(live.rover.distance - saved.rover.distance) > 0.5 || live.rover.stop !== saved.rover.stop) return true
   if (live.owned.length !== saved.owned.length) return true
+  if (live.carried.length !== saved.carried.length || live.analyses.length !== saved.analyses.length) return true
+  if (live.materials.length !== saved.materials.length || live.finds.length !== saved.finds.length) return true
+  if (live.messages.length !== saved.messages.length || live.lightOn !== saved.lightOn) return true
   if (Math.abs(live.panelDust - saved.panelDust) > 0.01) return true
   if (live.spawn && spawnMoved(saved.spawn, live.spawn)) return true
   return live.missions.some(
@@ -184,6 +193,12 @@ export const useCampaign = create<CampaignStore>((set, get) => ({
   notify: (text) => {
     const live = get().live
     set({ live: { ...live, notice: text, noticeId: live.noticeId + 1 } })
+  },
+  toggleLight: () => {
+    set({ live: toggleLight(get().live) })
+  },
+  readMessages: () => {
+    set({ live: readMessages(get().live) })
   },
   clearNotice: () => {
     const live = get().live

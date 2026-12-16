@@ -3,10 +3,13 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import { saveConfig } from '../config/tuning.ts'
 import {
   createCampaign,
+  type Analysis,
+  type CarriedSample,
   type Campaign,
   type CraftSpawn,
   type Outbound,
   type StoredFile,
+  type TeamMessage,
 } from '../game/campaign.ts'
 import type { MissionState } from '../game/mission.ts'
 import type { RoverState } from '../game/rover.ts'
@@ -23,6 +26,12 @@ export type SaveState = {
   owned: string[]
   panelDust: number
   spawn: CraftSpawn | null
+  carried: CarriedSample[]
+  analyses: Analysis[]
+  materials: string[]
+  finds: string[]
+  messages: TeamMessage[]
+  lightOn: boolean
 }
 
 const memory = new Map<string, string>()
@@ -71,6 +80,12 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     owned: [...campaign.owned],
     panelDust: campaign.panelDust,
     spawn: campaign.spawn ? { ...campaign.spawn } : null,
+    carried: campaign.carried.map((item) => ({ ...item })),
+    analyses: campaign.analyses.map((item) => ({ ...item })),
+    materials: [...campaign.materials],
+    finds: [...campaign.finds],
+    messages: campaign.messages.map((item) => ({ ...item })),
+    lightOn: campaign.lightOn,
   }
 }
 
@@ -91,7 +106,12 @@ function isSaveState(value: unknown): value is SaveState {
     typeof saved.rover === 'object' &&
     saved.rover !== null &&
     Array.isArray(saved.owned) &&
-    typeof saved.panelDust === 'number'
+    typeof saved.panelDust === 'number' &&
+    Array.isArray(saved.carried) &&
+    Array.isArray(saved.analyses) &&
+    Array.isArray(saved.materials) &&
+    Array.isArray(saved.finds) &&
+    Array.isArray(saved.messages)
   )
 }
 

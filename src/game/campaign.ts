@@ -9,7 +9,11 @@ import { roverTuning } from '../config/rover.ts'
 import { timeTuning } from '../config/time.ts'
 import { rotorsTurning } from './flight.ts'
 import { panelFactor, stepDust } from './dust.ts'
+import { heatingWatts } from './cold.ts'
+import { findById } from './finds.ts'
 import { insightOnDelivery } from './insight.ts'
+import { analysisBack, analysisEtaSeconds, freeSlots, handOver, stepLab, takeSample, type Analysis, type CarriedSample } from './lab.ts'
+import { messagesFor, type StoryEvent, type TeamMessage } from './story.ts'
 import {
   arrivalsAt,
   focusedMission,
@@ -37,9 +41,9 @@ import {
   departureOpensAt,
   departureReady,
   initialRover,
-  roverEta,
   roverPose,
   roverEventNotice,
+  roverParkEtaSeconds,
   roverRoute,
   stepRover,
   yieldLimit,
@@ -57,12 +61,18 @@ import {
 import {
   dustConfigFor,
   finishInstall,
+  hasLandingLight,
+  instrumentsFor,
   newlyOffered,
   powerConfigFor,
   powerFor,
   radioFor,
+  toolsFor,
   upgradeById,
 } from './upgrades.ts'
+
+export type { Analysis, CarriedSample } from './lab.ts'
+export type { TeamMessage } from './story.ts'
 
 export type StoredFile = {
   id: string
@@ -97,6 +107,18 @@ export type Campaign = {
   panelDust: number
   /** Null means the pad. */
   spawn: CraftSpawn | null
+  /** Samples in Ginny's sample box, waiting for the hand-over at Percy's arm. */
+  carried: CarriedSample[]
+  /** Samples in Percy's lab. */
+  analyses: Analysis[]
+  /** Analysed sample ids in Percy's store: materials for upgrades. Never used up. */
+  materials: string[]
+  /** Percy's finds so far (src/content/finds.json ids). They can open missions. */
+  finds: string[]
+  /** Messages from the science team, oldest first. */
+  messages: TeamMessage[]
+  /** The landing light is switched on. Only does anything with the Landing light fitted. */
+  lightOn: boolean
   /** The mission the board shows and the shutter tries first. Not saved. */
   focus: string | null
   notice: string
@@ -136,6 +158,7 @@ export function createCampaign(): Campaign {
       initialRover().stop,
       [],
       startSeconds(timeTuning),
+      [],
     ).states,
     files: [],
     outbound: [],
@@ -143,6 +166,12 @@ export function createCampaign(): Campaign {
     owned: [],
     panelDust: 0,
     spawn: null,
+    carried: [],
+    analyses: [],
+    materials: [],
+    finds: [],
+    messages: [],
+    lightOn: false,
     focus: null,
     notice: '',
     noticeId: 0,
@@ -161,6 +190,12 @@ export function campaignFromSave(saved: {
   owned?: string[]
   panelDust?: number
   spawn?: CraftSpawn | null
+  carried?: CarriedSample[]
+  analyses?: Analysis[]
+  materials?: string[]
+  finds?: string[]
+  messages?: TeamMessage[]
+  lightOn?: boolean
 }): Campaign {
   return {
     absSeconds: saved.absSeconds,
@@ -172,6 +207,7 @@ export function campaignFromSave(saved: {
       saved.rover?.stop ?? initialRover().stop,
       saved.owned ?? [],
       saved.absSeconds,
+      saved.finds ?? [],
     ).states,
     files: saved.files.map((file) => ({ ...file })),
     outbound: saved.outbound.map((item) => ({
@@ -182,6 +218,12 @@ export function campaignFromSave(saved: {
     owned: saved.owned ? [...saved.owned] : [],
     panelDust: saved.panelDust ?? 0,
     spawn: saved.spawn ? { ...saved.spawn } : null,
+    carried: (saved.carried ?? []).map((item) => ({ ...item })),
+    analyses: (saved.analyses ?? []).map((item) => ({ ...item })),
+    materials: [...(saved.materials ?? [])],
+    finds: [...(saved.finds ?? [])],
+    messages: (saved.messages ?? []).map((item) => ({ ...item })),
+    lightOn: saved.lightOn ?? false,
     focus: null,
     notice: '',
     noticeId: 0,
@@ -200,6 +242,11 @@ export function cloneCampaign(campaign: Campaign): Campaign {
     rover: { ...campaign.rover },
     owned: [...campaign.owned],
     spawn: campaign.spawn ? { ...campaign.spawn } : null,
+    carried: campaign.carried.map((item) => ({ ...item })),
+    analyses: campaign.analyses.map((item) => ({ ...item })),
+    materials: [...campaign.materials],
+    finds: [...campaign.finds],
+    messages: campaign.messages.map((item) => ({ ...item })),
   }
 }
 
@@ -233,6 +280,7 @@ export function hasUnsavedProgress(live: Campaign, saved: Campaign): boolean {
   if (live.insight !== saved.insight) return true
   if (live.files.length !== saved.files.length) return true
   if (live.outbound.length !== saved.outbound.length) return true
+  if (live.carried.length !== saved.carried.length || live.analyses.length !== saved.analyses.length) return true
   return live.missions.some(
     (mission, index) =>
       mission.status !== saved.missions[index]?.status ||
@@ -261,7 +309,8 @@ export const photoSavedNotice = 'Photo saved to the gallery.'
  * the board, wherever it fits; a counted shot is stored and starts sending to the
  * rover at once. A picture that fits nothing is just a picture: no warning.
  */
-export function takePhoto(campaign: Campaign, ctx: ShutterContext): Campaign {
+export function takePhoto(campaign: Campaign, shutter: ShutterContext): Campaign {
+  const ctx = equipContext(campaign, shutter)
   const focused = focusedMission(campaign.missions, missions, campaign.focus)
   const open = openMissions(campaign.missions, missions)
   const ordered = focused ? [focused, ...open.filter((item) => item.def.id !== focused.def.id)] : open
@@ -285,6 +334,15 @@ export function takePhoto(campaign: Campaign, ctx: ShutterContext): Campaign {
 
   const { def, state, index } = hit
   const shot = def.shots[index]
+  if (shot.sample) {
+    const count = def.shots.length
+    const progress = count > 1 ? ` ${state.taken.length + 1} of ${count}.` : ''
+    const tool = shot.sample === 'drill' ? 'Drilled' : 'Scooped'
+    return say(
+      { ...takeSample(campaign, def, index), focus: def.id },
+      `${tool} a sample: ${def.sample?.name ?? 'sample'}.${progress} Hand it to Percy: land beside the rover.`,
+    )
+  }
   const file: StoredFile = {
     id: `photo-${def.id}-${index}`,
     missionId: def.id,
@@ -303,6 +361,7 @@ export function takePhoto(campaign: Campaign, ctx: ShutterContext): Campaign {
   const where = shot.landed ? 'on the ground' : `at ${ctx.agl.toFixed(1)} m`
   const progress = count > 1 ? ` ${state.taken.length + 1} of ${count}.` : ''
   const forOther = def.id === focused?.def.id ? '' : ` For ${def.title}.`
+  const reading = shot.instrument ? (shot.instrument === 'radar' ? 'Radar pass' : 'Spectrometer reading') : 'Image'
   return say(
     {
       ...campaign,
@@ -311,8 +370,81 @@ export function takePhoto(campaign: Campaign, ctx: ShutterContext): Campaign {
       files: [...campaign.files, file],
       outbound: [...campaign.outbound, outbound],
     },
-    `Image stored ${where}.${forOther}${progress} Sending to the rover.`,
+    `${reading} stored ${where}.${forOther}${progress} Sending to the rover.`,
   )
+}
+
+/**
+ * The shutter context with what the campaign knows filled in: instruments and
+ * tools owned, free sample slots, the light, and the sun. The scene may pass
+ * these itself; the campaign's own values win, since it owns them.
+ */
+export function equipContext(campaign: Campaign, ctx: ShutterContext): ShutterContext {
+  return {
+    ...ctx,
+    sunElevation: ctx.sunElevation ?? sunAt(campaign.absSeconds, timeTuning).elevation,
+    lightOn: lightShining(campaign),
+    instruments: instrumentsFor(campaign.owned),
+    tools: toolsFor(campaign.owned),
+    freeSlots: freeSlots(campaign),
+  }
+}
+
+/** The landing light is fitted and switched on. */
+export function lightShining(campaign: Pick<Campaign, 'owned' | 'lightOn'>): boolean {
+  return campaign.lightOn && hasLandingLight(campaign.owned)
+}
+
+/** L: switches the landing light, when one is fitted. */
+export function toggleLight(campaign: Campaign): Campaign {
+  if (!hasLandingLight(campaign.owned)) return say(campaign, 'No landing light fitted yet. Percy can fit one at the canyon mouth.')
+  return { ...campaign, lightOn: !campaign.lightOn }
+}
+
+/** The last mission is done: the scene plays the ending. */
+export function isEnded(campaign: Pick<Campaign, 'missions'>): boolean {
+  return missions.some((def) => def.ending && campaign.missions.find((m) => m.id === def.id)?.status === 'complete')
+}
+
+/**
+ * Raises story events for what changed between two states (missions completed,
+ * analyses returned, finds, stops reached) and files the science team's
+ * messages they trigger. One place, so every path that changes the campaign
+ * (ticks, sleeps, playtest shortcuts) tells the story the same way.
+ */
+export function tellStory(before: Campaign, after: Campaign): Campaign {
+  if (after === before) return after
+  const events: StoryEvent[] = []
+  for (const state of after.missions) {
+    if (state.status !== 'complete') continue
+    if (before.missions.find((m) => m.id === state.id)?.status === 'complete') continue
+    events.push({ kind: 'mission-complete', id: state.id })
+  }
+  for (const id of after.materials) {
+    if (before.materials.includes(id)) continue
+    const missionId = missions.find((def) => def.sample?.id === id)?.id ?? ''
+    events.push({ kind: 'analysis-done', sampleId: id, missionId })
+  }
+  for (const id of after.finds) if (!before.finds.includes(id)) events.push({ kind: 'find', id })
+  for (let stop = before.rover.stop + 1; stop <= after.rover.stop; stop += 1) events.push({ kind: 'stop-reached', stop })
+  if (events.length === 0) return after
+  let messagesNow = after.messages
+  const texts: string[] = []
+  for (const event of events) {
+    for (const def of messagesFor(event, messagesNow)) {
+      messagesNow = [...messagesNow, { id: def.id, text: def.text, at: after.absSeconds, read: false }]
+      texts.push(def.text)
+    }
+  }
+  if (texts.length === 0) return after
+  const lead = after.noticeId !== before.noticeId ? `${after.notice} ` : ''
+  return say({ ...after, messages: messagesNow }, `${lead}Message from the science team: ${texts.join(' ')}`)
+}
+
+/** Marks every science team message read (the board showed them). */
+export function readMessages(campaign: Campaign): Campaign {
+  if (campaign.messages.every((item) => item.read)) return campaign
+  return { ...campaign, messages: campaign.messages.map((item) => (item.read ? item : { ...item, read: true })) }
 }
 
 /**
@@ -322,7 +454,14 @@ export function takePhoto(campaign: Campaign, ctx: ShutterContext): Campaign {
  * news does not hide it.
  */
 export function refreshMissions(campaign: Campaign, lead = ''): Campaign {
-  const refreshed = refreshAvailability(campaign.missions, missions, campaign.rover.stop, campaign.owned, campaign.absSeconds)
+  const refreshed = refreshAvailability(
+    campaign.missions,
+    missions,
+    campaign.rover.stop,
+    campaign.owned,
+    campaign.absSeconds,
+    campaign.finds,
+  )
   const next = refreshed.states !== campaign.missions ? { ...campaign, missions: refreshed.states } : campaign
   const notice = [lead, newMissionsNotice(refreshed.unlocked.map((def) => def.title))].filter(Boolean).join(' ')
   return notice ? say(next, notice) : next
@@ -336,14 +475,20 @@ export function newMissionsNotice(titles: readonly string[]): string {
 }
 
 export function stepCampaign(campaign: Campaign, tick: CampaignTick): Campaign {
+  return tellStory(campaign, stepCampaignInner(campaign, tick))
+}
+
+function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   if (tick.dt <= 0) return campaign
   // Any rotor motion stops the panel charging and the radio sending: the power goes to the rotors.
   const spinning = tick.rotorSpeed != null && rotorsTurning(tick.rotorSpeed)
   const sun = spinning ? 0 : sunlight(campaign.absSeconds)
+  // Parked, the pack keeps itself warm at night; in flight the motors do.
+  const heating = spinning ? 0 : heatingWatts(campaign.owned, campaign.absSeconds, tick.craft ?? null)
   const batteryWh = stepBattery(
     campaign.batteryWh,
     tick.dt,
-    tick.drawWatts,
+    tick.drawWatts + heating,
     sun,
     campaignTuning.weather,
     panelFactor(campaign.panelDust),
@@ -359,6 +504,9 @@ export function stepCampaign(campaign: Campaign, tick: CampaignTick): Campaign {
   let next =
     tick.airborne || spinning ? refreshMissions(stepped) : advanceOutbound(stepped, tick.dt, tick.roverDistance)
   if (tick.grounded && tick.craft) next = landAt(next, tick.craft.x, tick.craft.z)
+  // Beside Percy with the rotors stopped: the arm takes any samples.
+  if (tick.grounded && !spinning && tick.roverDistance <= campaignTuning.roverRadius) next = handOver(next)
+  next = stepLab(next)
   next = advanceRover(next, campaign.absSeconds, tick.dt, tick.craft, tick.holdRover, tick.roverPace)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
   if (emptied && next.notice === campaign.notice) {
@@ -385,6 +533,7 @@ export function landAt(campaign: Campaign, x: number, z: number): Campaign {
     states = recordShot(states, def, index)
     const after = states.find((state) => state.id === def.id)
     if (after?.status !== 'captured' || campaign.outbound.some((item) => item.missionId === def.id)) continue
+    if (!analysisBack(campaign, def)) continue
     const award = insightOnDelivery({
       base: def.insight,
       bonus: def.bonusInsight,
@@ -471,6 +620,9 @@ export function completeMissionNow(campaign: Campaign, id: string): Campaign {
   })
   const next: Campaign = {
     ...campaign,
+    materials: def.sample && !campaign.materials.includes(def.sample.id) ? [...campaign.materials, def.sample.id] : campaign.materials,
+    carried: campaign.carried.filter((item) => item.missionId !== id),
+    analyses: campaign.analyses.filter((item) => item.missionId !== id),
     insight: campaign.insight + award.total,
     missions: campaign.missions.map((mission) =>
       mission.id === id ? { ...mission, status: 'complete', taken: def.shots.map((_, index) => index) } : mission,
@@ -479,7 +631,7 @@ export function completeMissionNow(campaign: Campaign, id: string): Campaign {
     outbound: campaign.outbound.filter((item) => item.missionId !== id),
     focus: campaign.focus === id ? null : campaign.focus,
   }
-  return refreshMissions(next, `${def.title} complete (playtest). Insight +${award.total}.`)
+  return tellStory(campaign, refreshMissions(next, `${def.title} complete (playtest). Insight +${award.total}.`))
 }
 
 /**
@@ -487,7 +639,7 @@ export function completeMissionNow(campaign: Campaign, id: string): Campaign {
  * once met. `install` is Percy's arm fitting an upgrade: Percy stays put and the
  * upgrade goes on when it ends.
  */
-export type SleepGoal = 'time' | 'charge' | 'send' | 'rover' | 'sunrise' | 'install'
+export type SleepGoal = 'time' | 'charge' | 'send' | 'parked' | 'analysis' | 'sunrise' | 'install'
 
 /** A sleep under way. The scene plays it forward a slice per frame so the world can be seen moving. */
 export type SleepRun = {
@@ -500,6 +652,8 @@ export type SleepRun = {
   insight: number
   noticeId: number
   roverStop: number
+  /** Analyses running when the sleep began: an analysis sleep ends when one returns. */
+  analyses?: number
   /** For an install: the upgrade being fitted. */
   upgradeId?: string
 }
@@ -568,8 +722,11 @@ export function planSleep(
     const remaining = campaign.outbound.length > 0 ? sendRemainingSeconds(campaign, roverDistance) : null
     // A second over, so float error does not leave the last byte for the next frame.
     length = remaining == null ? null : Math.min(remaining + 1, campaignTuning.maxWaitSeconds)
+  } else if (goal === 'analysis') {
+    const eta = analysisEtaSeconds(campaign)
+    length = eta == null ? null : eta + 1
   } else {
-    const eta = roverEta(campaign)
+    const eta = roverParkEtaSeconds(campaign)
     length = eta == null ? null : eta + 1
   }
   if (length == null || !(length > 0)) return null
@@ -580,6 +737,7 @@ export function planSleep(
     insight: campaign.insight,
     noticeId: campaign.noticeId,
     roverStop: campaign.rover.stop,
+    analyses: campaign.analyses.length,
   }
 }
 
@@ -610,7 +768,8 @@ function sleepGoalMet(campaign: Campaign, run: SleepRun, roverDistance: number):
   if (run.goal === 'send') {
     return campaign.outbound.length === 0 || sendRemainingSeconds(campaign, roverDistance) == null
   }
-  if (run.goal === 'rover') return campaign.rover.stop !== run.roverStop
+  if (run.goal === 'parked') return campaign.rover.stop !== run.roverStop
+  if (run.goal === 'analysis') return campaign.analyses.length < (run.analyses ?? 0)
   return false
 }
 
@@ -645,10 +804,15 @@ function advanceWait(
     campaignTuning.weather,
     panelFactor(campaign.panelDust),
     powerFor(campaign),
+    undefined,
+    (offset) => heatingWatts(campaign.owned, addSeconds(campaign.absSeconds, offset), craft ?? null),
   )
   const absSeconds = addSeconds(campaign.absSeconds, seconds)
-  const next = advanceOutbound({ ...campaign, batteryWh, absSeconds }, seconds, roverDistance)
-  return advanceRover(next, campaign.absSeconds, seconds, craft, holdRover)
+  // Asleep beside Percy, the arm still takes samples.
+  const handed = roverDistance <= campaignTuning.roverRadius ? handOver(campaign) : campaign
+  // Step in two so an analysis that returns part way through can pay before the rest.
+  const next = stepLab(advanceOutbound({ ...handed, batteryWh, absSeconds }, seconds, roverDistance))
+  return tellStory(campaign, advanceRover(next, campaign.absSeconds, seconds, craft, holdRover))
 }
 
 /**
@@ -674,13 +838,18 @@ function advanceRover(
   const tuning = pace < 1 ? { ...roverTuning, speed: roverTuning.speed * pace } : roverTuning
   const { rover, events } = stepRover(campaign.rover, span, from, canDepart, limit, roverRoute, tuning)
   if (rover === campaign.rover) return campaign
-  const text = [...events].reverse().map(roverEventNotice).find(Boolean) ?? ''
-  if (!text) return { ...campaign, rover }
-  const moved = say({ ...campaign, rover }, text)
-  if (rover.stop === campaign.rover.stop) return moved
+  const found = events.flatMap((event) => (event.kind === 'find' && !campaign.finds.includes(event.id) ? [event.id] : []))
+  const base = found.length > 0 ? { ...campaign, finds: [...campaign.finds, ...found] } : campaign
+  const findText = found.map((id) => findById(id)?.text ?? '').filter(Boolean).join(' ')
+  const roverText = [...events].reverse().map(roverEventNotice).find(Boolean) ?? ''
+  const text = [findText, roverText].filter(Boolean).join(' ')
+  if (!text) return found.length > 0 ? refreshMissions({ ...base, rover }) : { ...base, rover }
+  const moved = say({ ...base, rover }, text)
+  if (rover.stop === campaign.rover.stop && found.length === 0) return moved
   const refreshed = refreshMissions(moved)
   const withMissions =
     refreshed.noticeId === moved.noticeId ? refreshed : { ...refreshed, notice: `${text} ${refreshed.notice}` }
+  if (rover.stop === campaign.rover.stop) return withMissions
   return { ...withMissions, notice: `${withMissions.notice}${upgradeNews(campaign.rover.stop, rover.stop)}` }
 }
 
@@ -734,6 +903,8 @@ function advanceOutbound(campaign: Campaign, dt: number, distance: number): Camp
   for (const [missionId, item] of delivered) {
     const state = missionStates.find((mission) => mission.id === missionId)
     if (state?.status !== 'captured' || outbound.some((other) => other.missionId === missionId)) continue
+    const def = missionById(missions, missionId)
+    if (def && !analysisBack(campaign, def)) continue
     const award = insightOnDelivery({
       base: item.baseInsight,
       bonus: item.bonusInsight,

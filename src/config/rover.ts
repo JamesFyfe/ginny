@@ -5,6 +5,7 @@
  */
 import type { RockKeepOut } from '../game/rocks.ts'
 import { plan, roverRoutePlan, routeStops, type PlanPoint } from './map.ts'
+import { departures } from './departures.ts'
 import { roverPlacement } from './tuning.ts'
 
 export type RoverStopDef = {
@@ -70,6 +71,8 @@ export type RoverScienceDef = {
    * Awake, the clock runs at real time, so keep these short enough to watch.
    */
   minutes: number
+  /** A find this stop makes (src/content/finds.json id), which can open missions. */
+  find?: string
 }
 
 /**
@@ -108,11 +111,11 @@ export const padExit: readonly { x: number; z: number }[] = [{ x: 5, z: -6.5 }]
 /** Stop 0 is the pad; then the nine route stops from docs/map.md. */
 export const roverStops: readonly RoverStopDef[] = [
   // Percy sets off from the pad once the required pad missions are done (docs/missions.md).
-  { name: 'Landing pad', at: null, departAfter: ['test-flight', 'first-hop', 'ventifacts'] },
+  { name: 'Landing pad', at: null, departAfter: departures[0] ?? null },
   ...routeStops.map((stop, index) => ({
     name: stop.name.replace(/^\d+\s*·\s*/, ''),
     at: stop.at,
-    departAfter: index === 0 ? ['spherule-patch', 'float-rock'] : null,
+    departAfter: departures[index + 1] ?? null,
   })),
 ]
 

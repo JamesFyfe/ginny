@@ -4,6 +4,7 @@
  */
 import missionsJson from '../content/missions.json'
 import { siteById } from '../config/sites.ts'
+import { resolveBriefing } from './briefing.ts'
 
 /**
  * locked: not offered yet. available: on the board, no shots yet. active: some
@@ -39,6 +40,39 @@ export type ShotDef = {
   arrive?: boolean
   /** File size of the picture. 0 for an arrive shot. */
   bytes: number
+  /**
+   * Landed inside the circle, Ginny takes a sample with this tool and carries it
+   * until the hand-over at Percy's arm. Always landed; no file (bytes 0).
+   * The mission's `sample` names what Percy analyses.
+   */
+  sample?: SampleTool
+  /** An instrument reading instead of a picture. Needs the instrument owned. */
+  instrument?: InstrumentKind
+  /** Only after sunset, before sunrise (sun below the horizon). */
+  night?: boolean
+  /** Only with the landing light switched on. */
+  light?: boolean
+}
+
+/** How Ginny takes a sample: the scoop from the start, the drill with the Drill sampler. */
+export type SampleTool = 'scoop' | 'drill'
+/** Instruments that read instead of photograph. */
+export type InstrumentKind = 'spectrometer' | 'radar'
+
+/**
+ * What Percy's lab makes of a mission's sample. The mission completes, and pays,
+ * when the analysis returns; the analysed sample stays in Percy's store as a
+ * material for upgrades (src/content/upgrades.json `material`).
+ */
+export type SampleDef = {
+  /** Material id, unique across missions. Upgrades name it as their material. */
+  id: string
+  /** "Spherule glass", for the board and the workshop. */
+  name: string
+  /** Game hours the analysis takes, 1–4. */
+  hours: number
+  /** The result text, in the science team's voice. Carries the story. */
+  result: string
 }
 
 export type MissionDef = {
@@ -52,6 +86,14 @@ export type MissionDef = {
   requires: string[]
   /** Upgrade ids that must be owned. */
   upgrades: string[]
+  /** Percy's finds (src/content/finds.json ids) that must have happened. */
+  finds: string[]
+  /** On the main path: a departure mission or one that leads to one. Defaults to false; missions.json states it on every mission. */
+  required: boolean
+  /** Sample missions: what Percy analyses. Completion waits on the analysis. */
+  sample?: SampleDef
+  /** Completing it plays the ending. */
+  ending?: boolean
   /** Shots must be taken in list order. */
   ordered: boolean
   shots: ShotDef[]
@@ -85,6 +127,16 @@ export type ShutterContext = {
   view?: CameraView
   /** Percy is parked at a science stop, working. Only shots with roverWorking need it. */
   roverWorking?: boolean
+  /** Sun elevation, radians. Only shots with night need it; absent counts as day. */
+  sunElevation?: number
+  /** The landing light is on. Only shots with light need it. */
+  lightOn?: boolean
+  /** Instruments owned. Only instrument shots need it. */
+  instruments?: readonly InstrumentKind[]
+  /** Sample tools owned (the scoop always). Only sample shots need it. */
+  tools?: readonly SampleTool[]
+  /** Samples Ginny can still carry. Only sample shots need it; absent counts as room. */
+  freeSlots?: number
 }
 
 export type CameraView = {
@@ -120,6 +172,11 @@ export type ShotRefusal =
   | 'not-overhead'
   | 'rover-idle'
   | 'arrive'
+  | 'need-night'
+  | 'need-light'
+  | 'need-instrument'
+  | 'need-tool'
+  | 'hands-full'
 
 export type ShotVerdict = { ok: true } | { ok: false; reason: ShotRefusal; message: string }
 
@@ -127,6 +184,7 @@ export type LockReason =
   | { kind: 'stop'; stop: number }
   | { kind: 'mission'; id: string }
   | { kind: 'upgrade'; id: string }
+  | { kind: 'find'; id: string }
 
 // ---------------------------------------------------------------------------
 // Parsing
@@ -171,16 +229,20 @@ function parseShot(raw: unknown, label: string): ShotDef {
     throw new Error(`${label}: "arrive" must be true or false`)
   }
   const arrive = raw.arrive === true
+  // A sample shot takes no picture, so it has no file either.
+  const noFile = arrive || raw.sample !== undefined
   const shot: ShotDef = {
     label: requireString(raw, 'label', label),
     landed: arrive,
-    bytes: arrive ? 0 : requireNumber(raw, 'bytes', label),
+    bytes: noFile ? 0 : requireNumber(raw, 'bytes', label),
   }
   if (arrive) {
     shot.arrive = true
     if (raw.site === undefined) throw new Error(`${label}: "arrive" needs a "site"`)
     if (raw.bytes !== undefined) throw new Error(`${label}: an arrive shot has no file, so no "bytes"`)
     if (raw.frame !== undefined) throw new Error(`${label}: an arrive shot takes no picture, so no "frame"`)
+  } else if (raw.sample !== undefined) {
+    if (raw.bytes !== undefined) throw new Error(`${label}: a sample shot has no file, so no "bytes"`)
   } else if (shot.bytes <= 0) throw new Error(`${label}: "bytes" must be positive`)
   if (raw.landed !== undefined) {
     if (arrive && raw.landed !== true) throw new Error(`${label}: an arrive shot is always landed`)
@@ -224,7 +286,38 @@ function parseShot(raw: unknown, label: string): ShotDef {
   }
   if (minAgl !== undefined) shot.minAgl = minAgl
   if (maxAgl !== undefined) shot.maxAgl = maxAgl
+  if (raw.sample !== undefined) {
+    if (raw.sample !== 'scoop' && raw.sample !== 'drill') throw new Error(`${label}: "sample" must be "scoop" or "drill"`)
+    if (arrive) throw new Error(`${label}: a sample shot is not an arrive shot`)
+    if (shot.site === undefined) throw new Error(`${label}: a sample shot needs a "site"`)
+    if (!shot.landed) throw new Error(`${label}: a sample is taken on the ground, so "landed": true`)
+    shot.sample = raw.sample
+  }
+  if (raw.instrument !== undefined) {
+    if (raw.instrument !== 'spectrometer' && raw.instrument !== 'radar') {
+      throw new Error(`${label}: "instrument" must be "spectrometer" or "radar"`)
+    }
+    if (arrive || shot.sample) throw new Error(`${label}: an instrument shot is a reading, not an arrival or a sample`)
+    shot.instrument = raw.instrument
+  }
+  for (const key of ['night', 'light'] as const) {
+    if (raw[key] === undefined) continue
+    if (typeof raw[key] !== 'boolean') throw new Error(`${label}: "${key}" must be true or false`)
+    if (raw[key]) shot[key] = true
+  }
   return shot
+}
+
+function parseSample(raw: unknown, label: string): SampleDef {
+  if (!isRecord(raw)) throw new Error(`${label}: "sample" must be an object`)
+  const hours = requireNumber(raw, 'hours', label)
+  if (hours < 1 || hours > 4) throw new Error(`${label}: sample "hours" must be 1–4`)
+  return {
+    id: requireString(raw, 'id', label),
+    name: requireString(raw, 'name', label),
+    hours,
+    result: requireString(raw, 'result', label),
+  }
 }
 
 function parseMissionDef(raw: unknown, index: number): MissionDef {
@@ -244,16 +337,26 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
   }
   const bonusSols = requireNumber(raw, 'bonusSols', where)
   if (bonusSols < 0) throw new Error(`${where}: "bonusSols" must be >= 0`)
+  if (raw.required !== undefined && typeof raw.required !== 'boolean') throw new Error(`${where}: "required" must be true or false`)
+  if (raw.ending !== undefined && typeof raw.ending !== 'boolean') throw new Error(`${where}: "ending" must be true or false`)
+  const shots = raw.shots.map((shot, i) => parseShot(shot, `${where}.shots[${i}]`))
+  const sample = raw.sample === undefined ? undefined : parseSample(raw.sample, where)
+  if (sample && !shots.some((shot) => shot.sample)) throw new Error(`${where}: a "sample" needs a shot that takes it`)
+  if (!sample && shots.some((shot) => shot.sample)) throw new Error(`${where}: a sample shot needs the mission's "sample"`)
   return {
     id,
     title: requireString(raw, 'title', where),
-    briefing: requireString(raw, 'briefing', where),
-    objective: requireString(raw, 'objective', where),
+    briefing: resolveBriefing(requireString(raw, 'briefing', where), stop, where),
+    objective: resolveBriefing(requireString(raw, 'objective', where), stop, where),
     stop,
     requires: stringList(raw, 'requires', where),
     upgrades: stringList(raw, 'upgrades', where),
+    finds: stringList(raw, 'finds', where),
+    required: raw.required === true,
+    ...(sample ? { sample } : {}),
+    ...(raw.ending ? { ending: true } : {}),
     ordered: raw.ordered === undefined ? true : raw.ordered,
-    shots: raw.shots.map((shot, i) => parseShot(shot, `${where}.shots[${i}]`)),
+    shots,
     insight: requireNumber(raw, 'insight', where),
     bonusInsight: requireNumber(raw, 'bonusInsight', where),
     bonusSols,
@@ -269,6 +372,12 @@ export function parseMissions(raw: unknown): MissionDef[] {
   for (const def of defs) {
     if (ids.has(def.id)) throw new Error(`missions: duplicate id "${def.id}"`)
     ids.add(def.id)
+  }
+  const sampleIds = new Set<string>()
+  for (const def of defs) {
+    if (!def.sample) continue
+    if (sampleIds.has(def.sample.id)) throw new Error(`missions: duplicate sample id "${def.sample.id}"`)
+    sampleIds.add(def.sample.id)
   }
   for (const def of defs) {
     for (const required of def.requires) {
@@ -326,9 +435,13 @@ export function lockReasons(
   states: readonly MissionState[],
   roverStop: number,
   owned: readonly string[],
+  finds: readonly string[] = [],
 ): LockReason[] {
   const reasons: LockReason[] = []
   if (roverStop < def.stop) reasons.push({ kind: 'stop', stop: def.stop })
+  for (const id of def.finds) {
+    if (!finds.includes(id)) reasons.push({ kind: 'find', id })
+  }
   for (const id of def.requires) {
     if (states.find((state) => state.id === id)?.status !== 'complete') reasons.push({ kind: 'mission', id })
   }
@@ -349,6 +462,7 @@ export function refreshAvailability(
   roverStop: number,
   owned: readonly string[],
   now: number,
+  finds: readonly string[] = [],
   maxOpen = Number.POSITIVE_INFINITY,
 ): { states: MissionState[]; unlocked: MissionDef[] } {
   let next: MissionState[] | null = null
@@ -366,7 +480,7 @@ export function refreshAvailability(
     const def = missionById(defs, state.id)
     if (!def) continue
     // Read through `next` so a chain of requirements opens in one pass in def order.
-    if (lockReasons(def, next ?? states, roverStop, owned).length > 0) continue
+    if (lockReasons(def, next ?? states, roverStop, owned, finds).length > 0) continue
     if (open >= maxOpen) continue
     open += 1
     next ??= copyStates(states)
@@ -495,6 +609,24 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
     }
     if (shot.maxAgl !== undefined && ctx.agl > shot.maxAgl) {
       return { ok: false, reason: 'too-high', message: `Too high: ${metres(ctx.agl)} m, stay under ${shot.maxAgl} m.` }
+    }
+  }
+  if (shot.night && (ctx.sunElevation ?? 1) > 0) {
+    return { ok: false, reason: 'need-night', message: 'This one is taken after dark. Wait for sunset.' }
+  }
+  if (shot.light && !ctx.lightOn) {
+    return { ok: false, reason: 'need-light', message: 'Too dark to see. Switch the landing light on (L).' }
+  }
+  if (shot.instrument && !(ctx.instruments ?? []).includes(shot.instrument)) {
+    const name = shot.instrument === 'radar' ? 'ground radar' : 'spectrometer'
+    return { ok: false, reason: 'need-instrument', message: `This needs the ${name}.` }
+  }
+  if (shot.sample) {
+    if (!(ctx.tools ?? ['scoop']).includes(shot.sample)) {
+      return { ok: false, reason: 'need-tool', message: 'This rock needs the drill sampler.' }
+    }
+    if ((ctx.freeSlots ?? 1) <= 0) {
+      return { ok: false, reason: 'hands-full', message: 'Ginny is carrying all the samples she can. Hand them to Percy first.' }
     }
   }
   if (shot.roverWorking && !ctx.roverWorking) {

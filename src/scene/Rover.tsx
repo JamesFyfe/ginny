@@ -749,6 +749,7 @@ const installArea: Record<UpgradePart, InstallArea> = {
   sampler: 'body',
   radar: 'body',
   flashlight: 'body',
+  heater: 'body',
 }
 
 const installSpot = new Vector3()

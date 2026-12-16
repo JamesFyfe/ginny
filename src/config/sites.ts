@@ -7,7 +7,11 @@
 import type { RockInstance, RockKeepOut } from '../game/rocks.ts'
 import { rockAssets } from './rocks.ts'
 
-export type SiteKind = 'landing' | 'ventifacts' | 'tracks' | 'spherules' | 'crater' | 'float-rock'
+/**
+ * `feature` is a plain named spot (a wall, a bench, a ledge) with nothing drawn
+ * for it yet; the terrain itself is the subject. Other kinds have hero art.
+ */
+export type SiteKind = 'landing' | 'ventifacts' | 'tracks' | 'spherules' | 'crater' | 'float-rock' | 'feature'
 
 export type Site = {
   id: string
@@ -28,6 +32,69 @@ export const sites = {
   'float-rock': { id: 'float-rock', label: 'Float rock', kind: 'float-rock', x: 112, z: 282 },
   'chain-1': { id: 'chain-1', label: 'Chain crater 1', kind: 'crater', x: -162.4, z: -19.3 },
   'chain-2': { id: 'chain-2', label: 'Chain crater 2', kind: 'crater', x: -302.2, z: -99.7 },
+  // Stops 2–10. Placeholder positions from docs/map.md (Phase A); the world workstream makes each landable.
+  'pebble-flank-1': { id: 'pebble-flank-1', label: 'Pebble bed, west flank', kind: 'feature', x: -420, z: -740 },
+  'pebble-flank-2': { id: 'pebble-flank-2', label: 'Pebble bed, east flank', kind: 'feature', x: -275, z: -725 },
+  'knoll-top': { id: 'knoll-top', label: 'Knoll top', kind: 'feature', x: -342.4, z: -758.8 },
+  'fracture-1': { id: 'fracture-1', label: 'Fracture pavement', kind: 'feature', x: -150, z: -640 },
+  'fracture-2': { id: 'fracture-2', label: 'Fracture pavement edge', kind: 'feature', x: -260, z: -700 },
+  'rim-track': { id: 'rim-track', label: 'Rim track', kind: 'feature', x: -622.2, z: -739.5 },
+  'knoll-summit-1': { id: 'knoll-summit-1', label: 'North knoll', kind: 'feature', x: -482.3, z: -918 },
+  'knoll-summit-2': { id: 'knoll-summit-2', label: 'South-west knoll', kind: 'feature', x: -561.1, z: -578.8 },
+  'knoll-summit-3': { id: 'knoll-summit-3', label: 'East knoll', kind: 'feature', x: -102.9, z: -638.3 },
+  'boulder-track-1': { id: 'boulder-track-1', label: 'Boulder track', kind: 'feature', x: -575, z: -610 },
+  'boulder-track-2': { id: 'boulder-track-2', label: 'Boulder track, lower', kind: 'feature', x: -545, z: -600 },
+  'quarry-east-wall': { id: 'quarry-east-wall', label: 'Quarry east wall', kind: 'feature', x: -1000, z: -590 },
+  'quarry-floor': { id: 'quarry-floor', label: 'Quarry floor', kind: 'feature', x: -1340, z: -640 },
+  'quarry-pit': { id: 'quarry-pit', label: 'The pit', kind: 'feature', x: -1415, z: -515 },
+  'ejecta-1': { id: 'ejecta-1', label: 'Ejecta lobe', kind: 'feature', x: -960, z: -140 },
+  'ejecta-2': { id: 'ejecta-2', label: 'Outer ejecta lobe', kind: 'feature', x: -1200, z: -40 },
+  'bench-lower': { id: 'bench-lower', label: 'Lower bench', kind: 'feature', x: -1000, z: -1300 },
+  'bench-upper': { id: 'bench-upper', label: 'Upper bench', kind: 'feature', x: -1180, z: -1460 },
+  'vein-1': { id: 'vein-1', label: 'Vein start', kind: 'feature', x: -1040, z: -1330 },
+  'vein-2': { id: 'vein-2', label: 'Vein middle', kind: 'feature', x: -1080, z: -1345 },
+  'vein-3': { id: 'vein-3', label: 'Vein end', kind: 'feature', x: -1120, z: -1360 },
+  'ripples-1': { id: 'ripples-1', label: 'Ripples', kind: 'feature', x: -500, z: -1140 },
+  'ripples-2': { id: 'ripples-2', label: 'Ripples, east', kind: 'feature', x: -385, z: -1160 },
+  'inverted-channel': { id: 'inverted-channel', label: 'Inverted channel', kind: 'feature', x: -643.1, z: -1398.7 },
+  foresets: { id: 'foresets', label: 'Foresets viewpoint', kind: 'feature', x: -643, z: -1495 },
+  'butte-top': { id: 'butte-top', label: 'Kite Butte top', kind: 'feature', x: -643.1, z: -1562.7 },
+  'the-gate': { id: 'the-gate', label: 'The Gate', kind: 'feature', x: 100, z: -1660 },
+  'stair-1': { id: 'stair-1', label: 'Stair foot', kind: 'feature', x: 330, z: -1265 },
+  'stair-2': { id: 'stair-2', label: 'Stair middle', kind: 'feature', x: 180, z: -1375 },
+  'stair-3': { id: 'stair-3', label: 'Stair top', kind: 'feature', x: 60, z: -1460 },
+  sunbar: { id: 'sunbar', label: 'The Sunbar', kind: 'feature', x: 835, z: -1880 },
+  'north-wall': { id: 'north-wall', label: 'Amphitheater north wall', kind: 'feature', x: 835, z: -1915 },
+  alcove: { id: 'alcove', label: 'The alcove', kind: 'feature', x: 1150, z: -1925 },
+  temple: { id: 'temple', label: 'The Temple', kind: 'feature', x: 480, z: -1840 },
+  'temple-foot': { id: 'temple-foot', label: 'Temple foot', kind: 'feature', x: 480, z: -1765 },
+  'fin-yard-1': { id: 'fin-yard-1', label: 'Fin Yard', kind: 'feature', x: -370, z: -1440 },
+  'fin-yard-2': { id: 'fin-yard-2', label: 'Fin Yard, east', kind: 'feature', x: -260, z: -1440 },
+  'frost-floor': { id: 'frost-floor', label: 'Shaded floor', kind: 'feature', x: 700, z: -1810 },
+  'narrows-entrance': { id: 'narrows-entrance', label: 'Narrows entrance', kind: 'feature', x: 1220, z: -1930 },
+  'dry-fall': { id: 'dry-fall', label: 'Dry fall', kind: 'feature', x: 1480, z: -1940 },
+  'plunge-pool': { id: 'plunge-pool', label: 'Plunge pool', kind: 'feature', x: 1515, z: -1932 },
+  'meet-percy': { id: 'meet-percy', label: 'Rendezvous', kind: 'feature', x: 1750, z: -1720 },
+  sinter: { id: 'sinter', label: 'Sinter Terrace', kind: 'feature', x: 2230, z: -1800 },
+  'tone-1': { id: 'tone-1', label: 'Listening spot 1', kind: 'feature', x: 2150, z: -1700 },
+  'tone-2': { id: 'tone-2', label: 'Listening spot 2', kind: 'feature', x: 2320, z: -1660 },
+  'tone-3': { id: 'tone-3', label: 'Listening spot 3', kind: 'feature', x: 2420, z: -1760 },
+  'two-channels': { id: 'two-channels', label: 'Two channels', kind: 'feature', x: 2300, z: -1910 },
+  polygons: { id: 'polygons', label: 'Polygonal ground', kind: 'feature', x: 2800, z: -1300 },
+  'first-light': { id: 'first-light', label: 'First Light', kind: 'feature', x: 2400, z: -1450 },
+  'middle-eye': { id: 'middle-eye', label: 'Middle Eye', kind: 'feature', x: 2650, z: -1500 },
+  'dim-eye': { id: 'dim-eye', label: 'Dim Eye', kind: 'feature', x: 2900, z: -1560 },
+  'the-choke': { id: 'the-choke', label: 'The choke', kind: 'feature', x: 3300, z: -1650 },
+  'aa-1': { id: 'aa-1', label: 'A\'a track 1', kind: 'feature', x: 2900, z: -1450 },
+  'aa-2': { id: 'aa-2', label: 'A\'a track 2', kind: 'feature', x: 3150, z: -1520 },
+  'aa-3': { id: 'aa-3', label: 'A\'a track 3', kind: 'feature', x: 3400, z: -1600 },
+  'lava-bench': { id: 'lava-bench', label: 'Lava Bench', kind: 'feature', x: 3953, z: -1515 },
+  'spatter-rim': { id: 'spatter-rim', label: 'Spatter Cone rim', kind: 'feature', x: 4398, z: -1278 },
+  'collapse-shelf': { id: 'collapse-shelf', label: 'Collapse Shelf', kind: 'feature', x: 4752, z: -1270 },
+  shoulder: { id: 'shoulder', label: 'Shoulder', kind: 'feature', x: 4944, z: -1383 },
+  'summit-rim': { id: 'summit-rim', label: 'Summit rim', kind: 'feature', x: 5000, z: -1545 },
+  'summit-vent': { id: 'summit-vent', label: 'Summit vent', kind: 'feature', x: 5000, z: -1700 },
+  'side-cone': { id: 'side-cone', label: 'Side cone rim', kind: 'feature', x: 3450, z: -1446 },
 } as const satisfies Record<string, Site>
 
 export type SiteId = keyof typeof sites

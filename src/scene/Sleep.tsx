@@ -122,10 +122,10 @@ export function Sleep({ full }: { full: boolean }) {
   const roverSeconds = roverEta(store.live)
   if (roverSeconds != null) {
     options.push({
-      key: 'rover',
+      key: 'parked',
       label: 'Until the rover arrives',
       time: formatDuration(roverSeconds),
-      run: () => store.startSleep('rover', hud.roverDistance),
+      run: () => store.startSleep('parked', hud.roverDistance),
     })
   }
 

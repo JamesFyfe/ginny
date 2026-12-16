@@ -300,5 +300,5 @@ export function viewConfigFromLeva(values: FlightLevaValues): FlightViewConfig {
 /** Browser save. The snapshot is the last visit to the rover. */
 export const saveConfig = {
   key: 'ginny-save',
-  schemaVersion: 3,
+  schemaVersion: 4,
 } as const

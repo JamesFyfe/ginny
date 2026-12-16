@@ -100,6 +100,8 @@ export function chargeAcross(
   panel: number,
   config: BatteryConfig,
   stepSeconds = 30,
+  /** Steady draw over the span, W, by offset: battery heating at night. Default none. */
+  drawAt?: (offsetSeconds: number) => number,
 ): number {
   let wh = clampWattHours(wattHours, config)
   if (seconds <= 0) return wh
@@ -109,7 +111,7 @@ export function chargeAcross(
   while (remaining > 0) {
     const dt = Math.min(stepSeconds, remaining)
     const sun = sunAt(offset)
-    wh = stepBattery(wh, dt, 0, sun, weather, panel, config)
+    wh = stepBattery(wh, dt, drawAt ? drawAt(offset) : 0, sun, weather, panel, config)
     offset += dt
     remaining -= dt
   }
