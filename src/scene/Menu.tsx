@@ -17,6 +17,7 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['C', 'Switch chase / onboard camera'],
   ['P', 'Take a photo with the onboard camera (saved to the gallery)'],
   ['F', 'Beside the rover, open the workshop'],
+  ['L', 'Landing light on / off (once fitted)'],
   ['H', 'Assisted / manual flight'],
   ['M', 'Mute / unmute sound'],
   ['V', 'Sandbox: free fly camera on / off (WASD, Space/E up, Q down, Shift faster, wheel sets speed)'],

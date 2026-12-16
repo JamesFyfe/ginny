@@ -51,6 +51,7 @@ import {
 } from '../game/rover.ts'
 import { play } from '../audio/engine.ts'
 import { Drone } from './Drone.tsx'
+import { LandingLight } from './LandingLight.tsx'
 import { MissionMarkers } from './MissionMarkers.tsx'
 import { emitCount, emitParticle, particleLight, particleWind } from './particlePool.ts'
 import { Particles } from './Particles.tsx'
@@ -126,6 +127,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   )
   const readInput = useFlightInput()
   const drone = useRef<Group>(null)
+  const lightRig = useRef<Group>(null)
   const rotorSpeed = useRef(0)
   const flight = useRef(createFlightState())
   const obstacles = useRef<ObstacleIndex | null>(null)
@@ -349,6 +351,9 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       group.position.copy(drawn.position)
       group.quaternion.copy(drawn.orientation)
     }
+    // The landing light rides with the craft but outside its group, which hides in the onboard view.
+    lightRig.current?.position.copy(drawn.position)
+    lightRig.current?.quaternion.copy(drawn.orientation)
     rotorSpeed.current = state.crashed ? 0 : state.rotorSpeed
     if (!surveying) placeCamera(
       camera,
@@ -405,6 +410,9 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         <Suspense fallback={null}>
           <Drone rotorSpeed={rotorSpeed} flight={flight} />
         </Suspense>
+      </group>
+      <group ref={lightRig}>
+        <LandingLight />
       </group>
       <Suspense fallback={null}>
         {/* Placed each frame from the campaign's rover by placeRover. */}
