@@ -1,7 +1,7 @@
 [
-  { "id": "pebbles", "text": "Percy's abrasion shows rounded pebbles cemented in the rock." },
-  { "id": "carbonate-vein", "text": "Percy's drill core cuts a pale carbonate vein." },
-  { "id": "sinter-texture", "text": "Percy's close-up shows a fine layered, sinter-like texture." },
-  { "id": "the-tone", "text": "Percy's microphone recorded a faint repeating tone under the laser clicks." },
-  { "id": "tone-summit", "text": "Percy's microphone hears the tone again, strongest toward the summit." }
+  { "id": "pebbles", "text": "Percy's abrasion patch shows rounded pebbles cemented in the rock: gravel, not sand. The same bed seems to run into the knolls." },
+  { "id": "carbonate-vein", "text": "Percy's drill core cuts a pale vein of carbonate running out along the lower bench." },
+  { "id": "sinter-texture", "text": "Percy's close-up shows fine, crinkled layers in a pale rock, like the sinter hot springs leave." },
+  { "id": "the-tone", "text": "Percy's microphone recorded a faint tone, repeating every few seconds, under the laser clicks." },
+  { "id": "tone-summit", "text": "Percy's microphone hears the tone again, strongest toward the summit of Cinder Mons." }
 ]

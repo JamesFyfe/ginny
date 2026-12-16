@@ -14,7 +14,7 @@ The findings build one expectation: **this place could have held microbial life*
 - **Percy's analysis results** on samples Ginny brings back, hours later. These carry most of the discoveries. See [percy.md](percy.md#lab).
 - **Percy's own finds** at its science stops, which open missions.
 - **The science team** writes the briefings, in a plain scientist's voice, without saying where they come from: all missions come from them, so pointing it out would be odd.
-- **Messages from the science team** are rare and only for story: a name for something, the meaning of a result, the next big question (the lake named at Stillwater, the tone explained as wind in a cavity). They arrive with a completion notice, never as a wait.
+- **Messages from the science team** (`src/content/messages.json`, ten of them) are rare and only for story: a name for something, the meaning of a result, the next big question (the lake named at Stillwater, the tone explained as wind in a cavity). They arrive with a completion notice, never as a wait.
 - NASA and JPL may be named in factual places: the intro, credits (NASA/JPL-Caltech), a not-affiliated notice, facts about the real missions. They are never a speaking character: in-game messages come from an unnamed science team, so nothing puts fictional words, or the ending, in NASA's mouth or implies endorsement. No NASA or JPL logos anywhere.
 
 ## Spine
@@ -27,7 +27,7 @@ Impacts and wind → a river → a lake → organics → hot water → a warm se
 | 1 | Silt Flats | An iron meteorite lying on the surface. Percy uses it for the drill bit | Float rock sample |
 | 2 | Knolls | Rounded pebbles cemented in rock: a river flowed here | Percy finds the bed at a science stop; Ginny's pebble sample |
 | 3 | Quarry | Layered walls, unnamed. The floor is fine mud in thin layers that settle only in still water | Wall strata photos; floor sample analysis |
-| 4 | Stillwater | Clay below, carbonate above: two lake levels. The science team names the lake. You landed on its deep floor, and Quarry's layers are lake beds | Spectrometer on the benches; science team message |
+| 4 | Stillwater | Clay below, carbonate above: two lake levels. The science team names it Lake Stillwater. You landed on its deep floor, and Quarry's layers are lake beds | Spectrometer on the benches; science team message |
 | 5 | Kite Butte | Delta beds. A weak organic signal in mudstone that could still have come from meteorites | Foresets photo; mudstone analysis |
 | 6–7 | Inlet Vallis | The river at full size: hundreds of beds in the walls, and the dry fall was a waterfall. Organics in the alcove were buried fast and are better kept, and more varied than meteorite material | Canyon section; plunge pool and alcove analyses |
 | 8 | Sinter Terrace | Hot-spring silica where lava met water. On Earth this layered texture is built by microbial mats. **Percy's microphone records a faint repeating tone** during a laser shot | Sinter analysis; Percy's find |

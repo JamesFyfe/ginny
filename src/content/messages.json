@@ -1,1 +1,52 @@
-[]
+[
+  {
+    "id": "lake-named",
+    "on": { "kind": "mission-complete", "id": "two-benches" },
+    "text": "The benches are two old shorelines. The clay on the lower one formed under water; the carbonate on the upper one settled out when the lake stood at its highest. We are calling it Lake Stillwater. You landed on its deep floor: everything you have flown over since the pad was once under water."
+  },
+  {
+    "id": "quarry-lake-beds",
+    "on": { "kind": "stop-reached", "stop": 5 },
+    "text": "We went back to your Quarry wall pictures with the bench readings in hand. Those thin, even layers are lake beds, laid down year after year on the floor of Lake Stillwater. The crater was a deep, quiet basin in the lake, which is why its mud settled so still."
+  },
+  {
+    "id": "the-delta",
+    "on": { "kind": "mission-complete", "id": "foresets" },
+    "text": "The foresets settle it: Kite Butte is the front of a delta, where the river coming out of Inlet Vallis dropped its sand into Lake Stillwater. Deltas bury fine mud quickly, and quick burial is how organic material survives. The canyon is next: the river at full size."
+  },
+  {
+    "id": "canyon-beds",
+    "on": { "kind": "mission-complete", "id": "canyon-section" },
+    "text": "We count hundreds of beds in the north wall, river gravel at the bottom and fine lake mud near the top. This river did not run for a season. It ran, flooded, dried and ran again for a very long time."
+  },
+  {
+    "id": "organics",
+    "on": { "kind": "analysis-done", "sampleId": "alcove-organics" },
+    "text": "This is the result we hoped for at the butte. Meteorite carbon cannot explain the variety in the alcove, and fast burial explains how it survived. From here on we follow the water: wherever it stayed longest and warmest is where to look."
+  },
+  {
+    "id": "tone-first",
+    "on": { "kind": "find", "id": "the-tone" },
+    "text": "About Percy's recording: a narrow tone, repeating every few seconds, under the laser clicks. Our first guess is instrument noise, a motor or heater cycling near the microphone. But Ginny's radio is picking up a similar pattern, which is odd for a fault in one instrument. Worth a listen around Sinter."
+  },
+  {
+    "id": "tone-cavity",
+    "on": { "kind": "mission-complete", "id": "the-tone" },
+    "text": "It is not the instruments: the pattern is strongest at the eastern listening spot. Our best explanation is wind blowing across an opening into an underground cavity and making it ring, the way a bottle hums when you blow across its neck. Orbital images show a line of skylights to the east, over a lava tube we call Umbra. That is where Percy goes next."
+  },
+  {
+    "id": "tube-cleaner",
+    "on": { "kind": "mission-complete", "id": "dim-eye" },
+    "text": "Two things from inside the tube. The radio pattern is cleaner there than at Sinter, which fits a resonance and means we are getting nearer its source. And the coatings on the tube walls grow more regular toward Dim Eye, much like the sinter's layers. Warm, damp and sealed: this cave is the best habitat we have seen."
+  },
+  {
+    "id": "source-volcano",
+    "on": { "kind": "mission-complete", "id": "the-choke" },
+    "text": "The flow marks at the choke all point one way: this tube drained from Cinder Mons. The tone carries on past the rockfall, so the cavity that rings is further in, under the volcano. Percy will drive to the foothills and park where it can hear you all the way up."
+  },
+  {
+    "id": "the-climb",
+    "on": { "kind": "stop-reached", "stop": 10 },
+    "text": "Percy is parked on the relay ridge, and this is as far as it can go. With the bigger antenna it can hear you on every ledge up to the summit rim. Take the climb in stages and sleep on the ledges; the heat that keeps the tube warm comes from up there."
+  }
+]

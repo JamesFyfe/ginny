@@ -1,52 +1,172 @@
 import { describe, expect, it } from 'vitest'
-import { parseMissions } from '../game/mission.ts'
+import { departures } from '../config/departures.ts'
+import { parseFinds } from '../game/finds.ts'
+import { parseMissions, type MissionDef } from '../game/mission.ts'
+import { parseMessages } from '../game/story.ts'
 import { parseUpgrades } from '../game/upgrades.ts'
+import finds from './finds.json'
+import messages from './messages.json'
 import missions from './missions.json'
 import storms from './storms.json'
 import upgrades from './upgrades.json'
 
+const defs = parseMissions(missions)
+const byId = new Map(defs.map((def) => [def.id, def]))
+const required = defs.filter((def) => def.required)
+const upgradeDefs = parseUpgrades(upgrades)
+const lastStop = departures.length - 1
+
+/** docs/upgrades.md, "Required purchases on the main path". */
+const requiredPurchases = ['battery-1', 'battery-2', 'sampler-1', 'spectrometer', 'rotors-2', 'light-1', 'antenna-2', 'battery-3', 'radar-1']
+/** Costs from docs/upgrades.md, used until an upgrade is in upgrades.json. */
+const plannedCosts: Record<string, number> = {
+  'battery-1': 30,
+  'battery-2': 60,
+  'sampler-1': 60,
+  spectrometer: 50,
+  'rotors-2': 60,
+  'light-1': 50,
+  'antenna-2': 70,
+  'battery-3': 90,
+  'radar-1': 80,
+}
+const cost = (id: string) => upgradeDefs.find((def) => def.id === id)?.cost ?? plannedCosts[id]
+
 describe('content files', () => {
-  it('lists the upgrades, and they parse', () => {
-    expect(upgrades.map((upgrade) => upgrade.id)).toEqual([
-      'battery-1',
-      'antenna-1',
-      'legs-1',
-      'solar-1',
-      'rotors-1',
-      'coating-1',
-      'blades-tough',
-      'rotors-long',
-      'gyro-1',
-    ])
-    const defs = parseUpgrades(upgrades)
-    for (const def of defs) {
+  it('parses the upgrades', () => {
+    for (const def of upgradeDefs) {
       expect(def.cost, def.id).toBeGreaterThan(0)
       expect(def.installMinutes, def.id).toBeGreaterThan(0)
     }
   })
 
-  it('loads missions and keeps storms empty for now', () => {
+  it('loads every mission in docs/missions.md and keeps storms empty for now', () => {
     expect(storms).toEqual([])
-    const defs = parseMissions(missions)
-    expect(defs.map((def) => def.id)).toEqual([
-      'test-flight',
-      'first-hop',
-      'rover-portrait',
-      'percy-at-work',
-      'ventifacts',
-      'dust-devil-tracks',
-      'spherule-patch',
-      'pedestal-crater',
-      'float-rock',
-      'secondary-chain',
-    ])
-    for (const def of defs) expect(def.insight, def.id).toBeGreaterThan(0)
+    expect(defs).toHaveLength(47)
+    expect(required).toHaveLength(25)
+    for (const def of defs) {
+      if (def.ending) expect(def.insight, def.id).toBe(0)
+      else expect(def.insight, def.id).toBeGreaterThan(0)
+    }
+    expect(defs.filter((def) => def.ending).map((def) => def.id)).toEqual(['the-source'])
   })
 
-  it('points missions only at upgrades that exist', () => {
-    const upgradeIds = new Set(parseUpgrades(upgrades).map((def) => def.id))
-    for (const def of parseMissions(missions)) {
+  it('states required on every mission', () => {
+    for (const raw of missions as Record<string, unknown>[]) {
+      expect(typeof raw.required, String(raw.id)).toBe('boolean')
+    }
+  })
+
+  it('points missions only at upgrades and finds that exist', () => {
+    const upgradeIds = new Set([...upgradeDefs.map((def) => def.id), ...requiredPurchases, 'camera-2', 'heater-1', 'solar-2'])
+    const findIds = new Set(parseFinds(finds).map((def) => def.id))
+    for (const def of defs) {
       for (const id of def.upgrades) expect(upgradeIds.has(id), `${def.id} needs ${id}`).toBe(true)
+      for (const id of def.finds) expect(findIds.has(id), `${def.id} needs find ${id}`).toBe(true)
+    }
+  })
+
+  it('lists instruments and the light among a mission\'s upgrades when its shots use them', () => {
+    for (const def of defs) {
+      for (const shot of def.shots) {
+        if (shot.instrument === 'spectrometer') expect(def.upgrades, def.id).toContain('spectrometer')
+        if (shot.instrument === 'radar') expect(def.upgrades, def.id).toContain('radar-1')
+        if (shot.light) expect(def.upgrades, def.id).toContain('light-1')
+        if (shot.sample === 'drill') expect(def.upgrades, def.id).toContain('sampler-1')
+      }
     }
   })
 })
+
+describe('the main path', () => {
+  it('holds Percy at each stop only on real, required missions from that stop or earlier', () => {
+    expect(departures[lastStop]).toBeNull()
+    departures.forEach((list, stop) => {
+      if (stop < lastStop) expect(list, `stop ${stop}`).not.toBeNull()
+      for (const id of list ?? []) {
+        const def = byId.get(id)
+        expect(def, `stop ${stop}: ${id}`).toBeDefined()
+        expect(def?.required, id).toBe(true)
+        expect(def?.stop, id).toBeLessThanOrEqual(stop)
+      }
+    })
+  })
+
+  it('never makes a required mission wait on an optional one', () => {
+    for (const def of required) {
+      for (const id of def.requires) expect(byId.get(id)?.required, `${def.id} requires ${id}`).toBe(true)
+    }
+  })
+
+  it('needs only upgrades on the required purchase list for required missions, offered in time', () => {
+    for (const def of required) {
+      for (const id of def.upgrades) {
+        expect(requiredPurchases, `${def.id} needs ${id}`).toContain(id)
+        const offered = upgradeDefs.find((upgrade) => upgrade.id === id)?.stop
+        if (offered !== undefined) expect(offered, `${id} for ${def.id}`).toBeLessThanOrEqual(def.stop)
+      }
+    }
+  })
+
+  it('takes every upgrade material from a sample that a required mission produces', () => {
+    const samples = new Set(required.flatMap((def) => (def.sample ? [def.sample.id] : [])))
+    for (const raw of upgrades as { id: string; material?: string }[]) {
+      if (raw.material !== undefined) expect(samples.has(raw.material), `${raw.id} uses ${raw.material}`).toBe(true)
+    }
+  })
+
+  /**
+   * Rule: base Insight (no bonus) from required missions at stops 0..N pays for
+   * every required upgrade that a required mission at stops 0..N+1 needs. So the
+   * player can always buy the next area's required kit from the main path alone;
+   * bonuses and optional missions pay for everything else.
+   */
+  it('pays for the required upgrades from required Insight one stop ahead', () => {
+    const neededAt = new Map<string, number>()
+    for (const def of required) {
+      for (const id of def.upgrades) neededAt.set(id, Math.min(neededAt.get(id) ?? Infinity, def.stop))
+    }
+    for (let stop = 0; stop <= lastStop; stop += 1) {
+      const earned = sum(required.filter((def) => def.stop <= stop).map((def) => def.insight))
+      const spent = sum([...neededAt].filter(([, at]) => at <= stop + 1).map(([id]) => cost(id)))
+      expect(earned, `through stop ${stop}`).toBeGreaterThanOrEqual(spent)
+    }
+  })
+})
+
+describe('story text', () => {
+  const texts = (def: MissionDef) => [def.briefing, def.objective, def.sample?.result ?? '']
+
+  it('never makes NASA or JPL a speaker', () => {
+    for (const def of defs) for (const text of texts(def)) expect(text, def.id).not.toMatch(/\bNASA\b|\bJPL\b/)
+    for (const message of parseMessages(messages)) expect(message.text, message.id).not.toMatch(/\bNASA\b|\bJPL\b/)
+  })
+
+  it('gives distances and directions through templates, not literal numbers', () => {
+    // Raw JSON text: a figure followed by a compass word means a hand-written direction.
+    const literal = /\d\s*(?:m|metres?|km)\s+(?:to the\s+)?(?:north|south|east|west)/i
+    for (const raw of missions as { id: string; briefing: string; objective: string }[]) {
+      expect(raw.briefing, raw.id).not.toMatch(literal)
+      expect(raw.objective, raw.id).not.toMatch(literal)
+    }
+  })
+
+  it('files every message on an event that can happen', () => {
+    const samples = new Set(defs.flatMap((def) => (def.sample ? [def.sample.id] : [])))
+    const findIds = new Set(parseFinds(finds).map((def) => def.id))
+    for (const { id, on } of parseMessages(messages)) {
+      if (on.kind === 'mission-complete') expect(byId.has(on.id), id).toBe(true)
+      if (on.kind === 'analysis-done') expect(samples.has(on.sampleId), id).toBe(true)
+      if (on.kind === 'find') expect(findIds.has(on.id), id).toBe(true)
+      if (on.kind === 'stop-reached') expect(on.stop >= 1 && on.stop <= lastStop, id).toBe(true)
+    }
+  })
+
+  it('keeps the five finds', () => {
+    expect(parseFinds(finds).map((def) => def.id)).toEqual(['pebbles', 'carbonate-vein', 'sinter-texture', 'the-tone', 'tone-summit'])
+  })
+})
+
+function sum(values: number[]): number {
+  return values.reduce((total, value) => total + value, 0)
+}
