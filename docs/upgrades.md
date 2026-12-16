@@ -10,7 +10,7 @@ Rule of thumb: Insight from an area's required missions roughly pays for the nex
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Battery I | `battery-1` | 0 | 30 | | 7 → 9 Wh, +0.08 kg | Float rock | Built |
 | Antenna I | `antenna-1` | 0 | 30 | | Range 280 → 450 m, faster link | Secondary chain (optional) | Built |
-| Sturdy legs | `legs-1` | 0 | 20 | | Legs take 2.5× the impact | | Built |
+| Sturdy legs | `legs-1` | 0 | 20 | | Legs take 2.5× the impact; touchdowns settle instead of bouncing (`legDamping`) | | Built |
 | Solar I | `solar-1` | 1 | 35 | | Panel 14 → 20 W peak | | Built |
 | Efficient blades (Rotors I) | `rotors-1` | 1 | 45 | | 15% less hover power, 6% more thrust | | Built |
 | Dust-shedding coat | `coating-1` | 1 | 25 | | 60% less panel dust | | Built |

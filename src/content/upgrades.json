@@ -23,11 +23,11 @@
     "id": "legs-1",
     "name": "Sturdy legs",
     "part": "legs",
-    "description": "Shock-absorbing sleeves and wide foot pads. A hard landing that would snap a stock leg just bounces, for almost no extra weight.",
+    "description": "Shock-absorbing sleeves and wide foot pads. A hard landing that would snap a stock leg is soaked up, and touchdowns settle instead of bouncing, for almost no extra weight.",
     "cost": 20,
     "stop": 0,
     "installMinutes": 3,
-    "effects": { "legStrengthScale": 2.5, "massKg": 0.01 }
+    "effects": { "legStrengthScale": 2.5, "legDamping": 14, "massKg": 0.01 }
   },
   {
     "id": "solar-1",

@@ -130,6 +130,14 @@ export type FlightConfig = SurfaceTuning &
   /** How fast it eases back toward a hover after you release power, m/s². */
   assistedRecoverSlew: number
   /**
+   * Assisted auto-flare: the fastest descent allowed at a height is
+   * sqrt(flareTouchdownSpeed² + 2 · flareDecel · height), so the craft always has
+   * room to slow to flareTouchdownSpeed by the ground, whatever the stick says.
+   */
+  flareTouchdownSpeed: number
+  /** Deceleration the flare plans for, m/s². Below what the rotors can give, so it keeps a margin. */
+  flareDecel: number
+  /**
    * Hands-off horizontal speed decay time in assisted mode, seconds.
    * Leveling can overshoot and shed a little speed; this fades whatever remains.
    */
@@ -164,6 +172,12 @@ export type FlightConfig = SurfaceTuning &
   legBreakImpulse: number
   /** How hard a blade can clip the ground or a rock and keep turning. 1, or left out, is stock. */
   bladeToughness?: number
+  /**
+   * Shock absorbers in the legs (Sturdy legs): while a foot is down, upward rebound
+   * and tumbling die away at this rate, 1/s, so a landing settles instead of bouncing.
+   * Absent or 0 for the stock legs.
+   */
+  legDamping?: number
   /** Sandbox: impacts never break anything. */
   invulnerable?: boolean
 }
@@ -468,6 +482,8 @@ export function stepFlight(
   } else if (s.touching) {
     s.groundIdle = 0
     applyCollective(s, pitchIn, rollIn, collectiveIn, dt, config, agl, input.controlMode)
+    // Not while powering up to leave: that rise is wanted.
+    if (config.legDamping && collectiveIn <= 0) dampTouchdown(s, dt, config.legDamping)
     // Rapier integrates spin itself. Doing it here as well would turn the craft twice.
     if (!obstacles.solids) integrateOrientation(s, dt)
   } else if (input.controlMode === 'assisted') {
@@ -483,11 +499,14 @@ export function stepFlight(
       s.assistedClimb = s.velocity.y
     } else {
       const targetClimb = collectiveIn * config.assistedDescent
-      s.assistedClimb = slewClimb(s.assistedClimb, targetClimb, dt, config)
+      // The flare: never ask for a descent the rotors could not stop before the ground.
+      const floor = -flareLimit(agl, config)
+      s.assistedClimb = Math.max(floor, slewClimb(s.assistedClimb, targetClimb, dt, config))
       // A pitch or roll spends lift sideways. Power makes up part of it, so a turn sinks only a little.
       const assist = tilting && collectiveIn >= 0 ? config.tiltLiftAssist : 0
+      const sinkingFast = s.velocity.y < floor
       const target = tilting && collectiveIn >= 0
-        ? tiltHoverCollective(s, agl, assist, config)
+        ? Math.max(tiltHoverCollective(s, agl, assist, config), sinkingFast ? hoverCollective(s, agl, floor, config) : 0)
         : hoverCollective(s, agl, s.assistedClimb, config)
       const step = config.hoverCollectiveRate * dt
       const delta = clamp(target - s.collective, -step, step)
@@ -730,6 +749,23 @@ function tiltHoverCollective(state: FlightState, agl: number, assist: number, co
   const ge = groundEffectFactor(agl, config)
   const rotor2 = 1 / (config.thrustToWeight * ge * (1 - assist * (1 - up)))
   return clamp(Math.sqrt(rotor2), 0, 1)
+}
+
+/** Leg shock absorbers: bleed off rebound and tumbling while a foot is down. */
+function dampTouchdown(s: FlightState, dt: number, rate: number) {
+  const keep = Math.exp(-rate * dt)
+  if (s.velocity.y > 0) s.velocity.y *= keep
+  s.velocity.x *= Math.sqrt(keep)
+  s.velocity.z *= Math.sqrt(keep)
+  s.spin.x *= keep
+  s.spin.y *= keep
+  s.spin.z *= keep
+}
+
+/** The fastest assisted descent at `agl`, m/s: the auto-flare's limit. */
+export function flareLimit(agl: number, config: Pick<FlightConfig, 'flareTouchdownSpeed' | 'flareDecel'>): number {
+  const v0 = config.flareTouchdownSpeed
+  return Math.sqrt(v0 * v0 + 2 * config.flareDecel * Math.max(0, agl))
 }
 
 function slewClimb(current: number, target: number, dt: number, config: FlightConfig): number {

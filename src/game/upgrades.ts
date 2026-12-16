@@ -54,6 +54,8 @@ export type UpgradeEffects = {
   thrustScale?: number
   /** Multiplies the touchdown speed and skid load a leg survives. */
   legStrengthScale?: number
+  /** Leg shock absorbers: how fast a bounce dies away while a foot is down, 1/s. Adds up. */
+  legDamping?: number
   /** Multiplies how hard a blade can clip the ground or a rock and keep turning. */
   bladeToughness?: number
   /** Multiplies how fast rotor wash coats the solar panel. */
@@ -132,6 +134,7 @@ const effectKeys = [
   'hoverPowerScale',
   'thrustScale',
   'legStrengthScale',
+  'legDamping',
   'bladeToughness',
   'dustRateScale',
   'windScale',
@@ -395,6 +398,7 @@ type Combined = {
   hoverPowerScale: number
   thrustScale: number
   legStrengthScale: number
+  legDamping: number
   bladeToughness: number
   dustRateScale: number
   windScale: number
@@ -408,6 +412,7 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     hoverPowerScale: 1,
     thrustScale: 1,
     legStrengthScale: 1,
+    legDamping: 0,
     bladeToughness: 1,
     dustRateScale: 1,
     windScale: 1,
@@ -426,6 +431,7 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     total.hoverPowerScale *= effects.hoverPowerScale ?? 1
     total.thrustScale *= effects.thrustScale ?? 1
     total.legStrengthScale *= effects.legStrengthScale ?? 1
+    total.legDamping += effects.legDamping ?? 0
     total.bladeToughness *= effects.bladeToughness ?? 1
     total.dustRateScale *= effects.dustRateScale ?? 1
     total.windScale *= effects.windScale ?? 1
@@ -479,12 +485,13 @@ export function flightConfigFor(
   if (cache && cache.base === base && cache.key === key && cache.defs === defs) return cache.config
   const total = combine(owned, defs)
   let config = base
-  if (total.legStrengthScale !== 1 || total.bladeToughness !== 1) {
+  if (total.legStrengthScale !== 1 || total.bladeToughness !== 1 || total.legDamping !== 0) {
     config = {
       ...config,
       hardLandingSpeed: base.hardLandingSpeed * total.legStrengthScale,
       legBreakImpulse: base.legBreakImpulse * total.legStrengthScale,
       bladeToughness: (base.bladeToughness ?? 1) * total.bladeToughness,
+      legDamping: (base.legDamping ?? 0) + total.legDamping,
     }
   }
   if (total.massKg !== 0 || total.hoverPowerScale !== 1 || total.thrustScale !== 1) {

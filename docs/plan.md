@@ -49,7 +49,7 @@ These are what the next flight retune aims at. Numbers are starting values to tu
 | Range per charge, Battery II + Rotors II | | About 1.2–1.5 km |
 | Battery ladder | 7 → 9 Wh built | 7 → 9 → 12 → 16 Wh (see [upgrades.md](upgrades.md)) |
 
-Other flight rules: gravity 3.72 m/s², air about 1% of Earth's, rotor speed lags the collective, ground effect near landing, hard or tilted landings damage or crash. Assisted mode (default) levels and holds hover; manual keeps inputs. Third-person camera by default, drone camera for photos.
+Other flight rules: gravity 3.72 m/s², air about 1% of Earth's, rotor speed lags the collective, ground effect near landing, hard or tilted landings damage or crash. Assisted mode (default) levels and holds hover, and flares by itself: the descent rate is capped by height (`flareTouchdownSpeed`, `flareDecel`), so holding power down or letting go near the ground still lands. Manual keeps inputs. Third-person camera by default, drone camera for photos.
 
 ## Tech
 

@@ -104,6 +104,9 @@ export const flightTuning = {
   assistedDescent: 5,
   assistedDescentSlew: 2.5,
   assistedRecoverSlew: 1.1,
+  /** Auto-flare: about 1 m/s at touchdown, 2.6 m/s at 5 m, 5 m/s from about 20 m up. */
+  flareTouchdownSpeed: 1,
+  flareDecel: 0.6,
   horizontalBleedTau: 8,
   manualAttitudeRate: 0.95,
   manualAttitudeTau: 0.045,

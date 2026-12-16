@@ -686,7 +686,40 @@ describe('assisted flight', () => {
     expect(settled.position.y).toBeLessThan(diving.position.y - 8)
   })
 
-  it('crashes if the descent is held all the way to the ground', () => {
+  it('flares by itself: power down held from cruise height lands without damage', () => {
+    for (const height of [8, 20, 40]) {
+      const next = simulateFlight(flying({ position: { x: 0, y: height, z: 0 } }), { ...assisted, collective: -1 }, 40, calm(), terrain)
+      expect(next.crashed, `from ${height} m`).toBe(false)
+      expect(next.airborne, `from ${height} m`).toBe(false)
+    }
+  })
+
+  it('slows a fast descent let go of low down instead of hitting the ground', () => {
+    const start = flying({ position: { x: 0, y: 12, z: 0 }, velocity: { x: 0, y: -3.5, z: 0 }, assistedClimb: -3.5 })
+    const next = simulateFlight(start, assisted, 30, calm(), terrain)
+    expect(next.crashed).toBe(false)
+  })
+
+  it('settles a firm touchdown quicker with shock-absorbing legs', () => {
+    const start = flying({ position: { x: 0, y: 0.9, z: 0 }, velocity: { x: 0.6, y: -2.2, z: 0 }, assistedClimb: -2.2 })
+    const peakAfterContact = (config: FlightConfig) => {
+      let state = start
+      let touched = false
+      let peak = 0
+      for (let step = 0; step < 600 && state.airborne; step += 1) {
+        state = simulateFlight(state, { ...assisted, collective: -1 }, flightFixedDt, config, terrain)
+        if (state.touching) touched = true
+        if (touched) peak = Math.max(peak, state.velocity.y)
+      }
+      return { peak, crashed: state.crashed }
+    }
+    const stock = peakAfterContact(calm())
+    const damped = peakAfterContact({ ...calm(), legDamping: 14 })
+    expect(damped.crashed).toBe(false)
+    expect(damped.peak).toBeLessThanOrEqual(stock.peak + 1e-9)
+  })
+
+  it('still crashes from a descent too fast for the rotors to stop in time', () => {
     const next = simulateFlight(
       flying({
         position: { x: 0, y: 6, z: 0 },
@@ -767,7 +800,7 @@ describe('assisted flight', () => {
     }
     const ground = terrainHeight(site.x, site.z, terrainTuning)
     const hovering = flying({ position: { x: site.x, y: ground + 0.6, z: site.z } })
-    const down = simulateFlight(hovering, { ...assisted, collective: -1 }, 3, config, terrain)
+    const down = simulateFlight(hovering, { ...assisted, collective: -1 }, 5, config, terrain)
     expect(down.crashed).toBe(false)
     expect(down.collective).toBe(0)
     expect(down.rotorSpeed).toBe(0)
