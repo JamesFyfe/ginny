@@ -55,6 +55,12 @@ export const roverTuning = {
    */
   startRampSeconds: 3,
   faceAheadMaxSeconds: 4,
+  /**
+   * After a science stop's work, drive-window seconds Percy stays parked while its
+   * arm folds away. A rule of the game, not the animation: Percy drives on when it
+   * is up, whatever the arm model is doing.
+   */
+  stowSeconds: 25,
 } as const
 
 /** What Percy does when it stops on a drive. Each kind has its own arm motion. */
@@ -204,6 +210,8 @@ export const roverArmTuning = {
    * drags the turret or forearm through the shoulder.
    */
   unfoldOrder: [[0], [1, 2], [3, 4]] as readonly (readonly number[])[],
+  /** Seconds a fold or unfold stage may run before its joints are set to the goal, so it can never hang. */
+  stageTimeout: 8,
   foldOrder: [[3, 4], [1, 2], [0]] as readonly (readonly number[])[],
   /** Where the tool works the ground, in the rover's frame: x right, z back (nose is -z). */
   workSpot: { x: -0.5, z: -2.05 },

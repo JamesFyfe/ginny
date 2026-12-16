@@ -24,7 +24,7 @@ export const roverLive = {
   panelDust: 0,
   /** How fast the arm's busiest joint is turning, rad/s, for the servo sound. */
   armSpeed: 0,
-  /** The arm is folded away. Percy does not drive until it is. */
+  /** The arm model is folded away. For show only: drive permission never waits on it. */
   armStowed: true,
   /** How fast the mast head (and high-gain antenna) is turning, rad/s, for its servo sound. */
   mastSpeed: 0,

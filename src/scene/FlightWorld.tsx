@@ -42,6 +42,7 @@ import { sunAt, sunFactor } from '../game/time.ts'
 import { windAt, withWind } from '../game/wind.ts'
 import {
   roverActivity,
+  roverAtScience,
   roverCurvature,
   roverPose,
   roverSuspensionPose,
@@ -287,7 +288,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       if (state.airborne || state.crashed) useCampaign.getState().wake(range.radio, range.horizontal)
       else useCampaign.getState().sleepTick(dt, range.radio, range.horizontal, craftNear)
     } else if (!state.crashed) {
-      const atScienceStop = roverActivity(useCampaign.getState().live.rover) != null
+      // Parked at a science stop, arm on the rock or folding away: the stop itself holds Percy.
+      const atScienceStop = roverAtScience(useCampaign.getState().live.rover) != null
       // Zero while Percy's work is set aside for Ginny, then a head turn and a gentle start.
       const pace = roverPace(atScienceStop)
       const simulatedDt = Math.min(Math.max(dt, 0), flightFixedDt * 8)
@@ -299,10 +301,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         rotorSpeed: state.rotorSpeed,
         airborne: state.airborne,
         grounded: !state.airborne,
-        // Percy holds still while the workshop is open, its arm is busy with Ginny (and a
-        // few seconds after, then while it turns to face ahead), or the arm is still folding
-        // away after a job (a science stop's own work keeps it parked).
-        holdRover: useWorkshop.getState().open || cleaning || pace <= 0 || (!roverLive.armStowed && !atScienceStop),
+        // Percy holds still while the workshop is open or its arm is busy with Ginny (and a
+        // few seconds after, then while it turns to face ahead). Folding the arm after a
+        // science stop is timed in the game rules (roverTuning.stowSeconds), never waited on here.
+        holdRover: useWorkshop.getState().open || cleaning || pace <= 0,
         roverPace: pace,
         craft: craftNear,
       })

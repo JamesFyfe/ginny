@@ -25,7 +25,7 @@ Goals: the player sees Percy **moving** for a fair share of the time they are aw
 
 ## Science stops
 
-Once or twice a leg Percy parks to work a rock in front of its wheels: abrade, drill, or close-up (built, `roverScienceStops`). Each lasts 3–6 game minutes, which is real minutes while awake. The board says when it stops; the HUD says what it is doing. A shot with `roverWorking` only counts during one.
+Once or twice a leg Percy parks to work a rock in front of its wheels: abrade, drill, or close-up (built, `roverScienceStops`). Each lasts 3–6 game minutes, which is real minutes while awake, plus `stowSeconds` to fold the arm away. The stow is a timed rule in `src/game/rover.ts`: Percy drives on when it is up and never waits on the arm animation. The board says when it stops; the HUD says what it is doing. A shot with `roverWorking` only counts during one.
 
 **Percy's finds.** Some science stops produce a find (`find` on `roverScienceStops`) when their work finishes, which opens a mission, shown as a notice ("Percy's abrasion shows rounded pebbles cemented in the rock"). A long sleep still makes every find it passes. The tone at Sinter comes from the stop's own science: on arrival Percy works the terrace for a few minutes, day or night and before any departure, so the find is in long before Sinter texture completes. Finds by leg:
 

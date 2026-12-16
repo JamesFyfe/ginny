@@ -24,6 +24,8 @@ import {
   driveSecondsBetween,
   roverArrivalSeconds,
   roverActivity,
+  roverAtScience,
+  roverScienceEta,
   roverCurvature,
   roverGroundPose,
   roverHint,
@@ -416,15 +418,38 @@ describe('science stops', () => {
     expect(arrive.rover.working).toBeCloseTo(5, 4)
 
     // Most of the way through: still parked and working.
-    const busy = stepRover(arrive.rover, first.seconds - 30, at(1, 11), true)
+    const busy = stepRover(arrive.rover, first.workSeconds - 30, at(1, 11), true)
     expect(busy.rover.distance).toBeCloseTo(first.distance, 6)
     expect(roverActivity(busy.rover)).not.toBeNull()
+
+    // Work done, arm folding away: still parked, but no longer at work.
+    const stowing = stepRover(busy.rover, 30 + roverTuning.stowSeconds / 2, at(1, 11.5), true)
+    expect(stowing.rover.distance).toBeCloseTo(first.distance, 6)
+    expect(roverActivity(stowing.rover)).toBeNull()
+    expect(roverAtScience(stowing.rover)?.stowing).toBe(true)
 
     const done = stepRover(busy.rover, 60, at(1, 12), true)
     expect(done.events.map((event) => event.kind)).toContain('science-done')
     expect(done.rover.distance).toBeGreaterThan(first.distance)
     expect(roverActivity(done.rover)).toBeNull()
     expect(scienceIndex(done.rover)).toBe(1)
+  })
+
+  it('times the stow in the rules, so Percy always drives on after it', () => {
+    expect(first.seconds).toBeCloseTo(first.workSeconds + roverTuning.stowSeconds, 6)
+    const stowing = { distance: first.distance, stop: 0, science: 0, working: first.workSeconds + 1 }
+    const next = stepRover(stowing, roverTuning.stowSeconds + 10, at(1, 10), true)
+    expect(next.rover.distance).toBeGreaterThan(first.distance)
+  })
+
+  it('says when Percy will next be at work', () => {
+    const start = { distance: 0, stop: 0 }
+    const eta = roverScienceEta(start, at(1, 10), true)!
+    expect(eta.seconds).toBeCloseTo(first.distance / roverTuning.speed, 0)
+    expect(eta.workLeft).toBe(first.workSeconds)
+    const working = { distance: first.distance, stop: 0, science: 0, working: 60 }
+    expect(roverScienceEta(working, at(1, 10), true)).toEqual({ seconds: 0, workLeft: first.workSeconds - 60 })
+    expect(roverScienceEta(start, at(1, 10), false)).toBeNull()
   })
 
   it('pauses the work overnight like driving', () => {

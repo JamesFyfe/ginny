@@ -161,6 +161,13 @@ type Arm = {
   folding: boolean | null
   /** Joint speed of the last job, rad/s. */
   speed: number
+  /**
+   * The elbow's long way round, once started: a fixed axis (in its own frame) and the
+   * radians still to turn. Fixed so it cannot flip direction as it passes half a turn.
+   */
+  elbowSweep: { axis: Vector3; left: number } | null
+  /** Seconds the current fold or unfold stage has run, so a stage that never settles is finished off. */
+  stageSeconds: number
 }
 
 type Mast = {
@@ -345,6 +352,8 @@ function rigArm(root: Object3D): Arm | null {
     stage: 0,
     folding: null,
     speed: roverArmTuning.scienceSpeed,
+    elbowSweep: null,
+    stageSeconds: 0,
   }
 }
 
@@ -578,10 +587,18 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
     if (arm.folding !== unfolding) {
       arm.folding = unfolding
       arm.stage = 0
+      arm.stageSeconds = 0
     }
     const order = unfolding ? roverArmTuning.unfoldOrder : roverArmTuning.foldOrder
     target = unfolding ? solveReady(rig, arm) : arm.rest
+    // A stage that has not settled in time is finished off, so the arm can never hang mid-fold.
+    if (arm.stage < order.length && arm.stageSeconds > roverArmTuning.stageTimeout) {
+      for (const index of order[arm.stage]) arm.current[index].copy(target[index])
+      arm.elbowSweep = null
+    }
+    const stageBefore = arm.stage
     while (arm.stage < order.length && arrived(arm, target, order[arm.stage])) arm.stage += 1
+    arm.stageSeconds = arm.stage === stageBefore ? arm.stageSeconds + dt : 0
     if (arm.stage >= order.length) {
       if (unfolding) arm.out = true
       arm.folding = null
@@ -657,21 +674,45 @@ function arrived(arm: Arm, target: readonly Quaternion[], joints: readonly numbe
  */
 function moveJoints(arm: Arm, target: readonly Quaternion[], joints: readonly number[], speed: number, dt: number): number {
   let longest = 0
+  const movesElbow = joints.includes(elbowIndex)
+  if (!movesElbow) arm.elbowSweep = null
   // The elbow turns the long way round (opening through straight) when the short way
   // would fold it tighter than the stow, which passes the forearm through the upper arm.
-  const elbowLong = joints.includes(elbowIndex) && foldsThrough(arm, arm.current[elbowIndex], target[elbowIndex])
-  const remaining = (index: number) => {
-    const angle = arm.current[index].angleTo(target[index])
-    return index === elbowIndex && elbowLong ? Math.PI * 2 - angle : angle
+  // Once started, the sweep keeps its axis and counts down its own angle: measuring the
+  // remaining angle afresh each frame flips direction past half a turn and never settles.
+  if (movesElbow && !arm.elbowSweep && foldsThrough(arm, arm.current[elbowIndex], target[elbowIndex])) {
+    const axis = rotationAxis(arm.current[elbowIndex], target[elbowIndex])
+    const angle = arm.current[elbowIndex].angleTo(target[elbowIndex])
+    if (axis) arm.elbowSweep = { axis: axis.negate(), left: Math.PI * 2 - angle }
   }
+  const sweep = movesElbow ? arm.elbowSweep : null
+  const remaining = (index: number) => (index === elbowIndex && sweep ? sweep.left : arm.current[index].angleTo(target[index]))
   for (const index of joints) longest = Math.max(longest, remaining(index))
   if (longest < 1e-5) return 0
   const ease = Math.min(1, Math.max(0.2, longest / roverArmTuning.easeAngle))
   const step = Math.min(longest, speed * ease * dt)
   for (const index of joints) {
-    turnToward(arm.current[index], target[index], (step * remaining(index)) / longest, index === elbowIndex && elbowLong)
+    const share = (step * remaining(index)) / longest
+    if (index === elbowIndex && sweep) {
+      const turn = Math.min(share, sweep.left)
+      arm.current[index].multiply(stepQ.setFromAxisAngle(sweep.axis, turn))
+      sweep.left -= turn
+      if (sweep.left <= 1e-3) {
+        arm.current[index].copy(target[index])
+        arm.elbowSweep = null
+      }
+    } else turnToward(arm.current[index], target[index], share)
   }
   return step
+}
+
+/** The unit axis, in `from`'s own frame, of the short rotation onto `to`, or null when they match. */
+function rotationAxis(from: Quaternion, to: Quaternion): Vector3 | null {
+  relQ.copy(from).invert().multiply(to)
+  if (relQ.w < 0) relQ.set(-relQ.x, -relQ.y, -relQ.z, -relQ.w)
+  const sine = Math.sqrt(Math.max(0, 1 - relQ.w * relQ.w))
+  if (sine < 1e-6) return null
+  return new Vector3(relQ.x / sine, relQ.y / sine, relQ.z / sine)
 }
 
 const elbowIndex = 2
@@ -682,15 +723,15 @@ const bendQ = new Quaternion()
 const towardUpper = new Vector3()
 const towardWrist = new Vector3()
 
-/** Turn `current` toward `target` by `step` radians about the rotation between them, or away round the long way. */
-function turnToward(current: Quaternion, target: Quaternion, step: number, longWay: boolean) {
+/** Turn `current` toward `target` by `step` radians about the short rotation between them. */
+function turnToward(current: Quaternion, target: Quaternion, step: number) {
   relQ.copy(current).invert().multiply(target)
   if (relQ.w < 0) relQ.set(-relQ.x, -relQ.y, -relQ.z, -relQ.w)
   const angle = 2 * Math.acos(Math.min(1, relQ.w))
   if (angle < 1e-6) return
   const sine = Math.sqrt(Math.max(1e-12, 1 - relQ.w * relQ.w))
   stepAxis.set(relQ.x / sine, relQ.y / sine, relQ.z / sine)
-  current.multiply(stepQ.setFromAxisAngle(stepAxis, longWay ? -step : Math.min(step, angle)))
+  current.multiply(stepQ.setFromAxisAngle(stepAxis, Math.min(step, angle)))
 }
 
 /** Angle between upper arm and forearm at the elbow for an elbow rotation, radians: small is folded shut. */

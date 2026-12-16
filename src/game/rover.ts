@@ -46,7 +46,10 @@ export type RoverState = {
 export type RoverScienceSite = {
   distance: number
   kind: RoverScienceKind
+  /** Seconds parked here in all: the arm's work, then stowing it (roverTuning.stowSeconds). */
   seconds: number
+  /** Seconds of that with the arm on the rock. The rest is the stow. */
+  workSeconds: number
   /** What it turns up when the work finishes (finds.json id). */
   find?: string
   /** Worked at a campaign stop on arrival, on the wall clock (see RoverScienceDef). */
@@ -111,6 +114,7 @@ export function buildRoverRoute(
   turnBlend: number = roverTuning.turnBlend,
   scienceStops: readonly RoverScienceDef[] = [],
   dailyMetres: (leg: number, length: number) => number = () => Number.POSITIVE_INFINITY,
+  stowSeconds = 0,
 ): RoverRoute {
   if (points.length < 2) throw new Error('rover route needs two points')
   const cumulative = [0]
@@ -159,10 +163,12 @@ export function buildRoverRoute(
       const from = stopDistances[def.leg]
       const to = stopDistances[def.leg + 1]
       const at = def.onArrival ? 0 : Math.min(0.95, Math.max(0.05, def.at))
+      const work = Math.max(0, def.minutes * 60)
       const site: RoverScienceSite = {
         distance: from + (to - from) * at,
         kind: def.kind,
-        seconds: Math.max(0, def.minutes * 60),
+        seconds: work > 0 ? work + stowSeconds : 0,
+        workSeconds: work,
       }
       if (def.find) site.find = def.find
       if (def.onArrival) site.onArrival = true
@@ -192,6 +198,7 @@ export const roverRoute: RoverRoute = buildRoverRoute(
   roverTuning.turnBlend,
   roverScienceStops,
   roverDailyMetres,
+  roverTuning.stowSeconds,
 )
 
 export function initialRover(): RoverState {
@@ -282,14 +289,51 @@ export function scienceIndex(rover: RoverState, route: RoverRoute = roverRoute):
   return index
 }
 
-/** The science stop Percy is parked on and working at, or null while it drives or waits at a campaign stop. */
+/**
+ * The science stop Percy is parked on, whether its arm is still on the rock or
+ * already folding away, or null while it drives or waits at a campaign stop.
+ */
+export function roverAtScience(
+  rover: RoverState,
+  route: RoverRoute = roverRoute,
+): { site: RoverScienceSite; worked: number; stowing: boolean } | null {
+  const site = route.science[scienceIndex(rover, route)]
+  if (!site || Math.abs(site.distance - rover.distance) > arriveSlack) return null
+  const worked = Math.min(site.seconds, rover.working ?? 0)
+  return { site, worked, stowing: worked >= site.workSeconds }
+}
+
+/** The science stop Percy is working at with its arm on the rock, or null (driving, waiting, or stowing the arm). */
 export function roverActivity(
   rover: RoverState,
   route: RoverRoute = roverRoute,
 ): { site: RoverScienceSite; worked: number } | null {
-  const site = route.science[scienceIndex(rover, route)]
-  if (!site || Math.abs(site.distance - rover.distance) > arriveSlack) return null
-  return { site, worked: Math.min(site.seconds, rover.working ?? 0) }
+  const at = roverAtScience(rover, route)
+  if (!at || at.stowing) return null
+  return { site: at.site, worked: at.worked }
+}
+
+/**
+ * Drive-window seconds until Percy next has its arm on a rock, 0 while it does,
+ * or null when no science stop is coming before it next parks for good (held at
+ * a stop by missions, or none left on the leg). For the board's "Percy at work" line.
+ */
+export function roverScienceEta(
+  rover: RoverState,
+  absSeconds: number,
+  canDepart: boolean,
+  route: RoverRoute = roverRoute,
+  tuning: DriveTuning = roverTuning,
+  config: SolConfig = timeTuning,
+): { seconds: number; workLeft: number } | null {
+  const now = roverActivity(rover, route)
+  if (now) return { seconds: 0, workLeft: Math.max(0, now.site.workSeconds - now.worked) }
+  const run = simulateRover(rover, absSeconds, estimateSols * config.solSeconds, canDepart, Infinity, route, tuning, config)
+  const start = run.events.find((timed) => timed.event.kind === 'science')
+  if (!start || start.event.kind !== 'science') return null
+  const kind = start.event.science
+  const site = route.science.slice(scienceIndex(rover, route)).find((item) => item.kind === kind)
+  return { seconds: start.at - absSeconds, workLeft: site?.workSeconds ?? 0 }
 }
 
 type TimedEvent = { event: RoverEvent; at: number }
