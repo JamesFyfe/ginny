@@ -101,6 +101,12 @@ describe('chargeAcross', () => {
     }
     expect(stepped).toBeCloseTo(wh, 10)
   })
+
+  it('spends a steady draw in the dark and never goes below empty', () => {
+    // One hour at 1 W with no sun: 1 Wh gone.
+    expect(chargeAcross(4, 3600, () => 0, 1, 1, config, 30, () => 1)).toBeCloseTo(3, 6)
+    expect(chargeAcross(0.5, 3600, () => 0, 1, 1, config, 30, () => 1)).toBe(0)
+  })
 })
 
 describe('range per charge (real pack and flight tuning)', () => {

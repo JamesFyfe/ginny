@@ -1,6 +1,11 @@
 import { PerspectiveCamera, type Camera, type Object3D, type Scene } from 'three'
 import { cameraTuning } from '../config/tuning.ts'
+import { timeTuning } from '../config/time.ts'
+import { lightShining } from '../game/campaign.ts'
 import { axesFromQuat } from '../game/quat.ts'
+import { sunAt } from '../game/time.ts'
+import { clamp } from '../game/vec.ts'
+import { useCampaign } from '../state/campaign.ts'
 
 /** Saved pictures: the full image and the gallery thumbnail, in pixels across. JPEG quality 0..1. */
 export const photoTuning = {
@@ -8,6 +13,45 @@ export const photoTuning = {
   thumbWidth: 320,
   quality: 0.88,
 } as const
+
+/**
+ * Night exposure (docs/missions.md "Night and cold"): the onboard camera cannot
+ * see in the dark, so a night picture comes out nearly black, with a faint
+ * starlight left. With the landing light the middle of the frame, where the
+ * beam lands, keeps its brightness and the edges fall to black.
+ */
+export const nightPhotoTuning = {
+  /** Sun elevation, radians, where pictures start to darken (the horizon) and are fully dark (about -4°). */
+  fadeFrom: 0,
+  fadeTo: (-4 * Math.PI) / 180,
+  /** What is left in full dark: a faint starlight. */
+  starlight: 0.05,
+  /** With the light: the lit pool's centre (fractions of width and height from the top left) and radius (of the width). */
+  poolX: 0.5,
+  poolY: 0.62,
+  poolInner: 0.12,
+  poolOuter: 0.55,
+} as const
+
+export type PhotoExposure = {
+  /** 1 by day; falls to `starlight` in full dark. */
+  level: number
+  /** The landing light is on: keep a lit pool in the middle instead of darkening evenly. */
+  lit: boolean
+}
+
+/** How bright a picture comes out at sun `elevation`, with or without the landing light. */
+export function photoExposure(elevation: number, lightOn: boolean): PhotoExposure {
+  const t = clamp((nightPhotoTuning.fadeFrom - elevation) / (nightPhotoTuning.fadeFrom - nightPhotoTuning.fadeTo), 0, 1)
+  const smooth = t * t * (3 - 2 * t)
+  return { level: 1 - (1 - nightPhotoTuning.starlight) * smooth, lit: lightOn }
+}
+
+/** The exposure for a picture taken now, from the campaign's clock and light. */
+export function currentExposure(): PhotoExposure {
+  const live = useCampaign.getState().live
+  return photoExposure(sunAt(live.absSeconds, timeTuning).elevation, lightShining(live))
+}
 
 /** Ginny's onboard camera, posed every frame whichever view is on screen. Photos and the frame check use it. */
 export function createOnboardCamera(): PerspectiveCamera {
@@ -57,6 +101,7 @@ export function capturePhoto(
   scene: Scene,
   camera: PerspectiveCamera,
   hide: Object3D | null,
+  exposure: PhotoExposure = currentExposure(),
 ): { image: HTMLCanvasElement; thumb: HTMLCanvasElement } | null {
   const source = gl.domElement
   if (!source.width || !source.height) return null
@@ -70,17 +115,40 @@ export function capturePhoto(
     if (hide) hide.visible = wasVisible
   }
   return {
-    image: copyCanvas(source, Math.min(photoTuning.width, source.width)),
-    thumb: copyCanvas(source, photoTuning.thumbWidth),
+    image: copyCanvas(source, Math.min(photoTuning.width, source.width), exposure),
+    thumb: copyCanvas(source, photoTuning.thumbWidth, exposure),
   }
 }
 
-function copyCanvas(source: HTMLCanvasElement, width: number): HTMLCanvasElement {
+function copyCanvas(source: HTMLCanvasElement, width: number, exposure: PhotoExposure): HTMLCanvasElement {
   const out = document.createElement('canvas')
   out.width = Math.round(width)
   out.height = Math.round((width * source.height) / source.width)
-  out.getContext('2d')?.drawImage(source, 0, 0, out.width, out.height)
+  const context = out.getContext('2d')
+  if (!context) return out
+  context.drawImage(source, 0, 0, out.width, out.height)
+  darken(context, out.width, out.height, exposure)
   return out
+}
+
+/** Black laid over the picture: even without the light, a pool left clear with it. */
+function darken(context: CanvasRenderingContext2D, width: number, height: number, exposure: PhotoExposure) {
+  const dark = 1 - exposure.level
+  if (dark <= 0.001) return
+  context.save()
+  if (exposure.lit) {
+    const n = nightPhotoTuning
+    const x = width * n.poolX
+    const y = height * n.poolY
+    const gradient = context.createRadialGradient(x, y, width * n.poolInner, x, y, width * n.poolOuter)
+    gradient.addColorStop(0, 'rgba(0,0,0,0)')
+    gradient.addColorStop(1, `rgba(0,0,0,${dark})`)
+    context.fillStyle = gradient
+  } else {
+    context.fillStyle = `rgba(0,0,0,${dark})`
+  }
+  context.fillRect(0, 0, width, height)
+  context.restore()
 }
 
 export function canvasToJpeg(canvas: HTMLCanvasElement): Promise<Blob | null> {

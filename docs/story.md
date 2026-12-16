@@ -49,4 +49,6 @@ The one mystery thread. It must have a natural explanation the player believes u
 
 The last mission descends into the summit vent following the tone. The sun is lost, then power. The helicopter goes down in the dark, is picked up, and the scene shows a city inside the volcano. Everyone who finishes sees it. There is one ending.
 
+Staged in `src/scene/Ending.tsx` as a scripted sequence of about 73 s (timeline in `src/config/ending.ts`), skippable after a few seconds: down the shaft with the sky shrinking, the battery readout to zero and "Signal lost", a fall and black, a soft light that lifts Ginny, the lit city in its cavern, then the end card with credits and the science team's last message as radio silence.
+
 Samples from the lake, the alcove, the sinter and the ice still pay Insight and their analyses still teach what they mean, so the city arrives after a full science story, not instead of one.

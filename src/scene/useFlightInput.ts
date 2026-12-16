@@ -8,6 +8,7 @@ import {
   zeroStick,
   type RawStick,
 } from '../game/input.ts'
+import { useCampaign } from '../state/campaign.ts'
 import { notePad, usePointer } from './pointer.ts'
 import { useSurvey } from './survey.ts'
 
@@ -45,6 +46,7 @@ const blockedKeys = new Set([
   'ShiftLeft',
   'KeyH',
   'KeyC',
+  'KeyL',
   'Backspace',
 ])
 
@@ -81,6 +83,8 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       if (event.code === 'KeyP') pending.current.photo = true
       if (event.code === 'KeyF') pending.current.workshop = true
       if (event.code === 'Backspace') pending.current.reset = true
+      // L: the landing light, in the air or on the ground. Without one fitted, the store says so.
+      if (event.code === 'KeyL') useCampaign.getState().toggleLight()
     }
     const onKeyUp = (event: KeyboardEvent) => {
       held.current.delete(event.code)
