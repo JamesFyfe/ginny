@@ -94,12 +94,12 @@ describe('parseMissions', () => {
     expect(parseMissions([{ ...minimal, shots: [{ label: 's', bytes: 1, roverWorking: true }] }])[0].shots[0].roverWorking).toBe(true)
   })
 
-  it('ships the ten first-area missions against real sites', () => {
-    expect(missions).toHaveLength(10)
+  it('ships every mission against real sites', () => {
+    expect(missions).toHaveLength(47)
     for (const mission of missions) {
       for (const shot of mission.shots) {
         if (shot.site && shot.site !== 'rover') expect(sites).toHaveProperty(shot.site)
-        if (shot.arrive) {
+        if (shot.arrive || shot.sample) {
           expect(shot).toMatchObject({ landed: true, bytes: 0 })
           continue
         }
