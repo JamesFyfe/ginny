@@ -232,6 +232,24 @@ export const spherulePatch = {
 } as const
 
 /**
+ * Impact spherules rain down over a wide area, so the mission's patch is one of
+ * several dark stains on the Silt Flats; it is the biggest. Grains and stains are
+ * visual only.
+ */
+export type SpheruleStain = { x: number; z: number; radius: number; stainRadius: number; count: number }
+
+export const spheruleStains: readonly SpheruleStain[] = [
+  { x: sites.spherules.x, z: sites.spherules.z, radius: spherulePatch.radius, stainRadius: spherulePatch.stainRadius, count: spherulePatch.count },
+  { x: -20, z: -255, radius: 1.8, stainRadius: 2.4, count: 380 },
+  { x: -105, z: -265, radius: 1.5, stainRadius: 2.1, count: 300 },
+  { x: -175, z: -170, radius: 2, stainRadius: 2.7, count: 420 },
+  { x: -40, z: -160, radius: 1.3, stainRadius: 1.9, count: 260 },
+  { x: 10, z: -300, radius: 1.7, stainRadius: 2.3, count: 340 },
+  { x: -150, z: -320, radius: 1.9, stainRadius: 2.6, count: 400 },
+  { x: 30, z: -220, radius: 1.4, stainRadius: 2, count: 280 },
+]
+
+/**
  * Placeholder art for the Knolls feature sites, so there is something to find and
  * frame: rounded pale pebbles on the beds and the knoll top, and a line of stones
  * from each boulder track's boulder downslope. Visual only, no collision. Real
@@ -292,6 +310,37 @@ export const ventifactRocks: readonly RockInstance[] = ventifactLayout.map((rock
   placed(rock.file, sites.ventifacts.x + rock.dx, sites.ventifacts.z + rock.dz, rock.scale, rock.yaw, rock.tilt, 0.08),
 )
 
+/**
+ * Ventifacts are not one-offs: the same north wind has cut rocks all over the pad
+ * area. These smaller clusters reuse the main layout, turned and shrunk (each rock
+ * still lies along the wind); the mission's cluster is just the biggest and best.
+ * Solid, like the main cluster.
+ */
+const ventifactOutcrops: readonly { x: number; z: number; rocks: number; scale: number; turn: number }[] = [
+  { x: 90, z: -25, rocks: 3, scale: 0.7, turn: 1.1 },
+  { x: 25, z: -100, rocks: 2, scale: 0.6, turn: 2.4 },
+  { x: 110, z: -100, rocks: 3, scale: 0.65, turn: -0.7 },
+  { x: -150, z: -120, rocks: 2, scale: 0.7, turn: 0.4 },
+  { x: 130, z: -40, rocks: 2, scale: 0.55, turn: -2 },
+  { x: 75, z: -130, rocks: 3, scale: 0.6, turn: 3 },
+]
+
+export const outcropVentifactRocks: readonly RockInstance[] = ventifactOutcrops.flatMap((outcrop, index) => {
+  const cos = Math.cos(outcrop.turn)
+  const sin = Math.sin(outcrop.turn)
+  return Array.from({ length: outcrop.rocks }, (_, k) => {
+    const rock = ventifactLayout[(index + k) % ventifactLayout.length]
+    const dx = rock.dx * outcrop.scale * 1.2
+    const dz = rock.dz * outcrop.scale * 1.2
+    const x = outcrop.x + dx * cos - dz * sin
+    const z = outcrop.z + dx * sin + dz * cos
+    return placed(rock.file, x, z, rock.scale * outcrop.scale, rock.yaw, rock.tilt, 0.08)
+  })
+})
+
+/** Every wind-cut rock: the mission's cluster and the outcrops around the pad. */
+export const allVentifactRocks: readonly RockInstance[] = [...ventifactRocks, ...outcropVentifactRocks]
+
 export const floatRockInstance: RockInstance = placed(
   floatRock.file,
   sites['float-rock'].x,
@@ -306,7 +355,7 @@ export const floatRockInstance: RockInstance = placed(
  * Solid site rocks, placed like scatter rocks so the collision world builds
  * them from the same hulls. The scene draws them in SiteFeatures.
  */
-export const siteRocks: readonly RockInstance[] = [...ventifactRocks, floatRockInstance]
+export const siteRocks: readonly RockInstance[] = [...allVentifactRocks, floatRockInstance]
 
 /** Horizontal footprint of a placed rock, metres. */
 export function siteRockRadius(rock: RockInstance): number {
@@ -355,7 +404,7 @@ export const siteKeepOuts: readonly RockKeepOut[] = [
     z: sites[site.id].z,
     radius: site.clear,
   })),
-  ...ventifactRocks.map((rock): RockKeepOut => ({
+  ...allVentifactRocks.map((rock): RockKeepOut => ({
     kind: 'circle',
     x: rock.x,
     z: rock.z,

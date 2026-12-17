@@ -20,8 +20,9 @@ import {
   siteScatters,
   sites,
   spherulePatch,
+  spheruleStains,
+  allVentifactRocks,
   type SiteScatter,
-  ventifactRocks,
   ventifactShape,
 } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
@@ -57,7 +58,10 @@ export function SiteFeatures() {
   )
 }
 
-/** Tiny dark grains, one instanced mesh. Visual only. */
+/** Every patch's grains. */
+const grainCount = spheruleStains.reduce((sum, stain) => sum + stain.count, 0)
+
+/** Tiny dark grains on every spherule stain, one instanced mesh. Visual only. */
 function Spherules() {
   const mesh = useRef<InstancedMesh>(null)
   const geometry = useMemo(() => new IcosahedronGeometry(1, 1), [])
@@ -76,26 +80,28 @@ function Spherules() {
   useLayoutEffect(() => {
     const grains = mesh.current
     if (!grains) return
-    const site = sites.spherules
-    for (let index = 0; index < spherulePatch.count; index += 1) {
-      // Denser in the middle, thinning to the edge.
-      const r = spherulePatch.radius * Math.pow(hash2(index, 1, 401), 0.7)
-      const angle = hash2(index, 2, 401) * Math.PI * 2
-      const size =
-        spherulePatch.minSize + (spherulePatch.maxSize - spherulePatch.minSize) * hash2(index, 3, 401) ** 2
-      const x = site.x + Math.cos(angle) * r
-      const z = site.z + Math.sin(angle) * r
-      dummy.position.set(x, terrainHeight(x, z, terrainTuning) + size * 0.4, z)
-      dummy.rotation.set(0, 0, 0)
-      dummy.scale.setScalar(size)
-      dummy.updateMatrix()
-      grains.setMatrixAt(index, dummy.matrix)
+    let index = 0
+    for (const [patch, stain] of spheruleStains.entries()) {
+      for (let k = 0; k < stain.count; k += 1, index += 1) {
+        // Denser in the middle, thinning to the edge.
+        const seed = 401 + patch * 37
+        const r = stain.radius * Math.pow(hash2(k, 1, seed), 0.7)
+        const angle = hash2(k, 2, seed) * Math.PI * 2
+        const size = spherulePatch.minSize + (spherulePatch.maxSize - spherulePatch.minSize) * hash2(k, 3, seed) ** 2
+        const x = stain.x + Math.cos(angle) * r
+        const z = stain.z + Math.sin(angle) * r
+        dummy.position.set(x, terrainHeight(x, z, terrainTuning) + size * 0.4, z)
+        dummy.rotation.set(0, 0, 0)
+        dummy.scale.setScalar(size)
+        dummy.updateMatrix()
+        grains.setMatrixAt(index, dummy.matrix)
+      }
     }
     grains.instanceMatrix.needsUpdate = true
     grains.computeBoundingSphere()
   }, [])
 
-  return <instancedMesh ref={mesh} args={[geometry, material, spherulePatch.count]} />
+  return <instancedMesh ref={mesh} args={[geometry, material, grainCount]} />
 }
 
 /** Placeholder stones at one site: a cloud, or a line toward another site with a boulder at its head. */
@@ -158,7 +164,7 @@ function Scatter({ scatter }: { scatter: SiteScatter }) {
   return <instancedMesh ref={mesh} args={[geometry, material, total]} />
 }
 
-const ventifactAssets = [...new Set(ventifactRocks.map((rock) => rock.asset))]
+const ventifactAssets = [...new Set(allVentifactRocks.map((rock) => rock.asset))]
 const siteFiles = [...ventifactAssets.map((asset) => rockAssets[asset].file), rockAssets[floatRockInstance.asset].file]
 const siteUrls = siteFiles.map((file) => modelUrl(file))
 
@@ -227,7 +233,7 @@ function SiteRocks() {
           key={asset}
           geometry={fluted[index]}
           material={materials.ventifact}
-          rocks={ventifactRocks.filter((rock) => rock.asset === asset)}
+          rocks={allVentifactRocks.filter((rock) => rock.asset === asset)}
         />
       ))}
       <FloatRock geometry={fulls[fulls.length - 1]} material={materials.boulder} />

@@ -3,7 +3,7 @@
  * dust-devil tracks and the stain under the spherule patch. Pure maths; the
  * colour is applied in groundColor.ts.
  */
-import { dustDevilTracks, sites, spherulePatch } from '../config/sites.ts'
+import { dustDevilTracks, spherulePatch, spheruleStains } from '../config/sites.ts'
 import { fbm } from './noise.ts'
 
 type P = { x: number; z: number }
@@ -109,11 +109,14 @@ export function trackShade(x: number, z: number): number {
   return shade * (0.72 + 0.28 * (fbm(x, z, 9, 2, 733) * 0.5 + 0.5))
 }
 
-/** 0..1: the dark stain under the spherule grains. */
+/** 0..1: the dark stain under spherule grains, the mission's patch or any other. */
 export function spheruleShade(x: number, z: number): number {
-  const site = sites.spherules
-  const r = Math.hypot(x - site.x, z - site.z)
-  if (r >= spherulePatch.stainRadius) return 0
-  const edge = spherulePatch.stainRadius * (0.85 + 0.15 * fbm(x, z, 1.6, 2, 911))
-  return (1 - smoothstep(edge * 0.45, edge, r)) * spherulePatch.stainStrength
+  let shade = 0
+  for (const stain of spheruleStains) {
+    const r = Math.hypot(x - stain.x, z - stain.z)
+    if (r >= stain.stainRadius) continue
+    const edge = stain.stainRadius * (0.85 + 0.15 * fbm(x, z, 1.6, 2, 911))
+    shade = Math.max(shade, (1 - smoothstep(edge * 0.45, edge, r)) * spherulePatch.stainStrength)
+  }
+  return shade
 }

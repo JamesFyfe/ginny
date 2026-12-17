@@ -67,7 +67,7 @@ Percy is parked beside you. Teaches liftoff and landing, the camera, landing on 
 | Test hop | `test-hop` | R | Lift off, climb to 5 m, land anywhere (arrive with `climb`) | | 10 + 5 |
 | Check on Percy | `test-flight` | R | Percy in the picture from 5–10 m up: is it in good shape after landing? | Test hop | 15 + 5 |
 | First hop | `first-hop` | R | Land within 3 m of the mark 46 m north (arrive) | Check on Percy | 15 + 5 |
-| Ventifacts | `ventifacts` | R | Wind-cut rocks 85 m north-east in the picture, under 10 m up. Panel dust builds | First hop | 20 + 5 |
+| Ventifacts | `ventifacts` | R | The biggest cluster of the wind-cut rocks dotted round the pad, 85 m north-east, in the picture, under 10 m up. Panel dust builds | First hop | 20 + 5 |
 | Percy at work | `percy-at-work` | O | Percy at a science stop, in the picture. Expires two stops on | Ventifacts | 15 + 5 |
 | Dust-devil tracks | `dust-devil-tracks` | O | Three shots along the tracks west, each track in the picture, in order | First hop | 20 + 6 |
 
@@ -79,7 +79,7 @@ About 250 m north-west of the pad, on the way to the Knolls, between a hummock a
 
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
-| Spherule patch | `spherule-patch` | R | Land within 4 m of the dark patch 65 m from Percy beside a hummock, photograph, scoop (F). Analysis (15 min): impact glass from the big crater to the west | Stop 1, Sample scoop | 25 + 8 |
+| Spherule patch | `spherule-patch` | R | Land within 4 m of the biggest of the dark stains around the stop, 65 m from Percy beside a hummock, photograph, scoop (F). Analysis (15 min): impact glass from the big crater to the west | Stop 1, Sample scoop | 25 + 8 |
 | Float rock | `float-rock` | R | Land within 6 m of the lone dark boulder 190 m from the stop, photograph, scoop fragments (F). Analysis (20 min): an iron meteorite; material for the drill sampler | Battery I, Sample scoop | 30 + 8 |
 | Pedestal crater | `pedestal-crater` | O | Whole crater in the picture from above (whole), 150 m from the stop | Stop 1 | 25 + 8 |
 | Secondary chain | `secondary-chain` | O | Two chain craters in the picture, in order: the third from the east (about 310 m, past stock radio range) and the westmost (about 630 m, past Antenna I's range and one charge). The briefing explains secondary craters plainly and says to land out there, sleep until the battery is full, and fly on | Spherule patch, Antenna I | 40 + 10 |

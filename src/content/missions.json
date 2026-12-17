@@ -90,7 +90,7 @@
   {
     "id": "ventifacts",
     "title": "Ventifacts",
-    "briefing": "Half a dozen grey-brown rocks, the biggest about a metre and a half long, sit in a tight cluster {dist:ventifacts} {dir:ventifacts} of the pad, off the end of the low hummock beyond the first hop. Sand on the wind has cut their windward faces flat and grooved them, and the faces only show from low down. Fly in low, under 10 metres, turn the onboard camera on the rocks and shoot. Rotor wash this low throws dust onto the panel, so don't linger.",
+    "briefing": "Wind-cut rocks are dotted all over the pad area, but the best of them are half a dozen grey-brown rocks, the biggest about a metre and a half long, in a tight cluster {dist:ventifacts} {dir:ventifacts} of the pad, off the end of the low hummock beyond the first hop. Sand on the wind has cut their windward faces flat and grooved them, and the faces only show from low down. Fly in low, under 10 metres, turn the onboard camera on the rocks and shoot. Rotor wash this low throws dust onto the panel, so don't linger.",
     "objective": "Photograph the wind-cut rocks {dist:ventifacts} {dir:ventifacts} of the pad from low down, under 10 m.",
     "stop": 0,
     "required": true,
@@ -144,7 +144,7 @@
   {
     "id": "spherule-patch",
     "title": "Spherule patch",
-    "briefing": "A dark stain about 7 metres across lies {dist:spherules} {dir:spherules} of Percy, tucked in beside a hummock: the silt there is covered in small round dark grains, like spilled pepper. Land within 4 metres of its middle and photograph the grains from the ground. Then scoop a sample with F (the Sample scoop from Percy’s workshop) and bring it back: land beside Percy and press F to open the sample box for its arm.",
+    "briefing": "Dark stains dot the silt around Percy’s stop, each covered in small round dark grains like spilled pepper. The biggest, about 7 metres across, lies {dist:spherules} {dir:spherules} of Percy, tucked in beside a hummock. Land within 4 metres of its middle and photograph the grains from the ground. Then scoop a sample with F (the Sample scoop from Percy’s workshop) and bring it back: land beside Percy and press F to open the sample box for its arm.",
     "objective": "Land at the dark patch {dist:spherules} {dir:spherules}, photograph it, scoop a sample (F) and hand it to Percy (F beside the rover).",
     "stop": 1,
     "required": true,

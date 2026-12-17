@@ -11,8 +11,10 @@ import {
   landingSites,
   siteKeepOuts,
   siteRockRadius,
+  outcropVentifactRocks,
   siteRocks,
   sites,
+  spheruleStains,
   ventifactRocks,
 } from './sites.ts'
 import { terrainTuning } from './tuning.ts'
@@ -152,6 +154,27 @@ describe('site features', () => {
       expect(Math.hypot(rock.x - sites.ventifacts.x, rock.z - sites.ventifacts.z)).toBeLessThan(6)
       // Each asset's long axis is its local z, so a small yaw keeps it north–south.
       expect(Math.abs(rock.yaw)).toBeLessThan(0.3)
+    }
+  })
+
+  it('repeats ventifacts and spherule stains around the area, smaller than the mission ones', () => {
+    // Wind-cut rocks elsewhere too, laid along the same wind, none bigger than the mission cluster's biggest.
+    expect(outcropVentifactRocks.length).toBeGreaterThanOrEqual(10)
+    const biggest = Math.max(...ventifactRocks.map(siteRockRadius))
+    for (const rock of outcropVentifactRocks) {
+      expect(Math.abs(rock.yaw)).toBeLessThan(0.3)
+      expect(siteRockRadius(rock)).toBeLessThanOrEqual(biggest)
+      expect(Math.hypot(rock.x - sites.ventifacts.x, rock.z - sites.ventifacts.z)).toBeGreaterThan(20)
+    }
+    // Several spherule stains; the mission's is the first and the biggest, the others on flat ground off the route.
+    expect(spheruleStains.length).toBeGreaterThanOrEqual(5)
+    const [main, ...others] = spheruleStains
+    expect(main).toMatchObject({ x: sites.spherules.x, z: sites.spherules.z })
+    for (const stain of others) {
+      expect(stain.stainRadius).toBeLessThan(main.stainRadius)
+      expect(maxSlopeDeg(stain.x, stain.z, stain.stainRadius)).toBeLessThan(3)
+      expect(distanceToRoute(stain.x, stain.z)).toBeGreaterThan(stain.stainRadius + 6)
+      expect(Math.hypot(stain.x - main.x, stain.z - main.z)).toBeGreaterThan(30)
     }
   })
 
