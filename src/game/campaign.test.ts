@@ -4,6 +4,9 @@ import { timeTuning } from '../config/time.ts'
 import { powerTuning } from '../config/power.ts'
 import { radioTuning } from '../config/radio.ts'
 import {
+  logNotice,
+  readLog,
+  toggleLight,
   completeMissionNow,
   departureNews,
   createCampaign,
@@ -115,7 +118,7 @@ describe('test flight loop', () => {
     expect(parked.missions[0]?.status).toBe('available')
     // Lining it up but too low says why, naming the mission.
     const low = takePhoto(fresh, aboveRover(testMin - 0.5))
-    expect(low.notice).toMatch(/^Check on Percy: Too low/)
+    expect(low.hint).toMatch(/^Check on Percy: Too low/)
     expect(low.files).toEqual([])
     expect(takePhoto(fresh, aboveRover(testMax + 1)).files).toEqual([])
     expect(takePhoto(fresh, aboveRover(testMin)).files).toHaveLength(1)
@@ -123,7 +126,7 @@ describe('test flight loop', () => {
     const rover = roverPose(fresh.rover)
     const away = takePhoto(fresh, aboveRover(testMin + 2, { view: lookAt(rover.x, testMin + 3, rover.z + 6, rover.x, testMin + 3, rover.z + 50) }))
     expect(away.files).toEqual([])
-    expect(away.notice).toMatch(/not in the picture/)
+    expect(away.hint).toMatch(/not in the picture/)
     // Looking straight down on it counts.
     const down = takePhoto(fresh, aboveRover(testMin + 2, { x: rover.x, z: rover.z, view: { x: rover.x, y: 9, z: rover.z, dx: 0, dy: -1, dz: 0 } }))
     expect(down.files).toHaveLength(1)
@@ -237,7 +240,7 @@ describe('missions in general', () => {
     // Too close to fit them all in: the notice says why, for the mission it was lined up for.
     const close = takePhoto(campaign, over('tracks-1', trackShot.minRange! / 3))
     expect(close.files).toEqual([])
-    expect(close.notice).toMatch(/^Dust-devil tracks: Too close/)
+    expect(close.hint).toMatch(/^Dust-devil tracks: Too close/)
     campaign = takePhoto(campaign, over('tracks-1'))
     expect(campaign.files).toHaveLength(1)
     // The first file lands while the survey is still open: no pay yet.
@@ -413,7 +416,7 @@ describe('time skips', () => {
     const skipped = skipLink(shot, 400)
     expect(skipped.absSeconds).toBe(shot.absSeconds)
     expect(skipped.outbound[0]?.transfer.bytesSent).toBe(0)
-    expect(skipped.notice).toMatch(/No link/)
+    expect(skipped.hint).toMatch(/No link/)
   })
 
   it('finishes a send beside the rover when the wait is skipped', () => {
@@ -508,10 +511,28 @@ describe('a picture that does not count', () => {
     // Ventifacts on the board, but Ginny is at the tracks, too close.
     const campaign = focusMission(withComplete(createCampaign(), ['test-flight', 'first-hop']), 'ventifacts')
     const close = takePhoto(campaign, trackView('tracks-1', 3))
-    expect(close.notice).toMatch(/^Dust-devil tracks: /)
+    expect(close.hint).toMatch(/^Dust-devil tracks: /)
     // A casual picture far from any shot says nothing.
     const casual = takePhoto(campaign, shotAt(20, { x: 400, z: 400 }))
-    expect(casual.noticeId).toBe(campaign.noticeId)
+    expect(casual.hintId).toBe(campaign.hintId)
   })
 })
 
+
+describe('the update log', () => {
+  it('files each new notice once, keeps it unread until dismissed, and never logs hints', () => {
+    const start = createCampaign()
+    const said = { ...start, notice: 'Percy has reached Silt Flats.', noticeId: start.noticeId + 1 }
+    const logged = logNotice(start, said)
+    expect(logged.log).toEqual([{ id: 1, text: 'Percy has reached Silt Flats.', at: start.absSeconds, read: false }])
+    // Nothing new: nothing filed. The same line again while unread: still one entry.
+    expect(logNotice(logged, logged).log).toHaveLength(1)
+    expect(logNotice(logged, { ...logged, noticeId: logged.noticeId + 1 }).log).toHaveLength(1)
+    const hinted = toggleLight(logged)
+    expect(hinted.hint).toMatch(/No landing light/)
+    expect(logNotice(logged, hinted).log).toHaveLength(1)
+    const read = readLog(logged, 1)
+    expect(read.log[0].read).toBe(true)
+    expect(readLog(read, 'all')).toBe(read)
+  })
+})

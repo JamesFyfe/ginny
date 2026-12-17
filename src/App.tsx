@@ -22,7 +22,7 @@ import { installPointer, releaseMouse } from './scene/pointer.ts'
 import { MissionBoard } from './scene/MissionBoard.tsx'
 import { RoverWorkshop } from './scene/RoverWorkshop.tsx'
 import { SleepVeil } from './scene/Sleep.tsx'
-import { Toast } from './scene/Toast.tsx'
+import { Hint, Updates } from './scene/Updates.tsx'
 import { Viewfinder } from './scene/Viewfinder.tsx'
 import { useSave } from './state/save.ts'
 
@@ -80,7 +80,8 @@ export default function App() {
         <MissionBoard />
       </div>
       <RoverWorkshop />
-      <Toast />
+      <Updates />
+      <Hint />
       <Boundary />
       <FpsCounter />
     </main>

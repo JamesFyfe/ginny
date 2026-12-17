@@ -584,32 +584,6 @@ body {
 
 /* A message held until closed: analysis results and team notes */
 
-.message-card {
-  margin-bottom: 12px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  background: var(--ui-bg-strong);
-  box-shadow: inset 0 0 0 1px var(--ui-accent);
-}
-
-.message-card p {
-  margin: 4px 0 8px;
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.message-close {
-  padding: 3px 10px;
-  border: 1px solid var(--ui-line);
-  border-radius: 5px;
-  color: var(--ui-text);
-  background: rgba(255, 255, 255, 0.08);
-}
-
-.message-close:hover {
-  background: rgba(255, 255, 255, 0.16);
-}
-
 /* Checklist step with a live value and the uplink bar */
 
 .step-body {
@@ -1268,7 +1242,121 @@ body {
   filter: brightness(1.08);
 }
 
-/* Notice toast, bottom centre */
+/* Updates, bottom left: they wait there until dismissed */
+
+.updates {
+  position: absolute;
+  z-index: 3;
+  left: var(--ui-gap);
+  bottom: 36px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: min(24rem, calc(100% - 2rem));
+  animation: toast-in-left 0.2s ease-out;
+}
+
+.update {
+  padding: 8px 10px 9px 12px;
+  border-radius: 8px;
+  background: var(--ui-bg-strong);
+  border: 1px solid var(--ui-line);
+}
+
+.update.team {
+  box-shadow: inset 3px 0 0 var(--ui-accent);
+}
+
+.update header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.update p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.update-time {
+  font-size: 11px;
+  color: var(--ui-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.update-close {
+  margin-left: auto;
+  padding: 0 6px;
+  border: none;
+  font-size: 16px;
+  line-height: 1;
+  color: var(--ui-dim);
+  background: none;
+}
+
+.update-close:hover {
+  color: var(--ui-text);
+}
+
+.update-key {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: var(--ui-dim);
+}
+
+.updates-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 4px;
+  font-size: 12px;
+  color: var(--ui-dim);
+}
+
+.update-all {
+  padding: 2px 8px;
+  border: 1px solid var(--ui-line);
+  border-radius: 5px;
+  font-size: 12px;
+  color: var(--ui-text);
+  background: var(--ui-bg-strong);
+}
+
+@keyframes toast-in-left {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+.update-log {
+  max-height: 60vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.update-log li {
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--ui-line);
+}
+
+.update-log li.team {
+  box-shadow: inset 3px 0 0 var(--ui-accent);
+  padding-left: 10px;
+}
+
+.update-log p {
+  margin: 3px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+/* Hint for a key press, bottom centre: it fades on its own */
+
 
 .toast {
   position: absolute;

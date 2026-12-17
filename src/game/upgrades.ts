@@ -315,7 +315,7 @@ export function beginInstall(
 ): { campaign: Campaign; ok: boolean } {
   const check = buyCheck(campaign, id, defs)
   const def = upgradeById(id, defs)
-  if (check !== 'ok' || !def) return { campaign: say(campaign, buyNotice(check, def)), ok: false }
+  if (check !== 'ok' || !def) return { campaign: hint(campaign, buyNotice(check, def)), ok: false }
   return {
     campaign: say({ ...campaign, insight: campaign.insight - def.cost }, `Percy is fitting ${def.name}.`),
     ok: true,
@@ -355,6 +355,10 @@ function buyNotice(check: BuyCheck, def: UpgradeDef | undefined): string {
 
 function say(campaign: Campaign, notice: string): Campaign {
   return { ...campaign, notice, noticeId: campaign.noticeId + 1 }
+}
+
+function hint(campaign: Campaign, text: string): Campaign {
+  return { ...campaign, hint: text, hintId: campaign.hintId + 1 }
 }
 
 /** Parts with at least one upgrade installed, for the model. */

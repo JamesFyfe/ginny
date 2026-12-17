@@ -4,6 +4,7 @@ import { toggleSandbox, useSandbox } from '../state/sandbox.ts'
 import { useEscapeLayer } from './escape.ts'
 import { setFreeFly, useFreeFly } from './freeFly.ts'
 import { Gallery } from './Gallery.tsx'
+import { UpdateLog } from './Updates.tsx'
 import { closeMenu, openMenu, requestReset, useMenu, type MenuPage } from './menu.ts'
 import { captureMouse } from './pointer.ts'
 import { keepFlightKeys } from './ui.ts'
@@ -18,6 +19,7 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['P', 'Take a photo with the onboard camera (saved to the gallery)'],
   ['F', 'Beside the rover, open the workshop'],
   ['L', 'Landing light on / off (once fitted)'],
+  ['X', 'Dismiss the oldest update (all of them are kept in Menu · Log)'],
   ['H', 'Assisted / manual flight'],
   ['M', 'Mute / unmute sound'],
   ['V', 'Sandbox: free fly camera on / off (WASD, Space/E up, Q down, Shift faster, wheel sets speed)'],
@@ -40,6 +42,7 @@ const gamepad: ReadonlyArray<[string, string]> = [
 const titles: Record<MenuPage, string> = {
   main: 'Paused',
   gallery: 'Gallery',
+  log: 'Log',
   controls: 'Controls',
   restart: 'Restart game',
 }
@@ -129,6 +132,9 @@ export function Menu() {
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('gallery')}>
                   Gallery
                 </button>
+                <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('log')}>
+                  Log
+                </button>
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('controls')}>
                   Controls
                 </button>
@@ -143,6 +149,8 @@ export function Menu() {
             ) : null}
 
             {page === 'gallery' ? <Gallery /> : null}
+
+            {page === 'log' ? <UpdateLog /> : null}
 
             {page === 'controls' ? (
               <div className="controls-grid">

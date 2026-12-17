@@ -49,6 +49,19 @@ describe('campaign save point', () => {
     expect(useCampaign.getState().spoolDown).toBe(true)
   })
 
+  it('logs every update through the store, not hints, and keeps the log through a crash restart', () => {
+    useCampaign.getState().notify('a hint')
+    expect(useCampaign.getState().live.hint).toBe('a hint')
+    expect(useCampaign.getState().live.log).toEqual([])
+    useCampaign.getState().restore()
+    expect(useCampaign.getState().live.log.map((item) => item.text)).toEqual([expect.stringMatching(/last save/)])
+    useCampaign.getState().dismiss('all')
+    useCampaign.getState().restore()
+    const log = useCampaign.getState().live.log
+    expect(log).toHaveLength(2)
+    expect(log.map((item) => item.read)).toEqual([true, false])
+  })
+
   it('writes a picture into the save once the helicopter is on the ground beside the rover', () => {
     const shot = takePhoto(createCampaign(), inAir)
     useCampaign.setState({ live: shot })

@@ -7,6 +7,7 @@ import {
   type CarriedSample,
   type Campaign,
   type CraftSpawn,
+  type LogEntry,
   type Outbound,
   type StoredFile,
   type TeamMessage,
@@ -34,6 +35,8 @@ export type SaveState = {
   lightOn: boolean
   /** Missions opened on the board. Older saves leave it out. */
   seen?: string[]
+  /** The update log. Older saves leave it out. */
+  log?: LogEntry[]
 }
 
 const memory = new Map<string, string>()
@@ -89,6 +92,7 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     messages: campaign.messages.map((item) => ({ ...item })),
     lightOn: campaign.lightOn,
     seen: [...campaign.seen],
+    log: campaign.log.map((item) => ({ ...item })),
   }
 }
 

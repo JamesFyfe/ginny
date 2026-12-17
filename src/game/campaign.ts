@@ -131,10 +131,29 @@ export type Campaign = {
   seen: string[]
   /** The mission the board shows and the shutter tries first. Not saved. */
   focus: string | null
+  /**
+   * The latest update (an award, Percy's news, a result). Every new one goes into
+   * the log, where it waits on screen until the player dismisses it.
+   */
   notice: string
-  /** Bumps whenever notice changes, so the HUD can time the line out. */
+  /** Bumps whenever notice changes, so the log can tell a new update from an old one. */
   noticeId: number
+  /** Every update so far, oldest first; the unread ones wait on screen. Saved. */
+  log: LogEntry[]
+  /**
+   * A short answer to a key press that did nothing ("Land first", "Too far"). It shows
+   * for a few seconds and is not logged: the player just pressed the key and is looking.
+   */
+  hint: string
+  /** Bumps whenever hint changes, so the HUD can time the line out. */
+  hintId: number
 }
+
+/** One update in the log. `at` is campaign seconds; dismissing it marks it read. */
+export type LogEntry = { id: number; text: string; at: number; read: boolean }
+
+/** The log keeps this many updates; older ones drop off. */
+const logLimit = 300
 
 export type CampaignTick = {
   dt: number
@@ -186,6 +205,9 @@ export function createCampaign(): Campaign {
     focus: null,
     notice: '',
     noticeId: 0,
+    log: [],
+    hint: '',
+    hintId: 0,
   }
 }
 
@@ -208,6 +230,7 @@ export function campaignFromSave(saved: {
   messages?: TeamMessage[]
   lightOn?: boolean
   seen?: string[]
+  log?: LogEntry[]
 }): Campaign {
   return {
     absSeconds: saved.absSeconds,
@@ -241,6 +264,9 @@ export function campaignFromSave(saved: {
     focus: null,
     notice: '',
     noticeId: 0,
+    log: (saved.log ?? []).map((item) => ({ ...item })),
+    hint: '',
+    hintId: 0,
   }
 }
 
@@ -262,6 +288,7 @@ export function cloneCampaign(campaign: Campaign): Campaign {
     finds: [...campaign.finds],
     messages: campaign.messages.map((item) => ({ ...item })),
     seen: [...campaign.seen],
+    log: campaign.log.map((item) => ({ ...item })),
   }
 }
 
@@ -334,7 +361,7 @@ export function takePhoto(campaign: Campaign, shutter: ShutterContext): Campaign
   if (!hit) {
     const near = nearestRefusal(campaign, ctx, 'shutter')
     if (!near) return campaign
-    return say(campaign, `${near.def.title}: ${near.message}`)
+    return hint(campaign, `${near.def.title}: ${near.message}`)
   }
   const { def, state, index } = hit
   const shot = def.shots[index]
@@ -371,7 +398,7 @@ export function takeSampleNow(campaign: Campaign, shutter: ShutterContext): Camp
   const hit = shutterHit(campaign, shutter, 'sample')
   if (!hit) {
     const near = nearestRefusal(campaign, ctx, 'sample')
-    return near ? say(campaign, `${near.def.title}: ${near.message}`) : campaign
+    return near ? hint(campaign, `${near.def.title}: ${near.message}`) : campaign
   }
   return { ...takeSample(campaign, hit.def, hit.index), focus: hit.def.id }
 }
@@ -382,8 +409,8 @@ export function takeSampleNow(campaign: Campaign, shutter: ShutterContext): Camp
  */
 export function handOverNow(campaign: Campaign, roverDistance: number, rotorsStopped: boolean): Campaign {
   if (campaign.carried.length === 0) return campaign
-  if (!rotorsStopped) return say(campaign, 'Stop the rotors first, so Percy\'s arm can reach the sample box.')
-  if (roverDistance > campaignTuning.armRadius) return say(campaign, 'Land closer to Percy, within reach of its arm.')
+  if (!rotorsStopped) return hint(campaign, 'Stop the rotors first, so Percy\'s arm can reach the sample box.')
+  if (roverDistance > campaignTuning.armRadius) return hint(campaign, 'Land closer to Percy, within reach of its arm.')
   return handOver(campaign)
 }
 
@@ -500,7 +527,7 @@ export function lightShining(campaign: Pick<Campaign, 'owned' | 'lightOn'>): boo
 
 /** L: switches the landing light, when one is fitted. */
 export function toggleLight(campaign: Campaign): Campaign {
-  if (!hasLandingLight(campaign.owned)) return say(campaign, 'No landing light fitted yet. Percy can fit one at the canyon mouth.')
+  if (!hasLandingLight(campaign.owned)) return hint(campaign, 'No landing light fitted yet. Percy can fit one at the canyon mouth.')
   return { ...campaign, lightOn: !campaign.lightOn }
 }
 
@@ -539,7 +566,7 @@ export function tellStory(before: Campaign, after: Campaign): Campaign {
       texts.push(def.text)
     }
   }
-  // Messages are read on the message card (unread ones wait there until closed), not in the notice.
+  // Messages wait on screen with the updates until dismissed, and stay in the log after.
   if (texts.length === 0) return after
   return { ...after, messages: messagesNow }
 }
@@ -729,9 +756,9 @@ export function waitUntilCharged(campaign: Campaign, roverDistance: number): Cam
 
 export function skipLink(campaign: Campaign, roverDistance: number): Campaign {
   const item = campaign.outbound[0]
-  if (!item) return say(campaign, 'Nothing to send.')
+  if (!item) return hint(campaign, 'Nothing to send.')
   const remaining = transferRemainingSeconds(item.transfer, roverDistance, radioFor(campaign))
-  if (remaining == null) return say(campaign, 'No link from here. Get closer to the rover.')
+  if (remaining == null) return hint(campaign, 'No link from here. Get closer to the rover.')
   if (remaining <= 0) return campaign
   return waitSeconds(campaign, remaining, roverDistance)
 }
@@ -741,7 +768,7 @@ export function skipLink(campaign: Campaign, roverDistance: number): Campaign {
  * scene plays the few seconds of arm motion first; this is the moment it ends.
  */
 export function cleanPanel(campaign: Campaign): Campaign {
-  if (campaign.panelDust <= 0) return say(campaign, 'The panel is already clean.')
+  if (campaign.panelDust <= 0) return hint(campaign, 'The panel is already clean.')
   return { ...campaign, panelDust: 0 }
 }
 
@@ -1080,5 +1107,31 @@ function sunlight(absSeconds: number): number {
 
 function say(campaign: Campaign, notice: string): Campaign {
   return { ...campaign, notice, noticeId: campaign.noticeId + 1 }
+}
+
+/** A short answer to a key press: shown for a moment, never logged. */
+export function hint(campaign: Campaign, text: string): Campaign {
+  return { ...campaign, hint: text, hintId: campaign.hintId + 1 }
+}
+
+/**
+ * Files the update `after` carries into its log when it is new since `before`.
+ * Every path that changes the campaign goes through the store, which calls this,
+ * so nothing said is lost however briefly it was the notice.
+ */
+export function logNotice(before: Campaign, after: Campaign): Campaign {
+  if (after === before || after.noticeId === before.noticeId || !after.notice) return after
+  const last = after.log[after.log.length - 1]
+  // The same line again (a second press, a repeated warning) is one update, not two.
+  if (last && !last.read && last.text === after.notice) return after
+  const id = (last?.id ?? 0) + 1
+  const log = [...after.log, { id, text: after.notice, at: after.absSeconds, read: false }]
+  return { ...after, log: log.length > logLimit ? log.slice(log.length - logLimit) : log }
+}
+
+/** Dismisses update `id`, or every unread one when id is 'all'. */
+export function readLog(campaign: Campaign, id: number | 'all'): Campaign {
+  if (!campaign.log.some((item) => !item.read && (id === 'all' || item.id === id))) return campaign
+  return { ...campaign, log: campaign.log.map((item) => (item.read || (id !== 'all' && item.id !== id) ? item : { ...item, read: true })) }
 }
 

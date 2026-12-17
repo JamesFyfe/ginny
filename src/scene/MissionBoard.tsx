@@ -32,7 +32,6 @@ import {
 import { roverActivity, roverPose } from '../game/rover.ts'
 import { useSandbox } from '../state/sandbox.ts'
 import { linkBytesPerSecond, signalBars, signalMaxBars, transferRemainingSeconds } from '../game/transfer.ts'
-import type { TeamMessage } from '../game/story.ts'
 import { radioFor, shotRadiusScaleFor, upgradeById } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { hudShutterContext, useFlightHud, type HudState } from './hud.ts'
@@ -72,7 +71,6 @@ export function MissionBoard() {
   const lab = analysisLines(live)
   return (
     <section className="mission panel" aria-label="Missions">
-      <MessageCard live={live} />
       {lab.length > 0 ? (
         <div className="mission-lab">
           {lab.map((line, index) => (
@@ -110,7 +108,6 @@ export function MissionBoard() {
         </div>
       )}
       <MissionHistory items={history} />
-      <MessageLog live={live} />
     </section>
   )
 }
@@ -144,30 +141,6 @@ function MissionHistory({ items }: { items: { state: MissionState; def: MissionD
         ))}
       </ul>
     </details>
-  )
-}
-
-/**
- * The newest unread message from the science team or Percy, held on screen
- * until closed, so a long analysis result can be read at leisure.
- */
-function MessageCard({ live }: { live: Campaign }) {
-  const unread = live.messages.filter((item: TeamMessage) => !item.read).sort((a, b) => a.at - b.at)
-  const first = unread[0]
-  if (!first) return null
-  return (
-    <div className="message-card" role="status">
-      <span className="label">Science team{unread.length > 1 ? ` · 1 of ${unread.length}` : ''}</span>
-      <p>{first.text}</p>
-      <button
-        type="button"
-        className="message-close"
-        onMouseDown={keepFlightKeys}
-        onClick={() => useCampaign.getState().readMessage(first.id)}
-      >
-        {unread.length > 1 ? 'Next' : 'Close'}
-      </button>
-    </div>
   )
 }
 
@@ -568,35 +541,5 @@ function EmptyBoard({ live }: { live: Campaign }) {
       </header>
       <p className="mission-brief">{body}</p>
     </div>
-  )
-}
-
-/**
- * The science team's messages and Percy's analysis results, unread first, then
- * newest. Opening the list marks them read.
- */
-function MessageLog({ live }: { live: Campaign }) {
-  if (live.messages.length === 0) return null
-  const unread = live.messages.filter((item) => !item.read).length
-  const sorted = [...live.messages].sort((a, b) => Number(a.read) - Number(b.read) || b.at - a.at)
-  return (
-    <details
-      className="mission-messages"
-      onToggle={(event) => {
-        if (event.currentTarget.open) useCampaign.getState().readMessages()
-      }}
-    >
-      <summary className="label" onMouseDown={keepFlightKeys}>
-        Science team · {unread > 0 ? `${unread} new` : `${live.messages.length} messages`}
-      </summary>
-      <ul className="mission-locked">
-        {sorted.map((item) => (
-          <li key={item.id}>
-            {item.read ? null : <small>New</small>}
-            {item.text}
-          </li>
-        ))}
-      </ul>
-    </details>
   )
 }

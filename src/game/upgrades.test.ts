@@ -153,7 +153,7 @@ describe('offers and buying', () => {
     const after = buyUpgrade(poor, 'battery-1')
     expect(after.insight).toBe(poor.insight)
     expect(after.owned).toEqual([])
-    expect(after.notice).toMatch(new RegExp(`needs ${cost('battery-1')} Insight`))
+    expect(after.hint).toMatch(new RegExp(`needs ${cost('battery-1')} Insight`))
   })
 
   it('refuses one not offered yet', () => {
@@ -382,7 +382,7 @@ describe('panel dust', () => {
     expect(cleaned.notice).toBe(dusty.notice)
     const already = cleanPanel(campaign())
     expect(already.absSeconds).toBe(campaign().absSeconds)
-    expect(already.notice).toMatch(/already clean/)
+    expect(already.hint).toMatch(/already clean/)
   })
 
   it('does not charge or send with the rotors turning, even on the ground', () => {
@@ -483,7 +483,7 @@ describe('the upgrade ladder', () => {
     const refused = buyUpgrade(rich, 'rotors-2')
     expect(refused.owned).toEqual([])
     expect(refused.insight).toBe(1000)
-    expect(refused.notice).toMatch(/Float rock/)
+    expect(refused.hint).toMatch(/Float rock/)
     const stocked = { ...rich, materials: ['float-rock'] }
     expect(buyCheck(stocked, 'rotors-2')).toBe('ok')
     const once = buyUpgrade(stocked, 'rotors-2')

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { releaseMouse } from './pointer.ts'
 
-export type MenuPage = 'main' | 'gallery' | 'controls' | 'restart'
+export type MenuPage = 'main' | 'gallery' | 'log' | 'controls' | 'restart'
 
 /** The pause menu's page, or null when it is closed. The game pauses while it is open. */
 export const useMenu = create<{ page: MenuPage | null }>(() => ({ page: null }))

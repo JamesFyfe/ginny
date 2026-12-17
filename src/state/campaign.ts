@@ -20,6 +20,9 @@ import {
   takeSampleNow,
   toggleLight,
   readMessages,
+  hint,
+  logNotice,
+  readLog,
   wakeFromSleep,
   type Campaign,
   type CampaignTick,
@@ -73,8 +76,9 @@ type CampaignStore = {
   autosave: (craft: ResumePose) => void
   commit: () => void
   restore: () => void
-  clearNotice: () => void
-  /** Show a one-off line in the notice, such as a hint for a key that did nothing. */
+  /** Dismiss update `id` from the screen (it stays in the log), or every one. */
+  dismiss: (id: number | 'all') => void
+  /** Show a short hint for a key that did nothing. It fades; it is not logged. */
   notify: (text: string) => void
   /** L: switch the landing light, when one is fitted. */
   toggleLight: () => void
@@ -175,7 +179,12 @@ function topUp(live: Campaign): Campaign {
   return live.batteryWh === full ? live : { ...live, batteryWh: full }
 }
 
-export const useCampaign = create<CampaignStore>((set, get) => ({
+export const useCampaign = create<CampaignStore>((rawSet, get) => {
+  // Every change to the live campaign files its new update (if any) in the log.
+  const set = (partial: Partial<CampaignStore>) => {
+    rawSet(partial.live ? { ...partial, live: logNotice(get().live, partial.live) } : partial)
+  }
+  return {
   ...startFrom(campaignFromSave(useSave.getState())),
   focus: (id) => {
     set({ live: focusMission(get().live, id) })
@@ -269,14 +278,14 @@ export const useCampaign = create<CampaignStore>((set, get) => ({
   restore: () => {
     const noticeId = get().live.noticeId + 1
     const point = get().savePoint
-    const live = { ...cloneCampaign(point), notice: restartNotice(point), noticeId }
+    // The log runs on through a crash: what happened still happened, and the restart joins it.
+    const live = { ...cloneCampaign(point), log: get().live.log.map((item) => ({ ...item })), notice: restartNotice(point), noticeId }
     set({ live, spoolDown: true, sleep: null })
     // A reload after a crash must not undo the crash.
     storeResume(cloneCampaign(point), spawnPose(point))
   },
   notify: (text) => {
-    const live = get().live
-    set({ live: { ...live, notice: text, noticeId: live.noticeId + 1 } })
+    set({ live: hint(get().live, text) })
   },
   toggleLight: () => {
     set({ live: toggleLight(get().live) })
@@ -284,12 +293,10 @@ export const useCampaign = create<CampaignStore>((set, get) => ({
   readMessages: () => {
     set({ live: readMessages(get().live) })
   },
-  clearNotice: () => {
-    const live = get().live
-    if (!live.notice) return
-    set({ live: { ...live, notice: '' } })
+  dismiss: (id) => {
+    set({ live: readLog(get().live, id) })
   },
-}))
+}})
 
 subscribeSaveRehydrate((saved) => {
   useCampaign.setState(startFrom(campaignFromSave(saved)))
