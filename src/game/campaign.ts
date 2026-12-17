@@ -160,8 +160,12 @@ export type LogEntry = { id: number; text: string; at: number; read: boolean }
 const logLimit = 300
 
 export type CampaignTick = {
+  /** Real seconds. Flight, rotor draw and dust use it; the world clock runs it times clockRate. */
   dt: number
+  /** Rotor draw, W, spent over real seconds. */
   drawWatts: number
+  /** Game seconds per real second. Default timeTuning.clockRate; 0 holds the world clock (the workshop is open). */
+  clockRate?: number
   /** Metres from the helicopter to the rover, used as the radio path. */
   roverDistance: number
   /** Height above ground, m. With rotorSpeed, drives panel dust; both default to no dust. */
@@ -644,23 +648,21 @@ function formatHour(hour: number): string {
 }
 
 function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
-  if (tick.dt <= 0) return campaign
+  if (!(tick.dt > 0)) return campaign
+  // Ginny lives in real seconds; the world runs on the faster game clock.
+  const gameDt = tick.dt * Math.max(0, tick.clockRate ?? timeTuning.clockRate)
   // Any rotor motion stops the panel charging and the radio sending: the power goes to the rotors.
   const spinning = tick.rotorSpeed != null && rotorsTurning(tick.rotorSpeed)
   const sun = spinning ? 0 : sunlight(campaign.absSeconds)
   // Parked, the pack keeps itself warm at night; in flight the motors do.
   const heating = spinning ? 0 : heatingWatts(campaign.owned, campaign.absSeconds, tick.craft ?? null)
   const topUp = tick.grounded && !spinning ? percyChargeWatts(tick.roverDistance, campaign.owned) : 0
-  const batteryWh = stepBattery(
-    campaign.batteryWh,
-    tick.dt,
-    tick.drawWatts + heating - topUp,
-    sun,
-    campaignTuning.weather,
-    panelFactor(campaign.panelDust),
-    powerFor(campaign),
-  )
-  const absSeconds = addSeconds(campaign.absSeconds, tick.dt)
+  const power = powerFor(campaign)
+  const panel = panelFactor(campaign.panelDust)
+  // The rotors draw over real seconds; the panel, Percy and the heater work over game seconds.
+  const flown = stepBattery(campaign.batteryWh, tick.dt, tick.drawWatts, 0, campaignTuning.weather, panel, power)
+  const batteryWh = stepBattery(flown, gameDt, heating - topUp, sun, campaignTuning.weather, panel, power)
+  const absSeconds = addSeconds(campaign.absSeconds, gameDt)
   const panelDust =
     tick.agl == null || tick.rotorSpeed == null
       ? campaign.panelDust
@@ -669,11 +671,13 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   const stepped = { ...campaign, batteryWh, absSeconds, panelDust, peakAgl }
   // The link only runs on the ground with the rotors stopped; otherwise the queue waits where it is.
   let next =
-    tick.airborne || spinning ? refreshMissions(stepped) : advanceOutbound(stepped, tick.dt, tick.roverDistance)
+    tick.airborne || spinning ? refreshMissions(stepped) : advanceOutbound(stepped, gameDt, tick.roverDistance)
   // On the ground the climb so far is spent: the next arrive shot with a climb needs a new flight.
   if (tick.grounded && tick.craft) next = { ...landAt(next, tick.craft.x, tick.craft.z), peakAgl: 0 }
   next = labStep(next)
-  next = advanceRover(next, campaign.absSeconds, tick.dt, tick.craft, tick.holdRover, tick.roverPace)
+  // Landed within arm's reach, Ginny is Percy's: it waits for her to leave before driving on.
+  const hold = tick.holdRover || (tick.grounded === true && besidePercy(tick.roverDistance))
+  next = advanceRover(next, campaign.absSeconds, gameDt, tick.craft, hold, tick.roverPace)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
   if (emptied && next.notice === campaign.notice) {
     const dark = sunAt(campaign.absSeconds, timeTuning).elevation <= 0
@@ -813,11 +817,11 @@ export function completeMissionNow(campaign: Campaign, id: string): Campaign {
 }
 
 /**
- * What a sleep waits for. `time` is a set number of seconds; the rest end early
- * once met. `install` is Percy's arm fitting an upgrade: Percy stays put and the
- * upgrade goes on when it ends.
+ * What a sleep waits for; each ends once met. `install` is Percy's arm fitting an
+ * upgrade: Percy stays put and the upgrade goes on when it ends. The sleep prompt
+ * (src/game/sleep.ts) says when each is worth offering.
  */
-export type SleepGoal = 'time' | 'charge' | 'send' | 'parked' | 'analysis' | 'sunrise' | 'install'
+export type SleepGoal = 'charge' | 'send' | 'parked' | 'analysis' | 'sunrise' | 'install'
 
 /** A sleep under way. The scene plays it forward a slice per frame so the world can be seen moving. */
 export type SleepRun = {
@@ -883,16 +887,9 @@ export function sunriseWakeSeconds(now: number): number | null {
  * nothing to wait for. Percy keeps driving while Ginny sleeps, so the send and
  * charge times are estimates; the sleep itself re-checks the goal as it goes.
  */
-export function planSleep(
-  campaign: Campaign,
-  goal: SleepGoal,
-  roverDistance: number,
-  seconds = 0,
-): SleepRun | null {
+export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: number): SleepRun | null {
   let length: number | null = null
-  if (goal === 'time') {
-    length = Number.isFinite(seconds) && seconds > 0 ? Math.min(seconds, timeTuning.solSeconds) : null
-  } else if (goal === 'charge') {
+  if (goal === 'charge') {
     if (batteryFraction(campaign.batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction) {
       length = waitUntilCharged(campaign, roverDistance).absSeconds - campaign.absSeconds
     }
@@ -934,8 +931,8 @@ export function sleepStep(
   craft?: CraftNearRover,
 ): { campaign: Campaign; run: SleepRun; done: boolean } {
   const step = Math.max(0, Math.min(slice, run.seconds - run.elapsed))
-  // Percy's arm is busy with Ginny during an install, so it does not drive off.
-  const hold = run.goal === 'install'
+  // Percy's arm is busy with Ginny during an install, and parked beside it she holds it anyway.
+  const hold = run.goal === 'install' || besidePercy(roverDistance)
   const next = step > 0 ? advanceWait(campaign, step, roverDistance, craft, hold) : campaign
   const elapsed = run.elapsed + step
   const done = elapsed >= run.seconds - 1e-6 || sleepGoalMet(next, run, roverDistance)
@@ -1108,9 +1105,17 @@ function advanceOutbound(campaign: Campaign, dt: number, distance: number): Camp
   return refreshMissions({ ...campaign, insight, missions: missionStates, files, outbound }, awardText)
 }
 
+/**
+ * Ginny within reach of Percy's arm. Landed there, Percy holds still until she
+ * takes off or moves away: the workshop, the hand-over and the charge are hers.
+ */
+export function besidePercy(roverDistance: number): boolean {
+  return roverDistance <= campaignTuning.armRadius
+}
+
 /** Watts Percy's RTG gives Ginny when she is parked within arm's reach, rotors stopped; 0 farther off. */
 export function percyChargeWatts(roverDistance: number, owned: readonly string[] = []): number {
-  return roverDistance <= campaignTuning.armRadius ? percyChargeFor(owned) : 0
+  return besidePercy(roverDistance) ? percyChargeFor(owned) : 0
 }
 
 function sunlight(absSeconds: number): number {

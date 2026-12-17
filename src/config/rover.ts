@@ -7,6 +7,7 @@ import type { RockKeepOut } from '../game/rocks.ts'
 import { plan, roverRoutePlan, routeStops, type PlanPoint } from './map.ts'
 import { departures } from './departures.ts'
 import { roverPlacement } from './tuning.ts'
+import { timeTuning } from './time.ts'
 
 export type RoverStopDef = {
   name: string
@@ -19,11 +20,17 @@ export type RoverStopDef = {
 }
 
 export const roverTuning = {
-  /** About 1 mph. */
-  speed: 0.45,
-  /** Local hours, from time.ts clockAt. The rover only rolls inside this window. */
-  driveStartHour: 9,
-  driveEndHour: 16,
+  /**
+   * Game metres per game second: 0.75 m/s as seen on screen at timeTuning.clockRate.
+   * Not the real rover's pace; a steady crawl that is often seen moving.
+   */
+  speed: 0.75 / timeTuning.clockRate,
+  /**
+   * Local hours, from time.ts clockAt. The rover only rolls inside this window, sunup to
+   * near sunset: about 35 real minutes, about 1.6 km.
+   */
+  driveStartHour: 6.5,
+  driveEndHour: 18,
   /** Metres either side of a corner over which the heading swings to the next leg. */
   turnBlend: 2.5,
   /** Half the wheelbase and half the track, for sampling the ground tilt. */
@@ -56,11 +63,11 @@ export const roverTuning = {
   startRampSeconds: 3,
   faceAheadMaxSeconds: 4,
   /**
-   * After a science stop's work, drive-window seconds Percy stays parked while its
-   * arm folds away. A rule of the game, not the animation: Percy drives on when it
-   * is up, whatever the arm model is doing.
+   * After a science stop's work, drive-window game seconds Percy stays parked while its
+   * arm folds away: 25 real seconds. A rule of the game, not the animation: Percy drives
+   * on when it is up, whatever the arm model is doing.
    */
-  stowSeconds: 25,
+  stowSeconds: 25 * timeTuning.clockRate,
 } as const
 
 /** What Percy does when it stops on a drive. Each kind has its own arm motion. */
@@ -73,8 +80,9 @@ export type RoverScienceDef = {
   at: number
   kind: RoverScienceKind
   /**
-   * How long it works there, in drive-window minutes. Night pauses the work, like driving.
-   * Awake, the clock runs at real time, so keep these short enough to watch.
+   * How long it works there, in drive-window game minutes. Night pauses the work, like
+   * driving. At timeTuning.clockRate a game minute is 3 real seconds: 20 minutes is a
+   * minute to fly over and watch, short enough that Percy is mostly driving.
    */
   minutes: number
   /** A find this stop makes (src/content/finds.json id), which can open missions. Made when the work finishes. */
@@ -93,19 +101,19 @@ export type RoverScienceDef = {
  * of it at work (`roverWorking` on a shot).
  */
 export const roverScienceStops: readonly RoverScienceDef[] = [
-  { leg: 0, at: 0.48, kind: 'abrade', minutes: 4 },
-  { leg: 1, at: 0.3, kind: 'abrade', minutes: 4, find: 'pebbles' },
-  { leg: 1, at: 0.72, kind: 'drill', minutes: 6 },
-  { leg: 2, at: 0.5, kind: 'abrade', minutes: 4 },
-  { leg: 3, at: 0.4, kind: 'drill', minutes: 6, find: 'carbonate-vein' },
-  { leg: 4, at: 0.55, kind: 'proximity', minutes: 3 },
-  { leg: 5, at: 0.5, kind: 'abrade', minutes: 4 },
-  { leg: 6, at: 0.45, kind: 'drill', minutes: 6 },
-  { leg: 7, at: 0.5, kind: 'proximity', minutes: 3, find: 'sinter-texture' },
+  { leg: 0, at: 0.48, kind: 'abrade', minutes: 20 },
+  { leg: 1, at: 0.3, kind: 'abrade', minutes: 20, find: 'pebbles' },
+  { leg: 1, at: 0.72, kind: 'drill', minutes: 30 },
+  { leg: 2, at: 0.5, kind: 'abrade', minutes: 20 },
+  { leg: 3, at: 0.4, kind: 'drill', minutes: 30, find: 'carbonate-vein' },
+  { leg: 4, at: 0.55, kind: 'proximity', minutes: 20 },
+  { leg: 5, at: 0.5, kind: 'abrade', minutes: 20 },
+  { leg: 6, at: 0.45, kind: 'drill', minutes: 30 },
+  { leg: 7, at: 0.5, kind: 'proximity', minutes: 20, find: 'sinter-texture' },
   // At Sinter (stop 8): a close look at the terrace while SuperCam zaps it; the microphone picks up the tone.
-  { leg: 8, at: 0, kind: 'proximity', minutes: 4, find: 'the-tone', onArrival: true },
-  { leg: 8, at: 0.5, kind: 'abrade', minutes: 4 },
-  { leg: 9, at: 0.45, kind: 'drill', minutes: 6, find: 'tone-summit' },
+  { leg: 8, at: 0, kind: 'proximity', minutes: 20, find: 'the-tone', onArrival: true },
+  { leg: 8, at: 0.5, kind: 'abrade', minutes: 20 },
+  { leg: 9, at: 0.45, kind: 'drill', minutes: 30, find: 'tone-summit' },
 ]
 
 /**
@@ -115,10 +123,10 @@ export const roverScienceStops: readonly RoverScienceDef[] = [
  * starts a fresh plan, so a departure inside the window always rolls at once.
  */
 export const roverDailyDrive = {
-  /** Open ground, metres a sol: about 22 real minutes of driving at roverTuning.speed. */
-  open: 600,
-  /** Rough, scouted legs, metres a sol: about 9 minutes. */
-  rough: 250,
+  /** Open ground, metres a sol. Above any open leg: Percy drives each one through in a sol. */
+  open: 1500,
+  /** Rough, scouted legs, metres a sol: the a'a leg (about 1.1 km) still fits in one. */
+  rough: 1000,
   /**
    * Percy finishes the leg instead of parking when what would be left after the
    * day's limit is under this share of the limit, so it never parks a stone's throw short.
@@ -133,11 +141,10 @@ export const roverRoughLegs: readonly number[] = [2, 6, 9]
 
 /**
  * Legs planned as a number of sols instead of metres a sol: the day's limit is the
- * leg's length over this. The canyon leg is 3 km, far past what the rough rate
- * allows in the time the player spends on the two canyon flights, so it is one
- * sol's drive on the graded track: Percy reaches the canyon head while Ginny flies the canyon.
+ * leg's length over this. The canyon leg is 3 km, more than one drive window holds,
+ * so it is two sols on the graded track: Percy reaches the canyon head while Ginny flies the canyon.
  */
-export const roverLegSols: Readonly<Record<number, number>> = { 6: 1 }
+export const roverLegSols: Readonly<Record<number, number>> = { 6: 2 }
 
 export function roverLegKind(leg: number): RoverLegKind {
   return roverRoughLegs.includes(leg) ? 'rough' : 'open'

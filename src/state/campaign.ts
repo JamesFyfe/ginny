@@ -50,10 +50,10 @@ type CampaignStore = {
   /** The sleep being played forward, or null when awake. Ginny holds still while it runs. */
   sleep: SleepRun | null
   /**
-   * Fall asleep toward `goal`: a set number of seconds (up to a sol), a full
-   * battery, every file sent, or Percy's next stop. The scene plays it with sleepTick.
+   * Fall asleep toward `goal`: morning, a full battery, every file sent, Percy's
+   * next stop or an analysis. The scene plays it with sleepTick.
    */
-  startSleep: (goal: SleepGoal, roverDistance: number, seconds?: number) => void
+  startSleep: (goal: SleepGoal, roverDistance: number) => void
   /** One frame of the sleep: `realSeconds` of wall time, fast-forwarded. */
   sleepTick: (realSeconds: number, roverDistance: number, horizontalMetres: number, craft?: CraftNearRover) => void
   /** Skip the rest of the sleep at once. */
@@ -157,7 +157,7 @@ function spawnPose(campaign: Campaign): ResumePose {
 export function restartNotice(saved: Campaign): string {
   const pct = Math.round(batteryFraction(saved.batteryWh, powerFor(saved)) * 100)
   if (pct >= campaignTuning.restartChargeHint * 100) return 'Restarted from the last save at Percy.'
-  return `Restarted from the last save at Percy, with ${pct}% charge. Sleep to charge before you fly again.`
+  return `Restarted from the last save at Percy, with ${pct}% charge. Let it charge before you fly again.`
 }
 
 /** Real seconds a sleep plays over: longer sleeps run longer, up to the cap at a sol. Installs play slower. */
@@ -210,9 +210,9 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     set({ live: topUp(stepCampaign(get().live, tick)) })
   },
   sleep: null,
-  startSleep: (goal, roverDistance, seconds) => {
+  startSleep: (goal, roverDistance) => {
     if (get().sleep) return
-    const run = planSleep(get().live, goal, roverDistance, seconds)
+    const run = planSleep(get().live, goal, roverDistance)
     if (!run) return
     set({ sleep: run, spoolDown: true })
   },

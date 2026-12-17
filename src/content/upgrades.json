@@ -57,7 +57,7 @@
     "cost": 35,
     "stop": 1,
     "installMinutes": 3,
-    "effects": { "percyChargeWatts": 45 }
+    "effects": { "percyChargeWatts": 20 }
   },
   {
     "id": "rotors-1",
@@ -151,7 +151,7 @@
     "cost": 60,
     "stop": 4,
     "installMinutes": 4,
-    "effects": { "percyChargeWatts": 60 },
+    "effects": { "percyChargeWatts": 30 },
     "material": "knoll-pebbles"
   },
   {

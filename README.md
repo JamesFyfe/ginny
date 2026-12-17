@@ -18,8 +18,9 @@ npm run build
 - R or Space raises power, Left Shift lowers it
 - H switches between assisted and manual flight. Assisted is the default: releasing the sticks levels the helicopter, power holds a hover, power-down targets a descent, and horizontal speed bleeds off. Manual keeps pitch, roll, and power where you leave them.
 - C switches between the chase camera and the drone camera. Move the mouse to orbit the chase camera or tilt the drone camera down, and click the scene to capture it. Backspace resets to the last save.
-- P takes a photo, only in the drone camera view, so what is on screen is what is shot. Parked beside the rover, F opens the rover workshop; Esc or its × closes it. Percy (Perseverance) holds still while it is open, and its arm blows the dust off Ginny's panel in a few seconds.
+- P takes a photo, only in the drone camera view, so what is on screen is what is shot. Parked beside the rover, F opens the rover workshop; Esc or its × closes it. Percy (Perseverance) holds still while Ginny is landed beside it, the clock holds while the workshop is open, and its arm blows the dust off Ginny's panel in a few seconds.
 - L switches the landing light on and off, once Percy has fitted one. At night photos come out black without it.
+- Z takes the sleep prompt's offer when one shows top middle (at night, during a long charge or send, or while waiting on Percy), and wakes. The game clock runs 20× while you are awake.
 - Esc frees the mouse without pausing; only the menu pauses. Esc again opens the menu.
 - Menu → Sandbox mode: unlimited battery, no crashes or damage, and a Skip button on each mission.
 - Gamepad: left stick pitch and roll, right stick yaw, triggers power, A flight mode, Y camera, X photo (drone view) / workshop (chase view), B reset

@@ -17,7 +17,7 @@ Ginny is a browser game. You fly a stretched Mars helicopter beside the rover Pe
 2. Fly out, photograph, sample or scan the target, land.
 3. Land in radio range of Percy with the rotors stopped: files send. Samples are handed over at Percy's arm.
 4. Insight is paid when the last file arrives, or when Percy's analysis comes back for sample missions.
-5. Sleep to charge (time skips). Return to Percy for upgrades, panel cleaning and a save.
+5. Charge: a minute or two beside Percy, about five minutes on the panel. The clock runs 20× awake, so charging, sending and Percy's drives pass in real minutes; sleep skips nights and long waits. Return to Percy for upgrades, panel cleaning and a save.
 
 Files never send in flight, and the panel never charges while the rotors turn. This is deliberate: landing somewhere Percy can see you is the end of every mission, and the canyon's radio shadow depends on it.
 
@@ -82,11 +82,12 @@ NASA's Perseverance and Ingenuity models, exported as GLB in metres, rotors sepa
 
 ## Status
 
-**Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map at full detail; the whole layout ([map.md](map.md)) blocked out at low detail with every mission site landable, and Umbra Tube as a roofed trench; sky and sun; battery, solar, panel dust and cleaning, night battery heating; sols, clock, sleep options and the sleep time-lapse; radio transfer; save points; all 47 missions on the board, required and optional, with briefings resolved from the map; Percy's daily drive, scouted rough legs, finds and science stops; samples, hand-over and the lab with materials; instruments (spectrometer, radar), night and landing-light shots; the workshop with all 23 upgrades; science team messages; the ending; wind; audio; sandbox mode. A headless test plays the required path to the ending (`src/game/playthrough.test.ts`).
+**Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map at full detail; the whole layout ([map.md](map.md)) blocked out at low detail with every mission site landable, and Umbra Tube as a roofed trench; sky and sun; battery, solar, panel dust and cleaning, night battery heating; sols and a 20× clock, the sleep prompt and the sleep time-lapse; radio transfer; save points; all 47 missions on the board, required and optional, with briefings resolved from the map; Percy's daily drive, scouted rough legs, finds and science stops; samples, hand-over and the lab with materials; instruments (spectrometer, radar), night and landing-light shots; the workshop with all 23 upgrades; science team messages; the ending; wind; audio; sandbox mode. A headless test plays the required path to the ending (`src/game/playthrough.test.ts`).
 
 **Next, in order:**
 1. Flight retune to the remaining targets above (drag, power with speed, tilt, thrust).
-2. Playtest the full path and tune: playtime, Percy's daily drive, heating, landing light, the ending.
-3. Terrain detail for the new areas: canyon walls and terraces, the volcano's lobes and side craters, foothills rock, the tube's interior.
-4. Storms.
-5. Polish: menus, tutorial, settings, credits.
+2. Playtest the full path and tune: playtime and the clock rate, Percy's pace and waits, charge times, heating, landing light, the ending.
+3. Night missions under the fast clock: Dawn frost and Warm skylights need a way to wait for dark or for just before dawn (the sleep prompt only offers the morning).
+4. Terrain detail for the new areas: canyon walls and terraces, the volcano's lobes and side craters, foothills rock, the tube's interior.
+5. Storms.
+6. Polish: menus, tutorial, settings, credits.

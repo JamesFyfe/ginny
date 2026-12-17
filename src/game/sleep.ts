@@ -1,0 +1,158 @@
+/**
+ * When the game offers a sleep. Awake, the clock already runs fast (timeTuning.clockRate),
+ * so a sleep is only offered when waiting would be long or there is nothing to do:
+ * at night, while a charge or a send has a while to go, or while Ginny waits on Percy
+ * with no mission to fly. Plain data in, plain data out; the scene shows the prompt.
+ */
+
+import { campaignTuning } from '../config/campaign.ts'
+import { timeTuning } from '../config/time.ts'
+import { heatingWatts } from './cold.ts'
+import {
+  besidePercy,
+  percyChargeWatts,
+  sendRemainingSeconds,
+  sunriseWakeSeconds,
+  type Campaign,
+  type SleepGoal,
+} from './campaign.ts'
+import { panelFactor } from './dust.ts'
+import { analysisEtaSeconds } from './lab.ts'
+import { batteryFraction, stepBattery } from './power.ts'
+import { departureReady, roverNextPark, roverStopName, type CraftNearRover } from './rover.ts'
+import { clockAt, marsHourSeconds, sunAt, sunFactor } from './time.ts'
+import { powerFor } from './upgrades.ts'
+
+export type SleepOffer = {
+  goal: SleepGoal
+  /** Why the prompt is up: "Charging · full in about 4 min". */
+  reason: string
+  /** The button: "Sleep until charged". */
+  action: string
+  /** Game seconds the sleep should take, as estimated now. */
+  gameSeconds: number
+}
+
+export type SleepContext = {
+  /** Metres to Percy, as the radio path. */
+  roverDistance: number
+  /** Where Ginny is parked, for the battery heater. */
+  craft?: Pick<CraftNearRover, 'x' | 'z'> | null
+  /** Game seconds per real second. Default timeTuning.clockRate. */
+  clockRate?: number
+}
+
+/** Charge estimates look this far ahead; a slower charge is a night's job ("until morning"). */
+const chargeLookahead = 6 * marsHourSeconds(timeTuning)
+const chargeStep = 60
+
+/**
+ * Game seconds until the pack is full where Ginny is parked, or null when it will
+ * not fill within the lookahead (night, a dark panel). Battery only: cheap enough
+ * for the HUD.
+ */
+export function chargeEtaSeconds(campaign: Campaign, context: SleepContext): number | null {
+  const power = powerFor(campaign)
+  if (batteryFraction(campaign.batteryWh, power) >= campaignTuning.chargedFraction) return 0
+  const panel = panelFactor(campaign.panelDust)
+  const topUp = percyChargeWatts(context.roverDistance, campaign.owned)
+  const full = power.capacityWh * campaignTuning.chargedFraction
+  let wh = campaign.batteryWh
+  for (let t = 0; t < chargeLookahead; t += chargeStep) {
+    const at = campaign.absSeconds + t
+    const sun = sunFactor(sunAt(at, timeTuning).elevation)
+    const draw = heatingWatts(campaign.owned, at, context.craft ?? null) - topUp
+    wh = stepBattery(wh, chargeStep, draw, sun, campaignTuning.weather, panel, power)
+    if (wh >= full) return t + chargeStep
+  }
+  return null
+}
+
+/** Evening (Percy's drive window has closed) or night: "until morning" makes sense. */
+export function eveningOrNight(now: number): boolean {
+  return sunAt(now, timeTuning).elevation <= 0 || clockAt(now, timeTuning).hour >= campaignTuning.eveningHour
+}
+
+/** Nothing on the board to fly: every open mission is waiting on files or an analysis. */
+export function nothingToFly(campaign: Pick<Campaign, 'missions'>): boolean {
+  return !campaign.missions.some((mission) => mission.status === 'available' || mission.status === 'active')
+}
+
+/** "about 4 min", "under a minute": real time, as the player will wait it. */
+export function realWait(gameSeconds: number, clockRate: number = timeTuning.clockRate): string {
+  const real = gameSeconds / Math.max(clockRate, 1e-6)
+  if (real < 60) return 'under a minute'
+  return `about ${Math.round(real / 60)} min`
+}
+
+/**
+ * The sleeps worth offering now, most useful first, for Ginny parked on the ground.
+ * Empty most of the time: the clock is already fast.
+ */
+export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOffer[] {
+  const rate = context.clockRate ?? timeTuning.clockRate
+  const long = (gameSeconds: number) => gameSeconds / Math.max(rate, 1e-6) >= campaignTuning.promptMinRealSeconds
+  const now = campaign.absSeconds
+  const offers: SleepOffer[] = []
+
+  if (eveningOrNight(now)) {
+    const sunrise = sunriseWakeSeconds(now)
+    if (sunrise != null) {
+      const dark = sunAt(now, timeTuning).elevation <= 0
+      offers.push({
+        goal: 'sunrise',
+        reason: dark ? 'Night · nothing charges from the sun until morning' : 'Evening · Percy has stopped driving for the day',
+        action: 'Sleep until morning',
+        gameSeconds: sunrise,
+      })
+    }
+  }
+
+  if (nothingToFly(campaign)) {
+    // Beside Percy, Ginny holds it: it cannot drive off while she sleeps there.
+    const canDepart = departureReady(campaign.rover.stop, campaign.missions, now)
+    const park = besidePercy(context.roverDistance) ? null : roverNextPark(campaign.rover, now, canDepart)
+    if (park) {
+      offers.push({
+        goal: 'parked',
+        reason: park.arrives
+          ? `Nothing to fly until Percy reaches ${roverStopName(park.stop)}`
+          : 'Nothing to fly while Percy drives',
+        action: park.arrives ? `Sleep until Percy reaches ${roverStopName(park.stop)}` : 'Sleep until Percy parks',
+        gameSeconds: park.seconds,
+      })
+    } else {
+      const analysis = analysisEtaSeconds(campaign)
+      if (analysis != null && analysis > 0) {
+        offers.push({
+          goal: 'analysis',
+          reason: `Waiting on Percy's analysis · ${realWait(analysis, rate)}`,
+          action: 'Sleep until the result',
+          gameSeconds: analysis,
+        })
+      }
+    }
+  }
+
+  const send = campaign.outbound.length > 0 ? sendRemainingSeconds(campaign, context.roverDistance) : null
+  if (send != null && send > 0 && long(send)) {
+    offers.push({
+      goal: 'send',
+      reason: `Sending to Percy · ${realWait(send, rate)} left`,
+      action: 'Sleep until sent',
+      gameSeconds: send,
+    })
+  }
+
+  // At night the morning is the answer; a charge is offered by day, or beside Percy.
+  const charge = offers.some((offer) => offer.goal === 'sunrise') && !besidePercy(context.roverDistance) ? null : chargeEtaSeconds(campaign, context)
+  if (charge != null && charge > 0 && long(charge)) {
+    offers.push({
+      goal: 'charge',
+      reason: `Charging · full in ${realWait(charge, rate)}`,
+      action: 'Sleep until charged',
+      gameSeconds: charge,
+    })
+  }
+  return offers
+}

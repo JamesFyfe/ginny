@@ -13,7 +13,7 @@ Rule of thumb: Insight from an area's required missions roughly pays for the nex
 | Sample scoop | `scoop-1` | 0 | 15 | | A small two-piece arm folded under Ginny's side, with a scoop cup at the tip. F swings it down to the ground, landed or from a low hover (under 0.6 m), and scoops loose grains and fragments. Without it there is no sampling at all | Spherule patch, Float rock | Built |
 | Sturdy legs | `legs-1` | 0 | 20 | | Legs take 2.5× the impact; touchdowns settle instead of bouncing (`legDamping`) | | Built |
 | Solar I | `solar-1` | 1 | 35 | | Panel 14 → 20 W peak | | Built |
-| Charge link I | `charge-1` | 1 | 35 | | Percy charge 30 → 45 W | | Built |
+| Charge link I | `charge-1` | 1 | 35 | | Percy charge 10 → 20 W | | Built |
 | Efficient blades (Rotors I) | `rotors-1` | 1 | 45 | | 15% less hover power, 6% more thrust | | Built |
 | Dust-shedding coat | `coating-1` | 1 | 25 | | 60% less panel dust | | Built |
 | Carbon blade edges | `blades-tough` | 1 | 40 | | Blades survive clipping rocks | Pays off in the foothills | Built |
@@ -22,7 +22,7 @@ Rule of thumb: Insight from an area's required missions roughly pays for the nex
 | Drill sampler | `sampler-1` | 3 | 60 | Float rock (iron-nickel for the bit) | Drill tool for rock cores; carry 1 → 2 samples | Quarry floor and later samples | Built |
 | Spectrometer | `spectrometer` | 4 | 50 | Quarry floor mud | Mineral readings, a new shot kind | Two benches | Built |
 | Solar II | `solar-2` | 4 | 60 | Knolls pebbles | Panel 20 → 28 W peak | | Built |
-| Charge link II | `charge-2` | 4 | 60 | Knolls pebbles | Percy charge 45 → 60 W | | Built |
+| Charge link II | `charge-2` | 4 | 60 | Knolls pebbles | Percy charge 20 → 30 W | | Built |
 | Camera II | `camera-2` | 5 | 40 | | Zoom: picture reach and shot radii 1.4× | Foresets helps | Built |
 | Rotors II | `rotors-2` | 5 | 60 | Float rock (iron for the motor magnets) | 12% less hover power, 8% more thrust; stacks with Rotors I and Long blades | The canyon | Built |
 | Gust damper | `gyro-1` | 6 | 50 | | Wind effect halved | The Narrows helps | Built |
@@ -34,7 +34,7 @@ Rule of thumb: Insight from an area's required missions roughly pays for the nex
 
 Material ids in `upgrades.json` are sample ids (`knoll-pebbles`, `float-rock`, `quarry-mud`, `spherule-glass`, `plunge-sediment`, `sinter-silica`, `dim-eye-ice`); the workshop names them, shows Percy's store and the filled sample tubes, and refuses a buy without its material. Every upgrade draws placeholder hardware on Ginny (`src/scene/Drone.tsx`); GLBs can replace them on the same attachment points.
 
-With Battery I, Battery II and Rotors II (the main path), a pack cruises about 2.0 km (`upgrades.test.ts`). Solar I and II raise the panel (14 → 20 → 28 W). Charge link I and II raise what Percy feeds in while Ginny is parked in reach (30 → 45 → 60 W). Both are optional.
+With Battery I, Battery II and Rotors II (the main path), a pack cruises about 2.0 km (`upgrades.test.ts`). Solar I and II raise the panel (14 → 20 → 28 W). Charge link I and II raise what Percy feeds in while Ginny is parked in reach (10 → 20 → 30 W). Both are optional.
 
 ## Required purchases on the main path
 

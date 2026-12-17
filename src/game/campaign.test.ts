@@ -37,7 +37,8 @@ import { terrainHeight } from './terrain.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { linkBytesPerSecond } from './transfer.ts'
 
-const tick = (dt: number, drawWatts = 0, roverDistance = 0) => ({ dt, drawWatts, roverDistance })
+/** One step of `dt` seconds with the clock at real time, so game and real seconds agree. */
+const tick = (dt: number, drawWatts = 0, roverDistance = 0) => ({ dt, drawWatts, roverDistance, clockRate: 1 })
 
 /** Content and tuning values read at run time, so retuning a mission or the radio does not break these. */
 const mission = (id: string) => missionDefs.find((def) => def.id === id)!
@@ -384,7 +385,6 @@ describe('played sleep', () => {
   it('has nothing to plan when there is nothing to wait for', () => {
     expect(planSleep(createCampaign(), 'charge', 0)).toBeNull()
     expect(planSleep(createCampaign(), 'send', 0)).toBeNull()
-    expect(planSleep(createCampaign(), 'time', 0, 0)).toBeNull()
   })
 })
 
@@ -440,10 +440,11 @@ describe('battery empty', () => {
   it('warns once when a flight drains the pack', () => {
     // Enough draw to empty the pack in 100 s, whatever its size.
     const drainWatts = (powerTuning.capacityWh * 3600) / 100
-    const drained = stepCampaign(createCampaign(), tick(200, drainWatts))
+    const flying = { airborne: true, rotorSpeed: 1 }
+    const drained = stepCampaign(createCampaign(), { ...tick(200, drainWatts), ...flying })
     expect(drained.batteryWh).toBe(0)
     expect(drained.notice).toMatch(/battery is empty/i)
-    const again = stepCampaign(drained, tick(1, drainWatts))
+    const again = stepCampaign(drained, { ...tick(1, drainWatts), ...flying })
     expect(again.notice).toBe(drained.notice)
     expect(again.noticeId).toBe(drained.noticeId)
   })

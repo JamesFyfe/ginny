@@ -518,11 +518,11 @@ describe('new upgrade effects', () => {
     expect(powerConfigFor(['solar-1', 'solar-2']).panelPeakWatts).toBe(28)
   })
 
-  it('Charge link I and II: 45 W, then 60 W from Percy', () => {
+  it('Charge link I and II: 20 W, then 30 W from Percy', () => {
     expect(percyChargeFor([])).toBe(campaignTuning.percyChargeWatts)
-    expect(percyChargeFor(['charge-1'])).toBe(45)
-    expect(percyChargeFor(['charge-2'])).toBe(60)
-    expect(percyChargeFor(['charge-1', 'charge-2'])).toBe(60)
+    expect(percyChargeFor(['charge-1'])).toBe(20)
+    expect(percyChargeFor(['charge-2'])).toBe(30)
+    expect(percyChargeFor(['charge-1', 'charge-2'])).toBe(30)
     expect(statChanges([], 'charge-1')[0]).toMatchObject({ key: 'percyChargeWatts', improves: true })
   })
 

@@ -238,9 +238,9 @@ function SoundControls() {
   return (
     <div className="sound-controls">
       <label className="sound-slider">
-        <span className="sleep-slider-head">
+        <span className="sound-slider-head">
           <span>Sound</span>
-          <span className="sleep-time">{muted ? 'Muted' : `${pct}%`}</span>
+          <span className="sound-level">{muted ? 'Muted' : `${pct}%`}</span>
         </span>
         <input
           type="range"

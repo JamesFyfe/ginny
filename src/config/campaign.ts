@@ -16,23 +16,26 @@ export const campaignTuning = {
   /**
    * Parked within arm's reach with the rotors stopped, Percy shares its RTG's power
    * through the umbilical, day or night, W. The real Ingenuity charged from
-   * Perseverance the same way before it was set down.
+   * Perseverance the same way before it was set down. With the panel, an empty
+   * 10 Wh pack fills in about 35 game minutes (under 2 real minutes) at midday.
    */
-  percyChargeWatts: 30,
-  /** A crash restart below this charge share says so, and suggests sleeping before flying again. */
+  percyChargeWatts: 10,
+  /** A crash restart below this charge share says so, and suggests charging before flying again. */
   restartChargeHint: 0.6,
   weather: 1,
-  /** The sleep slider: steps and where it starts, seconds. Its top end is one sol. */
-  sleepStepSeconds: 15 * 60,
-  sleepDefaultSeconds: 60 * 60,
   /** Sleeping to send files will not skip more than two sols. */
   maxWaitSeconds: timeTuning.solSeconds * 2,
   /** Sleep-until-charged runs until the pack is full; this only guards a panel that can never fill it. */
   maxChargeSeconds: timeTuning.solSeconds * 5,
   /** Sleep-until-sunrise wakes this long after the sun is up, so the panel is already charging. Game seconds (30 Mars minutes). */
   sunriseExtraSeconds: timeTuning.solSeconds / 48,
-  /** Local hour from which the sleep menu offers "until morning" (it always does with the sun down). */
-  eveningHour: 16,
+  /** Local hour from which the sleep prompt offers "until morning" (it always does with the sun down): Percy's drive window has closed. */
+  eveningHour: 18,
+  /**
+   * The sleep prompt offers to skip a charge or a send only when it would take at
+   * least this many real seconds awake; anything shorter is quicker to wait out.
+   */
+  promptMinRealSeconds: 20,
   /** Close enough to call the pack full. The taper never needs the last sliver. */
   chargedFraction: 0.995,
   /**

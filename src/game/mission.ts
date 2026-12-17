@@ -800,7 +800,7 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
     }
   }
   if (shot.night && !isNight(ctx.sunElevation)) {
-    return { ok: false, reason: 'need-night', message: 'This one is taken after dark. Wait for sunset (sleep until evening).' }
+    return { ok: false, reason: 'need-night', message: 'This one is taken after dark. Wait for sunset.' }
   }
   if (shot.light && !ctx.lightOn) {
     return { ok: false, reason: 'need-light', message: 'Too dark to see. Switch the landing light on (L).' }

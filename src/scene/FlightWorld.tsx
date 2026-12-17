@@ -295,9 +295,12 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       // Zero while Percy's work is set aside for Ginny, then a head turn and a gentle start.
       const pace = roverPace(atScienceStop)
       const simulatedDt = Math.min(Math.max(dt, 0), flightFixedDt * 8)
+      const workshopOpen = useWorkshop.getState().open
       useCampaign.getState().tick({
         dt: simulatedDt,
         drawWatts: flightPowerWatts(state.rotorSpeed, state.velocity, config),
+        // Reading the workshop costs no game time: the world clock holds while it is open.
+        clockRate: workshopOpen ? 0 : timeTuning.clockRate,
         roverDistance: range.radio,
         agl: flightReadout(state, config, terrain).agl,
         rotorSpeed: state.rotorSpeed,
@@ -306,7 +309,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         // Percy holds still while the workshop is open or its arm is busy with Ginny (and a
         // few seconds after, then while it turns to face ahead). Folding the arm after a
         // science stop is timed in the game rules (roverTuning.stowSeconds), never waited on here.
-        holdRover: useWorkshop.getState().open || cleaning || pace <= 0,
+        holdRover: workshopOpen || cleaning || pace <= 0,
         roverPace: pace,
         craft: craftNear,
       })

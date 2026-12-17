@@ -14,6 +14,7 @@ import {
 } from '../config/rover.ts'
 import { roverWheels } from '../config/tuning.ts'
 import { timeTuning } from '../config/time.ts'
+import { clockAt } from './time.ts'
 import { roverPlacement, terrainTuning } from '../config/tuning.ts'
 import { createCampaign, planSleep, sleepStep, stepCampaign, waitSeconds, type Campaign } from './campaign.ts'
 import { quatRotate } from './quat.ts'
@@ -151,14 +152,15 @@ describe('stepRover', () => {
   it('matches one long step with many frame ticks', () => {
     let ticked = start
     const dt = 1 / 30
-    let t = at(1, 15.97)
+    const from = at(1, roverTuning.driveEndHour - 0.03)
+    let t = from
     for (let i = 0; i < 30 * 60 * 10; i += 1) {
       ticked = stepRover(ticked, dt, t, true).rover
       t += dt
     }
-    const once = stepRover(start, 600, at(1, 15.97), true).rover
+    const once = stepRover(start, 600, from, true).rover
     expect(ticked.distance).toBeCloseTo(once.distance, 5)
-    // 15.97 to 16:00 is three hundredths of a Mars hour, short of the first science stop.
+    // The window's last three hundredths of a Mars hour, short of the first science stop.
     expect(once.distance).toBeCloseTo(0.03 * hr * roverTuning.speed, 6)
   })
 
@@ -378,7 +380,7 @@ describe('campaign drive', () => {
   })
 
   it('drives to Silt Flats over a sleep and says so', () => {
-    const waited = waitSeconds(ready(createCampaign()), 2 * 3600, 4)
+    const waited = waitSeconds(ready(createCampaign()), 4 * 3600, 4)
     expect(waited.rover.stop).toBe(1)
     expect(waited.rover.distance).toBe(stop1)
     expect(waited.notice).toMatch(/Percy has reached Silt Flats/)
@@ -386,8 +388,9 @@ describe('campaign drive', () => {
 
   it('announces the departure in real time and stops for Ginny ahead', () => {
     const campaign = ready(createCampaign())
+    // One real second is clockRate game seconds: 1.5 m on screen.
     const first = stepCampaign(campaign, { dt: 1, drawWatts: 0, roverDistance: 4 })
-    expect(first.rover.distance).toBeCloseTo(roverTuning.speed, 9)
+    expect(first.rover.distance).toBeCloseTo(roverTuning.speed * timeTuning.clockRate, 9)
     const rover: RoverState = { distance: 40, stop: 0 }
     const blocker = { ...roverPoseAt(45), agl: 0 }
     let blocked = { ...campaign, rover }
@@ -427,7 +430,7 @@ describe('science stops', () => {
     expect(roverActivity(stowing.rover)).toBeNull()
     expect(roverAtScience(stowing.rover)?.stowing).toBe(true)
 
-    const done = stepRover(busy.rover, 60, at(1, 12), true)
+    const done = stepRover(busy.rover, 30 + roverTuning.stowSeconds + 60, at(1, 12), true)
     expect(done.events.map((event) => event.kind)).toContain('science-done')
     expect(done.rover.distance).toBeGreaterThan(first.distance)
     expect(roverActivity(done.rover)).toBeNull()
@@ -532,14 +535,12 @@ describe('daily drive', () => {
     const points = [{ x: 0, z: 0 }, { x: 0, z: -first }, { x: 0, z: -(first + second) }]
     return buildRoverRoute(points, stops, 0, 0, [], (leg) => roverDailyDrive[kinds[leg]])
   }
+  /** A faster rover, so a drive window holds more than a day's limit and the limit can be seen. */
+  const fast = { ...roverTuning, speed: roverTuning.speed * 3 }
   const run = (route: ReturnType<typeof straight>, rover: RoverState, dt: number, start: number) =>
-    stepRover(rover, dt, start, true, Infinity, route)
+    stepRover(rover, dt, start, true, Infinity, route, fast)
 
-  it('sets each leg of the route from its kind, within the doc ranges', () => {
-    expect(open).toBeGreaterThanOrEqual(500)
-    expect(open).toBeLessThanOrEqual(600)
-    expect(rough).toBeGreaterThanOrEqual(150)
-    expect(rough).toBeLessThanOrEqual(300)
+  it('sets each leg of the route from its kind, with limits above every leg but the canyon', () => {
     expect(roverRoughLegs).toEqual([2, 6, 9])
     const d = roverRoute.stopDistances
     for (let leg = 0; leg < d.length - 1; leg += 1) {
@@ -547,11 +548,11 @@ describe('daily drive', () => {
       const expected = sols ? (d[leg + 1] - d[leg]) / sols : roverDailyDrive[roverLegKind(leg)]
       expect(roverRoute.daily[leg]).toBeCloseTo(expected, 6)
     }
-    // The canyon leg is one sol's drive, so Percy reaches the head while Ginny flies the canyon.
-    expect(roverRoute.daily[6]).toBeCloseTo(d[7] - d[6], 6)
+    // The canyon leg is two sols' drive, so Percy reaches the head while Ginny flies the canyon.
+    expect(roverRoute.daily[6]).toBeCloseTo((d[7] - d[6]) / 2, 6)
   })
 
-  it('takes a few sols on each leg (printed for tuning)', () => {
+  it('drives each leg in a sol, the canyon in two (printed for tuning)', () => {
     const d = roverRoute.stopDistances
     const rows: string[] = []
     for (let leg = 0; leg < d.length - 1; leg += 1) {
@@ -563,8 +564,9 @@ describe('daily drive', () => {
       expect(rover.stop).toBe(leg + 1)
       const parks = result.events.filter((event) => event.kind === 'parked').length
       const metres = d[leg + 1] - d[leg]
-      rows.push(`leg ${leg} ${Math.round(metres)} m: ${parks + 1} sol(s), ${(metres / roverTuning.speed / 60).toFixed(0)} min driving`)
-      expect(parks + 1).toBeLessThanOrEqual(6)
+      const realMinutes = metres / roverTuning.speed / timeTuning.clockRate / 60
+      rows.push(`leg ${leg} ${Math.round(metres)} m: ${parks + 1} sol(s), ${realMinutes.toFixed(0)} real min driving`)
+      expect(parks + 1, `leg ${leg}`).toBeLessThanOrEqual(leg === 6 ? 2 : 1)
     }
     console.info(`Percy's legs:\n${rows.join('\n')}`)
   })
@@ -584,9 +586,9 @@ describe('daily drive', () => {
     // Night: still parked. Next morning it rolls from 09:00.
     expect(run(route, day.rover, 10 * hr, at(1, 18)).rover).toBe(day.rover)
     const morning = run(route, day.rover, 0.2 * hr, at(2, roverTuning.driveStartHour))
-    expect(morning.rover.distance).toBeCloseTo(open + 0.2 * hr * roverTuning.speed, 6)
+    expect(morning.rover.distance).toBeCloseTo(open + 0.2 * hr * fast.speed, 6)
     expect(morning.rover.driveSol).toBe(2)
-    expect(roverParkedForSol(morning.rover, at(2, 9.5), route)).toBe(false)
+    expect(roverParkedForSol(morning.rover, at(2, roverTuning.driveStartHour + 0.5), route)).toBe(false)
   })
 
   it('matches many frame ticks across the limit', () => {
@@ -605,7 +607,7 @@ describe('daily drive', () => {
   })
 
   it('uses the rough limit on rough legs, and a long sleep cannot jump it a kilometre', () => {
-    const route = straight(100, 2000, ['open', 'rough'])
+    const route = straight(100, 5000, ['open', 'rough'])
     const atB: RoverState = { distance: 100, stop: 1 }
     const sleep = run(route, atB, at(1, 23) - at(1, 10), at(1, 10))
     expect(sleep.rover.distance - 100).toBeCloseTo(rough, 6)
@@ -628,7 +630,7 @@ describe('daily drive', () => {
     const atB: RoverState = { distance: 400, stop: 1 }
     const leg = run(route, { distance: 0, stop: 0 }, 2 * hr, at(1, 9))
     expect(leg.rover).toMatchObject(atB)
-    const off = run(route, leg.rover, 2 * hr, at(1, 11))
+    const off = run(route, leg.rover, 4 * hr, at(1, 11))
     expect(off.rover.distance - 400).toBeCloseTo(open, 6)
   })
 
@@ -636,7 +638,7 @@ describe('daily drive', () => {
     const route = straight(2000, 100)
     const result = run(route, { distance: 0, stop: 0 }, 0.5 * hr, at(1, roverTuning.driveEndHour - 0.25))
     expect(result.events.map((event) => event.kind)).toEqual(['depart', 'parked'])
-    expect(result.rover.distance).toBeCloseTo(0.25 * hr * roverTuning.speed, 6)
+    expect(result.rover.distance).toBeCloseTo(0.25 * hr * fast.speed, 6)
   })
 })
 
@@ -653,11 +655,11 @@ describe('departure at once', () => {
   it('rolls the moment the last departure mission completes inside the drive window', () => {
     for (const hour of [roverTuning.driveStartHour + 0.01, 13, roverTuning.driveEndHour - 0.05]) {
       const next = stepCampaign(lastDone(createCampaign(), at(1, hour)), { dt: 1, drawWatts: 0, roverDistance: 4 })
-      expect(next.rover.distance).toBeCloseTo(roverTuning.speed, 9)
+      expect(next.rover.distance).toBeCloseTo(roverTuning.speed * timeTuning.clockRate, 9)
     }
   })
 
-  it('waits for 09:00 next sol when it completes outside the window', () => {
+  it('waits for the next drive window when it completes outside the window', () => {
     const evening = lastDone(createCampaign(), at(1, roverTuning.driveEndHour + 0.5))
     const night = waitSeconds(evening, at(2, roverTuning.driveStartHour) - evening.absSeconds - 1, 4)
     expect(night.rover.distance).toBe(0)
@@ -697,13 +699,13 @@ describe("Percy's finds", () => {
   it('hears the tone at Sinter minutes after arriving, day or night, without leaving', () => {
     // Just short of Sinter on leg 7, its science done.
     const rover: RoverState = { distance: d[8] - 5, stop: 7, science: scienceFrom(8) }
-    const arrive = stepRover(rover, 60, at(1, 12), false)
+    const arrive = stepRover(rover, 5 / roverTuning.speed + 60, at(1, 12), false)
     expect(arrive.rover.stop).toBe(8)
     // The rest of the same step already works the stop's own science.
     expect(arrive.events.map((event) => event.kind)).toEqual(['arrive', 'science'])
     expect(roverActivity(arrive.rover)?.site.find).toBe('the-tone')
     // Held at Sinter by its missions, at night: the microphone still finishes.
-    const heard = stepRover(arrive.rover, 5 * 60, at(1, 22), false)
+    const heard = stepRover(arrive.rover, roverActivity(arrive.rover)!.site.seconds, at(1, 22), false)
     expect(findsOf(heard.events)).toEqual(['the-tone'])
     expect(heard.rover.distance).toBe(d[8])
     expect(roverActivity(heard.rover)).toBeNull()
@@ -726,7 +728,6 @@ describe("Percy's finds", () => {
 describe('until Percy parks', () => {
   const d = roverRoute.stopDistances
   const scienceFrom = (stop: number) => roverRoute.science.filter((site) => site.distance < d[stop] - 1e-3).length
-  const rough = roverRoute.daily[9]
 
   it('is null when Percy is held at a stop or at the end', () => {
     const campaign = createCampaign()
@@ -734,23 +735,21 @@ describe('until Percy parks', () => {
     expect(roverParkEtaSeconds({ ...campaign, rover: { distance: d[10], stop: 10 } })).toBeNull()
   })
 
-  it('times the park at the daily limit and agrees with roverParkedSince', () => {
-    // Just off Umbra (held there otherwise by its missions).
+  it('times the arrival when the leg fits in the window, and agrees with roverParkedSince', () => {
+    // Just off Umbra (held there otherwise by its missions), first thing in the morning.
     const start: RoverState = { distance: d[9] + 0.01, stop: 9, science: scienceFrom(9) }
-    const now = at(1, 10)
+    const now = at(1, roverTuning.driveStartHour)
     const campaign = { ...createCampaign(), absSeconds: now, rover: start }
     const eta = roverParkEtaSeconds(campaign)!
-    expect(eta).toBeCloseTo(rough / roverTuning.speed, 1)
+    const next = roverNextPark(start, now, true)!
+    // The a'a leg is driven in one window: no park for the sol on the way.
+    expect(next.arrives).toBe(true)
+    expect(eta).toBeCloseTo(next.seconds, 1)
     const before = stepRover(start, eta - 1, now, true).rover
     expect(roverParkedSince(start, before, now + eta - 1)).toBe(false)
     const after = stepRover(start, eta + 1, now, true).rover
+    expect(after.stop).toBe(10)
     expect(roverParkedSince(start, after, now + eta + 1)).toBe(true)
-    // Already parked for the sol: the next park is tomorrow's.
-    const parkedNow = { ...campaign, absSeconds: now + eta + 1, rover: after }
-    expect(roverParkedSince(after, after, now + eta + 1)).toBe(false)
-    const next = roverNextPark(after, now + eta + 1, true)!
-    expect(next.arrives).toBe(false)
-    expect(roverParkEtaSeconds(parkedNow)).toBeGreaterThan(at(2, roverTuning.driveStartHour) - (now + eta + 1))
   })
 
   it('times an arrival at the next stop', () => {
@@ -783,7 +782,8 @@ describe('until Percy parks', () => {
       run = step.run
       if (step.done) break
     }
-    expect(campaign.rover.distance - d[9]).toBeCloseTo(rough, 1)
-    expect(roverParkedForSol(campaign.rover, campaign.absSeconds)).toBe(true)
+    // Off at the next drive window, and the a'a leg done in it.
+    expect(campaign.rover.stop).toBe(10)
+    expect(clockAt(campaign.absSeconds, timeTuning).sol).toBe(2)
   })
 })

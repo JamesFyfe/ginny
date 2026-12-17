@@ -1080,11 +1080,7 @@ body {
   background: rgba(255, 255, 255, 0.04);
 }
 
-/* Install under way: shown in the sleep slot, with a progress bar */
-
-.sleep-running.installing {
-  flex-wrap: wrap;
-}
+/* Install under way: shown in the sleep prompt, with a progress bar */
 
 .install-icon {
   flex: none;
@@ -1117,34 +1113,10 @@ body {
   background: linear-gradient(90deg, var(--ui-accent), #ffd2a8);
 }
 
-/* Sleep: time skip under the battery while parked */
-
-.sleep {
-  position: relative;
-  margin-top: 10px;
-  pointer-events: auto;
-}
-
-.sleep-toggle {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  width: 100%;
-  padding: 6px 9px;
-  border: 0;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 0 0 1px var(--ui-line);
-}
-
-.sleep-toggle:hover,
-.sleep-toggle.open {
-  background: rgba(255, 255, 255, 0.13);
-}
+/* Sleep prompt, top middle: only up when waiting is long or there is nothing to do */
 
 .sleep-icon {
+  flex: none;
   width: 11px;
   height: 11px;
   border-radius: 50%;
@@ -1152,94 +1124,9 @@ body {
   transform: rotate(-20deg);
 }
 
-.sleep-caret {
-  margin-left: auto;
-  width: 6px;
-  height: 6px;
-  border-right: 1.5px solid var(--ui-dim);
-  border-bottom: 1.5px solid var(--ui-dim);
-  transform: translateY(-2px) rotate(45deg);
-  transition: transform 0.15s ease;
-}
-
-.sleep-toggle.open .sleep-caret {
-  transform: translateY(1px) rotate(-135deg);
-}
-
-.sleep-options {
-  margin: 4px 0 0;
-  padding: 0;
-  list-style: none;
-  border-radius: 6px;
-  overflow: hidden;
-  box-shadow: inset 0 0 0 1px var(--ui-line);
-}
-
-.sleep-options li + li {
-  border-top: 1px solid var(--ui-line);
-}
-
-.sleep-options button {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-  width: 100%;
-  padding: 7px 9px;
-  border: 0;
-  font-size: 12px;
-  text-align: left;
-  background: transparent;
-}
-
-.sleep-options button:hover {
-  background: rgba(240, 164, 106, 0.16);
-}
-
 .sleep-time {
   color: var(--ui-dim);
   font-variant-numeric: tabular-nums;
-}
-
-.sleep-custom {
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-  padding: 8px 9px 9px;
-}
-
-.sleep-slider {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12px;
-}
-
-.sleep-slider-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.sleep-slider input {
-  width: 100%;
-  margin: 0;
-  accent-color: var(--ui-accent);
-  cursor: pointer;
-}
-
-.sleep-custom .sleep-go {
-  justify-content: center;
-  padding: 5px 9px;
-  border: 0;
-  border-radius: 5px;
-  font-size: 12px;
-  font-weight: 600;
-  color: #1c120c;
-  background: var(--ui-accent);
-}
-
-.sleep-custom .sleep-go:hover {
-  filter: brightness(1.08);
 }
 
 /* Updates, bottom left: they wait there until dismissed */
@@ -1570,6 +1457,17 @@ kbd {
   font-size: 12px;
 }
 
+.sound-slider-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sound-level {
+  color: var(--ui-dim);
+  font-variant-numeric: tabular-nums;
+}
+
 .sound-slider input {
   width: 100%;
   margin: 0;
@@ -1753,49 +1651,92 @@ button.danger:hover {
 }
 
 /* Sleep fast-forward: the running control and a soft dusk over the view */
-.sleep-running {
+.top-centre {
+  position: absolute;
+  z-index: 3;
+  top: var(--ui-gap);
+  left: 50%;
+  transform: translateX(-50%);
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 7px;
-  padding: 5px 5px 5px 9px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 600;
-  background: rgba(240, 164, 106, 0.16);
-  box-shadow: inset 0 0 0 1px rgba(240, 164, 106, 0.35);
+  gap: 8px;
+  pointer-events: none;
 }
 
-.sleep-running .sleep-icon {
+.sleep-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  max-width: min(640px, 70vw);
+  padding: 7px 7px 7px 14px;
+  border-radius: var(--ui-radius);
+  font-size: 13px;
+  background: var(--ui-bg-strong);
+  box-shadow: inset 0 0 0 1px rgba(240, 164, 106, 0.55), 0 6px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+  animation: sleep-prompt-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.sleep-prompt-text {
+  font-weight: 600;
+}
+
+.sleep-prompt-go {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1c120c;
+  background: var(--ui-accent);
+}
+
+.sleep-prompt-go:hover {
+  filter: brightness(1.08);
+}
+
+.sleep-prompt-go.secondary {
+  color: var(--ui-text);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.sleep-prompt-go.secondary:hover {
+  background: rgba(255, 255, 255, 0.18);
+  filter: none;
+}
+
+.sleep-prompt-go kbd {
+  padding: 0 5px;
+  border-radius: 3px;
+  font-size: 11px;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.sleep-prompt.running .sleep-icon {
   animation: sleep-breathe 1.6s ease-in-out infinite;
 }
 
-.sleep-wake {
-  margin-left: auto;
-  padding: 6px 14px;
-  border: 0;
-  border-radius: 5px;
-  font-size: 12px;
-  font-weight: 600;
+.sleep-prompt.running .sleep-prompt-go,
+.sleep-prompt.installing .sleep-prompt-go {
+  color: var(--ui-text);
   background: rgba(255, 255, 255, 0.12);
 }
 
-.sleep-wake:hover {
-  background: rgba(255, 255, 255, 0.22);
+.sleep-prompt.installing {
+  min-width: 280px;
 }
 
-/* Wake in the spot of the button that started the sleep: full width, easy to hit */
-.sleep-wake.anchored {
-  position: absolute;
-  left: 0;
-  right: 0;
-  margin: 0;
-  font-size: 13px;
-  background: rgba(240, 164, 106, 0.28);
-  box-shadow: inset 0 0 0 1px rgba(240, 164, 106, 0.55);
-}
-
-.sleep-wake.anchored:hover {
-  background: rgba(240, 164, 106, 0.42);
+@keyframes sleep-prompt-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.96);
+  }
 }
 
 @keyframes sleep-breathe {
@@ -1836,11 +1777,6 @@ button.danger:hover {
 /* Free cursor: how to fly again */
 
 .fly-hint {
-  position: absolute;
-  z-index: 3;
-  top: var(--ui-gap);
-  left: 50%;
-  transform: translateX(-50%);
   margin: 0;
   padding: 6px 12px;
   font-size: 12px;

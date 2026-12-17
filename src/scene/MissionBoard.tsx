@@ -382,7 +382,7 @@ function sampleSteps(def: MissionDef, live: Campaign): Step[] {
       label: "Percy's analysis",
       done: stage === 'analysed',
       detail: analysis
-        ? `Percy: analysing ${name}, ${formatLabTime(analysis.readyAt - live.absSeconds)}. Sleep through it while charging`
+        ? `Percy: analysing ${name}, ${formatLabTime(analysis.readyAt - live.absSeconds)}`
         : `About ${def.sample?.minutes ?? 15} min once Percy has it`,
       ...(analysis ? { value: { text: formatLabTime(analysis.readyAt - live.absSeconds), good: true } } : {}),
     },

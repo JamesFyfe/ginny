@@ -21,7 +21,7 @@ import { openMenu } from './scene/menu.ts'
 import { installPointer, releaseMouse } from './scene/pointer.ts'
 import { MissionBoard } from './scene/MissionBoard.tsx'
 import { RoverWorkshop } from './scene/RoverWorkshop.tsx'
-import { SleepVeil } from './scene/Sleep.tsx'
+import { SleepPrompt, SleepVeil } from './scene/Sleep.tsx'
 import { Hint, Updates } from './scene/Updates.tsx'
 import { Viewfinder } from './scene/Viewfinder.tsx'
 import { useSave } from './state/save.ts'
@@ -73,7 +73,10 @@ export default function App() {
       <SleepVeil />
       <Viewfinder />
       <ShutterFlash />
-      <FlyPrompt />
+      <div className="top-centre">
+        <SleepPrompt />
+        <FlyPrompt />
+      </div>
       <Hud />
       <div className="side">
         <Menu />

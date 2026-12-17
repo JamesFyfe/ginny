@@ -3,7 +3,7 @@ import { timeTuning } from '../config/time.ts'
 import { panelFactor } from '../game/dust.ts'
 import { batteryFraction, chargeRateWatts } from '../game/power.ts'
 import { focusedMission, missions, openShots, shotTarget } from '../game/mission.ts'
-import { roverActivity, roverPose } from '../game/rover.ts'
+import { departureReady, roverActivity, roverNextPark, roverPose } from '../game/rover.ts'
 import { roverScienceText } from '../config/rover.ts'
 import { windAt } from '../game/wind.ts'
 import { bearingTo } from '../game/compass.ts'
@@ -12,10 +12,9 @@ import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { percyChargeWatts, type Campaign } from '../game/campaign.ts'
+import { besidePercy, percyChargeWatts, type Campaign } from '../game/campaign.ts'
 import { heatingWatts } from '../game/cold.ts'
 import { useFlightHud } from './hud.ts'
-import { Sleep } from './Sleep.tsx'
 
 /** Top-left flight readout: sol, local time and Insight, battery, altitude, speed and rotor, then the compass. */
 export function Hud() {
@@ -76,7 +75,6 @@ export function Hud() {
             Panel dust {Math.round(dust * 100)}% · solar at {Math.round(panel * 100)}%
           </p>
         ) : null}
-        <Sleep full={fraction >= campaignTuning.chargedFraction} />
       </div>
       <div className="hud-stats">
         <div className={hud.sinkWarning ? 'stat warn' : 'stat'}>
@@ -108,16 +106,20 @@ export function Hud() {
         mission={missionMark(live, hud.craftX, hud.craftZ)}
         wind={windAt(live.absSeconds)}
       />
-      {hud.crashed ? null : roverLine(live.rover)}
+      {hud.crashed ? null : roverLine(live, hud.grounded && besidePercy(hud.roverDistance))}
       {sampleLines(live)}
     </section>
   )
 }
 
-/** What Percy is up to, when it has stopped to work a rock. */
-function roverLine(rover: Campaign['rover']) {
-  const activity = roverActivity(rover)
-  return activity ? <p className="hud-meta hud-rover">Percy is {roverScienceText[activity.site.kind].doing}</p> : null
+/** What Percy is up to: working a rock, or waiting for Ginny, landed beside it, to leave. */
+function roverLine(live: Campaign, beside: boolean) {
+  const activity = roverActivity(live.rover)
+  if (activity) return <p className="hud-meta hud-rover">Percy is {roverScienceText[activity.site.kind].doing}</p>
+  if (beside && roverNextPark(live.rover, live.absSeconds, departureReady(live.rover.stop, live.missions, live.absSeconds))) {
+    return <p className="hud-meta hud-rover">Percy is waiting for you to take off</p>
+  }
+  return null
 }
 
 /** The sample box, and what Percy's lab is working on. */

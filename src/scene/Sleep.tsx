@@ -1,221 +1,123 @@
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
-import { campaignTuning, timeLapseTuning } from '../config/campaign.ts'
+import { timeLapseTuning } from '../config/campaign.ts'
 import { timeTuning } from '../config/time.ts'
 import { terrainTuning } from '../config/tuning.ts'
-import { formatDuration, sendRemainingSeconds, sunriseWakeSeconds, type SleepRun } from '../game/campaign.ts'
-import { analysisEtaSeconds } from '../game/lab.ts'
-import { departureReady, roverNextPark, roverPose, roverStopName } from '../game/rover.ts'
+import type { SleepRun } from '../game/campaign.ts'
+import { roverPose } from '../game/rover.ts'
+import { sleepOffers, type SleepOffer } from '../game/sleep.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { upgradeById } from '../game/upgrades.ts'
-import { clockAt, formatLocalTime, sunAt } from '../game/time.ts'
+import { clockAt, formatLocalTime } from '../game/time.ts'
 import { sleepPlaySeconds, useCampaign } from '../state/campaign.ts'
 import { useFlightHud } from './hud.ts'
 import { useEscapeLayer } from './escape.ts'
 import { cameraDetached } from './freeFly.ts'
 import { keepFlightKeys } from './ui.ts'
-
-type Option = { key: string; label: string; time: string; run: () => void }
-
-/** Where the button that started the sleep sat, relative to the sleep panel, so Wake can take its place. */
-type Anchor = { top: number; height: number }
+import { useMenu } from './menu.ts'
+import { useWorkshop } from './workshop.ts'
 
 /**
- * Time skip for when Ginny is parked. One control under the battery opens a
- * short list: sleep until fully charged, until morning (half an hour after sunrise),
- * until every image is sent, until Percy parks (it is driving or will drive), until
- * Percy's analysis is done (one is running), and a slider for any time up to one sol. The sleep
- * then plays as a fast-forward; Wake (or Escape) stops it where it is. Wake sits
- * where the clicked button was, so it can be hit without moving the mouse.
+ * The sleep prompt, top middle. The clock already runs fast awake, so there is no
+ * sleep button: the prompt appears only when waiting would be long or there is
+ * nothing to do (src/game/sleep.ts sleepOffers): at night, while a charge or a send
+ * has a while to go, or while Ginny waits on Percy with no mission to fly. Z or a
+ * click takes the first offer. While a sleep (or an install) plays it shows how fast,
+ * and Wake (Z or Escape) stops it where it is.
  */
-export function Sleep({ full }: { full: boolean }) {
+export function SleepPrompt() {
   const hud = useFlightHud()
-  const sendingCount = useCampaign((state) => state.live.outbound.length)
-  const now = useCampaign((state) => state.live.absSeconds)
+  const live = useCampaign((state) => state.live)
   const sleeping = useCampaign((state) => state.sleep)
-  const [open, setOpen] = useState(false)
-  const [seconds, setSeconds] = useState<number>(campaignTuning.sleepDefaultSeconds)
-  const parked = hud.grounded && !hud.crashed
-  const panel = useRef<HTMLDivElement>(null)
-  const anchor = useRef<Anchor | null>(null)
+  const workshop = useWorkshop((state) => state.open)
+  const menu = useMenu((state) => state.page != null)
+  const parked = hud.grounded && !hud.crashed && hud.rotor <= 0
+  // Offers move slowly; work them out once a game minute, not every frame.
+  const minute = Math.floor(live.absSeconds / 60)
+  const craftX = Math.round(hud.craftX)
+  const craftZ = Math.round(hud.craftZ)
+  const distance = Math.round(hud.roverDistance * 2) / 2
+  const asleep = sleeping != null
+  const { outbound, analyses, missions, owned } = live
+  const offers = useMemo(
+    () =>
+      parked && !asleep && minute >= 0
+        ? sleepOffers({ ...useCampaign.getState().live, outbound, analyses, missions, owned }, { roverDistance: distance, craft: { x: craftX, z: craftZ } })
+        : [],
+    [parked, asleep, minute, distance, craftX, craftZ, outbound, analyses, missions, owned],
+  )
+  const shown = workshop || menu ? [] : offers.slice(0, 2)
+  const first = shown[0]
 
+  const wake = () => {
+    const { roverDistance, horizontalToRover } = useFlightHud.getState()
+    useCampaign.getState().wake(roverDistance, horizontalToRover)
+  }
+  useEscapeLayer(sleeping != null && sleeping.goal !== 'install', wake)
+
+  // Z: take the first offer, or wake.
   useEffect(() => {
-    if (!parked || sleeping) setOpen(false)
-    if (!sleeping) anchor.current = null
-  }, [parked, sleeping])
-
-  useEscapeLayer(open || sleeping != null, () => {
-    if (useCampaign.getState().sleep) {
-      const { roverDistance, horizontalToRover } = useFlightHud.getState()
-      useCampaign.getState().wake(roverDistance, horizontalToRover)
-    } else setOpen(false)
-  })
+    const onKey = (event: KeyboardEvent) => {
+      if (event.code !== 'KeyZ' || event.repeat || isTyping(event)) return
+      const state = useCampaign.getState()
+      if (state.sleep) {
+        if (state.sleep.goal !== 'install') wake()
+        return
+      }
+      if (first) state.startSleep(first.goal, useFlightHud.getState().roverDistance)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [first])
 
   if (sleeping) {
     const speed = Math.round(sleeping.seconds / sleepPlaySeconds(sleeping.seconds, sleeping.goal))
     const fitting = sleeping.goal === 'install' ? upgradeById(sleeping.upgradeId ?? '') : undefined
     const progress = sleeping.seconds > 0 ? Math.min(1, sleeping.elapsed / sleeping.seconds) : 1
-    const spot = anchor.current
-    const wake = () => useCampaign.getState().wake(hud.roverDistance, hud.horizontalToRover)
-    const wakeButton = (
-      <button
-        type="button"
-        className={spot ? 'sleep-wake anchored' : 'sleep-wake'}
-        style={spot ? { top: spot.top, height: Math.max(spot.height, 34) } : undefined}
-        onMouseDown={keepFlightKeys}
-        onClick={wake}
-      >
-        {fitting ? 'Skip' : 'Wake'}
-      </button>
-    )
     return (
-      // Keep the panel as tall as it was, so the Wake button can sit where the clicked button did.
-      <div className="sleep" ref={panel} style={spot ? { minHeight: spot.top + Math.max(spot.height, 34) } : undefined}>
-        <div className={fitting ? 'sleep-running installing' : 'sleep-running'} role="status">
-          <span className={fitting ? 'install-icon' : 'sleep-icon'} aria-hidden="true" />
-          <span>{fitting ? `Fitting ${fitting.name}` : 'Sleeping'}</span>
-          <span className="sleep-time">×{speed.toLocaleString()}</span>
-          {spot ? null : wakeButton}
-          {fitting ? (
-            <span className="install-bar" aria-hidden="true">
-              <span style={{ width: `${progress * 100}%` }} />
-            </span>
-          ) : null}
-        </div>
-        {spot ? wakeButton : null}
+      <div className={fitting ? 'sleep-prompt installing' : 'sleep-prompt running'} role="status">
+        <span className={fitting ? 'install-icon' : 'sleep-icon'} aria-hidden="true" />
+        <span className="sleep-prompt-text">{fitting ? `Fitting ${fitting.name}` : 'Sleeping'}</span>
+        <span className="sleep-time">×{speed.toLocaleString()}</span>
+        <button type="button" className="sleep-prompt-go" onMouseDown={keepFlightKeys} onClick={wake}>
+          {fitting ? 'Skip' : 'Wake'} {fitting ? null : <kbd>Z</kbd>}
+        </button>
+        {fitting ? (
+          <span className="install-bar" aria-hidden="true">
+            <span style={{ width: `${progress * 100}%` }} />
+          </span>
+        ) : null}
       </div>
     )
   }
 
-  if (!parked) return null
-
-  const store = useCampaign.getState()
-  const pick = (run: () => void) => (event: MouseEvent<HTMLElement>) => {
-    const box = panel.current?.getBoundingClientRect()
-    const button = event.currentTarget.getBoundingClientRect()
-    anchor.current = box ? { top: button.top - box.top, height: button.height } : null
-    run()
-    setOpen(false)
-  }
-  const options: Option[] = []
-  if (!full) {
-    options.push({
-      key: 'charge',
-      // No time estimate: the panel's output swings with the sun, so it just sleeps until the pack is full.
-      label: 'Until fully charged',
-      time: '',
-      run: () => store.startSleep('charge', hud.roverDistance),
-    })
-  }
-  // Only offered in the evening and at night: by day "morning" would mean tomorrow.
-  const sunrise = eveningOrNight(now) ? sunriseWakeSeconds(now) : null
-  if (sunrise != null) {
-    options.push({
-      key: 'sunrise',
-      label: 'Until morning',
-      time: `${formatDuration(sunrise)} · ${formatLocalTime(clockAt(now + sunrise, timeTuning))}`,
-      run: () => store.startSleep('sunrise', hud.roverDistance),
-    })
-  }
-  const remaining = sendingCount > 0 ? sendRemainingSeconds(store.live, hud.roverDistance) : null
-  if (remaining != null && remaining > 0) {
-    options.push({
-      key: 'send',
-      label: sendingCount > 1 ? `Until ${sendingCount} images are sent` : 'Until the image is sent',
-      time: formatDuration(remaining),
-      run: () => store.startSleep('send', hud.roverDistance),
-    })
-  }
-  const live = store.live
-  const park = roverNextPark(live.rover, now, departureReady(live.rover.stop, live.missions, now))
-  if (park != null) {
-    options.push({
-      key: 'parked',
-      label: park.arrives ? `Until Percy parks at ${roverStopName(park.stop)}` : 'Until Percy parks',
-      time: formatDuration(park.seconds),
-      run: () => store.startSleep('parked', hud.roverDistance),
-    })
-  }
-  const analysis = analysisEtaSeconds(live)
-  if (analysis != null) {
-    options.push({
-      key: 'analysis',
-      label: 'Until the analysis is done',
-      time: formatDuration(analysis),
-      run: () => store.startSleep('analysis', hud.roverDistance),
-    })
-  }
-
-  const step = campaignTuning.sleepStepSeconds
-  const maxSeconds = timeTuning.solSeconds
-  // The slider counts steps; the last one is a whole sol, which is not a whole number of steps.
-  const steps = Math.ceil(maxSeconds / step)
-  const amount = Math.min(seconds, maxSeconds)
-  const wake = formatLocalTime(clockAt(now + amount, timeTuning))
-  const amountLabel = amount >= maxSeconds ? '1 sol' : formatDuration(amount)
-
+  if (!first) return null
+  const start = (offer: SleepOffer) => () => useCampaign.getState().startSleep(offer.goal, hud.roverDistance)
   return (
-    <div className="sleep" ref={panel}>
-      <button
-        type="button"
-        className={open ? 'sleep-toggle open' : 'sleep-toggle'}
-        aria-expanded={open}
-        onMouseDown={keepFlightKeys}
-        onClick={() => setOpen((value) => !value)}
-      >
-        <span className="sleep-icon" aria-hidden="true" />
-        Sleep
-        <span className="sleep-caret" aria-hidden="true" />
-      </button>
-      {open ? (
-        <ul className="sleep-options">
-          {options.map((option) => (
-            <li key={option.key}>
-              <button type="button" onMouseDown={keepFlightKeys} onClick={pick(option.run)}>
-                <span>{option.label}</span>
-                <span className="sleep-time">{option.time}</span>
-              </button>
-            </li>
-          ))}
-          <li className="sleep-custom">
-            <label className="sleep-slider">
-              <span className="sleep-slider-head">
-                <span>Sleep for</span>
-                <span className="sleep-time">
-                  {amountLabel} · wake {wake}
-                </span>
-              </span>
-              <input
-                type="range"
-                min={1}
-                max={steps}
-                step={1}
-                value={Math.ceil(amount / step)}
-                aria-label="Sleep time, up to one sol"
-                onChange={(event) => setSeconds(Math.min(Number(event.currentTarget.value) * step, maxSeconds))}
-                // Arrow keys and Space fly the craft; give focus back once the slider is let go.
-                onPointerUp={(event) => event.currentTarget.blur()}
-              />
-            </label>
-            <button
-              type="button"
-              className="sleep-go"
-              onMouseDown={keepFlightKeys}
-              onClick={pick(() => store.startSleep('time', hud.roverDistance, amount))}
-            >
-              Sleep
-            </button>
-          </li>
-        </ul>
-      ) : null}
+    <div className="sleep-prompt" role="status" key={first.goal}>
+      <span className="sleep-icon" aria-hidden="true" />
+      <span className="sleep-prompt-text">{first.reason}</span>
+      {shown.map((offer, index) => (
+        <button
+          key={offer.goal}
+          type="button"
+          className={index === 0 ? 'sleep-prompt-go' : 'sleep-prompt-go secondary'}
+          onMouseDown={keepFlightKeys}
+          onClick={start(offer)}
+          title={offer.goal === 'sunrise' ? `Wake ${formatLocalTime(clockAt(live.absSeconds + offer.gameSeconds, timeTuning))}` : undefined}
+        >
+          {offer.action}
+          {index === 0 ? <kbd>Z</kbd> : null}
+        </button>
+      ))}
     </div>
   )
 }
 
-/** After the drive window closes (16:00) or with the sun down: when "until morning" makes sense. */
-function eveningOrNight(now: number): boolean {
-  return sunAt(now, timeTuning).elevation <= 0 || clockAt(now, timeTuning).hour >= campaignTuning.eveningHour
+function isTyping(event: KeyboardEvent): boolean {
+  const target = event.target as HTMLElement | null
+  return !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
 }
 
 /** A soft dusk over the view while a sleep plays, so the fast-forward reads as time passing. */

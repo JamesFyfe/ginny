@@ -38,7 +38,7 @@ Updated Dec 16, 2026. Rules and every mission, by stop. Built missions are in `s
 
 - At night the ground is dark and photos come out black without the **landing light** (L toggles it once fitted; it lights the ground ahead and below). Below about -4° sun a picture without it keeps only faint starlight; with it, the lit middle of the frame shows. Flying at night is allowed; nothing charges until sunrise.
 - Parked at night (sun below the horizon, rotors stopped), the battery spends a little on heating, like the real Ingenuity: `heatingTuning` in `src/config/power.ts`. A night is about 11.9 h; the lake floor costs about 0.8 Wh, so a full 10 Wh pack wakes near 92%. It scales with ground height from +350 m to three times that at +1000 m, so a ledge night costs about 2.5 Wh (a full Battery III, 23 Wh, wakes near 89%). The Battery heater halves it. The HUD's charge line names the heater and its draw whenever it runs. Never a failure: the pack clamps at empty and the panel charges it after sunrise.
-- Parked within reach of Percy's arm, Percy's RTG tops Ginny up (`percyChargeWatts`), day or night.
+- Parked within reach of Percy's arm, Percy's RTG tops Ginny up (`percyChargeWatts`), day or night. Night missions are waited for on the fast clock: the sleep prompt only offers the morning.
 
 ## Playtime budget
 
@@ -54,7 +54,7 @@ Updated Dec 16, 2026. Rules and every mission, by stop. Built missions are in `s
 | 10 | Foothills, Cinder Mons | 2 | 1 | 40 | 3 |
 | | **Total** | **26** | **21** | **~3 h** | **~1 h** |
 
-Minutes include reading, retries and charging stops, not time skipped asleep.
+Real minutes awake, including reading, retries and charging stops (a minute or two each at 20×), not time skipped asleep. Aim for about one sol per area.
 
 **Insight rule** (checked in `src/content/content.test.ts`): base Insight from required missions at stops 0..N pays for every required upgrade needed at stops 0..N+1. Required base Insight by stop: 60, 55, 60, 95, 60, 110, 245, 90, 140, 290, 120. To meet it at Quarry, Spherule patch went 20 → 25, Float rock 25 → 30 and Rounded pebbles 30 → 35; the Sample scoop costs 15 so stop 2 still balances.
 
