@@ -77,7 +77,7 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
     const shot = def.shots[index]
     const at = where(shot, next)
     const label = `${def.id} / ${shot.label}`
-    if (shot.landed || shot.arrive) {
+    if (shot.landed || shot.arrive || shot.sample) {
       expect(slopeAt(at.x, at.z), `${label}: the site is not landable`).toBeLessThan(12)
     }
     if (shot.night) next = untilNight(next)
@@ -91,7 +91,9 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
     } else {
       const low = shot.minAgl ?? 0
       const high = shot.maxAgl ?? low + 20
-      let agl = shot.landed ? 0 : (low + high) / 2
+      // Samples are taken landed here (the arm also reaches from a low hover).
+      const onGround = shot.landed || shot.sample != null
+      let agl = onGround ? 0 : (low + high) / 2
       const rover = roverPose(next.rover)
       const roverY = terrainHeight(rover.x, rover.z, terrainTuning) + 1
       const percy = { x: rover.x, z: rover.z, y: roverY }
@@ -116,8 +118,8 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
         z: eye.z,
         yaw: 0,
         agl,
-        airborne: !shot.landed,
-        grounded: shot.landed,
+        airborne: !onGround,
+        grounded: onGround,
         crashed: false,
         rover: percy,
         view: { ...eye, dx: dx / length, dy: dy / length, dz: dz / length },

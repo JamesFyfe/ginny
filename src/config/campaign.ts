@@ -127,6 +127,11 @@ export const missionTuning = {
   optionalLifeSols: 1.5,
   /** Height above the ground of a site's subject for the frame check, m, unless the shot says otherwise. */
   subjectHeight: 0.5,
+  /**
+   * Ginny's sample arm: two pieces folded under her side. Landed, or hovering with
+   * her feet at most this high (m) over the site, it reaches the ground for F.
+   */
+  sampleReachAgl: 0.6,
   /** Percy as a picture's subject, metres across. */
   roverSize: 3,
   /**

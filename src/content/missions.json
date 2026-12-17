@@ -166,7 +166,6 @@
         "label": "Scoop the grains",
         "site": "spherules",
         "radius": 4,
-        "landed": true,
         "sample": "scoop"
       }
     ],
@@ -226,7 +225,6 @@
         "label": "Scoop fragments",
         "site": "float-rock",
         "radius": 6,
-        "landed": true,
         "sample": "scoop"
       }
     ],
@@ -297,7 +295,6 @@
         "label": "Scoop pebbles on the knoll top",
         "site": "knoll-top",
         "radius": 8,
-        "landed": true,
         "sample": "scoop"
       }
     ],
@@ -450,7 +447,6 @@
         "label": "Drill the floor",
         "site": "quarry-floor",
         "radius": 12,
-        "landed": true,
         "sample": "drill"
       }
     ],
@@ -617,7 +613,6 @@
         "label": "Scoop the ridge crest",
         "site": "inverted-channel",
         "radius": 10,
-        "landed": true,
         "sample": "scoop"
       }
     ],
@@ -668,7 +663,6 @@
         "label": "Drill the butte top",
         "site": "butte-top",
         "radius": 6,
-        "landed": true,
         "sample": "drill"
       }
     ],
@@ -821,7 +815,6 @@
         "label": "Drill the alcove floor",
         "site": "alcove",
         "radius": 6,
-        "landed": true,
         "sample": "drill"
       }
     ],
@@ -977,7 +970,6 @@
         "label": "Scoop in the plunge pool",
         "site": "plunge-pool",
         "radius": 12,
-        "landed": true,
         "sample": "scoop"
       }
     ],
@@ -1034,7 +1026,6 @@
         "label": "Drill the sinter",
         "site": "sinter",
         "radius": 8,
-        "landed": true,
         "sample": "drill"
       }
     ],
@@ -1195,7 +1186,6 @@
         "label": "Scoop the ice",
         "site": "dim-eye",
         "radius": 10,
-        "landed": true,
         "sample": "scoop"
       }
     ],

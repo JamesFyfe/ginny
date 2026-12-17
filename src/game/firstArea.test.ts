@@ -36,7 +36,8 @@ function fly(campaign: Campaign, id: string): Campaign {
     }
     const low = shot.minAgl ?? 0
     const high = shot.maxAgl ?? low + 20
-    let agl = shot.landed ? 0 : (low + high) / 2
+    const onGround = shot.landed || shot.sample != null
+    let agl = onGround ? 0 : (low + high) / 2
     // Framed pictures: stand off from the subject (far enough to fit it all in) and aim at
     // it; from above, climb over it instead.
     const percy = { x: rover.x, z: rover.z, y: 1 }
@@ -56,8 +57,8 @@ function fly(campaign: Campaign, id: string): Campaign {
       z: from.z,
       yaw: 0,
       agl,
-      airborne: !shot.landed,
-      grounded: Boolean(shot.landed),
+      airborne: !onGround,
+      grounded: onGround,
       crashed: false,
       rover: percy,
       view: { ...eye, dx: (aim.x - eye.x) / length, dy: (aim.y - eye.y) / length, dz: (aim.z - eye.z) / length },

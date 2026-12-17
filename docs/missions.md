@@ -29,7 +29,7 @@ Updated Dec 16, 2026. Rules and every mission, by stop. Built missions are in `s
 | `arrive` | No picture: landing inside the circle completes the shot, no file | Built |
 | `climb` | With `arrive`: the flight that ends in the landing must first reach this height (`peakAgl`, reset on the ground). With no site it lands anywhere | Built |
 | `roverWorking` | Percy is at a science stop with its arm on a rock. The card says when it is next at work (`roverWorkLine`) | Built |
-| `sample` | Landed in the circle, **F** with the Sample scoop or (Drill sampler) the drill; no file. Carried until Ginny lands within reach of Percy's arm, stops the rotors and presses **F** to open the sample box; the arm takes it and the analysis runs `minutes` (5–60 game minutes). Refused with full hands or without the tool | Built |
+| `sample` | In the circle, landed or hovering with her feet under `missionTuning.sampleReachAgl` (0.6 m): **F** swings Ginny's two-piece side arm down to the ground with the Sample scoop or (Drill sampler) the drill; no file. Carried until Ginny lands within reach of Percy's arm, stops the rotors and presses **F** to open the sample box; the arm takes it and the analysis runs `minutes` (5–60 game minutes). Refused with full hands or without the tool | Built |
 | `instrument` | A reading instead of a photo, taken with P (file is a "reading"). Needs the instrument. Spectrometer readings are `landed`; radar passes are flown | Built |
 | `night` | Sun at or below the horizon. Ordinary photos are allowed at night too | Built |
 | `light` | Landing light fitted and switched on (L) | Built |

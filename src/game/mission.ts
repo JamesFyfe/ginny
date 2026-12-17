@@ -70,8 +70,9 @@ export type ShotDef = {
   /** File size of the picture. 0 for an arrive shot. */
   bytes: number
   /**
-   * Landed inside the circle, Ginny takes a sample with this tool and carries it
-   * until the hand-over at Percy's arm. Always landed; no file (bytes 0).
+   * Inside the circle, Ginny's side arm takes a sample with this tool and she carries
+   * it until the hand-over at Percy's arm: landed, or hovering low enough for the arm
+   * to reach the ground (missionTuning.sampleReachAgl). No file (bytes 0).
    * The mission's `sample` names what Percy analyses.
    */
   sample?: SampleTool
@@ -367,7 +368,7 @@ function parseShot(raw: unknown, label: string): ShotDef {
     if (raw.sample !== 'scoop' && raw.sample !== 'drill') throw new Error(`${label}: "sample" must be "scoop" or "drill"`)
     if (arrive) throw new Error(`${label}: a sample shot is not an arrive shot`)
     if (shot.site === undefined) throw new Error(`${label}: a sample shot needs a "site"`)
-    if (!shot.landed) throw new Error(`${label}: a sample is taken on the ground, so "landed": true`)
+    if (raw.landed !== undefined) throw new Error(`${label}: a sample is taken landed or hovering low, so no "landed"`)
     shot.sample = raw.sample
   }
   if (raw.instrument !== undefined) {
@@ -753,10 +754,21 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
     }
   }
   const what = shotNoun(shot)
+  // The arm reaches the ground from a landing or a low hover.
+  if (shot.sample && !ctx.grounded) {
+    if (!ctx.airborne) return { ok: false, reason: 'land', message: `Land or hover low. ${what} is taken with the side arm.` }
+    if (ctx.agl > missionTuning.sampleReachAgl) {
+      return {
+        ok: false,
+        reason: 'too-high',
+        message: `Too high for the arm: ${metres(ctx.agl)} m. Land, or hover under ${missionTuning.sampleReachAgl} m.`,
+      }
+    }
+  }
   if (shot.landed && !ctx.grounded) {
     return { ok: false, reason: 'land', message: `Land first. ${what} is taken on the ground.` }
   }
-  if (!shot.landed && !ctx.airborne) {
+  if (!shot.landed && !shot.sample && !ctx.airborne) {
     return { ok: false, reason: 'lift-off', message: `Lift off first. ${what} is taken in the air.` }
   }
   const target = shotTarget(shot, ctx.rover)

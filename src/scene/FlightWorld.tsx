@@ -30,6 +30,7 @@ import {
 } from '../game/flight.ts'
 import { framing, missionById, missions, type CameraView, type ShotDef, type ShutterContext } from '../game/mission.ts'
 import { shutterHit, wantsReading, wantsSample } from '../game/campaign.ts'
+import { startSampleArm } from './sampleArm.ts'
 import { createWorldObstacles, type ObstacleIndex } from '../game/obstacles.ts'
 import { outsideWorld, worldEdgeDistance } from '../game/playArea.ts'
 import { axesFromQuat } from '../game/quat.ts'
@@ -315,14 +316,19 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       const photoPressed = frame.photoEdge || (frame.padInteractEdge && onboardView)
       const workshopPressed = frame.workshopEdge || (frame.padInteractEdge && !onboardView)
       // F: beside Percy, hand over any samples (the arm reaches for the box), else open the
-      // workshop; Escape or its × closes it. Landed elsewhere, F scoops or drills a sample.
+      // workshop; Escape or its × closes it. Elsewhere, the side arm scoops or drills a sample,
+      // landed or hovering low over the site.
       if (workshopPressed && !useWorkshop.getState().open && !surveying) {
         const stopped = !rotorsTurning(state.rotorSpeed)
         if (parkedByRover && useCampaign.getState().live.carried.length > 0) {
           if (useCampaign.getState().handOver(range.horizontal, stopped)) startHandOverArm()
         } else if (parkedByRover) setWorkshopOpen(true)
-        else if (!state.airborne) useCampaign.getState().sample(shutterContext(state, config, onboard.current))
-        else if (wantsSample(useCampaign.getState().live)) useCampaign.getState().notify('Land first: samples are taken on the ground.')
+        else {
+          // The side arm samples landed or from a low hover; it reaches out as it takes one.
+          const before = useCampaign.getState().live.carried.length
+          useCampaign.getState().sample(shutterContext(state, config, onboard.current))
+          if (useCampaign.getState().live.carried.length > before) startSampleArm()
+        }
       }
       // P takes a picture, only through the onboard camera, so what is on screen is what is shot.
       // Samples and instrument readings take no picture, so P works for them from either view.
@@ -491,7 +497,7 @@ function takePicture(
   // An instrument reading is not a picture: no gallery shot, and no camera needed. Samples are F.
   const hit = shutterHit(useCampaign.getState().live, context, 'shutter')
   if (!hit && wantsSample(useCampaign.getState().live)) {
-    useCampaign.getState().notify('Samples are taken with F, landed at the site.')
+    useCampaign.getState().notify('Samples are taken with F, landed or hovering low over the site.')
     return
   }
   const noPicture = hit != null ? isReading(hit.def.shots[hit.index]) : wantsReading(useCampaign.getState().live)

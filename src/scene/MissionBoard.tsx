@@ -1,4 +1,5 @@
 import type { RadioConfig } from '../config/radio.ts'
+import { missionTuning } from '../config/campaign.ts'
 import { siteById } from '../config/sites.ts'
 import { routeStops } from '../config/map.ts'
 import {
@@ -399,7 +400,10 @@ function shotRule(shot: ShotDef, rover: { x: number; z: number }, scale = 1, liv
   else if (target && !shot.frame) parts.push(`Within ${where} m of ${lower(target.label)}`)
   const band = bandText(shot)
   if (band) parts.push(band)
-  if (shot.sample) parts.push(shot.sample === 'drill' ? 'land and drill a core, F (Drill sampler)' : 'land and scoop, F (Sample scoop)')
+  if (shot.sample) {
+    const reach = `land or hover under ${missionTuning.sampleReachAgl} m`
+    parts.push(shot.sample === 'drill' ? `${reach}, F to drill a core (Drill sampler)` : `${reach}, F to scoop (Sample scoop)`)
+  }
   if (shot.instrument === 'spectrometer') parts.push('spectrometer reading')
   if (shot.instrument === 'radar') parts.push('radar pass')
   if (shot.night) parts.push('after dark')
@@ -474,6 +478,12 @@ function shotReadout(
       const text = conditionText[verdict.reason]
       if (text) return { detail, value: { text, good: false } }
     }
+  }
+  if (shot.sample) {
+    const low = hud.airborne && hud.agl <= missionTuning.sampleReachAgl
+    const ready = (hud.grounded || low) && !hud.crashed
+    const text = ready ? (hud.grounded ? 'Landed · F' : 'In reach · F') : hud.airborne ? `${hud.agl.toFixed(1)} m ↓` : 'Land'
+    return { detail, value: { text, good: ready } }
   }
   if (shot.landed) {
     const ready = hud.grounded && !hud.crashed

@@ -123,7 +123,8 @@ describe('parseMissions', () => {
       for (const shot of mission.shots) {
         if (shot.site && shot.site !== 'rover') expect(sites).toHaveProperty(shot.site)
         if (shot.arrive || shot.sample) {
-          expect(shot).toMatchObject({ landed: true, bytes: 0 })
+          // Arrivals are landings; samples are landed or a low hover, judged by the arm's reach.
+          expect(shot).toMatchObject({ landed: Boolean(shot.arrive), bytes: 0 })
           continue
         }
         expect(shot.bytes).toBeGreaterThan(0)
@@ -374,7 +375,7 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
 
   it('samples: scoop by default, drill with the tool, refused with full hands', () => {
     const site = sites['first-hop']
-    const scoop: ShotDef = { label: 'Scoop', landed: true, bytes: 0, site: site.id, radius: 5, sample: 'scoop' }
+    const scoop: ShotDef = { label: 'Scoop', landed: false, bytes: 0, site: site.id, radius: 5, sample: 'scoop' }
     const drill: ShotDef = { ...scoop, sample: 'drill' }
     const here = landedCtx(site.x, site.z)
     expect(judgeShot(scoop, here)).toEqual({ ok: true })
@@ -406,15 +407,18 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
         shots: [
           { label: 'a', bytes: 1, night: true, light: true },
           { label: 'b', bytes: 1, landed: true, instrument: 'spectrometer' },
-          { label: 'c', site, radius: 4, landed: true, sample: 'drill' },
+          { label: 'c', site, radius: 4, sample: 'drill' },
         ],
       },
     ])
     expect(parsed[0]?.shots[0]).toMatchObject({ night: true, light: true })
     expect(parsed[0]?.shots[1]).toMatchObject({ instrument: 'spectrometer', landed: true })
     expect(parsed[0]?.shots[2]).toMatchObject({ sample: 'drill', bytes: 0 })
-    expect(() => parseMissions([{ ...base, sample: { id: 's', name: 'S', minutes: 90, result: 'r' }, shots: [{ label: 'c', site, radius: 4, landed: true, sample: 'scoop' }] }])).toThrow(/5–60/)
-    expect(() => parseMissions([{ ...base, shots: [{ label: 'c', site, radius: 4, sample: 'scoop' }] }])).toThrow(/landed/)
+    expect(() => parseMissions([{ ...base, sample: { id: 's', name: 'S', minutes: 90, result: 'r' }, shots: [{ label: 'c', site, radius: 4, sample: 'scoop' }] }])).toThrow(/5–60/)
+    // The arm samples landed or from a low hover: content does not say which.
+    expect(() =>
+      parseMissions([{ ...base, sample: { id: 's', name: 'S', minutes: 30, result: 'r' }, shots: [{ label: 'c', site, radius: 4, landed: true, sample: 'scoop' }] }]),
+    ).toThrow(/no "landed"/)
   })
 })
 

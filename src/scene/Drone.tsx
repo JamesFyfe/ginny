@@ -9,6 +9,7 @@ import {
   Color,
   CylinderGeometry,
   DoubleSide,
+  Group,
   Matrix3,
   Matrix4,
   Mesh,
@@ -25,12 +26,14 @@ import type { FlightState } from '../game/flight.ts'
 import { quatRotate } from '../game/quat.ts'
 import { modelFiles, modelUrl, rotorNames } from '../config/models.ts'
 import { dustTuning } from '../config/campaign.ts'
-import { droneVisual } from '../config/tuning.ts'
+import { droneVisual, terrainTuning } from '../config/tuning.ts'
 import { partLevels, type UpgradePart } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { makeDustTextures } from './dustTexture.ts'
 import { useFlightHud } from './hud.ts'
 import { cleaningRemoved, installing } from './roverRig.ts'
+import { sampleArmReach, twoBoneAngles } from './sampleArm.ts'
+import { terrainHeight } from '../game/terrain.ts'
 
 const ingenuityUrl = modelUrl(modelFiles.ingenuity)
 useGLTF.preload(ingenuityUrl)
@@ -183,6 +186,7 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
       lowerBlurMesh.current?.scale.set(1, blade, blade)
       // The reaction wheel idles slowly and runs up with the rotors.
       for (const wheel of fit.spinners) wheel.rotation.y += (1.5 + speed * 30) * dt
+      if (fit.arm) poseSampleArm(fit.arm, sampleArmReach())
     }
     if (upperBlur.current) upperBlur.current.opacity = loose.has('rotor_upper') ? 0 : speed * 0.22
     if (lowerBlur.current) lowerBlur.current.opacity = loose.has('rotor_lower') ? 0 : speed * 0.22
@@ -274,8 +278,12 @@ const upgradeLook = {
   sampler: { offset: [-0.078, 0.088, 0.03], body: [0.026, 0.03, 0.026], bit: 0.045, bitRadius: 0.005, color: '#9aa1a8', bitColor: '#5b5f66' },
   /** A flat radar plate under the body, below the battery packs. */
   radar: { size: [0.1, 0.005, 0.07], offset: [0.01, 0.066, 0.02], color: '#c7c2b6', edge: '#e08a4c' },
-  /** The sample scoop: a small open cup on a stub arm under the body's front edge. */
-  scoop: { offset: [0.07, 0.085, -0.02], cup: [0.03, 0.016, 0.034], arm: [0.006, 0.03, 0.006], color: '#b8bcc2' },
+  /**
+   * The sample arm (Sample scoop): two thin pieces from a shoulder under the body's
+   * side (anchor +z), folded along the body, with the scoop cup at the tip. Metres.
+   * `out` is how far out from under the shoulder it puts the cup down.
+   */
+  scoop: { shoulder: [0, 0.085, 0.075], upper: 0.38, fore: 0.38, thickness: 0.012, out: 0.25, cup: [0.03, 0.016, 0.034], color: '#b8bcc2' },
   /** Graphite tint for the carbon leading edges. */
   bladeEdges: { color: '#2b2d31' },
   /** How much longer the long blades are (span only; the chord stays). Big enough to see from the chase view. */
@@ -365,8 +373,12 @@ const drillMaterial = new MeshStandardMaterial({ color: drill.color, metalness: 
 const drillBitMaterial = new MeshStandardMaterial({ color: drill.bitColor, metalness: 0.9, roughness: 0.3 })
 const scoopLook = upgradeLook.scoop
 const scoopCupGeometry = new BoxGeometry(...scoopLook.cup)
-const scoopArmGeometry = new BoxGeometry(...scoopLook.arm)
-scoopArmGeometry.translate(0, scoopLook.arm[1] / 2, 0)
+scoopCupGeometry.translate(0, -scoopLook.cup[1] / 2, 0)
+/** Bones hang along -y from their joint, so a joint's rotation swings the whole piece. */
+const armUpperGeometry = new BoxGeometry(scoopLook.thickness, scoopLook.upper, scoopLook.thickness)
+armUpperGeometry.translate(0, -scoopLook.upper / 2, 0)
+const armForeGeometry = new BoxGeometry(scoopLook.thickness * 0.8, scoopLook.fore, scoopLook.thickness * 0.8)
+armForeGeometry.translate(0, -scoopLook.fore / 2, 0)
 const scoopMaterial = new MeshStandardMaterial({ color: scoopLook.color, metalness: 0.75, roughness: 0.35 })
 const radarLook = upgradeLook.radar
 const radarGeometry = new BoxGeometry(...radarLook.size)
@@ -414,7 +426,70 @@ type FittedUpgrades = {
   rotorTips: boolean
   /** Spinning reaction wheels. */
   spinners: Object3D[]
+  /** The sample arm's joints, when the Sample scoop is on. */
+  arm: SampleArmRig | null
   dispose: () => void
+}
+
+type SampleArmRig = { anchor: Object3D; shoulder: Object3D; elbow: Object3D }
+
+const boneAxis = new Vector3(0, -1, 0)
+const armSide = new Vector3(0, 0, 1)
+const armWorld = new Vector3()
+const armOut = new Vector3()
+const armTarget = new Vector3()
+const armToTarget = new Vector3()
+const armBend = new Vector3()
+const armUpper = new Vector3()
+const armFore = new Vector3()
+const armElbow = new Vector3()
+const armTry = new Vector3()
+const armTryOther = new Vector3()
+const armQuat = new Quaternion()
+const armInverse = new Quaternion()
+/** Folded: the upper piece forward along the body, the forearm back under it (anchor frame). */
+const stowUpper = new Vector3(1, -0.1, 0.05).normalize()
+const stowFore = new Vector3(-1, -0.05, 0).normalize()
+
+/**
+ * Poses the sample arm `reach` of the way (0 folded, 1 down) from folded to the
+ * cup on the ground beside and below the shoulder, with a two-bone reach.
+ */
+function poseSampleArm(arm: SampleArmRig, reach: number) {
+  const { anchor, shoulder, elbow } = arm
+  armUpper.copy(stowUpper)
+  armFore.copy(stowFore)
+  if (reach > 0.001) {
+    anchor.updateWorldMatrix(true, false)
+    // Out to the side, level, then down to the ground there.
+    shoulder.getWorldPosition(armWorld)
+    armOut.copy(armSide).transformDirection(anchor.matrixWorld).setY(0)
+    if (armOut.lengthSq() < 1e-6) armOut.set(1, 0, 0)
+    armOut.normalize().multiplyScalar(scoopLook.out)
+    armTarget.copy(armWorld).add(armOut)
+    armTarget.y = terrainHeight(armTarget.x, armTarget.z, terrainTuning) + scoopLook.cup[1]
+    anchor.worldToLocal(armTarget)
+    armToTarget.subVectors(armTarget, shoulder.position)
+    const distance = armToTarget.length()
+    armToTarget.normalize()
+    const { shoulder: lift } = twoBoneAngles(scoopLook.upper, scoopLook.fore, distance)
+    // Bend in the plane of the line to the ground and the side; the elbow goes up, not down.
+    armBend.crossVectors(armToTarget, armSide)
+    if (armBend.lengthSq() < 1e-6) armBend.set(1, 0, 0)
+    armBend.normalize()
+    const upA = armTry.copy(armToTarget).applyAxisAngle(armBend, lift)
+    const upB = armTryOther.copy(armToTarget).applyAxisAngle(armBend, -lift)
+    const reachUpper = upA.y >= upB.y ? upA : upB
+    armElbow.copy(shoulder.position).addScaledVector(reachUpper, scoopLook.upper)
+    const reachFore = armTarget.sub(armElbow).normalize()
+    armUpper.lerp(reachUpper, reach).normalize()
+    armFore.lerp(reachFore, reach).normalize()
+  }
+  shoulder.quaternion.setFromUnitVectors(boneAxis, armUpper)
+  // The elbow's rotation is in the shoulder's frame.
+  armInverse.copy(shoulder.quaternion).invert()
+  armQuat.setFromUnitVectors(boneAxis, armFore.applyQuaternion(armInverse))
+  elbow.quaternion.copy(armQuat)
 }
 
 const legRelative = new Matrix4()
@@ -483,6 +558,7 @@ function fitUpgrades(
   const meshes = new Map<UpgradePart | typeof fixedMeshes, Mesh[]>()
   const added: Mesh[] = []
   const spinners: Object3D[] = []
+  const joints: Object3D[] = []
   /** `tier` is the part tier the mesh belongs to: above the owned level, it is being fitted and grows in. */
   const keep = (part: UpgradePart, mesh: Mesh, tier = 1) => {
     mesh.castShadow = true
@@ -570,9 +646,22 @@ function fitUpgrades(
     const head = fit('sampler', 'attach_sampler', new Mesh(drillBodyGeometry, drillMaterial), drill.offset)
     head?.add(new Mesh(drillBitGeometry, drillBitMaterial))
   }
-  if (level('scoop') >= 1) {
-    const cup = fit('scoop', 'attach_sampler', new Mesh(scoopCupGeometry, scoopMaterial), scoopLook.offset)
-    cup?.add(new Mesh(scoopArmGeometry, scoopMaterial))
+  let arm: SampleArmRig | null = null
+  const sampleAnchor = level('scoop') >= 1 ? model.getObjectByName('attach_sampler') : undefined
+  if (sampleAnchor) {
+    const shoulder = new Group()
+    shoulder.position.set(...scoopLook.shoulder)
+    const elbow = new Group()
+    elbow.position.set(0, -scoopLook.upper, 0)
+    shoulder.add(keep('scoop', new Mesh(armUpperGeometry, scoopMaterial)))
+    shoulder.add(elbow)
+    elbow.add(keep('scoop', new Mesh(armForeGeometry, scoopMaterial)))
+    const cup = keep('scoop', new Mesh(scoopCupGeometry, scoopMaterial))
+    cup.position.set(0, -scoopLook.fore, 0)
+    elbow.add(cup)
+    sampleAnchor.add(shoulder)
+    joints.push(shoulder)
+    arm = { anchor: sampleAnchor, shoulder, elbow }
   }
   if (level('radar') >= 1) {
     const plate = fit('radar', 'attach_radar', new Mesh(radarGeometry, radarMaterial), radarLook.offset)
@@ -644,8 +733,10 @@ function fitUpgrades(
     longBlades: level('longBlades') >= 1,
     rotorTips: level('rotors') >= 2,
     spinners,
+    arm,
     dispose() {
       for (const mesh of added) mesh.removeFromParent()
+      for (const joint of joints) joint.removeFromParent()
       for (const spinner of spinners) spinner.clear()
       for (const { mesh, original } of swapped) {
         const copies = mesh.material as Material | Material[]

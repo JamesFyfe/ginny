@@ -56,7 +56,8 @@ function ReadingHint() {
     )
   }
   const ctx = hudShutterContext(hud, roverPose(campaign.rover), roverActivity(campaign.rover) != null)
-  const sample = grounded ? shutterHit(campaign, ctx, 'sample') : null
+  // The side arm reaches the ground landed or from a low hover.
+  const sample = !hud.crashed ? shutterHit(campaign, ctx, 'sample') : null
   const sampleShot = sample?.def.shots[sample.index]
   if (sample && sampleShot) {
     return (

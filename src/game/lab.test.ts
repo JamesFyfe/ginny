@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
  * only, so these tests do not wait on missions.json or upgrades.json.
  */
 const fake = vi.hoisted(() => {
-  const landedSample = (tool: 'scoop' | 'drill') => ({ label: `Take a ${tool} sample`, site: 'rover', radius: 20, landed: true, sample: tool })
+  const landedSample = (tool: 'scoop' | 'drill') => ({ label: `Take a ${tool} sample`, site: 'rover', radius: 20, sample: tool })
   const missions = [
     {
       id: 'lab-scoop',
@@ -99,6 +99,7 @@ import { missionById, missions, type ShutterContext } from './mission.ts'
 import { roverPose } from './rover.ts'
 import { marsHourSeconds } from './time.ts'
 import { saveFromCampaign } from '../state/save.ts'
+import { missionTuning } from '../config/campaign.ts'
 
 const hour = marsHourSeconds(timeTuning)
 const def = (id: string) => missionById(missions, id)!
@@ -191,11 +192,13 @@ describe('taking samples', () => {
     expect(takeSample(c, def('lab-scoop'), 0)).toBe(c)
   })
 
-  it('refuses a sample in the air or outside the circle', () => {
+  it('takes a sample from a low hover, within the arm reach, but not from higher up or outside the circle', () => {
     const start = focusOn(withScoop(), 'lab-scoop')
     const air = sample(start, landed(start, { airborne: true, grounded: false, agl: 5 }))
     expect(air.carried).toHaveLength(0)
-    expect(air.hint).toMatch(/Land first. This sample is taken on the ground/)
+    expect(air.hint).toMatch(/Too high for the arm: 5.0 m. Land, or hover under/)
+    const low = sample(start, landed(start, { airborne: true, grounded: false, agl: missionTuning.sampleReachAgl - 0.1 }))
+    expect(low.carried).toHaveLength(1)
     const rover = roverPose(start.rover)
     const far = sample(start, landed(start, { x: rover.x + 50 }))
     expect(far.carried).toHaveLength(0)

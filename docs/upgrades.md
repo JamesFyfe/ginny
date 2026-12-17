@@ -10,7 +10,7 @@ Rule of thumb: Insight from an area's required missions roughly pays for the nex
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Battery I | `battery-1` | 0 | 30 | | 7 → 9 Wh, +0.08 kg. A flat pack under the body, low and centred for balance | Float rock | Built |
 | Antenna I | `antenna-1` | 0 | 30 | | Range 280 → 450 m, faster link | Secondary chain (optional) | Built |
-| Sample scoop | `scoop-1` | 0 | 15 | | Scoops loose grains and fragments, landed, with F. Without it there is no sampling at all | Spherule patch, Float rock | Built |
+| Sample scoop | `scoop-1` | 0 | 15 | | A small two-piece arm folded under Ginny's side, with a scoop cup at the tip. F swings it down to the ground, landed or from a low hover (under 0.6 m), and scoops loose grains and fragments. Without it there is no sampling at all | Spherule patch, Float rock | Built |
 | Sturdy legs | `legs-1` | 0 | 20 | | Legs take 2.5× the impact; touchdowns settle instead of bouncing (`legDamping`) | | Built |
 | Solar I | `solar-1` | 1 | 35 | | Panel 14 → 20 W peak | | Built |
 | Efficient blades (Rotors I) | `rotors-1` | 1 | 45 | | 15% less hover power, 6% more thrust | | Built |
