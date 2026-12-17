@@ -489,10 +489,8 @@ function shotReadout(
     return { detail, value: { text, good: ready } }
   }
   if (shot.landed) {
-    const ready = hud.grounded && !hud.crashed
-    const missed = ready ? frameMiss(shot, hud, rover, scale) : null
-    if (missed) return { detail, value: { text: missed, good: false } }
-    return { detail, value: { text: ready ? 'Landed · P' : 'Land', good: ready } }
+    if (!hud.grounded || hud.crashed) return { detail, value: { text: 'Land', good: false } }
+    return { detail, value: groundShotValue(shot, hud, rover, scale) }
   }
   // Said before anything else in the air: no point lining up while Percy is idle.
   if (shot.roverDriving && !roverDriving()) {
@@ -509,10 +507,18 @@ function shotReadout(
   const onGround = shot.orLanded === true && hud.grounded && !hud.crashed
   const good = (inAir && !low && !high) || onGround
   const missed = good ? frameMiss(shot, hud, rover, scale) : null
+  if (onGround) return { detail, value: groundShotValue(shot, hud, rover, scale) }
   if (missed) return { detail, value: { text: missed, good: false } }
-  if (onGround) return { detail, value: { text: 'Landed · P', good: true } }
   const text = !inAir ? 'Take off' : `${agl.toFixed(1)} m${low ? ' ↑' : high ? ' ↓' : ' · P'}`
   return { detail, value: { text, good } }
+}
+
+/** On the ground: only what is left to do. Open the camera, then line up, then shoot. */
+function groundShotValue(shot: ShotDef, hud: HudState, rover: { x: number; z: number }, scale: number): Step['value'] {
+  if (shot.frame && hud.cameraMode !== 'drone') return { text: 'C', good: false }
+  const missed = frameMiss(shot, hud, rover, scale)
+  if (missed) return { text: missed, good: false }
+  return { text: 'P', good: true }
 }
 
 function lower(label: string): string {
