@@ -111,7 +111,7 @@ describe('parseMissions', () => {
   })
 
   it('ships every mission against real sites', () => {
-    expect(missions).toHaveLength(46)
+    expect(missions).toHaveLength(47)
     for (const mission of missions) {
       for (const shot of mission.shots) {
         if (shot.site && shot.site !== 'rover') expect(sites).toHaveProperty(shot.site)
@@ -134,12 +134,12 @@ describe('parseMissions', () => {
 })
 
 describe('availability', () => {
-  it('starts everything locked, then offers only the test flight at the pad', () => {
+  it('starts everything locked, then offers only the test hop at the pad', () => {
     const start = initialMissions(missions)
     expect(start.every((state) => state.status === 'locked' && state.availableAt === null)).toBe(true)
     const { states, unlocked } = refreshAvailability(start, missions, 0, [], 100)
-    expect(unlocked.map((mission) => mission.id)).toEqual(['test-flight'])
-    expect(states[0]).toEqual({ id: 'test-flight', status: 'available', taken: [], availableAt: 100, availableStop: 0 })
+    expect(unlocked.map((mission) => mission.id)).toEqual(['test-hop'])
+    expect(states[0]).toEqual({ id: 'test-hop', status: 'available', taken: [], availableAt: 100, availableStop: 0 })
     const again = refreshAvailability(states, missions, 0, [], 200)
     expect(again.states).toBe(states)
     expect(again.unlocked).toEqual([])
@@ -147,7 +147,10 @@ describe('availability', () => {
 
   it('opens missions as their requirements complete', () => {
     let states = refreshAvailability(initialMissions(missions), missions, 0, [], 0).states
-    states = withStatus(states, 'test-flight', 'complete')
+    states = withStatus(states, 'test-hop', 'complete')
+    const hopped = refreshAvailability(states, missions, 0, [], 25)
+    expect(hopped.unlocked.map((mission) => mission.id)).toEqual(['test-flight'])
+    states = withStatus(hopped.states, 'test-flight', 'complete')
     const next = refreshAvailability(states, missions, 0, [], 50)
     expect(next.unlocked.map((mission) => mission.id)).toEqual(['first-hop'])
     expect(next.states.find((state) => state.id === 'first-hop')?.availableAt).toBe(50)
@@ -176,8 +179,11 @@ describe('availability', () => {
   it('stamps availableAt on an old save that never had it', () => {
     const states = normalizeMissions([{ id: 'test-flight', status: 'complete' }], missions)
     expect(states).toHaveLength(missions.length)
-    expect(states[0]).toEqual({ id: 'test-flight', status: 'complete', taken: [], availableAt: null })
-    expect(states[1]).toMatchObject({ id: 'first-hop', status: 'locked' })
+    expect(states[1]).toEqual({ id: 'test-flight', status: 'complete', taken: [], availableAt: null })
+    expect(states[2]).toMatchObject({ id: 'first-hop', status: 'locked' })
+    // The test hop came later: a save already past Check on Percy counts it done.
+    expect(states[0]).toMatchObject({ id: 'test-hop', status: 'complete' })
+    expect(normalizeMissions([{ id: 'test-flight', status: 'locked' }], missions)[0].status).toBe('locked')
     const fixed = refreshAvailability(states, missions, 0, [], 9)
     expect(fixed.states[0]?.availableAt).toBe(9)
   })

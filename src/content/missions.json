@@ -1,11 +1,32 @@
 [
   {
+    "id": "test-hop",
+    "title": "Test hop",
+    "briefing": "First, make sure Ginny flies after the trip. Hold R or Space to spool the rotors up and lift off, climb to at least 5 metres, then ease off the power and set her back down anywhere. Nothing to photograph or send: a clean landing is the test.",
+    "objective": "Lift off, climb to 5 m and land again, anywhere.",
+    "stop": 0,
+    "required": true,
+    "shots": [
+      {
+        "label": "Climb to 5 m and land",
+        "climb": 5,
+        "arrive": true
+      }
+    ],
+    "insight": 10,
+    "bonusInsight": 5,
+    "bonusSols": 1
+  },
+  {
     "id": "test-flight",
     "title": "Check on Percy",
-    "briefing": "Before anything else, make sure Percy came through the landing in one piece. Lift off and climb to between 5 and 10 metres, no higher, switch to the onboard camera with C, point it at the rover and press P. Then land near Percy to send the picture: the link only works on the ground with the rotors stopped.",
+    "briefing": "Now make sure Percy came through the landing in one piece. Climb to between 5 and 10 metres, no higher, switch to the onboard camera with C, point it at the rover and press P. Then land near Percy to send the picture: the link only works on the ground with the rotors stopped.",
     "objective": "From 5–10 m up, photograph Percy (C, then P), then land near it to send.",
     "stop": 0,
     "required": true,
+    "requires": [
+      "test-hop"
+    ],
     "shots": [
       {
         "label": "Photograph Percy, 5–10 m up",
@@ -1119,7 +1140,6 @@
         "radius": 120,
         "minAgl": 50,
         "bytes": 3000000,
-        
         "frame": "none"
       }
     ],

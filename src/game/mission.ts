@@ -50,6 +50,11 @@ export type ShotDef = {
    * and there is no file to send. Always landed.
    */
   arrive?: boolean
+  /**
+   * An arrive shot that first needs a climb: the flight that ends in the landing has
+   * to reach this height above the ground, m. With no site, it lands anywhere.
+   */
+  climb?: number
   /** File size of the picture. 0 for an arrive shot. */
   bytes: number
   /**
@@ -264,7 +269,7 @@ function parseShot(raw: unknown, label: string): ShotDef {
   }
   if (arrive) {
     shot.arrive = true
-    if (raw.site === undefined) throw new Error(`${label}: "arrive" needs a "site"`)
+    if (raw.site === undefined && raw.climb === undefined) throw new Error(`${label}: "arrive" needs a "site" or a "climb"`)
     if (raw.bytes !== undefined) throw new Error(`${label}: an arrive shot has no file, so no "bytes"`)
     if (raw.frame !== undefined) throw new Error(`${label}: an arrive shot takes no picture, so no "frame"`)
   } else if (raw.sample !== undefined) {
@@ -286,6 +291,12 @@ function parseShot(raw: unknown, label: string): ShotDef {
     shot.radius = radius
   } else if (raw.radius !== undefined) {
     throw new Error(`${label}: "radius" needs a "site"`)
+  }
+  const climb = optionalNumber(raw, 'climb', label)
+  if (climb !== undefined) {
+    if (!arrive) throw new Error(`${label}: "climb" is for arrive shots`)
+    if (climb <= 0) throw new Error(`${label}: "climb" must be positive`)
+    shot.climb = climb
   }
   const minAgl = optionalNumber(raw, 'minAgl', label)
   const maxAgl = optionalNumber(raw, 'maxAgl', label)
@@ -455,6 +466,8 @@ const statuses: readonly MissionStatus[] = ['locked', 'available', 'active', 'ca
 /**
  * One state per def, in def order, from whatever an older save holds.
  * Unknown ids are dropped, missing ones start locked, bad fields are repaired.
+ * A mission added since the save that an already-open mission requires counts as
+ * done, so an old save does not grow a step it is past (the test hop).
  */
 export function normalizeMissions(
   saved: readonly Partial<MissionState>[],
@@ -462,7 +475,14 @@ export function normalizeMissions(
 ): MissionState[] {
   return defs.map((def) => {
     const found = saved.find((state) => state?.id === def.id)
-    const status = found && statuses.includes(found.status as MissionStatus) ? (found.status as MissionStatus) : 'locked'
+    const passed =
+      !found &&
+      defs.some(
+        (other) =>
+          other.requires.includes(def.id) &&
+          saved.some((state) => state?.id === other.id && state.status !== undefined && state.status !== 'locked'),
+      )
+    const status = found && statuses.includes(found.status as MissionStatus) ? (found.status as MissionStatus) : passed ? 'complete' : 'locked'
     const taken = Array.isArray(found?.taken)
       ? found.taken.filter(
           (index, i, all) =>
@@ -671,7 +691,8 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   if (shot.arrive) {
     const target = shotTarget(shot, ctx.rover)
     const where = target ? ` within ${shot.radius} m of ${target.label === 'The rover' ? 'the rover' : target.label}` : ''
-    return { ok: false, reason: 'arrive', message: `No picture needed. Land${where}.` }
+    const climb = shot.climb !== undefined ? `Climb to ${shot.climb} m, then land` : 'Land'
+    return { ok: false, reason: 'arrive', message: `No picture needed. ${climb}${where}.` }
   }
   // What Ginny carries cannot be fixed out in the field, so say it first.
   if (shot.instrument && !(ctx.instruments ?? []).includes(shot.instrument)) {
@@ -827,21 +848,27 @@ function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
 
-/** Arrive shots on the board that a landing at (x, z) completes, by mission. */
+/**
+ * Arrive shots on the board that a landing at (x, z) completes, by mission. `peakAgl`
+ * is the highest the flight that ended here climbed, for shots with a climb.
+ */
 export function arrivalsAt(
   states: readonly MissionState[],
   defs: readonly MissionDef[],
   x: number,
   z: number,
   rover: { x: number; z: number },
+  peakAgl = 0,
 ): { def: MissionDef; index: number }[] {
   const found: { def: MissionDef; index: number }[] = []
   for (const { def, state } of openMissions(states, defs)) {
     for (const index of openShots(def, state)) {
       const shot = def.shots[index]
       if (!shot.arrive) continue
+      if (shot.climb !== undefined && peakAgl < shot.climb) continue
       const distance = shotDistance(shot, { x, z, rover })
-      if (distance != null && shot.radius !== undefined && distance <= shot.radius) found.push({ def, index })
+      const inside = shot.site === undefined || (distance != null && shot.radius !== undefined && distance <= shot.radius)
+      if (inside) found.push({ def, index })
     }
   }
   return found

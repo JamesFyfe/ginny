@@ -393,7 +393,8 @@ function shotRule(shot: ShotDef, rover: { x: number; z: number }, scale = 1, liv
   const radius = shotRadius(shot, scale)
   const where = radius !== undefined ? Math.round(radius * 10) / 10 : undefined
   const parts: string[] = []
-  if (shot.landed) parts.push(target ? `Land within ${where} m of ${lower(target.label)}` : 'Land')
+  if (shot.climb !== undefined) parts.push(`Climb to ${shot.climb} m, then land${target ? ` within ${where} m of ${lower(target.label)}` : ' anywhere'}`)
+  else if (shot.landed) parts.push(target ? `Land within ${where} m of ${lower(target.label)}` : 'Land')
   else if (target) parts.push(`Within ${where} m of ${lower(target.label)}`)
   const band = bandText(shot)
   if (band) parts.push(band)
@@ -447,7 +448,11 @@ function shotReadout(
   if (target && radius !== undefined && distance > radius) {
     return { detail, value: { text: `${Math.round(distance)} m away`, good: false } }
   }
-  if (shot.arrive) return { detail: shotRule(shot, rover, scale, live), value: { text: 'Land', good: true } }
+  if (shot.arrive) {
+    const climbing = shot.climb !== undefined && live.peakAgl < shot.climb
+    const text = climbing ? (hud.grounded ? `Climb to ${shot.climb} m` : `${hud.agl.toFixed(1)} / ${shot.climb} m`) : 'Land'
+    return { detail: shotRule(shot, rover, scale, live), value: { text, good: !climbing } }
+  }
   // Equipment, darkness, the light and a full sample box: judged as the shutter will.
   if (shot.sample || shot.instrument || shot.night || shot.light) {
     const ctx = equipContext(live, hudShutterContext(hud, rover, roverActivity(live.rover) != null))

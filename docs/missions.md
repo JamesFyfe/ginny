@@ -27,6 +27,7 @@ Updated Dec 16, 2026. Rules and every mission, by stop. Built missions are in `s
 | `minRange` | With a frame, at least this far from the subject, so all of it fits in | Built |
 | `overhead` | With a frame, looking down at least 50° | Built |
 | `arrive` | No picture: landing inside the circle completes the shot, no file | Built |
+| `climb` | With `arrive`: the flight that ends in the landing must first reach this height (`peakAgl`, reset on the ground). With no site it lands anywhere | Built |
 | `roverWorking` | Percy is at a science stop with its arm on a rock. The card says when it is next at work (`roverWorkLine`) | Built |
 | `sample` | Landed in the circle, **F** with the Sample scoop or (Drill sampler) the drill; no file. Carried until Ginny lands within reach of Percy's arm, stops the rotors and presses **F** to open the sample box; the arm takes it and the analysis runs `minutes` (5–60 game minutes). Refused with full hands or without the tool | Built |
 | `instrument` | A reading instead of a photo, taken with P (file is a "reading"). Needs the instrument. Spectrometer readings are `landed`; radar passes are flown | Built |
@@ -43,7 +44,7 @@ Updated Dec 16, 2026. Rules and every mission, by stop. Built missions are in `s
 
 | Stops | Area | Required | Optional | Required min | Optional min |
 | --- | --- | --- | --- | --- | --- |
-| 0–1 | Silt Flats | 5 | 5 | 15 | 15 |
+| 0–1 | Silt Flats | 6 | 5 | 16 | 15 |
 | 2 | Knolls | 2 | 2 | 12 | 6 |
 | 3 | Quarry | 2 | 2 | 18 | 6 |
 | 4–5 | Stillwater, Kite Butte | 3 | 3 | 20 | 8 |
@@ -51,25 +52,26 @@ Updated Dec 16, 2026. Rules and every mission, by stop. Built missions are in `s
 | 8 | Sinter | 2 | 2 | 12 | 5 |
 | 9 | Umbra | 4 | 2 | 20 | 5 |
 | 10 | Foothills, Cinder Mons | 2 | 1 | 40 | 3 |
-| | **Total** | **25** | **21** | **~3 h** | **~1 h** |
+| | **Total** | **26** | **21** | **~3 h** | **~1 h** |
 
 Minutes include reading, retries and charging stops, not time skipped asleep.
 
-**Insight rule** (checked in `src/content/content.test.ts`): base Insight from required missions at stops 0..N pays for every required upgrade needed at stops 0..N+1. Required base Insight by stop: 50, 55, 60, 95, 60, 110, 245, 90, 140, 290, 120. To meet it at Quarry, Spherule patch went 20 → 25, Float rock 25 → 30 and Rounded pebbles 30 → 35; the Sample scoop costs 15 so stop 2 still balances.
+**Insight rule** (checked in `src/content/content.test.ts`): base Insight from required missions at stops 0..N pays for every required upgrade needed at stops 0..N+1. Required base Insight by stop: 60, 55, 60, 95, 60, 110, 245, 90, 140, 290, 120. To meet it at Quarry, Spherule patch went 20 → 25, Float rock 25 → 30 and Rounded pebbles 30 → 35; the Sample scoop costs 15 so stop 2 still balances.
 
 ## Stop 0: Landing pad (built)
 
-Percy is parked beside you. Teaches liftoff, the camera, landing on a mark, low flight and dust.
+Percy is parked beside you. Teaches liftoff and landing, the camera, landing on a mark, low flight and dust.
 
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
-| Check on Percy | `test-flight` | R | Percy in the picture from 5–10 m up, within 30 m: is it in good shape after landing? | | 15 + 5 |
+| Test hop | `test-hop` | R | Lift off, climb to 5 m, land anywhere (arrive with `climb`) | | 10 + 5 |
+| Check on Percy | `test-flight` | R | Percy in the picture from 5–10 m up, within 30 m: is it in good shape after landing? | Test hop | 15 + 5 |
 | First hop | `first-hop` | R | Land within 3 m of the mark 46 m north (arrive) | Check on Percy | 15 + 5 |
 | Ventifacts | `ventifacts` | R | Wind-cut rocks 85 m north-east in the picture, under 10 m up, within 25 m. Panel dust builds | First hop | 20 + 5 |
 | Percy at work | `percy-at-work` | O | Percy at a science stop, in the picture, within 35 m. Expires two stops on | Ventifacts | 15 + 5 |
 | Dust-devil tracks | `dust-devil-tracks` | O | Three shots along the tracks west, each track in the picture from at least 15 m back, in order | First hop | 20 + 6 |
 
-**Departs** when Check on Percy, First hop and Ventifacts are done. Battery I, Antenna I, Sturdy legs and the Sample scoop on offer.
+**Departs** when Test hop, Check on Percy, First hop and Ventifacts are done. Battery I, Antenna I, Sturdy legs and the Sample scoop on offer.
 
 ## Stop 1: Silt Flats (built)
 

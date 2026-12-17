@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { createCampaign, takePhoto } from '../game/campaign.ts'
+import { takePhoto } from '../game/campaign.ts'
+import { hoppedCampaign as createCampaign } from '../test/campaigns.ts'
 import type { ShutterContext } from '../game/mission.ts'
 import { roverPose } from '../game/rover.ts'
 import { forgetResumeMark, useCampaign } from './campaign.ts'
@@ -44,7 +45,7 @@ describe('campaign save point', () => {
     useCampaign.getState().restore()
     const live = useCampaign.getState().live
     expect(live.files).toEqual([])
-    expect(live.missions[0]?.status).toBe('available')
+    expect(live.missions[1]?.status).toBe('available')
     expect(live.notice).toMatch(/last save/)
     expect(useCampaign.getState().spoolDown).toBe(true)
   })
@@ -67,7 +68,7 @@ describe('campaign save point', () => {
     useCampaign.setState({ live: shot })
     useCampaign.getState().noteVisit(4, true)
     expect(useSave.getState().files).toHaveLength(1)
-    expect(useSave.getState().missions[0]?.status).toBe('captured')
+    expect(useSave.getState().missions[1]?.status).toBe('captured')
   })
 
   it('does not commit a landing that is still out by the rocks', () => {
@@ -102,6 +103,6 @@ describe('campaign save point', () => {
     useCampaign.getState().shutter(inAir)
     const live = useCampaign.getState().live
     expect(live.files).toHaveLength(1)
-    expect(live.missions[0]?.status).toBe('captured')
+    expect(live.missions[1]?.status).toBe('captured')
   })
 })

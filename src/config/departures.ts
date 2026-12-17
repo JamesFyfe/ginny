@@ -6,7 +6,7 @@
  * head waits on Canyon section and Alcove organics, which open at the mouth. Owned by mission content; src/config/rover.ts reads it.
  */
 export const departures: readonly (readonly string[] | null)[] = [
-  ['test-flight', 'first-hop', 'ventifacts'],
+  ['test-hop', 'test-flight', 'first-hop', 'ventifacts'],
   ['spherule-patch', 'float-rock'],
   ['rounded-pebbles', 'route-bend'],
   ['wall-strata', 'quarry-floor'],

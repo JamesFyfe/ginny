@@ -131,6 +131,8 @@ export type Campaign = {
   seen: string[]
   /** The mission the board shows and the shutter tries first. Not saved. */
   focus: string | null
+  /** The highest Ginny has climbed since she last stood on the ground, m. Not saved. */
+  peakAgl: number
   /**
    * The latest update (an award, Percy's news, a result). Every new one goes into
    * the log, where it waits on screen until the player dismisses it.
@@ -203,6 +205,7 @@ export function createCampaign(): Campaign {
     lightOn: false,
     seen: [],
     focus: null,
+    peakAgl: 0,
     notice: '',
     noticeId: 0,
     log: [],
@@ -262,6 +265,7 @@ export function campaignFromSave(saved: {
     // Older saves have no list: count every mission already on the board as seen.
     seen: saved.seen ? [...saved.seen] : saved.missions.flatMap((mission) => (mission.id && mission.status !== 'locked' ? [mission.id] : [])),
     focus: null,
+    peakAgl: 0,
     notice: '',
     noticeId: 0,
     log: (saved.log ?? []).map((item) => ({ ...item })),
@@ -657,11 +661,13 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
     tick.agl == null || tick.rotorSpeed == null
       ? campaign.panelDust
       : stepDust(campaign.panelDust, tick.dt, tick.agl, tick.rotorSpeed, dustConfigFor(campaign.owned))
-  const stepped = { ...campaign, batteryWh, absSeconds, panelDust }
+  const peakAgl = tick.airborne && tick.agl != null ? Math.max(campaign.peakAgl, tick.agl) : campaign.peakAgl
+  const stepped = { ...campaign, batteryWh, absSeconds, panelDust, peakAgl }
   // The link only runs on the ground with the rotors stopped; otherwise the queue waits where it is.
   let next =
     tick.airborne || spinning ? refreshMissions(stepped) : advanceOutbound(stepped, tick.dt, tick.roverDistance)
-  if (tick.grounded && tick.craft) next = landAt(next, tick.craft.x, tick.craft.z)
+  // On the ground the climb so far is spent: the next arrive shot with a climb needs a new flight.
+  if (tick.grounded && tick.craft) next = { ...landAt(next, tick.craft.x, tick.craft.z), peakAgl: 0 }
   next = labStep(next)
   next = advanceRover(next, campaign.absSeconds, tick.dt, tick.craft, tick.holdRover, tick.roverPace)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
@@ -690,7 +696,7 @@ function labStep(campaign: Campaign): Campaign {
  * whose last shot that was, with nothing left to send, pays at once.
  */
 export function landAt(campaign: Campaign, x: number, z: number): Campaign {
-  const hits = arrivalsAt(campaign.missions, missions, x, z, roverPose(campaign.rover))
+  const hits = arrivalsAt(campaign.missions, missions, x, z, roverPose(campaign.rover), campaign.peakAgl)
   if (hits.length === 0) return campaign
   let states = campaign.missions
   let insight = campaign.insight

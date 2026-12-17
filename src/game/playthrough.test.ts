@@ -85,6 +85,7 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
       next = toggleLight(next)
     }
     if (shot.arrive) {
+      if (shot.climb !== undefined) next = { ...next, peakAgl: shot.climb }
       next = landAt(next, at.x + 0.5, at.z)
     } else {
       const low = shot.minAgl ?? 0

@@ -29,6 +29,7 @@ function fly(campaign: Campaign, id: string): Campaign {
     const at = shot.site === 'rover' ? rover : shot.site ? siteById(shot.site)! : { x: 0, z: 0 }
     if (shot.arrive) {
       // No picture: setting down inside the circle is the whole shot.
+      if (shot.climb !== undefined) next = { ...next, peakAgl: shot.climb }
       next = landAt(next, at.x + 1, at.z)
       continue
     }
@@ -92,7 +93,7 @@ describe('first area playthrough', () => {
   it('runs from the pad to the rover leaving for the Knolls', () => {
     let game = createCampaign()
 
-    for (const id of ['test-flight', 'first-hop', 'dust-devil-tracks', 'ventifacts']) {
+    for (const id of ['test-hop', 'test-flight', 'first-hop', 'dust-devil-tracks', 'ventifacts']) {
       game = fly(game, id)
     }
     expect(game.missions.find((m) => m.id === 'float-rock')?.status).toBe('locked')

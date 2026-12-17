@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { hoppedCampaign } from '../test/campaigns.ts'
 import { sites } from '../config/sites.ts'
 import { timeTuning } from '../config/time.ts'
 import { powerTuning } from '../config/power.ts'
@@ -9,7 +10,7 @@ import {
   toggleLight,
   completeMissionNow,
   departureNews,
-  createCampaign,
+  createCampaign as newCampaign,
   describeTransfer,
   focusMission,
   formatDuration,
@@ -87,6 +88,8 @@ function status(campaign: Campaign, id: string): MissionState['status'] | undefi
 }
 
 /** Marks missions complete without flying them; one step then opens everything that is ready. */
+const createCampaign = hoppedCampaign
+
 function withComplete(campaign: Campaign, ids: string[]): Campaign {
   const missions = campaign.missions.map((mission) =>
     ids.includes(mission.id) ? { ...mission, status: 'complete' as const, availableAt: campaign.absSeconds } : mission,
@@ -95,13 +98,13 @@ function withComplete(campaign: Campaign, ids: string[]): Campaign {
 }
 
 describe('test flight loop', () => {
-  it('starts full, on sol 1 at 10:00, with only the test flight available', () => {
-    const campaign = createCampaign()
+  it('starts full, on sol 1 at 10:00, with only the test hop available', () => {
+    const campaign = newCampaign()
     expect(campaign.batteryWh).toBe(powerTuning.capacityWh)
     expect(campaign.insight).toBe(0)
     expect(formatClockSol(campaign.absSeconds)).toBe('Sol 1')
     expect(campaign.missions[0]).toEqual({
-      id: 'test-flight',
+      id: 'test-hop',
       status: 'available',
       taken: [],
       availableAt: campaign.absSeconds,
@@ -115,7 +118,7 @@ describe('test flight loop', () => {
     // A picture that fits nothing is still a picture: nothing sent.
     const parked = takePhoto(fresh, aboveRover(0, { airborne: false, grounded: true }))
     expect(parked.files).toEqual([])
-    expect(parked.missions[0]?.status).toBe('available')
+    expect(parked.missions[1]?.status).toBe('available')
     // Lining it up but too low says why, naming the mission.
     const low = takePhoto(fresh, aboveRover(testMin - 0.5))
     expect(low.hint).toMatch(/^Check on Percy: Too low/)
@@ -141,7 +144,7 @@ describe('test flight loop', () => {
   it('stores a picture and pays its Insight once the rover has it', () => {
     const shot = takePhoto(createCampaign(), aboveRover(testMin))
     expect(shot.files[0]).toMatchObject({ bytes: testShot.bytes, agl: testMin })
-    expect(shot.missions[0]?.status).toBe('captured')
+    expect(shot.missions[1]?.status).toBe('captured')
     expect(shot.outbound[0]?.transfer.bytesSent).toBe(0)
     // A second picture once it is in counts for nothing and says nothing.
     expect(takePhoto(shot, aboveRover(testMin + 2)).files).toHaveLength(1)
@@ -151,7 +154,7 @@ describe('test flight loop', () => {
     // Everything the test flight opens is on the board straight away.
     // What it opens shows on the board, tagged New; the notice is the award alone.
     expect(done.notice).toMatch(new RegExp(`^Check on Percy complete\\. Insight \\+${full('test-flight')}`))
-    expect(done.missions[0]?.status).toBe('complete')
+    expect(done.missions[1]?.status).toBe('complete')
     expect(status(done, 'first-hop')).toBe('available')
     expect(status(done, 'rover-portrait')).toBeUndefined()
     expect(done.files).toEqual([])
@@ -163,7 +166,7 @@ describe('test flight loop', () => {
     const held = stepCampaign(shot, tick(20, 0, 400))
     expect(held.insight).toBe(0)
     expect(held.outbound[0]?.transfer.bytesSent).toBe(0)
-    expect(held.missions[0]?.status).toBe('captured')
+    expect(held.missions[1]?.status).toBe('captured')
     expect(describeTransfer(held.outbound[0]!, 400)).toMatch(/no link/)
   })
 
@@ -534,5 +537,29 @@ describe('the update log', () => {
     const read = readLog(logged, 1)
     expect(read.log[0].read).toBe(true)
     expect(readLog(read, 'all')).toBe(read)
+  })
+})
+
+describe('the test hop', () => {
+  const air = (agl: number) => ({ ...tick(1), agl, airborne: true, grounded: false, rotorSpeed: 1 })
+  const down = { ...tick(1), agl: 0, airborne: false, grounded: true, rotorSpeed: 0, craft: { x: 3, z: 2, agl: 0 } }
+  const hop = (campaign: Campaign) => campaign.missions.find((m) => m.id === 'test-hop')?.status
+
+  it('completes on landing anywhere after a climb to 5 m, not after a lower one', () => {
+    let campaign = newCampaign()
+    campaign = stepCampaign(campaign, air(4))
+    campaign = stepCampaign(campaign, down)
+    expect(hop(campaign)).toBe('available')
+    // The low hop is spent on landing: it does not add up with the next one.
+    campaign = stepCampaign(campaign, air(1.5))
+    campaign = stepCampaign(campaign, down)
+    expect(hop(campaign)).toBe('available')
+    campaign = stepCampaign(campaign, air(5.2))
+    campaign = stepCampaign(campaign, air(2))
+    expect(hop(campaign)).toBe('available')
+    campaign = stepCampaign(campaign, down)
+    expect(hop(campaign)).toBe('complete')
+    expect(campaign.insight).toBe(full('test-hop'))
+    expect(campaign.missions.find((m) => m.id === 'test-flight')?.status).toBe('available')
   })
 })

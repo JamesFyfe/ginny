@@ -42,8 +42,8 @@ describe('content files', () => {
 
   it('loads every mission in docs/missions.md and keeps storms empty for now', () => {
     expect(storms).toEqual([])
-    expect(defs).toHaveLength(46)
-    expect(required).toHaveLength(25)
+    expect(defs).toHaveLength(47)
+    expect(required).toHaveLength(26)
     for (const def of defs) {
       if (def.ending) expect(def.insight, def.id).toBe(0)
       else expect(def.insight, def.id).toBeGreaterThan(0)
