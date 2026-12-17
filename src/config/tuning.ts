@@ -166,8 +166,8 @@ export const cameraTuning = {
   follow: 4.5,
   droneHeight: 0.24,
   droneForward: 0.3,
-  /** Onboard camera tilt below the nose, radians: rest (45° down), and the range the mouse aims through. */
-  droneTilt: Math.PI / 4,
+  /** Onboard camera tilt below the nose, radians: rest (level), and the range the mouse aims through. */
+  droneTilt: 0,
   droneTiltMin: -Math.PI / 2,
   droneTiltMax: Math.PI / 2,
   /** Onboard camera pan either side of the nose, radians. Rest is straight ahead. */

@@ -185,11 +185,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const paused = useMenu.getState().page != null
     if (useFlightHud.getState().paused !== paused) useFlightHud.setState({ paused })
     if (paused) return
-    if (frame.cameraEdge) {
-      // Leaving the onboard view puts the gimbal back: straight ahead, 45° down.
-      if (bag.cameraMode === 'drone') resetGimbal(bag)
-      bag.cameraMode = bag.cameraMode === 'chase' ? 'drone' : 'chase'
-    }
+    if (frame.cameraEdge) bag.cameraMode = bag.cameraMode === 'chase' ? 'drone' : 'chase'
     if (frame.modeEdge) bag.controlMode = bag.controlMode === 'assisted' ? 'manual' : 'assisted'
     if (frame.resetEdge || takeResetRequest()) {
       campaign.restore()
@@ -284,6 +280,9 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (!world) return
     const advanced = advanceFlight(bag.state, stick, dt, bag.accumulator, config, terrain, world)
     if (advanced.previous) rememberPose(bag, advanced.previous)
+    // The gimbal keeps its aim for the whole flight, landings for a shot included.
+    // A new flight starts it level and ahead, unless you are looking through it at liftoff.
+    if (advanced.state.airborne && !bag.state.airborne && bag.cameraMode !== 'drone') resetGimbal(bag)
     bag.state = advanced.state
     bag.accumulator = advanced.accumulator
 
