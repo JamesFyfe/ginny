@@ -17,7 +17,8 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['Left Shift', 'Power down'],
   ['C', 'Switch chase / onboard camera'],
   ['P', 'Take a photo with the onboard camera (saved to the gallery)'],
-  ['F', 'Beside the rover, open the workshop or hand over samples · at a sample site, sample with the side arm (landed or hovering low)'],
+  ['F', 'Take a sample with the side arm (landed or hovering low) · beside the rover, hand samples over'],
+  ['E', 'Parked beside the rover, rotors stopped: open the workshop'],
   ['L', 'Landing light on / off (once fitted)'],
   ['X', 'Dismiss the oldest update (all of them are kept in Menu · Log)'],
   ['H', 'Assisted / manual flight'],
@@ -34,7 +35,7 @@ const gamepad: ReadonlyArray<[string, string]> = [
   ['Right stick', 'Yaw'],
   ['Triggers', 'Power up / down'],
   ['Y', 'Switch camera'],
-  ['X', 'Take a photo (onboard camera) · beside the rover, open the workshop'],
+  ['X', 'Take a photo (onboard camera) · beside the rover, hand samples over or open the workshop'],
   ['A', 'Assisted / manual flight'],
   ['B', 'Restart from the last save'],
 ]

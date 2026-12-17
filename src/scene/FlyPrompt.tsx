@@ -1,6 +1,7 @@
 import { shutterHit } from '../game/campaign.ts'
 import { roverActivity, roverPose } from '../game/rover.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { roverDriving } from './roverRig.ts'
 import { useGallery } from '../state/gallery.ts'
 import { useFreeFly } from './freeFly.ts'
 import { hudShutterContext, shutterVerb, useFlightHud } from './hud.ts'
@@ -55,7 +56,7 @@ function ReadingHint() {
       </p>
     )
   }
-  const ctx = hudShutterContext(hud, roverPose(campaign.rover), roverActivity(campaign.rover) != null)
+  const ctx = hudShutterContext(hud, roverPose(campaign.rover), roverActivity(campaign.rover) != null, roverDriving())
   // The side arm reaches the ground landed or from a low hover.
   const sample = !hud.crashed ? shutterHit(campaign, ctx, 'sample') : null
   const sampleShot = sample?.def.shots[sample.index]

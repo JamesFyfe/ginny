@@ -12,7 +12,7 @@ import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { besidePercy, percyChargeWatts, type Campaign } from '../game/campaign.ts'
+import { chargingFromPercy, percyChargeWatts, waitingForGinny, type Campaign } from '../game/campaign.ts'
 import { heatingWatts } from '../game/cold.ts'
 import { useFlightHud } from './hud.ts'
 
@@ -33,6 +33,11 @@ export function Hud() {
   const heating = parked ? heatingWatts(live.owned, live.absSeconds, { x: hud.craftX, z: hud.craftZ }) : 0
   const topUp = parked ? percyChargeWatts(hud.horizontalToRover, live.owned) : 0
   const charge = chargeLabel(fraction, rate, sunAmount, hud.powerWatts, spinning, hud.grounded, heating, topUp)
+  // Filling up on the ground: the battery block says so loudly, with a rough time to full.
+  const net = (sunAmount > 0 ? rate : 0) + topUp - heating
+  const charging = parked && !hud.crashed && net > 0.01 && fraction < campaignTuning.chargedFraction
+  const toFull = charging ? fullInSeconds(live.batteryWh, power.capacityWh, net) : 0
+  const dirty = live.panelDust >= dustTuning.warnAbove
   const pct = Math.round(fraction * 100)
   const level = fraction < 0.15 ? 'critical' : fraction < 0.3 ? 'low' : 'ok'
   const totalSpeed = Math.hypot(hud.speed, hud.verticalSpeed)
@@ -58,21 +63,29 @@ export function Hud() {
           <span className="value hud-insight">{live.insight}</span>
         </div>
       </div>
-      <div className={`hud-battery ${level}`}>
+      <div className={`hud-battery ${level}${charging ? ' charging' : ''}`}>
         <div className="hud-row">
-          <span className="label">{level === 'ok' ? 'Battery' : level === 'low' ? 'Battery low' : 'Battery critical'}</span>
+          {charging ? (
+            <span className="label hud-charging-label">
+              <span className="hud-bolt" aria-hidden="true" />
+              Charging{toFull > 0 ? ` · full in ${formatRealWait(toFull)}` : ''}
+            </span>
+          ) : (
+            <span className="label">{level === 'ok' ? 'Battery' : level === 'low' ? 'Battery low' : 'Battery critical'}</span>
+          )}
           <span className={`value ${level}`}>
             {pct}
             <small>%</small>
           </span>
         </div>
-        <div className={`meter ${level}`} aria-hidden="true">
+        <div className={`meter ${level}${charging ? ' charging' : ''}`} aria-hidden="true">
           <span style={{ width: `${pct}%` }} />
         </div>
         {charge ? <p className="hud-charge">{charge}</p> : null}
         {dust > 0 ? (
-          <p className={dust >= 0.3 ? 'hud-charge hud-dust heavy' : 'hud-charge hud-dust'}>
+          <p className={dirty ? 'hud-charge hud-dust dirty' : dust >= 0.3 ? 'hud-charge hud-dust heavy' : 'hud-charge hud-dust'}>
             Panel dust {Math.round(dust * 100)}% · solar at {Math.round(panel * 100)}%
+            {dirty ? <span className="hud-dust-tip">Have Percy clean it: land beside it, E</span> : null}
           </p>
         ) : null}
       </div>
@@ -106,19 +119,32 @@ export function Hud() {
         mission={missionMark(live, hud.craftX, hud.craftZ)}
         wind={windAt(live.absSeconds)}
       />
-      {hud.crashed ? null : roverLine(live, hud.grounded && besidePercy(hud.roverDistance))}
+      {hud.crashed ? null : roverLine(live, hud.grounded, hud.roverDistance)}
       {sampleLines(live)}
     </section>
   )
 }
 
-/** What Percy is up to: working a rock, or waiting for Ginny, landed beside it, to leave. */
-function roverLine(live: Campaign, beside: boolean) {
+/**
+ * What Percy is up to: working a rock, or waiting for Ginny landed beside it, while
+ * she charges from it and then for a minute (campaignTuning.besideWaitSeconds).
+ */
+function roverLine(live: Campaign, grounded: boolean, roverDistance: number) {
   const activity = roverActivity(live.rover)
-  if (activity) return <p className="hud-meta hud-rover">Percy is {roverScienceText[activity.site.kind].doing}</p>
-  if (beside && roverNextPark(live.rover, live.absSeconds, departureReady(live.rover.stop, live.missions, live.absSeconds))) {
-    return <p className="hud-meta hud-rover">Percy is waiting for you to take off</p>
+  const busy =
+    activity != null ||
+    roverNextPark(live.rover, live.absSeconds, departureReady(live.rover.stop, live.missions, live.absSeconds)) != null
+  if (busy && waitingForGinny(live, roverDistance, grounded)) {
+    const what = activity ? 'Percy has paused its work for you' : 'Percy is waiting for you'
+    if (chargingFromPercy(live, roverDistance)) return <p className="hud-meta hud-rover">{what} while it charges you</p>
+    const left = Math.max(1, Math.ceil(campaignTuning.besideWaitSeconds - (live.besideIdle ?? 0)))
+    return (
+      <p className="hud-meta hud-rover">
+        {what} · {activity ? 'back to it' : 'drives on'} in {left} s
+      </p>
+    )
   }
+  if (activity) return <p className="hud-meta hud-rover">Percy is {roverScienceText[activity.site.kind].doing}</p>
   return null
 }
 
@@ -148,6 +174,20 @@ function missionMark(live: Campaign, x: number, z: number): CompassMark | null {
   const target = shotTarget(open.def.shots[index], roverPose(live.rover))
   if (!target) return null
   return { bearing: bearingTo(x, z, target.x, target.z), metres: Math.hypot(target.x - x, target.z - z) }
+}
+
+/** Real seconds until the pack is full at `netWatts` of game-time charging, at the awake clock rate. */
+function fullInSeconds(batteryWh: number, capacityWh: number, netWatts: number): number {
+  const missingWh = Math.max(0, capacityWh * campaignTuning.chargedFraction - batteryWh)
+  return (missingWh * 3600) / netWatts / timeTuning.clockRate
+}
+
+/** "40 s", "3 min", "1 h 10 min". */
+function formatRealWait(seconds: number): string {
+  if (seconds < 60) return `${Math.max(5, Math.round(seconds / 5) * 5)} s`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes} min`
+  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
 }
 
 /** Below this much sun (sine of its elevation) the panel line says the sun is low. */

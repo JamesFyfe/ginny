@@ -78,8 +78,9 @@ export function handOver(campaign: Campaign): Campaign {
     ...campaign,
     carried: [],
     analyses: [...campaign.analyses, ...started],
-    notice: `Percy has the ${names.join(' and the ')}: analysis about ${formatLabTime(longest)}.`,
-    noticeId: campaign.noticeId + 1,
+    // The player handed it over themselves: a passing hint, not a logged update.
+    hint: `Percy has the ${names.join(' and the ')}: analysis about ${formatLabTime(longest)}.`,
+    hintId: campaign.hintId + 1,
   }
 }
 

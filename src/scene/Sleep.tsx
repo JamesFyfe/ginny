@@ -23,8 +23,8 @@ import { useWorkshop } from './workshop.ts'
  * sleep button: the prompt appears only when waiting would be long or there is
  * nothing to do (src/game/sleep.ts sleepOffers): at night, while a charge or a send
  * has a while to go, or while Ginny waits on Percy with no mission to fly. Z or a
- * click takes the first offer. While a sleep (or an install) plays it shows how fast,
- * and Wake (Z or Escape) stops it where it is.
+ * click takes the first offer. While a sleep plays it shows how fast, and Wake
+ * (Z or Escape) stops it where it is. An install shows only its progress.
  */
 export function SleepPrompt() {
   const hud = useFlightHud()
@@ -71,23 +71,31 @@ export function SleepPrompt() {
     return () => window.removeEventListener('keydown', onKey)
   }, [first])
 
-  if (sleeping) {
-    const speed = Math.round(sleeping.seconds / sleepPlaySeconds(sleeping.seconds, sleeping.goal))
-    const fitting = sleeping.goal === 'install' ? upgradeById(sleeping.upgradeId ?? '') : undefined
+  if (sleeping?.goal === 'install') {
+    // An install runs at the normal clock: just say what is going on and how far along it is.
+    const fitting = upgradeById(sleeping.upgradeId ?? '')
     const progress = sleeping.seconds > 0 ? Math.min(1, sleeping.elapsed / sleeping.seconds) : 1
     return (
-      <div className={fitting ? 'sleep-prompt installing' : 'sleep-prompt running'} role="status">
-        <span className={fitting ? 'install-icon' : 'sleep-icon'} aria-hidden="true" />
-        <span className="sleep-prompt-text">{fitting ? `Fitting ${fitting.name}` : 'Sleeping'}</span>
+      <div className="sleep-prompt installing" role="status">
+        <span className="install-icon" aria-hidden="true" />
+        <span className="sleep-prompt-text">Fitting {fitting?.name ?? 'the upgrade'}</span>
+        <span className="install-bar" aria-hidden="true">
+          <span style={{ width: `${progress * 100}%` }} />
+        </span>
+      </div>
+    )
+  }
+
+  if (sleeping) {
+    const speed = Math.round(sleeping.seconds / sleepPlaySeconds(sleeping.seconds, sleeping.goal))
+    return (
+      <div className="sleep-prompt running" role="status">
+        <span className="sleep-icon" aria-hidden="true" />
+        <span className="sleep-prompt-text">Sleeping</span>
         <span className="sleep-time">×{speed.toLocaleString()}</span>
         <button type="button" className="sleep-prompt-go" onMouseDown={keepFlightKeys} onClick={wake}>
-          {fitting ? 'Skip' : 'Wake'} {fitting ? null : <kbd>Z</kbd>}
+          Wake <kbd>Z</kbd>
         </button>
-        {fitting ? (
-          <span className="install-bar" aria-hidden="true">
-            <span style={{ width: `${progress * 100}%` }} />
-          </span>
-        ) : null}
       </div>
     )
   }

@@ -42,15 +42,26 @@ export const soundTuning = {
   },
 
   rover: {
-    /** Drive motors and wheels while Percy is moving. */
-    drive: 0.09,
-    /** Arm servos at full joint speed. Follows the arm's real motion, so it is silent while it holds still. */
-    arm: 0.09,
+    /**
+     * Wheels on gravel while Percy is moving: crunching noise that bumps with the
+     * wheels' turn. No motor tone, which droned over the long drives.
+     */
+    drive: 0.06,
+    /** Wheel bumps a second, and how deep they modulate the crunch, 0..1. */
+    driveBumpHz: 1.4,
+    driveBumpDepth: 0.45,
+    /**
+     * Arm servos at full joint speed: a short-lived gear whirr of pulsed, filtered noise,
+     * no steady tone. Follows the arm's real motion, so it is silent while it holds still,
+     * and slow creeping under armQuietBelow rad/s (a science stop's fine moves) is silent too.
+     */
+    arm: 0.05,
+    armQuietBelow: 0.12,
     /** Joint speed that counts as full, rad/s: the cleaning pace. */
     armFullSpeed: 1.1,
-    /** Servo whir pitch from a slow creep to full speed, Hz. Low, so it hums rather than buzzes. */
-    armLowHz: 85,
-    armHighHz: 150,
+    /** Centre of the whirr's noise band, slow to full speed, Hz. Its gear-tooth pulse runs at a twentieth of it. */
+    armLowHz: 650,
+    armHighHz: 1000,
     /** The cleaning puff of air. */
     puff: 0.2,
     refDistance: 4,

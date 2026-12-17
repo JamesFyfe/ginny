@@ -168,6 +168,8 @@ type Arm = {
   elbowSweep: { axis: Vector3; left: number } | null
   /** Seconds the current fold or unfold stage has run, so a stage that never settles is finished off. */
   stageSeconds: number
+  /** Seconds out in front with no job, heading back to ready: one that never settles there still folds. */
+  idleSeconds: number
 }
 
 type Mast = {
@@ -354,6 +356,7 @@ function rigArm(root: Object3D): Arm | null {
     speed: roverArmTuning.scienceSpeed,
     elbowSweep: null,
     stageSeconds: 0,
+    idleSeconds: 0,
   }
 }
 
@@ -567,7 +570,8 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   installFx.glow.visible = false
   // A science stop set aside for Ginny: the arm lifts to its ready pose and waits there.
   const sciencePaused = roverTaskHeld() && roverActivity(useCampaign.getState().live.rover) != null
-  const goal = installGoal(rig, time) ?? cleaningGoal(rig, time) ?? (sciencePaused ? null : scienceGoal(rig, time))
+  const goal =
+    installGoal(rig, time) ?? cleaningGoal(rig, time) ?? chargeGoal(rig) ?? (sciencePaused ? null : scienceGoal(rig, time))
   // Folding away runs at the pace of the job it finished.
   if (goal) arm.speed = goal.speed
   const speed = arm.speed
@@ -577,10 +581,21 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   let target: readonly Quaternion[]
   let joints: readonly number[] | null = null
   if (arm.out) {
-    if (goal) target = solveArm(arm, goal)
-    else {
+    if (goal) {
+      target = solveArm(arm, goal)
+      arm.idleSeconds = 0
+    } else {
       target = solveReady(rig, arm)
-      if (!sciencePaused && arrived(arm, target, allJoints)) arm.out = false
+      arm.idleSeconds = sciencePaused ? 0 : arm.idleSeconds + dt
+      // The ready pose can be a hair out of reach (Percy on a slope, a joint easing in
+      // forever): past the timeout, snap the last bit and fold anyway, so the arm never stays out.
+      const stuck = arm.idleSeconds > roverArmTuning.stageTimeout
+      if (stuck) for (const index of allJoints) arm.current[index].copy(target[index])
+      if (!sciencePaused && (stuck || arrived(arm, target, allJoints))) {
+        arm.out = false
+        arm.idleSeconds = 0
+        arm.elbowSweep = null
+      }
     }
   } else {
     const unfolding = goal != null
@@ -783,6 +798,18 @@ function cleaningGoal(rig: Rig, time: number): Goal | null {
   return { target: panel, aim: goalAim, tool: 'center', twist: wobble, speed: roverArmTuning.cleanSpeed, grit: 0 }
 }
 
+/** Charging Ginny: the arm reaches over and holds its tool against her side until the pack is full. */
+function chargeGoal(rig: Rig): Goal | null {
+  if (!roverLive.charging) return null
+  const port = goalTarget.set(roverLive.craft.x, roverLive.craft.y + roverArmTuning.chargePortHeight, roverLive.craft.z)
+  // Come in level from Percy's side, tipped a little down, like a plug going in.
+  const shoulder = rig.arm!.joints[0].getWorldPosition(local)
+  goalAim.copy(port).sub(shoulder)
+  goalAim.addScaledVector(up, -goalAim.dot(up))
+  goalAim.normalize().multiplyScalar(0.85).addScaledVector(up, -0.5).normalize()
+  return { target: port, aim: goalAim, tool: 'center', twist: 0, speed: roverArmTuning.chargeSpeed, grit: 0 }
+}
+
 const installArea: Record<UpgradePart, InstallArea> = {
   battery: 'body',
   antenna: 'panel',
@@ -791,7 +818,6 @@ const installArea: Record<UpgradePart, InstallArea> = {
   coating: 'panel',
   gyro: 'panel',
   rotors: 'rotors',
-  bladeEdges: 'rotors',
   longBlades: 'rotors',
   legs: 'legs',
   camera: 'body',

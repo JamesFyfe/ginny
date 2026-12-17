@@ -35,6 +35,8 @@ export type ShotDef = {
   maxAgl?: number
   /** Grounded and not crashed. Otherwise the shot is taken in the air. */
   landed: boolean
+  /** An air photo that also counts taken on the ground (the float rock). */
+  orLanded?: boolean
   /**
    * What has to be in the picture: "rover" (Percy), or the site itself. Photos taken
    * in the air at a site frame the site by default; "none" turns that off (walls shot
@@ -57,6 +59,8 @@ export type ShotDef = {
   subjectHeight?: number
   /** Percy has to be parked at a science stop with its arm at work. */
   roverWorking?: boolean
+  /** Percy has to be driving along its route when the picture is taken. */
+  roverDriving?: boolean
   /**
    * No picture: landing inside the site's radius completes the shot by itself,
    * and there is no file to send. Always landed.
@@ -163,6 +167,8 @@ export type ShutterContext = {
   view?: CameraView
   /** Percy is parked at a science stop, working. Only shots with roverWorking need it. */
   roverWorking?: boolean
+  /** Percy is rolling along its route. Only shots with roverDriving need it. */
+  roverDriving?: boolean
   /** Sun elevation, radians. Only shots with night need it; absent counts as day. */
   sunElevation?: number
   /** The landing light is on. Only shots with light need it. */
@@ -294,6 +300,11 @@ function parseShot(raw: unknown, label: string): ShotDef {
     if (typeof raw.landed !== 'boolean') throw new Error(`${label}: "landed" must be true or false`)
     shot.landed = raw.landed
   }
+  if (raw.orLanded !== undefined) {
+    if (raw.orLanded !== true) throw new Error(`${label}: "orLanded" must be true`)
+    if (shot.landed || noFile || raw.instrument !== undefined) throw new Error(`${label}: "orLanded" is for air photos`)
+    shot.orLanded = true
+  }
   if (raw.site !== undefined) {
     const site = requireString(raw, 'site', label)
     if (site !== roverSite && !siteById(site)) {
@@ -361,6 +372,11 @@ function parseShot(raw: unknown, label: string): ShotDef {
     if (typeof raw.roverWorking !== 'boolean') throw new Error(`${label}: "roverWorking" must be true or false`)
     if (arrive) throw new Error(`${label}: an arrive shot takes no picture, so no "roverWorking"`)
     if (raw.roverWorking) shot.roverWorking = true
+  }
+  if (raw.roverDriving !== undefined) {
+    if (raw.roverDriving !== true) throw new Error(`${label}: "roverDriving" must be true`)
+    if (arrive || shot.frame !== roverSite) throw new Error(`${label}: "roverDriving" is for pictures of Percy`)
+    shot.roverDriving = true
   }
   if (minAgl !== undefined) shot.minAgl = minAgl
   if (maxAgl !== undefined) shot.maxAgl = maxAgl
@@ -768,7 +784,7 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   if (shot.landed && !ctx.grounded) {
     return { ok: false, reason: 'land', message: `Land first. ${what} is taken on the ground.` }
   }
-  if (!shot.landed && !shot.sample && !ctx.airborne) {
+  if (!shot.landed && !shot.orLanded && !shot.sample && !ctx.airborne) {
     return { ok: false, reason: 'lift-off', message: `Lift off first. ${what} is taken in the air.` }
   }
   const target = shotTarget(shot, ctx.rover)
@@ -804,6 +820,9 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   }
   if (shot.light && !ctx.lightOn) {
     return { ok: false, reason: 'need-light', message: 'Too dark to see. Switch the landing light on (L).' }
+  }
+  if (shot.roverDriving && !ctx.roverDriving) {
+    return { ok: false, reason: 'rover-idle', message: 'Percy is parked. Catch it while it drives between stops.' }
   }
   if (shot.roverWorking && !ctx.roverWorking) {
     return {

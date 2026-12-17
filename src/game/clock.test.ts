@@ -1,7 +1,7 @@
 /**
  * The fast clock (timeTuning.clockRate): Ginny flies in real seconds while the
- * world runs faster, charging takes a few real minutes, and Percy holds still
- * while she is landed beside it.
+ * world runs faster, charging takes a few real minutes, and Percy waits for
+ * her beside it while she uses it or charges, and a minute more.
  */
 import { describe, expect, it } from 'vitest'
 import { campaignTuning } from '../config/campaign.ts'
@@ -57,13 +57,29 @@ describe('the clock runs fast; Ginny does not', () => {
 
 describe('Percy waits for Ginny beside it', () => {
   const ready = { ...padDone(createCampaign()), absSeconds: at(10) }
-  const step = (campaign: Campaign, roverDistance: number, grounded: boolean) =>
-    stepCampaign(campaign, { dt: 1, drawWatts: 0, roverDistance, grounded, airborne: !grounded, rotorSpeed: grounded ? 0 : 1 })
+  const step = (campaign: Campaign, roverDistance: number, grounded: boolean, usingPercy = false) =>
+    stepCampaign(campaign, { dt: 1, drawWatts: 0, roverDistance, grounded, airborne: !grounded, rotorSpeed: grounded ? 0 : 1, usingPercy })
+  const close = campaignTuning.armRadius - 0.5
+  const wait = campaignTuning.besideWaitSeconds
 
-  it('does not drive off while she is landed within arm’s reach', () => {
+  it('waits a minute for her landed within arm’s reach, then drives on', () => {
     let campaign = ready
-    for (let i = 0; i < 30; i += 1) campaign = step(campaign, campaignTuning.armRadius - 0.5, true)
+    for (let i = 0; i < wait - 1; i += 1) campaign = step(campaign, close, true)
     expect(campaign.rover.distance).toBe(0)
+    for (let i = 0; i < 3; i += 1) campaign = step(campaign, close, true)
+    expect(campaign.rover.distance).toBeGreaterThan(0)
+  })
+
+  it('starts the minute over while she uses it, and waits while it charges her', () => {
+    let campaign = ready
+    for (let i = 0; i < wait - 5; i += 1) campaign = step(campaign, close, true)
+    campaign = step(campaign, close, true, true)
+    for (let i = 0; i < wait - 5; i += 1) campaign = step(campaign, close, true)
+    expect(campaign.rover.distance).toBe(0)
+    let low = { ...ready, batteryWh: 1 }
+    for (let i = 0; i < wait + 10; i += 1) low = step(low, close, true)
+    expect(low.rover.distance).toBe(0)
+    expect(low.besideIdle).toBe(0)
   })
 
   it('drives on once she takes off, or lands farther away', () => {

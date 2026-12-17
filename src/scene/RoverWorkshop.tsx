@@ -1,3 +1,4 @@
+import { dustTuning } from '../config/campaign.ts'
 import { panelFactor } from '../game/dust.ts'
 import { tubesFilled } from '../game/lab.ts'
 import {
@@ -26,26 +27,27 @@ import { setWorkshopOpen, useWorkshop } from './workshop.ts'
 
 /**
  * The rover's arm, offered only while Ginny is parked beside Percy:
- * spend Insight on upgrades and blow dust off the solar panel. F opens it as a
+ * spend Insight on upgrades and blow dust off the solar panel. E opens it as a
  * window in the middle of the screen; its ×, Esc, or taking off closes it. Percy
  * holds still while it is open.
  */
 export function RoverWorkshop() {
   const parked = useFlightHud((state) => state.nearRover && state.grounded && !state.crashed)
+  const spinning = useFlightHud((state) => state.rotor > 0)
   const open = useWorkshop((state) => state.open)
-  const cleaning = useRoverArm((state) => state.job != null)
+  const job = useRoverArm((state) => state.job?.kind ?? null)
   const fitting = useCampaign((state) =>
     state.sleep?.goal === 'install' && state.sleep.upgradeId ? upgradeById(state.sleep.upgradeId)?.name : undefined,
   )
   if (!parked) return null
   if (fitting) return null
-  if (cleaning) {
-    return <p className="interact-prompt panel">Percy is cleaning the panel…</p>
+  if (job) {
+    return <p className="interact-prompt panel">{job === 'clean' ? 'Percy is cleaning the panel…' : 'Percy is taking the samples…'}</p>
   }
   if (!open) {
     return (
       <p className="interact-prompt panel">
-        <kbd>F</kbd> Rover workshop
+        <kbd>E</kbd> Rover workshop{spinning ? ' (once the rotors stop)' : ''}
       </p>
     )
   }
@@ -71,6 +73,7 @@ function WorkshopWindow() {
   const tubes = tubesFilled(live)
   const dustPct = Math.round(live.panelDust * 100)
   const dusty = live.panelDust >= 0.005
+  const dirty = live.panelDust >= dustTuning.warnAbove
   // The gas puff would be lost in the downwash, and a moving rotor is no place for an arm.
   const spinning = useFlightHud((state) => state.rotor > 0)
 
@@ -154,11 +157,12 @@ function WorkshopWindow() {
               <p className="workshop-note">Stock, as she landed.</p>
             )}
 
-            <div className="workshop-clean">
+            <div className={dirty ? 'workshop-clean dirty' : 'workshop-clean'}>
               <span className="workshop-item">
                 <span className="workshop-name">Solar panel</span>
                 <small>
                   {dusty ? `Dust ${dustPct}% · solar at ${Math.round(panelFactor(live.panelDust) * 100)}%` : 'Clean'}
+                  {dirty ? ' · charging slowly, clean it now' : ''}
                   {dusty && spinning ? ' · stop the rotors first' : ''}
                 </small>
               </span>
@@ -230,7 +234,6 @@ function UpgradeCard({
       <div className="upgrade-main">
         <div className="upgrade-head">
           <span className="upgrade-name">{def.name}</span>
-          <span className="upgrade-time">{def.installMinutes} min to fit</span>
         </div>
         <p className="upgrade-description">{def.description}</p>
         <ul className="upgrade-stats">

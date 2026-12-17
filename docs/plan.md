@@ -82,12 +82,12 @@ NASA's Perseverance and Ingenuity models, exported as GLB in metres, rotors sepa
 
 ## Status
 
-**Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map at full detail; the whole layout ([map.md](map.md)) blocked out at low detail with every mission site landable, and Umbra Tube as a roofed trench; sky and sun; battery, solar, panel dust and cleaning, night battery heating; sols and a 20× clock, the sleep prompt and the sleep time-lapse; radio transfer; save points; all 47 missions on the board, required and optional, with briefings resolved from the map; Percy's daily drive, scouted rough legs, finds and science stops; samples, hand-over and the lab with materials; instruments (spectrometer, radar), night and landing-light shots; the workshop with all 23 upgrades; science team messages; the ending; wind; audio; sandbox mode. A headless test plays the required path to the ending (`src/game/playthrough.test.ts`).
+**Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map at full detail; the whole layout ([map.md](map.md)) blocked out at low detail with every mission site landable, and Umbra Tube as a roofed trench; sky and sun; battery, solar, panel dust and cleaning, night battery heating; sols and a 20× clock, the sleep prompt and the sleep time-lapse; radio transfer; save points; all 46 missions on the board, required and optional, with briefings resolved from the map; Percy's daily drive, scouted rough legs, finds and science stops; samples, hand-over and the lab with materials; instruments (spectrometer, radar), night and landing-light shots; the workshop with all 22 upgrades; science team messages; the ending; wind; audio; sandbox mode. A headless test plays the required path to the ending (`src/game/playthrough.test.ts`).
 
 **Next, in order:**
 1. Flight retune to the remaining targets above (drag, power with speed, tilt, thrust).
 2. Playtest the full path and tune: playtime and the clock rate, Percy's pace and waits, charge times, heating, landing light, the ending.
-3. Night missions under the fast clock: Dawn frost and Warm skylights need a way to wait for dark or for just before dawn (the sleep prompt only offers the morning).
+3. Night missions under the fast clock: Night frost and Warm skylights need a way to wait for dark (the sleep prompt only offers the morning).
 4. Terrain detail for the new areas: canyon walls and terraces, the volcano's lobes and side craters, foothills rock, the tube's interior.
 5. Storms.
 6. Polish: menus, tutorial, settings, credits.

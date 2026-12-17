@@ -160,11 +160,10 @@ export function restartNotice(saved: Campaign): string {
   return `Restarted from the last save at Percy, with ${pct}% charge. Let it charge before you fly again.`
 }
 
-/** Real seconds a sleep plays over: longer sleeps run longer, up to the cap at a sol. Installs play slower. */
+/** Real seconds a sleep plays over: longer sleeps run longer, up to the cap at a sol. Installs run at the normal clock. */
 export function sleepPlaySeconds(gameSeconds: number, goal?: SleepGoal): number {
-  if (goal === 'install') {
-    return campaignTuning.installAnimSeconds + (campaignTuning.installAnimPerMinute * gameSeconds) / 60
-  }
+  if (goal === 'install') return gameSeconds / timeTuning.clockRate
+
   const { sleepAnimShortGameSeconds, sleepAnimShortSeconds: short, sleepAnimMaxSeconds: high } = campaignTuning
   const root = (seconds: number) => Math.sqrt(Math.min(1, Math.max(0, seconds / timeTuning.solSeconds)))
   const shortRoot = root(sleepAnimShortGameSeconds)

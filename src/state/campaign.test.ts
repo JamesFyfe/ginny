@@ -7,17 +7,17 @@ import { forgetResumeMark, useCampaign } from './campaign.ts'
 import { clearResume, readResume, saveFromCampaign, useSave } from './save.ts'
 
 const rover = roverPose(createCampaign().rover)
-/** 7 m up, 6 m south of the rover, the camera on it: the test flight's picture. */
-const inAir: ShutterContext = {
+/** On the ground 6 m south of the rover, the camera on it: Check on Percy's picture. */
+const unsaved: ShutterContext = {
   x: rover.x,
   z: rover.z + 6,
   yaw: 0,
-  agl: 7,
-  airborne: true,
-  grounded: false,
+  agl: 0,
+  airborne: false,
+  grounded: true,
   crashed: false,
   rover: { x: rover.x, z: rover.z, y: 1 },
-  view: { x: rover.x, y: 8, z: rover.z + 6, dx: 0, dy: -7 / Math.hypot(6, 7), dz: -6 / Math.hypot(6, 7) },
+  view: { x: rover.x, y: 1, z: rover.z + 6, dx: 0, dy: 0, dz: -1 },
 }
 
 describe('campaign save point', () => {
@@ -39,13 +39,13 @@ describe('campaign save point', () => {
     expect(useCampaign.getState().live.focus).toBe('test-flight')
   })
 
-  it('drops an in-air picture when the flight restarts from the save', () => {
-    const shot = takePhoto(useCampaign.getState().live, inAir)
+  it('drops a picture not yet saved when the flight restarts from the save', () => {
+    const shot = takePhoto(useCampaign.getState().live, unsaved)
     useCampaign.setState({ live: shot })
     useCampaign.getState().restore()
     const live = useCampaign.getState().live
     expect(live.files).toEqual([])
-    expect(live.missions[1]?.status).toBe('available')
+    expect(live.missions[0]?.status).toBe('available')
     expect(live.notice).toMatch(/last save/)
     expect(useCampaign.getState().spoolDown).toBe(true)
   })
@@ -64,15 +64,15 @@ describe('campaign save point', () => {
   })
 
   it('writes a picture into the save once the helicopter is on the ground beside the rover', () => {
-    const shot = takePhoto(createCampaign(), inAir)
+    const shot = takePhoto(createCampaign(), unsaved)
     useCampaign.setState({ live: shot })
     useCampaign.getState().noteVisit(4, true)
     expect(useSave.getState().files).toHaveLength(1)
-    expect(useSave.getState().missions[1]?.status).toBe('captured')
+    expect(useSave.getState().missions[0]?.status).toBe('captured')
   })
 
   it('does not commit a landing that is still out by the rocks', () => {
-    const shot = takePhoto(createCampaign(), inAir)
+    const shot = takePhoto(createCampaign(), unsaved)
     useCampaign.setState({ live: shot })
     useCampaign.getState().noteVisit(40, true)
     expect(useSave.getState().files).toEqual([])
@@ -100,9 +100,9 @@ describe('campaign save point', () => {
   })
 
   it('shutters through the store with a context', () => {
-    useCampaign.getState().shutter(inAir)
+    useCampaign.getState().shutter(unsaved)
     const live = useCampaign.getState().live
     expect(live.files).toHaveLength(1)
-    expect(live.missions[1]?.status).toBe('captured')
+    expect(live.missions[0]?.status).toBe('captured')
   })
 })

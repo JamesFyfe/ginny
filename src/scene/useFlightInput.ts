@@ -20,7 +20,9 @@ export type InputFrame = {
   resetEdge: boolean
   /** P: take a photo with the onboard camera. */
   photoEdge: boolean
-  /** F: by the rover, open the workshop. */
+  /** F: take a sample, or beside Percy open the sample box for its arm. */
+  sampleEdge: boolean
+  /** E: parked beside Percy with the rotors stopped, open the workshop. (E also yaws in flight.) */
   workshopEdge: boolean
   /** Gamepad X: a photo in the onboard view, else the workshop. */
   padInteractEdge: boolean
@@ -57,6 +59,7 @@ const idleFrame: InputFrame = {
   cameraEdge: false,
   resetEdge: false,
   photoEdge: false,
+  sampleEdge: false,
   workshopEdge: false,
   padInteractEdge: false,
   lookX: 0,
@@ -66,7 +69,7 @@ const idleFrame: InputFrame = {
 export function useFlightInput(): RefObject<() => InputFrame> {
   const held = useRef(new Set<string>())
   const edges = useRef({ mode: false, camera: false, reset: false, interact: false })
-  const pending = useRef({ mode: false, camera: false, reset: false, photo: false, workshop: false })
+  const pending = useRef({ mode: false, camera: false, reset: false, photo: false, sample: false, workshop: false })
   const look = useRef({ x: 0, y: 0 })
   const read = useRef<() => InputFrame>(() => idleFrame)
 
@@ -81,7 +84,8 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       if (event.code === 'KeyH') pending.current.mode = true
       if (event.code === 'KeyC') pending.current.camera = true
       if (event.code === 'KeyP') pending.current.photo = true
-      if (event.code === 'KeyF') pending.current.workshop = true
+      if (event.code === 'KeyF') pending.current.sample = true
+      if (event.code === 'KeyE') pending.current.workshop = true
       if (event.code === 'Backspace') pending.current.reset = true
       // L: the landing light, in the air or on the ground. Without one fitted, the store says so.
       if (event.code === 'KeyL') useCampaign.getState().toggleLight()
@@ -145,6 +149,7 @@ export function useFlightInput(): RefObject<() => InputFrame> {
         cameraEdge: pending.current.camera || (buttons.camera && !previous.camera),
         resetEdge: pending.current.reset || (buttons.reset && !previous.reset),
         photoEdge: pending.current.photo,
+        sampleEdge: pending.current.sample,
         workshopEdge: pending.current.workshop,
         padInteractEdge: buttons.interact && !previous.interact,
         lookX: look.current.x,
@@ -154,6 +159,7 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       pending.current.camera = false
       pending.current.reset = false
       pending.current.photo = false
+      pending.current.sample = false
       pending.current.workshop = false
       look.current.x = 0
       look.current.y = 0

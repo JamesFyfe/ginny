@@ -21,7 +21,7 @@ export function Gallery() {
   if (photos.length === 0) {
     return (
       <p className="menu-text gallery-empty">
-        No pictures yet. Press <kbd>F</kbd> in flight to take one with the onboard camera (<kbd>C</kbd> shows what it
+        No pictures yet. Press <kbd>P</kbd> in flight to take one with the onboard camera (<kbd>C</kbd> shows what it
         sees). Every picture is kept here, mission or not.
       </p>
     )

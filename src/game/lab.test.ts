@@ -220,7 +220,9 @@ describe('hand-over and analysis', () => {
     const given = handed(c)
     expect(given.carried).toHaveLength(0)
     expect(given.analyses).toHaveLength(1)
-    expect(given.notice).toBe('Percy has the lab glass: analysis about 30 min.')
+    // A hint, not a logged update: the player handed it over themselves.
+    expect(given.hint).toBe('Percy has the lab glass: analysis about 30 min.')
+    expect(given.noticeId).toBe(c.noticeId)
     expect(sampleStage(given, def('lab-scoop'))).toBe('analysing')
     expect(tubesFilled(given)).toBe(1)
   })
@@ -236,7 +238,7 @@ describe('hand-over and analysis', () => {
     expect(sand.readyAt - c.absSeconds).toBeCloseTo(hour / 6)
     expect(analysisEtaSeconds(given)).toBeCloseTo(hour / 6)
     expect(analysisLines(given)).toEqual(['Percy: analysing Lab sand, 10 min', 'Percy: analysing Lab core, 1 h'])
-    expect(given.notice).toMatch(/lab core and the lab sand/)
+    expect(given.hint).toMatch(/lab core and the lab sand/)
   })
 
   it('completes and pays only when the result returns, then opens the follow-up', () => {

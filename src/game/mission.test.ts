@@ -117,8 +117,25 @@ describe('parseMissions', () => {
     expect(parseMissions([{ ...minimal, shots: [{ label: 's', bytes: 1, roverWorking: true }] }])[0].shots[0].roverWorking).toBe(true)
   })
 
+  it('takes an orLanded picture from the ground or the air', () => {
+    const [def] = parseMissions([{ ...minimal, shots: [{ label: 's', bytes: 1, orLanded: true }] }])
+    const shot = def.shots[0]
+    expect(judgeShot(shot, ctx())).toEqual({ ok: true })
+    expect(judgeShot(shot, ctx({ agl: 0, airborne: false, grounded: true }))).toEqual({ ok: true })
+    expect(() => parseMissions([{ ...minimal, shots: [{ label: 's', bytes: 1, landed: true, orLanded: true }] }])).toThrow(/orLanded/)
+  })
+
+  it('needs Percy driving for a roverDriving picture', () => {
+    const shot = def('percy-on-the-move').shots[0]
+    const percy = { ...rover, y: 1 }
+    const at = ctx({ x: rover.x + 10, z: rover.z, agl: 6, rover: percy, view: lookAt(rover.x + 10, 7, rover.z, rover.x, 1, rover.z) })
+    expect(judgeShot(shot, at)).toMatchObject({ ok: false, reason: 'rover-idle' })
+    expect(judgeShot(shot, { ...at, roverDriving: true })).toEqual({ ok: true })
+    expect(() => parseMissions([{ ...minimal, shots: [{ label: 's', bytes: 1, roverDriving: true }] }])).toThrow(/roverDriving/)
+  })
+
   it('ships every mission against real sites', () => {
-    expect(missions).toHaveLength(47)
+    expect(missions).toHaveLength(46)
     for (const mission of missions) {
       for (const shot of mission.shots) {
         if (shot.site && shot.site !== 'rover') expect(sites).toHaveProperty(shot.site)
@@ -131,23 +148,22 @@ describe('parseMissions', () => {
       }
     }
     expect(def('dust-devil-tracks').shots.map((shot) => shot.site)).toEqual(['tracks-1', 'tracks-2', 'tracks-3'])
-    expect(def('secondary-chain')).toMatchObject({
-      stop: 1,
-      requires: ['spherule-patch'],
-      upgrades: ['antenna-1'],
-    })
-    expect(def('float-rock').upgrades).toEqual(['battery-1', 'scoop-1'])
+    expect(def('secondary-chain')).toMatchObject({ stop: 1, requires: ['float-rock'], upgrades: [] })
+    // The float rock is a picture only, from the ground or the air; the spherules are a sample only.
+    expect(def('float-rock')).toMatchObject({ upgrades: [], requires: ['spherule-patch'] })
+    expect(def('float-rock').shots).toEqual([expect.objectContaining({ orLanded: true, landed: false })])
+    expect(def('spherule-patch').shots).toEqual([expect.objectContaining({ sample: 'scoop' })])
     expect(def('secondary-chain').briefing).toMatch(/Quarry/)
   })
 })
 
 describe('availability', () => {
-  it('starts everything locked, then offers only the test hop at the pad', () => {
+  it('starts everything locked, then offers only Check on Percy at the pad', () => {
     const start = initialMissions(missions)
     expect(start.every((state) => state.status === 'locked' && state.availableAt === null)).toBe(true)
     const { states, unlocked } = refreshAvailability(start, missions, 0, [], 100)
-    expect(unlocked.map((mission) => mission.id)).toEqual(['test-hop'])
-    expect(states[0]).toEqual({ id: 'test-hop', status: 'available', taken: [], availableAt: 100, availableStop: 0 })
+    expect(unlocked.map((mission) => mission.id)).toEqual(['test-flight'])
+    expect(states[0]).toEqual({ id: 'test-flight', status: 'available', taken: [], availableAt: 100, availableStop: 0 })
     const again = refreshAvailability(states, missions, 0, [], 200)
     expect(again.states).toBe(states)
     expect(again.unlocked).toEqual([])
@@ -155,10 +171,7 @@ describe('availability', () => {
 
   it('opens missions as their requirements complete', () => {
     let states = refreshAvailability(initialMissions(missions), missions, 0, [], 0).states
-    states = withStatus(states, 'test-hop', 'complete')
-    const hopped = refreshAvailability(states, missions, 0, [], 25)
-    expect(hopped.unlocked.map((mission) => mission.id)).toEqual(['test-flight'])
-    states = withStatus(hopped.states, 'test-flight', 'complete')
+    states = withStatus(states, 'test-flight', 'complete')
     const next = refreshAvailability(states, missions, 0, [], 50)
     expect(next.unlocked.map((mission) => mission.id)).toEqual(['first-hop'])
     expect(next.states.find((state) => state.id === 'first-hop')?.availableAt).toBe(50)
@@ -171,29 +184,29 @@ describe('availability', () => {
       { kind: 'upgrade', id: 'scoop-1' },
     ])
     expect(lockReasons(def('spherule-patch'), states, 1, ['scoop-1'])).toEqual([])
-    expect(lockReasons(def('float-rock'), states, 1, ['scoop-1'])).toEqual([{ kind: 'upgrade', id: 'battery-1' }])
-    expect(lockReasons(def('float-rock'), states, 1, ['battery-1', 'scoop-1'])).toEqual([])
+    expect(lockReasons(def('float-rock'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'spherule-patch' }])
     expect(lockReasons(def('secondary-chain'), states, 0, [])).toEqual([
       { kind: 'stop', stop: 1 },
-      { kind: 'mission', id: 'spherule-patch' },
-      { kind: 'upgrade', id: 'antenna-1' },
+      { kind: 'mission', id: 'float-rock' },
     ])
-    const atStop = refreshAvailability(states, missions, 1, ['battery-1', 'scoop-1'], 0)
+    // A stop opens a little at a time: the spherules first.
+    const atStop = refreshAvailability(states, missions, 1, ['scoop-1'], 0)
     const ids = atStop.unlocked.map((mission) => mission.id)
-    expect(ids).toEqual(expect.arrayContaining(['spherule-patch', 'pedestal-crater', 'float-rock']))
-    expect(ids).not.toContain('secondary-chain')
+    expect(ids).toContain('spherule-patch')
+    expect(ids).not.toContain('float-rock')
+    expect(ids).not.toContain('pedestal-crater')
   })
 
   it('stamps availableAt on an old save that never had it', () => {
-    const states = normalizeMissions([{ id: 'test-flight', status: 'complete' }], missions)
+    const states = normalizeMissions([{ id: 'first-hop', status: 'available' }], missions)
     expect(states).toHaveLength(missions.length)
-    expect(states[1]).toEqual({ id: 'test-flight', status: 'complete', taken: [], availableAt: null })
-    expect(states[2]).toMatchObject({ id: 'first-hop', status: 'locked' })
-    // The test hop came later: a save already past Check on Percy counts it done.
-    expect(states[0]).toMatchObject({ id: 'test-hop', status: 'complete' })
+    expect(states[1]).toEqual({ id: 'first-hop', status: 'available', taken: [], availableAt: null })
+    expect(states[2]).toMatchObject({ id: 'ventifacts', status: 'locked' })
+    // A mission the save never had, which a later one it holds needs, counts as done.
+    expect(states[0]).toMatchObject({ id: 'test-flight', status: 'complete' })
     expect(normalizeMissions([{ id: 'test-flight', status: 'locked' }], missions)[0].status).toBe('locked')
     const fixed = refreshAvailability(states, missions, 0, [], 9)
-    expect(fixed.states[0]?.availableAt).toBe(9)
+    expect(fixed.states[1]?.availableAt).toBe(9)
   })
 })
 
@@ -223,7 +236,7 @@ describe('judgeShot', () => {
   })
 
   it('wants landed shots on the ground and ignores height there', () => {
-    const flag = def('spherule-patch').shots[0]
+    const flag = parseMissions([{ ...minimal, shots: [{ label: 's', site: 'spherules', radius: 4, landed: true, bytes: 1 }] }])[0].shots[0]
     const site = sites.spherules
     expect(judgeShot(flag, ctx({ x: site.x, z: site.z, agl: 3 }))).toMatchObject({ reason: 'land' })
     expect(judgeShot(flag, landedCtx(site.x + 5, site.z))).toMatchObject({ reason: 'too-far' })
@@ -241,7 +254,7 @@ describe('judgeShot', () => {
     const check = def('test-flight').shots[0]
     const percy = { ...rover, y: 1 }
     const from = (dx: number) =>
-      ctx({ x: rover.x + dx, z: rover.z, agl: 7, rover: percy, view: lookAt(rover.x + dx, 8, rover.z, rover.x, 1, rover.z) })
+      ctx({ x: rover.x + dx, z: rover.z, agl: 0, airborne: false, grounded: true, rover: percy, view: lookAt(rover.x + dx, 1, rover.z, rover.x, 1, rover.z) })
     expect(judgeShot(check, from(10))).toEqual({ ok: true })
     expect(judgeShot(check, from(50))).toMatchObject({ message: 'The rover is 50 m away, get within 40 m.' })
     const moved = { ...from(10), rover: { x: 200, z: 200, y: 1 } }

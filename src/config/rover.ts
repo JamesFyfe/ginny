@@ -26,10 +26,10 @@ export const roverTuning = {
    */
   speed: 0.75 / timeTuning.clockRate,
   /**
-   * Local hours, from time.ts clockAt. The rover only rolls inside this window, sunup to
-   * near sunset: about 35 real minutes, about 1.6 km.
+   * Local hours, from time.ts clockAt. The rover only rolls inside this window, just
+   * after sunrise (about 05:50) to near sunset (about 18:15): 37 real minutes, about 1.6 km.
    */
-  driveStartHour: 6.5,
+  driveStartHour: 6,
   driveEndHour: 18,
   /** Metres either side of a corner over which the heading swings to the next leg. */
   turnBlend: 2.5,
@@ -81,8 +81,7 @@ export type RoverScienceDef = {
   kind: RoverScienceKind
   /**
    * How long it works there, in drive-window game minutes. Night pauses the work, like
-   * driving. At timeTuning.clockRate a game minute is 3 real seconds: 20 minutes is a
-   * minute to fly over and watch, short enough that Percy is mostly driving.
+   * driving. Every stop is scienceMinutes: 2 real minutes awake.
    */
   minutes: number
   /** A find this stop makes (src/content/finds.json id), which can open missions. Made when the work finishes. */
@@ -95,25 +94,28 @@ export type RoverScienceDef = {
   onArrival?: boolean
 }
 
+/** Game minutes of every science stop's work: 2 real minutes awake. */
+export const scienceMinutes = (2 * 60 * timeTuning.clockRate) / 60
+
 /**
  * Science stops on the drive. Percy parks, unstows its arm and works the rock in
  * front of its wheels, then stows and drives on. Missions can ask for a picture
  * of it at work (`roverWorking` on a shot).
  */
 export const roverScienceStops: readonly RoverScienceDef[] = [
-  { leg: 0, at: 0.48, kind: 'abrade', minutes: 20 },
-  { leg: 1, at: 0.3, kind: 'abrade', minutes: 20, find: 'pebbles' },
-  { leg: 1, at: 0.72, kind: 'drill', minutes: 30 },
-  { leg: 2, at: 0.5, kind: 'abrade', minutes: 20 },
-  { leg: 3, at: 0.4, kind: 'drill', minutes: 30, find: 'carbonate-vein' },
-  { leg: 4, at: 0.55, kind: 'proximity', minutes: 20 },
-  { leg: 5, at: 0.5, kind: 'abrade', minutes: 20 },
-  { leg: 6, at: 0.45, kind: 'drill', minutes: 30 },
-  { leg: 7, at: 0.5, kind: 'proximity', minutes: 20, find: 'sinter-texture' },
+  { leg: 0, at: 0.48, kind: 'abrade', minutes: scienceMinutes },
+  { leg: 1, at: 0.3, kind: 'abrade', minutes: scienceMinutes, find: 'pebbles' },
+  { leg: 1, at: 0.72, kind: 'drill', minutes: scienceMinutes },
+  { leg: 2, at: 0.5, kind: 'abrade', minutes: scienceMinutes },
+  { leg: 3, at: 0.4, kind: 'drill', minutes: scienceMinutes, find: 'carbonate-vein' },
+  { leg: 4, at: 0.55, kind: 'proximity', minutes: scienceMinutes },
+  { leg: 5, at: 0.5, kind: 'abrade', minutes: scienceMinutes },
+  { leg: 6, at: 0.45, kind: 'drill', minutes: scienceMinutes },
+  { leg: 7, at: 0.5, kind: 'proximity', minutes: scienceMinutes, find: 'sinter-texture' },
   // At Sinter (stop 8): a close look at the terrace while SuperCam zaps it; the microphone picks up the tone.
-  { leg: 8, at: 0, kind: 'proximity', minutes: 20, find: 'the-tone', onArrival: true },
-  { leg: 8, at: 0.5, kind: 'abrade', minutes: 20 },
-  { leg: 9, at: 0.45, kind: 'drill', minutes: 30, find: 'tone-summit' },
+  { leg: 8, at: 0, kind: 'proximity', minutes: scienceMinutes, find: 'the-tone', onArrival: true },
+  { leg: 8, at: 0.5, kind: 'abrade', minutes: scienceMinutes },
+  { leg: 9, at: 0.45, kind: 'drill', minutes: scienceMinutes, find: 'tone-summit' },
 ]
 
 /**
@@ -235,8 +237,11 @@ export const roverArmTuning = {
   sampleBoxHeight: 0.15,
   /** The air jet aims at the panel from this far off when the arm can reach. */
   jetStandoff: 0.45,
-  /** Joint speed while fitting an upgrade, rad/s: brisk, since the install is fast-forwarded. */
+  /** Joint speed while fitting an upgrade, rad/s: brisk, since the install is short. */
   installSpeed: 1.4,
+  /** Charging: the arm plugs into Ginny's side this high above her feet, and moves at this speed, rad/s. */
+  chargePortHeight: 0.2,
+  chargeSpeed: 0.9,
 } as const
 
 /**

@@ -22,7 +22,6 @@ const heater: UpgradeDef = {
   description: '',
   cost: 0,
   stop: 0,
-  installMinutes: 0,
   effects: { heaterScale: 0.5 },
 }
 

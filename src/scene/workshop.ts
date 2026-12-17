@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { releaseMouse } from './pointer.ts'
 
-/** Whether the rover workshop window is open. F beside the rover toggles it. */
+/** Whether the rover workshop window is open. E beside the rover opens it. */
 export const useWorkshop = create<{ open: boolean }>(() => ({ open: false }))
 
 export function setWorkshopOpen(open: boolean) {

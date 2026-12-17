@@ -23,7 +23,6 @@ export const upgradeParts = [
   'rotors',
   'legs',
   'coating',
-  'bladeEdges',
   'longBlades',
   'gyro',
   'camera',
@@ -60,8 +59,6 @@ export type UpgradeEffects = {
   legStrengthScale?: number
   /** Leg shock absorbers: how fast a bounce dies away while a foot is down, 1/s. Adds up. */
   legDamping?: number
-  /** Multiplies how hard a blade can clip the ground or a rock and keep turning. */
-  bladeToughness?: number
   /** Multiplies how fast rotor wash coats the solar panel. */
   dustRateScale?: number
   /** Multiplies how much of the wind pushes the craft. */
@@ -92,8 +89,6 @@ export type UpgradeDef = {
   cost: number
   /** Offered once the rover has reached this stop. */
   stop: number
-  /** Game minutes Percy's arm takes to fit it. */
-  installMinutes: number
   effects: UpgradeEffects
   /** A sample id Percy must hold, analysed (missions.json `sample.id`). Not used up. */
   material?: string
@@ -105,7 +100,6 @@ export type UpgradeDef = {
  */
 export const materialNames = {
   'spherule-glass': 'Spherule glass',
-  'float-rock': 'Float rock',
   'knoll-pebbles': 'Knolls pebbles',
   'quarry-mud': 'Quarry floor mud',
   'channel-sandstone': 'Channel sandstone',
@@ -142,7 +136,6 @@ const effectKeys = [
   'thrustScale',
   'legStrengthScale',
   'legDamping',
-  'bladeToughness',
   'dustRateScale',
   'windScale',
   'landingLight',
@@ -161,7 +154,6 @@ const scaleKeys = [
   'hoverPowerScale',
   'thrustScale',
   'legStrengthScale',
-  'bladeToughness',
   'dustRateScale',
   'windScale',
   'heaterScale',
@@ -216,8 +208,6 @@ function parseUpgradeDef(raw: unknown, index: number): UpgradeDef {
   }
   const stop = requireNumber(raw, 'stop', label)
   if (!Number.isInteger(stop)) throw new Error(`${label}: "stop" must be a whole number`)
-  const installMinutes = requireNumber(raw, 'installMinutes', label)
-  if (installMinutes <= 0) throw new Error(`${label}: "installMinutes" must be above 0`)
   return {
     id: requireString(raw, 'id', label),
     name: requireString(raw, 'name', label),
@@ -225,7 +215,6 @@ function parseUpgradeDef(raw: unknown, index: number): UpgradeDef {
     description: requireString(raw, 'description', label),
     cost: requireNumber(raw, 'cost', label),
     stop,
-    installMinutes,
     effects: parseEffects(raw.effects, label),
     ...(raw.material === undefined ? {} : { material: requireString(raw, 'material', label) }),
   }
@@ -320,17 +309,15 @@ export function beginInstall(
   const check = buyCheck(campaign, id, defs)
   const def = upgradeById(id, defs)
   if (check !== 'ok' || !def) return { campaign: hint(campaign, buyNotice(check, def)), ok: false }
-  return {
-    campaign: say({ ...campaign, insight: campaign.insight - def.cost }, `Percy is fitting ${def.name}.`),
-    ok: true,
-  }
+  // The player bought it and watches it go on: no update for that.
+  return { campaign: { ...campaign, insight: campaign.insight - def.cost }, ok: true }
 }
 
 /** The arm is done: the upgrade is on the craft. The stored battery charge stays as it is. */
 export function finishInstall(campaign: Campaign, id: string, defs: readonly UpgradeDef[] = upgrades): Campaign {
   const def = upgradeById(id, defs)
   if (!def || isOwned(campaign, id)) return campaign
-  return say({ ...campaign, owned: [...campaign.owned, def.id] }, `${def.name} installed.`)
+  return { ...campaign, owned: [...campaign.owned, def.id] }
 }
 
 /** Pays and installs at once, skipping the arm's work. For tests and tools. */
@@ -342,11 +329,7 @@ export function buyUpgrade(
   const started = beginInstall(campaign, id, defs)
   if (!started.ok) return started.campaign
   const def = upgradeById(id, defs)!
-  return {
-    ...started.campaign,
-    owned: [...campaign.owned, def.id],
-    notice: `${def.name} installed. ${def.cost} Insight spent.`,
-  }
+  return { ...started.campaign, owned: [...campaign.owned, def.id] }
 }
 
 function buyNotice(check: BuyCheck, def: UpgradeDef | undefined): string {
@@ -355,10 +338,6 @@ function buyNotice(check: BuyCheck, def: UpgradeDef | undefined): string {
   if (check === 'not-offered') return `${def.name} is not on offer at this stop.`
   if (check === 'material') return `${def.name} needs a ${materialName(def.material ?? '')} sample from Percy's lab.`
   return `${def.name} needs ${def.cost} Insight.`
-}
-
-function say(campaign: Campaign, notice: string): Campaign {
-  return { ...campaign, notice, noticeId: campaign.noticeId + 1 }
 }
 
 function hint(campaign: Campaign, text: string): Campaign {
@@ -412,7 +391,6 @@ type Combined = {
   thrustScale: number
   legStrengthScale: number
   legDamping: number
-  bladeToughness: number
   dustRateScale: number
   windScale: number
 }
@@ -426,7 +404,6 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     thrustScale: 1,
     legStrengthScale: 1,
     legDamping: 0,
-    bladeToughness: 1,
     dustRateScale: 1,
     windScale: 1,
   }
@@ -446,7 +423,6 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     total.thrustScale *= effects.thrustScale ?? 1
     total.legStrengthScale *= effects.legStrengthScale ?? 1
     total.legDamping += effects.legDamping ?? 0
-    total.bladeToughness *= effects.bladeToughness ?? 1
     total.dustRateScale *= effects.dustRateScale ?? 1
     total.windScale *= effects.windScale ?? 1
   }
@@ -487,8 +463,7 @@ export function radioConfigFor(
  * Power at full rotor (P_hover · TWR^1.5) is then unchanged by mass alone.
  * Inertia scales with mass, and the assisted tilt limit never passes
  * acos(1 / TWR), where full thrust stops holding altitude. Stronger legs raise
- * the touchdown speed and skid load a leg survives; tougher blades raise how
- * hard a rotor can clip something.
+ * the touchdown speed and skid load a leg survives.
  */
 export function flightConfigFor(
   base: FlightConfig,
@@ -499,12 +474,11 @@ export function flightConfigFor(
   if (cache && cache.base === base && cache.key === key && cache.defs === defs) return cache.config
   const total = combine(owned, defs)
   let config = base
-  if (total.legStrengthScale !== 1 || total.bladeToughness !== 1 || total.legDamping !== 0) {
+  if (total.legStrengthScale !== 1 || total.legDamping !== 0) {
     config = {
       ...config,
       hardLandingSpeed: base.hardLandingSpeed * total.legStrengthScale,
       legBreakImpulse: base.legBreakImpulse * total.legStrengthScale,
-      bladeToughness: (base.bladeToughness ?? 1) * total.bladeToughness,
       legDamping: (base.legDamping ?? 0) + total.legDamping,
     }
   }
@@ -576,8 +550,6 @@ export type CraftStats = {
   radioRangeMetres: number
   /** Fastest touchdown the legs survive, m/s. */
   safeLandingSpeed: number
-  /** 1 is stock. */
-  bladeToughness: number
   /** Share of the stock dust build-up, 1 is stock. */
   dustRate: number
   /** Share of the wind's push the craft feels, 1 is stock. */
@@ -620,7 +592,6 @@ export function craftStats(
     peakUploadKbps: (radio.nearBytesPerSecond * 8) / 1000,
     radioRangeMetres: radio.maxRangeMetres,
     safeLandingSpeed: flight.hardLandingSpeed,
-    bladeToughness: flight.bladeToughness ?? 1,
     dustRate: total.dustRateScale,
     windFelt: total.windScale,
     carryCapacity: carryCapacityFor(owned, defs),
@@ -664,7 +635,6 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   peakUploadKbps: { label: 'Peak upload', better: 'higher', format: (v) => `${Math.round(v)} kbps`, epsilon: 0.5 },
   radioRangeMetres: { label: 'Radio range', better: 'higher', format: (v) => `${Math.round(v)} m`, epsilon: 0.5 },
   safeLandingSpeed: { label: 'Safe touchdown', better: 'higher', format: (v) => `${v.toFixed(1)} m/s`, epsilon: 0.05 },
-  bladeToughness: { label: 'Blade toughness', better: 'higher', format: (v) => (v === 1 ? 'stock' : `${+v.toFixed(1)}×`), epsilon: 0.01 },
   dustRate: { label: 'Panel dust build-up', better: 'lower', format: percent, epsilon: 0.005 },
   windFelt: { label: 'Gust push', better: 'lower', format: percent, epsilon: 0.005 },
   carryCapacity: {
@@ -711,7 +681,6 @@ const changeOrder: readonly StatKey[] = [
   'panelPeakWatts',
   'percyChargeWatts',
   'safeLandingSpeed',
-  'bladeToughness',
   'dustRate',
   'windFelt',
   'hoverSeconds',

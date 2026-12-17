@@ -27,11 +27,11 @@ export const sites = {
   'tracks-1': { id: 'tracks-1', label: 'Tracks 1', kind: 'tracks', x: -45, z: -15 },
   'tracks-2': { id: 'tracks-2', label: 'Tracks 2', kind: 'tracks', x: -85, z: -40 },
   'tracks-3': { id: 'tracks-3', label: 'Tracks 3', kind: 'tracks', x: -125, z: -55 },
-  spherules: { id: 'spherules', label: 'Spherule patch', kind: 'spherules', x: -66, z: -221 },
-  'pedestal-crater': { id: 'pedestal-crater', label: 'Pedestal crater', kind: 'crater', x: -271, z: -261 },
-  'float-rock': { id: 'float-rock', label: 'Float rock', kind: 'float-rock', x: -35, z: -374.5 },
-  'chain-1': { id: 'chain-1', label: 'Chain crater 1', kind: 'crater', x: -442.1, z: -199.4 },
-  'chain-2': { id: 'chain-2', label: 'Chain crater 2', kind: 'crater', x: -741.2, z: -358.5 },
+  spherules: { id: 'spherules', label: 'Spherule patch', kind: 'spherules', x: -240, z: -425 },
+  'pedestal-crater': { id: 'pedestal-crater', label: 'Pedestal crater', kind: 'crater', x: -446, z: -379 },
+  'float-rock': { id: 'float-rock', label: 'Float rock', kind: 'float-rock', x: -125, z: -370 },
+  'chain-1': { id: 'chain-1', label: 'Chain crater 1', kind: 'crater', x: -500.9, z: -80.9 },
+  'chain-2': { id: 'chain-2', label: 'Chain crater 2', kind: 'crater', x: -800, z: -240 },
   // Stops 2–10. Placeholder positions from docs/map.md (Phase A); the world workstream makes each landable.
   'pebble-flank-1': { id: 'pebble-flank-1', label: 'Pebble bed, west flank', kind: 'feature', x: -420, z: -740 },
   'pebble-flank-2': { id: 'pebble-flank-2', label: 'Pebble bed, east flank', kind: 'feature', x: -275, z: -725 },
@@ -240,13 +240,13 @@ export type SpheruleStain = { x: number; z: number; radius: number; stainRadius:
 
 export const spheruleStains: readonly SpheruleStain[] = [
   { x: sites.spherules.x, z: sites.spherules.z, radius: spherulePatch.radius, stainRadius: spherulePatch.stainRadius, count: spherulePatch.count },
-  { x: -20, z: -255, radius: 1.8, stainRadius: 2.4, count: 380 },
-  { x: -105, z: -265, radius: 1.5, stainRadius: 2.1, count: 300 },
-  { x: -175, z: -170, radius: 2, stainRadius: 2.7, count: 420 },
-  { x: -40, z: -160, radius: 1.3, stainRadius: 1.9, count: 260 },
-  { x: 10, z: -300, radius: 1.7, stainRadius: 2.3, count: 340 },
-  { x: -150, z: -320, radius: 1.9, stainRadius: 2.6, count: 400 },
-  { x: 30, z: -220, radius: 1.4, stainRadius: 2, count: 280 },
+  { x: -195, z: -460, radius: 1.8, stainRadius: 2.4, count: 380 },
+  { x: -345, z: -440, radius: 1.5, stainRadius: 2.1, count: 300 },
+  { x: -350, z: -390, radius: 2, stainRadius: 2.7, count: 420 },
+  { x: -215, z: -380, radius: 1.3, stainRadius: 1.9, count: 260 },
+  { x: -165, z: -410, radius: 1.7, stainRadius: 2.3, count: 340 },
+  { x: -390, z: -420, radius: 1.9, stainRadius: 2.6, count: 400 },
+  { x: -200, z: -330, radius: 1.4, stainRadius: 2, count: 280 },
 ]
 
 /**

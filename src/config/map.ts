@@ -164,15 +164,16 @@ export const mapLayout: MapLayout = {
   regions: [
     {
       name: 'Silt Flats',
-      outline: [[-340.8, 437.3], [337.6, 418], [458.2, 19.3], [225.1, -237.9], [-643.1, -181.7], [-622.2, 160.8]],
+      // Reaches north-west to stop 1, a short drive from the Knolls.
+      outline: [[-560, 520], [-150, 530], [337.6, 418], [458.2, 19.3], [225.1, -237.9], [-643.1, -181.7], [-680, 300]],
       level: 0,
       feather: 90,
     },
     {
       name: 'Knoll Grounds',
       outline: [
-        [-458.2, 1112.5], [276.5, 1056.3], [337.6, 498.4], [96.5, 426],
-        [-340.8, 437.3], [-474.3, 308.7], [-839.2, 279.7], [-819.9, 774.9],
+        [-458.2, 1112.5], [276.5, 1056.3], [337.6, 498.4], [96.5, 520],
+        [-150, 530], [-560, 520], [-680, 300], [-839.2, 279.7], [-819.9, 774.9],
       ],
       level: 4,
       feather: 80,
@@ -272,7 +273,7 @@ export const mapLayout: MapLayout = {
     { at: [57.9, 159.2], rx: 35.4, ry: 19.3, height: 5 },
     { at: [-262.1, 80.4], rx: 49.8, ry: 25.7, yaw: -0.15, height: 7 },
     // Near stop 1. Its south foot is the spherule patch (sites.ts).
-    { at: [-75.9, 245.6], rx: 40.2, ry: 19.3, height: 4 },
+    { at: [-249.9, 449.6], rx: 40.2, ry: 19.3, height: 4 },
     // Knolls: tops 18–35 m, each with a small level top to land on.
     { at: [-482.3, 918], rx: 70.7, ry: 35.4, height: 17, flat: 0.25 },
     { at: [-342.4, 758.8], rx: 109.3, ry: 54.7, yaw: 0.05, height: 30, flat: 0.2 },
@@ -306,13 +307,13 @@ export const mapLayout: MapLayout = {
   craters: [
     // Secondary chain on the flats. The mission photographs the third (chain-1) and the
     // fifth (chain-2), which is past Antenna I's range from stop 1.
-    { at: [-741.2, 358.5], radius: 25.7, depth: 6, rim: 1.5 },
-    { at: [-601.3, 279.7], radius: 16.1, depth: 4, rim: 1 },
-    { at: [-442.1, 199.4], radius: 22.5, depth: 5, rim: 1.2 },
-    { at: [-302.2, 99.7], radius: 14.5, depth: 3, rim: 1.1 },
-    { at: [-162.4, 19.3], radius: 19.3, depth: 4, rim: 1 },
+    { at: [-800, 240], radius: 25.7, depth: 6, rim: 1.5 },
+    { at: [-660.1, 161.2], radius: 16.1, depth: 4, rim: 1 },
+    { at: [-500.9, 80.9], radius: 22.5, depth: 5, rim: 1.2 },
+    { at: [-361, -18.8], radius: 14.5, depth: 3, rim: 1.1 },
+    { at: [-221.2, -99.2], radius: 19.3, depth: 4, rim: 1 },
     // Pedestal crater near stop 1, standing about 3 m above the plain.
-    { at: [-271, 261], radius: 22.5, depth: 4, rim: 1, pedestal: 3 },
+    { at: [-446, 379], radius: 22.5, depth: 4, rim: 1, pedestal: 3 },
     // The 30 m pit on Quarry's floor, with a small flat floor.
     { at: [-1415, 515], radius: 26, depth: 30, rim: 0, floorRadius: 9 },
     // The plunge pool under the dry fall at the canyon head.
@@ -476,7 +477,7 @@ export const mapLayout: MapLayout = {
 export const roverRoutePlan: readonly PlanPoint[] = [
   [0, 0],
   // Stop 1, already on the way to the Knolls.
-  [-130, 210],
+  [-305, 430],
   [-361.7, 501.6],
   [-440.5, 678.5],
   [-622.2, 739.5],
@@ -519,7 +520,7 @@ export const roverRoutePlan: readonly PlanPoint[] = [
 
 /** Where the rover pauses, in drive order from docs/map.md. */
 export const routeStops: readonly { name: string; at: PlanPoint }[] = [
-  { name: '1 · Silt Flats', at: [-130, 210] },
+  { name: '1 · Silt Flats', at: [-305, 430] },
   { name: '2 · Knolls', at: [-440.5, 678.5] },
   { name: '3 · Quarry rim', at: [-763.7, 678.5] },
   { name: '4 · Stillwater shore', at: [-943.7, 1217] },
@@ -538,7 +539,7 @@ export const offRouteFlights: readonly (readonly PlanPoint[])[] = [
 ]
 
 export const mapLabels: readonly { name: string; at: PlanPoint; minor?: boolean }[] = [
-  { name: 'Silt Flats', at: [140, 180] },
+  { name: 'Silt Flats', at: [150, 250] },
   { name: 'Knoll Grounds', at: [-338, 887] },
   { name: 'Fracture pavement', at: [16, 756], minor: true },
   { name: 'Quarry Crater', at: [-1320, 560] },
@@ -563,7 +564,7 @@ export const mapLabels: readonly { name: string; at: PlanPoint; minor?: boolean 
   { name: 'The choke', at: [3300, 1650], minor: true },
   { name: 'Foothills', at: [3500, 2250] },
   { name: 'Cinder Mons', at: [5000, 1700] },
-  { name: 'Pedestal crater', at: [-271, 261], minor: true },
+  { name: 'Pedestal crater', at: [-570, 330], minor: true },
 ]
 
 /** Plan point [east, north] to world metres (north is -z). */

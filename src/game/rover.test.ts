@@ -86,10 +86,10 @@ describe('rover route', () => {
       const vertex = roverRoute.points[roverRoute.stopVertices[i]]
       expect(Math.hypot(vertex.x - target.x, vertex.z - target.z)).toBeLessThan(1e-9)
     }
-    // Stop 1 is the vertex after the pad exit, about 248 m out.
+    // Stop 1 is the vertex after the pad exit, about 528 m out.
     expect(roverRoute.stopVertices[1]).toBe(2)
-    expect(stop1).toBeGreaterThan(240)
-    expect(stop1).toBeLessThan(255)
+    expect(stop1).toBeGreaterThan(510)
+    expect(stop1).toBeLessThan(545)
   })
 
   it('estimates the drive to Silt Flats at its speed, plus the science stop on the way', () => {
@@ -323,7 +323,11 @@ describe('route keep-outs', () => {
 
 describe('respawn', () => {
   it('uses the pad when there is no save spot', () => {
-    expect(spawnStart(null, () => 5)).toEqual({ position: { x: 0, y: 0, z: 0 }, yaw: 0 })
+    const start = spawnStart(null, () => 5)
+    expect(start.position).toEqual({ x: 0, y: 0, z: 0 })
+    // Facing Percy, so Check on Percy can be shot without taking off.
+    const percy = roverPoseAt(0)
+    expect(-Math.sin(start.yaw) * percy.x - Math.cos(start.yaw) * percy.z).toBeCloseTo(Math.hypot(percy.x, percy.z))
   })
 
   it('rests on the highest ground under the feet', () => {
@@ -380,7 +384,7 @@ describe('campaign drive', () => {
   })
 
   it('drives to Silt Flats over a sleep and says so', () => {
-    const waited = waitSeconds(ready(createCampaign()), 4 * 3600, 4)
+    const waited = waitSeconds(ready(createCampaign()), 5 * 3600, 4)
     expect(waited.rover.stop).toBe(1)
     expect(waited.rover.distance).toBe(stop1)
     expect(waited.notice).toMatch(/Percy has reached Silt Flats/)

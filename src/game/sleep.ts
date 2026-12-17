@@ -10,6 +10,7 @@ import { timeTuning } from '../config/time.ts'
 import { heatingWatts } from './cold.ts'
 import {
   besidePercy,
+  chargingFromPercy,
   percyChargeWatts,
   sendRemainingSeconds,
   sunriseWakeSeconds,
@@ -109,9 +110,9 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
   }
 
   if (nothingToFly(campaign)) {
-    // Beside Percy, Ginny holds it: it cannot drive off while she sleeps there.
+    // Charging from Percy, Ginny holds it: it cannot drive off while she sleeps there.
     const canDepart = departureReady(campaign.rover.stop, campaign.missions, now)
-    const park = besidePercy(context.roverDistance) ? null : roverNextPark(campaign.rover, now, canDepart)
+    const park = chargingFromPercy(campaign, context.roverDistance) ? null : roverNextPark(campaign.rover, now, canDepart)
     if (park) {
       offers.push({
         goal: 'parked',

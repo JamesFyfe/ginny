@@ -20,6 +20,12 @@ export const campaignTuning = {
    * 10 Wh pack fills in about 35 game minutes (under 2 real minutes) at midday.
    */
   percyChargeWatts: 10,
+  /**
+   * Real seconds Percy waits for Ginny landed within arm's reach while she is not
+   * using it (no workshop, no arm job, no charge from Percy). Then it drives on, or
+   * carries on with its science stop.
+   */
+  besideWaitSeconds: 60,
   /** A crash restart below this charge share says so, and suggests charging before flying again. */
   restartChargeHint: 0.6,
   weather: 1,
@@ -49,11 +55,10 @@ export const campaignTuning = {
   sleepAnimMaxSeconds: 12,
   sleepAnimMinSeconds: 1.5,
   /**
-   * An upgrade install plays slower than a sleep, so the arm's work can be
-   * watched: this many real seconds, plus perMinute for each install minute.
+   * Real seconds Percy's arm takes to fit any upgrade. No fast-forward: the
+   * game clock runs at its usual rate meanwhile.
    */
-  installAnimSeconds: 4,
-  installAnimPerMinute: 0.8,
+  installSeconds: 6,
 } as const
 
 /**
@@ -91,16 +96,18 @@ export const timeLapseTuning = {
  * Rotor wash near the ground lifts dust onto the solar panel.
  * Rate per second = perSecond · rotorSpeed² · (1 − agl / height) · (1 − dust),
  * so it is strongest spooled up on the ground and saturates as the panel coats.
- * A 30 s hover at 1.5 m adds about 0.13; a normal take-off and landing about 0.02–0.04.
+ * A 30 s hover at 1.5 m adds about 0.07; a normal take-off and landing about 0.01–0.02.
  */
 export const dustTuning = {
   /** Metres above ground where the wash stops reaching the panel. */
   height: 3,
-  perSecond: 0.012,
+  perSecond: 0.006,
   /** Panel output is 1 − panelLoss · dust: a fully coated panel gives 30%. */
   panelLoss: 0.7,
   /** Below this the HUD stays quiet about dust. */
   showAbove: 0.05,
+  /** From here the HUD and the workshop flag the panel loudly: time to have Percy clean it. */
+  warnAbove: 0.5,
   /**
    * Dust at which the panel art steps to its next texture: light, moderate, heavy, caked.
    * Below the first the panel shows clean.
@@ -131,7 +138,7 @@ export const missionTuning = {
   /** Height above the ground of a site's subject for the frame check, m, unless the shot says otherwise. */
   subjectHeight: 0.5,
   /**
-   * Ginny's sample arm: two pieces folded under her side. Landed, or hovering with
+   * Ginny's sample arm: a telescoping rod stowed in her body. Landed, or hovering with
    * her feet at most this high (m) over the site, it reaches the ground for F.
    */
   sampleReachAgl: 0.6,
@@ -158,4 +165,9 @@ export const missionTuning = {
   sightStepMetres: 2,
   /** The ground may rise this far above the line to the subject before it hides it, m. */
   sightSlackMetres: 0.3,
+} as const
+
+/** Bottom-left updates: each clears itself after this many real seconds on screen (it stays in Menu · Log). */
+export const updateTuning = {
+  expireSeconds: 20,
 } as const

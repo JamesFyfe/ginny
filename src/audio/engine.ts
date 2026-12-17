@@ -58,7 +58,7 @@ type Voices = {
   }
   wind: { filter: BiquadFilterNode; gain: GainNode }
   drive: GainNode
-  arm: { gain: GainNode; servo: OscillatorNode; ripple: OscillatorNode; hiss: BiquadFilterNode }
+  arm: { gain: GainNode; ripple: OscillatorNode; hiss: BiquadFilterNode }
   puff: GainNode
   mast: { gain: GainNode; gears: BiquadFilterNode; tone: OscillatorNode }
 }
@@ -160,28 +160,22 @@ function build(): Voices | null {
   const swayDepth = gain(ctx, 0.25)
   sway.connect(swayDepth).connect(windSway.gain)
 
-  // Rover drive: motor hum and gravel under the wheels.
+  // Rover drive: gravel crunching under the wheels, bumping as they turn. No motor tone.
   const drive = gain(ctx)
-  const motor = osc(ctx, 'triangle', 96)
-  const motorLevel = gain(ctx, 0.5)
-  motor.connect(filter(ctx, 'lowpass', 300)).connect(motorLevel).connect(drive)
-  const gravel = gain(ctx, 0.7)
-  loopNoise(ctx, noise).connect(filter(ctx, 'bandpass', 900, 0.8)).connect(gravel).connect(drive)
+  const gravel = gain(ctx, 1 - soundTuning.rover.driveBumpDepth)
+  loopNoise(ctx, noise).connect(filter(ctx, 'bandpass', 650, 0.7)).connect(filter(ctx, 'lowpass', 1400)).connect(gravel).connect(drive)
+  const bump = osc(ctx, 'sine', soundTuning.rover.driveBumpHz)
+  bump.connect(gain(ctx, soundTuning.rover.driveBumpDepth)).connect(gravel.gain)
   drive.connect(world)
 
-  // Arm servos: a soft motor whir with a gear ripple on it and a little gear hiss.
-  // Pitch and level follow how fast the joints turn, so it rises and settles with each move.
+  // Arm servos: a gear whirr of band-passed noise pulsed by the gear teeth. No oscillator
+  // voice, so it reads as a mechanism moving, not a hum. Band and level follow joint speed.
   const armGain = gain(ctx)
-  const armTexture = gain(ctx, 0.8)
-  const servo = osc(ctx, 'triangle', soundTuning.rover.armLowHz)
-  servo.connect(filter(ctx, 'lowpass', 420, 0.6)).connect(armTexture)
-  const hiss = filter(ctx, 'bandpass', soundTuning.rover.armLowHz * 14, 1.4)
-  const hissLevel = gain(ctx, 0.25)
-  loopNoise(ctx, noise).connect(hiss).connect(hissLevel).connect(armTexture)
-  // Gear teeth: a gentle amplitude ripple a few times the motor pitch below it.
-  const ripple = osc(ctx, 'sine', soundTuning.rover.armLowHz / 3)
-  const rippleDepth = gain(ctx, 0.2)
-  ripple.connect(rippleDepth).connect(armTexture.gain)
+  const armTexture = gain(ctx, 0.7)
+  const hiss = filter(ctx, 'bandpass', soundTuning.rover.armLowHz, 3)
+  loopNoise(ctx, noise).connect(hiss).connect(armTexture)
+  const ripple = osc(ctx, 'square', soundTuning.rover.armLowHz / 20)
+  ripple.connect(gain(ctx, 0.3)).connect(armTexture.gain)
   armTexture.connect(armGain).connect(world)
 
   // Cleaning puff: a hiss of air.
@@ -197,7 +191,8 @@ function build(): Voices | null {
   const teeth = osc(ctx, 'sine', 23)
   teeth.connect(gain(ctx, 0.35)).connect(mastTexture.gain)
   const mastTone = osc(ctx, 'sine', soundTuning.rover.mastLowHz / 5)
-  mastTone.connect(gain(ctx, 0.25)).connect(mastTexture)
+  // Kept faint: a steady low tone under the head's frequent small turns droned.
+  mastTone.connect(gain(ctx, 0.08)).connect(mastTexture)
   mastTexture.connect(mastGain).connect(world)
 
   return {
@@ -209,7 +204,7 @@ function build(): Voices | null {
     rotor: { hum1, hum2, hum, lfo, chopFilter, chop, whineOsc, whine },
     wind: { filter: windLow, gain: windGain },
     drive,
-    arm: { gain: armGain, servo, ripple, hiss },
+    arm: { gain: armGain, ripple, hiss },
     puff,
     mast: { gain: mastGain, gears: mastGears, tone: mastTone },
   }
@@ -249,9 +244,8 @@ export function setWorldMix(mix: WorldMix) {
   set(v.wind.filter.frequency, mix.wind.hz, ctx)
   set(v.drive.gain, mix.drive, ctx)
   set(v.arm.gain.gain, mix.arm.level, ctx)
-  set(v.arm.servo.frequency, mix.arm.hz, ctx)
-  set(v.arm.ripple.frequency, mix.arm.hz / 3, ctx)
-  set(v.arm.hiss.frequency, mix.arm.hz * 14, ctx)
+  set(v.arm.ripple.frequency, mix.arm.hz / 20, ctx)
+  set(v.arm.hiss.frequency, mix.arm.hz, ctx)
   set(v.puff.gain, mix.puff, ctx)
   set(v.mast.gain.gain, mix.mast.level, ctx)
   set(v.mast.gears.frequency, mix.mast.hz, ctx)

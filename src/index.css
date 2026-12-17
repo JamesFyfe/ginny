@@ -184,6 +184,68 @@ body {
   color: var(--ui-warn);
 }
 
+/* Over half covered: hard to miss, with what to do about it */
+.hud-dust.dirty {
+  margin-top: 8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  color: #1b1310;
+  font-weight: 600;
+  background: var(--ui-warn);
+  animation: hud-pulse 2.4s ease-in-out infinite;
+}
+
+.hud-dust-tip {
+  display: block;
+  margin-top: 2px;
+  font-weight: 500;
+}
+
+/* Charging on the ground: green label with a bolt, the meter shimmering as it fills */
+.hud-charging-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ui-good);
+  font-weight: 700;
+}
+
+.hud-bolt {
+  width: 9px;
+  height: 13px;
+  background: var(--ui-good);
+  clip-path: polygon(60% 0, 0 58%, 42% 58%, 30% 100%, 100% 38%, 56% 38%);
+  animation: hud-pulse 1.2s ease-in-out infinite;
+}
+
+.hud-battery.charging .value {
+  color: var(--ui-good);
+}
+
+.hud-battery.charging .hud-charge:not(.hud-dust) {
+  color: var(--ui-good);
+}
+
+.meter.charging {
+  height: 8px;
+  box-shadow: 0 0 10px rgba(127, 212, 154, 0.45);
+}
+
+.meter.charging > span {
+  background: linear-gradient(90deg, var(--ui-good) 0 40%, #d4ffe0 50%, var(--ui-good) 60% 100%);
+  background-size: 250% 100%;
+  animation: meter-fill 1.4s linear infinite;
+}
+
+@keyframes meter-fill {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -150% 0;
+  }
+}
+
 .hud .hud-insight {
   color: var(--ui-accent);
 }
@@ -768,7 +830,7 @@ body {
   color: var(--ui-warn);
 }
 
-/* Rover workshop: a window in the middle of the screen, opened with F beside the rover */
+/* Rover workshop: a window in the middle of the screen, opened with E beside the rover */
 
 .workshop.modal {
   width: min(60rem, calc(100% - 2rem));
@@ -1068,6 +1130,26 @@ body {
   font-size: 11px;
   color: var(--ui-text);
   background: rgba(255, 255, 255, 0.1);
+}
+
+.workshop-clean.dirty {
+  margin-left: -10px;
+  margin-right: -10px;
+  padding: 12px 10px;
+  border-top: 0;
+  border-radius: 8px;
+  background: rgba(242, 194, 91, 0.16);
+  box-shadow: inset 0 0 0 1px var(--ui-warn);
+}
+
+.workshop-clean.dirty small {
+  color: var(--ui-warn);
+  font-weight: 600;
+}
+
+.workshop-clean.dirty .workshop-secondary:not(:disabled) {
+  color: #1b1310;
+  background: var(--ui-warn);
 }
 
 .workshop-secondary:hover:not(:disabled) {
@@ -1722,8 +1804,7 @@ button.danger:hover {
   animation: sleep-breathe 1.6s ease-in-out infinite;
 }
 
-.sleep-prompt.running .sleep-prompt-go,
-.sleep-prompt.installing .sleep-prompt-go {
+.sleep-prompt.running .sleep-prompt-go {
   color: var(--ui-text);
   background: rgba(255, 255, 255, 0.12);
 }

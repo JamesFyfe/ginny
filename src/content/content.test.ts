@@ -17,12 +17,12 @@ const upgradeDefs = parseUpgrades(upgrades)
 const lastStop = departures.length - 1
 
 /** docs/upgrades.md, "Required purchases on the main path". */
-const requiredPurchases = ['scoop-1', 'battery-1', 'battery-2', 'sampler-1', 'spectrometer', 'rotors-2', 'light-1', 'antenna-2', 'battery-3', 'radar-1']
+const requiredPurchases = ['scoop-1', 'battery-2', 'sampler-1', 'spectrometer', 'rotors-2', 'light-1', 'antenna-2', 'battery-3', 'radar-1']
 /** Costs from docs/upgrades.md, used until an upgrade is in upgrades.json. */
 const plannedCosts: Record<string, number> = {
   'battery-1': 30,
   'battery-2': 60,
-  'sampler-1': 60,
+  'sampler-1': 40,
   spectrometer: 50,
   'rotors-2': 60,
   'light-1': 50,
@@ -36,14 +36,13 @@ describe('content files', () => {
   it('parses the upgrades', () => {
     for (const def of upgradeDefs) {
       expect(def.cost, def.id).toBeGreaterThan(0)
-      expect(def.installMinutes, def.id).toBeGreaterThan(0)
     }
   })
 
   it('loads every mission in docs/missions.md and keeps storms empty for now', () => {
     expect(storms).toEqual([])
-    expect(defs).toHaveLength(47)
-    expect(required).toHaveLength(26)
+    expect(defs).toHaveLength(46)
+    expect(required).toHaveLength(25)
     for (const def of defs) {
       if (def.ending) expect(def.insight, def.id).toBe(0)
       else expect(def.insight, def.id).toBeGreaterThan(0)
@@ -130,6 +129,33 @@ describe('the main path', () => {
       const earned = sum(required.filter((def) => def.stop <= stop).map((def) => def.insight))
       const spent = sum([...neededAt].filter(([, at]) => at <= stop + 1).map(([id]) => cost(id)))
       expect(earned, `through stop ${stop}`).toBeGreaterThanOrEqual(spent)
+    }
+  })
+})
+
+describe('sample tools', () => {
+  /**
+   * The scoop and the drill must always be affordable when the first required
+   * mission needs them, even for a player who bought every upgrade offered at
+   * earlier stops: required Insight from earlier stops, plus that stop's required
+   * missions that do not need the tool, covers the tool and whatever else that
+   * mission needs.
+   */
+  it('leaves enough Insight for each sampler however the earlier stops were spent', () => {
+    for (const tool of ['scoop-1', 'sampler-1']) {
+      const users = required.filter((def) => def.upgrades.includes(tool))
+      const at = Math.min(...users.map((def) => def.stop))
+      const earned = sum(required.filter((def) => def.stop < at || (def.stop === at && !def.upgrades.includes(tool))).map((def) => def.insight))
+      const spent = sum(upgradeDefs.filter((def) => def.stop < at && def.id !== tool).map((def) => def.cost))
+      const firstUse = users.filter((def) => def.stop === at)
+      const needed = sum([...new Set(firstUse.flatMap((def) => def.upgrades))].map(cost))
+      expect(earned - spent, `${tool} at stop ${at}`).toBeGreaterThanOrEqual(needed)
+    }
+  })
+
+  it('keeps the scoop to loose or soft material: rock and ice need the drill', () => {
+    for (const id of ['float-rock', 'inverted-channel', 'dim-eye', 'butte-mudstone', 'sinter-texture', 'alcove-organics', 'quarry-floor']) {
+      expect(byId.get(id)?.shots.some((shot) => shot.sample === 'scoop'), id).toBe(false)
     }
   })
 })

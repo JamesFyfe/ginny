@@ -1,12 +1,20 @@
 [
   {
+    "id": "scoop-1",
+    "name": "Sample scoop",
+    "part": "scoop",
+    "description": "A small telescoping arm tucked inside the body, with a scoop cup on the end. F slides it out to the ground, landed or from a low hover, and it bites up loose grains, pebbles and soft sediment. It cannot cut solid rock. Percy’s arm empties it at the hand-over.",
+    "cost": 15,
+    "stop": 0,
+    "effects": { "scoop": 1, "massKg": 0.01 }
+  },
+  {
     "id": "battery-1",
     "name": "Battery I",
     "part": "battery",
     "description": "A second, flat cell pack strapped under the body, centred to keep Ginny balanced. Longer flights, but a little more weight to lift.",
     "cost": 30,
-    "stop": 0,
-    "installMinutes": 4,
+    "stop": 1,
     "effects": { "capacityWh": 13, "massKg": 0.08 }
   },
   {
@@ -15,8 +23,7 @@
     "part": "antenna",
     "description": "A taller radio mast on the panel. Images reach Percy faster, and from further away.",
     "cost": 30,
-    "stop": 0,
-    "installMinutes": 2,
+    "stop": 2,
     "effects": { "radioRangeMetres": 450, "linkRateScale": 1.5, "linkFalloffScale": 1.4 }
   },
   {
@@ -25,39 +32,8 @@
     "part": "legs",
     "description": "Shock-absorbing sleeves and wide foot pads. A hard landing that would snap a stock leg is soaked up, and touchdowns settle instead of bouncing, for almost no extra weight.",
     "cost": 20,
-    "stop": 0,
-    "installMinutes": 3,
+    "stop": 2,
     "effects": { "legStrengthScale": 2.5, "legDamping": 14, "massKg": 0.01 }
-  },
-  {
-    "id": "scoop-1",
-    "name": "Sample scoop",
-    "part": "scoop",
-    "description": "A small sprung scoop under the body that bites up loose grains and fragments when Ginny is landed (F). Percy's arm empties it at the hand-over.",
-    "cost": 15,
-    "stop": 0,
-    "installMinutes": 2,
-    "effects": { "scoop": 1, "massKg": 0.01 }
-  },
-  {
-    "id": "solar-1",
-    "name": "Solar I",
-    "part": "solar",
-    "description": "Wider cells around the panel, so the battery fills faster.",
-    "cost": 35,
-    "stop": 1,
-    "installMinutes": 3,
-    "effects": { "panelPeakWatts": 20 }
-  },
-  {
-    "id": "charge-1",
-    "name": "Charge link I",
-    "part": "chargeLink",
-    "description": "A heavier lead on the umbilical to Percy. Parked beside the rover, the pack fills faster.",
-    "cost": 35,
-    "stop": 1,
-    "installMinutes": 3,
-    "effects": { "percyChargeWatts": 20 }
   },
   {
     "id": "rotors-1",
@@ -65,8 +41,7 @@
     "part": "rotors",
     "description": "Reshaped blade tips that bite the thin air with less effort. Cheaper to hover, a touch more lift.",
     "cost": 45,
-    "stop": 1,
-    "installMinutes": 4,
+    "stop": 3,
     "effects": { "hoverPowerScale": 0.85, "thrustScale": 1.06 }
   },
   {
@@ -75,29 +50,8 @@
     "part": "coating",
     "description": "An electrostatic film over the solar cells. Most of the dust kicked up on takeoff and landing slides off.",
     "cost": 25,
-    "stop": 1,
-    "installMinutes": 2,
+    "stop": 3,
     "effects": { "dustRateScale": 0.4 }
-  },
-  {
-    "id": "blades-tough",
-    "name": "Carbon blade edges",
-    "part": "bladeEdges",
-    "description": "Carbon-fibre leading edges. A blade can clip the dirt or a rock and keep turning.",
-    "cost": 40,
-    "stop": 1,
-    "installMinutes": 3,
-    "effects": { "bladeToughness": 2.5, "massKg": 0.01 }
-  },
-  {
-    "id": "rotors-long",
-    "name": "Long blades",
-    "part": "longBlades",
-    "description": "Longer blades sweep a bigger disc of air: more lift to spare, and a cheaper hover.",
-    "cost": 70,
-    "stop": 2,
-    "installMinutes": 5,
-    "effects": { "thrustScale": 1.14, "hoverPowerScale": 0.92, "massKg": 0.05 }
   },
   {
     "id": "battery-2",
@@ -106,7 +60,6 @@
     "description": "A denser cell pack built with electrode oxides Percy refined from the Knolls pebbles. A third more charge for a little more weight.",
     "cost": 60,
     "stop": 3,
-    "installMinutes": 5,
     "effects": { "capacityWh": 17, "massKg": 0.06 },
     "material": "knoll-pebbles"
   },
@@ -114,12 +67,28 @@
     "id": "sampler-1",
     "name": "Drill sampler",
     "part": "sampler",
-    "description": "A short coring drill under the body, with an iron-nickel bit cut from the float rock. Takes rock cores, and its box holds two samples.",
-    "cost": 60,
+    "description": "A coring drill on the end of the sample arm that cuts into solid rock and ice. Takes rock cores as well as loose samples, and the sample box holds two.",
+    "cost": 40,
     "stop": 3,
-    "installMinutes": 5,
-    "effects": { "drill": 1, "carryCapacity": 2, "massKg": 0.03 },
-    "material": "float-rock"
+    "effects": { "drill": 1, "carryCapacity": 2, "massKg": 0.03 }
+  },
+  {
+    "id": "solar-1",
+    "name": "Solar I",
+    "part": "solar",
+    "description": "Wider cells around the panel, so the battery fills faster.",
+    "cost": 35,
+    "stop": 4,
+    "effects": { "panelPeakWatts": 20 }
+  },
+  {
+    "id": "charge-1",
+    "name": "Charge link I",
+    "part": "chargeLink",
+    "description": "A heavier lead on the umbilical to Percy. Parked beside the rover, the pack fills faster.",
+    "cost": 35,
+    "stop": 4,
+    "effects": { "percyChargeWatts": 20 }
   },
   {
     "id": "spectrometer",
@@ -128,31 +97,17 @@
     "description": "A small point spectrometer beside the camera, calibrated against the quarry mud. Reads what minerals a surface is made of.",
     "cost": 50,
     "stop": 4,
-    "installMinutes": 4,
     "effects": { "spectrometer": 1, "massKg": 0.02 },
     "material": "quarry-mud"
   },
   {
-    "id": "solar-2",
-    "name": "Solar II",
-    "part": "solar",
-    "description": "A wider, higher-grade cell sheet, its contacts made from the Knolls oxides. The battery fills faster still.",
-    "cost": 60,
-    "stop": 4,
-    "installMinutes": 4,
-    "effects": { "panelPeakWatts": 28 },
-    "material": "knoll-pebbles"
-  },
-  {
-    "id": "charge-2",
-    "name": "Charge link II",
-    "part": "chargeLink",
-    "description": "A better converter for Percy's power, its contacts made from the Knolls oxides. The pack fills faster still when Ginny is parked beside the rover.",
-    "cost": 60,
-    "stop": 4,
-    "installMinutes": 4,
-    "effects": { "percyChargeWatts": 30 },
-    "material": "knoll-pebbles"
+    "id": "rotors-long",
+    "name": "Long blades",
+    "part": "longBlades",
+    "description": "Longer blades sweep a bigger disc of air: more lift to spare, and a cheaper hover.",
+    "cost": 70,
+    "stop": 5,
+    "effects": { "thrustScale": 1.14, "hoverPowerScale": 0.92, "massKg": 0.05 }
   },
   {
     "id": "camera-2",
@@ -161,19 +116,27 @@
     "description": "A zoom lens on the colour camera. Pictures can be taken from further away.",
     "cost": 40,
     "stop": 5,
-    "installMinutes": 3,
     "effects": { "shotRadiusScale": 1.4, "massKg": 0.01 }
   },
   {
     "id": "rotors-2",
     "name": "Rotors II",
     "part": "rotors",
-    "description": "Stronger motor magnets, from iron Percy refined out of the float rock. Cheaper to hover and more lift on top of any blades.",
+    "description": "Stronger motor magnets, from iron oxide Percy refined out of the Knolls pebbles. Cheaper to hover and more lift on top of any blades.",
     "cost": 60,
     "stop": 5,
-    "installMinutes": 5,
     "effects": { "hoverPowerScale": 0.88, "thrustScale": 1.08 },
-    "material": "float-rock"
+    "material": "knoll-pebbles"
+  },
+  {
+    "id": "charge-2",
+    "name": "Charge link II",
+    "part": "chargeLink",
+    "description": "A better converter for Percy's power, its contacts made from the Knolls oxides. The pack fills faster still when Ginny is parked beside the rover.",
+    "cost": 60,
+    "stop": 6,
+    "effects": { "percyChargeWatts": 30 },
+    "material": "knoll-pebbles"
   },
   {
     "id": "gyro-1",
@@ -182,7 +145,6 @@
     "description": "A spinning reaction wheel above the panel that steadies Ginny against gusts.",
     "cost": 50,
     "stop": 6,
-    "installMinutes": 3,
     "effects": { "windScale": 0.5, "massKg": 0.02 }
   },
   {
@@ -192,9 +154,18 @@
     "description": "A small lamp under the body, its lens ground from spherule glass. Lights the ground ahead and below, for shade and night work. Toggle with L.",
     "cost": 50,
     "stop": 6,
-    "installMinutes": 3,
     "effects": { "landingLight": 1, "massKg": 0.01 },
     "material": "spherule-glass"
+  },
+  {
+    "id": "solar-2",
+    "name": "Solar II",
+    "part": "solar",
+    "description": "A wider, higher-grade cell sheet, its contacts made from the Knolls oxides. The battery fills faster still.",
+    "cost": 60,
+    "stop": 7,
+    "effects": { "panelPeakWatts": 28 },
+    "material": "knoll-pebbles"
   },
   {
     "id": "antenna-2",
@@ -203,7 +174,6 @@
     "description": "A tall mast with a better amplifier, shielded with the plunge pool clays. Percy can hear Ginny well over a kilometre away.",
     "cost": 70,
     "stop": 7,
-    "installMinutes": 4,
     "effects": { "radioRangeMetres": 1500, "linkRateScale": 2, "linkFalloffScale": 4, "massKg": 0.01 },
     "material": "plunge-sediment"
   },
@@ -214,7 +184,6 @@
     "description": "Cells with a silica separator made from the sinter. The biggest pack Ginny can lift with ease.",
     "cost": 90,
     "stop": 8,
-    "installMinutes": 6,
     "effects": { "capacityWh": 23, "massKg": 0.08 },
     "material": "sinter-silica"
   },
@@ -225,7 +194,6 @@
     "description": "A flat radar plate under the body. Sees buried ice and layers a few metres down.",
     "cost": 80,
     "stop": 8,
-    "installMinutes": 5,
     "effects": { "radar": 1, "massKg": 0.03 }
   },
   {
@@ -235,7 +203,6 @@
     "description": "An insulating wrap round the pack, made with salts from the Dim Eye ice. Halves the charge spent keeping the battery warm at night.",
     "cost": 60,
     "stop": 9,
-    "installMinutes": 3,
     "effects": { "heaterScale": 0.5, "massKg": 0.01 },
     "material": "dim-eye-ice"
   }

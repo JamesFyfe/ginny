@@ -121,13 +121,18 @@ describe('route shape', () => {
     }
   })
 
-  it('puts stop 1 on the way to the Knolls, about 250 m north-west of the pad', () => {
+  it('puts stop 1 on the way to the Knolls, about 530 m north-west of the pad and 285 m short of them', () => {
     expect(roverRoutePlan[1]).toEqual(routeStops[0].at)
     const [east, north] = routeStops[0].at
-    expect(Math.hypot(east, north)).toBeGreaterThan(200)
-    expect(Math.hypot(east, north)).toBeLessThan(300)
+    expect(Math.hypot(east, north)).toBeGreaterThan(480)
+    expect(Math.hypot(east, north)).toBeLessThan(580)
     expect(east).toBeLessThan(0)
     expect(north).toBeGreaterThan(0)
+    const knolls = roverRoutePlan.findIndex((point) => point[0] === routeStops[1].at[0] && point[1] === routeStops[1].at[1])
+    let drive = 0
+    for (let i = 2; i <= knolls; i += 1) drive += Math.hypot(roverRoutePlan[i][0] - roverRoutePlan[i - 1][0], roverRoutePlan[i][1] - roverRoutePlan[i - 1][1])
+    expect(drive).toBeGreaterThan(250)
+    expect(drive).toBeLessThan(320)
   })
 })
 

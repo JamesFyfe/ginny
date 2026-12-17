@@ -4,8 +4,9 @@ import { BufferAttribute, BufferGeometry, DoubleSide, type Group } from 'three'
 import { markerTuning } from '../config/markers.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { focusedMission, missionById, missions, openShots, roverSite, shotTarget, subjectSize, type ShotDef } from '../game/mission.ts'
+import { heightTile, tileIndex, tileSurfaceHeight } from '../game/heightTiles.ts'
 import { roverPose } from '../game/rover.ts'
-import { terrainHeight } from '../game/terrain.ts'
+import { createTerrain } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
 
 /**
@@ -28,18 +29,30 @@ export function MissionMarkers() {
       {key.split(',').map((entry) => {
         const [id, index] = entry.split(':')
         const shot = missionById(missions, id)?.shots[Number(index)]
-        return shot?.site ? <ShotMarker key={entry} shot={shot} /> : null
+        // A picture of Percy needs no ring: the rover is easy to find, and a ring round it only gets in the way.
+        return shot?.site && shot.frame !== roverSite ? <ShotMarker key={entry} shot={shot} /> : null
       })}
     </>
   )
+}
+
+const terrain = createTerrain(terrainTuning)
+
+/**
+ * Height of the ground as drawn up close: the 1 m grid's triangles, which is what
+ * the nearest terrain chunks show. The smooth height function sits below those
+ * triangles in hollows and on slopes, and a ring draped on it clips under the ground.
+ */
+function drawnHeight(x: number, z: number): number {
+  return tileSurfaceHeight(heightTile(terrain, tileIndex(x), tileIndex(z)), x, z)
 }
 
 function ShotMarker({ shot }: { shot: ShotDef }) {
   const group = useRef<Group>(null)
   // A framed picture rings its subject (about its size); a landing, sample or arrival marks the area to land in.
   const radius = shot.frame ? Math.max(markerTuning.subjectRingMetres, subjectSize(shot) / 2) : (shot.radius ?? 5)
-  // Percy moves: a ring on Percy follows it.
-  const moving = shot.site === roverSite || shot.frame === roverSite
+  // Percy moves: a landing ring round Percy follows it.
+  const moving = shot.site === roverSite
   const ring = useMemo(() => dottedRing(radius), [radius])
   const placed = useRef<{ x: number; z: number } | null>(null)
   useEffect(() => () => ring.dispose(), [ring])
@@ -58,7 +71,7 @@ function ShotMarker({ shot }: { shot: ShotDef }) {
       return
     }
     placed.current = { x: target.x, z: target.z }
-    const ground = terrainHeight(target.x, target.z, terrainTuning)
+    const ground = drawnHeight(target.x, target.z)
     node.position.set(target.x, ground, target.z)
     drape(ring, target.x, target.z, ground)
   })
@@ -118,7 +131,7 @@ function drape(geometry: BufferGeometry, cx: number, cz: number, ground: number)
   for (let i = 0; i < attribute.count; i += 1) {
     const x = array[i * 3]
     const z = array[i * 3 + 2]
-    array[i * 3 + 1] = terrainHeight(cx + x, cz + z, terrainTuning) - ground + markerTuning.lift
+    array[i * 3 + 1] = drawnHeight(cx + x, cz + z) - ground + markerTuning.lift
   }
   attribute.needsUpdate = true
   geometry.computeBoundingSphere()

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { updateTuning } from '../config/campaign.ts'
 import { timeTuning } from '../config/time.ts'
 import type { Campaign } from '../game/campaign.ts'
 import { clockAt, formatLocalTime } from '../game/time.ts'
@@ -8,6 +9,10 @@ import { keepFlightKeys } from './ui.ts'
 
 /** Unread updates on screen at once; the rest wait behind a "+N more" line. */
 const visibleUpdates = 3
+
+/** Real seconds each update has been on screen, by line key. */
+const onScreen = new Map<string, number>()
+const expiryTick = 0.25
 
 /** Seconds a hint stays: about 15 characters a second, never under 6 s. */
 function hintSeconds(text: string): number {
@@ -53,8 +58,9 @@ function dismissAll(live: Campaign) {
 }
 
 /**
- * Updates (awards, Percy's news, results, the science team) wait bottom left until
- * dismissed: × on each, or X for the oldest. Every one stays in the log (menu).
+ * Updates (awards, Percy's news, results, the science team) show bottom left until
+ * dismissed (× on each, or X for the oldest) or until updateTuning.expireSeconds
+ * on screen. Every one stays in the log (menu).
  */
 export function Updates() {
   const live = useCampaign((state) => state.live)
@@ -70,6 +76,25 @@ export function Updates() {
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  // Each card on screen counts its own time and clears itself when it is up. Hidden behind the menu, it waits.
+  useEffect(() => {
+    const handle = window.setInterval(() => {
+      if (useMenu.getState().page != null) return
+      const shown = logLines(useCampaign.getState().live)
+        .filter((line) => !line.read)
+        .slice(0, visibleUpdates)
+      for (const line of shown) {
+        const seconds = (onScreen.get(line.key) ?? 0) + expiryTick
+        onScreen.set(line.key, seconds)
+        if (seconds >= updateTuning.expireSeconds) {
+          onScreen.delete(line.key)
+          line.dismiss()
+        }
+      }
+    }, expiryTick * 1000)
+    return () => window.clearInterval(handle)
   }, [])
 
   if (unread.length === 0 || menuOpen) return null

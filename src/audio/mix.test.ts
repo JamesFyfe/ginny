@@ -43,8 +43,9 @@ describe('windMix', () => {
 })
 
 describe('armMix', () => {
-  it('is silent while the arm holds still', () => {
+  it('is silent while the arm holds still or only creeps', () => {
     expect(armMix(0, 1).level).toBe(0)
+    expect(armMix(soundTuning.rover.armQuietBelow, 1).level).toBe(0)
   })
 
   it('gets louder and higher as the joints turn faster, and quieter with distance', () => {

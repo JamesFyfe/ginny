@@ -29,13 +29,14 @@ import {
   type FlightState,
 } from '../game/flight.ts'
 import { framing, missionById, missions, type CameraView, type ShotDef, type ShutterContext } from '../game/mission.ts'
-import { shutterHit, wantsReading, wantsSample } from '../game/campaign.ts'
+import { shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
 import { startSampleArm } from './sampleArm.ts'
 import { createWorldObstacles, type ObstacleIndex } from '../game/obstacles.ts'
 import { outsideWorld, worldEdgeDistance } from '../game/playArea.ts'
 import { axesFromQuat } from '../game/quat.ts'
 import { terrainHeight, createTerrain } from '../game/terrain.ts'
-import { flightConfigFor, windScaleFor } from '../game/upgrades.ts'
+import { flightConfigFor, powerFor, windScaleFor } from '../game/upgrades.ts'
+import { batteryFraction } from '../game/power.ts'
 import { zeroStick } from '../game/input.ts'
 import { clamp } from '../game/vec.ts'
 import { focusPoint } from '../game/wreck.ts'
@@ -58,7 +59,7 @@ import { MissionMarkers } from './MissionMarkers.tsx'
 import { emitCount, emitParticle, particleLight, particleWind } from './particlePool.ts'
 import { Particles } from './Particles.tsx'
 import { liftFrom, roverBumps } from './roverGround.ts'
-import { cancelCleaning, cleaningElapsed, markCleaningApplied, roverLive, roverPace, startHandOverArm, useRoverArm } from './roverRig.ts'
+import { cancelCleaning, cleaningElapsed, markCleaningApplied, roverLive, roverPace, roverTaskHeld, startHandOverArm, useRoverArm, noteRoverDistance, roverDriving } from './roverRig.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useFlightHud, type CameraMode } from './hud.ts'
 import { Rover } from './Rover.tsx'
@@ -278,6 +279,15 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // Within reach of Percy's arm: the workshop, cleaning and the hand-over.
     const parkedByRover = !state.airborne && range.horizontal <= campaignTuning.armRadius
     const cleaning = superviseCleaning(parkedByRover && !state.crashed && !rotorsTurning(state.rotorSpeed), range.horizontal)
+    // Parked in reach with the rotors stopped and the pack not full: Percy's arm plugs in to charge her.
+    {
+      const live = useCampaign.getState().live
+      roverLive.charging =
+        parkedByRover &&
+        !state.crashed &&
+        !rotorsTurning(state.rotorSpeed) &&
+        batteryFraction(live.batteryWh, powerFor(live)) < campaignTuning.chargedFraction
+    }
     let shutterPressed = false
     let shutterOnboard = false
     const craftNear = {
@@ -292,8 +302,11 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     } else if (!state.crashed) {
       // Parked at a science stop, arm on the rock or folding away: the stop itself holds Percy.
       const atScienceStop = roverAtScience(useCampaign.getState().live.rover) != null
-      // Zero while Percy's work is set aside for Ginny, then a head turn and a gentle start.
-      const pace = roverPace(atScienceStop)
+      // Zero while Percy's work is set aside for Ginny (or it waits for her beside it), then
+      // a head turn and a gentle start.
+      const usingPercy = roverTaskHeld() || cleaning
+      const waiting = waitingForGinny(useCampaign.getState().live, range.radio, !state.airborne)
+      const pace = roverPace(atScienceStop, waiting)
       const simulatedDt = Math.min(Math.max(dt, 0), flightFixedDt * 8)
       const workshopOpen = useWorkshop.getState().open
       useCampaign.getState().tick({
@@ -310,6 +323,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         // few seconds after, then while it turns to face ahead). Folding the arm after a
         // science stop is timed in the game rules (roverTuning.stowSeconds), never waited on here.
         holdRover: workshopOpen || cleaning || pace <= 0,
+        usingPercy,
         roverPace: pace,
         craft: craftNear,
       })
@@ -317,16 +331,21 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       // The gamepad's X shoots through the onboard camera and opens the workshop from the chase view.
       const onboardView = bag.cameraMode === 'drone'
       const photoPressed = frame.photoEdge || (frame.padInteractEdge && onboardView)
-      const workshopPressed = frame.workshopEdge || (frame.padInteractEdge && !onboardView)
-      // F: beside Percy, hand over any samples (the arm reaches for the box), else open the
-      // workshop; Escape or its × closes it. Elsewhere, the side arm scoops or drills a sample,
-      // landed or hovering low over the site.
-      if (workshopPressed && !useWorkshop.getState().open && !surveying) {
-        const stopped = !rotorsTurning(state.rotorSpeed)
-        if (parkedByRover && useCampaign.getState().live.carried.length > 0) {
+      const padInteract = frame.padInteractEdge && !onboardView
+      const stopped = !rotorsTurning(state.rotorSpeed)
+      const carrying = useCampaign.getState().live.carried.length > 0
+      // E: parked beside Percy with the rotors stopped, open the workshop; Escape or its × closes it.
+      // E also yaws, so with the rotors turning it does nothing here. The gamepad's X opens it
+      // when there is no sample to hand over.
+      const workshopPressed = (frame.workshopEdge && stopped) || (padInteract && !carrying)
+      if (workshopPressed && parkedByRover && !useWorkshop.getState().open && !surveying) setWorkshopOpen(true)
+      // F: beside Percy, hand over any samples (the arm reaches for the box). Elsewhere, the
+      // side arm scoops or drills a sample, landed or hovering low over the site.
+      const samplePressed = frame.sampleEdge || (padInteract && (carrying || !parkedByRover))
+      if (samplePressed && !useWorkshop.getState().open && !surveying) {
+        if (parkedByRover && carrying) {
           if (useCampaign.getState().handOver(range.horizontal, stopped)) startHandOverArm()
-        } else if (parkedByRover) setWorkshopOpen(true)
-        else {
+        } else {
           // The side arm samples landed or from a low hover; it reaches out as it takes one.
           const before = useCampaign.getState().live.carried.length
           useCampaign.getState().sample(shutterContext(state, config, onboard.current))
@@ -477,6 +496,7 @@ function shutterContext(state: FlightState, config: FlightConfig, onboardCamera:
     rover: roverMiddle(useCampaign.getState().live.rover),
     view: cameraView(onboardCamera),
     roverWorking: roverActivity(useCampaign.getState().live.rover) != null,
+    roverDriving: roverDriving(),
   }
 }
 
@@ -620,6 +640,7 @@ function placeRover(
   seconds: number,
 ): RoverPose {
   const pose = roverPose(rover)
+  noteRoverDistance(rover.distance)
   const rocks = roverBumps(pose.x, pose.z, seconds)
   if (sync.distance === rover.distance && sync.world === world && sync.group === group && sync.bumps === rocks.version) {
     return pose

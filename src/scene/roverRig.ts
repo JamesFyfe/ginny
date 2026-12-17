@@ -24,6 +24,8 @@ export const roverLive = {
   panelDust: 0,
   /** How fast the arm's busiest joint is turning, rad/s, for the servo sound. */
   armSpeed: 0,
+  /** Ginny is parked in reach, rotors stopped, and not full: the arm plugs in to charge her. */
+  charging: false,
   /** The arm model is folded away. For show only: drive permission never waits on it. */
   armStowed: true,
   /** How fast the mast head (and high-gain antenna) is turning, rad/s, for its servo sound. */
@@ -34,6 +36,22 @@ export const roverLive = {
   mastFaceAhead: false,
   /** Written by Rover.tsx: the head is facing straight ahead (true when there is no head to turn). */
   mastAhead: true,
+}
+
+/** Real seconds Percy counts as driving after it last moved: the campaign moves it in small steps. */
+const drivingHoldSeconds = 0.6
+let movedAt = -Infinity
+let lastDistance: number | null = null
+
+/** FlightWorld, each frame: where Percy is along its route, so a picture can tell whether it is driving. */
+export function noteRoverDistance(distance: number, at = now()) {
+  if (lastDistance != null && distance > lastDistance + 1e-4) movedAt = at
+  lastDistance = distance
+}
+
+/** Percy is rolling along its route right now (not parked, not at a science stop). */
+export function roverDriving(at = now()): boolean {
+  return at - movedAt < drivingHoldSeconds
 }
 
 /**
@@ -123,13 +141,13 @@ let startup: { phase: 'face'; since: number } | { phase: 'ramp'; since: number }
 
 /**
  * Percy's drive speed this frame as a share of full, 0..1. After a hold for Ginny
- * (roverTaskHeld) it does not jump straight back to speed: it turns its head to face
+ * (roverTaskHeld, or `waiting` for her beside it) it does not jump straight back to speed: it turns its head to face
  * ahead, then eases up to full over startRampSeconds. A science stop's work just
  * resumes, with no startup.
  */
-export function roverPace(atScienceStop: boolean): number {
+export function roverPace(atScienceStop: boolean, waiting = false): number {
   const t = now()
-  if (roverTaskHeld()) {
+  if (roverTaskHeld() || waiting) {
     startup = atScienceStop ? null : { phase: 'face', since: t }
     roverLive.mastFaceAhead = false
     return 0

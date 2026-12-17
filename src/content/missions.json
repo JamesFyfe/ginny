@@ -1,38 +1,16 @@
 [
   {
-    "id": "test-hop",
-    "title": "Test hop",
-    "briefing": "First, make sure Ginny flies after the trip. Hold R or Space to spool the rotors up and lift off, climb to at least 5 metres, then ease off the power and set her back down anywhere. Nothing to photograph or send: a clean landing is the test.",
-    "objective": "Lift off, climb to 5 m and land again, anywhere.",
-    "stop": 0,
-    "required": true,
-    "shots": [
-      {
-        "label": "Climb to 5 m and land",
-        "climb": 5,
-        "arrive": true
-      }
-    ],
-    "insight": 10,
-    "bonusInsight": 5,
-    "bonusSols": 1
-  },
-  {
     "id": "test-flight",
     "title": "Check on Percy",
-    "briefing": "Now make sure Percy came through the landing in one piece. Climb to between 5 and 10 metres, no higher, switch to the onboard camera with C, point it at the rover and press P. Then land near Percy to send the picture: the link only works on the ground with the rotors stopped.",
-    "objective": "From 5–10 m up, photograph Percy (C, then P), then land near it to send.",
+    "briefing": "Before you fly, make sure Percy came through the landing in one piece. No need to take off: switch to the onboard camera with C, turn Ginny toward the rover so it is in the middle of the view (the mouse tilts the camera), and press P. The picture sends from right here: the link to Percy runs whenever Ginny sits on the ground with her rotors stopped.",
+    "objective": "From the ground, photograph Percy (C, then P).",
     "stop": 0,
     "required": true,
-    "requires": [
-      "test-hop"
-    ],
     "shots": [
       {
-        "label": "Photograph Percy, 5–10 m up",
+        "label": "Photograph Percy from the ground",
         "site": "rover",
-        "minAgl": 5,
-        "maxAgl": 10,
+        "landed": true,
         "frame": "rover",
         "bytes": 1600000
       }
@@ -44,7 +22,7 @@
   {
     "id": "first-hop",
     "title": "First hop",
-    "briefing": "The landing mark is {dist:first-hop} {dir:first-hop} of the pad, just short of a low hummock. A faint dotted circle on the ground marks the spot; set down inside it, within 3 metres of the centre. No picture this time: landing on the mark is the test.",
+    "briefing": "Time to fly. Hold R or Space to spool the rotors up and lift off, then ease off the power to come back down. The landing mark is {dist:first-hop} {dir:first-hop} of the pad, just short of a low hummock. A faint dotted circle on the ground marks the spot; set down inside it, within 3 metres of the centre. No picture this time: landing on the mark is the test.",
     "objective": "Land within 3 m of the mark, {dist:first-hop} {dir:first-hop} of the pad.",
     "stop": 0,
     "required": true,
@@ -62,30 +40,6 @@
     "insight": 15,
     "bonusInsight": 5,
     "bonusSols": 1
-  },
-  {
-    "id": "percy-at-work",
-    "title": "Percy at work",
-    "briefing": "On its drives Percy stops now and then to work a rock in front of its wheels: it parks, unfolds its arm and abrades, drills or studies the surface. The board shows when the next stop is due. Fly out while it is busy and photograph the rover with its arm down on the rock.",
-    "objective": "While Percy is stopped doing science on its drive, photograph it at work.",
-    "stop": 0,
-    "required": false,
-    "requires": [
-      "ventifacts"
-    ],
-    "shots": [
-      {
-        "label": "Percy with its arm at work",
-        "site": "rover",
-        "frame": "rover",
-        "roverWorking": true,
-        "bytes": 1800000
-      }
-    ],
-    "insight": 15,
-    "bonusInsight": 5,
-    "bonusSols": 2,
-    "lifeStops": 2
   },
   {
     "id": "ventifacts",
@@ -111,6 +65,30 @@
     "bonusSols": 1
   },
   {
+    "id": "percy-on-the-move",
+    "title": "Percy on the move",
+    "briefing": "Once the pad's work is done, Percy sets off for Silt Flats. The team would love a picture of the rover rolling across the flats, wheels turning and tracks behind it. Catch it while it is driving, not parked or stopped at a rock: get Percy in the middle of the onboard camera and press P, then land near it to send.",
+    "objective": "Photograph Percy while it is driving.",
+    "stop": 0,
+    "required": false,
+    "requires": [
+      "ventifacts"
+    ],
+    "shots": [
+      {
+        "label": "Percy driving",
+        "site": "rover",
+        "frame": "rover",
+        "roverDriving": true,
+        "bytes": 1800000
+      }
+    ],
+    "insight": 15,
+    "bonusInsight": 5,
+    "bonusSols": 2,
+    "lifeStops": 2
+  },
+  {
     "id": "dust-devil-tracks",
     "title": "Dust-devil tracks",
     "briefing": "Dark curving streaks run {dir:tracks-2} from the pad, where dust devils have scoured the pale surface dust away. Follow the widest one and take three frames looking down on it, in order: {dist:tracks-1} out, then {dist:tracks-2} out where the track crosses the long ridge (the tallest ground nearby, about 8 m high), then {dist:tracks-3} out on the ridge's far side. Each spot has a dotted circle on the ground.",
@@ -118,7 +96,7 @@
     "stop": 0,
     "required": false,
     "requires": [
-      "first-hop"
+      "ventifacts"
     ],
     "shots": [
       {
@@ -144,10 +122,13 @@
   {
     "id": "spherule-patch",
     "title": "Spherule patch",
-    "briefing": "Dark stains dot the silt around Percy’s stop, each covered in small round dark grains like spilled pepper. The biggest, about 7 metres across, lies {dist:spherules} {dir:spherules} of Percy, tucked in beside a hummock. Land within 4 metres of its middle and photograph the grains from the ground. Then scoop a sample with F (the Sample scoop from Percy’s workshop) and bring it back: land beside Percy and press F to open the sample box for its arm.",
-    "objective": "Land at the dark patch {dist:spherules} {dir:spherules}, photograph it, scoop a sample (F) and hand it to Percy (F beside the rover).",
+    "briefing": "Dark stains dot the silt around Percy’s stop, each covered in small round dark grains like spilled pepper. The biggest, about 7 metres across, lies {dist:spherules} {dir:spherules} of Percy, tucked in beside a hummock. The grains are loose, just right for the Sample scoop from Percy’s workshop: land within 4 metres of the middle of the patch, or hover just above it, and press F to scoop some up. Then bring them back: land beside Percy, stop the rotors and press F to open the sample box for its arm.",
+    "objective": "Scoop grains from the dark patch {dist:spherules} {dir:spherules} (F) and hand them to Percy (F beside the rover).",
     "stop": 1,
     "required": true,
+    "upgrades": [
+      "scoop-1"
+    ],
     "sample": {
       "id": "spherule-glass",
       "name": "Spherule glass",
@@ -155,13 +136,6 @@
       "result": "The grains are glass beads, quenched from rock that melted in an impact and sprayed into the air as droplets. Their chemistry matches the deep rock of a big crater, not the silt they lie on, and the nearest crater big enough to throw them this far is Quarry, to the west. Nothing here says water yet: this is ground shaped by wind and impacts."
     },
     "shots": [
-      {
-        "label": "Land by the patch and photograph",
-        "site": "spherules",
-        "radius": 4,
-        "landed": true,
-        "bytes": 1400000
-      },
       {
         "label": "Scoop the grains",
         "site": "spherules",
@@ -171,10 +145,7 @@
     ],
     "insight": 25,
     "bonusInsight": 8,
-    "bonusSols": 2,
-    "upgrades": [
-      "scoop-1"
-    ]
+    "bonusSols": 2
   },
   {
     "id": "pedestal-crater",
@@ -183,6 +154,9 @@
     "objective": "Photograph the whole crater from above, {dist:pedestal-crater} {dir:pedestal-crater}.",
     "stop": 1,
     "required": false,
+    "requires": [
+      "spherule-patch"
+    ],
     "shots": [
       {
         "label": "Photograph the whole crater",
@@ -199,33 +173,20 @@
   {
     "id": "float-rock",
     "title": "Float rock",
-    "briefing": "A lone boulder about 3 metres across sits {dist:float-rock} {dir:float-rock} of Percy, nearly black and darker than anything around it. It matches none of the local rock, so it may have come from very far away. Land within 6 metres, photograph it, and scoop the loose fragments around its base (F); the round trip needs the bigger battery.",
-    "objective": "Land by the dark boulder {dist:float-rock} {dir:float-rock}, photograph it, scoop fragments and hand them to Percy.",
+    "briefing": "A lone boulder about 3 metres across sits {dist:float-rock} {dir:float-rock} of Percy, nearly black and darker than anything around it. It matches none of the local rock, so it may have come from very far away. It is solid, far too hard for the scoop, so a picture will have to do: get it in the middle of the onboard camera and press P, from the ground or from the air. Then come back into range of Percy and land to send it.",
+    "objective": "Photograph the dark boulder {dist:float-rock} {dir:float-rock}, landed or in the air.",
     "stop": 1,
     "required": true,
-    "upgrades": [
-      "battery-1",
-      "scoop-1"
+    "requires": [
+      "spherule-patch"
     ],
-    "sample": {
-      "id": "float-rock",
-      "name": "Float rock fragments",
-      "minutes": 20,
-      "result": "Iron and nickel metal, with the criss-cross crystal pattern that only grows as metal cools over millions of years in the core of a small asteroid. This is an iron meteorite; rovers have found several like it on Mars, polished by the wind for ages. Percy can refine the metal, and it is exactly what a drill bit needs."
-    },
     "shots": [
       {
-        "label": "Land by the boulder and photograph",
+        "label": "Photograph the boulder",
         "site": "float-rock",
-        "radius": 6,
-        "landed": true,
-        "bytes": 1800000
-      },
-      {
-        "label": "Scoop fragments",
-        "site": "float-rock",
-        "radius": 6,
-        "sample": "scoop"
+        "orLanded": true,
+        "bytes": 1800000,
+        "subjectHeight": 1.2
       }
     ],
     "insight": 30,
@@ -240,10 +201,7 @@
     "stop": 1,
     "required": false,
     "requires": [
-      "spherule-patch"
-    ],
-    "upgrades": [
-      "antenna-1"
+      "float-rock"
     ],
     "shots": [
       {
@@ -309,6 +267,9 @@
     "objective": "Scout: photograph the pavement, its edge, then the rim track, in order.",
     "stop": 2,
     "required": true,
+    "requires": [
+      "rounded-pebbles"
+    ],
     "shots": [
       {
         "label": "Fracture pavement",
@@ -337,7 +298,9 @@
     "objective": "Land on three knoll summits, any order.",
     "stop": 2,
     "required": false,
-    "ordered": false,
+    "requires": [
+      "rounded-pebbles"
+    ],
     "shots": [
       {
         "label": "First summit",
@@ -360,7 +323,8 @@
     ],
     "insight": 30,
     "bonusInsight": 8,
-    "bonusSols": 2
+    "bonusSols": 2,
+    "ordered": false
   },
   {
     "id": "boulder-tracks",
@@ -369,6 +333,9 @@
     "objective": "Photograph the boulder track, upper then lower.",
     "stop": 2,
     "required": false,
+    "requires": [
+      "route-bend"
+    ],
     "shots": [
       {
         "label": "Boulder track, upper",
@@ -432,6 +399,9 @@
     "objective": "Land on the crater floor {dist:quarry-floor} {dir:quarry-floor}, drill a core, and bring it to Percy.",
     "stop": 3,
     "required": true,
+    "requires": [
+      "wall-strata"
+    ],
     "upgrades": [
       "battery-2",
       "sampler-1"
@@ -461,7 +431,9 @@
     "objective": "Photograph two ejecta lobes from above, high enough to see their edges.",
     "stop": 3,
     "required": false,
-    "ordered": false,
+    "requires": [
+      "wall-strata"
+    ],
     "shots": [
       {
         "label": "Near lobe",
@@ -476,7 +448,8 @@
     ],
     "insight": 30,
     "bonusInsight": 8,
-    "bonusSols": 3
+    "bonusSols": 3,
+    "ordered": false
   },
   {
     "id": "quarry-pit",
@@ -574,7 +547,9 @@
     "objective": "Photograph two ripple patches from low down, under 6 m.",
     "stop": 4,
     "required": false,
-    "ordered": false,
+    "requires": [
+      "two-benches"
+    ],
     "shots": [
       {
         "label": "Ripples",
@@ -593,15 +568,19 @@
     ],
     "insight": 30,
     "bonusInsight": 8,
-    "bonusSols": 2
+    "bonusSols": 2,
+    "ordered": false
   },
   {
     "id": "inverted-channel",
     "title": "Inverted channel",
-    "briefing": "The low ridge {dist:inverted-channel} {dir:inverted-channel} of Percy was once a river channel. Its sand was cemented harder than the ground around it, so when the wind stripped the plain, the channel was left standing. Land on its crest and scoop loose grains from the capping rock.",
-    "objective": "Land on the ridge {dist:inverted-channel} {dir:inverted-channel} and scoop a sample.",
+    "briefing": "The low ridge {dist:inverted-channel} {dir:inverted-channel} of Percy was once a river channel. Its sand was cemented harder than the ground around it, so when the wind stripped the plain, the channel was left standing. Land on its crest and drill a core from the capping rock: it is cemented too hard for the scoop.",
+    "objective": "Land on the ridge {dist:inverted-channel} {dir:inverted-channel} and drill a sample.",
     "stop": 4,
     "required": false,
+    "upgrades": [
+      "sampler-1"
+    ],
     "sample": {
       "id": "channel-sandstone",
       "name": "Channel sandstone",
@@ -610,10 +589,10 @@
     },
     "shots": [
       {
-        "label": "Scoop the ridge crest",
+        "label": "Drill the ridge crest",
         "site": "inverted-channel",
         "radius": 10,
-        "sample": "scoop"
+        "sample": "drill"
       }
     ],
     "insight": 35,
@@ -649,6 +628,9 @@
     "objective": "Land on the butte top and drill a core.",
     "stop": 5,
     "required": true,
+    "requires": [
+      "foresets"
+    ],
     "upgrades": [
       "sampler-1"
     ],
@@ -699,6 +681,9 @@
     "objective": "Scout: photograph the Stair at its foot, middle and top, from above, in order.",
     "stop": 6,
     "required": true,
+    "requires": [
+      "the-gate"
+    ],
     "shots": [
       {
         "label": "Stair foot",
@@ -859,7 +844,9 @@
     "objective": "Photograph two yardangs.",
     "stop": 6,
     "required": false,
-    "ordered": false,
+    "requires": [
+      "stair-scout"
+    ],
     "shots": [
       {
         "label": "Fin Yard",
@@ -876,7 +863,8 @@
     ],
     "insight": 25,
     "bonusInsight": 6,
-    "bonusSols": 2
+    "bonusSols": 2,
+    "ordered": false
   },
   {
     "id": "percy-stair",
@@ -903,10 +891,10 @@
     "bonusSols": 2
   },
   {
-    "id": "dawn-frost",
-    "title": "Dawn frost",
-    "briefing": "On cold nights a thin frost forms on the shaded canyon floor {dist:sunbar>frost-floor} {dir:sunbar>frost-floor} of the Sunbar, and it is gone minutes after sunrise. Take off before dawn, photograph the frost from under 10 metres with the landing light on, then land on the Sunbar. Nothing charges until the sun is up, so start with a full pack.",
-    "objective": "Before sunrise, light on, photograph the frost from under 10 m up, then land on the Sunbar.",
+    "id": "night-frost",
+    "title": "Night frost",
+    "briefing": "On cold nights a thin frost forms on the shaded canyon floor {dist:sunbar>frost-floor} {dir:sunbar>frost-floor} of the Sunbar, and it lasts until the sun comes up. Fly out after dark, photograph the frost from under 10 metres with the landing light on, then land on the Sunbar. Nothing charges from the sun at night, so start with a full pack.",
+    "objective": "After dark, light on, photograph the frost from under 10 m up, then land on the Sunbar.",
     "stop": 6,
     "required": false,
     "upgrades": [
@@ -1078,6 +1066,9 @@
     "objective": "Photograph both channels together from high up.",
     "stop": 8,
     "required": false,
+    "requires": [
+      "sinter-texture"
+    ],
     "shots": [
       {
         "label": "Lava channel and Inlet Wash",
@@ -1158,15 +1149,16 @@
   {
     "id": "dim-eye",
     "title": "Dim Eye",
-    "briefing": "The ice lies under Dim Eye, {dist:dim-eye} {dir:dim-eye} of Percy, deep in the tube. Fly the tube from Middle Eye toward Dim Eye and take a radar reading near it, then land in the patch of daylight under the skylight and scoop the ice. The tube is narrow, so take it slowly.",
-    "objective": "Radar reading in the tube at Dim Eye, then land under the skylight and scoop ice.",
+    "briefing": "The ice lies under Dim Eye, {dist:dim-eye} {dir:dim-eye} of Percy, deep in the tube. Fly the tube from Middle Eye toward Dim Eye and take a radar reading near it, then land in the patch of daylight under the skylight and drill into the ice: it is frozen rock-hard. The tube is narrow, so take it slowly.",
+    "objective": "Radar reading in the tube at Dim Eye, then land under the skylight and drill the ice.",
     "stop": 9,
     "required": true,
     "requires": [
       "warm-skylights"
     ],
     "upgrades": [
-      "radar-1"
+      "radar-1",
+      "sampler-1"
     ],
     "sample": {
       "id": "dim-eye-ice",
@@ -1183,10 +1175,10 @@
         "bytes": 900000
       },
       {
-        "label": "Scoop the ice",
+        "label": "Drill the ice",
         "site": "dim-eye",
         "radius": 10,
-        "sample": "scoop"
+        "sample": "drill"
       }
     ],
     "insight": 90,

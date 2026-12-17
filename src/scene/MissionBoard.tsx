@@ -37,6 +37,7 @@ import { linkBytesPerSecond, signalBars, signalMaxBars, transferRemainingSeconds
 import { radioFor, shotRadiusScaleFor, upgradeById } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { hudShutterContext, useFlightHud, type HudState } from './hud.ts'
+import { roverDriving } from './roverRig.ts'
 import { keepFlightKeys } from './ui.ts'
 
 type Step = {
@@ -413,10 +414,12 @@ function shotRule(shot: ShotDef, rover: { x: number; z: number }, scale = 1, liv
     const fit = shot.whole ? 'all of it in frame' : 'close up or all of it'
     parts.push(`${lower(subject.label)} in the picture${shot.overhead ? ', from above' : ''}, ${fit}, up to ${where} m away`)
   }
+  if (shot.orLanded) parts.push('landed or in the air')
   if (shot.frame === 'rover' && shot.site && shot.site !== 'rover') {
     parts.push(`while Percy is at ${lower(siteById(shot.site)?.label ?? shot.site)}`)
   }
   if (shot.roverWorking) parts.push(live ? roverWorkLine(live) : 'while Percy is at work')
+  if (shot.roverDriving) parts.push('while Percy is driving')
   return parts.join(' · ')
 }
 
@@ -466,7 +469,7 @@ function shotReadout(
   }
   // Equipment, darkness, the light and a full sample box: judged as the shutter will.
   if (shot.sample || shot.instrument || shot.night || shot.light) {
-    const ctx = equipContext(live, hudShutterContext(hud, rover, roverActivity(live.rover) != null))
+    const ctx = equipContext(live, hudShutterContext(hud, rover, roverActivity(live.rover) != null, roverDriving()))
     const verdict = judgeShot(shot, ctx)
     if (!verdict.ok) {
       if (verdict.reason === 'need-instrument' && shot.instrument) {
@@ -487,10 +490,14 @@ function shotReadout(
   }
   if (shot.landed) {
     const ready = hud.grounded && !hud.crashed
-    const key = shot.sample ? 'F' : 'P'
-    return { detail, value: { text: ready ? `Landed · ${key}` : 'Land', good: ready } }
+    const missed = ready ? frameMiss(shot, hud, rover, scale) : null
+    if (missed) return { detail, value: { text: missed, good: false } }
+    return { detail, value: { text: ready ? 'Landed · P' : 'Land', good: ready } }
   }
   // Said before anything else in the air: no point lining up while Percy is idle.
+  if (shot.roverDriving && !roverDriving()) {
+    return { detail, value: { text: 'Percy parked', good: false } }
+  }
   if (shot.roverWorking && roverActivity(live.rover) == null) {
     return { detail, value: { text: 'Percy not at work', good: false } }
   }
@@ -498,34 +505,12 @@ function shotReadout(
   const low = shot.minAgl !== undefined && agl < shot.minAgl
   const high = shot.maxAgl !== undefined && agl > shot.maxAgl
   const inAir = hud.airborne && !hud.crashed
-  const good = inAir && !low && !high
-  if (good && shot.frame) {
-    const framed = judgeFrame(shot, {
-      x: hud.craftX,
-      z: hud.craftZ,
-      yaw: 0,
-      agl,
-      airborne: hud.airborne,
-      grounded: hud.grounded,
-      crashed: hud.crashed,
-      rover: { ...rover, y: hud.roverY },
-      view: hud.view ?? undefined,
-      radiusScale: scale,
-    })
-    if (!framed.ok) {
-      const text =
-        framed.reason === 'not-overhead'
-          ? 'Get above it'
-          : framed.reason === 'too-close'
-            ? 'Back off'
-            : framed.reason === 'too-far'
-              ? 'Too far'
-              : framed.reason === 'hidden'
-                ? 'Hidden'
-                : 'Not in frame'
-      return { detail, value: { text, good: false } }
-    }
-  }
+  // The float rock counts from the ground too.
+  const onGround = shot.orLanded === true && hud.grounded && !hud.crashed
+  const good = (inAir && !low && !high) || onGround
+  const missed = good ? frameMiss(shot, hud, rover, scale) : null
+  if (missed) return { detail, value: { text: missed, good: false } }
+  if (onGround) return { detail, value: { text: 'Landed · P', good: true } }
   const text = !inAir ? 'Take off' : `${agl.toFixed(1)} m${low ? ' ↑' : high ? ' ↓' : ' · P'}`
   return { detail, value: { text, good } }
 }
@@ -573,4 +558,27 @@ function EmptyBoard({ live }: { live: Campaign }) {
       <p className="mission-brief">{body}</p>
     </div>
   )
+}
+
+/** Why a framed shot is not lined up yet, as a short HUD word, or null when it is (or frames nothing). */
+function frameMiss(shot: ShotDef, hud: HudState, rover: { x: number; z: number }, scale: number): string | null {
+  if (!shot.frame) return null
+  const framed = judgeFrame(shot, {
+    x: hud.craftX,
+    z: hud.craftZ,
+    yaw: 0,
+    agl: hud.agl,
+    airborne: hud.airborne,
+    grounded: hud.grounded,
+    crashed: hud.crashed,
+    rover: { ...rover, y: hud.roverY },
+    view: hud.view ?? undefined,
+    radiusScale: scale,
+  })
+  if (framed.ok) return null
+  if (framed.reason === 'not-overhead') return 'Get above it'
+  if (framed.reason === 'too-close') return 'Back off'
+  if (framed.reason === 'too-far') return 'Too far'
+  if (framed.reason === 'hidden') return 'Hidden'
+  return 'Not in frame'
 }

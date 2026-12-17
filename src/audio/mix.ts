@@ -65,10 +65,11 @@ export type ArmMix = { level: number; hz: number }
  */
 export function armMix(jointSpeed: number, distance: number, tuning: SoundTuning['rover'] = soundTuning.rover): ArmMix {
   const motion = clamp(Math.max(0, jointSpeed) / tuning.armFullSpeed, 0, 1)
+  const heard = clamp((jointSpeed - tuning.armQuietBelow) / (tuning.armFullSpeed - tuning.armQuietBelow), 0, 1)
   const near = distanceGain(distance, tuning.refDistance)
   return {
-    // A square root so slow, deliberate moves are still heard.
-    level: motion < 0.02 ? 0 : tuning.arm * Math.sqrt(motion) * near,
+    // Only real moves whirr: fine creeping stays quiet, so the arm never drones.
+    level: heard < 0.02 ? 0 : tuning.arm * heard * near,
     hz: tuning.armLowHz + (tuning.armHighHz - tuning.armLowHz) * motion,
   }
 }

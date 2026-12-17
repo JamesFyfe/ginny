@@ -117,6 +117,11 @@ export type Campaign = {
   panelDust: number
   /** Null means the pad. */
   spawn: CraftSpawn | null
+  /**
+   * Real seconds Ginny has sat beside Percy without using it (besideWaitSeconds).
+   * Not saved: a reload starts the wait again.
+   */
+  besideIdle?: number
   /** Samples in Ginny's sample box, waiting for the hand-over at Percy's arm. */
   carried: CarriedSample[]
   /** Samples in Percy's lab. */
@@ -180,6 +185,8 @@ export type CampaignTick = {
   grounded?: boolean
   /** Keep the rover where it is: the workshop is open or its arm is busy with Ginny. */
   holdRover?: boolean
+  /** Ginny is using Percy (workshop, arm job, the moments after): its wait for her starts over. */
+  usingPercy?: boolean
   /** Share of full drive speed this tick, 0..1, while Percy eases off the mark. Default full. */
   roverPace?: number
 }
@@ -668,15 +675,18 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
       ? campaign.panelDust
       : stepDust(campaign.panelDust, tick.dt, tick.agl, tick.rotorSpeed, dustConfigFor(campaign.owned))
   const peakAgl = tick.airborne && tick.agl != null ? Math.max(campaign.peakAgl, tick.agl) : campaign.peakAgl
-  const stepped = { ...campaign, batteryWh, absSeconds, panelDust, peakAgl }
+  // Beside Percy it waits for Ginny while she uses it or charges from it, and for a minute after.
+  const beside = tick.grounded === true && besidePercy(tick.roverDistance)
+  const charging = topUp > 0 && batteryFraction(campaign.batteryWh, power) < campaignTuning.chargedFraction
+  const besideIdle = beside ? (tick.usingPercy || charging ? 0 : (campaign.besideIdle ?? 0) + tick.dt) : undefined
+  const stepped = { ...campaign, batteryWh, absSeconds, panelDust, peakAgl, besideIdle }
   // The link only runs on the ground with the rotors stopped; otherwise the queue waits where it is.
   let next =
     tick.airborne || spinning ? refreshMissions(stepped) : advanceOutbound(stepped, gameDt, tick.roverDistance)
   // On the ground the climb so far is spent: the next arrive shot with a climb needs a new flight.
   if (tick.grounded && tick.craft) next = { ...landAt(next, tick.craft.x, tick.craft.z), peakAgl: 0 }
   next = labStep(next)
-  // Landed within arm's reach, Ginny is Percy's: it waits for her to leave before driving on.
-  const hold = tick.holdRover || (tick.grounded === true && besidePercy(tick.roverDistance))
+  const hold = tick.holdRover || waitingForGinny(stepped, tick.roverDistance, tick.grounded === true)
   next = advanceRover(next, campaign.absSeconds, gameDt, tick.craft, hold, tick.roverPace)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
   if (emptied && next.notice === campaign.notice) {
@@ -730,7 +740,8 @@ export function landAt(campaign: Campaign, x: number, z: number): Campaign {
         : `${def.title} complete. Insight +${award.total}.`
   }
   const next = { ...campaign, missions: states, insight }
-  return awardText ? refreshMissions(next, awardText) : say(next, `${hits[0].def.shots[hits[0].index].label}: done.`)
+  // A landing that is only one step of a mission shows on the checklist; no update.
+  return awardText ? refreshMissions(next, awardText) : next
 }
 
 export function waitSeconds(
@@ -843,15 +854,16 @@ export type SleepRun = {
 }
 
 /**
- * Percy's arm fitting `id`, already paid for (beginInstall). Runs like a short
- * sleep over the upgrade's install minutes; wakeFromSleep puts it on.
+ * Percy's arm fitting `id`, already paid for (beginInstall). Runs like a sleep
+ * but at the normal clock, for campaignTuning.installSeconds of real time;
+ * wakeFromSleep puts it on.
  */
 export function planInstall(campaign: Campaign, id: string): SleepRun | null {
   const def = upgradeById(id)
   if (!def) return null
   return {
     goal: 'install',
-    seconds: def.installMinutes * 60,
+    seconds: campaignTuning.installSeconds * timeTuning.clockRate,
     elapsed: 0,
     insight: campaign.insight,
     noticeId: campaign.noticeId,
@@ -931,8 +943,8 @@ export function sleepStep(
   craft?: CraftNearRover,
 ): { campaign: Campaign; run: SleepRun; done: boolean } {
   const step = Math.max(0, Math.min(slice, run.seconds - run.elapsed))
-  // Percy's arm is busy with Ginny during an install, and parked beside it she holds it anyway.
-  const hold = run.goal === 'install' || besidePercy(roverDistance)
+  // Percy's arm is busy with Ginny during an install, and it waits while she charges from it.
+  const hold = run.goal === 'install' || chargingFromPercy(campaign, roverDistance)
   const next = step > 0 ? advanceWait(campaign, step, roverDistance, craft, hold) : campaign
   const elapsed = run.elapsed + step
   const done = elapsed >= run.seconds - 1e-6 || sleepGoalMet(next, run, roverDistance)
@@ -954,10 +966,7 @@ function sleepGoalMet(campaign: Campaign, run: SleepRun, roverDistance: number):
 /** The line on waking: an award stands on its own; otherwise how long, and anything that went wrong. */
 export function wakeFromSleep(campaign: Campaign, run: SleepRun, roverDistance: number): Campaign {
   if (run.goal === 'install' && run.upgradeId) {
-    const installed = finishInstall(campaign, run.upgradeId)
-    // Keep whatever landed meanwhile (an award, say) after the install line.
-    const meanwhile = campaign.noticeId !== run.noticeId && campaign.notice ? ` ${campaign.notice}` : ''
-    return { ...installed, notice: `${installed.notice}${meanwhile}` }
+    return finishInstall(campaign, run.upgradeId)
   }
   if (campaign.insight !== run.insight) return campaign
   // The clock already shows how long it was. Only say what needs doing or what happened.
@@ -1105,12 +1114,22 @@ function advanceOutbound(campaign: Campaign, dt: number, distance: number): Camp
   return refreshMissions({ ...campaign, insight, missions: missionStates, files, outbound }, awardText)
 }
 
-/**
- * Ginny within reach of Percy's arm. Landed there, Percy holds still until she
- * takes off or moves away: the workshop, the hand-over and the charge are hers.
- */
+/** Ginny within reach of Percy's arm: the workshop, the hand-over and Percy's charge. */
 export function besidePercy(roverDistance: number): boolean {
   return roverDistance <= campaignTuning.armRadius
+}
+
+/** Parked beside Percy with a pack that is not yet full: Percy is charging her. */
+export function chargingFromPercy(campaign: Pick<Campaign, 'batteryWh' | 'owned'>, roverDistance: number): boolean {
+  return besidePercy(roverDistance) && batteryFraction(campaign.batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction
+}
+
+/**
+ * Percy holds still for Ginny landed beside it while she uses it or charges from
+ * it, and for besideWaitSeconds after; then it drives on or goes back to its rock.
+ */
+export function waitingForGinny(campaign: Pick<Campaign, 'besideIdle'>, roverDistance: number, grounded: boolean): boolean {
+  return grounded && besidePercy(roverDistance) && (campaign.besideIdle ?? 0) < campaignTuning.besideWaitSeconds
 }
 
 /** Watts Percy's RTG gives Ginny when she is parked within arm's reach, rotors stopped; 0 farther off. */

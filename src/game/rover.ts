@@ -811,7 +811,12 @@ export function spawnStart(
   spawn: SpawnPose | null,
   height: (x: number, z: number) => number,
 ): { position: Vec3; yaw: number } {
-  if (!spawn) return { position: { x: 0, y: 0, z: 0 }, yaw: 0 }
+  if (!spawn) {
+    // A new game: on the pad, nose (and onboard camera) toward Percy, so Check on
+    // Percy can be shot from the ground. Stopped rotors cannot turn her.
+    const percy = roverPoseAt(0)
+    return { position: { x: 0, y: 0, z: 0 }, yaw: Math.atan2(-percy.x, -percy.z) }
+  }
   let ground = height(spawn.x, spawn.z)
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
     ground = Math.max(ground, height(spawn.x + dx * footReach, spawn.z + dz * footReach))

@@ -1,6 +1,6 @@
 # Ginny: map
 
-Updated Dec 16, 2026. `src/config/map.ts` holds this layout, blocked out at low detail: positions, heights and scale are right; fine shapes are not there yet. It is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
+Updated Dec 17, 2026. `src/config/map.ts` holds this layout, blocked out at low detail: positions, heights and scale are right; fine shapes are not there yet. It is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
 
 ## Frame
 
@@ -8,7 +8,7 @@ Updated Dec 16, 2026. `src/config/map.ts` holds this layout, blocked out at low 
 - Heights are metres above the Silt Flats datum.
 - The wind is from the north on the whole map. Dune horns and yardang fins point south.
 - Map bounds: **8.55 × 3.9 km**, x from −2050 to 6500, north from −620 to 3300, plus 1 km of plain sand past every edge.
-- Everything up to the canyon mouth keeps its current world position: Silt Flats, Knolls, Quarry, Slipface, Stillwater, Kite Butte. Silt Flats, Knolls and Quarry's rim are built at full detail.
+- Everything from the Knolls to the canyon mouth keeps its world position: Knolls, Quarry, Slipface, Stillwater, Kite Butte. Stop 1 and its features moved north-west in December 2026 to halve the drive to the Knolls. Silt Flats, Knolls and Quarry's rim are built at full detail.
 
 ## Layout, west to east
 
@@ -29,7 +29,7 @@ Stop numbers are shared with [percy.md](percy.md) and [missions.md](missions.md)
 | # | Stop | Where | Height | Leg into it |
 | --- | --- | --- | --- | --- |
 | 0 | Landing pad | [0, 0] | 0 | |
-| 1 | Silt Flats | [−130, 210], about 250 m north-west of the pad, on the way to the Knolls | 0 | Open |
+| 1 | Silt Flats | [−305, 430], about 530 m north-west of the pad, on the way to the Knolls and about 285 m short of them | 0 | Open |
 | 2 | Knolls | [−441, 679] | ~10 | Open |
 | 3 | Quarry rim | [−764, 679] | ~30 | Rough: pushed west by the fracture pavement onto Quarry's rim (scouted) |
 | 4 | Stillwater shore | [−944, 1217] | 14 | Open, along Slipface's west edge |
@@ -109,8 +109,8 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 
 - **Scattered craters** use a realistic size spread: many small (a few metres), fewer medium, very few large. Placed at random, avoiding the route corridor. No hand-placed patterns.
 - **Quarry**: about 960 m across, rim +34 m, floor −34 m, a 30 m pit and a small dune on the floor, dunes against the south wall. Lobate ejecta to the south-east (the ground was icy or muddy when it formed).
-- **Secondary chain**: five small craters in a line on the flats, from rocks thrown out by the Quarry impact. They are elongated and point back toward Quarry. Real geology that looks staged to a layperson, so the briefing says so in plain words. The mission photographs the third from the east (chain-1, about 310 m from stop 1, past stock radio range) and the westmost (chain-2, about 630 m, on Quarry's ejecta, past Antenna I's 450 m).
-- **Stop 1's features**, around the stop: the spherule patch about 65 m east at the south foot of a hummock, the **pedestal crater** about 150 m west-north-west (standing about 3 m above the plain), and the float rock about 190 m north-north-east. All are clear of the pad missions and the chain. Neither the ventifacts nor the spherules are one-offs: smaller wind-cut clusters dot the pad area (`outcropVentifactRocks`, solid) and smaller dark spherule stains the flats around stop 1 (`spheruleStains`, visual only); the mission's are the biggest. The float rock stays alone: a meteorite is the odd one out.
+- **Secondary chain**: five small craters in a line on the flats, from rocks thrown out by the Quarry impact. They are elongated and point back toward Quarry. Real geology that looks staged to a layperson, so the briefing says so in plain words. The mission photographs the third from the east (chain-1, about 400 m south-south-west of stop 1, past stock radio range) and the westmost (chain-2, about 530 m west-south-west, on Quarry's ejecta, past Antenna I's 450 m).
+- **Stop 1's features**, around the stop: the spherule patch about 65 m east at the south foot of a hummock, the **pedestal crater** about 150 m west-south-west (standing about 3 m above the plain), and the float rock about 190 m east-south-east. The Silt Flats region reaches north-west to cover them; the Knoll Grounds start just north of the stop. All are clear of the pad missions and the chain. Neither the ventifacts nor the spherules are one-offs: smaller wind-cut clusters dot the pad area (`outcropVentifactRocks`, solid) and smaller dark spherule stains the flats around stop 1 (`spheruleStains`, visual only); the mission's are the biggest. The float rock stays alone: a meteorite is the odd one out.
 
 ## Other surface features
 

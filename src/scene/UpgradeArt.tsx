@@ -87,14 +87,6 @@ const drawings: Partial<Record<UpgradePart, ReactNode>> = {
       <path d="M44 14l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill={accent} stroke={accent} strokeWidth="1" />
     </>
   ),
-  bladeEdges: (
-    <>
-      <path d="M8 40c10-6 30-12 46-12-12 6-32 12-46 12z" />
-      <path d="M8 40c10-6 30-12 46-12" stroke={accent} strokeWidth="3.5" />
-      <path d="M44 46l3 3M50 44l4 1M47 52l1 4" stroke={dim} />
-      <path d="M18 18l4 3 1-5 3 4 3-3v5" stroke={dim} />
-    </>
-  ),
   longBlades: (
     <>
       <circle cx="32" cy="32" r="3" fill={accent} stroke={accent} />

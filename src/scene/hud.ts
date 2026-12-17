@@ -67,7 +67,12 @@ export const useFlightHud = create<HudState>(() => ({
  * The shutter context the HUD can see: enough for the hints to judge a press of
  * P the way the shutter will (the campaign fills in equipment, light and sun).
  */
-export function hudShutterContext(hud: HudState, rover: { x: number; z: number }, roverWorking: boolean): ShutterContext {
+export function hudShutterContext(
+  hud: HudState,
+  rover: { x: number; z: number },
+  roverWorking: boolean,
+  roverDriving = false,
+): ShutterContext {
   return {
     x: hud.craftX,
     z: hud.craftZ,
@@ -79,6 +84,7 @@ export function hudShutterContext(hud: HudState, rover: { x: number; z: number }
     rover: { ...rover, y: hud.roverY },
     view: hud.view ?? undefined,
     roverWorking,
+    roverDriving,
   }
 }
 

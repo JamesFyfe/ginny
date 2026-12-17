@@ -96,27 +96,25 @@ describe('first area playthrough', () => {
   it('runs from the pad to the rover leaving for the Knolls', () => {
     let game = createCampaign()
 
-    for (const id of ['test-hop', 'test-flight', 'first-hop', 'dust-devil-tracks', 'ventifacts']) {
+    for (const id of ['test-flight', 'first-hop', 'ventifacts', 'dust-devil-tracks']) {
       game = fly(game, id)
     }
     expect(game.missions.find((m) => m.id === 'float-rock')?.status).toBe('locked')
 
-    game = buyUpgrade(game, 'battery-1')
+    // The pad offers only the scoop, and the pad's missions pay for it.
     game = buyUpgrade(game, 'scoop-1')
-    game = buyUpgrade(game, 'antenna-1')
-    expect(game.owned).toEqual(['battery-1', 'scoop-1', 'antenna-1'])
+    expect(game.owned).toEqual(['scoop-1'])
 
     game = waitForStop(game, 1)
-    for (const id of ['spherule-patch', 'pedestal-crater', 'float-rock', 'secondary-chain']) {
+    game = buyUpgrade(game, 'battery-1')
+    expect(game.owned).toEqual(['scoop-1', 'battery-1'])
+    for (const id of ['spherule-patch', 'float-rock', 'pedestal-crater', 'secondary-chain']) {
       game = fly(game, id)
     }
 
-    game = buyUpgrade(game, 'solar-1')
-    expect(game.owned).toContain('solar-1')
-
     game = waitForStop(game, 2)
-    // Percy at work is shot during a science stop on a drive, which this run sleeps through.
-    const firstArea = missions.filter((def) => def.stop <= 1 && def.id !== 'percy-at-work')
+    // Percy on the move is shot while Percy drives, which this run sleeps through.
+    const firstArea = missions.filter((def) => def.stop <= 1 && def.id !== 'percy-on-the-move')
     for (const def of firstArea) expect(game.missions.find((m) => m.id === def.id)?.status, def.id).toBe('complete')
     // At least the base Insight earned, minus what was spent, read from the content.
     const earned = firstArea.reduce((sum, def) => sum + def.insight, 0)

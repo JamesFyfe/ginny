@@ -1,6 +1,7 @@
 import { shutterHit } from '../game/campaign.ts'
 import { roverActivity, roverPose } from '../game/rover.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { roverDriving } from './roverRig.ts'
 import { hudShutterContext, shutterVerb, useFlightHud } from './hud.ts'
 
 /**
@@ -15,7 +16,7 @@ export function Viewfinder() {
   const live = useCampaign((state) => state.live)
   if (hud.cameraMode !== 'drone' || hud.crashed) return null
 
-  const ctx = hudShutterContext(hud, roverPose(live.rover), roverActivity(live.rover) != null)
+  const ctx = hudShutterContext(hud, roverPose(live.rover), roverActivity(live.rover) != null, roverDriving())
   // Any picture can be taken; the hint only says when one would count, and for what.
   const hit = shutterHit(live, ctx)
   const ready = hit != null

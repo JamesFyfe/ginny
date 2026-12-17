@@ -49,13 +49,15 @@ describe('the sleep prompt', () => {
     expect(goals(night, beside)).toEqual(['sunrise', 'charge'])
   })
 
-  it('offers to wait for Percy only when there is nothing to fly, and not while Ginny holds it', () => {
+  it('offers to wait for Percy only when there is nothing to fly, and not while it charges Ginny', () => {
     const d = roverRoute.stopDistances
     const driving = idle({ ...createCampaign(), absSeconds: at(10), rover: { distance: d[0] + 50, stop: 0 } })
     const offers = sleepOffers(driving, far)
     expect(offers.map((offer) => offer.goal)).toEqual(['parked'])
     expect(offers[0].action).toBe(`Sleep until Percy reaches ${roverStops[1].name}`)
-    expect(goals(driving, beside)).toEqual([])
+    // Beside it with a full pack, Percy goes on after a minute; charging her, it stays.
+    expect(goals(driving, beside)).toEqual(['parked'])
+    expect(goals({ ...driving, batteryWh: 2 }, beside)).not.toContain('parked')
     // With a mission on the board, there is something to do instead.
     expect(goals({ ...driving, missions: createCampaign().missions }, far)).toEqual([])
   })
