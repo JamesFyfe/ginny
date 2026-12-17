@@ -58,21 +58,22 @@ Updated Dec 17, 2026. Rules and every mission, by stop. Built missions are in `s
 
 Real minutes awake, including reading, retries and charging stops (a minute or two each at 20×), not time skipped asleep. Aim for about one sol per area.
 
-**Insight rule** (checked in `src/content/content.test.ts`): base Insight from required missions at stops 0..N pays for every required upgrade needed at stops 0..N+1. Required base Insight by stop: 50, 55, 60, 95, 60, 110, 245, 90, 140, 290, 120. A second check: each sample tool (scoop at stop 1, drill at stop 3) is affordable when first needed even if the player bought every upgrade offered at earlier stops.
+**Insight rule** (checked in `src/content/content.test.ts`): base Insight from required missions at stops 0..N pays for every required upgrade needed at stops 0..N+1. Required base Insight by stop: 60, 55, 60, 95, 60, 110, 245, 90, 140, 290, 120. A second check: each sample tool (scoop at stop 1, drill at stop 3) is affordable when first needed even if the player bought every upgrade offered at earlier stops.
 
 ## Stop 0: Landing pad (built)
 
-Percy is parked beside you, and Ginny starts facing it. Teaches the camera, liftoff and landing on a mark, low flight and dust.
+Percy is parked beside you, and Ginny starts facing it. Teaches the camera from the ground, then liftoff and landing (a 5 m hop), landing on a mark among the rocks, low flight and dust.
 
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
 | Check on Percy | `test-flight` | R | Percy in the picture from the ground, no flight: is it in good shape after landing? Sends where she sits | | 15 + 5 |
-| First hop | `first-hop` | R | Land within 3 m of the mark 46 m north (arrive) | Check on Percy | 15 + 5 |
-| Ventifacts | `ventifacts` | R | The biggest cluster of the wind-cut rocks dotted round the pad, 85 m north-east, in the picture, under 10 m up. Panel dust builds | First hop | 20 + 5 |
+| Five-metre hop | `five-metre-hop` | R | Climb to 5 m, then land anywhere (arrive) | Check on Percy | 10 + 5 |
+| Land on the mark | `first-hop` | R | Land within 3 m of the mark 46 m north (arrive). Rocks scatter there like anywhere else | Five-metre hop | 15 + 5 |
+| Ventifacts | `ventifacts` | R | The biggest cluster of the wind-cut rocks dotted round the pad, 85 m north-east, in the picture, under 10 m up. Panel dust builds | Land on the mark | 20 + 5 |
 | Percy on the move | `percy-on-the-move` | O | Percy in the picture while it drives (`roverDriving`). Expires two stops on | Ventifacts | 15 + 5 |
 | Dust-devil tracks | `dust-devil-tracks` | O | Three shots along the tracks west, each track in the picture, in order | Ventifacts | 20 + 6 |
 
-**Departs** when Check on Percy, First hop and Ventifacts are done. Only the Sample scoop on offer.
+**Departs** when Check on Percy, Five-metre hop, Land on the mark and Ventifacts are done. Only the Sample scoop on offer.
 
 ## Stop 1: Silt Flats (built)
 

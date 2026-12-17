@@ -146,7 +146,8 @@ describe('test flight loop', () => {
     // What it opens shows on the board, tagged New; the notice is the award alone.
     expect(done.notice).toMatch(new RegExp(`^Check on Percy complete\\. Insight \\+${full('test-flight')}`))
     expect(done.missions[0]?.status).toBe('complete')
-    expect(status(done, 'first-hop')).toBe('available')
+    expect(status(done, 'five-metre-hop')).toBe('available')
+    expect(status(done, 'first-hop')).toBe('locked')
     expect(status(done, 'rover-portrait')).toBeUndefined()
     expect(done.files).toEqual([])
     expect(done.outbound).toEqual([])
@@ -187,7 +188,7 @@ describe('test flight loop', () => {
   it('counts the bonus window from when the mission opened, not from the start', () => {
     const later = { ...createCampaign() }
     later.absSeconds += timeTuning.solSeconds * 3
-    const opened = withComplete(later, ['test-flight'])
+    const opened = withComplete(later, ['test-flight', 'five-metre-hop'])
     const hop = opened.missions.find((mission) => mission.id === 'first-hop')
     expect(hop?.availableAt).toBe(later.absSeconds + 1)
     const flag = sites['first-hop']
@@ -198,8 +199,23 @@ describe('test flight loop', () => {
     expect(landAt(late, flag.x, flag.z).insight).toBe(base('first-hop'))
   })
 
-  it('completes the first hop on landing inside the circle, with nothing to send', () => {
+  it('completes the five-metre hop on landing after climbing to 5 m, anywhere', () => {
     const opened = withComplete(createCampaign(), ['test-flight'])
+    const hop = (state: Campaign) => state.missions.find((mission) => mission.id === 'five-metre-hop')?.status
+    const at = { x: 30, z: 30 }
+    // A low hop is not enough.
+    const low = stepCampaign(opened, { ...tick(1), airborne: true, agl: 4, craft: { ...at, agl: 4 } })
+    expect(hop(stepCampaign(low, { ...tick(1), grounded: true, craft: { ...at, agl: 0 } }))).toBe('available')
+    const high = stepCampaign(opened, { ...tick(1), airborne: true, agl: 5.2, craft: { ...at, agl: 5.2 } })
+    expect(hop(high)).toBe('available')
+    const landed = stepCampaign(high, { ...tick(1), grounded: true, craft: { ...at, agl: 0 } })
+    expect(hop(landed)).toBe('complete')
+    expect(landed.outbound).toEqual([])
+    expect(status(landed, 'first-hop')).toBe('available')
+  })
+
+  it('completes landing on the mark inside the circle, with nothing to send', () => {
+    const opened = withComplete(createCampaign(), ['test-flight', 'five-metre-hop'])
     const flag = sites['first-hop']
     const radius = mission('first-hop').shots[0]!.radius!
     const flying = stepCampaign(opened, { ...tick(1), airborne: true, craft: { x: flag.x, z: flag.z, agl: 3 } })
@@ -209,7 +225,7 @@ describe('test flight loop', () => {
     const landed = stepCampaign(opened, { ...tick(1), grounded: true, craft: { x: flag.x + radius / 2, z: flag.z, agl: 0 } })
     expect(landed.missions.find((mission) => mission.id === 'first-hop')?.status).toBe('complete')
     expect(landed.outbound).toEqual([])
-    expect(landed.notice).toMatch(new RegExp(`^First hop complete\\. Insight \\+${full('first-hop')}`))
+    expect(landed.notice).toMatch(new RegExp(`^Land on the mark complete\\. Insight \\+${full('first-hop')}`))
   })
 
   it('holds the link while airborne and resumes it on the ground', () => {
@@ -223,7 +239,7 @@ describe('test flight loop', () => {
 })
 
 describe('missions in general', () => {
-  const tracksReady = () => focusMission(withComplete(createCampaign(), ['test-flight', 'first-hop', 'ventifacts']), 'dust-devil-tracks')
+  const tracksReady = () => focusMission(withComplete(createCampaign(), ['test-flight', 'five-metre-hop', 'first-hop', 'ventifacts']), 'dust-devil-tracks')
   const over = (id: 'tracks-1' | 'tracks-2' | 'tracks-3', back = 20) => trackView(id, back)
 
   it('pays a survey only when the last of its files reaches the rover', () => {
@@ -268,7 +284,7 @@ describe('missions in general', () => {
   })
 
   it('counts a picture for another open mission when the focused one does not fit', () => {
-    const campaign = focusMission(withComplete(createCampaign(), ['test-flight', 'first-hop', 'ventifacts']), 'percy-on-the-move')
+    const campaign = focusMission(withComplete(createCampaign(), ['test-flight', 'five-metre-hop', 'first-hop', 'ventifacts']), 'percy-on-the-move')
     const shot = takePhoto(campaign, over('tracks-1'))
     expect(status(shot, 'dust-devil-tracks')).toBe('active')
     expect(status(shot, 'percy-on-the-move')).toBe('available')
@@ -305,7 +321,7 @@ describe('new missions', () => {
   })
 
   it('has no limit on the board', () => {
-    const open = withComplete(createCampaign(), ['test-flight', 'first-hop', 'ventifacts'])
+    const open = withComplete(createCampaign(), ['test-flight', 'five-metre-hop', 'first-hop', 'ventifacts'])
     const ids = open.missions.filter((m) => m.status === 'available').map((m) => m.id)
     expect(ids).toEqual(['percy-on-the-move', 'dust-devil-tracks'])
   })
@@ -320,7 +336,7 @@ describe('playtest complete', () => {
     expect(done.insight).toBe(full('test-flight'))
     expect(done.outbound).toEqual([])
     expect(done.files).toEqual([])
-    expect(status(done, 'first-hop')).toBe('available')
+    expect(status(done, 'five-metre-hop')).toBe('available')
   })
 
   it('leaves a locked or finished mission alone', () => {
@@ -381,7 +397,7 @@ describe('played sleep', () => {
 
 /** Three track photos queued, as if taken and the craft then parked far from the rover. */
 function tracksReadyFar(): Campaign {
-  let campaign = focusMission(withComplete(createCampaign(), ['test-flight', 'first-hop', 'ventifacts']), 'dust-devil-tracks')
+  let campaign = focusMission(withComplete(createCampaign(), ['test-flight', 'five-metre-hop', 'first-hop', 'ventifacts']), 'dust-devil-tracks')
   for (const id of ['tracks-1', 'tracks-2', 'tracks-3'] as const) campaign = takePhoto(campaign, trackView(id, 20))
   expect(campaign.outbound).toHaveLength(3)
   return campaign
@@ -504,7 +520,7 @@ describe('departure news', () => {
 describe('a picture that does not count', () => {
   it('names the mission whose shot Ginny was lining up, not the one on the board', () => {
     // Percy on the move on the board, but Ginny is lining up the tracks, too far off.
-    const campaign = focusMission(withComplete(createCampaign(), ['test-flight', 'first-hop', 'ventifacts']), 'percy-on-the-move')
+    const campaign = focusMission(withComplete(createCampaign(), ['test-flight', 'five-metre-hop', 'first-hop', 'ventifacts']), 'percy-on-the-move')
     const far = takePhoto(campaign, trackView('tracks-1', 120))
     expect(far.hint).toMatch(/^Dust-devil tracks: /)
     // A casual picture far from any shot says nothing.

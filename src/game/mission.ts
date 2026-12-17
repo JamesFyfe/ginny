@@ -517,15 +517,25 @@ export function normalizeMissions(
   saved: readonly Partial<MissionState>[],
   defs: readonly MissionDef[],
 ): MissionState[] {
+  // Missions the save never had but is past: something it holds open needs them, directly
+  // or through other missions it never had (a mission added early in the chain).
+  const reached = new Set(
+    saved.filter((state) => state?.id && state.status !== undefined && state.status !== 'locked').map((state) => state.id!),
+  )
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const def of defs) {
+      if (!reached.has(def.id)) continue
+      for (const id of def.requires) {
+        if (reached.has(id) || saved.some((state) => state?.id === id)) continue
+        reached.add(id)
+        grew = true
+      }
+    }
+  }
   return defs.map((def) => {
     const found = saved.find((state) => state?.id === def.id)
-    const passed =
-      !found &&
-      defs.some(
-        (other) =>
-          other.requires.includes(def.id) &&
-          saved.some((state) => state?.id === other.id && state.status !== undefined && state.status !== 'locked'),
-      )
+    const passed = !found && reached.has(def.id)
     const status = found && statuses.includes(found.status as MissionStatus) ? (found.status as MissionStatus) : passed ? 'complete' : 'locked'
     const taken = Array.isArray(found?.taken)
       ? found.taken.filter(

@@ -96,7 +96,7 @@ describe('first area playthrough', () => {
   it('runs from the pad to the rover leaving for the Knolls', () => {
     let game = createCampaign()
 
-    for (const id of ['test-flight', 'first-hop', 'ventifacts', 'dust-devil-tracks']) {
+    for (const id of ['test-flight', 'five-metre-hop', 'first-hop', 'ventifacts', 'dust-devil-tracks']) {
       game = fly(game, id)
     }
     expect(game.missions.find((m) => m.id === 'float-rock')?.status).toBe('locked')

@@ -22,7 +22,7 @@ export type Site = {
 }
 
 export const sites = {
-  'first-hop': { id: 'first-hop', label: 'First hop', kind: 'landing', x: -14, z: -44 },
+  'first-hop': { id: 'first-hop', label: 'The landing mark', kind: 'landing', x: -14, z: -44 },
   ventifacts: { id: 'ventifacts', label: 'Ventifacts', kind: 'ventifacts', x: 58, z: -62 },
   'tracks-1': { id: 'tracks-1', label: 'Tracks 1', kind: 'tracks', x: -45, z: -15 },
   'tracks-2': { id: 'tracks-2', label: 'Tracks 2', kind: 'tracks', x: -85, z: -40 },
@@ -161,9 +161,10 @@ export function siteSize(site: Site): number {
  * docs/missions.md), with the radius the mission allows (see missions.json) and
  * the rock-free circle kept around it, metres. The ground is level across each
  * radius (sites.test.ts). Sites past stop 1 use 4 m until their missions are built.
+ * The landing mark (`first-hop`) is left off on purpose: rocks scatter there as
+ * anywhere else, and picking a clear spot is part of the test.
  */
 export const landingSites: readonly { id: SiteId; radius: number; clear: number }[] = [
-  { id: 'first-hop', radius: 5, clear: 7 },
   { id: 'spherules', radius: 4, clear: 6 },
   { id: 'float-rock', radius: 6, clear: 9 },
   ...(

@@ -20,14 +20,35 @@
     "bonusSols": 1
   },
   {
-    "id": "first-hop",
-    "title": "First hop",
-    "briefing": "Time to fly. Hold R or Space to spool the rotors up and lift off, then ease off the power to come back down. The landing mark is {dist:first-hop} {dir:first-hop} of the pad, just short of a low hummock. A faint dotted circle on the ground marks the spot; set down inside it, within 3 metres of the centre. No picture this time: landing on the mark is the test.",
-    "objective": "Land within 3 m of the mark, {dist:first-hop} {dir:first-hop} of the pad.",
+    "id": "five-metre-hop",
+    "title": "Five-metre hop",
+    "briefing": "Time to fly. Hold R or Space to spool the rotors up and lift off. Climb to 5 metres, then ease off the power and let Ginny settle back down anywhere. Assisted flight flares for you near the ground, so a gentle hand on the power is all a landing needs.",
+    "objective": "Climb to 5 m, then land anywhere.",
     "stop": 0,
     "required": true,
     "requires": [
       "test-flight"
+    ],
+    "shots": [
+      {
+        "label": "Climb to 5 m, then land",
+        "climb": 5,
+        "arrive": true
+      }
+    ],
+    "insight": 10,
+    "bonusInsight": 5,
+    "bonusSols": 1
+  },
+  {
+    "id": "first-hop",
+    "title": "Land on the mark",
+    "briefing": "Now somewhere particular. The landing mark is {dist:first-hop} {dir:first-hop} of the pad, just short of a low hummock. A faint dotted circle on the ground marks the spot; set down inside it, within 3 metres of the centre, and mind the rocks. No picture this time: landing on the mark is the test.",
+    "objective": "Land within 3 m of the mark, {dist:first-hop} {dir:first-hop} of the pad.",
+    "stop": 0,
+    "required": true,
+    "requires": [
+      "five-metre-hop"
     ],
     "shots": [
       {
@@ -44,7 +65,7 @@
   {
     "id": "ventifacts",
     "title": "Ventifacts",
-    "briefing": "Wind-cut rocks are dotted all over the pad area, but the best of them are half a dozen grey-brown rocks, the biggest about a metre and a half long, in a tight cluster {dist:ventifacts} {dir:ventifacts} of the pad, off the end of the low hummock beyond the first hop. Sand on the wind has cut their windward faces flat and grooved them, and the faces only show from low down. Fly in low, under 10 metres, turn the onboard camera on the rocks and shoot. Rotor wash this low throws dust onto the panel, so don't linger.",
+    "briefing": "Wind-cut rocks are dotted all over the pad area, but the best of them are half a dozen grey-brown rocks, the biggest about a metre and a half long, in a tight cluster {dist:ventifacts} {dir:ventifacts} of the pad, off the end of the low hummock beyond the landing mark. Sand on the wind has cut their windward faces flat and grooved them, and the faces only show from low down. Fly in low, under 10 metres, turn the onboard camera on the rocks and shoot. Rotor wash this low throws dust onto the panel, so don't linger.",
     "objective": "Photograph the wind-cut rocks {dist:ventifacts} {dir:ventifacts} of the pad from low down, under 10 m.",
     "stop": 0,
     "required": true,

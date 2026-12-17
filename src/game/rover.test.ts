@@ -200,13 +200,13 @@ describe('departure gate', () => {
   const done = (ids: string[]) => ids.map((id) => ({ id, status: 'complete' }))
 
   it('leaves the pad once the required pad missions are done, on any sol', () => {
-    expect(departureReady(0, done(['test-flight', 'first-hop']), at(1, 10))).toBe(false)
-    expect(departureReady(0, done(['test-hop', 'test-flight', 'first-hop', 'ventifacts']), at(1, 10))).toBe(true)
+    expect(departureReady(0, done(['test-flight', 'five-metre-hop', 'first-hop']), at(1, 10))).toBe(false)
+    expect(departureReady(0, done(['test-flight', 'five-metre-hop', 'first-hop', 'ventifacts']), at(1, 10))).toBe(true)
   })
 
   it('still honours a departure sol where a stop sets one', () => {
     const route = { ...roverRoute, stops: roverRoute.stops.map((stop, i) => (i === 0 ? { ...stop, departSol: 2 } : stop)) }
-    const padDone = done(['test-hop', 'test-flight', 'first-hop', 'ventifacts'])
+    const padDone = done(['test-flight', 'five-metre-hop', 'first-hop', 'ventifacts'])
     expect(departureReady(0, padDone, at(1, 23.9), route)).toBe(false)
     expect(departureReady(0, padDone, at(2, 0.01), route)).toBe(true)
     // With no clock, a departure sol is never met.

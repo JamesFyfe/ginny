@@ -135,7 +135,7 @@ describe('parseMissions', () => {
   })
 
   it('ships every mission against real sites', () => {
-    expect(missions).toHaveLength(46)
+    expect(missions).toHaveLength(47)
     for (const mission of missions) {
       for (const shot of mission.shots) {
         if (shot.site && shot.site !== 'rover') expect(sites).toHaveProperty(shot.site)
@@ -173,8 +173,8 @@ describe('availability', () => {
     let states = refreshAvailability(initialMissions(missions), missions, 0, [], 0).states
     states = withStatus(states, 'test-flight', 'complete')
     const next = refreshAvailability(states, missions, 0, [], 50)
-    expect(next.unlocked.map((mission) => mission.id)).toEqual(['first-hop'])
-    expect(next.states.find((state) => state.id === 'first-hop')?.availableAt).toBe(50)
+    expect(next.unlocked.map((mission) => mission.id)).toEqual(['five-metre-hop'])
+    expect(next.states.find((state) => state.id === 'five-metre-hop')?.availableAt).toBe(50)
   })
 
   it('waits on the rover stop and on owned upgrades', () => {
@@ -200,13 +200,15 @@ describe('availability', () => {
   it('stamps availableAt on an old save that never had it', () => {
     const states = normalizeMissions([{ id: 'first-hop', status: 'available' }], missions)
     expect(states).toHaveLength(missions.length)
-    expect(states[1]).toEqual({ id: 'first-hop', status: 'available', taken: [], availableAt: null })
-    expect(states[2]).toMatchObject({ id: 'ventifacts', status: 'locked' })
-    // A mission the save never had, which a later one it holds needs, counts as done.
+    expect(states[2]).toEqual({ id: 'first-hop', status: 'available', taken: [], availableAt: null })
+    expect(states[3]).toMatchObject({ id: 'ventifacts', status: 'locked' })
+    // A mission the save never had, which a later one it holds needs, counts as done:
+    // an old save on the landing mark has the five-metre hop behind it.
     expect(states[0]).toMatchObject({ id: 'test-flight', status: 'complete' })
+    expect(states[1]).toMatchObject({ id: 'five-metre-hop', status: 'complete' })
     expect(normalizeMissions([{ id: 'test-flight', status: 'locked' }], missions)[0].status).toBe('locked')
     const fixed = refreshAvailability(states, missions, 0, [], 9)
-    expect(fixed.states[1]?.availableAt).toBe(9)
+    expect(fixed.states[2]?.availableAt).toBe(9)
   })
 })
 
