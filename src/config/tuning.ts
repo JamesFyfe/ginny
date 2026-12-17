@@ -212,10 +212,16 @@ export const droneVisual = {
  * Percy (Perseverance) on the pad, ahead and to the left, facing the helicopter.
  * The chase camera looks down the nose, and the tuning panel covers the right.
  */
+/**
+ * Percy parked about 4.1 m south-south-east of the pad (inside its arm reach),
+ * nose toward the pad and up its route to Silt Flats (north-north-west), so Ginny
+ * on the pad faces its front and it sets off without turning round. Yaw is
+ * headingYaw toward the pad.
+ */
 export const roverPlacement = {
-  x: -2.15,
-  z: -3.4,
-  yaw: Math.atan2(-2.15, -3.4),
+  x: 2.34,
+  z: 3.37,
+  yaw: Math.atan2(2.34, 3.37),
 } as const
 
 /**

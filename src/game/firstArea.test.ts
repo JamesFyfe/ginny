@@ -43,7 +43,9 @@ function fly(campaign: Campaign, id: string): Campaign {
     const percy = { x: rover.x, z: rover.z, y: 1 }
     const subject = shotSubject(shot, { rover: percy })
     // Close up, unless the shot wants the whole thing: then back far enough to fit it in.
-    const back = shot.whole ? missionTuning.wholePerSize * subjectSize(shot) + 2 : 3
+    let back = shot.whole ? missionTuning.wholePerSize * subjectSize(shot) + 2 : 3
+    // Clear of every rock in the cluster, not just its middle.
+    if (shot.standOff !== undefined) back = Math.max(back, shot.standOff + 5)
     let from = { x: at.x + 1, z: at.z }
     if (subject && shot.overhead) {
       agl = Math.max(agl, back)

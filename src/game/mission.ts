@@ -4,7 +4,7 @@
  */
 import missionsJson from '../content/missions.json'
 import { missionTuning } from '../config/campaign.ts'
-import { siteById, siteSize } from '../config/sites.ts'
+import { siteById, siteRocks, siteSize } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { resolveBriefing } from './briefing.ts'
 import { terrainHeight } from './terrain.ts'
@@ -50,6 +50,11 @@ export type ShotDef = {
    * subject's size (missionTuning.reachMetres) unless the content sets "maxRange".
    */
   reach?: number
+  /**
+   * Closest the camera may come to the site's solid rocks (the ventifact cluster), m,
+   * measured to each rock's centre. Keeps Ginny clear of what she is shooting.
+   */
+  standOff?: number
   /**
    * The whole subject has to fit in the picture (a whole crater from above): close-ups
    * do not count. Otherwise either a close-up or the whole thing counts.
@@ -353,6 +358,12 @@ function parseShot(raw: unknown, label: string): ShotDef {
     if (typeof raw.whole !== 'boolean') throw new Error(`${label}: "whole" must be true or false`)
     if (raw.whole && shot.frame === undefined) throw new Error(`${label}: "whole" needs a framed subject`)
     if (raw.whole) shot.whole = true
+  }
+  const standOff = optionalNumber(raw, 'standOff', label)
+  if (standOff !== undefined) {
+    if (shot.frame === undefined || shot.site === undefined) throw new Error(`${label}: "standOff" needs a framed site`)
+    if (standOff <= 0) throw new Error(`${label}: "standOff" must be positive`)
+    shot.standOff = standOff
   }
   const maxRange = optionalNumber(raw, 'maxRange', label)
   if (maxRange !== undefined && shot.frame === undefined) throw new Error(`${label}: "maxRange" needs a framed subject`)
@@ -896,6 +907,20 @@ export function shotAction(shot: ShotDef): string {
   return 'picture'
 }
 
+/** Distance from the camera to the centre of the nearest solid rock at a site, m. Infinity if it has none. */
+function nearestSiteRock(siteId: string, view: { x: number; y: number; z: number }): number {
+  const site = siteById(siteId)
+  if (!site) return Infinity
+  const reach = siteSize(site)
+  let nearest = Infinity
+  for (const rock of siteRocks) {
+    if (Math.hypot(rock.x - site.x, rock.z - site.z) > reach) continue
+    const y = terrainHeight(rock.x, rock.z, terrainTuning)
+    nearest = Math.min(nearest, Math.hypot(rock.x - view.x, y - view.y, rock.z - view.z))
+  }
+  return nearest
+}
+
 /**
  * Whether the onboard camera has the subject in the picture: in the frame, not
  * hidden behind the ground, within reach, and either close up or far enough back
@@ -916,6 +941,16 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   const reach = shotRadius(shot, ctx.radiusScale) ?? Infinity
   if (length > reach) {
     return { ok: false, reason: 'too-far', message: `${capital(name)} is ${metres(length)} m away, get within ${metres(reach)} m.` }
+  }
+  if (shot.standOff !== undefined && shot.site !== undefined) {
+    const nearest = nearestSiteRock(shot.site, view)
+    if (nearest < shot.standOff) {
+      return {
+        ok: false,
+        reason: 'too-close',
+        message: `Too close to the rocks: ${metres(nearest)} m. Back off to ${metres(shot.standOff)} m.`,
+      }
+    }
   }
   const closeUp = missionTuning.closeUpMetres.base + missionTuning.closeUpMetres.perSize * size
   const whole = missionTuning.wholePerSize * size
