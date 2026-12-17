@@ -68,7 +68,7 @@ export function Hud() {
           {charging ? (
             <span className="label hud-charging-label">
               <span className="hud-bolt" aria-hidden="true" />
-              Charging{toFull > 0 ? ` · full in ${formatRealWait(toFull)}` : ''}
+              Charging{toFull > 0 ? ` · full in ${formatWait(toFull)}` : ''}
             </span>
           ) : (
             <span className="label">{level === 'ok' ? 'Battery' : level === 'low' ? 'Battery low' : 'Battery critical'}</span>
@@ -176,14 +176,14 @@ function missionMark(live: Campaign, x: number, z: number): CompassMark | null {
   return { bearing: bearingTo(x, z, target.x, target.z), metres: Math.hypot(target.x - x, target.z - z) }
 }
 
-/** Real seconds until the pack is full at `netWatts` of game-time charging, at the awake clock rate. */
+/** Game seconds until the pack is full at `netWatts`, on the mission clock rather than the player's. */
 function fullInSeconds(batteryWh: number, capacityWh: number, netWatts: number): number {
   const missingWh = Math.max(0, capacityWh * campaignTuning.chargedFraction - batteryWh)
-  return (missingWh * 3600) / netWatts / timeTuning.clockRate
+  return (missingWh * 3600) / netWatts
 }
 
 /** "40 s", "3 min", "1 h 10 min". */
-function formatRealWait(seconds: number): string {
+function formatWait(seconds: number): string {
   if (seconds < 60) return `${Math.max(5, Math.round(seconds / 5) * 5)} s`
   const minutes = Math.round(seconds / 60)
   if (minutes < 60) return `${minutes} min`

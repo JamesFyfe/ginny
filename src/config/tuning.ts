@@ -166,15 +166,26 @@ export const cameraTuning = {
   follow: 4.5,
   droneHeight: 0.24,
   droneForward: 0.3,
-  /** Onboard camera tilt below the nose, radians: rest, and the range the mouse aims through. */
-  droneTilt: 0.05,
+  /** Onboard camera tilt below the nose, radians: rest (45° down), and the range the mouse aims through. */
+  droneTilt: Math.PI / 4,
   droneTiltMin: -Math.PI / 2,
   droneTiltMax: Math.PI / 2,
+  /** Onboard camera pan either side of the nose, radians. Rest is straight ahead. */
+  dronePanMax: Math.PI / 2,
   /** Radians of orbit per pixel of mouse movement. */
   lookSensitivity: 0.0022,
-  /** Symmetric: the chase camera can look as far up at the craft as it looks down. */
-  lookPitchMin: -1.05,
+  /**
+   * Chase orbit pitch. Below the horizon the camera meets the ground, slides in toward
+   * Ginny and keeps turning up, so the low end is how far up you can look from the ground.
+   */
+  lookPitchMin: -1.4,
   lookPitchMax: 1.05,
+  /** Lowest the chase camera sits above the ground, metres. */
+  groundClearance: 0.25,
+  /** Metres the chase camera moves in toward Ginny per metre the orbit would put it underground. */
+  groundPull: 0.7,
+  /** Closest the chase camera comes to Ginny when pulled in by the ground, metres. */
+  minChaseDistance: 1.9,
   /** How fast the chase camera swings back behind the craft, 1/s. Higher is snappier. */
   recenterRate: 2.5,
 } as const

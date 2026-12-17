@@ -2,7 +2,7 @@
   {
     "id": "test-flight",
     "title": "Check on Percy",
-    "briefing": "Before you fly, make sure Percy came through the landing in one piece. No need to take off: switch to the onboard camera with C, turn Ginny toward the rover so it is in the middle of the view (the mouse tilts the camera), and press P. The picture sends from right here: the link to Percy runs whenever Ginny sits on the ground with her rotors stopped.",
+    "briefing": "Before you fly, make sure Percy came through the landing in one piece. No need to take off: switch to the onboard camera with C, aim the camera at the rover with the mouse so it is in the middle of the view, and press P. The picture sends from right here: the link to Percy runs whenever Ginny sits on the ground with her rotors stopped.",
     "objective": "From the ground, photograph Percy (C, then P).",
     "stop": 0,
     "required": true,

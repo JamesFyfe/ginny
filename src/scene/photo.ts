@@ -59,22 +59,32 @@ export function createOnboardCamera(): PerspectiveCamera {
 }
 
 /**
- * Put `camera` on the craft's nose gimbal: `tilt` radians below the nose, from
- * level ahead to straight down. `at` is the craft's position.
+ * Put `camera` on the craft's nose gimbal: `pan` radians right of the nose, then
+ * `tilt` radians below level, up to straight down. `at` is the craft's position.
  */
 export function aimOnboard(
   camera: Camera,
   at: { x: number; y: number; z: number },
   orientation: { x: number; y: number; z: number; w: number },
   tilt: number,
+  pan = 0,
 ) {
-  const axes = axesFromQuat(orientation)
+  const body = axesFromQuat(orientation)
+  const panCos = Math.cos(pan)
+  const panSin = Math.sin(pan)
+  // The gimbal's own ahead: the nose swung about the craft's up axis.
+  const ahead = {
+    x: body.forward.x * panCos + body.right.x * panSin,
+    y: body.forward.y * panCos + body.right.y * panSin,
+    z: body.forward.z * panCos + body.right.z * panSin,
+  }
+  const axes = { up: body.up, forward: ahead }
   const cos = Math.cos(tilt)
   const sin = Math.sin(tilt)
   camera.position.set(
-    at.x + axes.up.x * cameraTuning.droneHeight + axes.forward.x * cameraTuning.droneForward,
-    at.y + axes.up.y * cameraTuning.droneHeight + axes.forward.y * cameraTuning.droneForward,
-    at.z + axes.up.z * cameraTuning.droneHeight + axes.forward.z * cameraTuning.droneForward,
+    at.x + body.up.x * cameraTuning.droneHeight + body.forward.x * cameraTuning.droneForward,
+    at.y + body.up.y * cameraTuning.droneHeight + body.forward.y * cameraTuning.droneForward,
+    at.z + body.up.z * cameraTuning.droneHeight + body.forward.z * cameraTuning.droneForward,
   )
   camera.up.set(
     axes.up.x * cos + axes.forward.x * sin,

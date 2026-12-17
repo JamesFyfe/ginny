@@ -87,6 +87,8 @@ type SimBag = {
   lookPitch: number
   /** Onboard camera tilt below the nose, radians. Mouse Y aims it. */
   cameraTilt: number
+  /** Onboard camera pan right of the nose, radians. Mouse X aims it. */
+  cameraPan: number
   crashTimer: number
   /**
    * Seconds since NASA shut Ginny down for flying off the mission area, or -1.
@@ -101,6 +103,7 @@ type SimBag = {
 
 const terrain = createTerrain(terrainTuning)
 const desiredCam = new Vector3()
+const aimFrom = new Vector3()
 const drawnPosition = new Vector3()
 const drawnOrientation = new Quaternion()
 const stepOrientation = new Quaternion()
@@ -122,6 +125,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         lookYaw: 0,
         lookPitch: 0,
         cameraTilt: cameraTuning.droneTilt,
+        cameraPan: 0,
         crashTimer: 0,
         terminated: -1,
         ...poseOf(state),
@@ -181,7 +185,11 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const paused = useMenu.getState().page != null
     if (useFlightHud.getState().paused !== paused) useFlightHud.setState({ paused })
     if (paused) return
-    if (frame.cameraEdge) bag.cameraMode = bag.cameraMode === 'chase' ? 'drone' : 'chase'
+    if (frame.cameraEdge) {
+      // Leaving the onboard view puts the gimbal back: straight ahead, 45° down.
+      if (bag.cameraMode === 'drone') resetGimbal(bag)
+      bag.cameraMode = bag.cameraMode === 'chase' ? 'drone' : 'chase'
+    }
     if (frame.modeEdge) bag.controlMode = bag.controlMode === 'assisted' ? 'manual' : 'assisted'
     if (frame.resetEdge || takeResetRequest()) {
       campaign.restore()
@@ -207,6 +215,11 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         bag.cameraTilt + frame.lookY * cameraTuning.lookSensitivity,
         cameraTuning.droneTiltMin,
         cameraTuning.droneTiltMax,
+      )
+      bag.cameraPan = clamp(
+        bag.cameraPan + frame.lookX * cameraTuning.lookSensitivity,
+        -cameraTuning.dronePanMax,
+        cameraTuning.dronePanMax,
       )
     }
 
@@ -404,9 +417,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       bag.lookYaw,
       bag.lookPitch,
       bag.cameraTilt,
+      bag.cameraPan,
     )
     // Ginny's own camera, whichever view is on screen: photos and the frame check use it.
-    aimOnboard(onboard.current, focus, drawn.orientation, bag.cameraTilt)
+    aimOnboard(onboard.current, focus, drawn.orientation, bag.cameraTilt, bag.cameraPan)
     if (shutterPressed) {
       takePicture(gl, scene, onboard.current, group, shutterContext(state, config, onboard.current), shutterOnboard)
     }
@@ -423,6 +437,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       craftX: state.position.x,
       craftZ: state.position.z,
       cameraTiltDeg: (bag.cameraTilt * 180) / Math.PI,
+      cameraPanDeg: (bag.cameraPan * 180) / Math.PI,
       view: cameraView(onboard.current),
       roverY: roverPoint.y,
       boundary:
@@ -706,8 +721,13 @@ function resetCraft(bag: SimBag) {
   bag.terminated = -1
   bag.lookYaw = 0
   bag.lookPitch = 0
-  bag.cameraTilt = cameraTuning.droneTilt
+  resetGimbal(bag)
   setWorkshopOpen(false)
+}
+
+function resetGimbal(bag: SimBag) {
+  bag.cameraTilt = cameraTuning.droneTilt
+  bag.cameraPan = 0
 }
 
 /**
@@ -745,12 +765,13 @@ function placeCamera(
   lookYaw: number,
   lookPitch: number,
   cameraTilt: number,
+  cameraPan: number,
 ) {
   const view = state.damage.apart ? 'chase' : mode
   if (view === 'drone') {
     // Gimbal on the nose: tilt turns the view from straight ahead to straight down.
     // On screen it is exactly the camera photos come from.
-    aimOnboard(camera, focus, state.orientation, cameraTilt)
+    aimOnboard(camera, focus, state.orientation, cameraTilt, cameraPan)
     return
   }
 
@@ -761,9 +782,23 @@ function placeCamera(
     focus.y + chaseHeight + Math.sin(lookPitch) * chaseDistance,
     focus.z + Math.cos(orbitYaw) * horizontal,
   )
-  const minY = terrainHeight(desiredCam.x, desiredCam.z, terrainTuning) + 0.55
-  if (desiredCam.y < minY) desiredCam.y = minY
+  const lookY = focus.y + cameraTuning.lookHeight
+  // Where the orbit would put the camera, before the ground holds it up.
+  aimFrom.copy(desiredCam)
+  const sunk = terrainHeight(desiredCam.x, desiredCam.z, terrainTuning) + cameraTuning.groundClearance - desiredCam.y
+  if (sunk > 0) {
+    // Pressed into the ground: slide in toward Ginny along the ground, and look up past her.
+    const pulled = Math.max(cameraTuning.minChaseDistance, horizontal - sunk * cameraTuning.groundPull)
+    const keep = horizontal > 0 ? Math.min(1, pulled / horizontal) : 1
+    desiredCam.x = focus.x + (desiredCam.x - focus.x) * keep
+    desiredCam.z = focus.z + (desiredCam.z - focus.z) * keep
+    desiredCam.y = terrainHeight(desiredCam.x, desiredCam.z, terrainTuning) + cameraTuning.groundClearance
+  }
   camera.up.set(0, 1, 0)
   camera.position.lerp(desiredCam, 1 - Math.exp(-dt * cameraTuning.follow))
-  camera.lookAt(focus.x, focus.y + cameraTuning.lookHeight, focus.z)
+  // Never below the ground, even while catching up.
+  const floor = terrainHeight(camera.position.x, camera.position.z, terrainTuning) + cameraTuning.groundClearance
+  if (camera.position.y < floor) camera.position.y = floor
+  // Held up by the ground, the aim rises by as much as the camera was lifted: looking up past Ginny.
+  camera.lookAt(focus.x, lookY + Math.max(0, desiredCam.y - aimFrom.y), focus.z)
 }

@@ -19,6 +19,8 @@ export type HudState = FlightReadout & {
   craftZ: number
   /** Onboard camera tilt below the nose, degrees. */
   cameraTiltDeg: number
+  /** Onboard camera pan right of the nose, degrees. */
+  cameraPanDeg: number
   /** Ginny's onboard camera, whichever view is on screen, for checking what is in the picture. */
   view: CameraView | null
   /** Height of the rover's middle, world metres. */
@@ -57,6 +59,7 @@ export const useFlightHud = create<HudState>(() => ({
   craftX: 0,
   craftZ: 0,
   cameraTiltDeg: 0,
+  cameraPanDeg: 0,
   view: null,
   roverY: 0,
   paused: false,

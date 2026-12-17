@@ -22,6 +22,7 @@ export function Viewfinder() {
   const ready = hit != null
   const hint = hit ? `${shutterVerb(hit.def.shots[hit.index])} · counts for ${hit.def.title}` : 'P to capture'
   const tilt = Math.round(hud.cameraTiltDeg)
+  const pan = Math.round(hud.cameraPanDeg)
 
   return (
     <div className="viewfinder" aria-hidden="true">
@@ -33,6 +34,7 @@ export function Viewfinder() {
       <span className="vf-tag">
         <i className="vf-dot" />
         REC · Nav cam · tilt {tilt <= 0 ? `${-tilt}° up` : `${tilt}° down`}
+        {pan !== 0 ? ` · pan ${Math.abs(pan)}° ${pan > 0 ? 'right' : 'left'}` : ''}
       </span>
       <span className={ready ? 'vf-hint ready' : 'vf-hint'}>{hint}</span>
     </div>
