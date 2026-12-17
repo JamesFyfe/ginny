@@ -32,7 +32,7 @@ export function Hud() {
   const spinning = !hud.crashed && hud.rotor > 0
   const parked = hud.grounded && !spinning
   const heating = parked ? heatingWatts(live.owned, live.absSeconds, { x: hud.craftX, z: hud.craftZ }) : 0
-  const topUp = parked ? percyChargeWatts(hud.horizontalToRover) : 0
+  const topUp = parked ? percyChargeWatts(hud.horizontalToRover, live.owned) : 0
   const charge = chargeLabel(fraction, rate, sunAmount, hud.powerWatts, spinning, hud.grounded, heating, topUp)
   const pct = Math.round(fraction * 100)
   const level = fraction < 0.15 ? 'critical' : fraction < 0.3 ? 'low' : 'ok'

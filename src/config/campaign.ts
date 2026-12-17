@@ -18,7 +18,7 @@ export const campaignTuning = {
    * through the umbilical, day or night, W. The real Ingenuity charged from
    * Perseverance the same way before it was set down.
    */
-  percyChargeWatts: 12,
+  percyChargeWatts: 30,
   /** A crash restart below this charge share says so, and suggests sleeping before flying again. */
   restartChargeHint: 0.6,
   weather: 1,

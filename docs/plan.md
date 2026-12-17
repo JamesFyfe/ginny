@@ -1,6 +1,6 @@
 # Ginny: plan
 
-Updated Dec 15, 2026. Start at [README.md](README.md) for which doc covers what.
+Updated Dec 16, 2026. Start at [README.md](README.md) for which doc covers what.
 
 Ginny is a browser game. You fly a stretched Mars helicopter beside the rover Percy (Perseverance) on science missions across a dried lake, a canyon and volcanic ground, and piece together the planet's history. Physics are believable; time and distance are stretched.
 
@@ -43,11 +43,11 @@ These are what the next flight retune aims at. Numbers are starting values to tu
 | Power with speed | Rotor draw × (1 + 0.2 × (speed / 19 m/s)³): about 1.1× hover at 11–12 m/s, 1.2× at 14 m/s, 1.7× flat out | Rises steeply: about 1.1× hover draw at 10–12 m/s cruise, about 1.7× flat out |
 | Max assisted tilt | About 37° holding power up, acos(1 / thrust to weight), where full thrust holds altitude; 22° with no power input, 16° holding power down | About 32° |
 | Thrust to weight | 1.25 | About 1.25 |
-| Starting pack | 7 Wh (done) | 7 Wh |
-| Hover on a full starting pack | About 75 s at 336 W | About 75 s |
-| Range per charge, early | About 790 m at a steady 12 m/s cruise (about 700 m counting the speed-up from a hover); flat out about 850 m in 45 s | About 800 m at cruise; flat out is about the same distance in about 45 s |
-| Range per charge, Battery II + Rotors II | | About 1.2–1.5 km |
-| Battery ladder | 7 → 9 Wh built | 7 → 9 → 12 → 16 Wh (see [upgrades.md](upgrades.md)) |
+| Starting pack | 10 Wh | 10 Wh |
+| Hover on a full starting pack | About 107 s at 336 W | About 107 s |
+| Range per charge, early | About 1.15 km at cruise; flat out about 1.2 km in about 64 s | About 1.15 km at cruise; flat out about the same distance in about 64 s |
+| Range per charge, Battery II + Rotors II | About 2.0 km | About 2.0 km |
+| Battery ladder | 10 → 13 → 17 → 23 Wh | 10 → 13 → 17 → 23 Wh (see [upgrades.md](upgrades.md)) |
 
 Other flight rules: gravity 3.72 m/s², air about 1% of Earth's, rotor speed lags the collective, ground effect near landing, hard or tilted landings damage or crash. Assisted mode (default) levels and holds hover, and flares by itself: the descent rate is capped by height (`flareTouchdownSpeed`, `flareDecel`), so holding power down or letting go near the ground still lands. Manual keeps inputs. Third-person camera by default, drone camera for photos.
 
@@ -82,7 +82,7 @@ NASA's Perseverance and Ingenuity models, exported as GLB in metres, rotors sepa
 
 ## Status
 
-**Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map at full detail; the whole layout ([map.md](map.md)) blocked out at low detail with every mission site landable, and Umbra Tube as a roofed trench; sky and sun; battery, solar, panel dust and cleaning, night battery heating; sols, clock, sleep options and the sleep time-lapse; radio transfer; save points; all 47 missions on the board, required and optional, with briefings resolved from the map; Percy's daily drive, scouted rough legs, finds and science stops; samples, hand-over and the lab with materials; instruments (spectrometer, radar), night and landing-light shots; the workshop with all 20 upgrades; science team messages; the ending; wind; audio; sandbox mode. A headless test plays the required path to the ending (`src/game/playthrough.test.ts`).
+**Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map at full detail; the whole layout ([map.md](map.md)) blocked out at low detail with every mission site landable, and Umbra Tube as a roofed trench; sky and sun; battery, solar, panel dust and cleaning, night battery heating; sols, clock, sleep options and the sleep time-lapse; radio transfer; save points; all 47 missions on the board, required and optional, with briefings resolved from the map; Percy's daily drive, scouted rough legs, finds and science stops; samples, hand-over and the lab with materials; instruments (spectrometer, radar), night and landing-light shots; the workshop with all 23 upgrades; science team messages; the ending; wind; audio; sandbox mode. A headless test plays the required path to the ending (`src/game/playthrough.test.ts`).
 
 **Next, in order:**
 1. Flight retune to the remaining targets above (drag, power with speed, tilt, thrust).

@@ -1,8 +1,8 @@
 /** Look of the in-world marker for the active mission's next shot: one thin dotted circle on the ground. */
 export const markerTuning = {
   /** Darkish pale blue: reads against the red ground without shouting. The rover route uses it too. */
-  color: '#6f8fae',
-  opacity: 0.85,
+  color: '#697280',
+  opacity: 0.7,
   /** Line width, m: at least `lineWidth`, wider on big circles that are seen from high up. */
   lineWidth: 0.14,
   lineWidthPerRadius: 0.012,

@@ -7,7 +7,7 @@
     "cost": 30,
     "stop": 0,
     "installMinutes": 4,
-    "effects": { "capacityWh": 9, "massKg": 0.08 }
+    "effects": { "capacityWh": 13, "massKg": 0.08 }
   },
   {
     "id": "antenna-1",
@@ -48,6 +48,16 @@
     "stop": 1,
     "installMinutes": 3,
     "effects": { "panelPeakWatts": 20 }
+  },
+  {
+    "id": "charge-1",
+    "name": "Charge link I",
+    "part": "chargeLink",
+    "description": "A heavier lead on the umbilical to Percy. Parked beside the rover, the pack fills faster.",
+    "cost": 35,
+    "stop": 1,
+    "installMinutes": 3,
+    "effects": { "percyChargeWatts": 45 }
   },
   {
     "id": "rotors-1",
@@ -97,7 +107,7 @@
     "cost": 60,
     "stop": 3,
     "installMinutes": 5,
-    "effects": { "capacityWh": 12, "massKg": 0.06 },
+    "effects": { "capacityWh": 17, "massKg": 0.06 },
     "material": "knoll-pebbles"
   },
   {
@@ -131,6 +141,17 @@
     "stop": 4,
     "installMinutes": 4,
     "effects": { "panelPeakWatts": 28 },
+    "material": "knoll-pebbles"
+  },
+  {
+    "id": "charge-2",
+    "name": "Charge link II",
+    "part": "chargeLink",
+    "description": "A better converter for Percy's power, its contacts made from the Knolls oxides. The pack fills faster still when Ginny is parked beside the rover.",
+    "cost": 60,
+    "stop": 4,
+    "installMinutes": 4,
+    "effects": { "percyChargeWatts": 60 },
     "material": "knoll-pebbles"
   },
   {
@@ -194,7 +215,7 @@
     "cost": 90,
     "stop": 8,
     "installMinutes": 6,
-    "effects": { "capacityWh": 16, "massKg": 0.08 },
+    "effects": { "capacityWh": 23, "massKg": 0.08 },
     "material": "sinter-silica"
   },
   {

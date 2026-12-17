@@ -5,7 +5,7 @@
  */
 
 import upgradesJson from '../content/upgrades.json'
-import { dustTuning } from '../config/campaign.ts'
+import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { powerTuning } from '../config/power.ts'
 import { radioTuning, type RadioConfig } from '../config/radio.ts'
 import { flightTuning } from '../config/tuning.ts'
@@ -19,6 +19,7 @@ export const upgradeParts = [
   'battery',
   'antenna',
   'solar',
+  'chargeLink',
   'rotors',
   'legs',
   'coating',
@@ -41,6 +42,8 @@ export type UpgradeEffects = {
   capacityWh?: number
   /** Panel peak target, W. */
   panelPeakWatts?: number
+  /** Watts Percy feeds in when Ginny is parked within arm's reach. Highest owned target wins. */
+  percyChargeWatts?: number
   /** Radio range target, m. */
   radioRangeMetres?: number
   /** Multiplies the radio's rate at zero distance. */
@@ -130,6 +133,7 @@ export function hasMaterial(campaign: Partial<Pick<Campaign, 'materials'>>, def:
 const effectKeys = [
   'capacityWh',
   'panelPeakWatts',
+  'percyChargeWatts',
   'radioRangeMetres',
   'linkRateScale',
   'linkFalloffScale',
@@ -399,6 +403,7 @@ export function partLevels(
 type Combined = {
   capacityWh?: number
   panelPeakWatts?: number
+  percyChargeWatts?: number
   radioRangeMetres?: number
   linkRateScale: number
   linkFalloffScale: number
@@ -432,6 +437,7 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     if (!effects) continue
     total.capacityWh = target(total.capacityWh, effects.capacityWh)
     total.panelPeakWatts = target(total.panelPeakWatts, effects.panelPeakWatts)
+    total.percyChargeWatts = target(total.percyChargeWatts, effects.percyChargeWatts)
     total.radioRangeMetres = target(total.radioRangeMetres, effects.radioRangeMetres)
     total.linkRateScale *= effects.linkRateScale ?? 1
     total.linkFalloffScale *= effects.linkFalloffScale ?? 1
@@ -528,6 +534,11 @@ export function powerFor(campaign: Pick<Campaign, 'owned'>): BatteryConfig {
   return powerConfigFor(campaign.owned)
 }
 
+/** Watts Percy's umbilical can feed, with the charge-link upgrades fitted. */
+export function percyChargeFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
+  return Math.max(campaignTuning.percyChargeWatts, combine(owned, defs).percyChargeWatts ?? 0)
+}
+
 export function radioFor(campaign: Pick<Campaign, 'owned'>): RadioConfig {
   return radioConfigFor(campaign.owned)
 }
@@ -558,6 +569,8 @@ export type CraftStats = {
   hoverSeconds: number
   thrustToWeight: number
   panelPeakWatts: number
+  /** Watts from Percy when parked within arm's reach. */
+  percyChargeWatts: number
   /** Best link rate, right beside Percy, kilobits per second. */
   peakUploadKbps: number
   radioRangeMetres: number
@@ -603,6 +616,7 @@ export function craftStats(
     hoverSeconds: (power.capacityWh * 3600) / flight.hoverPowerWatts,
     thrustToWeight: flight.thrustToWeight,
     panelPeakWatts: power.panelPeakWatts,
+    percyChargeWatts: percyChargeFor(owned, defs),
     peakUploadKbps: (radio.nearBytesPerSecond * 8) / 1000,
     radioRangeMetres: radio.maxRangeMetres,
     safeLandingSpeed: flight.hardLandingSpeed,
@@ -646,6 +660,7 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   hoverPowerWatts: { label: 'Hover draw', better: 'lower', format: (v) => `${Math.round(v)} W`, epsilon: 0.5 },
   thrustToWeight: { label: 'Thrust / weight', better: 'higher', format: (v) => v.toFixed(2), epsilon: 0.005 },
   panelPeakWatts: { label: 'Solar peak', better: 'higher', format: (v) => `${+v.toFixed(1)} W`, epsilon: 0.05 },
+  percyChargeWatts: { label: 'Percy charge', better: 'higher', format: (v) => `${Math.round(v)} W`, epsilon: 0.5 },
   peakUploadKbps: { label: 'Peak upload', better: 'higher', format: (v) => `${Math.round(v)} kbps`, epsilon: 0.5 },
   radioRangeMetres: { label: 'Radio range', better: 'higher', format: (v) => `${Math.round(v)} m`, epsilon: 0.5 },
   safeLandingSpeed: { label: 'Safe touchdown', better: 'higher', format: (v) => `${v.toFixed(1)} m/s`, epsilon: 0.05 },
@@ -674,6 +689,7 @@ export const shownStats: readonly StatKey[] = [
   'hoverSeconds',
   'thrustToWeight',
   'panelPeakWatts',
+  'percyChargeWatts',
   'peakUploadKbps',
   'radioRangeMetres',
   'safeLandingSpeed',
@@ -693,6 +709,7 @@ const changeOrder: readonly StatKey[] = [
   'peakUploadKbps',
   'radioRangeMetres',
   'panelPeakWatts',
+  'percyChargeWatts',
   'safeLandingSpeed',
   'bladeToughness',
   'dustRate',

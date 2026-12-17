@@ -61,6 +61,14 @@ const drawings: Partial<Record<UpgradePart, ReactNode>> = {
       <path d="M30 46v8M22 56h16" />
     </>
   ),
+  chargeLink: (
+    <>
+      <rect x="8" y="26" width="18" height="14" rx="2" />
+      <path d="M26 33h16" stroke={accent} strokeWidth="3" />
+      <rect x="42" y="24" width="14" height="18" rx="2" stroke={accent} />
+      <path d="M46 30h6M46 36h6" stroke={accent} />
+    </>
+  ),
   rotors: (
     <>
       <circle cx="32" cy="32" r="3" fill={accent} stroke={accent} />

@@ -144,21 +144,21 @@ describe('range per charge (real pack and flight tuning)', () => {
     return { metres, seconds }
   }
 
-  it('hovers about 75 s', () => {
-    expect(flyPack(forward(0, 0)).seconds).toBeCloseTo(75, -1)
+  it('hovers about 107 s', () => {
+    expect(flyPack(forward(0, 0)).seconds).toBeCloseTo(107, -1)
   })
 
-  it('covers roughly 800 m at cruise', () => {
+  it('covers roughly 1.15 km at cruise', () => {
     const { metres } = flyPack(forward(-0.8, 0))
-    expect(metres).toBeGreaterThan(720)
-    expect(metres).toBeLessThan(880)
+    expect(metres).toBeGreaterThan(1050)
+    expect(metres).toBeLessThan(1250)
   })
 
-  it('covers about the same distance flat out in about 45 s', () => {
+  it('covers about the same distance flat out in about 64 s', () => {
     const { metres, seconds } = flyPack(forward(-1, 1))
-    expect(seconds).toBeGreaterThan(40)
-    expect(seconds).toBeLessThan(50)
-    expect(metres).toBeGreaterThan(700)
-    expect(metres).toBeLessThan(900)
+    expect(seconds).toBeGreaterThan(55)
+    expect(seconds).toBeLessThan(75)
+    expect(metres).toBeGreaterThan(1000)
+    expect(metres).toBeLessThan(1400)
   })
 })

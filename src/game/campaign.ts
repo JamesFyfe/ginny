@@ -72,6 +72,7 @@ import {
   hasLandingLight,
   instrumentsFor,
   newlyOffered,
+  percyChargeFor,
   powerConfigFor,
   powerFor,
   radioFor,
@@ -649,7 +650,7 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   const sun = spinning ? 0 : sunlight(campaign.absSeconds)
   // Parked, the pack keeps itself warm at night; in flight the motors do.
   const heating = spinning ? 0 : heatingWatts(campaign.owned, campaign.absSeconds, tick.craft ?? null)
-  const topUp = tick.grounded && !spinning ? percyChargeWatts(tick.roverDistance) : 0
+  const topUp = tick.grounded && !spinning ? percyChargeWatts(tick.roverDistance, campaign.owned) : 0
   const batteryWh = stepBattery(
     campaign.batteryWh,
     tick.dt,
@@ -985,7 +986,9 @@ function advanceWait(
     panelFactor(campaign.panelDust),
     powerFor(campaign),
     undefined,
-    (offset) => heatingWatts(campaign.owned, addSeconds(campaign.absSeconds, offset), craft ?? null) - percyChargeWatts(roverDistance),
+    (offset) =>
+      heatingWatts(campaign.owned, addSeconds(campaign.absSeconds, offset), craft ?? null) -
+      percyChargeWatts(roverDistance, campaign.owned),
   )
   const absSeconds = addSeconds(campaign.absSeconds, seconds)
   // Step in two so an analysis that returns part way through can pay before the rest.
@@ -1106,8 +1109,8 @@ function advanceOutbound(campaign: Campaign, dt: number, distance: number): Camp
 }
 
 /** Watts Percy's RTG gives Ginny when she is parked within arm's reach, rotors stopped; 0 farther off. */
-export function percyChargeWatts(roverDistance: number): number {
-  return roverDistance <= campaignTuning.armRadius ? campaignTuning.percyChargeWatts : 0
+export function percyChargeWatts(roverDistance: number, owned: readonly string[] = []): number {
+  return roverDistance <= campaignTuning.armRadius ? percyChargeFor(owned) : 0
 }
 
 function sunlight(absSeconds: number): number {

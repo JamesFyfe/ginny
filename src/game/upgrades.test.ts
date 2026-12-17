@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dustTuning } from '../config/campaign.ts'
+import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { powerTuning } from '../config/power.ts'
 import { radioTuning } from '../config/radio.ts'
 import { flightTuning } from '../config/tuning.ts'
@@ -40,6 +40,7 @@ import {
   materialIds,
   materialName,
   partLevels,
+  percyChargeFor,
   shotRadiusScaleFor,
   toolsFor,
   dustConfigFor,
@@ -103,6 +104,7 @@ describe('offers and buying', () => {
       'legs-1',
       'scoop-1',
       'solar-1',
+      'charge-1',
       'rotors-1',
       'coating-1',
       'blades-tough',
@@ -113,6 +115,7 @@ describe('offers and buying', () => {
       'sampler-1',
       'spectrometer',
       'solar-2',
+      'charge-2',
       'camera-2',
       'rotors-2',
       'gyro-1',
@@ -130,7 +133,7 @@ describe('offers and buying', () => {
   })
 
   it('names what a newly reached stop offers', () => {
-    expect(newlyOffered(0, 1).map((def) => def.id)).toEqual(['solar-1', 'rotors-1', 'coating-1', 'blades-tough'])
+    expect(newlyOffered(0, 1).map((def) => def.id)).toEqual(['solar-1', 'charge-1', 'rotors-1', 'coating-1', 'blades-tough'])
     expect(newlyOffered(1, 1)).toEqual([])
     expect(upgradeNews(1, 2)).toBe(' New upgrade at the rover workshop: Long blades.')
     expect(upgradeNews(5, 6)).toBe(' New upgrades at the rover workshop: Gust damper and Landing light.')
@@ -408,6 +411,7 @@ const ladder: [id: string, stop: number, cost: number, material?: string][] = [
   ['legs-1', 0, 20],
   ['scoop-1', 0, 15],
   ['solar-1', 1, 35],
+  ['charge-1', 1, 35],
   ['rotors-1', 1, 45],
   ['coating-1', 1, 25],
   ['blades-tough', 1, 40],
@@ -416,6 +420,7 @@ const ladder: [id: string, stop: number, cost: number, material?: string][] = [
   ['sampler-1', 3, 60, 'float-rock'],
   ['spectrometer', 4, 50, 'quarry-mud'],
   ['solar-2', 4, 60, 'knoll-pebbles'],
+  ['charge-2', 4, 60, 'knoll-pebbles'],
   ['camera-2', 5, 40],
   ['rotors-2', 5, 60, 'float-rock'],
   ['gyro-1', 6, 50],
@@ -444,7 +449,7 @@ const requiredUpgrades = [
 const optionalMaterials = ['channel-sandstone']
 
 describe('the upgrade ladder', () => {
-  it('has all 21 upgrades with their stops, costs and materials', () => {
+  it('has all 23 upgrades with their stops, costs and materials', () => {
     expect(upgrades.map((def) => [def.id, def.stop, def.cost, def.material])).toEqual(
       ladder.map(([id, stop, cost, material]) => [id, stop, cost, material]),
     )
@@ -472,7 +477,7 @@ describe('the upgrade ladder', () => {
   })
 
   it('tier 1 needs no material', () => {
-    for (const id of ['battery-1', 'antenna-1', 'legs-1', 'solar-1', 'rotors-1', 'coating-1', 'blades-tough']) {
+    for (const id of ['battery-1', 'antenna-1', 'legs-1', 'solar-1', 'charge-1', 'rotors-1', 'coating-1', 'blades-tough']) {
       expect(def(id).material, id).toBeUndefined()
     }
   })
@@ -498,10 +503,11 @@ describe('the upgrade ladder', () => {
 })
 
 describe('new upgrade effects', () => {
-  it('Battery II and III: 12 and 16 Wh, each heavier', () => {
-    expect(powerConfigFor(['battery-1', 'battery-2']).capacityWh).toBe(12)
-    expect(powerConfigFor(['battery-2']).capacityWh).toBe(12)
-    expect(powerConfigFor(['battery-1', 'battery-2', 'battery-3']).capacityWh).toBe(16)
+  it('Battery II and III: 17 and 23 Wh, each heavier', () => {
+    expect(powerConfigFor(['battery-1']).capacityWh).toBe(13)
+    expect(powerConfigFor(['battery-1', 'battery-2']).capacityWh).toBe(17)
+    expect(powerConfigFor(['battery-2']).capacityWh).toBe(17)
+    expect(powerConfigFor(['battery-1', 'battery-2', 'battery-3']).capacityWh).toBe(23)
     const two = flightConfigFor(flightTuning, ['battery-1', 'battery-2']).mass
     const three = flightConfigFor(flightTuning, ['battery-1', 'battery-2', 'battery-3']).mass
     expect(two).toBeGreaterThan(flightConfigFor(flightTuning, ['battery-1']).mass)
@@ -510,6 +516,14 @@ describe('new upgrade effects', () => {
 
   it('Solar II: 28 W peak', () => {
     expect(powerConfigFor(['solar-1', 'solar-2']).panelPeakWatts).toBe(28)
+  })
+
+  it('Charge link I and II: 45 W, then 60 W from Percy', () => {
+    expect(percyChargeFor([])).toBe(campaignTuning.percyChargeWatts)
+    expect(percyChargeFor(['charge-1'])).toBe(45)
+    expect(percyChargeFor(['charge-2'])).toBe(60)
+    expect(percyChargeFor(['charge-1', 'charge-2'])).toBe(60)
+    expect(statChanges([], 'charge-1')[0]).toMatchObject({ key: 'percyChargeWatts', improves: true })
   })
 
   it('Rotors II stacks with Rotors I and Long blades', () => {
@@ -609,9 +623,9 @@ describe('range per charge with Battery II and Rotors II', () => {
     return metres
   }
 
-  it('the main path (Battery I, II, Rotors II) cruises about 1.2–1.5 km', () => {
+  it('the main path (Battery I, II, Rotors II) cruises about 2 km', () => {
     const metres = cruise(['battery-1', 'battery-2', 'rotors-2'])
-    expect(metres).toBeGreaterThan(1200)
-    expect(metres).toBeLessThan(1550)
+    expect(metres).toBeGreaterThan(1900)
+    expect(metres).toBeLessThan(2200)
   })
 })

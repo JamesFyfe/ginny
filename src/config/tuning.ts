@@ -110,7 +110,7 @@ export const flightTuning = {
   horizontalBleedTau: 8,
   manualAttitudeRate: 0.95,
   manualAttitudeTau: 0.045,
-  /** Out-of-ground-effect hover draw: a full 7 Wh pack hovers about 75 s. */
+  /** Out-of-ground-effect hover draw: a full 10 Wh pack hovers about 107 s. */
   hoverPowerWatts: 336,
   /** Extra draw at speedPowerRef: about 1.1× hover at 11 m/s cruise, 1.7× flat out. */
   speedPowerGain: 0.2,

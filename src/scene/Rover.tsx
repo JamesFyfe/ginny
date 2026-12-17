@@ -787,6 +787,7 @@ const installArea: Record<UpgradePart, InstallArea> = {
   battery: 'body',
   antenna: 'panel',
   solar: 'panel',
+  chargeLink: 'body',
   coating: 'panel',
   gyro: 'panel',
   rotors: 'rotors',

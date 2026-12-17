@@ -37,7 +37,7 @@ Updated Dec 16, 2026. Rules and every mission, by stop. Built missions are in `s
 ### Night and cold
 
 - At night the ground is dark and photos come out black without the **landing light** (L toggles it once fitted; it lights the ground ahead and below). Below about -4° sun a picture without it keeps only faint starlight; with it, the lit middle of the frame shows. Flying at night is allowed; nothing charges until sunrise.
-- Parked at night (sun below the horizon, rotors stopped), the battery spends a little on heating, like the real Ingenuity: `heatingTuning` in `src/config/power.ts`. A night is about 11.9 h; the lake floor costs about 0.8 Wh, so a full 7 Wh pack wakes near 88%. It scales with ground height from +350 m to three times that at +1000 m, so a ledge night costs about 2.5 Wh (a full Battery III, 16 Wh, wakes near 85%). The Battery heater halves it. The HUD's charge line names the heater and its draw whenever it runs. Never a failure: the pack clamps at empty and the panel charges it after sunrise.
+- Parked at night (sun below the horizon, rotors stopped), the battery spends a little on heating, like the real Ingenuity: `heatingTuning` in `src/config/power.ts`. A night is about 11.9 h; the lake floor costs about 0.8 Wh, so a full 10 Wh pack wakes near 92%. It scales with ground height from +350 m to three times that at +1000 m, so a ledge night costs about 2.5 Wh (a full Battery III, 23 Wh, wakes near 89%). The Battery heater halves it. The HUD's charge line names the heater and its draw whenever it runs. Never a failure: the pack clamps at empty and the panel charges it after sunrise.
 - Parked within reach of Percy's arm, Percy's RTG tops Ginny up (`percyChargeWatts`), day or night.
 
 ## Playtime budget
@@ -82,7 +82,7 @@ About 250 m north-west of the pad, on the way to the Knolls, between a hummock a
 | Spherule patch | `spherule-patch` | R | Land within 4 m of the biggest of the dark stains around the stop, 65 m from Percy beside a hummock, photograph, scoop (F). Analysis (15 min): impact glass from the big crater to the west | Stop 1, Sample scoop | 25 + 8 |
 | Float rock | `float-rock` | R | Land within 6 m of the lone dark boulder 190 m from the stop, photograph, scoop fragments (F). Analysis (20 min): an iron meteorite; material for the drill sampler | Battery I, Sample scoop | 30 + 8 |
 | Pedestal crater | `pedestal-crater` | O | Whole crater in the picture from above (whole), 150 m from the stop | Stop 1 | 25 + 8 |
-| Secondary chain | `secondary-chain` | O | Two chain craters in the picture, in order: the third from the east (about 310 m, past stock radio range) and the westmost (about 630 m, past Antenna I's range and one charge). The briefing explains secondary craters plainly and says to land out there, sleep until the battery is full, and fly on | Spherule patch, Antenna I | 40 + 10 |
+| Secondary chain | `secondary-chain` | O | Two chain craters in the picture, in order: the third from the east (about 310 m, past stock radio range) and the westmost (about 630 m, past Antenna I's range; out and back is more than one charge). The briefing explains secondary craters plainly and says to land out there, sleep until the battery is full, and fly on | Spherule patch, Antenna I | 40 + 10 |
 
 **Departs** when Spherule patch and Float rock are done. Solar I, Efficient blades, Dust-shedding coat, Carbon blade edges on offer.
 

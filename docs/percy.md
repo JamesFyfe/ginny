@@ -52,7 +52,7 @@ Built in `src/game/lab.ts`; tests in `lab.test.ts`.
 
 Parked within reach of Percy's arm (`armRadius`, about 4.5 m from its centre; the pad is inside it) with the rotors stopped (F): buy upgrades, which the arm installs; the arm reaches out to Ginny and blows dust off the panel in a few seconds (the jet waits until the tool is there, or `cleanTiming.reachTimeout`); the visit sets a save point (built). F beside Percy hands samples over first when Ginny carries any; the next F opens the workshop.
 
-Power: parked within arm's reach with the rotors stopped, Percy shares its RTG's power with Ginny (`percyChargeWatts`, 12 W), day or night, so a visit is also a quick recharge. Far from Percy, only the panel charges.
+Power: parked within arm's reach with the rotors stopped, Percy shares its RTG's power with Ginny (`percyChargeWatts`, 30 W), day or night, so a visit is also a quick recharge. Charge link I and II raise that rate ([upgrades.md](upgrades.md)). Far from Percy, only the panel charges.
 
 Saves: the save point at Percy is what a crash restores (it says so when the charge it restarts with is low). Separately, every safe landing anywhere writes a **resume point** (`saveConfig.resumeKey`), so a reload puts Ginny back where she last landed with everything finished so far. A crash also resets the resume point, so reloading cannot undo it.
 

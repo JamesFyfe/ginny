@@ -3,7 +3,7 @@
 import type { BatteryConfig } from '../game/power.ts'
 
 export const powerTuning = {
-  capacityWh: 7,
+  capacityWh: 10,
   panelPeakWatts: 14,
   taper: 0.85,
 } satisfies BatteryConfig
@@ -11,7 +11,7 @@ export const powerTuning = {
 /**
  * Battery heating while parked at night (docs/missions.md "Night and cold").
  * A night at Jezero is about 11.9 h, so the lake floor costs about 0.8 Wh
- * (a full 7 Wh pack wakes near 88%); the summit about three times that.
+ * (a full 10 Wh pack wakes near 92%); the summit about three times that.
  */
 export const heatingTuning = {
   /** Watts on the lake floor, sun below the horizon. */

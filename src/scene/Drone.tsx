@@ -264,6 +264,10 @@ const upgradeLook = {
   antenna2: { height: 0.13, radius: 0.003, bar: 0.06, color: '#e6e2da' },
   /** Solar II: a second, wider sheet under the Solar I one. */
   solar2: { size: [0.6, 0.006, 0.27], offset: [0.03, -0.024, 0], color: '#1b2a48' },
+  /** Charge link: a short lead and plug on the body's side, where Percy's umbilical mates. */
+  chargeLink: { radius: 0.006, length: 0.05, offset: [0.16, -0.02, 0.05], color: '#1c1c1e', plug: '#c9a24a' },
+  /** Charge link II: a thicker lead beside the first. */
+  chargeLink2: { radius: 0.009, length: 0.07, offset: [0.16, -0.02, 0.07] },
   /** Blade tint for the reshaped rotors. */
   rotors: { color: '#e08a4c' },
   /** Rotors II: a brighter tint and slightly longer tips. */
@@ -344,6 +348,17 @@ const barGeometry = new BoxGeometry(antenna2.bar, 0.004, 0.004)
 const antenna2Material = new MeshStandardMaterial({ color: antenna2.color, metalness: 0.5, roughness: 0.4 })
 const solar2Geometry = new BoxGeometry(...upgradeLook.solar2.size)
 const solar2Material = new MeshStandardMaterial({ color: upgradeLook.solar2.color, metalness: 0.45, roughness: 0.25 })
+const chargeLeadGeometry = new CylinderGeometry(upgradeLook.chargeLink.radius, upgradeLook.chargeLink.radius, upgradeLook.chargeLink.length, 8)
+chargeLeadGeometry.rotateZ(Math.PI / 2)
+chargeLeadGeometry.translate(upgradeLook.chargeLink.length / 2, 0, 0)
+const chargePlugGeometry = new CylinderGeometry(upgradeLook.chargeLink.radius * 1.8, upgradeLook.chargeLink.radius * 1.8, 0.012, 8)
+chargePlugGeometry.rotateZ(Math.PI / 2)
+chargePlugGeometry.translate(upgradeLook.chargeLink.length, 0, 0)
+const chargeLeadMaterial = new MeshStandardMaterial({ color: upgradeLook.chargeLink.color, metalness: 0.3, roughness: 0.6 })
+const chargePlugMaterial = new MeshStandardMaterial({ color: upgradeLook.chargeLink.plug, metalness: 0.7, roughness: 0.35 })
+const chargeLead2Geometry = new CylinderGeometry(upgradeLook.chargeLink2.radius, upgradeLook.chargeLink2.radius, upgradeLook.chargeLink2.length, 8)
+chargeLead2Geometry.rotateZ(Math.PI / 2)
+chargeLead2Geometry.translate(upgradeLook.chargeLink2.length / 2, 0, 0)
 const cam = upgradeLook.camera
 const barrelGeometry = new CylinderGeometry(cam.radius, cam.radius * 1.1, cam.length, 16)
 barrelGeometry.translate(0, -cam.length / 2, 0)
@@ -618,6 +633,14 @@ function fitUpgrades(
   }
   if (level('solar') >= 2) {
     fit('solar', 'attach_solar', new Mesh(solar2Geometry, solar2Material), upgradeLook.solar2.offset, 2)
+  }
+  if (level('chargeLink') >= 1) {
+    fit('chargeLink', 'attach_battery', new Mesh(chargeLeadGeometry, chargeLeadMaterial), upgradeLook.chargeLink.offset)
+    fit('chargeLink', 'attach_battery', new Mesh(chargePlugGeometry, chargePlugMaterial), upgradeLook.chargeLink.offset)
+  }
+  if (level('chargeLink') >= 2) {
+    fit('chargeLink', 'attach_battery', new Mesh(chargeLead2Geometry, chargeLeadMaterial), upgradeLook.chargeLink2.offset, 2)
+    fit('chargeLink', 'attach_battery', new Mesh(chargePlugGeometry, chargePlugMaterial), upgradeLook.chargeLink2.offset, 2)
   }
   if (level('gyro') >= 1) {
     const wheel = fit('gyro', 'attach_solar', new Mesh(gyroGeometry, gyroMaterial), upgradeLook.gyro.offset)

@@ -76,8 +76,8 @@ describe('a night parked', () => {
   })
 
   it('costs noticeably more on a ledge, but a full Battery III pack keeps over 40%', () => {
-    expect(nightOn(shoulder, powerTuning.capacityWh)).toBeLessThan(nightOn(lake, powerTuning.capacityWh) - 0.15)
-    expect(nightOn(crater, 16)).toBeGreaterThan(0.4)
+    expect(nightOn(shoulder, powerTuning.capacityWh)).toBeLessThan(nightOn(lake, powerTuning.capacityWh) - 0.12)
+    expect(nightOn(crater, 23)).toBeGreaterThan(0.4)
   })
 
   it('never fails: an empty pack stays at zero all night and charges after sunrise', () => {

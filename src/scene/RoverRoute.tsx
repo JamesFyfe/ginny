@@ -6,6 +6,7 @@ import { mapLabels, offRouteFlights, plan, roverRoutePlan, routeStops, type Plan
 import { terrainTuning } from '../config/tuning.ts'
 import { resamplePolyline } from '../game/map.ts'
 import { terrainHeight } from '../game/terrain.ts'
+import { useSandbox } from '../state/sandbox.ts'
 import { SleepTimeLapse } from './Sleep.tsx'
 import { useSurvey } from './survey.ts'
 
@@ -18,11 +19,13 @@ type P = { x: number; z: number }
 
 /**
  * The rover's route from docs/map.md, painted on the ground, with a pole at each
- * stop. Percy drives this line (src/game/rover.ts); near the pad its wheels
- * leave the painted start to skirt the helicopter's pad (padExit in config/rover.ts).
+ * stop. The blue path and the flags are a sandbox guide; Percy still drives this
+ * line either way (src/game/rover.ts). Near the pad its wheels leave the painted
+ * start to skirt the helicopter's pad (padExit in config/rover.ts).
  * It also hosts the sleep time-lapse camera.
  */
 export function RoverRoute() {
+  const sandbox = useSandbox((state) => state.on)
   const route = useMemo(() => ribbon(roverRoutePlan, routeStyle.width, routeStyle.step), [])
   const flights = useMemo(
     () => offRouteFlights.map((line) => ribbon(line, flightStyle.width, flightStyle.step, flightStyle)),
@@ -32,17 +35,19 @@ export function RoverRoute() {
 
   return (
     <group>
-      <mesh geometry={route} renderOrder={1}>
-        <meshBasicMaterial
-          color={routeStyle.color}
-          transparent
-          opacity={routeStyle.opacity}
-          depthWrite={false}
-          polygonOffset
-          polygonOffsetFactor={-4}
-          polygonOffsetUnits={-4}
-        />
-      </mesh>
+      {sandbox ? (
+        <mesh geometry={route} renderOrder={1}>
+          <meshBasicMaterial
+            color={routeStyle.color}
+            transparent
+            opacity={routeStyle.opacity}
+            depthWrite={false}
+            polygonOffset
+            polygonOffsetFactor={-4}
+            polygonOffsetUnits={-4}
+          />
+        </mesh>
+      ) : null}
       {flights.map((geometry, index) => (
         <mesh key={index} geometry={geometry} renderOrder={1}>
           <meshBasicMaterial
@@ -54,7 +59,7 @@ export function RoverRoute() {
         </mesh>
       ))}
       {routeStops.map((stop) => (
-        <StopPole key={stop.name} name={stop.name} at={stop.at} />
+        <StopPole key={stop.name} name={stop.name} at={stop.at} flag={sandbox} />
       ))}
       <MapLabels />
       {/* The sleep time-lapse camera lives in the flight scene; see Sleep.tsx. */}
@@ -63,20 +68,25 @@ export function RoverRoute() {
   )
 }
 
-function StopPole({ name, at }: { name: string; at: PlanPoint }) {
+function StopPole({ name, at, flag }: { name: string; at: PlanPoint; flag: boolean }) {
   const survey = useSurvey((state) => state.on)
+  if (!flag && !survey) return null
   const { x, z } = plan(at)
   const ground = terrainHeight(x, z, terrainTuning)
   return (
     <group position={[x, ground, z]}>
-      <mesh position={[0, poleHeight / 2, 0]}>
-        <cylinderGeometry args={[0.12, 0.12, poleHeight, 6]} />
-        <meshBasicMaterial color="#f4efe4" />
-      </mesh>
-      <mesh position={[0.9, poleHeight - 0.6, 0]}>
-        <boxGeometry args={[1.8, 1.1, 0.05]} />
-        <meshBasicMaterial color="#e0533a" />
-      </mesh>
+      {flag ? (
+        <>
+          <mesh position={[0, poleHeight / 2, 0]}>
+            <cylinderGeometry args={[0.12, 0.12, poleHeight, 6]} />
+            <meshBasicMaterial color="#f4efe4" />
+          </mesh>
+          <mesh position={[0.9, poleHeight - 0.6, 0]}>
+            <boxGeometry args={[1.8, 1.1, 0.05]} />
+            <meshBasicMaterial color="#e0533a" />
+          </mesh>
+        </>
+      ) : null}
       {survey ? (
         <Html position={[0, poleHeight + 4, 0]} center zIndexRange={[20, 0]}>
           <span className="map-label stop">{name}</span>

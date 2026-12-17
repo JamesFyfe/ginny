@@ -1,6 +1,6 @@
 # Ginny: map
 
-Updated Dec 15, 2026. `src/config/map.ts` holds this layout, blocked out at low detail: positions, heights and scale are right; fine shapes are not there yet. It is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
+Updated Dec 16, 2026. `src/config/map.ts` holds this layout, blocked out at low detail: positions, heights and scale are right; fine shapes are not there yet. It is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
 
 ## Frame
 
@@ -46,7 +46,7 @@ Percy leaves the pad by swinging out west, away from the helicopter, then heads 
 
 ## Inlet Vallis
 
-The set piece, a Grand Canyon in miniature: layered walls stepping down in cliffs and terraces, a free-standing butte, a side canyon, an inner gorge and a box head where the river fell in. The floor is about **2 km**, winding, from the mouth at about [−160, 1600] to the head at about [1500, 1950]. It must take **at least two flights** with Battery II and Rotors II.
+The set piece, a Grand Canyon in miniature: layered walls stepping down in cliffs and terraces, a free-standing butte, a side canyon, an inner gorge and a box head where the river fell in. The floor is about **2 km**, winding, from the mouth at about [−160, 1600] to the head at about [1500, 1950]. A Battery II and Rotors II pack cruises about 2 km, so the floor is about one flight flown straight through; the section landings are what split the trip.
 
 | Part | From the mouth | Floor width | Rim to rim | Depth | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -103,7 +103,7 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 | Summit rim | +1000, [5000, 1545] | Dawn to dusk |
 
 - Gusts grow with height. Percy hears Ginny above the Lava Bench only with Antenna II and only from the relay ridge.
-- The climb is several flights: land, sleep, climb again. With Battery III it should take 4–5 flights.
+- The climb is several flights: land, sleep, climb again. With Battery III (23 Wh) it should take about 3–4 flights.
 
 ## Craters
 
