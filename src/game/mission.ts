@@ -4,7 +4,7 @@
  */
 import missionsJson from '../content/missions.json'
 import { missionTuning } from '../config/campaign.ts'
-import { siteById } from '../config/sites.ts'
+import { siteById, siteSize } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { resolveBriefing } from './briefing.ts'
 import { terrainHeight } from './terrain.ts'
@@ -25,7 +25,11 @@ export type ShotDef = {
   label: string
   /** A site id from src/config/sites.ts, or "rover". Absent means anywhere. */
   site?: string
-  /** Horizontal metres from the site. Required when site is set. */
+  /**
+   * Horizontal metres from the site Ginny must be in (landings, samples, readings,
+   * photos with no subject). A picture of Percy at a site has it for where Percy must
+   * be instead. Framed pictures have none: they are judged by `reach`.
+   */
   radius?: number
   minAgl?: number
   maxAgl?: number
@@ -39,8 +43,16 @@ export type ShotDef = {
   frame?: 'rover' | 'site'
   /** The framed subject has to be seen from above, looking steeply down at it. */
   overhead?: boolean
-  /** The camera must be at least this far from the subject, m: a whole crater, a whole track. */
-  minRange?: number
+  /**
+   * Framed pictures: the farthest the camera may be from the subject, m. From the
+   * subject's size (missionTuning.reachMetres) unless the content sets "maxRange".
+   */
+  reach?: number
+  /**
+   * The whole subject has to fit in the picture (a whole crater from above): close-ups
+   * do not count. Otherwise either a close-up or the whole thing counts.
+   */
+  whole?: boolean
   /** Height above the ground at the site of the point to frame, m. Default missionTuning.subjectHeight. */
   subjectHeight?: number
   /** Percy has to be parked at a science stop with its arm at work. */
@@ -208,6 +220,7 @@ export type ShotRefusal =
   | 'need-tool'
   | 'hands-full'
   | 'too-close'
+  | 'hidden'
 
 export type ShotVerdict = { ok: true } | { ok: false; reason: ShotRefusal; message: string }
 
@@ -286,9 +299,11 @@ function parseShot(raw: unknown, label: string): ShotDef {
       throw new Error(`${label}: unknown site "${site}"`)
     }
     shot.site = site
-    const radius = requireNumber(raw, 'radius', label)
-    if (radius <= 0) throw new Error(`${label}: "radius" must be positive`)
-    shot.radius = radius
+    if (raw.radius !== undefined) {
+      const radius = requireNumber(raw, 'radius', label)
+      if (radius <= 0) throw new Error(`${label}: "radius" must be positive`)
+      shot.radius = radius
+    }
   } else if (raw.radius !== undefined) {
     throw new Error(`${label}: "radius" needs a "site"`)
   }
@@ -321,14 +336,26 @@ function parseShot(raw: unknown, label: string): ShotDef {
     if (raw.overhead && shot.frame === undefined) throw new Error(`${label}: "overhead" needs a framed subject`)
     if (raw.overhead) shot.overhead = true
   }
-  const minRange = optionalNumber(raw, 'minRange', label)
-  if (minRange !== undefined) {
-    if (shot.frame === undefined) throw new Error(`${label}: "minRange" needs a framed subject`)
-    if (minRange <= 0) throw new Error(`${label}: "minRange" must be positive`)
-    shot.minRange = minRange
+  if (raw.minRange !== undefined) throw new Error(`${label}: "minRange" is gone: a framed picture counts close up or whole; "whole": true for whole only`)
+  if (raw.whole !== undefined) {
+    if (typeof raw.whole !== 'boolean') throw new Error(`${label}: "whole" must be true or false`)
+    if (raw.whole && shot.frame === undefined) throw new Error(`${label}: "whole" needs a framed subject`)
+    if (raw.whole) shot.whole = true
+  }
+  const maxRange = optionalNumber(raw, 'maxRange', label)
+  if (maxRange !== undefined && shot.frame === undefined) throw new Error(`${label}: "maxRange" needs a framed subject`)
+  if (maxRange !== undefined && maxRange <= 0) throw new Error(`${label}: "maxRange" must be positive`)
+  // Where to stand is never set for a framed picture: only what is in it, and how far off.
+  const percyAtSite = shot.frame === roverSite && shot.site !== undefined && shot.site !== roverSite
+  if (shot.frame !== undefined && shot.radius !== undefined && !percyAtSite) {
+    throw new Error(`${label}: a framed picture has no "radius" (it is judged by what is in it; "maxRange" sets its reach)`)
+  }
+  if (shot.site !== undefined && shot.radius === undefined && shot.frame === undefined) {
+    throw new Error(`${label}: "site" needs a "radius"`)
   }
   const subjectHeight = optionalNumber(raw, 'subjectHeight', label)
   if (subjectHeight !== undefined) shot.subjectHeight = subjectHeight
+  if (shot.frame !== undefined) shot.reach = maxRange ?? defaultReach(shot)
   if (raw.roverWorking !== undefined) {
     if (typeof raw.roverWorking !== 'boolean') throw new Error(`${label}: "roverWorking" must be true or false`)
     if (arrive) throw new Error(`${label}: an arrive shot takes no picture, so no "roverWorking"`)
@@ -665,8 +692,25 @@ export function openShots(def: MissionDef, state: MissionState): number[] {
 
 export type ShotTarget = { x: number; z: number; label: string }
 
-/** Where a shot has to be taken from, or null for anywhere. */
+/** Metres across of what a framed shot has to have in the picture. */
+export function subjectSize(shot: ShotDef): number {
+  if (shot.frame === roverSite) return missionTuning.roverSize
+  const site = shot.site ? siteById(shot.site) : undefined
+  return site ? siteSize(site) : missionTuning.roverSize
+}
+
+/** How far off a framed picture still counts, from its subject's size. */
+function defaultReach(shot: ShotDef): number {
+  const { base, perSize } = missionTuning.reachMetres
+  return base + perSize * subjectSize(shot)
+}
+
+/**
+ * Where a shot has to be taken from or of, or null for anywhere. A framed picture's
+ * target is its subject (Percy, wherever it is), and its radius is the reach.
+ */
 export function shotTarget(shot: ShotDef, rover: { x: number; z: number }): ShotTarget | null {
+  if (shot.frame === roverSite) return { x: rover.x, z: rover.z, label: 'The rover' }
   if (!shot.site) return null
   if (shot.site === roverSite) return { x: rover.x, z: rover.z, label: 'The rover' }
   const site = siteById(shot.site)
@@ -727,6 +771,14 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
       }
     }
   }
+  // Percy on the Stair: the picture is of Percy, and Percy has to be there.
+  const place = shot.frame === roverSite && shot.site && shot.site !== roverSite ? siteById(shot.site) : undefined
+  if (place && shot.radius !== undefined) {
+    const away = Math.hypot(ctx.rover.x - place.x, ctx.rover.z - place.z)
+    if (away > shot.radius) {
+      return { ok: false, reason: 'rover-idle', message: `Percy is not at ${place.label} yet: wait for it to drive there.` }
+    }
+  }
   if (!shot.landed) {
     if (shot.minAgl !== undefined && ctx.agl < shot.minAgl) {
       return { ok: false, reason: 'too-low', message: `Too low: ${metres(ctx.agl)} m, climb to ${shot.minAgl} m.` }
@@ -777,6 +829,7 @@ export function isNight(sunElevation: number | undefined): boolean {
  * zoom (Camera II); landed shots, arrivals, samples and instrument readings do not.
  */
 export function shotRadius(shot: ShotDef, scale = 1): number | undefined {
+  if (shot.reach !== undefined) return scale > 0 ? shot.reach * scale : shot.reach
   if (shot.radius === undefined) return undefined
   const photoInAir = !shot.landed && !shot.arrive && !shot.sample && !shot.instrument
   return photoInAir && scale > 0 ? shot.radius * scale : shot.radius
@@ -802,7 +855,12 @@ export function shotAction(shot: ShotDef): string {
   return 'picture'
 }
 
-/** Whether the onboard camera has the subject in the picture, far enough off when asked, and from above when asked. */
+/**
+ * Whether the onboard camera has the subject in the picture: in the frame, not
+ * hidden behind the ground, within reach, and either close up or far enough back
+ * to fit all of it in (only the latter when the shot asks for the whole thing).
+ * Looking down on it when asked.
+ */
 export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   const view = ctx.view
   const subject = shotSubject(shot, ctx)
@@ -813,15 +871,23 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   const ty = subject.y - view.y
   const tz = subject.z - view.z
   const length = Math.hypot(tx, ty, tz)
-  if (length < 1e-6) return { ok: false, reason: 'not-in-frame', message: `Too close to ${name}.` }
-  if (shot.minRange !== undefined && length < shot.minRange) {
+  const size = subjectSize(shot)
+  const reach = shotRadius(shot, ctx.radiusScale) ?? Infinity
+  if (length > reach) {
+    return { ok: false, reason: 'too-far', message: `${capital(name)} is ${metres(length)} m away, get within ${metres(reach)} m.` }
+  }
+  const closeUp = missionTuning.closeUpMetres.base + missionTuning.closeUpMetres.perSize * size
+  const whole = missionTuning.wholePerSize * size
+  if (length < whole && (shot.whole || length > closeUp)) {
     return {
       ok: false,
       reason: 'too-close',
-      message: `Too close to get all of ${name} in: ${metres(length)} m, back off to ${metres(shot.minRange)} m.`,
+      message: shot.whole
+        ? `Too close to get all of ${name} in: ${metres(length)} m, back off to ${metres(whole)} m.`
+        : `Back off to ${metres(whole)} m to fit all of ${name} in, or come within ${metres(closeUp)} m for a close-up.`,
     }
   }
-  if (shot.overhead) {
+  if (shot.overhead && length > 1e-6) {
     const down = Math.asin(Math.min(1, -ty / length))
     if (down < framing.minDownAngle) {
       return {
@@ -831,8 +897,11 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
       }
     }
   }
-  const cos = (tx * view.dx + ty * view.dy + tz * view.dz) / length
-  if (cos < Math.cos(framing.halfAngle)) {
+  // A big subject close up need not be centred: its middle may sit a little outside the cone.
+  const angularRadius = length > 1e-6 ? Math.atan(size / 2 / length) : Math.PI / 2
+  const allowed = framing.halfAngle + Math.min(angularRadius * missionTuning.edgeShare, framing.halfAngle)
+  const cos = length > 1e-6 ? (tx * view.dx + ty * view.dy + tz * view.dz) / length : 1
+  if (cos < Math.cos(allowed)) {
     return {
       ok: false,
       reason: 'not-in-frame',
@@ -841,7 +910,34 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
         : `${capital(name)} is not in the picture. Point the camera at it.`,
     }
   }
+  if (hiddenByGround(view, subject, size)) {
+    return { ok: false, reason: 'hidden', message: `${capital(name)} is behind the ground from here. Climb, or find a clear line to it.` }
+  }
   return { ok: true }
+}
+
+/**
+ * The ground rises above the line from the camera to the subject somewhere short
+ * of the subject itself (the last half of its size is the subject, not in the way).
+ */
+export function hiddenByGround(
+  view: Pick<CameraView, 'x' | 'y' | 'z'>,
+  subject: { x: number; y: number; z: number },
+  size: number,
+): boolean {
+  const dx = subject.x - view.x
+  const dy = subject.y - view.y
+  const dz = subject.z - view.z
+  const flat = Math.hypot(dx, dz)
+  const clear = flat - size / 2 - 1
+  if (clear <= 0) return false
+  const step = missionTuning.sightStepMetres
+  for (let along = step; along < clear; along += step) {
+    const t = along / flat
+    const ground = terrainHeight(view.x + dx * t, view.z + dz * t, terrainTuning)
+    if (ground > view.y + dy * t + missionTuning.sightSlackMetres) return true
+  }
+  return false
 }
 
 function capital(text: string): string {

@@ -104,6 +104,59 @@ export function siteById(id: string): Site | undefined {
 }
 
 /**
+ * How big each kind of subject is, metres across: a picture counts from close up,
+ * or from far enough back to fit all of it in, out to a reach that grows with it
+ * (missionTuning.reachMetres). Sites listed in siteSizes override their kind.
+ */
+const kindSizes: Record<SiteKind, number> = {
+  landing: 6,
+  ventifacts: 8,
+  tracks: 12,
+  spherules: 7,
+  crater: 30,
+  'float-rock': 3,
+  feature: 20,
+}
+
+const siteSizes: Partial<Record<SiteId, number>> = {
+  'pedestal-crater': 28,
+  'chain-1': 12,
+  'chain-2': 12,
+  'pebble-flank-1': 10,
+  'pebble-flank-2': 10,
+  'knoll-top': 6,
+  'fracture-1': 30,
+  'boulder-track-1': 15,
+  'boulder-track-2': 15,
+  'ejecta-1': 80,
+  'ejecta-2': 80,
+  'quarry-pit': 30,
+  'vein-1': 6,
+  'vein-2': 6,
+  'vein-3': 6,
+  'ripples-1': 15,
+  'ripples-2': 15,
+  'stair-1': 30,
+  'stair-2': 30,
+  'stair-3': 30,
+  temple: 15,
+  'temple-foot': 15,
+  'fin-yard-1': 30,
+  'fin-yard-2': 30,
+  'frost-floor': 15,
+  'first-light': 15,
+  'middle-eye': 15,
+  'aa-1': 30,
+  'aa-2': 30,
+  'aa-3': 30,
+}
+
+/** Metres across of a site as a picture's subject. */
+export function siteSize(site: Site): number {
+  return siteSizes[site.id as SiteId] ?? kindSizes[site.kind]
+}
+
+/**
  * Sites the craft sets down on (arrive, landed, sample and instrument shots in
  * docs/missions.md), with the radius the mission allows (see missions.json) and
  * the rock-free circle kept around it, metres. The ground is level across each

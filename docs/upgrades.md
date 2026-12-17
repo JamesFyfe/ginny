@@ -21,7 +21,7 @@ Rule of thumb: Insight from an area's required missions roughly pays for the nex
 | Drill sampler | `sampler-1` | 3 | 60 | Float rock (iron-nickel for the bit) | Drill tool for rock cores; carry 1 → 2 samples | Quarry floor and later samples | Built |
 | Spectrometer | `spectrometer` | 4 | 50 | Quarry floor mud | Mineral readings, a new shot kind | Two benches | Built |
 | Solar II | `solar-2` | 4 | 60 | Knolls pebbles | Panel 20 → 28 W peak | | Built |
-| Camera II | `camera-2` | 5 | 40 | | Zoom: shot radii 1.4× | Foresets helps | Built |
+| Camera II | `camera-2` | 5 | 40 | | Zoom: picture reach and shot radii 1.4× | Foresets helps | Built |
 | Rotors II | `rotors-2` | 5 | 60 | Float rock (iron for the motor magnets) | 12% less hover power, 8% more thrust; stacks with Rotors I and Long blades | The canyon | Built |
 | Gust damper | `gyro-1` | 6 | 50 | | Wind effect halved | The Narrows helps | Built |
 | Landing light | `light-1` | 6 | 50 | Spherule glass (the lens) | Lights the ground ahead and below; dark shots (toggle L) | Alcove, night mission, Umbra, the pit | Built |

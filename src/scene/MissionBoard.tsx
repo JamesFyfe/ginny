@@ -1,4 +1,5 @@
 import type { RadioConfig } from '../config/radio.ts'
+import { siteById } from '../config/sites.ts'
 import { routeStops } from '../config/map.ts'
 import {
   equipContext,
@@ -395,7 +396,7 @@ function shotRule(shot: ShotDef, rover: { x: number; z: number }, scale = 1, liv
   const parts: string[] = []
   if (shot.climb !== undefined) parts.push(`Climb to ${shot.climb} m, then land${target ? ` within ${where} m of ${lower(target.label)}` : ' anywhere'}`)
   else if (shot.landed) parts.push(target ? `Land within ${where} m of ${lower(target.label)}` : 'Land')
-  else if (target) parts.push(`Within ${where} m of ${lower(target.label)}`)
+  else if (target && !shot.frame) parts.push(`Within ${where} m of ${lower(target.label)}`)
   const band = bandText(shot)
   if (band) parts.push(band)
   if (shot.sample) parts.push(shot.sample === 'drill' ? 'land and drill a core, F (Drill sampler)' : 'land and scoop, F (Sample scoop)')
@@ -404,8 +405,13 @@ function shotRule(shot: ShotDef, rover: { x: number; z: number }, scale = 1, liv
   if (shot.night) parts.push('after dark')
   if (shot.light) parts.push('with the landing light (L)')
   const subject = shotSubject(shot, { rover })
-  if (subject) parts.push(`${lower(subject.label)} in the picture${shot.overhead ? ', from above' : ''}`)
-  if (shot.minRange !== undefined) parts.push(`at least ${shot.minRange} m back to fit it all in`)
+  if (subject) {
+    const fit = shot.whole ? 'all of it in frame' : 'close up or all of it'
+    parts.push(`${lower(subject.label)} in the picture${shot.overhead ? ', from above' : ''}, ${fit}, up to ${where} m away`)
+  }
+  if (shot.frame === 'rover' && shot.site && shot.site !== 'rover') {
+    parts.push(`while Percy is at ${lower(siteById(shot.site)?.label ?? shot.site)}`)
+  }
   if (shot.roverWorking) parts.push(live ? roverWorkLine(live) : 'while Percy is at work')
   return parts.join(' · ')
 }
@@ -415,6 +421,7 @@ const conditionText: Partial<Record<string, string>> = {
   'need-night': 'Wait for dark',
   'need-light': 'Light on (L)',
   'too-close': 'Back off',
+  hidden: 'Hidden',
   'hands-full': 'Hands full',
 }
 
@@ -493,10 +500,19 @@ function shotReadout(
       crashed: hud.crashed,
       rover: { ...rover, y: hud.roverY },
       view: hud.view ?? undefined,
+      radiusScale: scale,
     })
     if (!framed.ok) {
       const text =
-        framed.reason === 'not-overhead' ? 'Get above it' : framed.reason === 'too-close' ? 'Back off' : 'Not in frame'
+        framed.reason === 'not-overhead'
+          ? 'Get above it'
+          : framed.reason === 'too-close'
+            ? 'Back off'
+            : framed.reason === 'too-far'
+              ? 'Too far'
+              : framed.reason === 'hidden'
+                ? 'Hidden'
+                : 'Not in frame'
       return { detail, value: { text, good: false } }
     }
   }

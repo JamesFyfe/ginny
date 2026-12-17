@@ -10,6 +10,7 @@ import {
   judgeFrame,
   judgeMissionShot,
   judgeShot,
+  hiddenByGround,
   isNight,
   lockReasons,
   shotRadius,
@@ -88,7 +89,11 @@ describe('parseMissions', () => {
   it('rejects bad content', () => {
     const shot = (extra: object) => [{ ...minimal, shots: [{ label: 's', bytes: 1, ...extra }] }]
     expect(() => parseMissions(shot({ site: 'nowhere', radius: 5 }))).toThrow(/unknown site "nowhere"/)
-    expect(() => parseMissions(shot({ site: 'ventifacts' }))).toThrow(/radius/)
+    expect(() => parseMissions(shot({ site: 'ventifacts', frame: 'none' }))).toThrow(/radius/)
+    // A framed picture is judged by what is in it: no zone to stand in.
+    expect(() => parseMissions(shot({ site: 'ventifacts' }))).not.toThrow()
+    expect(() => parseMissions(shot({ site: 'ventifacts', radius: 5 }))).toThrow(/framed picture has no "radius"/)
+    expect(() => parseMissions(shot({ site: 'ventifacts', minRange: 5 }))).toThrow(/close up or whole/)
     expect(() => parseMissions(shot({ radius: 5 }))).toThrow(/needs a "site"/)
     expect(() => parseMissions(shot({ landed: true, minAgl: 2 }))).toThrow(/landed shot/)
     expect(() => parseMissions(shot({ minAgl: 10, maxAgl: 5 }))).toThrow(/minAgl/)
@@ -99,7 +104,9 @@ describe('parseMissions', () => {
     expect(() => parseMissions([{ ...minimal, shots: [] }])).toThrow(/shots/)
     expect(() => parseMissions([{ ...minimal, requires: ['ghost'] }])).toThrow(/unknown mission "ghost"/)
     expect(() => parseMissions([minimal, minimal])).toThrow(/duplicate/)
-    expect(() => parseMissions(shot({ site: 'rover', radius: 25 }))).not.toThrow()
+    expect(() => parseMissions(shot({ site: 'rover' }))).not.toThrow()
+    // Percy at a place: the radius is where Percy has to be.
+    expect(() => parseMissions(shot({ site: 'stair-2', radius: 120, frame: 'rover' }))).not.toThrow()
   })
 
   it('only counts a roverWorking shot while Percy is at work', () => {
@@ -235,7 +242,7 @@ describe('judgeShot', () => {
     const from = (dx: number) =>
       ctx({ x: rover.x + dx, z: rover.z, agl: 7, rover: percy, view: lookAt(rover.x + dx, 8, rover.z, rover.x, 1, rover.z) })
     expect(judgeShot(check, from(10))).toEqual({ ok: true })
-    expect(judgeShot(check, from(40))).toMatchObject({ message: 'The rover is 40 m away, get within 30 m.' })
+    expect(judgeShot(check, from(50))).toMatchObject({ message: 'The rover is 50 m away, get within 40 m.' })
     const moved = { ...from(10), rover: { x: 200, z: 200, y: 1 } }
     expect(judgeShot(check, moved)).toMatchObject({ reason: 'too-far' })
   })
@@ -411,23 +418,46 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
   })
 })
 
-describe('framing a site, and backing off', () => {
+describe('framing a site: in the picture, close up or whole', () => {
   const chain = def('secondary-chain').shots[0]
+  const crater = def('pedestal-crater').shots[0]
 
-  it('frames a site photo by default, and wants the whole subject in from minRange back', () => {
+  it('counts a site photo from anywhere it is in frame, close up or far enough back, within reach', () => {
     expect(chain).toMatchObject({ frame: 'site' })
+    expect(chain.radius).toBeUndefined()
     expect(judgeShot(chain, facing('chain-1', 30, 30))).toEqual({ ok: true })
-    expect(judgeShot(chain, facing('chain-1', 30, 30)).ok).toBe(true)
-    const close = facing('chain-1', 5, 2)
-    expect(judgeShot(chain, close)).toMatchObject({ reason: 'too-close' })
+    // From any side: no zone to stand in.
+    const north = ctx({ x: sites['chain-1'].x, z: sites['chain-1'].z - 30, agl: 30 })
+    const ground = terrainHeight(sites['chain-1'].x, sites['chain-1'].z, terrainTuning)
+    north.view = lookAt(north.x, ground + 30, north.z, sites['chain-1'].x, ground + 0.5, sites['chain-1'].z)
+    expect(judgeShot(chain, north)).toEqual({ ok: true })
+    // A close-up counts too.
+    expect(judgeShot(chain, facing('chain-1', 5, 2))).toEqual({ ok: true })
+    // Too far for a thing that size, or looking away: no.
+    expect(judgeShot(chain, facing('chain-1', 30, 120))).toMatchObject({ reason: 'too-far' })
     const away = { ...facing('chain-1', 30, 30), view: { ...facing('chain-1', 30, 30).view!, dx: 0, dy: 0, dz: 1 } }
     expect(judgeShot(chain, away)).toMatchObject({ reason: 'not-in-frame' })
+  })
+
+  it('wants the whole subject when the shot says so', () => {
+    expect(crater.whole).toBe(true)
+    const above = (agl: number) => facing('pedestal-crater', agl, 0.5)
+    expect(judgeShot(crater, above(12))).toMatchObject({ reason: 'too-close' })
+    expect(judgeShot(crater, above(40))).toEqual({ ok: true })
+  })
+
+  it('refuses a subject hidden behind the ground', () => {
+    const site = sites['chain-1']
+    const ground = terrainHeight(site.x, site.z, terrainTuning)
+    const subject = { x: site.x, y: ground - 30, z: site.z }
+    expect(hiddenByGround({ x: site.x, y: ground - 30, z: site.z + 60 }, subject, 12)).toBe(true)
+    expect(hiddenByGround({ x: site.x, y: ground + 200, z: site.z + 60 }, { ...subject, y: ground }, 12)).toBe(false)
   })
 
   it('lets content turn the framing off', () => {
     const parsed = parseMissions([{ ...minimal, shots: [{ label: 'w', bytes: 1, site: 'chain-1', radius: 10, frame: 'none' }] }])
     expect(parsed[0]?.shots[0]?.frame).toBeUndefined()
-    expect(() => parseMissions([{ ...minimal, shots: [{ label: 'w', bytes: 1, minRange: 5 }] }])).toThrow(/needs a framed subject/)
+    expect(() => parseMissions([{ ...minimal, shots: [{ label: 'w', bytes: 1, whole: true }] }])).toThrow(/needs a framed subject/)
   })
 })
 

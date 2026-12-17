@@ -24,7 +24,8 @@ import {
   waitSeconds,
   type Campaign,
 } from './campaign.ts'
-import { lockReasons, missionById, missions, openShots, shotSubject, type MissionDef, type ShotDef, type ShutterContext } from './mission.ts'
+import { missionTuning } from '../config/campaign.ts'
+import { lockReasons, missionById, missions, openShots, shotSubject, subjectSize, type MissionDef, type ShotDef, type ShutterContext } from './mission.ts'
 import { roverPose } from './rover.ts'
 import { terrainHeight } from './terrain.ts'
 import { clockAt, sunAt } from './time.ts'
@@ -97,7 +98,8 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
       // Framed pictures: stand off far enough to fit the subject in and aim at it; from
       // above, climb over it. Anything else is taken over the spot.
       const subject = shotSubject(shot, { rover: percy })
-      const back = shot.minRange !== undefined ? shot.minRange + 2 : 3
+      // Close up, unless the shot wants the whole thing: then back far enough to fit it in.
+      const back = shot.whole ? missionTuning.wholePerSize * subjectSize(shot) + 2 : 3
       let from = { x: at.x + 0.5, z: at.z }
       if (subject && shot.overhead) {
         agl = Math.max(agl, back)

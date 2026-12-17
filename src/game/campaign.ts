@@ -23,6 +23,7 @@ import {
   judgeMissionShot,
   judgeShot,
   shotDistance,
+  shotRadius,
   markComplete,
   missionById,
   missions,
@@ -451,9 +452,11 @@ export function nearestRefusal(
   for (const { def, state } of openMissions(campaign.missions, missions)) {
     for (const index of openShots(def, state)) {
       const shot = def.shots[index]
-      if (!usesShot(use, shot) || !shot.site || shot.radius === undefined) continue
+      // Framed pictures count their reach as the radius: lining up is being near the subject.
+      const radius = shotRadius(shot, ctx.radiusScale)
+      if (!usesShot(use, shot) || radius === undefined) continue
       const distance = shotDistance(shot, ctx)
-      if (distance == null || distance > shot.radius * liningUpMetres + 10) continue
+      if (distance == null || distance > radius * liningUpMetres + 10) continue
       const verdict = judgeShot(shot, ctx)
       if (verdict.ok) continue
       // Ties go to the mission on the board.

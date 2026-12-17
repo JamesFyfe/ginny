@@ -14,17 +14,17 @@ Updated Dec 16, 2026. Rules and every mission, by stop. Built missions are in `s
 - **Available** when Percy has reached the mission's stop, its required missions are complete, and its upgrades are owned.
 - **Each stop's plan arrives whole.** Every mission whose stop, requirements and upgrades are met is on the board at once, with no limit, and follow-ups open the moment what they need is done (`refreshMissions` in `src/game/campaign.ts`). Nothing waits on Earth. In the fiction, the team plans each stop ahead, contingencies included, and uplinks it while Percy drives. The light-time delay is never shown. The only planned waits are Percy's analyses, which the player sleeps through while charging. New missions appear on the board tagged New; no notice.
 - **Required** missions are on the main path: they are a stop's departure missions or lead to them. **Optional** missions pay Insight and story colour; no stop waits on them. Every mission states `required` in the JSON and the board tags it Required or Optional; each stop's departure list is `src/config/departures.ts`.
-- The only in-world marker is a thin dotted circle: around the area to land in for landings and samples, or a small one (`markerTuning.subjectRingMetres`) round the subject of a picture. Briefings give a landmark, a distance and a compass direction from the pad or Percy's stop.
+- The only in-world marker is a thin dotted circle: around the area to land in for landings and samples, or one round the subject of a picture (half its size, at least `markerTuning.subjectRingMetres`; on Percy it follows the rover). Briefings give a landmark, a distance and a compass direction from the pad or Percy's stop.
 
 ### Shot conditions
 
 | Condition | Meaning | Status |
 | --- | --- | --- |
-| `site` + `radius` | Within a horizontal radius of a named site, or of the rover. Camera II scales the radius of photos taken in the air | Built |
+| `site` + `radius` | Within a horizontal radius of a named site, or of the rover: landings, samples, readings and photos with no subject (`"frame": "none"`). Camera II scales the radius of photos taken in the air, and the reach of framed ones | Built |
 | `minAgl` / `maxAgl` | Height band above the ground | Built |
 | `landed` | Taken on the ground after a clean landing | Built |
-| `frame` | Subject within 21° of the middle of the view. Air photos with a site frame that site by default (`"frame": "none"` turns it off, for walls shot at set heights); `"rover"` frames Percy. The site's subject point is `subjectHeight` above its ground (default `missionTuning.subjectHeight`) | Built |
-| `minRange` | With a frame, at least this far from the subject, so all of it fits in | Built |
+| `frame` | Subject within 21° of the middle of the view (more for a big subject close up: up to half its angular radius outside). Air photos with a site frame that site by default (`"frame": "none"` turns it off, for walls shot at set heights); `"rover"` frames Percy. The site's subject point is `subjectHeight` above its ground (default `missionTuning.subjectHeight`) | Built |
+| reach, close-up or whole | A framed picture has **no zone to stand in**. It counts from anywhere the subject is in frame, in sight (the ground does not rise across the line to it) and within reach: `missionTuning.reachMetres` base + per-size × the subject's size (`siteSize` in `src/config/sites.ts`; Percy 3 m), or the shot's `maxRange`. Close up (within 4 m + its size) or far enough back to fit it all in (1.07 × its size) both count; `"whole": true` takes only the latter (the pedestal crater, the Temple cap, First Light). A picture of Percy with a `site` and `radius` (Percy on the Stair) needs Percy within that radius of the site | Built |
 | `overhead` | With a frame, looking down at least 50° | Built |
 | `arrive` | No picture: landing inside the circle completes the shot, no file | Built |
 | `climb` | With `arrive`: the flight that ends in the landing must first reach this height (`peakAgl`, reset on the ground). With no site it lands anywhere | Built |
@@ -65,11 +65,11 @@ Percy is parked beside you. Teaches liftoff and landing, the camera, landing on 
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
 | Test hop | `test-hop` | R | Lift off, climb to 5 m, land anywhere (arrive with `climb`) | | 10 + 5 |
-| Check on Percy | `test-flight` | R | Percy in the picture from 5–10 m up, within 30 m: is it in good shape after landing? | Test hop | 15 + 5 |
+| Check on Percy | `test-flight` | R | Percy in the picture from 5–10 m up: is it in good shape after landing? | Test hop | 15 + 5 |
 | First hop | `first-hop` | R | Land within 3 m of the mark 46 m north (arrive) | Check on Percy | 15 + 5 |
-| Ventifacts | `ventifacts` | R | Wind-cut rocks 85 m north-east in the picture, under 10 m up, within 25 m. Panel dust builds | First hop | 20 + 5 |
-| Percy at work | `percy-at-work` | O | Percy at a science stop, in the picture, within 35 m. Expires two stops on | Ventifacts | 15 + 5 |
-| Dust-devil tracks | `dust-devil-tracks` | O | Three shots along the tracks west, each track in the picture from at least 15 m back, in order | First hop | 20 + 6 |
+| Ventifacts | `ventifacts` | R | Wind-cut rocks 85 m north-east in the picture, under 10 m up. Panel dust builds | First hop | 20 + 5 |
+| Percy at work | `percy-at-work` | O | Percy at a science stop, in the picture. Expires two stops on | Ventifacts | 15 + 5 |
+| Dust-devil tracks | `dust-devil-tracks` | O | Three shots along the tracks west, each track in the picture, in order | First hop | 20 + 6 |
 
 **Departs** when Test hop, Check on Percy, First hop and Ventifacts are done. Battery I, Antenna I, Sturdy legs and the Sample scoop on offer.
 
@@ -81,8 +81,8 @@ About 250 m north-west of the pad, on the way to the Knolls, between a hummock a
 | --- | --- | --- | --- | --- | --- |
 | Spherule patch | `spherule-patch` | R | Land within 4 m of the dark patch 65 m from Percy beside a hummock, photograph, scoop (F). Analysis (15 min): impact glass from the big crater to the west | Stop 1, Sample scoop | 25 + 8 |
 | Float rock | `float-rock` | R | Land within 6 m of the lone dark boulder 190 m from the stop, photograph, scoop fragments (F). Analysis (20 min): an iron meteorite; material for the drill sampler | Battery I, Sample scoop | 30 + 8 |
-| Pedestal crater | `pedestal-crater` | O | Whole crater in the picture from above, at least 30 m back, within 40 m of its centre, 150 m from the stop | Stop 1 | 25 + 8 |
-| Secondary chain | `secondary-chain` | O | Two chain craters in the picture, at least 20 m back, in order: the third from the east (about 310 m, past stock radio range) and the westmost (about 630 m, past Antenna I's range and one charge). The briefing explains secondary craters plainly and says to land out there, sleep until the battery is full, and fly on | Spherule patch, Antenna I | 40 + 10 |
+| Pedestal crater | `pedestal-crater` | O | Whole crater in the picture from above (whole), 150 m from the stop | Stop 1 | 25 + 8 |
+| Secondary chain | `secondary-chain` | O | Two chain craters in the picture, in order: the third from the east (about 310 m, past stock radio range) and the westmost (about 630 m, past Antenna I's range and one charge). The briefing explains secondary craters plainly and says to land out there, sleep until the battery is full, and fly on | Spherule patch, Antenna I | 40 + 10 |
 
 **Departs** when Spherule patch and Float rock are done. Solar I, Efficient blades, Dust-shedding coat, Carbon blade edges on offer.
 
@@ -93,7 +93,7 @@ Teaches landing on high ground and slopes. First water evidence.
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
 | Rounded pebbles | `rounded-pebbles` | R | Opened by Percy's find on the leg. Photograph the pebble bed on two knoll flanks, then land on a knoll top and scoop loose pebbles. Analysis: river-rounded; a river flowed here | Find `pebbles` | 35 + 10 |
-| Why the route bends | `route-bend` | R | **Scout.** Photograph the fracture pavement on the straight line west toward Quarry, its edge, and the rim track the route bends onto, three shots in order, each in the picture from at least 12 m back. All three lie along Percy's next leg | Stop 2 | 25 + 6 |
+| Why the route bends | `route-bend` | R | **Scout.** Photograph the fracture pavement on the straight line west toward Quarry, its edge, and the rim track the route bends onto, three shots in order, each in the picture. All three lie along Percy's next leg | Stop 2 | 25 + 6 |
 | Island tops | `island-tops` | O | Land on three knoll summits (arrive), any order | Stop 2 | 30 + 8 |
 | Boulder tracks | `boulder-tracks` | O | Two shots along boulder tracks on a knoll slope | Stop 2 | 20 + 6 |
 

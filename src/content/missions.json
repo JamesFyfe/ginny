@@ -31,7 +31,6 @@
       {
         "label": "Photograph Percy, 5–10 m up",
         "site": "rover",
-        "radius": 30,
         "minAgl": 5,
         "maxAgl": 10,
         "frame": "rover",
@@ -78,7 +77,6 @@
       {
         "label": "Percy with its arm at work",
         "site": "rover",
-        "radius": 35,
         "frame": "rover",
         "roverWorking": true,
         "bytes": 1800000
@@ -103,7 +101,6 @@
       {
         "label": "Photograph the ventifacts",
         "site": "ventifacts",
-        "radius": 25,
         "maxAgl": 10,
         "bytes": 2400000,
         "subjectHeight": 0.7
@@ -127,23 +124,17 @@
       {
         "label": "Tracks, first frame",
         "site": "tracks-1",
-        "radius": 45,
-        "bytes": 1100000,
-        "minRange": 15
+        "bytes": 1100000
       },
       {
         "label": "Tracks, second frame",
         "site": "tracks-2",
-        "radius": 45,
-        "bytes": 1100000,
-        "minRange": 15
+        "bytes": 1100000
       },
       {
         "label": "Tracks, third frame",
         "site": "tracks-3",
-        "radius": 45,
-        "bytes": 1100000,
-        "minRange": 15
+        "bytes": 1100000
       }
     ],
     "insight": 20,
@@ -197,10 +188,9 @@
       {
         "label": "Photograph the whole crater",
         "site": "pedestal-crater",
-        "radius": 40,
         "bytes": 3000000,
-        "minRange": 30,
-        "overhead": true
+        "overhead": true,
+        "whole": true
       }
     ],
     "insight": 25,
@@ -261,16 +251,12 @@
       {
         "label": "Chain crater 1",
         "site": "chain-1",
-        "radius": 50,
-        "bytes": 2500000,
-        "minRange": 20
+        "bytes": 2500000
       },
       {
         "label": "Chain crater 2",
         "site": "chain-2",
-        "radius": 50,
-        "bytes": 2500000,
-        "minRange": 20
+        "bytes": 2500000
       }
     ],
     "insight": 40,
@@ -298,14 +284,12 @@
       {
         "label": "Pebble bed, first flank",
         "site": "pebble-flank-1",
-        "radius": 30,
         "bytes": 1600000,
         "subjectHeight": 0
       },
       {
         "label": "Pebble bed, second flank",
         "site": "pebble-flank-2",
-        "radius": 30,
         "bytes": 1600000,
         "subjectHeight": 0
       },
@@ -324,7 +308,7 @@
   {
     "id": "route-bend",
     "title": "Why the route bends",
-    "briefing": "The fracture pavement {dist:fracture-1} {dir:fracture-1} of Percy is cracked into blocks with gaps that could trap a wheel, which is why the drive to Quarry bends onto the rim track. Before Percy commits, photograph the pavement, its edge {dist:fracture-2} {dir:fracture-2}, and the rim track {dist:rim-track} {dir:rim-track}, in that order, each from at least 12 m back so all of it is in the picture. They lie along Percy's next leg, so Percy is never far behind. Percy rolls as soon as the pictures arrive.",
+    "briefing": "The fracture pavement {dist:fracture-1} {dir:fracture-1} of Percy is cracked into blocks with gaps that could trap a wheel, which is why the drive to Quarry bends onto the rim track. Before Percy commits, photograph the pavement, its edge {dist:fracture-2} {dir:fracture-2}, and the rim track {dist:rim-track} {dir:rim-track}, in that order: close up or from far enough back to show all of it. They lie along Percy's next leg, so Percy is never far behind. Percy rolls as soon as the pictures arrive.",
     "objective": "Scout: photograph the pavement, its edge, then the rim track, in order.",
     "stop": 2,
     "required": true,
@@ -332,23 +316,17 @@
       {
         "label": "Fracture pavement",
         "site": "fracture-1",
-        "radius": 60,
-        "bytes": 1500000,
-        "minRange": 12
+        "bytes": 1500000
       },
       {
         "label": "Pavement edge",
         "site": "fracture-2",
-        "radius": 60,
-        "bytes": 1500000,
-        "minRange": 12
+        "bytes": 1500000
       },
       {
         "label": "Rim track",
         "site": "rim-track",
-        "radius": 60,
-        "bytes": 1500000,
-        "minRange": 12
+        "bytes": 1500000
       }
     ],
     "insight": 25,
@@ -398,16 +376,12 @@
       {
         "label": "Boulder track, upper",
         "site": "boulder-track-1",
-        "radius": 45,
-        "bytes": 1400000,
-        "minRange": 8
+        "bytes": 1400000
       },
       {
         "label": "Boulder track, lower",
         "site": "boulder-track-2",
-        "radius": 45,
-        "bytes": 1400000,
-        "minRange": 8
+        "bytes": 1400000
       }
     ],
     "insight": 20,
@@ -487,7 +461,7 @@
   {
     "id": "lobate-ejecta",
     "title": "Lobate ejecta",
-    "briefing": "Quarry's ejecta spread out in lobes with rounded, raised edges, as if it had flowed like mud: the ground was probably icy or wet when the impact hit. Photograph the near lobe {dist:ejecta-1} {dir:ejecta-1} of Percy and the outer lobe {dist:ejecta-2} {dir:ejecta-2}, from high enough that the edges show.",
+    "briefing": "Quarry's ejecta spread out in lobes with rounded, raised edges, as if it had flowed like mud: the ground was probably icy or wet when the impact hit. Photograph the near lobe {dist:ejecta-1} {dir:ejecta-1} of Percy and the outer lobe {dist:ejecta-2} {dir:ejecta-2}. Each lobe only needs to be in the picture.",
     "objective": "Photograph two ejecta lobes from above, high enough to see their edges.",
     "stop": 3,
     "required": false,
@@ -496,16 +470,12 @@
       {
         "label": "Near lobe",
         "site": "ejecta-1",
-        "radius": 60,
-        "bytes": 2400000,
-        "minRange": 40
+        "bytes": 2400000
       },
       {
         "label": "Outer lobe",
         "site": "ejecta-2",
-        "radius": 60,
-        "bytes": 2400000,
-        "minRange": 40
+        "bytes": 2400000
       }
     ],
     "insight": 30,
@@ -526,7 +496,6 @@
       {
         "label": "Inside the pit",
         "site": "quarry-pit",
-        "radius": 20,
         "maxAgl": 15,
         "light": true,
         "bytes": 2200000
@@ -582,21 +551,18 @@
       {
         "label": "Vein start",
         "site": "vein-1",
-        "radius": 25,
         "bytes": 1300000,
         "subjectHeight": 0
       },
       {
         "label": "Vein middle",
         "site": "vein-2",
-        "radius": 25,
         "bytes": 1300000,
         "subjectHeight": 0
       },
       {
         "label": "Vein end",
         "site": "vein-3",
-        "radius": 25,
         "bytes": 1300000,
         "subjectHeight": 0
       }
@@ -617,7 +583,6 @@
       {
         "label": "Ripples",
         "site": "ripples-1",
-        "radius": 25,
         "maxAgl": 6,
         "bytes": 1200000,
         "subjectHeight": 0
@@ -625,7 +590,6 @@
       {
         "label": "Ripples, second patch",
         "site": "ripples-2",
-        "radius": 25,
         "maxAgl": 6,
         "bytes": 1200000,
         "subjectHeight": 0
@@ -745,23 +709,17 @@
       {
         "label": "Stair foot",
         "site": "stair-1",
-        "radius": 60,
-        "bytes": 1500000,
-        "minRange": 12
+        "bytes": 1500000
       },
       {
         "label": "Stair middle",
         "site": "stair-2",
-        "radius": 60,
-        "bytes": 1500000,
-        "minRange": 12
+        "bytes": 1500000
       },
       {
         "label": "Stair top",
         "site": "stair-3",
-        "radius": 60,
-        "bytes": 1500000,
-        "minRange": 12
+        "bytes": 1500000
       }
     ],
     "insight": 35,
@@ -885,15 +843,13 @@
       {
         "label": "Temple cap",
         "site": "temple",
-        "radius": 50,
         "bytes": 2400000,
-        "minRange": 15,
-        "overhead": true
+        "overhead": true,
+        "whole": true
       },
       {
         "label": "Temple foot",
         "site": "temple-foot",
-        "radius": 40,
         "maxAgl": 15,
         "bytes": 2000000,
         "subjectHeight": 5
@@ -915,14 +871,12 @@
       {
         "label": "Fin Yard",
         "site": "fin-yard-1",
-        "radius": 50,
         "bytes": 1500000,
         "subjectHeight": 3
       },
       {
         "label": "Fin Yard, east",
         "site": "fin-yard-2",
-        "radius": 50,
         "bytes": 1500000,
         "subjectHeight": 3
       }
@@ -934,7 +888,7 @@
   {
     "id": "percy-stair",
     "title": "Percy on the Stair",
-    "briefing": "Percy is climbing the Stair, {dist:stair-2} {dir:stair-2} of the canyon mouth. Catch it on the ramp: fly within 120 metres of the middle of the Stair and put the rover in the middle of the frame while it drives.",
+    "briefing": "Percy is climbing the Stair, {dist:stair-2} {dir:stair-2} of the canyon mouth. Catch it on the ramp: while it drives up the middle of the Stair, put the rover in the picture from within 80 metres.",
     "objective": "Near the middle of the Stair, photograph Percy on the ramp.",
     "stop": 6,
     "required": false,
@@ -947,7 +901,8 @@
         "site": "stair-2",
         "radius": 120,
         "frame": "rover",
-        "bytes": 2000000
+        "bytes": 2000000,
+        "maxRange": 80
       }
     ],
     "insight": 30,
@@ -968,7 +923,6 @@
       {
         "label": "Frost on the floor",
         "site": "frost-floor",
-        "radius": 30,
         "maxAgl": 10,
         "night": true,
         "light": true,
@@ -1186,7 +1140,6 @@
       {
         "label": "First Light at night",
         "site": "first-light",
-        "radius": 40,
         "night": true,
         "light": true,
         "bytes": 1800000,
@@ -1195,7 +1148,6 @@
       {
         "label": "Middle Eye at night",
         "site": "middle-eye",
-        "radius": 40,
         "night": true,
         "light": true,
         "bytes": 1800000,
@@ -1265,7 +1217,6 @@
       {
         "label": "The choke",
         "site": "the-choke",
-        "radius": 40,
         "bytes": 2400000,
         "subjectHeight": 2
       }
@@ -1288,23 +1239,17 @@
       {
         "label": "A'a track 1",
         "site": "aa-1",
-        "radius": 70,
-        "bytes": 1500000,
-        "minRange": 12
+        "bytes": 1500000
       },
       {
         "label": "A'a track 2",
         "site": "aa-2",
-        "radius": 70,
-        "bytes": 1500000,
-        "minRange": 12
+        "bytes": 1500000
       },
       {
         "label": "A'a track 3",
         "site": "aa-3",
-        "radius": 70,
-        "bytes": 1500000,
-        "minRange": 12
+        "bytes": 1500000
       }
     ],
     "insight": 50,
@@ -1322,11 +1267,10 @@
       {
         "label": "First Light from above",
         "site": "first-light",
-        "radius": 30,
         "bytes": 2000000,
-        "minRange": 15,
         "overhead": true,
-        "subjectHeight": 0
+        "subjectHeight": 0,
+        "whole": true
       }
     ],
     "insight": 35,
@@ -1336,7 +1280,7 @@
   {
     "id": "percy-aa",
     "title": "Percy in the a'a",
-    "briefing": "Percy is crossing the a'a toward the foothills. Fly out along the track, within 150 metres of its midpoint {dist:aa-2} {dir:aa-2} of Umbra, and frame the rover while it drives.",
+    "briefing": "Percy is crossing the a'a toward the foothills. Fly out along the track and, while Percy is near its midpoint {dist:aa-2} {dir:aa-2} of Umbra, put the rover in the picture from within 80 metres.",
     "objective": "Near the middle of the a’a track, photograph Percy driving.",
     "stop": 9,
     "required": false,
@@ -1349,7 +1293,8 @@
         "site": "aa-2",
         "radius": 150,
         "frame": "rover",
-        "bytes": 2000000
+        "bytes": 2000000,
+        "maxRange": 80
       }
     ],
     "insight": 30,

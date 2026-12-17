@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { BufferAttribute, BufferGeometry, DoubleSide, type Group } from 'three'
 import { markerTuning } from '../config/markers.ts'
 import { terrainTuning } from '../config/tuning.ts'
-import { focusedMission, missionById, missions, openShots, roverSite, shotTarget, type ShotDef } from '../game/mission.ts'
+import { focusedMission, missionById, missions, openShots, roverSite, shotTarget, subjectSize, type ShotDef } from '../game/mission.ts'
 import { roverPose } from '../game/rover.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -36,8 +36,10 @@ export function MissionMarkers() {
 
 function ShotMarker({ shot }: { shot: ShotDef }) {
   const group = useRef<Group>(null)
-  // A framed picture marks its subject; a landing, sample or arrival marks the area to land in.
-  const radius = shot.frame ? markerTuning.subjectRingMetres : (shot.radius ?? 5)
+  // A framed picture rings its subject (about its size); a landing, sample or arrival marks the area to land in.
+  const radius = shot.frame ? Math.max(markerTuning.subjectRingMetres, subjectSize(shot) / 2) : (shot.radius ?? 5)
+  // Percy moves: a ring on Percy follows it.
+  const moving = shot.site === roverSite || shot.frame === roverSite
   const ring = useMemo(() => dottedRing(radius), [radius])
   const placed = useRef<{ x: number; z: number } | null>(null)
   useEffect(() => () => ring.dispose(), [ring])
@@ -50,7 +52,7 @@ function ShotMarker({ shot }: { shot: ShotDef }) {
     const last = placed.current
     if (
       last &&
-      (shot.site !== roverSite ||
+      (!moving ||
         Math.hypot(last.x - target.x, last.z - target.z) < markerTuning.followRebuildMetres)
     ) {
       return

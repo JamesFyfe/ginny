@@ -6,7 +6,8 @@
 import { describe, expect, it } from 'vitest'
 import { siteById } from '../config/sites.ts'
 import { createCampaign, handOverNow, landAt, takePhoto, takeSampleNow, waitSeconds, type Campaign } from './campaign.ts'
-import { missionById, missions, shotSubject, type ShutterContext } from './mission.ts'
+import { missionById, missions, shotSubject, subjectSize, type ShutterContext } from './mission.ts'
+import { missionTuning } from '../config/campaign.ts'
 import { roverPose } from './rover.ts'
 import { buyUpgrade, upgrades } from './upgrades.ts'
 
@@ -40,7 +41,8 @@ function fly(campaign: Campaign, id: string): Campaign {
     // it; from above, climb over it instead.
     const percy = { x: rover.x, z: rover.z, y: 1 }
     const subject = shotSubject(shot, { rover: percy })
-    const back = shot.minRange !== undefined ? shot.minRange + 2 : 3
+    // Close up, unless the shot wants the whole thing: then back far enough to fit it in.
+    const back = shot.whole ? missionTuning.wholePerSize * subjectSize(shot) + 2 : 3
     let from = { x: at.x + 1, z: at.z }
     if (subject && shot.overhead) {
       agl = Math.max(agl, back)

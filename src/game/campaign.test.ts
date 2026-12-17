@@ -240,10 +240,10 @@ describe('missions in general', () => {
     expect(status(campaign, 'dust-devil-tracks')).toBe('available')
     // Out of order, or too high: just pictures, counted for nothing.
     expect(takePhoto(campaign, over('tracks-2')).files).toEqual([])
-    // Too close to fit them all in: the notice says why, for the mission it was lined up for.
-    const close = takePhoto(campaign, over('tracks-1', trackShot.minRange! / 3))
-    expect(close.files).toEqual([])
-    expect(close.hint).toMatch(/^Dust-devil tracks: Too close/)
+    // Beyond the reach for a subject that size: the hint says why, for the mission it was lined up for.
+    const far = takePhoto(campaign, over('tracks-1', 120))
+    expect(far.files).toEqual([])
+    expect(far.hint).toMatch(/^Dust-devil tracks: Tracks 1 is \d+ m away/)
     campaign = takePhoto(campaign, over('tracks-1'))
     expect(campaign.files).toHaveLength(1)
     // The first file lands while the survey is still open: no pay yet.
@@ -511,10 +511,10 @@ describe('departure news', () => {
 
 describe('a picture that does not count', () => {
   it('names the mission whose shot Ginny was lining up, not the one on the board', () => {
-    // Ventifacts on the board, but Ginny is at the tracks, too close.
+    // Ventifacts on the board, but Ginny is lining up the tracks, too far off.
     const campaign = focusMission(withComplete(createCampaign(), ['test-flight', 'first-hop']), 'ventifacts')
-    const close = takePhoto(campaign, trackView('tracks-1', 3))
-    expect(close.hint).toMatch(/^Dust-devil tracks: /)
+    const far = takePhoto(campaign, trackView('tracks-1', 120))
+    expect(far.hint).toMatch(/^Dust-devil tracks: /)
     // A casual picture far from any shot says nothing.
     const casual = takePhoto(campaign, shotAt(20, { x: 400, z: 400 }))
     expect(casual.hintId).toBe(campaign.hintId)

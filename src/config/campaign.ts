@@ -127,4 +127,27 @@ export const missionTuning = {
   optionalLifeSols: 1.5,
   /** Height above the ground of a site's subject for the frame check, m, unless the shot says otherwise. */
   subjectHeight: 0.5,
+  /** Percy as a picture's subject, metres across. */
+  roverSize: 3,
+  /**
+   * The farthest a picture of a subject counts from, m: base + perSize × its size
+   * (Percy 40 m, the ventifacts 65 m, a crater 175 m). Camera II's zoom stretches it.
+   */
+  reachMetres: { base: 25, perSize: 5 },
+  /** A close-up: within base + perSize × size of the subject, m. */
+  closeUpMetres: { base: 4, perSize: 1 },
+  /**
+   * The whole subject fits in from this many of its sizes away: 1 / (2 tan 25°),
+   * for the onboard camera's 50° lens.
+   */
+  wholePerSize: 1.07,
+  /**
+   * In the picture: the subject's middle within the frame cone, give or take this
+   * share of its own angular radius (a close-up of a big thing need not be centred).
+   */
+  edgeShare: 0.5,
+  /** Line of sight: test the ground every this many metres along the line to the subject. */
+  sightStepMetres: 2,
+  /** The ground may rise this far above the line to the subject before it hides it, m. */
+  sightSlackMetres: 0.3,
 } as const
