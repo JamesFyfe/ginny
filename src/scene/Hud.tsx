@@ -15,12 +15,16 @@ import { useCampaign } from '../state/campaign.ts'
 import { chargingFromPercy, percyChargeWatts, waitingForGinny, type Campaign } from '../game/campaign.ts'
 import { heatingWatts } from '../game/cold.ts'
 import { useFlightHud } from './hud.ts'
+import { useInsightFlight } from './insightFlight.ts'
 
 /** Top-left flight readout: sol, local time and Insight, battery, altitude, speed and rotor, then the compass. */
 export function Hud() {
   const hud = useFlightHud()
   const live = useCampaign((state) => state.live)
   const clock = clockAt(live.absSeconds, timeTuning)
+  // Insight still flying up from the mission card is counted in when it lands.
+  const pendingInsight = useInsightFlight((state) => state.pending)
+  const bump = useInsightFlight((state) => state.bump)
   const sun = sunAt(live.absSeconds, timeTuning)
   const power = powerConfigFor(live.owned)
   const panel = panelFactor(live.panelDust)
@@ -60,7 +64,9 @@ export function Hud() {
         </div>
         <div className="hud-clock-item">
           <span className="label">Insight</span>
-          <span className="value hud-insight">{live.insight}</span>
+          <span key={bump} className={bump > 0 ? 'value hud-insight bump' : 'value hud-insight'}>
+            {Math.max(0, live.insight - pendingInsight)}
+          </span>
         </div>
       </div>
       <div className={`hud-battery ${level}${charging ? ' charging' : ''}`}>

@@ -199,6 +199,12 @@ export const presentation = {
   crashHoldSeconds: 3.6,
   /** The pieces need a moment to hit the ground. */
   breakupHoldSeconds: 5.2,
+  /** A finished mission stays on the board this long before the next ones show, real ms. */
+  completeHoldMs: 3500,
+  /** The Insight chip leaves the finished card after this long, real ms. */
+  insightFlyDelayMs: 500,
+  /** The chip's flight to the Insight counter, real ms. */
+  insightFlyMs: 900,
 } as const
 
 /** Visual rotor motion. The mesh itself is the NASA model, in metres. */
@@ -208,10 +214,6 @@ export const droneVisual = {
   spin: 46,
 } as const
 
-/**
- * Percy (Perseverance) on the pad, ahead and to the left, facing the helicopter.
- * The chase camera looks down the nose, and the tuning panel covers the right.
- */
 /**
  * Percy parked about 4.1 m south-south-east of the pad (inside its arm reach),
  * nose toward the pad and up its route to Silt Flats (north-north-west), so Ginny

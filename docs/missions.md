@@ -5,6 +5,8 @@ Updated Dec 17, 2026. Rules and every mission, by stop. Built missions are in `s
 ## Rules (built unless marked)
 
 - Every available mission is on the board; switch any time, in the air or on the ground. No accept step. Required missions are listed first, with an accent rule; missions not yet opened are tagged New. The shutter tries the picked mission first, then any other on offer; a picture counts for the first it fits, silently (the checklist ticks). A picture that fits nothing says why only when Ginny was lining up a shot, and names the mission of the shot nearest her (`nearestRefusal`). Each mission keeps its own pictures.
+- The card shows a short briefing (one or two sentences; the objective replaces it after the first shot) and a checklist of step titles with a live readout beside the current one: what is left to do (distance, height, "Land", "C", "P"), nothing more. No step descriptions: a rule the readout cannot show goes in the step title (height bands are added automatically). "Take off" ticks only for a flight since the mission opened.
+- A mission that completes holds on the board as **Mission complete** for `presentation.completeHoldMs` (3.5 s) before what it opened shows; its Insight flies from the card to the counter top left, which counts it in on arrival.
 - Finished and expired missions fold into the **Mission log** under the board; each opens to its briefing.
 - **Updates wait to be read.** The board, the HUD and the checklist show progress, so updates are few: awards, Percy reaching a stop or setting off, new upgrades on offer, analysis results, finds and the science team's messages. Nothing the player clearly just did themselves (an upgrade bought, a sample handed over, one step of a mission) gets an update. Each shows bottom left until dismissed (× or X, oldest first; "Dismiss all" for a pile) or for `updateTuning.expireSeconds` (20 s) on screen, and every one stays in **Menu · Log** with its sol and time (`log` in the campaign, saved; `logNotice` files each new notice). A key press that did nothing ("Land first", "too far") gets a short **hint** bottom centre instead: it fades after a few seconds and is not logged.
 - A mission has one or more **shots**, optionally **ordered**. Photos use the drone camera (C, then P; mouse tilts it).
@@ -25,10 +27,11 @@ Updated Dec 17, 2026. Rules and every mission, by stop. Built missions are in `s
 | `landed` | Taken on the ground after a clean landing | Built |
 | `frame` | Subject within 21° of the middle of the view (more for a big subject close up: up to half its angular radius outside). Air photos with a site frame that site by default (`"frame": "none"` turns it off, for walls shot at set heights); `"rover"` frames Percy. The site's subject point is `subjectHeight` above its ground (default `missionTuning.subjectHeight`) | Built |
 | reach, close-up or whole | A framed picture has **no zone to stand in**. It counts from anywhere the subject is in frame, in sight (the ground does not rise across the line to it) and within reach: `missionTuning.reachMetres` base + per-size × the subject's size (`siteSize` in `src/config/sites.ts`; Percy 3 m), or the shot's `maxRange`. Close up (within 4 m + its size) or far enough back to fit it all in (1.07 × its size) both count; `"whole": true` takes only the latter (the pedestal crater, the Temple cap, First Light). A picture of Percy with a `site` and `radius` (Percy on the Stair) needs Percy within that radius of the site | Built |
+| `standOff` | With a framed site: the camera stays at least this far from the centre of every solid rock at the site (Ventifacts, 5 m) | Built |
 | `overhead` | With a frame, looking down at least 50° | Built |
 | `arrive` | No picture: landing inside the circle completes the shot, no file | Built |
 | `climb` | With `arrive`: the flight that ends in the landing must first reach this height (`peakAgl`, reset on the ground). With no site it lands anywhere | Built |
-| `roverWorking` | Percy is at a science stop with its arm on a rock. The card says when it is next at work (`roverWorkLine`) | Built |
+| `roverWorking` | Percy is at a science stop with its arm on a rock | Built |
 | `roverDriving` | A picture of Percy while it is rolling along its route | Built |
 | `orLanded` | An air photo that also counts taken on the ground | Built |
 | `sample` | In the circle, landed or hovering with her feet under `missionTuning.sampleReachAgl` (0.6 m): **F** slides Ginny's telescoping side arm out to the ground: the Sample scoop takes only loose or soft material (grains, pebbles, sediment); rock and ice need the Drill sampler. No file. Carried until Ginny lands within reach of Percy's arm, stops the rotors and presses **F** to open the sample box; the arm takes it and the analysis runs `minutes` (5–60 game minutes). Refused with full hands or without the tool | Built |
@@ -69,7 +72,7 @@ Percy is parked beside you, and Ginny starts facing it. Teaches the camera from 
 | Check on Percy | `test-flight` | R | Percy in the picture from the ground, no flight: is it in good shape after landing? Sends where she sits | | 15 + 5 |
 | Five-metre hop | `five-metre-hop` | R | Climb to 5 m, then land anywhere (arrive) | Check on Percy | 10 + 5 |
 | Land on the mark | `first-hop` | R | Land within 3 m of the mark 46 m north (arrive). Rocks scatter there like anywhere else | Five-metre hop | 15 + 5 |
-| Ventifacts | `ventifacts` | R | The biggest cluster of the wind-cut rocks dotted round the pad, 85 m north-east, in the picture, under 10 m up. Panel dust builds | Land on the mark | 20 + 5 |
+| Ventifacts | `ventifacts` | R | The biggest cluster of the wind-cut rocks dotted round the pad, 85 m north-east, in the picture, under 10 m up and at least 5 m from the rocks. Panel dust builds | Land on the mark | 20 + 5 |
 | Percy on the move | `percy-on-the-move` | O | Percy in the picture while it drives (`roverDriving`). Expires two stops on | Ventifacts | 15 + 5 |
 | Dust-devil tracks | `dust-devil-tracks` | O | Three shots along the tracks west, each track in the picture, in order | Ventifacts | 20 + 6 |
 
@@ -84,7 +87,7 @@ About 530 m north-west of the pad, on the way to the Knolls and about 285 m shor
 | Spherule patch | `spherule-patch` | R | Sample only: within 4 m of the biggest of the dark stains, 65 m from Percy beside a hummock, scoop the loose grains (F), landed or hovering low. Analysis (15 min): impact glass from the big crater to the west | Stop 1, Sample scoop | 25 + 8 |
 | Float rock | `float-rock` | R | Picture only: the lone dark boulder 190 m from the stop in the picture, landed or in the air (`orLanded`). Too hard for the scoop | Spherule patch | 30 + 8 |
 | Pedestal crater | `pedestal-crater` | O | Whole crater in the picture from above (whole), 150 m from the stop | Spherule patch | 25 + 8 |
-| Secondary chain | `secondary-chain` | O | Two chain craters in the picture, in order: the third from the east (about 400 m, past stock radio range) and the westmost (about 530 m, past Antenna I's range; out and back is more than one charge). The briefing explains secondary craters plainly and says to land out there, sleep until the battery is full, and fly on | Float rock | 40 + 10 |
+| Secondary chain | `secondary-chain` | O | Two chain craters in the picture, in order: the third from the east (about 400 m, past stock radio range) and the westmost (about 530 m, past Antenna I's range; out and back is more than one charge). The briefing says in a sentence what made them and to recharge out there | Float rock | 40 + 10 |
 
 **Departs** when Spherule patch and Float rock are done. Battery I on offer.
 

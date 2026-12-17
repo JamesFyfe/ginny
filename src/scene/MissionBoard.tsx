@@ -1,12 +1,10 @@
 import type { RadioConfig } from '../config/radio.ts'
 import { missionTuning } from '../config/campaign.ts'
-import { siteById } from '../config/sites.ts'
 import { routeStops } from '../config/map.ts'
 import {
   equipContext,
   formatDuration,
   isNewMission,
-  roverWorkLine,
   type Campaign,
   type Outbound,
 } from '../game/campaign.ts'
@@ -18,7 +16,6 @@ import {
   judgeFrame,
   judgeShot,
   expiresAt,
-  shotSubject,
   shotRadius,
   lockReasons,
   missionById,
@@ -39,13 +36,15 @@ import { useCampaign } from '../state/campaign.ts'
 import { hudShutterContext, useFlightHud, type HudState } from './hud.ts'
 import { roverDriving } from './roverRig.ts'
 import { keepFlightKeys } from './ui.ts'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
+import { presentation } from '../config/tuning.ts'
+import { celebrateCompletion, clearInsightFlight, landInsight, useInsightFlight } from './insightFlight.ts'
 
 type Step = {
   key: string
   label: string
   done: boolean
-  /** Short hint, shown only on the step you are on. */
-  detail?: string
   /** Live reading beside the label while the step is open. */
   value?: { text: string; good: boolean }
   /** Shows the uplink bars under this step. */
@@ -72,6 +71,11 @@ export function MissionBoard() {
   )
   const focused = focusedMission(live.missions, missions, live.focus)
   const lab = analysisLines(live)
+  useCompletionWatch(live)
+  const held = useInsightFlight((state) => state.held)
+  const heldDefs = (held?.ids ?? [])
+    .map((id) => missionById(missions, id))
+    .filter((def): def is MissionDef => def != null)
   return (
     <section className="mission panel" aria-label="Missions">
       {lab.length > 0 ? (
@@ -83,7 +87,9 @@ export function MissionBoard() {
           ))}
         </div>
       ) : null}
-      {open.length === 0 ? (
+      {held && heldDefs.length > 0 ? (
+        <CompletedCard defs={heldDefs} amount={held.amount} />
+      ) : open.length === 0 ? (
         <EmptyBoard live={live} />
       ) : (
         <div className="mission-card">
@@ -111,7 +117,105 @@ export function MissionBoard() {
         </div>
       )}
       <MissionHistory items={history} />
+      <InsightFlyers />
     </section>
+  )
+}
+
+/** Spots missions completing (not ones a loaded save already had) and starts the hold and the Insight flight. */
+function useCompletionWatch(live: Campaign) {
+  const seen = useRef<{ done: Set<string>; insight: number } | null>(null)
+  useEffect(() => {
+    const done = new Set(live.missions.filter((state) => state.status === 'complete').map((state) => state.id))
+    const before = seen.current
+    seen.current = { done, insight: live.insight }
+    if (!before) return
+    if ([...before.done].some((id) => !done.has(id))) {
+      // A restore or a new game went back in time.
+      clearInsightFlight()
+      return
+    }
+    const fresh = [...done].filter((id) => !before.done.has(id))
+    if (fresh.length === 0) return
+    const paid = live.insight - before.insight
+    const listed = fresh.reduce((sum, id) => sum + (missionById(missions, id)?.insight ?? 0), 0)
+    celebrateCompletion(fresh, paid > 0 ? paid : listed)
+  }, [live])
+}
+
+/** The card a finished mission holds on the board for a few seconds. */
+function CompletedCard({ defs, amount }: { defs: MissionDef[]; amount: number }) {
+  return (
+    <div className="mission-card mission-complete">
+      <header className="mission-head">
+        <span className="label">Mission complete</span>
+        <h2>{defs.map((def) => def.title).join(' · ')}</h2>
+      </header>
+      <div className="reward">
+        <span className="reward-insight" data-insight-source>
+          +{amount} Insight
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function InsightFlyers() {
+  const flights = useInsightFlight((state) => state.flights)
+  return createPortal(
+    <>
+      {flights.map((flight) => (
+        <InsightChip key={flight.key} flightKey={flight.key} amount={flight.amount} />
+      ))}
+    </>,
+    document.body,
+  )
+}
+
+/** "+20" lifting off the finished card and flying to the Insight counter. */
+function InsightChip({ flightKey, amount }: { flightKey: number; amount: number }) {
+  const chip = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const element = chip.current
+    const from = document.querySelector('[data-insight-source]')?.getBoundingClientRect()
+    const to = document.querySelector('.hud-insight')?.getBoundingClientRect()
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    if (!element || !from || !to || still) {
+      landInsight(flightKey, amount)
+      return
+    }
+    const box = element.getBoundingClientRect()
+    const startX = from.left + from.width / 2 - box.width / 2
+    const startY = from.top + from.height / 2 - box.height / 2
+    const dx = to.left + to.width / 2 - box.width / 2 - startX
+    const dy = to.top + to.height / 2 - box.height / 2 - startY
+    element.style.left = `${startX}px`
+    element.style.top = `${startY}px`
+    const animation = element.animate(
+      [
+        { transform: 'translate(0, 0) scale(1)', opacity: 0 },
+        { transform: 'translate(0, -14px) scale(1.25)', opacity: 1, offset: 0.15 },
+        { transform: `translate(${dx * 0.55}px, ${dy * 0.45 - 40}px) scale(1.1)`, opacity: 1, offset: 0.6 },
+        { transform: `translate(${dx}px, ${dy}px) scale(0.7)`, opacity: 0.85 },
+      ],
+      { duration: presentation.insightFlyMs, easing: 'ease-in-out', fill: 'forwards' },
+    )
+    let landed = false
+    const land = () => {
+      if (landed) return
+      landed = true
+      landInsight(flightKey, amount)
+    }
+    animation.onfinish = land
+    return () => {
+      animation.cancel()
+      land()
+    }
+  }, [flightKey, amount])
+  return (
+    <span ref={chip} className="insight-chip" aria-hidden="true">
+      +{amount}
+    </span>
   )
 }
 
@@ -180,8 +284,12 @@ function MissionCard({
   hud: HudState
   live: Campaign
 }) {
-  // Take off stays ticked once you are away from the rover, so landing for a shot keeps it.
-  const flew = (hud.airborne && !hud.crashed) || state.taken.length > 0 || !hud.nearRover
+  // Ticked by a flight since the mission opened, so landing for a shot keeps it,
+  // but the landing that finished the last mission does not count for this one.
+  const flew =
+    (hud.airborne && !hud.crashed) ||
+    state.taken.length > 0 ||
+    (state.availableAt != null && hud.lastAirborneAt > state.availableAt)
   const sending = live.outbound.filter((item) => item.missionId === def.id)
   const steps = checklist(def, state, hud, live, flew, sending.length > 0)
   const next = steps.findIndex((step) => !step.done)
@@ -224,8 +332,6 @@ function MissionCard({
                     />
                   ))}
                 </>
-              ) : step.detail && index === next ? (
-                <small>{step.detail}</small>
               ) : null}
             </span>
           </li>
@@ -340,17 +446,18 @@ function checklist(
 ): Step[] {
   const open = new Set(openShots(def, state))
   const rover = roverPose(live.rover)
-  const scale = shotRadiusScaleFor(live.owned)
   // A mission shot from the ground beside Percy (Check on Percy) needs no flight.
   const fromPad = def.shots.every((shot) => shot.landed && shot.site === 'rover')
-  const steps: Step[] = fromPad ? [] : [{ key: 'takeoff', label: 'Take off', done: flew, detail: 'Hold R or Space to spool up' }]
+  const steps: Step[] = fromPad ? [] : [{ key: 'takeoff', label: 'Take off (hold R or Space)', done: flew }]
   def.shots.forEach((shot, index) => {
     const done = state.taken.includes(index)
+    const band = bandText(shot)
     steps.push({
       key: `shot-${index}`,
-      label: shot.label,
+      // The height band is the one rule the label does not already say.
+      label: band ? `${shot.label}, ${band}` : shot.label,
       done,
-      ...(done || !open.has(index) ? { detail: shotRule(shot, rover, scale, live) } : shotReadout(shot, hud, rover, live)),
+      ...(done || !open.has(index) ? {} : { value: shotReadout(shot, hud, rover, live) }),
     })
   })
   if (def.sample) steps.push(...sampleSteps(def, live))
@@ -358,9 +465,8 @@ function checklist(
   if (def.shots.every((shot) => shot.arrive || shot.sample)) return steps
   steps.push({
     key: 'send',
-    label: def.shots.length > 1 ? 'Send them to the rover' : 'Send it to the rover',
+    label: `Land in radio range, rotors stopped, to send ${def.shots.length > 1 ? 'them' : 'it'}`,
     done: state.status === 'complete',
-    detail: 'Land in radio range of the rover; the link only works on the ground with the rotors stopped',
     uplink: sending,
   })
   return steps
@@ -374,53 +480,18 @@ function sampleSteps(def: MissionDef, live: Campaign): Step[] {
   return [
     {
       key: 'hand-over',
-      label: `Hand the ${name.toLowerCase()} to Percy`,
+      label: `Land at Percy's arm and press F to hand over the ${name.toLowerCase()}`,
       done: stage === 'analysing' || stage === 'analysed',
-      detail: 'Land beside Percy, within reach of its arm, stop the rotors and press F to open the sample box',
     },
     {
       key: 'analysis',
       label: "Percy's analysis",
       done: stage === 'analysed',
-      detail: analysis
-        ? `Percy: analysing ${name}, ${formatLabTime(analysis.readyAt - live.absSeconds)}`
-        : `About ${def.sample?.minutes ?? 15} min once Percy has it`,
-      ...(analysis ? { value: { text: formatLabTime(analysis.readyAt - live.absSeconds), good: true } } : {}),
+      value: analysis
+        ? { text: formatLabTime(analysis.readyAt - live.absSeconds), good: true }
+        : { text: `About ${def.sample?.minutes ?? 15} min`, good: false },
     },
   ]
-}
-
-/** What a shot asks for, in one line. */
-function shotRule(shot: ShotDef, rover: { x: number; z: number }, scale = 1, live?: Campaign): string {
-  const target = shotTarget(shot, rover)
-  const radius = shotRadius(shot, scale)
-  const where = radius !== undefined ? Math.round(radius * 10) / 10 : undefined
-  const parts: string[] = []
-  if (shot.climb !== undefined) parts.push(`Climb to ${shot.climb} m, then land${target ? ` within ${where} m of ${lower(target.label)}` : ' anywhere'}`)
-  else if (shot.landed) parts.push(target ? `Land within ${where} m of ${lower(target.label)}` : 'Land')
-  else if (target && !shot.frame) parts.push(`Within ${where} m of ${lower(target.label)}`)
-  const band = bandText(shot)
-  if (band) parts.push(band)
-  if (shot.sample) {
-    const reach = `land or hover under ${missionTuning.sampleReachAgl} m`
-    parts.push(shot.sample === 'drill' ? `${reach}, F to drill a core (Drill sampler)` : `${reach}, F to scoop (Sample scoop)`)
-  }
-  if (shot.instrument === 'spectrometer') parts.push('spectrometer reading')
-  if (shot.instrument === 'radar') parts.push('radar pass')
-  if (shot.night) parts.push('after dark')
-  if (shot.light) parts.push('with the landing light (L)')
-  const subject = shotSubject(shot, { rover })
-  if (subject) {
-    const fit = shot.whole ? 'all of it in frame' : 'close up or all of it'
-    parts.push(`${lower(subject.label)} in the picture${shot.overhead ? ', from above' : ''}, ${fit}, up to ${where} m away`)
-  }
-  if (shot.orLanded) parts.push('landed or in the air')
-  if (shot.frame === 'rover' && shot.site && shot.site !== 'rover') {
-    parts.push(`while Percy is at ${lower(siteById(shot.site)?.label ?? shot.site)}`)
-  }
-  if (shot.roverWorking) parts.push(live ? roverWorkLine(live) : 'while Percy is at work')
-  if (shot.roverDriving) parts.push('while Percy is driving')
-  return parts.join(' · ')
 }
 
 /** Short readouts for the refusals the new conditions give. */
@@ -445,27 +516,18 @@ function shotReadout(
   hud: HudState,
   rover: { x: number; z: number },
   live: Campaign,
-): Pick<Step, 'detail' | 'value'> {
+): Step['value'] {
   const target = shotTarget(shot, rover)
   const scale = shotRadiusScaleFor(live.owned)
   const radius = shotRadius(shot, scale)
-  // Pictures come from the onboard camera whichever view is up; C shows what it sees.
-  const camera = !shot.frame
-    ? ''
-    : hud.cameraMode === 'drone'
-      ? shot.overhead
-        ? ' · mouse to tilt the camera down'
-        : ''
-      : ' · C to aim the onboard camera'
-  const detail = `${shotRule(shot, rover, scale, live) || 'Anywhere'}${camera}`
   const distance = target ? Math.hypot(hud.craftX - target.x, hud.craftZ - target.z) : 0
   if (target && radius !== undefined && distance > radius) {
-    return { detail, value: { text: `${Math.round(distance)} m away`, good: false } }
+    return { text: `${Math.round(distance)} m away`, good: false }
   }
   if (shot.arrive) {
     const climbing = shot.climb !== undefined && live.peakAgl < shot.climb
     const text = climbing ? (hud.grounded ? `Climb to ${shot.climb} m` : `${hud.agl.toFixed(1)} / ${shot.climb} m`) : 'Land'
-    return { detail: shotRule(shot, rover, scale, live), value: { text, good: !climbing } }
+    return { text, good: !climbing }
   }
   // Equipment, darkness, the light and a full sample box: judged as the shutter will.
   if (shot.sample || shot.instrument || shot.night || shot.light) {
@@ -473,31 +535,31 @@ function shotReadout(
     const verdict = judgeShot(shot, ctx)
     if (!verdict.ok) {
       if (verdict.reason === 'need-instrument' && shot.instrument) {
-        return { detail, value: { text: `Needs the ${instrumentName(shot.instrument)}`, good: false } }
+        return { text: `Needs the ${instrumentName(shot.instrument)}`, good: false }
       }
       if (verdict.reason === 'need-tool') {
-        return { detail, value: { text: shot.sample === 'drill' ? 'Needs the drill' : 'Needs the scoop', good: false } }
+        return { text: shot.sample === 'drill' ? 'Needs the drill' : 'Needs the scoop', good: false }
       }
       const text = conditionText[verdict.reason]
-      if (text) return { detail, value: { text, good: false } }
+      if (text) return { text, good: false }
     }
   }
   if (shot.sample) {
     const low = hud.airborne && hud.agl <= missionTuning.sampleReachAgl
     const ready = (hud.grounded || low) && !hud.crashed
     const text = ready ? (hud.grounded ? 'Landed · F' : 'In reach · F') : hud.airborne ? `${hud.agl.toFixed(1)} m ↓` : 'Land'
-    return { detail, value: { text, good: ready } }
+    return { text, good: ready }
   }
   if (shot.landed) {
-    if (!hud.grounded || hud.crashed) return { detail, value: { text: 'Land', good: false } }
-    return { detail, value: groundShotValue(shot, hud, rover, scale) }
+    if (!hud.grounded || hud.crashed) return { text: 'Land', good: false }
+    return groundShotValue(shot, hud, rover, scale)
   }
   // Said before anything else in the air: no point lining up while Percy is idle.
   if (shot.roverDriving && !roverDriving()) {
-    return { detail, value: { text: 'Percy parked', good: false } }
+    return { text: 'Percy parked', good: false }
   }
   if (shot.roverWorking && roverActivity(live.rover) == null) {
-    return { detail, value: { text: 'Percy not at work', good: false } }
+    return { text: 'Percy not at work', good: false }
   }
   const agl = hud.agl
   const low = shot.minAgl !== undefined && agl < shot.minAgl
@@ -507,10 +569,10 @@ function shotReadout(
   const onGround = shot.orLanded === true && hud.grounded && !hud.crashed
   const good = (inAir && !low && !high) || onGround
   const missed = good ? frameMiss(shot, hud, rover, scale) : null
-  if (onGround) return { detail, value: groundShotValue(shot, hud, rover, scale) }
-  if (missed) return { detail, value: { text: missed, good: false } }
+  if (onGround) return groundShotValue(shot, hud, rover, scale)
+  if (missed) return { text: missed, good: false }
   const text = !inAir ? 'Take off' : `${agl.toFixed(1)} m${low ? ' ↑' : high ? ' ↓' : ' · P'}`
-  return { detail, value: { text, good } }
+  return { text, good }
 }
 
 /** On the ground: only what is left to do. Open the camera, then line up, then shoot. */
@@ -519,10 +581,6 @@ function groundShotValue(shot: ShotDef, hud: HudState, rover: { x: number; z: nu
   const missed = frameMiss(shot, hud, rover, scale)
   if (missed) return { text: missed, good: false }
   return { text: 'P', good: true }
-}
-
-function lower(label: string): string {
-  return label === 'The rover' || label === 'the rover' ? 'Percy' : label
 }
 
 /** Nothing else holding it back means the board is full. */

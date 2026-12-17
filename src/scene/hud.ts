@@ -21,6 +21,8 @@ export type HudState = FlightReadout & {
   cameraTiltDeg: number
   /** Onboard camera pan right of the nose, degrees. */
   cameraPanDeg: number
+  /** Campaign time Ginny was last in the air, s. -Infinity until she flies. */
+  lastAirborneAt: number
   /** Ginny's onboard camera, whichever view is on screen, for checking what is in the picture. */
   view: CameraView | null
   /** Height of the rover's middle, world metres. */
@@ -60,6 +62,7 @@ export const useFlightHud = create<HudState>(() => ({
   craftZ: 0,
   cameraTiltDeg: 0,
   cameraPanDeg: 0,
+  lastAirborneAt: Number.NEGATIVE_INFINITY,
   view: null,
   roverY: 0,
   paused: false,

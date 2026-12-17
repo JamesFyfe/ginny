@@ -247,7 +247,46 @@ body {
 }
 
 .hud .hud-insight {
+  display: inline-block;
   color: var(--ui-accent);
+}
+
+/* The Insight a mission paid, landing on the counter. */
+.hud .hud-insight.bump {
+  animation: insight-bump 650ms ease-out;
+}
+
+@keyframes insight-bump {
+  30% {
+    transform: scale(1.4);
+    color: #fff;
+    text-shadow: 0 0 10px var(--ui-accent);
+  }
+}
+
+/* Flies from the finished mission card to the counter (MissionBoard, InsightChip). */
+.insight-chip {
+  position: fixed;
+  left: -100px;
+  top: -100px;
+  z-index: 50;
+  color: var(--ui-accent);
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 8px rgba(0, 0, 0, 0.7);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.mission-complete .mission-head .label {
+  color: var(--ui-good);
+}
+
+.mission-complete .reward-insight {
+  color: var(--ui-accent);
+  font-size: 13px;
+  font-weight: 600;
 }
 
 .hud-stats {

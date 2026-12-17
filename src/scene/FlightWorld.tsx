@@ -437,6 +437,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       craftZ: state.position.z,
       cameraTiltDeg: (bag.cameraTilt * 180) / Math.PI,
       cameraPanDeg: (bag.cameraPan * 180) / Math.PI,
+      lastAirborneAt:
+        state.airborne && !state.crashed ? useCampaign.getState().live.absSeconds : useFlightHud.getState().lastAirborneAt,
       view: cameraView(onboard.current),
       roverY: roverPoint.y,
       boundary:
