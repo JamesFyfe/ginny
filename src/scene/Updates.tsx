@@ -15,10 +15,10 @@ function hintSeconds(text: string): number {
 }
 
 /** One line of the log: an update, or a message from the science team. */
-export type LogLine = { key: string; text: string; at: number; read: boolean; team: boolean; dismiss: () => void }
+type LogLine = { key: string; text: string; at: number; read: boolean; team: boolean; dismiss: () => void }
 
 /** Updates and team messages together, oldest first. */
-export function logLines(live: Campaign): LogLine[] {
+function logLines(live: Campaign): LogLine[] {
   const { dismiss, readMessage } = useCampaign.getState()
   const updates = live.log.map((item) => ({
     key: `u${item.id}`,
@@ -41,7 +41,7 @@ export function logLines(live: Campaign): LogLine[] {
 }
 
 /** "Sol 3 · 14:20". */
-export function stamp(absSeconds: number): string {
+function stamp(absSeconds: number): string {
   const clock = clockAt(absSeconds, timeTuning)
   return `Sol ${clock.sol} · ${formatLocalTime(clock)}`
 }
