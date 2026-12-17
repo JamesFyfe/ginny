@@ -341,9 +341,9 @@ function checklist(
   const open = new Set(openShots(def, state))
   const rover = roverPose(live.rover)
   const scale = shotRadiusScaleFor(live.owned)
-  const steps: Step[] = [
-    { key: 'takeoff', label: 'Take off', done: flew, detail: 'Hold R or Space to spool up' },
-  ]
+  // A mission shot from the ground beside Percy (Check on Percy) needs no flight.
+  const fromPad = def.shots.every((shot) => shot.landed && shot.site === 'rover')
+  const steps: Step[] = fromPad ? [] : [{ key: 'takeoff', label: 'Take off', done: flew, detail: 'Hold R or Space to spool up' }]
   def.shots.forEach((shot, index) => {
     const done = state.taken.includes(index)
     steps.push({
