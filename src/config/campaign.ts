@@ -21,6 +21,12 @@ export const campaignTuning = {
    */
   percyChargeWatts: 10,
   /**
+   * Real seconds Percy's charge arm takes to swing round, telescope out and plug into
+   * Ginny once she is parked in reach, rotors stopped, pack not full. Percy's power
+   * only flows once it is in; the scene plays the arm on the same timeline.
+   */
+  chargeLinkSeconds: 3,
+  /**
    * Real seconds Percy waits for Ginny landed within arm's reach while she is not
    * using it (no workshop, no arm job, no charge from Percy). Then it drives on, or
    * carries on with its science stop.

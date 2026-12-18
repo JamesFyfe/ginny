@@ -8,6 +8,9 @@
   --ui-good: #7fd49a;
   --ui-warn: #f2c25b;
   --ui-bad: #ff6b55;
+  --ui-sun: #f6d27a;
+  /* Percy's charge arm and its power */
+  --ui-charge: #8ff0ff;
   --ui-radius: 10px;
   --ui-gap: 14px;
 }
@@ -174,67 +177,91 @@ body {
   animation: hud-pulse 1s ease-in-out infinite;
 }
 
-.hud-charge {
-  margin: 6px 0 0;
-  color: var(--ui-dim);
-  font-size: 11px;
+/* Charging: icon chips for each source, then the panel's health. Few words. */
+.hud-icon {
+  flex: none;
+  display: inline-block;
+  vertical-align: -2px;
 }
 
-.hud-dust.heavy {
-  color: var(--ui-warn);
-}
-
-/* Over half covered: hard to miss, with what to do about it */
-.hud-dust.dirty {
-  margin-top: 8px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  color: #1b1310;
-  font-weight: 600;
-  background: var(--ui-warn);
-  animation: hud-pulse 2.4s ease-in-out infinite;
-}
-
-.hud-dust-tip {
-  display: block;
-  margin-top: 2px;
-  font-weight: 500;
-}
-
-/* Charging on the ground: green label with a bolt, the meter shimmering as it fills */
 .hud-charging-label {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   color: var(--ui-good);
   font-weight: 700;
 }
 
+.hud-tofull {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: 6px;
+  letter-spacing: 0.04em;
+}
+
 .hud-bolt {
-  width: 9px;
-  height: 13px;
-  background: var(--ui-good);
-  clip-path: polygon(60% 0, 0 58%, 42% 58%, 30% 100%, 100% 38%, 56% 38%);
-  animation: hud-pulse 1.2s ease-in-out infinite;
+  animation: hud-pulse 1.8s ease-in-out infinite;
+}
+
+/* Percy plugged in: two bolts, flickering fast, in the charge arm's cyan */
+.hud-charging-label.percy {
+  color: var(--ui-charge);
+}
+
+.hud-charging-label.percy .hud-bolt {
+  animation: bolt-surge 0.5s ease-in-out infinite;
+  filter: drop-shadow(0 0 4px rgba(143, 240, 255, 0.8));
+}
+
+.hud-charging-label.percy .hud-bolt.second {
+  margin-left: -6px;
+  animation-delay: 0.25s;
+}
+
+@keyframes bolt-surge {
+  50% {
+    opacity: 0.35;
+    transform: translateY(-1px);
+  }
 }
 
 .hud-battery.charging .value {
   color: var(--ui-good);
 }
 
-.hud-battery.charging .hud-charge:not(.hud-dust) {
-  color: var(--ui-good);
+.hud-battery.charging.percy .value {
+  color: var(--ui-charge);
+  text-shadow: 0 0 10px rgba(143, 240, 255, 0.45);
 }
 
 .meter.charging {
   height: 8px;
-  box-shadow: 0 0 10px rgba(127, 212, 154, 0.45);
 }
 
-.meter.charging > span {
-  background: linear-gradient(90deg, var(--ui-good) 0 40%, #d4ffe0 50%, var(--ui-good) 60% 100%);
+/* The panel alone: a slow, warm shimmer */
+.meter.charging.solar {
+  box-shadow: 0 0 8px rgba(127, 212, 154, 0.35);
+}
+
+.meter.charging.solar > span {
+  background: linear-gradient(90deg, var(--ui-good) 0 40%, #f4f1c2 50%, var(--ui-good) 60% 100%);
   background-size: 250% 100%;
-  animation: meter-fill 1.4s linear infinite;
+  animation: meter-fill 2.6s linear infinite;
+}
+
+/* Percy's charge: fast cyan stripes racing in, and a glow that throbs */
+.meter.charging.percy {
+  box-shadow: 0 0 12px rgba(143, 240, 255, 0.6);
+  animation: meter-surge 0.9s ease-in-out infinite;
+}
+
+.meter.charging.percy > span {
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.55) 0 4px, transparent 4px 12px),
+    linear-gradient(90deg, #5fd6c0, var(--ui-charge));
+  background-size: 24px 100%, 100% 100%;
+  animation: meter-stripes 0.45s linear infinite;
 }
 
 @keyframes meter-fill {
@@ -244,6 +271,182 @@ body {
   to {
     background-position: -150% 0;
   }
+}
+
+@keyframes meter-stripes {
+  from {
+    background-position: 0 0, 0 0;
+  }
+  to {
+    background-position: 24px 0, 0 0;
+  }
+}
+
+@keyframes meter-surge {
+  50% {
+    box-shadow: 0 0 18px rgba(143, 240, 255, 0.95);
+  }
+}
+
+.hud-sources {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.hud-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px 2px 4px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--ui-dim);
+}
+
+.hud-chip.solar.on {
+  color: var(--ui-sun);
+}
+
+.hud-chip.percy.on {
+  color: #06272c;
+  background: var(--ui-charge);
+  box-shadow: 0 0 8px rgba(143, 240, 255, 0.6);
+}
+
+.hud-chip.percy.connecting {
+  color: var(--ui-charge);
+  border: 1px dashed rgba(143, 240, 255, 0.7);
+  background: transparent;
+}
+
+.hud-chip.heater {
+  color: #ffa36b;
+}
+
+.hud-chip.off {
+  color: var(--ui-warn);
+}
+
+/* Three dots while the charge arm reaches over */
+.hud-dots {
+  width: 14px;
+  height: 4px;
+  background: radial-gradient(circle, currentColor 1.5px, transparent 2px) 0 50% / 5px 4px repeat-x;
+  animation: hud-pulse 0.8s ease-in-out infinite;
+}
+
+.hud-net {
+  margin-left: auto;
+  color: var(--ui-dim);
+  font-size: 12px;
+}
+
+.hud-net.up {
+  color: var(--ui-good);
+}
+
+.hud-net.down {
+  color: var(--ui-warn);
+}
+
+.hud-net small {
+  margin-left: 1px;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.hud-panel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+  color: var(--ui-dim);
+  font-size: 11px;
+}
+
+.hud-panel-total {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+  color: var(--ui-text);
+}
+
+.hud-panel-total small {
+  font-size: 9px;
+  color: var(--ui-dim);
+}
+
+.hud-gauge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.hud-gauge-bar {
+  width: 20px;
+  height: 4px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.hud-gauge-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--ui-sun);
+}
+
+.hud-gauge.warn {
+  color: var(--ui-warn);
+}
+
+.hud-gauge.warn .hud-gauge-bar > span {
+  background: var(--ui-warn);
+}
+
+.hud-gauge.bad {
+  color: var(--ui-bad);
+}
+
+.hud-gauge.bad .hud-gauge-bar > span {
+  background: var(--ui-bad);
+}
+
+.hud-gauge small {
+  font-size: 10px;
+}
+
+/* A dusty square: the panel's grime */
+.hud-dust-dots {
+  width: 11px;
+  height: 11px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  background: radial-gradient(circle, currentColor 0.9px, transparent 1.2px) 0 0 / 3.5px 3.5px;
+}
+
+/* Over half covered: hard to miss, with what to do about it */
+.hud-panel.dirty {
+  margin-top: 8px;
+  padding: 5px 7px;
+  border-radius: 6px;
+  background: rgba(242, 194, 91, 0.16);
+  border: 1px solid rgba(242, 194, 91, 0.55);
+  animation: hud-pulse 2.4s ease-in-out infinite;
+}
+
+.hud-panel-tip {
+  flex-basis: 100%;
+  color: var(--ui-warn);
+  font-weight: 600;
 }
 
 .hud .hud-insight {

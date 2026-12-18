@@ -40,6 +40,7 @@ import { useCampaign } from '../state/campaign.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
 import type { UpgradePart } from '../game/upgrades.ts'
 import { armJobKind, cleaningElapsed, installing, markArmReached, roverLive, roverTaskHeld } from './roverRig.ts'
+import { animateChargeArm, createChargeArm, type ChargeArm } from './chargeArm.ts'
 
 const perseveranceUrl = modelUrl(modelFiles.perseverance)
 useGLTF.preload(perseveranceUrl)
@@ -200,6 +201,8 @@ type Rig = {
   wheels: Wheel[]
   wheelRadius: number
   arm: Arm | null
+  /** The telescoping charge boom on the rear deck (chargeArm.ts). */
+  chargeArm: ChargeArm
   mast: Mast | null
   antenna: Antenna | null
   dustCarry: { value: number }
@@ -217,6 +220,7 @@ function rigFor(root: Object3D): Rig {
     wheels: splitWheels(root),
     wheelRadius: roverTuning.wheelRadius,
     arm: rigArm(root),
+    chargeArm: createChargeArm(root),
     mast: rigMast(root),
     antenna: rigAntenna(root),
     dustCarry: { value: 0 },
@@ -414,6 +418,7 @@ function animate(rig: Rig, dt: number, time: number) {
   animateWheels(rig)
   if (rig.arm) animateArm(rig, rig.arm, dt, time)
   else ledFx.group.visible = false
+  animateChargeArm(rig.chargeArm, rig.root, dt, time)
   if (rig.mast) animateMast(rig, rig.mast, dt, time)
   if (rig.antenna) animateAntenna(rig.antenna, dt, time)
 }
@@ -571,7 +576,7 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   // A science stop set aside for Ginny: the arm lifts to its ready pose and waits there.
   const sciencePaused = roverTaskHeld() && roverActivity(useCampaign.getState().live.rover) != null
   const goal =
-    installGoal(rig, time) ?? cleaningGoal(rig, time) ?? chargeGoal(rig) ?? (sciencePaused ? null : scienceGoal(rig, time))
+    installGoal(rig, time) ?? cleaningGoal(rig, time) ?? (sciencePaused ? null : scienceGoal(rig, time))
   // Folding away runs at the pace of the job it finished.
   if (goal) arm.speed = goal.speed
   const speed = arm.speed
@@ -796,18 +801,6 @@ function cleaningGoal(rig: Rig, time: number): Goal | null {
   goalAim.normalize().multiplyScalar(0.6).addScaledVector(up, -0.8).normalize()
   const wobble = Math.sin(time * 5) * 0.05
   return { target: panel, aim: goalAim, tool: 'center', twist: wobble, speed: roverArmTuning.cleanSpeed, grit: 0 }
-}
-
-/** Charging Ginny: the arm reaches over and holds its tool against her side until the pack is full. */
-function chargeGoal(rig: Rig): Goal | null {
-  if (!roverLive.charging) return null
-  const port = goalTarget.set(roverLive.craft.x, roverLive.craft.y + roverArmTuning.chargePortHeight, roverLive.craft.z)
-  // Come in level from Percy's side, tipped a little down, like a plug going in.
-  const shoulder = rig.arm!.joints[0].getWorldPosition(local)
-  goalAim.copy(port).sub(shoulder)
-  goalAim.addScaledVector(up, -goalAim.dot(up))
-  goalAim.normalize().multiplyScalar(0.85).addScaledVector(up, -0.5).normalize()
-  return { target: port, aim: goalAim, tool: 'center', twist: 0, speed: roverArmTuning.chargeSpeed, grit: 0 }
 }
 
 const installArea: Record<UpgradePart, InstallArea> = {

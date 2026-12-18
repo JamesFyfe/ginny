@@ -120,6 +120,12 @@ export type Campaign = {
    * Not saved: a reload starts the wait again.
    */
   besideIdle?: number
+  /**
+   * Real seconds Percy's charge arm has been reaching for Ginny, up to
+   * campaignTuning.chargeLinkSeconds, when it is plugged in and Percy's power flows.
+   * Back to 0 when she lifts off, moves out of reach or is full. Not saved.
+   */
+  chargeLink?: number
   /** Samples in Ginny's sample box, waiting for the hand-over at Percy's arm. */
   carried: CarriedSample[]
   /** Samples in Percy's lab. */
@@ -654,8 +660,15 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   const sun = spinning ? 0 : sunlight(campaign.absSeconds)
   // Parked, the pack keeps itself warm at night; in flight the motors do.
   const heating = spinning ? 0 : heatingWatts(campaign.owned, campaign.absSeconds, tick.craft ?? null)
-  const topUp = tick.grounded && !spinning ? percyChargeWatts(tick.roverDistance, campaign.owned) : 0
   const power = powerFor(campaign)
+  // Parked in reach and not full: the charge arm reaches over, and Percy's power flows once it is plugged in.
+  const wantsCharge =
+    tick.grounded === true &&
+    !spinning &&
+    besidePercy(tick.roverDistance) &&
+    batteryFraction(campaign.batteryWh, power) < campaignTuning.chargedFraction
+  const topUp = wantsCharge && chargeLinked(campaign) ? percyChargeFor(campaign.owned) : 0
+  const chargeLink = wantsCharge ? Math.min(campaignTuning.chargeLinkSeconds, (campaign.chargeLink ?? 0) + tick.dt) : 0
   const panel = panelFactor(campaign.panelDust)
   // The rotors draw over real seconds; the panel, Percy and the heater work over game seconds.
   const flown = stepBattery(campaign.batteryWh, tick.dt, tick.drawWatts, 0, campaignTuning.weather, panel, power)
@@ -668,9 +681,8 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   const peakAgl = tick.airborne && tick.agl != null ? Math.max(campaign.peakAgl, tick.agl) : campaign.peakAgl
   // Beside Percy it waits for Ginny while she uses it or charges from it, and for a minute after.
   const beside = tick.grounded === true && besidePercy(tick.roverDistance)
-  const charging = topUp > 0 && batteryFraction(campaign.batteryWh, power) < campaignTuning.chargedFraction
-  const besideIdle = beside ? (tick.usingPercy || charging ? 0 : (campaign.besideIdle ?? 0) + tick.dt) : undefined
-  const stepped = { ...campaign, batteryWh, absSeconds, panelDust, peakAgl, besideIdle }
+  const besideIdle = beside ? (tick.usingPercy || wantsCharge ? 0 : (campaign.besideIdle ?? 0) + tick.dt) : undefined
+  const stepped = { ...campaign, batteryWh, absSeconds, panelDust, peakAgl, besideIdle, chargeLink }
   // The link only runs on the ground with the rotors stopped; otherwise the queue waits where it is.
   let next =
     tick.airborne || spinning ? refreshMissions(stepped) : advanceOutbound(stepped, gameDt, tick.roverDistance)
@@ -973,8 +985,11 @@ function advanceWait(
       percyChargeWatts(roverDistance, campaign.owned),
   )
   const absSeconds = addSeconds(campaign.absSeconds, seconds)
+  // Asleep beside Percy, its charge arm is plugged in for as long as the pack takes in power.
+  const needsCharge = batteryFraction(batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction
+  const chargeLink = besidePercy(roverDistance) && needsCharge ? campaignTuning.chargeLinkSeconds : 0
   // Step in two so an analysis that returns part way through can pay before the rest.
-  const next = labStep(advanceOutbound({ ...campaign, batteryWh, absSeconds }, seconds, roverDistance))
+  const next = labStep(advanceOutbound({ ...campaign, batteryWh, absSeconds, chargeLink }, seconds, roverDistance))
   return departureNews(campaign, tellStory(campaign, advanceRover(next, campaign.absSeconds, seconds, craft, holdRover)))
 }
 
@@ -1096,6 +1111,16 @@ export function chargingFromPercy(campaign: Pick<Campaign, 'batteryWh' | 'owned'
  */
 export function waitingForGinny(campaign: Pick<Campaign, 'besideIdle'>, roverDistance: number, grounded: boolean): boolean {
   return grounded && besidePercy(roverDistance) && (campaign.besideIdle ?? 0) < campaignTuning.besideWaitSeconds
+}
+
+/** Percy's charge arm is plugged into Ginny: its power flows (see chargeLinkSeconds). */
+export function chargeLinked(campaign: Pick<Campaign, 'chargeLink'>): boolean {
+  return (campaign.chargeLink ?? 0) >= campaignTuning.chargeLinkSeconds
+}
+
+/** How far Percy's charge arm is through reaching for Ginny, 0 stowed .. 1 plugged in. */
+export function chargeLinkProgress(campaign: Pick<Campaign, 'chargeLink'>): number {
+  return Math.min(1, Math.max(0, (campaign.chargeLink ?? 0) / campaignTuning.chargeLinkSeconds))
 }
 
 /** Watts Percy's RTG gives Ginny when she is parked within arm's reach, rotors stopped; 0 farther off. */

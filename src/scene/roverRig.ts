@@ -24,8 +24,12 @@ export const roverLive = {
   panelDust: 0,
   /** How fast the arm's busiest joint is turning, rad/s, for the servo sound. */
   armSpeed: 0,
-  /** Ginny is parked in reach, rotors stopped, and not full: the arm plugs in to charge her. */
+  /** Ginny is parked in reach, rotors stopped, and not full: the charge arm reaches over to plug in. */
   charging: false,
+  /** How far the charge arm is through plugging in, 0..1 (the campaign's charge link). */
+  chargeLink: 0,
+  /** Watts flowing from Percy through the charge arm; 0 until it is plugged in. */
+  percyWatts: 0,
   /** The arm model is folded away. For show only: drive permission never waits on it. */
   armStowed: true,
   /** How fast the mast head (and high-gain antenna) is turning, rad/s, for its servo sound. */

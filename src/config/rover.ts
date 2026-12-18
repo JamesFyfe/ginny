@@ -240,9 +240,56 @@ export const roverArmTuning = {
   jetStandoff: 0.45,
   /** Joint speed while fitting an upgrade, rad/s: brisk, since the install is short. */
   installSpeed: 1.4,
-  /** Charging: the arm plugs into Ginny's side this high above her feet, and moves at this speed, rad/s. */
-  chargePortHeight: 0.2,
-  chargeSpeed: 0.9,
+} as const
+
+/**
+ * Percy's charge arm: a slim telescoping boom on a swivel post, mid-deck, carrying the RTG's power, separate from the robotic arm (which fits upgrades, cleans the panel
+ * and takes samples). Parked in reach, it swings round, telescopes out and plugs into
+ * Ginny's side over campaignTuning.chargeLinkSeconds; Percy's power flows once it is in.
+ * Positions are in the rover's frame (x right, y up from the wheels' contact, z back).
+ */
+export const roverChargeArmTuning = {
+  /** Foot of the swivel, mid-deck, so the boom clears the deck's edge whichever side Ginny is on. */
+  mount: { x: 0.35, y: 1.44, z: 0.15 },
+  /**
+   * Swivel post: the boom pivots this far above the mount, stowed and raised. The
+   * post telescopes up while the boom swings round, so it clears the deck on the way down.
+   */
+  postHeight: 0.1,
+  postRaised: 0.55,
+  postRadius: 0.045,
+  /** Stowed: lying along the deck toward the nose (yaw from +z, radians), tipped a hair down. */
+  stowYaw: Math.PI,
+  stowPitch: -0.05,
+  /** Nested tubes, widest first; each this long, keeping `overlap` metres inside the next when fully out. */
+  segments: 6,
+  segmentLength: 0.95,
+  overlap: 0.1,
+  radiusOuter: 0.028,
+  radiusInner: 0.011,
+  tubeColour: '#d9d5cc',
+  /** The plug on the end, and where on Ginny it goes in: her side facing Percy, this high above her feet. */
+  plugLength: 0.07,
+  plugRadius: 0.02,
+  plugColour: '#c9a24a',
+  portHeight: 0.2,
+  /** The plug stops this far from Ginny's centre line, at her skin. */
+  portInset: 0.08,
+  /** Share of the link time spent swinging round; the rest telescopes out. */
+  swingShare: 0.3,
+  /** Seconds to pull back in and lie down again once unplugged. */
+  retractSeconds: 1.4,
+  /**
+   * Power pulses running down the boom while Percy charges her: count, and speed in
+   * metres a second at the stock charge; faster and brighter with each Charge link.
+   */
+  pulseCount: 4,
+  pulseSpeed: 2.2,
+  pulseRadius: 0.022,
+  pulseColour: '#8ff0ff',
+  /** Glow round the plug while power flows, metres, and how fast it throbs (Hz at the stock charge). */
+  glowRadius: 0.06,
+  glowHz: 1.6,
 } as const
 
 /**

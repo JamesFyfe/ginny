@@ -29,13 +29,13 @@ import {
   type FlightState,
 } from '../game/flight.ts'
 import { framing, missionById, missions, type CameraView, type ShotDef, type ShutterContext } from '../game/mission.ts'
-import { shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
+import { chargeLinkProgress, shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
 import { startSampleArm } from './sampleArm.ts'
 import { createWorldObstacles, type ObstacleIndex } from '../game/obstacles.ts'
 import { outsideWorld, worldEdgeDistance } from '../game/playArea.ts'
 import { axesFromQuat } from '../game/quat.ts'
 import { terrainHeight, createTerrain } from '../game/terrain.ts'
-import { flightConfigFor, powerFor, windScaleFor } from '../game/upgrades.ts'
+import { flightConfigFor, percyChargeFor, powerFor, windScaleFor } from '../game/upgrades.ts'
 import { batteryFraction } from '../game/power.ts'
 import { zeroStick } from '../game/input.ts'
 import { clamp } from '../game/vec.ts'
@@ -296,7 +296,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // Within reach of Percy's arm: the workshop, cleaning and the hand-over.
     const parkedByRover = !state.airborne && range.horizontal <= campaignTuning.armRadius
     const cleaning = superviseCleaning(parkedByRover && !state.crashed && !rotorsTurning(state.rotorSpeed), range.horizontal)
-    // Parked in reach with the rotors stopped and the pack not full: Percy's arm plugs in to charge her.
+    // Parked in reach with the rotors stopped and the pack not full: Percy's charge arm
+    // reaches over, and its power flows once the plug is in (the campaign's charge link).
     {
       const live = useCampaign.getState().live
       roverLive.charging =
@@ -304,6 +305,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         !state.crashed &&
         !rotorsTurning(state.rotorSpeed) &&
         batteryFraction(live.batteryWh, powerFor(live)) < campaignTuning.chargedFraction
+      roverLive.chargeLink = roverLive.charging ? (sleeping ? 1 : chargeLinkProgress(live)) : 0
+      roverLive.percyWatts = roverLive.chargeLink >= 1 ? percyChargeFor(live.owned) : 0
     }
     let shutterPressed = false
     let shutterOnboard = false

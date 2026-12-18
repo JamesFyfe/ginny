@@ -26,7 +26,9 @@ import {
   wakeFromSleep,
   type Campaign,
   type SleepRun,
+  chargeLinked,
 } from './campaign.ts'
+import { campaignTuning } from '../config/campaign.ts'
 import { missions as missionDefs, type MissionState, type ShutterContext } from './mission.ts'
 import { batteryFraction } from './power.ts'
 import { roverPose } from './rover.ts'
@@ -391,6 +393,23 @@ describe('time skips', () => {
     const beside = waitSeconds(night, 1800, 3)
     const away = waitSeconds(night, 1800, 100)
     expect(beside.batteryWh).toBeGreaterThan(away.batteryWh + 4)
+  })
+
+  it('starts Percy\'s charge only once its charge arm is plugged in, and unplugs on liftoff', () => {
+    const night = { ...createCampaign(), absSeconds: 0, batteryWh: 0.5 }
+    const parked = { ...tick(0.5, 0, 3), grounded: true, rotorSpeed: 0, clockRate: 20 }
+    let c = night
+    // Reaching over: no power yet.
+    for (let t = 0; t + 0.5 < campaignTuning.chargeLinkSeconds; t += 0.5) c = stepCampaign(c, parked)
+    expect(chargeLinked(c)).toBe(false)
+    expect(c.batteryWh).toBeLessThanOrEqual(night.batteryWh)
+    c = stepCampaign(c, parked)
+    expect(chargeLinked(c)).toBe(true)
+    const plugged = stepCampaign(c, parked)
+    expect(plugged.batteryWh).toBeGreaterThan(c.batteryWh)
+    // The rotors spin up: the arm lets go at once.
+    const off = stepCampaign(plugged, { ...parked, rotorSpeed: 0.3 })
+    expect(off.chargeLink).toBe(0)
   })
 
   it('does not skip time when the link cannot carry the file', () => {
