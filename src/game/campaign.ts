@@ -98,7 +98,7 @@ export type Outbound = {
   baseInsight: number
 }
 
-/** Where the craft restarts after a crash: the last landing beside the rover. */
+/** Where Ginny sits parked: her spot at a save beside Percy, or at her last liftoff. */
 export type CraftSpawn = { x: number; z: number; yaw: number }
 
 export type Campaign = {

@@ -92,7 +92,7 @@ type SimBag = {
   crashTimer: number
   /**
    * Seconds since NASA shut Ginny down for flying off the mission area, or -1.
-   * The rotors stay off until the last save is restored.
+   * The rotors stay off until the campaign is put back as it was at liftoff.
    */
   terminated: number
   /** The physics pose one fixed step back. The craft is drawn between it and `state`, so frames do not judder. */
@@ -163,7 +163,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   }, [])
 
   useLayoutEffect(() => {
-    // Behind the craft, which starts at the last save point's spot rather than always the pad.
+    // Behind the craft, which starts where the campaign last parked it rather than always the pad.
     const { position, yaw } = sim.current.state
     camera.position.set(
       position.x + Math.sin(yaw) * cameraTuning.chaseDistance,
@@ -282,7 +282,12 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (advanced.previous) rememberPose(bag, advanced.previous)
     // The gimbal keeps its aim for the whole flight, landings for a shot included.
     // A new flight starts it level and ahead, unless you are looking through it at liftoff.
-    if (advanced.state.airborne && !bag.state.airborne && bag.cameraMode !== 'drone') resetGimbal(bag)
+    const liftoff = advanced.state.airborne && !bag.state.airborne && !bag.state.crashed
+    if (liftoff && bag.cameraMode !== 'drone') resetGimbal(bag)
+    // A crash on this flight puts everything back as it was here, on the ground.
+    if (liftoff && bag.terminated < 0) {
+      useCampaign.getState().noteLiftoff({ x: bag.state.position.x, z: bag.state.position.z, yaw: bag.state.yaw })
+    }
     bag.state = advanced.state
     bag.accumulator = advanced.accumulator
 
@@ -675,7 +680,7 @@ function placeRover(
   return pose
 }
 
-/** The last save point's parked spot beside the rover, or the pad. */
+/** Where the campaign says Ginny is parked: her last liftoff spot after a crash, or the pad. */
 function craftAtSpawn(): FlightState {
   const start = spawnStart(useCampaign.getState().live.spawn, groundAt)
   return createFlightState({ position: start.position, yaw: start.yaw })

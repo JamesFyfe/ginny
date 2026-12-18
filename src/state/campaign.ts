@@ -36,6 +36,11 @@ import { readResume, saveFromCampaign, subscribeSaveRehydrate, useSave, writeRes
 type CampaignStore = {
   live: Campaign
   savePoint: Campaign
+  /**
+   * The campaign and Ginny's spot at her last liftoff: what a crash (or the restart
+   * key) puts back. Null before the first flight, when the save point stands in.
+   */
+  flightStart: FlightStart | null
   spoolDown: boolean
   /** Board: show mission `id` and aim the shutter at it first. Allowed any time. */
   focus: (id: string) => void
@@ -74,6 +79,8 @@ type CampaignStore = {
    * reload puts Ginny back here with everything done so far. Throttled.
    */
   autosave: (craft: ResumePose) => void
+  /** Ginny has just left the ground from `craft`: remember the campaign as it was, for a crash. */
+  noteLiftoff: (craft: ResumePose) => void
   commit: () => void
   restore: () => void
   /** Dismiss update `id` from the screen (it stays in the log), or every one. */
@@ -113,22 +120,28 @@ function diverged(live: Campaign, saved: Campaign): boolean {
   )
 }
 
-function applySaved(saved: Campaign): Pick<CampaignStore, 'live' | 'savePoint' | 'spoolDown' | 'sleep'> {
+/** The campaign as Ginny left the ground, and where she was parked. */
+export type FlightStart = { campaign: Campaign; craft: ResumePose }
+
+type Started = Pick<CampaignStore, 'live' | 'savePoint' | 'flightStart' | 'spoolDown' | 'sleep'>
+
+function applySaved(saved: Campaign): Started {
   const point = cloneCampaign(saved)
-  return { live: point, savePoint: cloneCampaign(point), spoolDown: false, sleep: null }
+  return { live: point, savePoint: cloneCampaign(point), flightStart: null, spoolDown: false, sleep: null }
 }
 
 /**
  * The save at Percy, with the resume point on top when it is as new or newer: the
  * live game picks up where Ginny last landed; a crash still restores the save at Percy.
  */
-function startFrom(saved: Campaign): Pick<CampaignStore, 'live' | 'savePoint' | 'spoolDown' | 'sleep'> {
+function startFrom(saved: Campaign): Started {
   const applied = applySaved(saved)
   const resume = readResume()
   if (!resume || resume.state.absSeconds < saved.absSeconds - 1) return applied
   const live = { ...campaignFromSave(resume.state), spawn: { ...resume.craft } }
   resumeMark = { campaign: live, craft: { ...resume.craft }, at: 0 }
-  return { ...applied, live }
+  // A crash before the first flight of this session goes back to where the game resumed.
+  return { ...applied, live, flightStart: { campaign: cloneCampaign(live), craft: { ...resume.craft } } }
 }
 
 /** The last resume write: what it held and when (performance seconds). */
@@ -156,8 +169,8 @@ function spawnPose(campaign: Campaign): ResumePose {
 /** The line after a crash restart: it says the charge it restarted with when that is low. */
 export function restartNotice(saved: Campaign): string {
   const pct = Math.round(batteryFraction(saved.batteryWh, powerFor(saved)) * 100)
-  if (pct >= campaignTuning.restartChargeHint * 100) return 'Restarted from the last save at Percy.'
-  return `Restarted from the last save at Percy, with ${pct}% charge. Let it charge before you fly again.`
+  if (pct >= campaignTuning.restartChargeHint * 100) return 'Back to just before your last flight.'
+  return `Back to just before your last flight, with ${pct}% charge. Let it charge before you fly again.`
 }
 
 /** Real seconds a sleep plays over: longer sleeps run longer, up to the cap at a sol. Installs run at the normal clock. */
@@ -268,15 +281,25 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     if (mark && !diverged(live, mark.campaign) && !spawnMoved(mark.craft, craft)) return
     storeResume(cloneCampaign(live), craft)
   },
+  noteLiftoff: (craft) => {
+    if (get().sleep) return
+    const campaign = { ...cloneCampaign(get().live), spawn: { ...craft } }
+    set({ flightStart: { campaign, craft: { ...craft } } })
+    // A reload mid-flight lands where a crash would: back on the ground here.
+    storeResume(cloneCampaign(campaign), craft)
+  },
   commit: () => {
     const saved = { ...cloneCampaign(get().live), notice: '', noticeId: 0 }
-    set({ savePoint: saved })
+    // Saved parked: a crash before the next flight comes back here, never to before it.
+    set({ savePoint: saved, flightStart: { campaign: cloneCampaign(saved), craft: spawnPose(saved) } })
     useSave.setState(saveFromCampaign(saved))
     storeResume(saved, spawnPose(saved))
   },
   restore: () => {
     const noticeId = get().live.noticeId + 1
-    const point = get().savePoint
+    // Back to the last liftoff; before any flight, the save point.
+    const start = get().flightStart
+    const point = start ? { ...start.campaign, spawn: { ...start.craft } } : get().savePoint
     // The log runs on through a crash: what happened still happened, and the restart joins it.
     const live = { ...cloneCampaign(point), log: get().live.log.map((item) => ({ ...item })), notice: restartNotice(point), noticeId }
     set({ live, spoolDown: true, sleep: null })

@@ -26,7 +26,7 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['V', 'Sandbox: free fly camera on / off (WASD, Space/E up, Q down, Shift faster, wheel sets speed)'],
   ['Click the view', 'Capture the mouse and fly'],
   ['Mouse', 'Orbit the chase camera / tilt the onboard camera'],
-  ['Backspace', 'Restart from the last save'],
+  ['Backspace', 'Restart from before the last flight'],
   ['Esc', 'Free the mouse for the panels · again for the menu · closes windows'],
 ]
 
@@ -37,7 +37,7 @@ const gamepad: ReadonlyArray<[string, string]> = [
   ['Y', 'Switch camera'],
   ['X', 'Take a photo (onboard camera) · beside the rover, hand samples over or open the workshop'],
   ['A', 'Assisted / manual flight'],
-  ['B', 'Restart from the last save'],
+  ['B', 'Restart from before the last flight'],
 ]
 
 const titles: Record<MenuPage, string> = {

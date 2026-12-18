@@ -27,6 +27,7 @@ describe('campaign save point', () => {
     useCampaign.setState({
       live: fresh,
       savePoint: { ...fresh, missions: fresh.missions.map((mission) => ({ ...mission })) },
+      flightStart: null,
       spoolDown: false,
     })
     useSave.setState(saveFromCampaign(fresh))
@@ -46,8 +47,34 @@ describe('campaign save point', () => {
     const live = useCampaign.getState().live
     expect(live.files).toEqual([])
     expect(live.missions[0]?.status).toBe('available')
-    expect(live.notice).toMatch(/last save/)
+    expect(live.notice).toMatch(/last flight/)
     expect(useCampaign.getState().spoolDown).toBe(true)
+  })
+
+  it('puts a crash back to the last liftoff, keeping what was done before it', () => {
+    const shot = takePhoto(useCampaign.getState().live, unsaved)
+    useCampaign.setState({ live: shot })
+    useCampaign.getState().noteLiftoff({ x: 12, z: -7, yaw: 0.5 })
+    // In the air: something else changes, then she crashes.
+    useCampaign.setState({ live: { ...useCampaign.getState().live, insight: 999 } })
+    useCampaign.getState().restore()
+    const live = useCampaign.getState().live
+    expect(live.files).toHaveLength(1)
+    expect(live.insight).toBe(shot.insight)
+    expect(live.spawn).toEqual({ x: 12, z: -7, yaw: 0.5 })
+    expect(live.notice).toMatch(/just before your last flight/)
+    // A reload after the crash comes back to the same place.
+    expect(readResume()?.craft).toEqual({ x: 12, z: -7, yaw: 0.5 })
+  })
+
+  it('never goes back past a save made parked after the liftoff', () => {
+    useCampaign.getState().noteLiftoff({ x: 12, z: -7, yaw: 0.5 })
+    const shot = takePhoto(useCampaign.getState().live, unsaved)
+    useCampaign.setState({ live: shot })
+    useCampaign.getState().noteVisit(4, true, { x: 3, z: -2, yaw: 0.4 })
+    useCampaign.getState().restore()
+    expect(useCampaign.getState().live.files).toHaveLength(1)
+    expect(useCampaign.getState().live.spawn).toEqual({ x: 3, z: -2, yaw: 0.4 })
   })
 
   it('logs every update through the store, not hints, and keeps the log through a crash restart', () => {
@@ -55,7 +82,7 @@ describe('campaign save point', () => {
     expect(useCampaign.getState().live.hint).toBe('a hint')
     expect(useCampaign.getState().live.log).toEqual([])
     useCampaign.getState().restore()
-    expect(useCampaign.getState().live.log.map((item) => item.text)).toEqual([expect.stringMatching(/last save/)])
+    expect(useCampaign.getState().live.log.map((item) => item.text)).toEqual([expect.stringMatching(/last flight/)])
     useCampaign.getState().dismiss('all')
     useCampaign.getState().restore()
     const log = useCampaign.getState().live.log

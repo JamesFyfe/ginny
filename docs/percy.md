@@ -47,15 +47,15 @@ Built in `src/game/lab.ts`; tests in `lab.test.ts`.
 - **Analysis** takes the mission's `minutes` (5–60 game minutes) and is the **last step** of a sample mission. The mission completes and pays Insight when the result comes back and its files are all in; the board is re-checked then, so a result can open the next mission. The award and the result wait on screen as updates until dismissed, and stay in Menu · Log. The board and HUD show "Percy: analysing <sample>, 15 min". Sleep "until analysis is done" wakes right after the result.
 - **Materials:** analysed samples go into Percy's store. From tier 2, upgrades need one named sample as well as Insight ("Percy is refining the iron from the float rock"). Every required material comes from a required mission, so the player always has it.
 - Percy keeps sealed sample tubes like the real rover; the workshop shows how many are filled (`tubesFilled`).
-- A crash restores the last save point, carried samples included.
+- A crash puts everything back as it was at the last liftoff, carried samples included.
 
 ## Workshop
 
-Parked within reach of Percy's arm (`armRadius`, about 4.5 m from its centre; the pad is inside it) with the rotors stopped (E): buy upgrades, which the arm installs in a few real seconds at the normal clock (no fast-forward); the arm reaches out to Ginny and blows dust off the panel in a few seconds (the jet waits until the tool is there, or `cleanTiming.reachTimeout`); the visit sets a save point (built). F beside Percy hands samples over; E opens the workshop.
+Parked within reach of Percy's arm (`armRadius`, about 4.5 m from its centre; the pad is inside it) with the rotors stopped (E): buy upgrades, which the arm installs in a few real seconds at the normal clock (no fast-forward); the arm reaches out to Ginny and blows dust off the panel in a few seconds (the jet waits until the tool is there, or `cleanTiming.reachTimeout`); the visit writes the save (built). F beside Percy hands samples over; E opens the workshop.
 
 Power: parked within arm's reach with the rotors stopped, Percy's arm reaches over and plugs into Ginny's side and shares its RTG's power (`percyChargeWatts`, 10 W), day or night, until the pack is full; the HUD's battery block turns green with a bolt and a time to full, in game time, while it charges, so a visit is also a quick recharge: an empty pack fills in under 2 real minutes beside Percy, about 70 s with Charge link I and about 45 s with both links and Solar II. Far from Percy, only the panel charges: about 5 real minutes from empty in good sun on a clean panel, longer with dust or a low sun (`src/game/clock.test.ts`).
 
-Saves: the save point at Percy is what a crash restores (it says so when the charge it restarts with is low). Separately, every safe landing anywhere writes a **resume point** (`saveConfig.resumeKey`), so a reload puts Ginny back where she last landed with everything finished so far. A crash also resets the resume point, so reloading cannot undo it.
+Saves: a crash (or the restart key) puts Ginny back on the ground where her last flight began, with the campaign as it was at liftoff; it says so when the charge it restarts with is low. A save at Percy made after that liftoff is never undone. Every safe landing anywhere, and every liftoff, writes a **resume point** (`saveConfig.resumeKey`), so a reload puts Ginny back where she last sat with everything finished so far. A crash also resets the resume point, so reloading cannot undo it. The visit to Percy still writes the stored save.
 
 ## Sleep
 

@@ -7,7 +7,7 @@ describe('rover save point and respawn', () => {
   beforeEach(() => {
     useSave.persist.clearStorage()
     const fresh = createCampaign()
-    useCampaign.setState({ live: fresh, savePoint: cloneCampaign(fresh), spoolDown: false })
+    useCampaign.setState({ live: fresh, savePoint: cloneCampaign(fresh), flightStart: null, spoolDown: false })
     useSave.setState(saveFromCampaign(fresh))
   })
 

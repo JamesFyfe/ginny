@@ -17,7 +17,7 @@ export function Boundary() {
       <strong>Flight terminated by NASA</strong>
       <span>
         Ginny flew outside the approved mission area against flight instructions. Mission control has cut power to the
-        rotors. Restoring the last save…
+        rotors. Going back to before this flight…
       </span>
     </div>
   )

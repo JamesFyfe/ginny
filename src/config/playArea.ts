@@ -71,6 +71,6 @@ export const playArea: PlayAreaLayout = {
 export const boundaryTuning = {
   /** Metres inside the edge at which the HUD warns. */
   warnWithin: 250,
-  /** Seconds the termination notice shows before the last save is restored. */
+  /** Seconds the termination notice shows before Ginny is put back where the flight began. */
   terminatedHoldSeconds: 7,
 } as const
