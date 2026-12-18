@@ -92,12 +92,12 @@ export function Hud() {
       </div>
       <div className={`hud-battery ${level}${charging ? ` charging ${source}` : ''}`}>
         <div className="hud-row hud-battery-row">
-          <ChargeLine readout={readout} full={fraction >= campaignTuning.chargedFraction} toFull={toFull} level={level} />
           <span className={`value hud-pct ${level}`}>
             {charging ? <BoltIcon className="hud-bolt" /> : null}
             {pct}
             <small>%</small>
           </span>
+          <ChargeLine readout={readout} full={fraction >= campaignTuning.chargedFraction} toFull={toFull} level={level} />
         </div>
         <div className={`meter ${level}${charging ? ` charging ${source}` : ''}`} aria-hidden="true">
           <span style={{ width: `${pct}%` }} />
@@ -217,7 +217,7 @@ function shortWait(seconds: number): string {
 }
 
 /**
- * The line above the battery bar, parked: what the panel gives (the moon when the sun
+ * The line above the battery bar, right of the percentage, parked: what the panel gives (the moon when the sun
  * is down), what Percy's charger gives (dots while it plugs in), the heater's draw at
  * night, and the time to full. In flight, or with the rotors turning, it only says
  * when the pack is low.
@@ -284,8 +284,8 @@ function PanelHealth({ readout, dust, parked }: { readout: ChargeReadout; dust: 
   const sunlight = solar.sun * solar.air
   return (
     <div className={dirty ? 'hud-panel dirty' : 'hud-panel'}>
-      <span className="hud-panel-total" title="Solar panel output now: sunlight × clean panel">
-        <span className="hud-word">Panel</span>
+      <span className="hud-panel-total" title="Solar efficiency: the panel's output now as a share of its peak (sunlight × clean panel)">
+        <span className="hud-word">Solar Eff.</span>
         {Math.round(solar.effectiveness * 100)}
         <small>%</small>
       </span>
@@ -300,7 +300,6 @@ function PanelHealth({ readout, dust, parked }: { readout: ChargeReadout; dust: 
         value={dustShare}
         tone={dirty ? 'bad' : dust >= 0.3 ? 'warn' : 'dust'}
         title={`Dust on the panel ${dustPct}%: the panel gives ${Math.round(solar.panel * 100)}%`}
-        label={dust >= dustTuning.showAbove ? `${dustPct}%` : undefined}
       />
       {dirty ? (
         <span className="hud-panel-tip" title="Land beside Percy and press E">
@@ -316,13 +315,11 @@ function Gauge({
   value,
   title,
   tone,
-  label,
 }: {
   word: string
   value: number
   title: string
   tone?: 'warn' | 'bad' | 'dust'
-  label?: string
 }) {
   const share = Math.round(Math.min(1, Math.max(0, value)) * 100)
   return (
@@ -331,7 +328,6 @@ function Gauge({
       <span className="hud-gauge-bar" aria-hidden="true">
         <span style={{ width: `${share}%` }} />
       </span>
-      {label ? <small>{label}</small> : null}
     </span>
   )
 }

@@ -197,8 +197,12 @@ body {
   display: inline-flex;
   align-items: center;
   flex: none;
-  margin-left: auto;
   font-size: 20px;
+}
+
+/* Charging, on the right of the percentage */
+.hud-battery-row > :last-child {
+  margin-left: auto;
 }
 
 .hud-level {
@@ -437,8 +441,10 @@ body {
   background: var(--ui-bad);
 }
 
-.hud-gauge small {
-  font-size: 10px;
+/* Same width for each gauge's word, so the bars come out the same length */
+.hud-gauge .hud-word {
+  flex: none;
+  width: 3.2em;
 }
 
 /* Over half covered: hard to miss, with what to do about it */
