@@ -69,8 +69,8 @@ describe('Percy waits for Ginny beside it', () => {
       callPercy: usingPercy,
     })
   const close = campaignTuning.armRadius - 0.5
-  const look = campaignTuning.landWaitSeconds
   const wait = campaignTuning.besideWaitSeconds
+  const look = wait
 
   it('stops and watches her a few seconds after she lands near it, then drives on', () => {
     let campaign = ready
@@ -80,7 +80,7 @@ describe('Percy waits for Ginny beside it', () => {
     expect(campaign.rover.distance).toBeGreaterThan(0)
   })
 
-  it('waits a minute once she opens the workshop, starting over while she uses it', () => {
+  it('waits as long again once she opens the workshop, starting over while she uses it', () => {
     let campaign = step(ready, close, true, true)
     for (let i = 0; i < wait - 5; i += 1) campaign = step(campaign, close, true)
     campaign = step(campaign, close, true, true)

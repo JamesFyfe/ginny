@@ -121,8 +121,8 @@ export type Campaign = {
   /** Null means the pad. */
   spawn: CraftSpawn | null
   /**
-   * Real seconds Ginny has sat near Percy without using it (landWaitSeconds, or
-   * besideWaitSeconds once she has called it over). Not saved: a reload starts the wait again.
+   * Real seconds Ginny has sat near Percy without using it (besideWaitSeconds).
+   * Not saved: a reload starts the wait again.
    */
   besideIdle?: number
   /**
@@ -717,8 +717,8 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   const notFull = batteryFraction(campaign.batteryWh, power) < campaignTuning.chargedFraction
   const chargeRequested =
     campaign.chargeRequested === true && tick.grounded === true && besidePercy(tick.roverDistance) && notFull
-  // Near Percy it stops and waits for Ginny: a few seconds, or while she uses it or charges
-  // from it and a minute after once she has called it over.
+  // Near Percy it stops and waits for Ginny: while she uses it or charges from it, and
+  // besideWaitSeconds while she does not.
   const beside = tick.grounded === true && nearPercy(tick.roverDistance)
   const besideIdle = beside ? (tick.usingPercy || chargeRequested ? 0 : (campaign.besideIdle ?? 0) + tick.dt) : undefined
   const percyCalled = beside && (campaign.percyCalled === true || tick.callPercy === true || chargeRequested)
@@ -1264,21 +1264,16 @@ export function requestCharge(campaign: Campaign, roverDistance: number): Campai
 }
 
 /**
- * Percy stops for Ginny landed near it (nearPercy) and watches her for landWaitSeconds.
- * Once she has called it over (workshop, charge) it waits while she uses it or charges
- * from it, and for besideWaitSeconds after; then it drives on or goes back to its rock.
+ * Percy stops for Ginny landed near it (nearPercy) and watches her. It waits while she
+ * uses it or charges from it, and for besideWaitSeconds when she is not, before or
+ * after; then it drives on or goes back to its rock.
  */
 export function waitingForGinny(
-  campaign: Pick<Campaign, 'besideIdle' | 'percyCalled'>,
+  campaign: Pick<Campaign, 'besideIdle'>,
   roverDistance: number,
   grounded: boolean,
 ): boolean {
-  return grounded && nearPercy(roverDistance) && (campaign.besideIdle ?? 0) < besideWaitFor(campaign)
-}
-
-/** How long Percy waits for Ginny near it: a few seconds, or a minute once she has called it over. */
-export function besideWaitFor(campaign: Pick<Campaign, 'percyCalled'>): number {
-  return campaign.percyCalled ? campaignTuning.besideWaitSeconds : campaignTuning.landWaitSeconds
+  return grounded && nearPercy(roverDistance) && (campaign.besideIdle ?? 0) < campaignTuning.besideWaitSeconds
 }
 
 /** Percy's charge arm is plugged into Ginny: its power flows (see chargeLinkSeconds). */
