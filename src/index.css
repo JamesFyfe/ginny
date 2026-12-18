@@ -389,6 +389,12 @@ body {
   color: var(--ui-text);
 }
 
+.hud-panel-total .hud-panel-icon {
+  align-self: center;
+  margin-right: 3px;
+  color: var(--ui-sun);
+}
+
 .hud-panel-total small {
   font-size: 9px;
   color: var(--ui-dim);

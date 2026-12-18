@@ -72,6 +72,16 @@ export function FlameIcon(props: IconProps) {
   )
 }
 
+/** The solar panel on its mast. */
+export function PanelIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.5 3.5h11l-1.2 7h-8.6z" />
+      <path d="M8 3.5v7M3.1 7h9.8M8 10.5v3M5.5 13.5h5" />
+    </Icon>
+  )
+}
+
 export function ClockIcon(props: IconProps) {
   return (
     <Icon {...props}>

@@ -20,6 +20,7 @@ import {
   ClockIcon,
   FlameIcon,
   MoonIcon,
+  PanelIcon,
   PlugIcon,
   SunIcon,
   SunLowIcon,
@@ -285,7 +286,8 @@ function PanelHealth({ readout, dust, parked }: { readout: ChargeReadout; dust: 
   return (
     <div className={dirty ? 'hud-panel dirty' : 'hud-panel'}>
       <span className="hud-panel-total" title="Solar efficiency: the panel's output now as a share of its peak (sunlight × clean panel)">
-        <span className="hud-word">Solar Eff.</span>
+        <PanelIcon className="hud-panel-icon" />
+        <span className="hud-word">Efficiency</span>
         {Math.round(solar.effectiveness * 100)}
         <small>%</small>
       </span>
