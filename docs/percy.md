@@ -1,13 +1,13 @@
 # Percy
 
-Updated Dec 16, 2026. Percy is Perseverance: the rover Ginny works with. Built behaviour is in `src/config/rover.ts` and `src/game/rover.ts`; this doc marks what is **(target)**.
+Updated Dec 17, 2026. Percy is Perseverance: the rover Ginny works with. Built behaviour is in `src/config/rover.ts` and `src/game/rover.ts`; this doc marks what is **(target)**.
 
 Goals: the player sees Percy **moving** for a fair share of the time they are awake (aim for 30–40% of waking daytime), Percy **finds things itself**, and Percy **analyses** what Ginny brings back.
 
 ## Clock
 
 - Awake, the game clock runs at `timeTuning.clockRate` (20×): a Mars minute is 3 s, daylight about 38 real minutes. Ginny's flight and her rotors' power draw stay in real seconds; the sun, Percy, charging, the radio and the lab run on the game clock. Sleep skips the rest (nights, mostly).
-- The clock holds while the workshop is open, and the menu pauses everything.
+- The clock holds while the workshop is open, and the menu pauses everything. The Resources window (R) does not hold it.
 - Percy drives at 0.75 m/s as seen on screen (`roverTuning.speed`, game units), only between 06:00 and 18:00 local time (sunrise is about 05:50, sunset about 18:15): about 37 real minutes and 1.6 km a sol. Night pauses driving and science.
 
 ## Driving
@@ -39,7 +39,7 @@ Once or twice a leg Percy parks to work a rock in front of its wheels: abrade, d
 | At Sinter | **The tone** in SuperCam's microphone | The tone |
 | Umbra → foothills | The tone strongest toward the summit | Relay ridge context, The climb |
 
-**Materials Percy finds.** Three science stops turn up a material instead, which Percy keeps: it goes straight into its store for the workshop, with no sample to fetch (`material` in `finds.json`). Each is found on the leg before the upgrades that use it are offered (`content.test.ts`).
+**Materials Percy finds.** Three science stops turn up a material instead, which Percy keeps: one unit goes straight into its store for the workshop, with no sample to fetch, if the store has room (`material` in `finds.json`). They are a bonus: each of these materials also has deposits ([upgrades.md](upgrades.md#materials)).
 
 | Leg | Find | Feeds |
 | --- | --- | --- |
@@ -51,16 +51,16 @@ Once or twice a leg Percy parks to work a rock in front of its wheels: abrade, d
 
 Built in `src/game/lab.ts`; tests in `lab.test.ts`.
 
-- Ginny collects samples with **F** on a mission's `sample` shot, inside its circle, landed or hovering under 0.6 m, from either camera view; her telescoping side arm slides out to the ground: the scoop (loose or soft material only) once the Sample scoop is fitted, the drill (rock and ice) with the Drill sampler (see [upgrades.md](upgrades.md)). She carries one at a time, two with the sampler. A full box or a missing drill is refused with a plain line. Each mission's sample is taken once. The HUD shows the sample box ("Sample box: Spherule glass (1/2)").
-- **Hand-over:** land beside Percy within arm's reach (`armRadius`) with the rotors stopped and press **F** to open the sample box. Percy's arm reaches to Ginny's body and takes every carried sample. Nothing is handed over without the key press.
-- **Analysis** takes the mission's `minutes` (5–60 game minutes) and is the **last step** of a sample mission. The mission completes and pays Insight when the result comes back and its files are all in; the board is re-checked then, so a result can open the next mission. The award and the result wait on screen as updates until dismissed, and stay in Menu · Log. The board and HUD show "Percy: analysing <sample>, 15 min". Sleep "until analysis is done" wakes right after the result.
-- **Materials:** analysed samples go into Percy's store, with what it keeps from its own finds. From the Knolls on, upgrades need one named material as well as Insight. Every material a required upgrade needs comes from a required mission, so the player always has it; optional upgrades need optional samples or Percy's finds ([upgrades.md](upgrades.md)).
+- Ginny collects samples with **F** on a mission's `sample` shot or at a resource deposit ([upgrades.md](upgrades.md#materials)), inside its circle, landed or hovering under 0.6 m, from either camera view; her telescoping side arm slides out to the ground: the scoop (loose or soft material only) once the Sample scoop is fitted, the drill (rock and ice) with the Drill sampler (see [upgrades.md](upgrades.md)). She carries one at a time, two with the sampler. A full box or a missing drill is refused with a plain line. Each mission's sample is taken once; a deposit gives two or three. The HUD shows the sample box ("Sample box: Spherule glass (1/2)").
+- **Hand-over:** land beside Percy within arm's reach (`armRadius`) with the rotors stopped and press **F** to open the sample box. Percy's arm reaches to Ginny's body and takes every carried sample its store has room for; with the store full it refuses with a hint to discard something in Resources (R). Nothing is handed over without the key press.
+- **Analysis** takes the mission's `minutes` (5–60 game minutes), 10 for a deposit, and is the **last step** of a sample mission. A deposit's first analysis pays 10 Insight; later ones only fill the store. The mission completes and pays Insight when the result comes back and its files are all in; the board is re-checked then, so a result can open the next mission. The award and the result wait on screen as updates until dismissed, and stay in Menu · Log. The board and HUD show "Percy: analysing <sample>, 15 min". Sleep "until analysis is done" wakes right after the result.
+- **Materials:** each analysed sample adds a unit of its material to Percy's store (6 slots, 10 with the Sample rack), with what it keeps from its own finds. Every upgrade but the scoop uses one or two units, used up by the install ([upgrades.md](upgrades.md#materials)).
 - Percy keeps sealed sample tubes like the real rover; the workshop shows how many are filled (`tubesFilled`).
 - A crash puts everything back as it was at the last liftoff, carried samples included.
 
 ## Workshop
 
-Parked within reach of Percy's arm (`armRadius`, about 4.5 m from its centre; the pad is inside it) with the rotors stopped (E): buy upgrades, which the arm installs in a few real seconds at the normal clock (no fast-forward); the arm reaches out to Ginny and blows dust off the panel in a few seconds (the jet waits until the tool is there, or `cleanTiming.reachTimeout`); the visit writes the save (built). F beside Percy hands samples over; E opens the workshop.
+Parked within reach of Percy's arm (`armRadius`, about 4.5 m from its centre; the pad is inside it) with the rotors stopped (E): buy upgrades (a Resources tab, also R, shows the store), which the arm installs in a few real seconds at the normal clock (no fast-forward); the arm reaches out to Ginny and blows dust off the panel in a few seconds (the jet waits until the tool is there, or `cleanTiming.reachTimeout`); the visit writes the save (built). F beside Percy hands samples over; E opens the workshop.
 
 Power: Percy only charges Ginny once she asks: **C** (or the Charge button) in the workshop. Then, parked within arm's reach with the rotors stopped, and once Percy has finished coming over, Percy's **charge arm** (a slim telescoping boom on a swivel post at the front of the deck, behind the mast, separate from the robotic arm, `roverChargeArmTuning`) raises its post, swings round level over the left of the deck (never through the mast), then pitches down as it telescopes out and docks on top of Ginny's mast, above her rotors, over `chargeLinkSeconds` (3 real seconds). Only then does it share its RTG's power (`percyChargeWatts`, 10 W), day or night, until the pack is full; it lets go the moment the rotors turn, and plugs back in when they stop until she lifts off or leaves its reach. The robotic arm keeps the workshop, cleaning and the hand-over. The HUD's battery block has one line above the bar: a bolt and the percentage on the left; on the right the panel's watts (the moon at night), the charger's watts, the heater's draw at night and the time to full. Below the bar a worded row: Efficiency, with a solar panel icon (panel output as a share of peak), then equal bars for sunlight (the sun's height times dust in the air) and dust on the panel. Charging from the panel alone shimmers slowly; with Percy plugged in the same green races in fast stripes and the bolt beats faster, and pulses run down the boom (faster with each Charge link), so a visit is also a quick recharge: an empty pack fills in under 2 real minutes beside Percy, about 70 s with Charge link I and about 45 s with both links and Solar II. Far from Percy, only the panel charges: about 5 real minutes from empty in good sun on a clean panel, longer with dust or a low sun (`src/game/clock.test.ts`).
 
@@ -80,4 +80,4 @@ There is no sleep button. Parked on the ground, a prompt pops up top middle only
 
 ## In the finale
 
-Percy cannot climb Cinder Mons. It parks on the foothills relay ridge (stop 10), which is what lets it hear Ginny on the upper ledges with Antenna II. It is the last thing the player sees on the surface before the vent.
+Percy cannot climb Cinder Mons. It parks on the foothills relay ridge (stop 10), which is what lets it hear Ginny on the upper ledges with Antenna II (the optional Summit panorama). It is the last thing the player sees on the surface before the vent.

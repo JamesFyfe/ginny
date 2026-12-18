@@ -42,14 +42,14 @@ export function FlyPrompt() {
 
 /**
  * Keys that do something right now and are not on screen elsewhere: F to open the
- * sample box beside Percy, F to scoop or drill on a sample site, and (in the chase
+ * sample box on Percy's pad, F to scoop or drill on a sample site, and (in the chase
  * view) P for instrument readings, which take no picture.
  */
 function ReadingHint() {
   const hud = useFlightHud()
   const campaign = useCampaign((state) => state.live)
   const grounded = hud.grounded && !hud.crashed
-  if (grounded && hud.nearRover && campaign.carried.length > 0) {
+  if (grounded && hud.onPad && campaign.carried.length > 0) {
     return (
       <p className="fly-hint panel" role="status">
         <kbd>F</kbd> open the sample box for Percy{hud.rotor > 0 ? ' (once the rotors stop)' : ''}

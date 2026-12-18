@@ -371,7 +371,7 @@ function MissionCard({
             className="mission-cheat"
             title="Sandbox: skip this mission and take its Insight"
             onMouseDown={keepFlightKeys}
-            onClick={() => useCampaign.getState().completeMission(def.id, hud.horizontalToRover)}
+            onClick={() => useCampaign.getState().completeMission(def.id, hud.onPad)}
           >
             Skip
           </button>
@@ -474,7 +474,7 @@ function checklist(
   const rover = roverPose(live.rover)
   // A mission shot from the ground beside Percy (Check on Percy) needs no flight.
   const fromPad = def.shots.every((shot) => shot.landed && shot.site === 'rover')
-  const steps: Step[] = fromPad ? [] : [{ key: 'takeoff', label: 'Take off (hold R or Space)', done: flew }]
+  const steps: Step[] = fromPad ? [] : [{ key: 'takeoff', label: 'Take off (hold Space)', done: flew }]
   def.shots.forEach((shot, index) => {
     const done = state.taken.includes(index)
     const band = bandText(shot)

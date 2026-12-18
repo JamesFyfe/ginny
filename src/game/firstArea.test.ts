@@ -4,12 +4,14 @@
  * sent from beside the rover. Catches gating that only breaks across systems.
  */
 import { describe, expect, it } from 'vitest'
+import { storeTuning } from '../config/deposits.ts'
 import { siteById } from '../config/sites.ts'
 import { createCampaign, handOverNow, landAt, takePhoto, takeSampleNow, waitSeconds, type Campaign } from './campaign.ts'
 import { missionById, missions, shotSubject, subjectSize, type ShutterContext } from './mission.ts'
 import { missionTuning } from '../config/campaign.ts'
 import { roverPose } from './rover.ts'
 import { buyUpgrade, upgrades } from './upgrades.ts'
+import { collectDeposit } from '../test/campaigns.ts'
 
 const beside = 4
 
@@ -76,8 +78,8 @@ function fly(campaign: Campaign, id: string): Campaign {
     next = takePhoto(next, ctx)
     expect(next.files.length, `${id} / ${shot.label}: ${next.notice}`).toBe(before + 1)
   }
-  // Fly home and land beside Percy: F opens the sample box; files send while she waits.
-  next = handOverNow(next, beside, true)
+  // Fly home and land on Percy's pad: F opens the sample box; files send while she waits.
+  next = handOverNow(next, true, true)
   for (let hour = 0; hour < 12 && status(next, id) !== 'complete'; hour += 1) {
     next = waitSeconds(next, 3600, beside)
   }
@@ -108,8 +110,14 @@ describe('first area playthrough', () => {
     expect(game.owned).toEqual(['scoop-1'])
 
     game = waitForStop(game, 1)
+    // Battery I uses basalt sand: without it, Percy refuses.
+    expect(buyUpgrade(game, 'battery-1').owned).toEqual(['scoop-1'])
+    game = collectDeposit(game, 'flats-drift', beside)
+    expect(game.store['basalt-sand']).toBe(1)
     game = buyUpgrade(game, 'battery-1')
     expect(game.owned).toEqual(['scoop-1', 'battery-1'])
+    // The install used the sand up.
+    expect(game.store['basalt-sand'] ?? 0).toBe(0)
     for (const id of ['spherule-patch', 'float-rock', 'pedestal-crater', 'secondary-chain']) {
       game = fly(game, id)
     }
@@ -119,7 +127,7 @@ describe('first area playthrough', () => {
     const firstArea = missions.filter((def) => def.stop <= 1 && def.id !== 'percy-on-the-move')
     for (const def of firstArea) expect(game.missions.find((m) => m.id === def.id)?.status, def.id).toBe('complete')
     // At least the base Insight earned, minus what was spent, read from the content.
-    const earned = firstArea.reduce((sum, def) => sum + def.insight, 0)
+    const earned = firstArea.reduce((sum, def) => sum + def.insight, 0) + storeTuning.depositInsight
     const spent = upgrades.filter((def) => game.owned.includes(def.id)).reduce((sum, def) => sum + def.cost, 0)
     expect(game.insight).toBeGreaterThanOrEqual(earned - spent)
   })

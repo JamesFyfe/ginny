@@ -131,12 +131,14 @@ export type InstrumentKind = 'spectrometer' | 'radar'
 
 /**
  * What Percy's lab makes of a mission's sample. The mission completes, and pays,
- * when the analysis returns; the analysed sample stays in Percy's store as a
- * material for upgrades (src/content/upgrades.json `material`).
+ * when the analysis returns; the sample adds a unit of its `material` to Percy's
+ * store, for upgrades (src/content/materials.json).
  */
 export type SampleDef = {
-  /** Material id, unique across missions. Upgrades name it as their material. */
+  /** Sample id, unique across missions. Messages and saves name it. */
   id: string
+  /** The material it adds to Percy's store (materials.json id). Defaults to the sample id. */
+  material: string
   /** "Spherule glass", for the board and the workshop. */
   name: string
   /** Mars minutes the analysis takes, 5–60. */
@@ -468,8 +470,11 @@ function parseSample(raw: unknown, label: string): SampleDef {
   if (!isRecord(raw)) throw new Error(`${label}: "sample" must be an object`)
   const minutes = requireNumber(raw, 'minutes', label)
   if (minutes < 5 || minutes > 60) throw new Error(`${label}: sample "minutes" must be 5–60`)
+  const id = requireString(raw, 'id', label)
   return {
-    id: requireString(raw, 'id', label),
+    id,
+    // Content names it on every sample (content.test.ts); test fixtures may leave it to the id.
+    material: raw.material === undefined ? id : requireString(raw, 'material', label),
     name: requireString(raw, 'name', label),
     minutes,
     result: requireString(raw, 'result', label),

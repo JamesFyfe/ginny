@@ -22,7 +22,8 @@ import { siteById } from '../config/sites.ts'
 import { urgentEvents, type UrgentEventDef } from '../config/urgent.ts'
 import { clockAt, marsHourSeconds } from './time.ts'
 import { roverPlacement, roverWheels } from '../config/tuning.ts'
-import { eulerToQuat, quatMul, quatNormalize, type Quat } from './quat.ts'
+import { eulerToQuat, quatMul, quatNormalize, quatToEuler, type Quat } from './quat.ts'
+import { padSeat, type RoverBody } from './roverPad.ts'
 import type { Vec3 } from './vec.ts'
 import { withVisit, type RoverVisit } from './roverVisit.ts'
 
@@ -827,16 +828,24 @@ export function roverCurvature(distance: number, route: RoverRoute = roverRoute,
 
 /**
  * Farthest arc length the rover may reach without driving into Ginny, or Infinity.
- * Ginny counts when it is low, within the track's width, and ahead of the rover's centre.
+ * Ginny counts when it is low, within the track's width, and ahead of the rover's centre,
+ * but not on (or right over) the rover itself.
  */
 export function yieldLimit(
   rover: RoverState,
   craft: CraftNearRover,
   route: RoverRoute = roverRoute,
-  tuning: Pick<typeof roverTuning, 'yieldHalfWidth' | 'yieldGap' | 'yieldLookahead' | 'yieldMaxAgl'> = roverTuning,
+  tuning: Pick<typeof roverTuning, 'yieldHalfWidth' | 'yieldGap' | 'yieldLookahead' | 'yieldMaxAgl'> &
+    Partial<Pick<typeof roverTuning, 'yieldOnBody'>> = roverTuning,
 ): number {
   if (!(craft.agl <= tuning.yieldMaxAgl)) return Number.POSITIVE_INFINITY
   const s0 = rover.distance
+  // On its deck pad, or right over it: she rides with it. Near a corner she would
+  // otherwise land on the next leg's start, ahead of it.
+  const centre = roverPoseAt(s0, route)
+  if (Math.hypot(craft.x - centre.x, craft.z - centre.z) < (tuning.yieldOnBody ?? roverTuning.yieldOnBody)) {
+    return Number.POSITIVE_INFINITY
+  }
   let limit = Number.POSITIVE_INFINITY
   for (let leg = legAt(route, s0); leg < route.points.length - 1; leg += 1) {
     const start = route.cumulative[leg]
@@ -856,12 +865,18 @@ export function yieldLimit(
   return limit
 }
 
-/** Ginny's parked spot by the rover, the save point's restart position. */
-export type SpawnPose = { x: number; z: number; yaw: number }
+/**
+ * Ginny's parked spot, the restart position. `padYaw` (her heading less Percy's) means
+ * she sat on Percy's deck pad, and goes back onto it wherever Percy is then.
+ */
+export type SpawnPose = { x: number; z: number; yaw: number; padYaw?: number }
 
-/** Worth saving again: Ginny moved or turned on the ground beside the rover. */
+/** Worth saving again: Ginny moved or turned on the ground, or got on or off Percy's pad. */
 export function spawnMoved(saved: SpawnPose | null, now: SpawnPose): boolean {
   if (!saved) return true
+  if ((saved.padYaw == null) !== (now.padYaw == null)) return true
+  // Riding on the pad she moves with Percy; only a turn on the pad is a new spot.
+  if (saved.padYaw != null && now.padYaw != null) return Math.abs(wrapAngle(saved.padYaw - now.padYaw)) > 0.1
   if (Math.hypot(saved.x - now.x, saved.z - now.z) > 0.3) return true
   return Math.abs(wrapAngle(saved.yaw - now.yaw)) > 0.1
 }
@@ -870,13 +885,20 @@ export function spawnMoved(saved: SpawnPose | null, now: SpawnPose): boolean {
 const footReach = 0.45
 
 /**
- * Where a restart puts Ginny: the saved spot on the ground, or the pad when there is none.
+ * Where a restart puts Ginny: the saved spot on the ground or on Percy's deck pad, or
+ * the landing pad when there is none.
  * The height is the highest ground under the feet, so it settles down rather than up.
  */
 export function spawnStart(
   spawn: SpawnPose | null,
   height: (x: number, z: number) => number,
+  /** Percy's body now: a spot on its pad (padYaw) is put back on the pad wherever it is. */
+  rover?: RoverBody,
 ): { position: Vec3; yaw: number } {
+  if (spawn?.padYaw != null && rover) {
+    const seat = padSeat(rover, spawn.padYaw)
+    return { position: seat.position, yaw: quatToEuler(seat.orientation).yaw }
+  }
   if (!spawn) {
     // A new game: on the pad, nose (and onboard camera) toward Percy, so Check on
     // Percy can be shot from the ground. Stopped rotors cannot turn her.

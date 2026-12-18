@@ -84,7 +84,23 @@ vi.mock('../content/messages.json', () => ({ default: fake.messages }))
 
 import { timeTuning } from '../config/time.ts'
 import { campaignFromSave, cloneCampaign, createCampaign, equipContext, handOverNow, lightShining, planSleep, sleepStep, stepCampaign, takePhoto, takeSampleNow, toggleLight, waitSeconds, wakeFromSleep, type Campaign } from './campaign.ts'
-import { analysisEtaSeconds, analysisLines, formatLabTime, freeSlots, handOver, sampleBoxLine, sampleStage, takeSample, tubesFilled } from './lab.ts'
+import { depositById, storeTuning } from '../config/deposits.ts'
+import { depositRemaining } from './deposits.ts'
+import {
+  analysisEtaSeconds,
+  analysisLines,
+  discardMaterial,
+  formatLabTime,
+  freeSlots,
+  handOver,
+  materialFound,
+  sampleBoxLine,
+  sampleStage,
+  storeRoom,
+  storeUnits,
+  takeSample,
+  tubesFilled,
+} from './lab.ts'
 import { missionById, missions, type ShutterContext } from './mission.ts'
 import { roverPose } from './rover.ts'
 import { marsHourSeconds } from './time.ts'
@@ -117,8 +133,8 @@ function reopen(campaign: Campaign, id: string): Campaign {
   return { ...campaign, missions: campaign.missions.map((m) => (m.id === id && m.status === 'locked' ? { ...m, status: 'available' as const } : m)) }
 }
 
-/** Beside Percy, landed, rotors stopped, for one tick. */
-const besidePercy = { dt: 0.1, drawWatts: 0, roverDistance: 3, grounded: true, rotorSpeed: 0 }
+/** On Percy's pad, landed, rotors stopped, for one tick. */
+const besidePercy = { dt: 0.1, drawWatts: 0, roverDistance: 3, grounded: true, onPad: true, rotorSpeed: 0 }
 
 /** A new campaign with the Sample scoop fitted. */
 const withScoop = (owned: string[] = []) => ({ ...createCampaign(), owned: ['scoop-1', ...owned] })
@@ -132,8 +148,8 @@ function scooped(id = 'lab-scoop', start = withScoop()): Campaign {
   return sample(focusOn(start, id))
 }
 
-/** F beside Percy with the rotors stopped: the arm takes the samples. */
-const handed = (campaign: Campaign) => handOverNow(campaign, 3, true)
+/** F on Percy's pad with the rotors stopped: the arm takes the samples. */
+const handed = (campaign: Campaign) => handOverNow(campaign, true, true)
 
 describe('taking samples', () => {
   it('scoops a sample with F once the scoop is fitted: carried, no file, mission waits', () => {
@@ -197,16 +213,17 @@ describe('taking samples', () => {
 })
 
 describe('hand-over and analysis', () => {
-  it('hands every carried sample over on F beside Percy, only with the rotors stopped and within reach', () => {
+  it("hands every carried sample over on F on Percy's pad, only with the rotors stopped", () => {
     const c = scooped()
-    // Sitting beside Percy does nothing by itself: F opens the box.
+    // Sitting on the pad does nothing by itself: F opens the box.
     expect(stepCampaign(c, besidePercy).carried).toHaveLength(1)
-    const spinning = handOverNow(c, 3, false)
+    const spinning = handOverNow(c, true, false)
     expect(spinning.carried).toHaveLength(1)
     expect(spinning.hint).toMatch(/Stop the rotors first/)
-    const far = handOverNow(c, 30, true)
-    expect(far.carried).toHaveLength(1)
-    expect(far.hint).toMatch(/Land closer to Percy/)
+    // Landed on the ground beside Percy is not enough.
+    const ground = handOverNow(c, false, true)
+    expect(ground.carried).toHaveLength(1)
+    expect(ground.hint).toMatch(/Land on Percy's pad/)
     const given = handed(c)
     expect(given.carried).toHaveLength(0)
     expect(given.analyses).toHaveLength(1)
@@ -237,13 +254,16 @@ describe('hand-over and analysis', () => {
     const before = waitSeconds(given, eta - 30, 3)
     expect(status(before, 'lab-scoop')).toBe('captured')
     expect(before.insight).toBe(0)
-    expect(before.materials).toEqual([])
+    expect(before.analysed).toEqual([])
+    expect(before.store).toEqual({})
     expect(status(before, 'lab-follow')).toBe('locked')
 
     const after = waitSeconds(before, 60, 3)
     expect(status(after, 'lab-scoop')).toBe('complete')
     expect(after.insight).toBe(20)
-    expect(after.materials).toEqual(['lab-glass'])
+    expect(after.analysed).toEqual(['lab-glass'])
+    // One unit of its material (the fixture's material is its id) goes into the store.
+    expect(after.store).toEqual({ 'lab-glass': 1 })
     expect(after.analyses).toEqual([])
     expect(status(after, 'lab-follow')).toBe('available')
     // The toast carries the award; the result waits on the message card until closed.
@@ -273,7 +293,7 @@ describe('hand-over and analysis', () => {
     c = handOver(c)
     // Out of radio range while the lab works.
     c = waitSeconds(c, hour / 6 + 60, 1e6)
-    expect(c.materials).toEqual(['lab-mud'])
+    expect(c.analysed).toEqual(['lab-mud'])
     expect(status(c, 'lab-photo-sample')).toBe('captured')
     expect(c.insight).toBe(0)
     c = waitSeconds(c, 600, 3)
@@ -332,12 +352,15 @@ describe('equipment', () => {
 })
 
 describe('save round trip', () => {
-  it('keeps carried samples, analyses, materials, finds, messages and the light', () => {
+  it('keeps carried samples, analyses, the store, deposits, finds, messages and the light', () => {
     let c = handed(scooped('lab-scoop', withScoop(['lab-sampler', 'lab-light'])))
     c = sample(focusOn(reopen(c, 'lab-scoop-2'), 'lab-scoop-2'))
     c = {
       ...c,
-      materials: ['spare-material'],
+      analysed: ['spare-sample'],
+      store: { clay: 2 },
+      deposits: { 'quarry-nodules': 1 },
+      depositsAnalysed: ['quarry-nodules'],
       finds: ['pebbles'],
       messages: [{ id: 'm1', text: 'Hello', at: c.absSeconds, read: false }],
       lightOn: true,
@@ -345,10 +368,93 @@ describe('save round trip', () => {
     const restored = campaignFromSave(JSON.parse(JSON.stringify(saveFromCampaign(c))))
     expect(restored.carried).toEqual(c.carried)
     expect(restored.analyses).toEqual(c.analyses)
-    expect(restored.materials).toEqual(['spare-material'])
+    expect(restored.analysed).toEqual(['spare-sample'])
+    expect(restored.store).toEqual({ clay: 2 })
+    expect(restored.deposits).toEqual({ 'quarry-nodules': 1 })
+    expect(restored.depositsAnalysed).toEqual(['quarry-nodules'])
     expect(restored.finds).toEqual(['pebbles'])
     expect(restored.messages).toEqual(c.messages)
     expect(restored.lightOn).toBe(true)
     expect(cloneCampaign(restored).carried).toEqual(c.carried)
+  })
+})
+
+describe("Percy's store", () => {
+  it('refuses a hand-over that would not fit, and takes it once there is room', () => {
+    const c = scooped()
+    const full = { ...c, store: { clay: storeTuning.baseSlots } }
+    const refused = handOverNow(full, true, true)
+    expect(refused.carried).toHaveLength(1)
+    expect(refused.analyses).toHaveLength(0)
+    expect(refused.hint).toMatch(/store is full \(6\/6\)/)
+    const room = discardMaterial(full, 'clay')
+    expect(room.store).toEqual({ clay: storeTuning.baseSlots - 1 })
+    expect(handOverNow(room, true, true).analyses).toHaveLength(1)
+  })
+
+  it('keeps room for samples still in the lab', () => {
+    const c = { ...scooped(), store: { clay: storeTuning.baseSlots - 1 } }
+    const given = handed(c)
+    expect(storeRoom(given)).toBe(0)
+    expect(storeUnits(given)).toBe(storeTuning.baseSlots - 1)
+  })
+
+  it('discards nothing it does not hold', () => {
+    const c = createCampaign()
+    expect(discardMaterial(c, 'clay')).toBe(c)
+  })
+})
+
+describe('deposits', () => {
+  const nodules = depositById('quarry-nodules')!
+  const atDeposit = (campaign: Campaign, overrides: Partial<ShutterContext> = {}): ShutterContext => ({
+    ...landed(campaign),
+    x: nodules.x + 1,
+    z: nodules.z,
+    ...overrides,
+  })
+
+  it('samples a deposit with F, with no mission, and says why not when it cannot', () => {
+    const bare = createCampaign()
+    expect(takeSampleNow(bare, atDeposit(bare)).hint).toMatch(/Quarry floor nodules: Needs the Sample scoop/)
+    const c = withScoop()
+    expect(takeSampleNow(c, atDeposit(c, { grounded: false, airborne: true, agl: 3 })).hint).toMatch(/Too high/)
+    expect(takeSampleNow(c, atDeposit(c, { x: nodules.x + 8 })).hint).toMatch(/get within 4 m/)
+    const taken = takeSampleNow(c, atDeposit(c))
+    expect(taken.carried).toEqual([{ sampleId: 'hematite', missionId: '', depositId: 'quarry-nodules' }])
+    expect(taken.deposits).toEqual({ 'quarry-nodules': 1 })
+    expect(sampleBoxLine(taken)).toBe('Sample box: Hematite nodules (1/1)')
+    // Hands full: one sample at a time with the scoop alone.
+    expect(takeSampleNow(taken, atDeposit(taken)).hint).toMatch(/Hands full/)
+  })
+
+  it('needs the drill for rock and ice', () => {
+    const ice = depositById('tube-ice')!
+    const c = withScoop()
+    const ctx = { ...landed(c), x: ice.x, z: ice.z }
+    expect(takeSampleNow(c, ctx).hint).toMatch(/Needs the drill/)
+    expect(takeSampleNow(withScoop(['lab-sampler']), ctx).carried).toHaveLength(1)
+  })
+
+  it('pays a little Insight for the first analysis of each deposit only, and fills the store', () => {
+    let c = takeSampleNow(withScoop(), atDeposit(withScoop()))
+    c = waitSeconds(handOver(c), hour, 3)
+    expect(c.store).toEqual({ hematite: 1 })
+    expect(c.insight).toBe(storeTuning.depositInsight)
+    expect(c.depositsAnalysed).toEqual(['quarry-nodules'])
+    expect(c.notice).toMatch(/Hematite nodules from Quarry floor nodules\. Insight \+10/)
+    expect(materialFound(c, 'hematite')).toBe(true)
+    expect(materialFound(c, 'ice')).toBe(false)
+    c = takeSampleNow(c, atDeposit(c))
+    c = waitSeconds(handOver(c), hour, 3)
+    expect(c.store).toEqual({ hematite: 2 })
+    expect(c.insight).toBe(storeTuning.depositInsight)
+    expect(tubesFilled(c)).toBe(2)
+  })
+
+  it('gives each deposit a limited number of samples', () => {
+    const c = { ...withScoop(), deposits: { 'quarry-nodules': nodules.uses } }
+    expect(depositRemaining(c, nodules)).toBe(0)
+    expect(takeSampleNow(c, atDeposit(c)).hint).toMatch(/Nothing left/)
   })
 })

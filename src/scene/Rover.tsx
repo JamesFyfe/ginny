@@ -41,6 +41,7 @@ import { emitCount, emitParticle } from './particlePool.ts'
 import type { UpgradePart } from '../game/upgrades.ts'
 import { armJobKind, cleaningElapsed, installing, markArmReached, roverLive, roverTaskHeld } from './roverRig.ts'
 import { animateChargeArm, createChargeArm, type ChargeArm } from './chargeArm.ts'
+import { fitDeckPad } from './deckPad.ts'
 
 const perseveranceUrl = modelUrl(modelFiles.perseverance)
 useGLTF.preload(perseveranceUrl)
@@ -52,7 +53,8 @@ useGLTF.preload(perseveranceUrl)
  * Ginny's panel when it blows the dust off, and working round Ginny with laser
  * and welder while it fits an upgrade. The mast is stood up at load; its head
  * watches Ginny when she is close and glances round the plain otherwise, and the
- * high-gain antenna re-points now and then.
+ * high-gain antenna re-points now and then. Ginny lands on the pad on its rear deck
+ * (deckPad.ts), where both arms reach her.
  */
 export function Rover() {
   const { scene } = useGLTF(perseveranceUrl)
@@ -224,6 +226,8 @@ function rigFor(root: Object3D): Rig {
   const cached = root.userData.percyRig as Rig | undefined
   if (cached) return cached
   root.updateMatrixWorld(true)
+  // Ginny's landing pad on the rear deck, with the RTG moved out from under it.
+  fitDeckPad(root)
   const rig: Rig = {
     root,
     wheels: splitWheels(root),
@@ -857,6 +861,8 @@ const installArea: Record<UpgradePart, InstallArea> = {
   radar: 'body',
   flashlight: 'body',
   heater: 'body',
+  // The Sample rack goes on Percy's own deck; the arm still makes its passes over Ginny for now.
+  rack: 'body',
 }
 
 const installSpot = new Vector3()

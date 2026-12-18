@@ -39,20 +39,24 @@ export function SleepPrompt() {
   const craftZ = Math.round(hud.craftZ)
   const distance = Math.round(hud.roverDistance * 2) / 2
   const asleep = sleeping != null
+  const onPad = hud.onPad
   const { outbound, analyses, missions, owned } = live
   const offers = useMemo(
     () =>
       parked && !asleep && minute >= 0
-        ? sleepOffers({ ...useCampaign.getState().live, outbound, analyses, missions, owned }, { roverDistance: distance, craft: { x: craftX, z: craftZ } })
+        ? sleepOffers(
+            { ...useCampaign.getState().live, outbound, analyses, missions, owned },
+            { roverDistance: distance, onPad, craft: { x: craftX, z: craftZ } },
+          )
         : [],
-    [parked, asleep, minute, distance, craftX, craftZ, outbound, analyses, missions, owned],
+    [parked, asleep, minute, distance, onPad, craftX, craftZ, outbound, analyses, missions, owned],
   )
   const shown = workshop || menu ? [] : offers.slice(0, 2)
   const first = shown[0]
 
   const wake = () => {
-    const { roverDistance, horizontalToRover } = useFlightHud.getState()
-    useCampaign.getState().wake(roverDistance, horizontalToRover)
+    const { roverDistance, onPad } = useFlightHud.getState()
+    useCampaign.getState().wake(roverDistance, onPad)
   }
   useEscapeLayer(sleeping != null && sleeping.goal !== 'install', wake)
 
@@ -65,7 +69,7 @@ export function SleepPrompt() {
         if (state.sleep.goal !== 'install') wake()
         return
       }
-      if (first) state.startSleep(first.goal, useFlightHud.getState().roverDistance)
+      if (first) state.startSleep(first.goal, useFlightHud.getState().roverDistance, useFlightHud.getState().onPad)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -101,7 +105,7 @@ export function SleepPrompt() {
   }
 
   if (!first) return null
-  const start = (offer: SleepOffer) => () => useCampaign.getState().startSleep(offer.goal, hud.roverDistance)
+  const start = (offer: SleepOffer) => () => useCampaign.getState().startSleep(offer.goal, hud.roverDistance, hud.onPad)
   return (
     <div className="sleep-prompt" role="status" key={first.goal}>
       {first.reason ? <span className="sleep-prompt-text">{first.reason}</span> : null}

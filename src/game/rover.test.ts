@@ -731,8 +731,21 @@ describe("Percy's finds", () => {
     }
     const after = waitSeconds(campaign, sol, 1000)
     expect(after.finds).toContain('olivine-sand')
-    expect(after.materials).toContain('olivine-sand')
+    expect(after.store['olivine-sand']).toBe(1)
     expect(after.messages.some((item) => item.id === 'find-olivine-sand')).toBe(true)
+  })
+
+  it('leaves a found material behind when its store is full', () => {
+    const campaign: Campaign = {
+      ...createCampaign(),
+      absSeconds: at(1, 7),
+      rover: { distance: d[2], stop: 2, science: scienceFrom(2) },
+      missions: createCampaign().missions.map((m) => ({ ...m, status: 'complete' as const })),
+      store: { clay: 6 },
+    }
+    const after = waitSeconds(campaign, sol, 1000)
+    expect(after.finds).toContain('olivine-sand')
+    expect(after.store).toEqual({ clay: 6 })
   })
 
   it('records the tone on the campaign over a sleep into Sinter', () => {

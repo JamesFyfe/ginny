@@ -1,0 +1,82 @@
+/**
+ * Materials for upgrades (src/content/materials.json): what Percy's store holds,
+ * counted in units. They come from analysed samples (mission samples name theirs
+ * in missions.json `sample.material`; deposits in src/config/deposits.ts) and from
+ * Percy's own finds (finds.json `material`). Buying an upgrade uses them up.
+ */
+import materialsJson from '../content/materials.json'
+
+export type MaterialDef = {
+  id: string
+  name: string
+  /** What it is, one sentence. */
+  what: string
+  /** How it forms on Mars, short and accurate. */
+  forms: string
+  /** Where it is found on the map, as area hints. */
+  where: string
+  /** The hint shown on its silhouette before it is found. */
+  hint: string
+  /** Swatch colour for the placeholder picture and the deposit's stones. */
+  colour: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+export function parseMaterials(raw: unknown): MaterialDef[] {
+  if (!Array.isArray(raw)) throw new Error('materials must be an array')
+  const seen = new Set<string>()
+  return raw.map((entry, index) => {
+    const label = `materials[${index}]`
+    if (!isRecord(entry)) throw new Error(`${label} must be an object`)
+    const text = (key: string) => {
+      const value = entry[key]
+      if (typeof value !== 'string' || value.length === 0) throw new Error(`${label}: "${key}" must be a non-empty string`)
+      return value
+    }
+    const def: MaterialDef = {
+      id: text('id'),
+      name: text('name'),
+      what: text('what'),
+      forms: text('forms'),
+      where: text('where'),
+      hint: text('hint'),
+      colour: text('colour'),
+    }
+    if (seen.has(def.id)) throw new Error(`materials: duplicate id "${def.id}"`)
+    seen.add(def.id)
+    return def
+  })
+}
+
+export const materials: readonly MaterialDef[] = Object.freeze(parseMaterials(materialsJson))
+
+export const materialIds: readonly string[] = materials.map((def) => def.id)
+
+export function materialById(id: string): MaterialDef | undefined {
+  return materials.find((def) => def.id === id)
+}
+
+/** The name the workshop shows for a material id, or the id itself if it is not known. */
+export function materialName(id: string): string {
+  return materialById(id)?.name ?? id
+}
+
+/** Units of each material: Percy's store, or what an upgrade needs. */
+export type MaterialCounts = Record<string, number>
+
+/** Units in a store, all materials together. */
+export function unitsIn(counts: MaterialCounts | undefined): number {
+  let total = 0
+  for (const value of Object.values(counts ?? {})) total += value
+  return total
+}
+
+/** "2 Hematite nodules and 1 Clay". */
+export function formatCounts(counts: MaterialCounts): string {
+  const parts = Object.entries(counts).map(([id, count]) => `${count} ${materialName(id)}`)
+  if (parts.length <= 1) return parts.join('')
+  return `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`
+}

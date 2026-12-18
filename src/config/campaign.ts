@@ -1,20 +1,18 @@
 /**
- * How close a landing counts as a visit, the waits the board can offer, and panel dust.
- * Weather stays at 1 until storms exist.
+ * Percy's charge, the waits the board can offer, and panel dust. A visit to Percy is a
+ * landing on its deck pad (roverPadTuning in rover.ts). Weather stays at 1 until storms exist.
  */
 
 import { timeTuning } from './time.ts'
 
 export const campaignTuning = {
-  /** Horizontal metres: a landing this close to Percy is a visit and refreshes the save. */
-  roverRadius: 8,
   /**
-   * Within reach of Percy's arm, horizontal metres from its centre: the workshop, the
-   * sample hand-over, panel cleaning and Percy's power top-up. The pad (about 3.6 m) is inside it.
+   * Horizontal metres from Percy's centre: landed on the ground this close, E or F says
+   * to land on its pad instead (the workshop, hand-over, cleaning and charge are all there).
    */
   armRadius: 4.5,
   /**
-   * Parked within arm's reach with the rotors stopped, Percy shares its RTG's power
+   * Parked on Percy's deck pad with the rotors stopped, Percy shares its RTG's power
    * through the umbilical, day or night, W. The real Ingenuity charged from
    * Perseverance the same way before it was set down. With the panel, an empty
    * 10 Wh pack fills in about 35 game minutes (under 2 real minutes) at midday.
@@ -22,12 +20,12 @@ export const campaignTuning = {
   percyChargeWatts: 10,
   /**
    * Real seconds Percy's charge arm takes to swing round, telescope out and plug into
-   * Ginny once she is parked in reach, rotors stopped, pack not full. Percy's power
+   * Ginny once she is parked on its pad, rotors stopped, pack not full. Percy's power
    * only flows once it is in; the scene plays the arm on the same timeline.
    */
   chargeLinkSeconds: 3,
   /**
-   * Real seconds Percy waits, stopped and watching, for Ginny landed near it while she
+   * With roverVisitTuning.holdForGinny: real seconds Percy waits, stopped and watching, for Ginny landed near it while she
    * is not using it: before she opens the workshop or asks for a charge, and again after
    * she finishes (no workshop, no arm job, no charge from Percy). Then it drives on, or
    * carries on with its science stop.

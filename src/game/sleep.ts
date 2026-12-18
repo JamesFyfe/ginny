@@ -6,10 +6,10 @@
  */
 
 import { campaignTuning } from '../config/campaign.ts'
+import { roverVisitTuning } from '../config/rover.ts'
 import { timeTuning } from '../config/time.ts'
 import { heatingWatts } from './cold.ts'
 import {
-  besidePercy,
   chargingFromPercy,
   percyChargeWatts,
   sendRemainingSeconds,
@@ -37,6 +37,8 @@ export type SleepOffer = {
 export type SleepContext = {
   /** Metres to Percy, as the radio path. */
   roverDistance: number
+  /** Parked on Percy's deck pad, where its charge arm reaches her. Default off. */
+  onPad?: boolean
   /** Where Ginny is parked, for the battery heater. */
   craft?: Pick<CraftNearRover, 'x' | 'z'> | null
   /** Game seconds per real second. Default timeTuning.clockRate. */
@@ -57,7 +59,7 @@ export function chargeEtaSeconds(campaign: Campaign, context: SleepContext): num
   if (batteryFraction(campaign.batteryWh, power) >= campaignTuning.chargedFraction) return 0
   const panel = panelFactor(campaign.panelDust)
   // Percy only charges her once she has asked for it in the workshop.
-  const topUp = campaign.chargeRequested ? percyChargeWatts(context.roverDistance, campaign.owned) : 0
+  const topUp = campaign.chargeRequested ? percyChargeWatts(context.onPad === true, campaign.owned) : 0
   const full = power.capacityWh * campaignTuning.chargedFraction
   let wh = campaign.batteryWh
   for (let t = 0; t < chargeLookahead; t += chargeStep) {
@@ -111,9 +113,11 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
   }
 
   if (nothingToFly(campaign)) {
-    // Charging from Percy, Ginny holds it: it cannot drive off while she sleeps there.
+    // With holdForGinny, charging from Percy holds it: it cannot drive off while she sleeps
+    // there. On its pad she rides along instead.
     const canDepart = departureReady(campaign.rover.stop, campaign.missions, now)
-    const park = chargingFromPercy(campaign, context.roverDistance) ? null : roverNextPark(campaign.rover, now, canDepart)
+    const held = roverVisitTuning.holdForGinny && chargingFromPercy(campaign, context.onPad === true)
+    const park = held ? null : roverNextPark(campaign.rover, now, canDepart)
     if (park) {
       offers.push({
         goal: 'parked',
@@ -146,8 +150,8 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
     })
   }
 
-  // At night the morning is the answer; a charge is offered by day, or beside Percy.
-  const charge = offers.some((offer) => offer.goal === 'sunrise') && !besidePercy(context.roverDistance) ? null : chargeEtaSeconds(campaign, context)
+  // At night the morning is the answer; a charge is offered by day, or on Percy's pad.
+  const charge = offers.some((offer) => offer.goal === 'sunrise') && context.onPad !== true ? null : chargeEtaSeconds(campaign, context)
   if (charge != null && charge > 0 && long(charge)) {
     offers.push({
       goal: 'charge',

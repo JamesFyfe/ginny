@@ -10,6 +10,7 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { rockAssets } from '../config/rocks.ts'
 import { flightTuning, roverWheels } from '../config/tuning.ts'
+import { roverPadTuning } from '../config/rover.ts'
 import { modelFiles } from '../config/models.ts'
 import type { ContactBody, Impact, SurfaceTuning } from './contact.ts'
 import {
@@ -29,6 +30,7 @@ import { heightTile, tileKey, tilesAround, tileSize } from './heightTiles.ts'
 import type { Obstacle } from './obstacles.ts'
 import { eulerToQuat, localToWorld, quatToEuler, type Quat } from './quat.ts'
 import { rockOrientation } from './rocks.ts'
+import { carryWithRover, onRoverPad, type RoverBody } from './roverPad.ts'
 import type { TerrainSampler } from './terrain.ts'
 import { add, cross, dot, type Vec3 } from './vec.ts'
 
@@ -54,10 +56,17 @@ export type SolidWorld = {
   pushSphere(center: Vec3, radius: number): SpherePush | null
   /** Moves the rover's body as it drives. No-op in a world without the rover. */
   setRover(position: Vec3, orientation: Quat): void
+  /**
+   * Ginny standing (or touching down) on Percy's deck pad rides with it: moves her by
+   * however far the rover has moved and turned since the last call. Call once a step,
+   * before anything else moves her.
+   */
+  carry(state: ContactBody & { airborne: boolean; touching: boolean; crashed: boolean }): void
   free(): void
 }
 
-type SurfaceId = 'ground' | 'rock' | 'rover'
+/** `pad` is Ginny's landing pad on Percy's deck: its top lands like the ground, its sides are Percy. */
+type SurfaceId = 'ground' | 'rock' | 'rover' | 'pad'
 
 type Hull = {
   vertices: Float32Array
@@ -75,13 +84,14 @@ export type CollisionLibrary = {
 }
 
 /**
- * A few boxes around the body, belly, RTG and wheels, and the standing mast with
- * its head (wide enough for any way the head turns). Not a mesh hull.
+ * A few boxes around the body, belly, RTG (moved back and down from under the pad,
+ * roverPadTuning.rtgOffset) and wheels, and the standing mast with its head (wide
+ * enough for any way the head turns). Not a mesh hull. The pad is its own block.
  */
 const roverBoxes = [
   { x: 0, y: 0.55, z: 0.04, hx: 1.15, hy: 0.28, hz: 1.2 },
   { x: 0, y: 1.08, z: 0.14, hx: 0.8, hy: 0.42, hz: 1.05 },
-  { x: 0, y: 1.16, z: 1.25, hx: 0.58, hy: 0.46, hz: 0.5 },
+  { x: 0, y: 1.16 + roverPadTuning.rtgOffset.y, z: 1.25 + roverPadTuning.rtgOffset.z, hx: 0.58, hy: 0.46, hz: 0.5 },
   { x: 0.55, y: 1.65, z: -0.72, hx: 0.08, hy: 0.18, hz: 0.08 },
   { x: 0.56, y: 2.0, z: -0.72, hx: 0.32, hy: 0.2, hz: 0.32 },
 ] as const
@@ -172,6 +182,9 @@ class Simulation {
   private readonly craft: RAPIER.RigidBody
   private readonly craftColliders: CraftCollider[]
   private roverBody: RAPIER.RigidBody | null = null
+  /** The rover's body as last placed, and as it was when Ginny was last carried. */
+  private roverNow: RoverBody | null = null
+  private roverCarried: RoverBody | null = null
   private readonly surfaces = new Map<number, SurfaceId>()
   private readonly ground = new Map<string, RAPIER.Collider>()
   /** Rock colliders per height tile, streamed with the ground when the rocks come from a source. */
@@ -337,6 +350,26 @@ class Simulation {
     // Kinematic, moved a few millimetres a frame: a teleport each change is enough.
     this.roverBody.setTranslation(position, true)
     this.roverBody.setRotation(orientation, true)
+    this.roverNow = { position: { ...position }, orientation: { ...orientation } }
+    // The first placement is where it starts, not a move to carry her through.
+    this.roverCarried ??= this.roverNow
+  }
+
+  carry(state: ContactBody & { airborne: boolean; touching: boolean; crashed: boolean }): void {
+    const from = this.roverCarried
+    const to = this.roverNow
+    if (!from || !to || from === to) return
+    this.roverCarried = to
+    // In free flight she is on her own; only feet on the plate ride along.
+    if (state.crashed || (state.airborne && !state.touching)) return
+    if (!onRoverPad(from, state.position)) return
+    const moved = carryWithRover(state, from, to)
+    state.position = moved.position
+    state.orientation = moved.orientation
+    const euler = quatToEuler(moved.orientation)
+    state.pitch = euler.pitch
+    state.yaw = euler.yaw
+    state.roll = euler.roll
   }
 
   free(): void {
@@ -386,6 +419,14 @@ class Simulation {
     for (const wheel of roverWheels) {
       addRover(RAPIER.ColliderDesc.cuboid(0.19, 0.26, 0.28).setTranslation(wheel.x, 0.26, wheel.z))
     }
+    // Ginny's pad: a block from the deck up to the plate's top, so its top is the landing surface.
+    const pad = roverPadTuning
+    const padHalfHeight = (pad.y - pad.baseY) / 2
+    const padCollider = this.world.createCollider(
+      surfaceDesc(RAPIER.ColliderDesc.cuboid(pad.halfX, padHalfHeight, pad.halfZ)).setTranslation(pad.x, pad.baseY + padHalfHeight, pad.z),
+      roverBody,
+    )
+    this.surfaces.set(padCollider.handle, 'pad')
   }
 
   /** Convex hull of the rock's mesh at its scattered pose. Pebbles stay visual. */
@@ -734,12 +775,12 @@ class Simulation {
       if (isSolid(hit.surface, hit.normal.y)) {
         const solid = impact.solidPenetration[hit.probe] ?? 0
         if (hit.penetration > solid) impact.solidPenetration[hit.probe] = hit.penetration
-        if (impact.solidCause === 'none' || hit.surface === 'rover') impact.solidCause = hit.surface
+        if (impact.solidCause === 'none' || crashCause(hit.surface) === 'rover') impact.solidCause = crashCause(hit.surface)
       }
       if (friction > 0) impact.friction[hit.probe] = (impact.friction[hit.probe] ?? 0) + friction
       if (closing > bestClose) {
         bestClose = closing
-        impact.cause = hit.surface
+        impact.cause = crashCause(hit.surface)
       }
     }
     for (const hit of probes) note(hit, closingSpeed(state.position, velocity, spin, hit.point, hit.normal), 0)
@@ -837,7 +878,13 @@ function blankImpact(slide: number): Impact {
 function isSolid(surface: SurfaceId, normalY: number): boolean {
   if (surface === 'ground') return false
   if (surface === 'rover') return true
+  // Rocks and the pad: a flat top lands like the ground; a side is a wall.
   return normalY <= 0.72
+}
+
+/** The pad is part of Percy when something goes wrong on it. */
+function crashCause(surface: SurfaceId): Impact['cause'] {
+  return surface === 'pad' ? 'rover' : surface
 }
 
 function closingSpeed(origin: Vec3, velocity: Vec3, spin: Vec3, point: Vec3, normal: Vec3): number {

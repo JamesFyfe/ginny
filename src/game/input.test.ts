@@ -21,12 +21,12 @@ describe('keyboard stick', () => {
     expect(keyboardStick(new Set(['KeyQ'])).yaw).toBe(-1)
   })
 
-  it('raises collective on R or Space and lowers it on Left Shift', () => {
-    expect(keyboardStick(new Set(['KeyR'])).collective).toBe(1)
+  it('raises collective on Space and lowers it on Left Shift; R is the Resources window', () => {
     expect(keyboardStick(new Set(['Space'])).collective).toBe(1)
+    expect(keyboardStick(new Set(['KeyR'])).collective).toBe(0)
     expect(keyboardStick(new Set(['ShiftLeft'])).collective).toBe(-1)
     expect(keyboardStick(new Set(['KeyF'])).collective).toBe(0)
-    expect(keyboardStick(new Set(['KeyR', 'ShiftLeft'])).collective).toBe(0)
+    expect(keyboardStick(new Set(['Space', 'ShiftLeft'])).collective).toBe(0)
   })
 })
 

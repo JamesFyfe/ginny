@@ -7,13 +7,17 @@
 import upgradesJson from '../content/upgrades.json'
 import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { powerTuning } from '../config/power.ts'
+import { storeTuning } from '../config/deposits.ts'
 import { radioTuning, type RadioConfig } from '../config/radio.ts'
 import { flightTuning } from '../config/tuning.ts'
 import type { Campaign } from './campaign.ts'
 import type { DustConfig } from './dust.ts'
 import type { FlightConfig } from './flight.ts'
 import type { BatteryConfig } from './power.ts'
+import { formatCounts, materialById, type MaterialCounts } from './materials.ts'
 import type { InstrumentKind, SampleTool } from './mission.ts'
+
+export { materialIds, materialName } from './materials.ts'
 
 export const upgradeParts = [
   'battery',
@@ -32,6 +36,7 @@ export const upgradeParts = [
   'radar',
   'flashlight',
   'heater',
+  'rack',
 ] as const
 
 export type UpgradePart = (typeof upgradeParts)[number]
@@ -79,6 +84,8 @@ export type UpgradeEffects = {
   heaterScale?: number
   /** Multiplies shot radii (Camera II's zoom lets pictures be taken from further). */
   shotRadiusScale?: number
+  /** Units Percy's store holds, target. Default storeTuning.baseSlots. */
+  storeSlots?: number
 }
 
 export type UpgradeDef = {
@@ -90,43 +97,31 @@ export type UpgradeDef = {
   /** Offered once the rover has reached this stop. */
   stop: number
   effects: UpgradeEffects
-  /** A sample id Percy must hold, analysed (missions.json `sample.id`). Not used up. */
-  material?: string
+  /** Units of each material (materials.json ids) the install uses up from Percy's store. */
+  materials?: MaterialCounts
 }
 
-/**
- * Materials for upgrades, with the names the workshop shows: samples Percy's lab
- * has analysed (missions.json `sample.id`), and what Percy keeps from its own finds
- * on the drive (finds.json `material`).
- */
-export const materialNames = {
-  'spherule-glass': 'Spherule glass',
-  'knoll-pebbles': 'Knolls pebbles',
-  'olivine-sand': 'Olivine sand',
-  'quarry-mud': 'Quarry floor mud',
-  'channel-sandstone': 'Channel sandstone',
-  'ripple-sand': 'Ripple sand',
-  hematite: 'Hematite nodules',
-  opal: 'Opal',
-  'butte-mudstone': 'Butte mudstone',
-  'alcove-organics': 'Alcove organics',
-  'plunge-sediment': 'Plunge pool sediment',
-  'sinter-silica': 'Sinter silica',
-  'dim-eye-ice': 'Dim Eye ice',
-} as const satisfies Record<string, string>
-
-export type MaterialId = keyof typeof materialNames
-
-export const materialIds = Object.keys(materialNames) as MaterialId[]
-
-/** The workshop name for a sample id, or the id itself if it is not a known material. */
-export function materialName(id: string): string {
-  return (materialNames as Record<string, string>)[id] ?? id
+/** Whether Percy's store holds every material `def` needs. True when it needs none. */
+export function hasMaterials(campaign: Partial<Pick<Campaign, 'store'>>, def: UpgradeDef): boolean {
+  return Object.keys(missingMaterials(campaign, def)).length === 0
 }
 
-/** Whether Percy holds the material `def` needs, analysed. True when it needs none. */
-export function hasMaterial(campaign: Partial<Pick<Campaign, 'materials'>>, def: UpgradeDef): boolean {
-  return !def.material || (campaign.materials ?? []).includes(def.material)
+/** What the store is short of for `def`, unit counts by material. Empty when it has it all. */
+export function missingMaterials(campaign: Partial<Pick<Campaign, 'store'>>, def: UpgradeDef): MaterialCounts {
+  const missing: MaterialCounts = {}
+  for (const [id, count] of Object.entries(def.materials ?? {})) {
+    const short = count - (campaign.store?.[id] ?? 0)
+    if (short > 0) missing[id] = short
+  }
+  return missing
+}
+
+/** Upgrades that use a material, with how many units each takes, in content order. */
+export function materialUses(id: string, defs: readonly UpgradeDef[] = upgrades): { def: UpgradeDef; count: number }[] {
+  return defs.flatMap((def) => {
+    const count = def.materials?.[id] ?? 0
+    return count > 0 ? [{ def, count }] : []
+  })
 }
 
 const effectKeys = [
@@ -151,6 +146,7 @@ const effectKeys = [
   'radar',
   'heaterScale',
   'shotRadiusScale',
+  'storeSlots',
 ] as const satisfies readonly (keyof UpgradeEffects)[]
 
 const scaleKeys = [
@@ -221,8 +217,21 @@ function parseUpgradeDef(raw: unknown, index: number): UpgradeDef {
     cost: requireNumber(raw, 'cost', label),
     stop,
     effects: parseEffects(raw.effects, label),
-    ...(raw.material === undefined ? {} : { material: requireString(raw, 'material', label) }),
+    ...(raw.materials === undefined ? {} : { materials: parseMaterialCounts(raw.materials, label) }),
   }
+}
+
+function parseMaterialCounts(raw: unknown, label: string): MaterialCounts {
+  if (!isRecord(raw)) throw new Error(`${label}: "materials" must be an object of unit counts`)
+  const counts: MaterialCounts = {}
+  for (const [id, count] of Object.entries(raw)) {
+    if (!materialById(id)) throw new Error(`${label}: unknown material "${id}"`)
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 1) {
+      throw new Error(`${label}: material "${id}" needs a whole number of units, 1 or more`)
+    }
+    counts[id] = count
+  }
+  return counts
 }
 
 export function parseUpgrades(raw: unknown): UpgradeDef[] {
@@ -288,7 +297,7 @@ export function upcomingUpgrades(
 export type BuyCheck = 'ok' | 'unknown' | 'owned' | 'not-offered' | 'insight' | 'material'
 
 export function buyCheck(
-  campaign: Pick<Campaign, 'owned' | 'rover' | 'insight'> & Partial<Pick<Campaign, 'materials'>>,
+  campaign: Pick<Campaign, 'owned' | 'rover' | 'insight'> & Partial<Pick<Campaign, 'store'>>,
   id: string,
   defs: readonly UpgradeDef[] = upgrades,
 ): BuyCheck {
@@ -297,7 +306,7 @@ export function buyCheck(
   if (isOwned(campaign, id)) return 'owned'
   if (!isOffered(campaign, def)) return 'not-offered'
   if (!canAfford(campaign, def)) return 'insight'
-  if (!hasMaterial(campaign, def)) return 'material'
+  if (!hasMaterials(campaign, def)) return 'material'
   return 'ok'
 }
 
@@ -314,8 +323,19 @@ export function beginInstall(
   const check = buyCheck(campaign, id, defs)
   const def = upgradeById(id, defs)
   if (check !== 'ok' || !def) return { campaign: hint(campaign, buyNotice(check, def)), ok: false }
-  // The player bought it and watches it go on: no update for that.
-  return { campaign: { ...campaign, insight: campaign.insight - def.cost }, ok: true }
+  // The player bought it and watches it go on: no update for that. Its materials are used up.
+  return { campaign: { ...campaign, insight: campaign.insight - def.cost, store: spendMaterials(campaign.store, def) }, ok: true }
+}
+
+function spendMaterials(store: MaterialCounts, def: UpgradeDef): MaterialCounts {
+  if (!def.materials) return store
+  const next = { ...store }
+  for (const [id, count] of Object.entries(def.materials)) {
+    const left = (next[id] ?? 0) - count
+    if (left > 0) next[id] = left
+    else delete next[id]
+  }
+  return next
 }
 
 /** The arm is done: the upgrade is on the craft. The stored battery charge stays as it is. */
@@ -341,7 +361,7 @@ function buyNotice(check: BuyCheck, def: UpgradeDef | undefined): string {
   if (!def || check === 'unknown') return 'That upgrade does not exist.'
   if (check === 'owned') return `${def.name} is already installed.`
   if (check === 'not-offered') return `${def.name} is not on offer at this stop.`
-  if (check === 'material') return `${def.name} needs ${materialName(def.material ?? '')} in Percy's store.`
+  if (check === 'material') return `${def.name} needs ${formatCounts(def.materials ?? {})} in Percy's store.`
   return `${def.name} needs ${def.cost} Insight.`
 }
 
@@ -575,6 +595,8 @@ export type CraftStats = {
   shotReach: number
   /** Share of the stock night heating draw, 1 is stock. */
   heaterDraw: number
+  /** Units Percy's store holds. */
+  storeSlots: number
 }
 
 export function craftStats(
@@ -607,6 +629,7 @@ export function craftStats(
     landingLight: hasLandingLight(owned, defs) ? 1 : 0,
     shotReach: shotRadiusScaleFor(owned, defs),
     heaterDraw: heaterScaleFor(owned, defs),
+    storeSlots: storeSlotsFor(owned, defs),
   }
 }
 
@@ -655,6 +678,7 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   landingLight: { label: 'Landing light', better: 'higher', format: fitted, epsilon: 0.5 },
   shotReach: { label: 'Camera reach', better: 'higher', format: percent, epsilon: 0.005 },
   heaterDraw: { label: 'Night heating draw', better: 'lower', format: percent, epsilon: 0.005 },
+  storeSlots: { label: "Percy's store", better: 'higher', format: (v) => `${v} units`, epsilon: 0.5 },
 }
 
 /** The stats the workshop lists for Ginny, in order. Others appear only as changes. */
@@ -680,6 +704,7 @@ const changeOrder: readonly StatKey[] = [
   'landingLight',
   'shotReach',
   'heaterDraw',
+  'storeSlots',
   'capacityWh',
   'peakUploadKbps',
   'radioRangeMetres',
@@ -758,6 +783,13 @@ export function instrumentsFor(owned: readonly string[], defs: readonly UpgradeD
   if (hasEffect(owned, 'spectrometer', defs)) list.push('spectrometer')
   if (hasEffect(owned, 'radar', defs)) list.push('radar')
   return list
+}
+
+/** Units Percy's store holds: storeTuning.baseSlots, or the highest owned target (the Sample rack). */
+export function storeSlotsFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
+  let slots: number = storeTuning.baseSlots
+  for (const id of owned) slots = Math.max(slots, upgradeById(id, defs)?.effects.storeSlots ?? 0)
+  return slots
 }
 
 /** Samples Ginny can carry at once: 1, or the highest owned target. */

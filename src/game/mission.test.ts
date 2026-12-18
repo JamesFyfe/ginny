@@ -133,7 +133,7 @@ describe('parseMissions', () => {
   })
 
   it('ships every mission against real sites', () => {
-    expect(missions).toHaveLength(49)
+    expect(missions).toHaveLength(50)
     for (const mission of missions) {
       for (const shot of mission.shots) {
         if (shot.site && shot.site !== 'rover') expect(sites).toHaveProperty(shot.site)

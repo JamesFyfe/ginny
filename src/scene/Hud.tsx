@@ -12,7 +12,7 @@ import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { besidePercy, chargeLinked, chargingFromPercy, waitingForGinny, type Campaign } from '../game/campaign.ts'
+import { chargeLinked, chargingFromPercy, waitingForGinny, type Campaign } from '../game/campaign.ts'
 import { percyChargeFor } from '../game/upgrades.ts'
 import { chargeReadout, type ChargeReadout } from './chargeReadout.ts'
 import {
@@ -56,7 +56,7 @@ export function Hud() {
     spinning,
     crashed: hud.crashed,
     heating,
-    besidePercy: live.chargeRequested === true && besidePercy(hud.horizontalToRover),
+    besidePercy: live.chargeRequested === true && hud.onPad,
     linked: chargeLinked(live),
     percyWatts: percyChargeFor(live.owned),
   })
@@ -135,24 +135,24 @@ export function Hud() {
         mission={missionMark(live, hud.craftX, hud.craftZ)}
         wind={windAt(live.absSeconds)}
       />
-      {hud.crashed ? null : roverLine(live, hud.grounded, hud.roverDistance)}
+      {hud.crashed ? null : roverLine(live, hud.grounded, hud.roverDistance, hud.onPad)}
       {sampleLines(live)}
     </section>
   )
 }
 
 /**
- * What Percy is up to: working a rock, or waiting for Ginny landed beside it, while
- * she charges from it and then for campaignTuning.besideWaitSeconds.
+ * What Percy is up to: working a rock, or (with roverVisitTuning.holdForGinny) waiting
+ * for Ginny landed beside it, while she charges from it and then for campaignTuning.besideWaitSeconds.
  */
-function roverLine(live: Campaign, grounded: boolean, roverDistance: number) {
+function roverLine(live: Campaign, grounded: boolean, roverDistance: number, onPad: boolean) {
   const activity = roverActivity(live.rover)
   const busy =
     activity != null ||
     roverNextPark(live.rover, live.absSeconds, departureReady(live.rover.stop, live.missions, live.absSeconds)) != null
   if (busy && waitingForGinny(live, roverDistance, grounded)) {
     const what = activity ? 'Percy has paused its work for you' : 'Percy is waiting for you'
-    if (chargingFromPercy(live, roverDistance)) return <p className="hud-meta hud-rover">{what} while it charges you</p>
+    if (chargingFromPercy(live, onPad)) return <p className="hud-meta hud-rover">{what} while it charges you</p>
     const left = Math.max(1, Math.ceil(campaignTuning.besideWaitSeconds - (live.besideIdle ?? 0)))
     return (
       <p className="hud-meta hud-rover">

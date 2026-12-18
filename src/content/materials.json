@@ -1,0 +1,101 @@
+[
+  {
+    "id": "basalt-sand",
+    "name": "Basalt sand",
+    "what": "Dark sand of crushed volcanic rock: pyroxene, feldspar and a little olivine.",
+    "forms": "Impacts and wind grind Mars's basalt crust into grains, and the wind piles them into drifts and ripples over much of the planet.",
+    "where": "Dark drifts almost everywhere: the Silt Flats, the Knolls, Quarry, Stillwater, the canyon and Ember Table.",
+    "hint": "Look in the dark drifts that lie almost everywhere.",
+    "colour": "#3b3433"
+  },
+  {
+    "id": "spherule-glass",
+    "name": "Spherule glass",
+    "what": "Beads of glass smaller than sand grains.",
+    "forms": "A big impact melts rock and flings it high; the droplets freeze in flight and rain down as glass beads over a wide area.",
+    "where": "Dark stains on the Silt Flats, thrown out by the old crater to the west.",
+    "hint": "Dark stains on the flats near the start.",
+    "colour": "#2a2522"
+  },
+  {
+    "id": "river-pebbles",
+    "name": "River pebbles",
+    "what": "Rounded pebbles of basalt and other rock.",
+    "forms": "Rolled along a river bed until their corners wore off. Curiosity found the same rounded gravel in Gale crater, where streams once ran ankle to hip deep.",
+    "where": "The flanks and tops of the Knolls; the plunge pool at the head of Inlet Vallis.",
+    "hint": "Where a river once ran over the knolls.",
+    "colour": "#c9b59e"
+  },
+  {
+    "id": "hematite",
+    "name": "Hematite nodules",
+    "what": "Small grey balls of iron oxide.",
+    "forms": "Grew inside wet sediment where iron-rich groundwater seeped through, then weathered out loose, like the 'blueberries' Opportunity found at Meridiani.",
+    "where": "The old lake floor: Quarry's floor and the plain below Stillwater; the cap of the inverted channel. Percy may find more on the drive.",
+    "hint": "On the old lake floor, where groundwater once soaked the mud.",
+    "colour": "#5b5a60"
+  },
+  {
+    "id": "magnetite",
+    "name": "Magnetite sand",
+    "what": "Black, magnetic grains of iron oxide.",
+    "forms": "Weathers out of basalt. The grains are heavy, so the wind leaves them behind on ripple crests while it carries lighter sand away.",
+    "where": "Ripple crests in Slipface Hollow; the dark ripples in the Amphitheater.",
+    "hint": "On the crests of wind ripples.",
+    "colour": "#1d1b1e"
+  },
+  {
+    "id": "clay",
+    "name": "Clay",
+    "what": "Soft, very fine minerals (smectites) with water locked into their crystals.",
+    "forms": "Basalt altered slowly by liquid water, then settled as mud in still water. The lake beds of Jezero and Gale are rich in it.",
+    "where": "The lower Stillwater bench; Quarry's floor; the mudstone of Kite Butte and the alcove.",
+    "hint": "Where fine mud settled in still water.",
+    "colour": "#9c7c62"
+  },
+  {
+    "id": "carbonate",
+    "name": "Carbonate",
+    "what": "Pale rock of carbon dioxide bound up with magnesium and iron.",
+    "forms": "Grows where water carrying dissolved carbon dioxide meets rock, often at a lake's edge. Orbiters see a carbonate band along Jezero's old shoreline.",
+    "where": "The upper Stillwater bench, along the old shore.",
+    "hint": "Along the lake's old shoreline.",
+    "colour": "#d6cbb6"
+  },
+  {
+    "id": "olivine-sand",
+    "name": "Olivine sand",
+    "what": "Green-black crystals of iron and magnesium silicate.",
+    "forms": "Crystallises early in cooling basalt lava. It weathers quickly in water, so fresh olivine means the ground has stayed mostly dry since it formed.",
+    "where": "Dark sand between the lava flows on Ember Table and in the foothills. Percy may find some in rock on the drive to Quarry.",
+    "hint": "Between young lava flows.",
+    "colour": "#4f5a32"
+  },
+  {
+    "id": "gypsum",
+    "name": "Gypsum",
+    "what": "White calcium sulfate, soft enough to scratch with a fingernail.",
+    "forms": "Left where salty water seeped through cracks and dried. Curiosity found bright gypsum veins cutting Gale's mudstones.",
+    "where": "White veins in the walls of Inlet Vallis, at the Gate and near the canyon head.",
+    "hint": "White veins in canyon walls.",
+    "colour": "#ece6da"
+  },
+  {
+    "id": "opal",
+    "name": "Opal",
+    "what": "Glassy, pale silica with water in it.",
+    "forms": "Laid down by warm water carrying dissolved silica, at hot springs or where groundwater moved through cracks. Spirit found almost pure opaline silica beside Home Plate.",
+    "where": "The floor of Inlet Vallis; Sinter Terrace; the rim of First Light. Percy may find some in a core.",
+    "hint": "Where warm water once carried silica.",
+    "colour": "#e7dcd0"
+  },
+  {
+    "id": "ice",
+    "name": "Water ice",
+    "what": "Frozen water, mixed with dust and salts.",
+    "forms": "Ice only lasts where it stays cold and shaded. On Mars it hides under the ground from the mid-latitudes to the poles, and could survive in deep, cold caves.",
+    "where": "Inside Umbra Tube, in the shade under the roof.",
+    "hint": "Somewhere cold and always in shade.",
+    "colour": "#cfe3ee"
+  }
+]

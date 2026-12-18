@@ -45,7 +45,7 @@ export const sites = {
   'boulder-track-1': { id: 'boulder-track-1', label: 'Boulder track', kind: 'feature', x: -575, z: -610 },
   'boulder-track-2': { id: 'boulder-track-2', label: 'Boulder track, lower', kind: 'feature', x: -545, z: -600 },
   'quarry-east-wall': { id: 'quarry-east-wall', label: 'Quarry east wall', kind: 'feature', x: -1000, z: -590 },
-  'quarry-floor': { id: 'quarry-floor', label: 'Quarry floor', kind: 'feature', x: -1340, z: -640 },
+  'quarry-floor': { id: 'quarry-floor', label: 'Quarry floor', kind: 'feature', x: -1180, z: -640 },
   'quarry-pit': { id: 'quarry-pit', label: 'The pit', kind: 'feature', x: -1415, z: -515 },
   'ejecta-1': { id: 'ejecta-1', label: 'Ejecta lobe', kind: 'feature', x: -960, z: -140 },
   'ejecta-2': { id: 'ejecta-2', label: 'Outer ejecta lobe', kind: 'feature', x: -1200, z: -40 },

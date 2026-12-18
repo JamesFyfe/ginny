@@ -20,7 +20,7 @@
   {
     "id": "five-metre-hop",
     "title": "Five-metre hop",
-    "briefing": "Time to fly. Hold R or Space to lift off, climb to 5 metres, then ease off the power and settle back down anywhere.",
+    "briefing": "Time to fly. Hold Space to lift off, climb to 5 metres, then ease off the power and settle back down anywhere.",
     "objective": "Climb to 5 m, then land anywhere.",
     "stop": 0,
     "required": true,
@@ -141,6 +141,7 @@
     ],
     "sample": {
       "id": "spherule-glass",
+      "material": "spherule-glass",
       "name": "Spherule glass",
       "minutes": 15,
       "result": "The grains are glass beads, quenched from rock that melted in an impact and sprayed into the air as droplets. Their chemistry matches the deep rock of a big crater, not the silt they lie on, and the nearest crater big enough to throw them this far is Quarry, to the west. Nothing here says water yet: this is ground shaped by wind and impacts."
@@ -233,6 +234,7 @@
     ],
     "sample": {
       "id": "knoll-pebbles",
+      "material": "river-pebbles",
       "name": "Knoll pebbles",
       "minutes": 15,
       "result": "The pebbles are smoothed on every side and sorted by size, the way stones end up after rolling kilometres along a riverbed. Their dark coatings are rich in iron and manganese oxides. A river once flowed across this ground, and the knolls are its gravel, left standing after the wind took the softer ground around them."
@@ -387,7 +389,7 @@
   {
     "id": "quarry-floor",
     "title": "Quarry floor",
-    "briefing": "Quarry's floor lies {dist:quarry-floor} {dir:quarry-floor} of Percy, nearly 70 metres down. Land in the middle, drill a core from the fine layers and bring it back up.",
+    "briefing": "Quarry's floor lies {dist:quarry-floor} {dir:quarry-floor} of Percy, nearly 70 metres down. Land on its east side, drill a core from the fine layers and bring it back up. The floor gets full sun: charge there before the climb out.",
     "objective": "Land on Quarry's floor, drill a core, and bring it to Percy.",
     "stop": 3,
     "required": true,
@@ -395,11 +397,11 @@
       "wall-strata"
     ],
     "upgrades": [
-      "battery-2",
       "sampler-1"
     ],
     "sample": {
       "id": "quarry-mud",
+      "material": "clay",
       "name": "Quarry floor mud",
       "minutes": 20,
       "result": "The core is mudstone: grains finer than flour, in hundreds of layers thinner than a fingernail, with no ripples or cross-beds from currents. Mud this fine only settles out of water that is standing still. Something held quiet water in this crater for a long time."
@@ -569,6 +571,7 @@
     ],
     "sample": {
       "id": "ripple-sand",
+      "material": "magnetite",
       "name": "Ripple sand",
       "minutes": 10,
       "result": "Basalt sand, rich in olivine and magnetite: the dark grains the wind sorts onto ripple crests. The magnetite is strongly magnetic, and Percy can press it into cores for Ginny's charge gear."
@@ -610,6 +613,7 @@
     ],
     "sample": {
       "id": "channel-sandstone",
+      "material": "hematite",
       "name": "Channel sandstone",
       "minutes": 15,
       "result": "Cross-bedded sandstone: grains laid in sloping sheets by a current, then cemented by minerals from groundwater. The ridge is the river's own bed, left upside down by erosion. The cross-beds dip toward the lake, so the river flowed into it."
@@ -659,6 +663,7 @@
     ],
     "sample": {
       "id": "butte-mudstone",
+      "material": "clay",
       "name": "Butte mudstone",
       "minutes": 30,
       "result": "Percy finds organic molecules in the mudstone: a weak signal, a few simple kinds of carbon compound. That is exciting but not yet meaningful, because meteorites have rained this kind of carbon onto Mars for billions of years. To tell the difference we need rock that was buried fast and kept from radiation."
@@ -725,16 +730,12 @@
   {
     "id": "canyon-section",
     "title": "Canyon section",
-    "briefing": "The Amphitheater's north wall holds the river's whole history. Land on the Sunbar, {dist:sunbar} {dir:sunbar} of the canyon mouth, then photograph the wall at four heights, low to high. Files send once Percy can see you.",
+    "briefing": "The Amphitheater's north wall holds the river's whole history. Land on the Sunbar, {dist:sunbar} {dir:sunbar} of the canyon mouth, then photograph the wall at four heights, low to high. On a stock pack, land at the Temple's foot on the way and charge in the sun. Files send once Percy can see you.",
     "objective": "Land on the Sunbar, then photograph the north wall at four heights, low to high.",
     "stop": 6,
     "required": true,
     "requires": [
       "the-gate"
-    ],
-    "upgrades": [
-      "battery-2",
-      "rotors-2"
     ],
     "shots": [
       {
@@ -798,6 +799,7 @@
     ],
     "sample": {
       "id": "alcove-organics",
+      "material": "clay",
       "name": "Alcove mudstone",
       "minutes": 30,
       "result": "The alcove's mudstone holds far more organic material than the butte top, and many more kinds: chains and rings, some bound to sulfur, sealed in clay that buried them quickly. Meteorite carbon looks much the same wherever it lands; this is richer and more varied than anything that falls from space. It is not proof of life, but it is the kind of record life would leave."
@@ -975,6 +977,7 @@
     ],
     "sample": {
       "id": "plunge-sediment",
+      "material": "river-pebbles",
       "name": "Plunge pool sediment",
       "minutes": 20,
       "result": "Boulders and rounded cobbles jammed together at the base, fine laminated sand above. That is what collects under a waterfall: the dry fall was once a falls, and the pool was dug by water dropping off the plateau. The fine top layers record the flow weakening to a trickle as the river died."
@@ -1036,6 +1039,7 @@
     ],
     "sample": {
       "id": "sinter-silica",
+      "material": "opal",
       "name": "Sinter silica",
       "minutes": 30,
       "result": "Opaline silica, laid down by hot water in crinkled layers a fraction of a millimetre thick, with tiny knobs and columns. Hot springs on Earth build sinter just like this, and there the crinkled layering is made by mats of microbes growing up through each new film of silica. Here there was hot water, dissolved minerals and a lake next door: everything such mats would need."
@@ -1190,6 +1194,7 @@
     ],
     "sample": {
       "id": "dim-eye-ice",
+      "material": "ice",
       "name": "Dim Eye ice",
       "minutes": 20,
       "result": "Water ice, salty with perchlorates and sulfates that keep thin films of brine liquid far below freezing. Trapped in it are traces of organic molecules like those in the alcove. A sealed, warm, damp cave with liquid brine and organics is the best place for life we have found on this planet."
@@ -1304,14 +1309,10 @@
   {
     "id": "the-climb",
     "title": "The climb",
-    "briefing": "Cinder Mons has five ledges up to the summit rim, starting at Lava Bench, {dist:lava-bench} {dir:lava-bench} of Percy. Land on each in order, sleeping on them as you need, then photograph the crater from the rim.",
-    "objective": "Land on each ledge in order, then photograph the crater from the summit rim.",
+    "briefing": "Cinder Mons has five ledges up to the summit rim, starting at Lava Bench, {dist:lava-bench} {dir:lava-bench} of Percy. Land on each in order, sleeping and charging on them as you need.",
+    "objective": "Land on each ledge in order, up to the summit rim.",
     "stop": 10,
     "required": true,
-    "upgrades": [
-      "antenna-2",
-      "battery-3"
-    ],
     "shots": [
       {
         "label": "Lava Bench",
@@ -1342,13 +1343,6 @@
         "site": "summit-rim",
         "radius": 12,
         "arrive": true
-      },
-      {
-        "label": "Panorama from the rim",
-        "site": "summit-rim",
-        "radius": 20,
-        "landed": true,
-        "bytes": 4000000
       }
     ],
     "insight": 120
@@ -1373,6 +1367,30 @@
       }
     ],
     "insight": 0
+  },
+  {
+    "id": "summit-panorama",
+    "title": "Summit panorama",
+    "briefing": "From the summit rim the whole crater and the plains below fit in one panorama. With Antenna II, Percy on the relay ridge hears you up there, so it sends from the rim.",
+    "objective": "Photograph the panorama landed on the summit rim, and send it.",
+    "stop": 10,
+    "required": false,
+    "requires": [
+      "the-climb"
+    ],
+    "upgrades": [
+      "antenna-2"
+    ],
+    "shots": [
+      {
+        "label": "Panorama from the rim",
+        "site": "summit-rim",
+        "radius": 20,
+        "landed": true,
+        "bytes": 4000000
+      }
+    ],
+    "insight": 60
   },
   {
     "id": "side-cone",

@@ -11,7 +11,8 @@ export type HudState = FlightReadout & {
   backend: string
   /** Skids down and not wrecked. The mission board uses this. */
   grounded: boolean
-  nearRover: boolean
+  /** Parked on Percy's deck pad: the workshop, hand-over, charge, cleaning and the save work only here. */
+  onPad: boolean
   roverDistance: number
   horizontalToRover: number
   /** Craft position on the ground plane, world metres. Mission readouts use it. */
@@ -55,7 +56,7 @@ export const useFlightHud = create<HudState>(() => ({
   gamepad: false,
   backend: 'Starting renderer…',
   grounded: true,
-  nearRover: true,
+  onPad: false,
   roverDistance: 4,
   horizontalToRover: 4,
   craftX: 0,

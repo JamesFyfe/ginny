@@ -9,7 +9,7 @@ Ginny is a browser game. You fly a stretched Mars helicopter beside the rover Pe
 - **Believable until the last minute.** Every finding fits current Mars science and imagery, and the clues lead the player to expect microbial life. Only the ending breaks this, on purpose. See [story.md](story.md).
 - **Distance is limited by charge, not by caps.** Going fast is fun and allowed; it costs power.
 - **Percy is a partner.** It drives where you can see it, finds things itself, and analyses what you bring back. See [percy.md](percy.md).
-- **Collecting builds Ginny.** Upgrades need materials as well as Insight: samples she brings back, and things Percy finds on its drive. See [upgrades.md](upgrades.md).
+- **Collecting builds Ginny.** Upgrades use up materials as well as Insight: samples she brings back from missions and deposits across the map, and things Percy finds on its drive. Percy's store has limited slots. Upgrades help; only tools gate missions. See [upgrades.md](upgrades.md).
 - **Get to the good places fast.** The start area is short. The canyon and the volcano get the time.
 
 ## Core loop
@@ -18,7 +18,7 @@ Ginny is a browser game. You fly a stretched Mars helicopter beside the rover Pe
 2. Fly out, photograph, sample or scan the target, land.
 3. Land in radio range of Percy with the rotors stopped: files send. Samples are handed over at Percy's arm.
 4. Insight is paid when the last file arrives, or when Percy's analysis comes back for sample missions.
-5. Charge: a minute or two beside Percy once asked for in the workshop (C; it comes over and its charge arm plugs in first), about five minutes on the panel. The clock runs 20× awake, so charging, sending and Percy's drives pass in real minutes; sleep skips nights and long waits. Return to Percy for upgrades, panel cleaning and a save. Upgrades cost Insight and, from the Knolls on, a material: samples Ginny brings back, or what Percy finds on the drive. Extra Insight comes from optional missions; there is no reward for speed. A crash goes back to just before the last flight.
+5. Charge: a minute or two beside Percy once asked for in the workshop (C; it comes over and its charge arm plugs in first), about five minutes on the panel. The clock runs 20× awake, so charging, sending and Percy's drives pass in real minutes; sleep skips nights and long waits. Return to Percy for upgrades, panel cleaning and a save. Upgrades cost Insight and use up materials from Percy's store: samples Ginny brings back from missions and resource deposits, or what Percy finds on the drive (R shows the store anywhere). Extra Insight comes from optional missions; there is no reward for speed. A crash goes back to just before the last flight.
 
 Files never send in flight, and the panel never charges while the rotors turn. This is deliberate: landing somewhere Percy can see you is the end of every mission, and the canyon's radio shadow depends on it.
 
@@ -83,11 +83,11 @@ NASA's Perseverance and Ingenuity models, exported as GLB in metres, rotors sepa
 
 ## Status
 
-**Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map at full detail; the whole layout ([map.md](map.md)) blocked out at low detail with every mission site landable, and Umbra Tube as a roofed trench; sky and sun; battery, solar, panel dust and cleaning, night battery heating; sols and a 20× clock, the sleep prompt and the sleep time-lapse; radio transfer; save points; all 47 missions on the board, required and optional, with briefings resolved from the map; Percy's daily drive, scouted rough legs, finds (some of them materials) and science stops; its telescoping charge arm; samples, hand-over and the lab with materials; instruments (spectrometer, radar), night and landing-light shots; the workshop with all 22 upgrades; science team messages; the ending; wind; audio; sandbox mode. A headless test plays the required path to the ending (`src/game/playthrough.test.ts`).
+**Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map at full detail; the whole layout ([map.md](map.md)) blocked out at low detail with every mission site landable, and Umbra Tube as a roofed trench; sky and sun; battery, solar, panel dust and cleaning, night battery heating; sols and a 20× clock, the sleep prompt and the sleep time-lapse; radio transfer; save points; all 50 missions on the board, required and optional, with briefings resolved from the map; Percy's daily drive, scouted rough legs, finds (some of them materials) and science stops; its telescoping charge arm; samples, hand-over and the lab; materials used up by upgrades, Percy's store with slots and the Sample rack, 33 resource deposits with placeholder stones, and the Resources window (R); instruments (spectrometer, radar), night and landing-light shots; the workshop with all 23 upgrades; science team messages; the ending; wind; audio; sandbox mode. A headless test plays the required path to the ending (`src/game/playthrough.test.ts`).
 
 **Next, in order:**
 1. Flight retune to the remaining targets above (drag, power with speed, tilt, thrust).
-2. Playtest the full path and tune: playtime and the clock rate, Percy's pace and waits, charge times, heating, landing light, the ending.
+2. Playtest the full path and tune: playtime and the clock rate, Percy's pace and waits, charge times, heating, landing light, the ending; the material economy (store slots, deposit uses, first-analysis Insight) and the stock-hardware flights now that batteries, rotors and antennas are optional.
 3. Night missions under the fast clock: Night frost and Warm skylights need a way to wait for dark (the sleep prompt only offers the morning).
 4. Terrain detail for the new areas: canyon walls and terraces, the volcano's lobes and side craters, foothills rock, the tube's interior.
 5. Storms.

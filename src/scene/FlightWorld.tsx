@@ -29,7 +29,8 @@ import {
   type FlightState,
 } from '../game/flight.ts'
 import { framing, missionById, missions, type CameraView, type ShotDef, type ShutterContext } from '../game/mission.ts'
-import { chargeLinkProgress, shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
+import { chargeLinkProgress, landOnPadHint, shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
+import { onRoverPad, yawOnPad, type RoverBody } from '../game/roverPad.ts'
 import { startSampleArm } from './sampleArm.ts'
 import { createWorldObstacles, type ObstacleIndex } from '../game/obstacles.ts'
 import { outsideWorld, worldEdgeDistance } from '../game/playArea.ts'
@@ -149,6 +150,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     bumps: -1,
     last: null,
     visitRoll: 0,
+    body: null,
   })
   const washCarry = useRef({ value: 0 })
   const camera = useThree((state) => state.camera)
@@ -295,6 +297,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     )
     const world = obstacles.current
     if (!world) return
+    // On Percy's deck pad she rides with it: the physics carries her as the rover moves (roverPad.ts).
     const advanced = advanceFlight(bag.state, stick, dt, bag.accumulator, config, terrain, world)
     if (advanced.previous) rememberPose(bag, advanced.previous)
     // The gimbal keeps its aim for the whole flight, landings for a shot included.
@@ -303,18 +306,20 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (liftoff && bag.cameraMode !== 'drone') resetGimbal(bag)
     // A crash on this flight puts everything back as it was here, on the ground.
     if (liftoff && bag.terminated < 0) {
-      useCampaign.getState().noteLiftoff({ x: bag.state.position.x, z: bag.state.position.z, yaw: bag.state.yaw })
+      useCampaign.getState().noteLiftoff(parkedPose(bag.state, roverSync.current.body))
     }
     bag.state = advanced.state
     bag.accumulator = advanced.accumulator
 
     const state = bag.state
     const range = roverRange(state.position, roverAt)
-    // Within reach of Percy's arm: the workshop, cleaning and the hand-over.
-    const parkedByRover = !state.airborne && range.horizontal <= campaignTuning.armRadius
-    const cleaning = superviseCleaning(parkedByRover && !state.crashed && !rotorsTurning(state.rotorSpeed), range.horizontal)
-    // Parked in reach with the rotors stopped and the pack not full: Percy's charge arm
-    // reaches over, and its power flows once the plug is in (the campaign's charge link).
+    // Parked on Percy's deck pad: the workshop, cleaning, the hand-over, the charge and the save.
+    const parkedByRover = !state.airborne && !state.crashed && onPadNow(state, roverSync.current.body)
+    // Landed beside Percy instead: E and F only say to land on the pad.
+    const besideOnGround = !state.airborne && !state.crashed && !parkedByRover && range.horizontal <= campaignTuning.armRadius
+    const cleaning = superviseCleaning(parkedByRover && !rotorsTurning(state.rotorSpeed), parkedByRover)
+    // On the pad with the rotors stopped and the pack not full: Percy's charge arm
+    // reaches back, and its power flows once the plug is in (the campaign's charge link).
     {
       const live = useCampaign.getState().live
       roverLive.charging =
@@ -335,8 +340,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     }
     if (sleeping) {
       // Sleep only starts parked. If Ginny is somehow not, wake her before anything else runs.
-      if (state.airborne || state.crashed) useCampaign.getState().wake(range.radio, range.horizontal)
-      else useCampaign.getState().sleepTick(dt, range.radio, range.horizontal, craftNear)
+      if (state.airborne || state.crashed) useCampaign.getState().wake(range.radio, parkedByRover)
+      else useCampaign.getState().sleepTick(dt, range.radio, parkedByRover, craftNear)
     } else if (!state.crashed) {
       // Parked at a science stop, arm on the rock or folding away: the stop itself holds Percy.
       const atScienceStop = roverAtScience(useCampaign.getState().live.rover) != null
@@ -357,6 +362,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         rotorSpeed: state.rotorSpeed,
         airborne: state.airborne,
         grounded: !state.airborne,
+        onPad: parkedByRover,
         // Percy holds still while the workshop is open or its arm is busy with Ginny (and a
         // few seconds after, then while it turns to face ahead). Folding the arm after a
         // science stop is timed in the game rules (roverTuning.stowSeconds), never waited on here.
@@ -377,18 +383,24 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       // E also yaws, so with the rotors turning it does nothing here. The gamepad's X opens it
       // when there is no sample to hand over.
       const workshopPressed = (frame.workshopEdge && stopped) || (padInteract && !carrying)
-      if (workshopPressed && parkedByRover && !useWorkshop.getState().open && !surveying) setWorkshopOpen(true)
-      // F: beside Percy, hand over any samples (the arm reaches for the box). Elsewhere, the
+      if (workshopPressed && !useWorkshop.getState().open && !surveying) {
+        if (parkedByRover) setWorkshopOpen(true)
+        else if (besideOnGround) useCampaign.getState().notify(landOnPadHint)
+      }
+      // F: on Percy's pad, hand over any samples (the arm reaches for the box). Elsewhere, the
       // side arm scoops or drills a sample, landed or hovering low over the site.
       const samplePressed = frame.sampleEdge || (padInteract && (carrying || !parkedByRover))
       if (samplePressed && !useWorkshop.getState().open && !surveying) {
         if (parkedByRover && carrying) {
-          if (useCampaign.getState().handOver(range.horizontal, stopped)) startHandOverArm()
+          if (useCampaign.getState().handOver(true, stopped)) startHandOverArm()
         } else {
           // The side arm samples landed or from a low hover; it reaches out as it takes one.
-          const before = useCampaign.getState().live.carried.length
+          const before = useCampaign.getState().live
           useCampaign.getState().sample(shutterContext(state, config, onboard.current))
-          if (useCampaign.getState().live.carried.length > before) startSampleArm()
+          const after = useCampaign.getState().live
+          if (after.carried.length > before.carried.length) startSampleArm()
+          // Beside Percy on the ground with samples aboard, and nothing to sample here: say where to go.
+          else if (besideOnGround && carrying && after.hintId === before.hintId) useCampaign.getState().notify(landOnPadHint)
         }
       }
       // P takes a picture, only through the onboard camera, so what is on screen is what is shot.
@@ -397,8 +409,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         shutterPressed = true
         shutterOnboard = onboardView
       }
-      const pose = { x: state.position.x, z: state.position.z, yaw: state.yaw }
-      useCampaign.getState().noteVisit(range.horizontal, !state.airborne, pose)
+      const pose = parkedPose(state, parkedByRover ? roverSync.current.body : null)
+      useCampaign.getState().noteVisit(parkedByRover, !state.airborne, pose)
       // Parked safely anywhere: a reload resumes here, with everything done so far.
       if (!state.airborne && bag.terminated < 0) useCampaign.getState().autosave(pose)
     }
@@ -457,7 +469,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       controlMode: bag.controlMode,
       gamepad: frame.gamepad,
       grounded: !state.airborne && !state.crashed,
-      nearRover: range.horizontal <= campaignTuning.armRadius,
+      onPad: parkedByRover,
       roverDistance: range.radio,
       horizontalToRover: range.horizontal,
       craftX: state.position.x,
@@ -604,7 +616,7 @@ function takePicture(
  * Runs Percy's cleaning job: it stops if Ginny leaves or spins up, and clears the
  * panel in the campaign when the puff ends. True while the arm is busy.
  */
-function superviseCleaning(allowed: boolean, horizontalMetres: number): boolean {
+function superviseCleaning(allowed: boolean, onPad: boolean): boolean {
   const job = useRoverArm.getState().job
   if (!job) return false
   const elapsed = cleaningElapsed() ?? 0
@@ -613,7 +625,7 @@ function superviseCleaning(allowed: boolean, horizontalMetres: number): boolean 
     return false
   }
   if (!job.applied && elapsed >= cleanTiming.blowEnd) {
-    useCampaign.getState().clean(horizontalMetres)
+    useCampaign.getState().clean(onPad)
     markCleaningApplied()
   }
   if (elapsed >= cleanTiming.done) {
@@ -676,6 +688,8 @@ type RoverSync = {
   /** Last pose placed, and metres rolled on visits to Ginny off the route, for the wheels. */
   last: RoverPose | null
   visitRoll: number
+  /** Percy's body on its wheels as last placed: where its deck pad is. */
+  body: RoverBody | null
 }
 
 const groundAt = (x: number, z: number) => terrainHeight(x, z, terrainTuning)
@@ -719,6 +733,7 @@ function placeRover(
   group?.position.set(ground.position.x, ground.position.y, ground.position.z)
   group?.quaternion.set(ground.orientation.x, ground.orientation.y, ground.orientation.z, ground.orientation.w)
   world?.solids?.setRover(ground.position, ground.orientation)
+  sync.body = { position: ground.position, orientation: ground.orientation }
   roverLive.wheelOffsets = ground.wheelOffsets
   roverLive.distance = rover.distance + sync.visitRoll
   roverLive.curvature = rover.visit ? 0 : roverCurvature(rover.distance)
@@ -731,10 +746,30 @@ function placeRover(
   return pose
 }
 
-/** Where the campaign says Ginny is parked: her last liftoff spot after a crash, or the pad. */
+/** Landed on Percy's deck pad, by the rover's body as last placed. */
+function onPadNow(state: FlightState, body: RoverBody | null): boolean {
+  return body != null && onRoverPad(body, state.position)
+}
+
+/** Ginny's parked spot for a save or a restart; on the pad (`body` given and she is on it) it keeps her heading on Percy. */
+function parkedPose(state: FlightState, body: RoverBody | null) {
+  const pose = { x: state.position.x, z: state.position.z, yaw: state.yaw }
+  return body && onPadNow(state, body) ? { ...pose, padYaw: yawOnPad(body, state.yaw) } : pose
+}
+
+/** Lifted this far over the pad on a restart, so she settles down onto it whatever rocks Percy sits on. */
+const padSpawnLift = 0.25
+
+/**
+ * Where the campaign says Ginny is parked: her last liftoff spot after a crash, or the
+ * pad. A spot on Percy's deck pad puts her back on the pad wherever Percy is now.
+ */
 function craftAtSpawn(): FlightState {
-  const start = spawnStart(useCampaign.getState().live.spawn, groundAt)
-  return createFlightState({ position: start.position, yaw: start.yaw })
+  const live = useCampaign.getState().live
+  const body = live.spawn?.padYaw != null ? roverSuspensionPose(roverPose(live.rover), groundAt) : undefined
+  const start = spawnStart(live.spawn, groundAt, body)
+  const position = body ? { ...start.position, y: start.position.y + padSpawnLift } : start.position
+  return createFlightState({ position, yaw: start.yaw })
 }
 
 /** Copies of a state's pose, for the render blend. */

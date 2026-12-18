@@ -34,7 +34,7 @@ export function keyboardStick(held: ReadonlySet<string>): RawStick {
   const pitch = (down('KeyS') ? 1 : 0) - (down('KeyW') ? 1 : 0)
   const roll = (down('KeyD') ? 1 : 0) - (down('KeyA') ? 1 : 0)
   const yaw = (down('KeyE') ? 1 : 0) - (down('KeyQ') ? 1 : 0)
-  const raise = down('KeyR') || down('Space')
+  const raise = down('Space')
   const lower = down('ShiftLeft')
   return {
     pitch,

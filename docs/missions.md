@@ -55,7 +55,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | `roverWorking` | Percy is at a science stop with its arm on a rock | Built |
 | `roverDriving` | A picture of Percy while it is rolling along its route | Built |
 | `orLanded` | An air photo that also counts taken on the ground | Built |
-| `sample` | In the circle, landed or hovering with her feet under `missionTuning.sampleReachAgl` (0.6 m): **F** slides Ginny's telescoping side arm out to the ground: the Sample scoop takes only loose or soft material (grains, pebbles, sediment); rock and ice need the Drill sampler. No file. Carried until Ginny lands within reach of Percy's arm, stops the rotors and presses **F** to open the sample box; the arm takes it and the analysis runs `minutes` (5–60 game minutes). Refused with full hands or without the tool | Built |
+| `sample` | In the circle, landed or hovering with her feet under `missionTuning.sampleReachAgl` (0.6 m): **F** slides Ginny's telescoping side arm out to the ground: the Sample scoop takes only loose or soft material (grains, pebbles, sediment); rock and ice need the Drill sampler. No file. Carried until Ginny lands within reach of Percy's arm, stops the rotors and presses **F** to open the sample box; the arm takes it if Percy's store has room and the analysis runs `minutes` (5–60 game minutes). The sample adds a unit of its `material` to the store. Refused with full hands or without the tool. F away from any mission sample takes a resource deposit's instead ([upgrades.md](upgrades.md#materials)) | Built |
 | `instrument` | A reading instead of a photo, taken with P (file is a "reading"). Needs the instrument. Spectrometer readings are `landed`; radar passes are flown | Built |
 | `night` | Sun at or below the horizon. Ordinary photos are allowed at night too | Built |
 | `light` | Landing light fitted and switched on (L) | Built |
@@ -79,12 +79,12 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | 6–7 | Inlet Vallis | 6 | 5 | 44 | 12 |
 | 8 | Sinter | 2 | 2 | 12 | 5 |
 | 9 | Umbra | 4 | 2 | 20 | 5 |
-| 10 | Foothills, Cinder Mons | 2 | 1 | 40 | 3 |
-| | **Total** | **26** | **22** | **~3 h** | **~1 h** |
+| 10 | Foothills, Cinder Mons | 2 | 2 | 40 | 5 |
+| | **Total** | **26** | **23** | **~3 h** | **~1 h** |
 
 Real minutes awake, including reading, retries and charging stops (a minute or two each at 20×), not time skipped asleep. Aim for about one sol per area.
 
-**Insight rule** (checked in `src/content/content.test.ts`): base Insight from required missions at stops 0..N pays for every required upgrade needed at stops 0..N+1. Required base Insight by stop: 60, 55, 60, 95, 60, 110, 245, 90, 140, 290, 120. A second check: each sample tool (scoop at stop 1, drill at stop 3) is affordable when first needed even if the player bought every upgrade offered at earlier stops.
+**Insight rule** (checked in `src/content/content.test.ts`): base Insight from required missions at stops 0..N pays for every required upgrade needed at stops 0..N+1. Required base Insight by stop: 60, 55, 60, 95, 60, 110, 245, 90, 140, 290, 120. A second check: each sample tool (scoop at stop 1, drill at stop 3) is affordable when first needed even if the player bought every upgrade offered at earlier stops. A third, the **softlock guard**: arriving at any stop with 0 Insight and an empty store, the player can afford the upgrades that stop's required missions need from the deposits within `storeTuning.reachMetres` (550 m) of it (first analyses pay 10 Insight each) plus that stop's required missions that do not need them. Required upgrades are only tools: scoop, drill, spectrometer, landing light, ground radar; no mission needs a battery, rotor or antenna upgrade.
 
 ## Stop 0: Landing pad (built)
 
@@ -112,7 +112,7 @@ About 530 m north-west of the pad, on the way to the Knolls and about 285 m shor
 | Pedestal crater | `pedestal-crater` | O | Whole crater in the picture from above (whole), 150 m from the stop | Spherule patch | 33 |
 | Secondary chain | `secondary-chain` | O | Two chain craters in the picture, in order: the third from the east (about 400 m, past stock radio range) and the westmost (about 530 m, past Antenna I's range; out and back is more than one charge). The briefing says in a sentence what made them and to recharge out there | Float rock | 50 |
 
-**Departs** when Spherule patch and Float rock are done. Battery I on offer.
+**Departs** when Spherule patch and Float rock are done. Battery I on offer; it uses basalt sand, so the first thing the scoop fetches after the spherules may be a sand drift.
 
 ## Stop 2: Knolls
 
@@ -127,7 +127,7 @@ Teaches landing on high ground and slopes. First water evidence.
 
 The pebble beds, the knoll top and the boulder track have placeholder stones (`siteScatters` in `src/config/sites.ts`) until they get models.
 
-**Departs** when Rounded pebbles and Why the route bends are done; slow rough leg. Antenna I and Sturdy legs on offer.
+**Departs** when Rounded pebbles and Why the route bends are done; slow rough leg. Antenna I, Sturdy legs and the Sample rack on offer.
 
 ## Stop 3: Quarry rim
 
@@ -136,7 +136,7 @@ Teaches descending into a bowl, climbing out, and holding a precise height.
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
 | Wall strata | `wall-strata` | R | The east wall at three heights, in order. The team holds off naming them until Stillwater | Stop 3 | 35 |
-| Quarry floor | `quarry-floor` | R | About 600 m out and 68 m down: land on the floor, drill a sample, climb out. Analysis: thin layers of fine mud that settle only in still water | Wall strata, Battery II, Drill sampler | 60 |
+| Quarry floor | `quarry-floor` | R | About 420 m out and 68 m down: land on the floor's east side, drill a sample, charge in the sun, climb out. Analysis: thin layers of fine mud that settle only in still water | Wall strata, Drill sampler | 60 |
 | Lobate ejecta | `lobate-ejecta` | O | Two overhead shots of the south-east ejecta lobes | Wall strata | 38 |
 | The pit | `quarry-pit` | O | Return mission: photograph inside the 30 m pit on the floor with the light on | Landing light | 50 |
 | Dust devil | `dust-devil` | O | **Urgent, fleeting.** Opened by the dust-devil event on the leg to Stillwater. Two pictures of the dust devil before it breaks up (about 7 real minutes): the whole column (within 220 m), then close in, under 15 m up, within 70 m. Fierce wind near it, and its core destroys Ginny. Expires two stops on | Find `dust-devil` | 40 |
@@ -177,7 +177,7 @@ The set piece. At least two flights through the canyon, charging on the Sunbar a
 | --- | --- | --- | --- | --- | --- |
 | The Gate | `the-gate` | R | The layered walls from inside, 15–40 m above the floor, within 60 m of the Gate marker. Fly back into sight of Percy to send | Stop 6 | 40 |
 | The Stair | `stair-scout` | R | **Scout.** Three shots up the talus ramp, in order | The Gate | 35 |
-| Canyon section | `canyon-section` | R | Land on the Sunbar (arrive), then the north wall at four heights in order. Files send at stop 7 or back at the mouth | The Gate, Battery II, Rotors II | 80 |
+| Canyon section | `canyon-section` | R | Land on the Sunbar (arrive), then the north wall at four heights in order. On a stock pack, stop at the Temple's foot to charge on the way. Files send at stop 7 or back at the mouth | The Gate | 80 |
 | Alcove organics | `alcove-organics` | R | Land within 6 m of the alcove, photograph inside with the light on, drill. Analysis: organics buried fast, better kept and more varied than meteorite material | Canyon section, Landing light, Drill sampler | 90 |
 | The Temple | `the-temple` | O | The butte's cap from overhead, then its foot from 3–15 m up, in order | The Gate | 62 |
 | Fin Yard | `fin-yard` | O | Two shots along the yardangs, 10–30 m up | The Stair | 31 |
@@ -230,6 +230,7 @@ Percy parks on the relay ridge. The longest, hardest flying in the game.
 
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
-| The climb | `the-climb` | R | Land on each ledge in order (arrive): Lava Bench, Spatter Cone rim, Collapse Shelf, Shoulder, summit rim. Then a panorama from the rim, sent through Percy's relay. Sleep on ledges between flights | Antenna II, Battery III | 120 |
+| The climb | `the-climb` | R | Land on each ledge in order (arrive): Lava Bench, Spatter Cone rim, Collapse Shelf, Shoulder, summit rim. Sleep and charge on ledges between flights. No files, so no relay needed | | 120 |
 | The source | `the-source` | R | Descend into the summit vent following the tone. Arrival plays the ending | The climb | — |
+| Summit panorama | `summit-panorama` | O | A panorama landed on the summit rim, sent through Percy's relay from up there | The climb, Antenna II | 60 |
 | Side cone | `side-cone` | O | Land on a side cone's rim in the foothills | Stop 10 | 50 |

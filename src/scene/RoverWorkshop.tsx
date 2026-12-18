@@ -2,15 +2,15 @@ import { useEffect } from 'react'
 import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { panelFactor } from '../game/dust.ts'
 import { batteryFraction } from '../game/power.ts'
-import { materialSource, tubesFilled } from '../game/lab.ts'
+import { storeSlots, storeUnits, tubesFilled } from '../game/lab.ts'
+import { materialName } from '../game/materials.ts'
 import {
   availableUpgrades,
   canAfford,
   craftStats,
   hasLandingLight,
-  hasMaterial,
+  hasMaterials,
   instrumentsFor,
-  materialName,
   toolsFor,
   shownStats,
   statChanges,
@@ -26,7 +26,8 @@ import { captureMouse } from './pointer.ts'
 import { installing, startCleaning, useRoverArm } from './roverRig.ts'
 import { keepFlightKeys } from './ui.ts'
 import { UpgradeArt } from './UpgradeArt.tsx'
-import { setWorkshopOpen, useWorkshop } from './workshop.ts'
+import { ResourcesPanel, StoreCount } from './Resources.tsx'
+import { setWorkshopOpen, setWorkshopTab, useWorkshop } from './workshop.ts'
 
 /**
  * The rover's arm, offered only while Ginny is parked beside Percy:
@@ -35,7 +36,7 @@ import { setWorkshopOpen, useWorkshop } from './workshop.ts'
  * holds still while it is open.
  */
 export function RoverWorkshop() {
-  const parked = useFlightHud((state) => state.nearRover && state.grounded && !state.crashed)
+  const parked = useFlightHud((state) => state.onPad && state.grounded && !state.crashed)
   const spinning = useFlightHud((state) => state.rotor > 0)
   const open = useWorkshop((state) => state.open)
   const job = useRoverArm((state) => state.job?.kind ?? null)
@@ -60,6 +61,7 @@ export function RoverWorkshop() {
 function WorkshopWindow() {
   const live = useCampaign((state) => state.live)
   const busy = useCampaign((state) => state.sleep != null)
+  const tab = useWorkshop((state) => state.tab)
   const close = () => setWorkshopOpen(false)
   // The × button goes straight back to flying; Escape steps back to the cursor first.
   const closeAndFly = () => {
@@ -98,7 +100,7 @@ function WorkshopWindow() {
   // Close the window so the charge arm can be seen reaching over.
   const charge = () => {
     if (!canCharge) return
-    if (useCampaign.getState().requestCharge(useFlightHud.getState().roverDistance)) setWorkshopOpen(false)
+    if (useCampaign.getState().requestCharge(useFlightHud.getState().onPad)) setWorkshopOpen(false)
   }
   // C asks for the charge while the window is open (the flight keys leave C alone then).
   useEffect(() => {
@@ -128,6 +130,26 @@ function WorkshopWindow() {
           </button>
         </header>
 
+        <nav className="workshop-tabs" aria-label="Workshop">
+          {(['upgrades', 'resources'] as const).map((name) => (
+            <button
+              key={name}
+              type="button"
+              className={tab === name ? 'workshop-tab active' : 'workshop-tab'}
+              aria-pressed={tab === name}
+              onMouseDown={keepFlightKeys}
+              onClick={() => setWorkshopTab(name)}
+            >
+              {name === 'upgrades' ? 'Upgrades' : 'Resources'}
+              {name === 'resources' ? <kbd>R</kbd> : null}
+            </button>
+          ))}
+          {tab === 'resources' ? <StoreCount /> : null}
+        </nav>
+
+        {tab === 'resources' ? (
+          <ResourcesPanel />
+        ) : (
         <div className="workshop-body">
           <aside className="workshop-ginny">
             <h3 className="label">Ginny</h3>
@@ -156,15 +178,19 @@ function WorkshopWindow() {
               </div>
             </dl>
 
-            <h3 className="label workshop-subhead">Percy's store</h3>
-            {live.materials.length > 0 ? (
+            <h3 className="label workshop-subhead">
+              Percy's store {storeUnits(live)} / {storeSlots(live)}
+            </h3>
+            {storeUnits(live) > 0 ? (
               <ul className="workshop-installed">
-                {live.materials.map((id) => (
-                  <li key={id}>{materialName(id)}</li>
+                {Object.entries(live.store).map(([id, count]) => (
+                  <li key={id}>
+                    {count} {materialName(id)}
+                  </li>
                 ))}
               </ul>
             ) : (
-              <p className="workshop-note">No analysed samples yet.</p>
+              <p className="workshop-note">Empty. Bring Percy samples.</p>
             )}
             <p className="workshop-note">Sample tubes filled: {tubes}</p>
 
@@ -233,7 +259,8 @@ function WorkshopWindow() {
                     def={def}
                     owned={live.owned}
                     affordable={canAfford(live, def)}
-                    stocked={hasMaterial(live, def)}
+                    stocked={hasMaterials(live, def)}
+                    store={live.store}
                     short={def.cost - live.insight}
                     disabled={busy}
                     onBuy={() => buy(def)}
@@ -247,6 +274,7 @@ function WorkshopWindow() {
             )}
           </div>
         </div>
+        )}
 
       </section>
     </div>
@@ -258,6 +286,7 @@ function UpgradeCard({
   owned,
   affordable,
   stocked,
+  store,
   short,
   disabled,
   onBuy,
@@ -265,8 +294,9 @@ function UpgradeCard({
   def: UpgradeDef
   owned: readonly string[]
   affordable: boolean
-  /** Percy holds the material it needs, or it needs none. */
+  /** Percy holds the materials it needs, or it needs none. */
   stocked: boolean
+  store: Readonly<Record<string, number>>
   short: number
   disabled: boolean
   onBuy: () => void
@@ -289,16 +319,17 @@ function UpgradeCard({
               </span>
             </li>
           ))}
-          {def.material ? (
-            <li className={stocked ? 'gain' : 'cost'}>
-              <span className="upgrade-stat-label">Needs</span>
-              <span className="upgrade-stat-value">
-                {stocked
-                  ? `${materialName(def.material)} (in store)`
-                  : `${materialName(def.material)} · ${materialSource(def.material)}`}
-              </span>
-            </li>
-          ) : null}
+          {Object.entries(def.materials ?? {}).map(([id, count]) => {
+            const have = store[id] ?? 0
+            return (
+              <li key={id} className={have >= count ? 'gain' : 'cost'}>
+                <span className="upgrade-stat-label">Uses</span>
+                <span className="upgrade-stat-value">
+                  {count} {materialName(id)} · {have} in store{have >= count ? '' : ' (R: where to find it)'}
+                </span>
+              </li>
+            )
+          })}
         </ul>
       </div>
       <div className="upgrade-buy">
@@ -310,7 +341,7 @@ function UpgradeCard({
           onMouseDown={keepFlightKeys}
           onClick={onBuy}
         >
-          {!affordable ? `${short} more` : stocked ? 'Install' : 'Needs sample'}
+          {!affordable ? `${short} more` : stocked ? 'Install' : 'Needs materials'}
         </button>
       </div>
     </li>

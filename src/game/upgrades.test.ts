@@ -66,6 +66,9 @@ function campaign(overrides: Partial<Campaign> = {}): Campaign {
 
 const atStop = (stop: number) => ({ distance: 0, stop })
 
+/** Percy's store with what Battery I uses. */
+const sand = { 'basalt-sand': 1 }
+
 /** Content values read from upgrades.json, so retuning an upgrade does not break these. */
 const def = (id: string) => upgrades.find((upgrade) => upgrade.id === id)!
 const cost = (id: string) => def(id).cost
@@ -100,12 +103,12 @@ describe('offers and buying', () => {
     const silt = campaign({ rover: atStop(1) })
     expect(offeredUpgrades(silt).map((def) => def.id)).toEqual(['scoop-1', 'battery-1'])
     const knolls = campaign({ rover: atStop(2) })
-    expect(offeredUpgrades(knolls).map((def) => def.id)).toEqual(['scoop-1', 'battery-1', 'antenna-1', 'legs-1'])
+    expect(offeredUpgrades(knolls).map((def) => def.id)).toEqual(['scoop-1', 'battery-1', 'antenna-1', 'legs-1', 'rack-1'])
   })
 
   it('the workshop shows only what is on offer and not yet installed', () => {
     const c = campaign({ owned: ['antenna-1'], rover: atStop(2) })
-    expect(availableUpgrades(c).map((def) => def.id)).toEqual(['scoop-1', 'battery-1', 'legs-1'])
+    expect(availableUpgrades(c).map((def) => def.id)).toEqual(['scoop-1', 'battery-1', 'legs-1', 'rack-1'])
   })
 
   it('names what a newly reached stop offers', () => {
@@ -118,10 +121,12 @@ describe('offers and buying', () => {
   })
 
   it('spends Insight and installs, without an update: the player did it', () => {
-    const before = campaign({ insight: cost('battery-1') + 10, rover: atStop(1) })
+    const before = campaign({ insight: cost('battery-1') + 10, rover: atStop(1), store: { 'basalt-sand': 2 } })
     const after = buyUpgrade(before, 'battery-1')
     expect(after.insight).toBe(10)
     expect(after.owned).toEqual(['battery-1'])
+    // Its material is used up.
+    expect(after.store).toEqual({ 'basalt-sand': 1 })
     expect(after.noticeId).toBe(before.noticeId)
   })
 
@@ -138,7 +143,7 @@ describe('offers and buying', () => {
     const rich = campaign({ insight: 100 })
     expect(buyCheck(rich, 'battery-1')).toBe('not-offered')
     expect(buyUpgrade(rich, 'battery-1').owned).toEqual([])
-    expect(buyCheck({ ...rich, rover: atStop(1) }, 'battery-1')).toBe('ok')
+    expect(buyCheck({ ...rich, rover: atStop(1), store: sand }, 'battery-1')).toBe('ok')
   })
 
   it('refuses one already owned, and unknown ids', () => {
@@ -149,14 +154,14 @@ describe('offers and buying', () => {
   })
 
   it('keeps the stored charge when the pack grows', () => {
-    const half = campaign({ insight: cost('battery-1'), batteryWh: powerTuning.capacityWh / 2, rover: atStop(1) })
+    const half = campaign({ insight: cost('battery-1'), batteryWh: powerTuning.capacityWh / 2, rover: atStop(1), store: sand })
     const after = buyUpgrade(half, 'battery-1')
     expect(after.batteryWh).toBe(half.batteryWh)
     expect(powerFor(after).capacityWh).toBeGreaterThan(powerTuning.capacityWh)
   })
 
   it('installing takes Percy a few seconds at the normal clock: paid at once, fitted at the end, no update', () => {
-    const start = campaign({ insight: cost('battery-1') + 20, rover: atStop(1) })
+    const start = campaign({ insight: cost('battery-1') + 20, rover: atStop(1), store: sand })
     const begun = beginInstall(start, 'battery-1')
     expect(begun.ok).toBe(true)
     expect(begun.campaign.insight).toBe(20)
@@ -180,7 +185,7 @@ describe('offers and buying', () => {
   })
 
   it('Percy stays put while it fits an upgrade', () => {
-    const rolling = campaign({ insight: cost('legs-1'), rover: { distance: 10, stop: 0 } })
+    const rolling = campaign({ insight: cost('legs-1'), rover: { distance: 10, stop: 0 }, store: { 'river-pebbles': 1 } })
     const begun = beginInstall(rolling, 'legs-1').campaign
     const run = planInstall(begun, 'legs-1')!
     // Late morning, inside the drive window: a plain sleep would roll the rover on.
@@ -376,51 +381,36 @@ describe('panel dust', () => {
 
 /* The full ladder (docs/upgrades.md) */
 
-const ladder: [id: string, stop: number, cost: number, material?: string][] = [
+const ladder: [id: string, stop: number, cost: number, materials?: Record<string, number>][] = [
   ['scoop-1', 0, 15],
-  ['battery-1', 1, 30],
-  ['antenna-1', 2, 30, 'spherule-glass'],
-  ['legs-1', 2, 20, 'knoll-pebbles'],
-  ['rotors-1', 3, 45, 'olivine-sand'],
-  ['coating-1', 3, 25, 'quarry-mud'],
-  ['battery-2', 3, 60, 'knoll-pebbles'],
-  ['sampler-1', 3, 40],
-  ['solar-1', 4, 35, 'channel-sandstone'],
-  ['charge-1', 4, 35, 'ripple-sand'],
-  ['spectrometer', 4, 50, 'quarry-mud'],
-  ['rotors-long', 5, 70, 'olivine-sand'],
-  ['camera-2', 5, 40, 'spherule-glass'],
-  ['rotors-2', 5, 60, 'knoll-pebbles'],
-  ['charge-2', 6, 60, 'ripple-sand'],
-  ['gyro-1', 6, 50, 'hematite'],
-  ['light-1', 6, 50, 'spherule-glass'],
-  ['solar-2', 7, 60, 'opal'],
-  ['antenna-2', 7, 70, 'plunge-sediment'],
-  ['battery-3', 8, 90, 'sinter-silica'],
-  ['radar-1', 8, 80],
-  ['heater-1', 9, 60, 'dim-eye-ice'],
+  ['battery-1', 1, 30, { 'basalt-sand': 1 }],
+  ['antenna-1', 2, 30, { 'spherule-glass': 1 }],
+  ['legs-1', 2, 20, { 'river-pebbles': 1 }],
+  ['rack-1', 2, 25, { 'basalt-sand': 2 }],
+  ['rotors-1', 3, 45, { 'olivine-sand': 1 }],
+  ['coating-1', 3, 25, { clay: 1 }],
+  ['battery-2', 3, 60, { 'river-pebbles': 1, hematite: 1 }],
+  ['sampler-1', 3, 40, { hematite: 1 }],
+  ['solar-1', 4, 35, { 'spherule-glass': 2 }],
+  ['charge-1', 4, 35, { magnetite: 1 }],
+  ['spectrometer', 4, 50, { clay: 1 }],
+  ['rotors-long', 5, 70, { 'olivine-sand': 2 }],
+  ['camera-2', 5, 40, { 'spherule-glass': 1 }],
+  ['rotors-2', 5, 60, { magnetite: 2 }],
+  ['charge-2', 6, 60, { magnetite: 2 }],
+  ['gyro-1', 6, 50, { hematite: 1 }],
+  ['light-1', 6, 50, { opal: 1 }],
+  ['solar-2', 7, 60, { opal: 2 }],
+  ['antenna-2', 7, 70, { gypsum: 2 }],
+  ['battery-3', 8, 90, { opal: 1, 'olivine-sand': 1 }],
+  ['radar-1', 8, 80, { opal: 1 }],
+  ['heater-1', 9, 60, { ice: 1 }],
 ]
-
-/** Upgrades the main path needs (docs/upgrades.md "Required purchases"). */
-const requiredUpgrades = [
-  'scoop-1',
-  'battery-2',
-  'sampler-1',
-  'spectrometer',
-  'rotors-2',
-  'light-1',
-  'antenna-2',
-  'battery-3',
-  'radar-1',
-]
-
-/** Materials from optional missions and Percy's finds. The main path never waits on them. */
-const optionalMaterials = ['channel-sandstone', 'ripple-sand', 'olivine-sand', 'hematite', 'opal']
 
 describe('the upgrade ladder', () => {
-  it('has all 22 upgrades with their stops, costs and materials', () => {
-    expect(upgrades.map((def) => [def.id, def.stop, def.cost, def.material])).toEqual(
-      ladder.map(([id, stop, cost, material]) => [id, stop, cost, material]),
+  it('has all 23 upgrades with their stops, costs and materials', () => {
+    expect(upgrades.map((def) => [def.id, def.stop, def.cost, def.materials])).toEqual(
+      ladder.map(([id, stop, cost, materials]) => [id, stop, cost, materials]),
     )
   })
 
@@ -429,51 +419,46 @@ describe('the upgrade ladder', () => {
     expect(stops).toEqual([...stops].sort((a, b) => a - b))
   })
 
-  it('every material is a known sample id with a name', () => {
-    expect(materialIds).toHaveLength(13)
+  it('names every material, and keeps amounts small', () => {
+    expect(materialIds).toHaveLength(11)
     for (const def of upgrades) {
-      if (!def.material) continue
-      expect(materialIds, def.id).toContain(def.material)
-      expect(materialName(def.material)).not.toBe(def.material)
+      for (const [id, count] of Object.entries(def.materials ?? {})) {
+        expect(materialIds, def.id).toContain(id)
+        expect(materialName(id)).not.toBe(id)
+        expect(count, `${def.id} ${id}`).toBeLessThanOrEqual(2)
+      }
+      expect(Object.values(def.materials ?? {}).reduce((a, b) => a + b, 0), def.id).toBeLessThanOrEqual(2)
     }
   })
 
-  it('the main path never needs a material from an optional mission', () => {
-    for (const id of requiredUpgrades) {
-      const material = def(id).material
-      if (material) expect(optionalMaterials, id).not.toContain(material)
-    }
+  it('needs no material for the first upgrade, the scoop, and a material for every other', () => {
+    expect(def('scoop-1').materials).toBeUndefined()
+    for (const upgrade of upgrades) if (upgrade.id !== 'scoop-1') expect(upgrade.materials, upgrade.id).toBeDefined()
   })
 
-  it('needs no material at the pad and Silt Flats, nor for the sample tools and radar', () => {
-    for (const id of ['scoop-1', 'battery-1', 'sampler-1', 'radar-1']) expect(def(id).material, id).toBeUndefined()
-  })
-
-  it('needs a material for every optional upgrade after Silt Flats: collecting is how they are built', () => {
-    for (const upgrade of upgrades) {
-      if (upgrade.stop < 2 || requiredUpgrades.includes(upgrade.id)) continue
-      expect(upgrade.material, upgrade.id).toBeDefined()
-    }
-  })
-
-  it('refuses a buy without its material, and allows it once Percy holds it (not used up)', () => {
-    const rich = campaign({ insight: 1000, rover: atStop(5), materials: [] })
+  it('refuses a buy without its materials, and uses them up once bought', () => {
+    const rich = campaign({ insight: 1000, rover: atStop(5), store: { magnetite: 1 } })
     expect(buyCheck(rich, 'rotors-2')).toBe('material')
     const refused = buyUpgrade(rich, 'rotors-2')
     expect(refused.owned).toEqual([])
     expect(refused.insight).toBe(1000)
-    expect(refused.hint).toMatch(/Knolls pebbles/)
-    const stocked = { ...rich, materials: ['knoll-pebbles'] }
+    expect(refused.store).toEqual({ magnetite: 1 })
+    expect(refused.hint).toMatch(/2 Magnetite sand/)
+    const stocked = { ...rich, store: { magnetite: 3, hematite: 1 } }
     expect(buyCheck(stocked, 'rotors-2')).toBe('ok')
     const once = buyUpgrade(stocked, 'rotors-2')
     expect(once.owned).toEqual(['rotors-2'])
-    expect(once.materials).toEqual(['knoll-pebbles'])
-    expect(buyCheck(once, 'sampler-1')).toBe('ok')
+    expect(once.store).toEqual({ magnetite: 1, hematite: 1 })
+    // Not enough left for a second magnetite upgrade.
+    expect(buyCheck({ ...once, rover: atStop(6) }, 'charge-2')).toBe('material')
     // Insight is checked before the material.
     expect(buyCheck({ ...rich, insight: 0 }, 'rotors-2')).toBe('insight')
-    // Upgrades without one never ask.
-    expect(buyCheck(rich, 'radar-1')).toBe('not-offered')
-    expect(buyCheck({ ...rich, rover: atStop(8) }, 'radar-1')).toBe('ok')
+  })
+
+  it('the Sample rack raises Percy\'s store from 6 to 10 units', () => {
+    expect(craftStats([]).storeSlots).toBe(6)
+    expect(craftStats(['rack-1']).storeSlots).toBe(10)
+    expect(statChanges([], 'rack-1').map((change) => change.key)).toEqual(['storeSlots'])
   })
 })
 

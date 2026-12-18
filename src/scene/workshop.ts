@@ -1,12 +1,19 @@
 import { create } from 'zustand'
 import { releaseMouse } from './pointer.ts'
 
-/** Whether the rover workshop window is open. E beside the rover opens it. */
-export const useWorkshop = create<{ open: boolean }>(() => ({ open: false }))
+export type WorkshopTab = 'upgrades' | 'resources'
+
+/** Whether the rover workshop window is open, and which tab it shows. E beside the rover opens it. */
+export const useWorkshop = create<{ open: boolean; tab: WorkshopTab }>(() => ({ open: false, tab: 'upgrades' }))
 
 export function setWorkshopOpen(open: boolean) {
   if (useWorkshop.getState().open === open) return
-  useWorkshop.setState({ open })
+  // It opens on the upgrades.
+  useWorkshop.setState(open ? { open, tab: 'upgrades' } : { open })
   // The window needs the mouse, so give it back from the flight view.
   if (open) releaseMouse()
+}
+
+export function setWorkshopTab(tab: WorkshopTab) {
+  useWorkshop.setState({ tab })
 }

@@ -30,6 +30,7 @@ import {
   type SleepGoal,
   type SleepRun,
 } from '../game/campaign.ts'
+import { discardMaterial } from '../game/lab.ts'
 import type { ShutterContext } from '../game/mission.ts'
 import { spawnMoved, type CraftNearRover, type SpawnPose } from '../game/rover.ts'
 import { readResume, saveFromCampaign, subscribeSaveRehydrate, useSave, writeResume, type ResumePose } from './save.ts'
@@ -48,10 +49,10 @@ type CampaignStore = {
   shutter: (context: ShutterContext) => void
   /** F, landed at a sample site: scoop or drill. */
   sample: (context: ShutterContext) => void
-  /** F beside Percy: open the sample box for its arm. True when samples went over. */
-  handOver: (roverDistance: number, rotorsStopped: boolean) => boolean
+  /** F on Percy's pad: open the sample box for its arm. True when samples went over. */
+  handOver: (onPad: boolean, rotorsStopped: boolean) => boolean
   /** C in the workshop: ask Percy for a charge. True when it agreed. */
-  requestCharge: (roverDistance: number) => boolean
+  requestCharge: (onPad: boolean) => boolean
   /** The message card was closed: mark message `id` read. */
   readMessage: (id: string) => void
   tick: (tick: CampaignTick) => void
@@ -61,22 +62,22 @@ type CampaignStore = {
    * Fall asleep toward `goal`: morning, a full battery, every file sent, Percy's
    * next stop or an analysis. The scene plays it with sleepTick.
    */
-  startSleep: (goal: SleepGoal, roverDistance: number) => void
-  /** One frame of the sleep: `realSeconds` of wall time, fast-forwarded. */
-  sleepTick: (realSeconds: number, roverDistance: number, horizontalMetres: number, craft?: CraftNearRover) => void
+  startSleep: (goal: SleepGoal, roverDistance: number, onPad?: boolean) => void
+  /** One frame of the sleep: `realSeconds` of wall time, fast-forwarded. `onPad`: asleep on Percy's deck pad. */
+  sleepTick: (realSeconds: number, roverDistance: number, onPad: boolean, craft?: CraftNearRover) => void
   /** Skip the rest of the sleep at once. */
-  wake: (roverDistance: number, horizontalMetres: number) => void
+  wake: (roverDistance: number, onPad: boolean) => void
   /** Playtest: finish mission `id` and pay it now. */
-  completeMission: (id: string, horizontalMetres: number) => void
+  completeMission: (id: string, onPad: boolean) => void
   /**
    * Workshop: pay for an upgrade and start Percy's arm fitting it. The install
    * plays like a short sleep and the upgrade goes on at its end, which commits the save.
    */
   buy: (id: string) => void
   /** Percy's arm has blown the dust off the panel. The scene plays the motion first. */
-  clean: (horizontalMetres: number) => void
-  /** Parked beside the rover: Ginny's spot becomes the restart point, and the save is refreshed. */
-  noteVisit: (horizontalMetres: number, grounded: boolean, craft?: SpawnPose) => void
+  clean: (onPad: boolean) => void
+  /** Parked on Percy's deck pad: Ginny's spot becomes the restart point, and the save is refreshed. */
+  noteVisit: (onPad: boolean, grounded: boolean, craft?: SpawnPose) => void
   /**
    * Parked safely anywhere (not crashed, not asleep): refresh the resume point, so a
    * reload puts Ginny back here with everything done so far. Throttled.
@@ -92,12 +93,10 @@ type CampaignStore = {
   notify: (text: string) => void
   /** L: switch the landing light, when one is fitted. */
   toggleLight: () => void
+  /** The Resources window: throw a unit of `material` out of Percy's store, to make room. */
+  discard: (material: string) => void
   /** The board showed the science team's messages. */
   readMessages: () => void
-}
-
-function parked(horizontalMetres: number): boolean {
-  return horizontalMetres <= campaignTuning.roverRadius
 }
 
 function diverged(live: Campaign, saved: Campaign): boolean {
@@ -110,7 +109,8 @@ function diverged(live: Campaign, saved: Campaign): boolean {
   if (Math.abs(live.rover.distance - saved.rover.distance) > 0.5 || live.rover.stop !== saved.rover.stop) return true
   if (live.owned.length !== saved.owned.length) return true
   if (live.carried.length !== saved.carried.length || live.analyses.length !== saved.analyses.length) return true
-  if (live.materials.length !== saved.materials.length || live.finds.length !== saved.finds.length) return true
+  if (live.analysed.length !== saved.analysed.length || live.finds.length !== saved.finds.length) return true
+  if (JSON.stringify(live.store) !== JSON.stringify(saved.store) || JSON.stringify(live.deposits) !== JSON.stringify(saved.deposits)) return true
   if (live.messages.length !== saved.messages.length || live.lightOn !== saved.lightOn) return true
   if (live.seen.length !== saved.seen.length) return true
   if (live.messages.filter((item) => item.read).length !== saved.messages.filter((item) => item.read).length) return true
@@ -210,14 +210,14 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
   sample: (context) => {
     set({ live: takeSampleNow(get().live, context) })
   },
-  handOver: (roverDistance, rotorsStopped) => {
+  handOver: (onPad, rotorsStopped) => {
     const before = get().live
-    const live = handOverNow(before, roverDistance, rotorsStopped)
+    const live = handOverNow(before, onPad, rotorsStopped)
     set({ live })
     return live.carried.length < before.carried.length
   },
-  requestCharge: (roverDistance) => {
-    const live = requestCharge(get().live, roverDistance)
+  requestCharge: (onPad) => {
+    const live = requestCharge(get().live, onPad)
     set({ live })
     return live.chargeRequested === true
   },
@@ -230,36 +230,36 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     set({ live: topUp(stepCampaign(get().live, tick)) })
   },
   sleep: null,
-  startSleep: (goal, roverDistance) => {
+  startSleep: (goal, roverDistance, onPad = false) => {
     if (get().sleep) return
-    const run = planSleep(get().live, goal, roverDistance)
+    const run = planSleep(get().live, goal, roverDistance, onPad)
     if (!run) return
     set({ sleep: run, spoolDown: true })
   },
-  sleepTick: (realSeconds, roverDistance, horizontalMetres, craft) => {
+  sleepTick: (realSeconds, roverDistance, onPad, craft) => {
     const run = get().sleep
     if (!run) return
     const rate = run.seconds / sleepPlaySeconds(run.seconds, run.goal)
     const slice = Math.min(Math.max(realSeconds, 0), 0.1) * rate
-    const step = sleepStep(get().live, run, slice, roverDistance, craft)
+    const step = sleepStep(get().live, run, slice, roverDistance, craft, onPad)
     if (!step.done) {
       set({ live: step.campaign, sleep: step.run })
       return
     }
     set({ live: wakeFromSleep(step.campaign, step.run, roverDistance), sleep: null, spoolDown: true })
-    if (parked(horizontalMetres)) get().commit()
+    if (onPad) get().commit()
   },
-  wake: (roverDistance, horizontalMetres) => {
+  wake: (roverDistance, onPad) => {
     const run = get().sleep
     if (!run) return
     // An install skips to its end (the upgrade must be fitted); a sleep stops where it is.
-    const step = run.goal === 'install' ? sleepStep(get().live, run, run.seconds, roverDistance) : { campaign: get().live, run }
+    const step = run.goal === 'install' ? sleepStep(get().live, run, run.seconds, roverDistance, undefined, onPad) : { campaign: get().live, run }
     set({ live: wakeFromSleep(step.campaign, step.run, roverDistance), sleep: null, spoolDown: true })
-    if (parked(horizontalMetres)) get().commit()
+    if (onPad) get().commit()
   },
-  completeMission: (id, horizontalMetres) => {
+  completeMission: (id, onPad) => {
     set({ live: completeMissionNow(get().live, id) })
-    if (parked(horizontalMetres)) get().commit()
+    if (onPad) get().commit()
   },
   buy: (id) => {
     if (get().sleep) return
@@ -271,12 +271,12 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     const run = planInstall(started.campaign, id)
     set({ live: started.campaign, sleep: run, spoolDown: true })
   },
-  clean: (horizontalMetres) => {
+  clean: (onPad) => {
     set({ live: cleanPanel(get().live) })
-    if (parked(horizontalMetres)) get().commit()
+    if (onPad) get().commit()
   },
-  noteVisit: (horizontalMetres, grounded, craft) => {
-    if (!grounded || !parked(horizontalMetres)) return
+  noteVisit: (onPad, grounded, craft) => {
+    if (!grounded || !onPad) return
     if (craft && spawnMoved(get().live.spawn, craft)) set({ live: { ...get().live, spawn: { ...craft } } })
     if (!diverged(get().live, get().savePoint)) return
     get().commit()
@@ -319,6 +319,9 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
   },
   toggleLight: () => {
     set({ live: toggleLight(get().live) })
+  },
+  discard: (material) => {
+    set({ live: discardMaterial(get().live, material) })
   },
   readMessages: () => {
     set({ live: readMessages(get().live) })

@@ -12,6 +12,7 @@ import {
   type StoredFile,
   type TeamMessage,
 } from '../game/campaign.ts'
+import type { MaterialCounts } from '../game/materials.ts'
 import type { MissionState } from '../game/mission.ts'
 import type { RoverState } from '../game/rover.ts'
 
@@ -29,7 +30,15 @@ export type SaveState = {
   spawn: CraftSpawn | null
   carried: CarriedSample[]
   analyses: Analysis[]
-  materials: string[]
+  /** Mission sample ids analysed. Older saves call it `materials`. */
+  analysed?: string[]
+  materials?: string[]
+  /** Percy's store, units by material. Older saves leave it out. */
+  store?: MaterialCounts
+  /** Samples taken at each deposit. Older saves leave it out. */
+  deposits?: Record<string, number>
+  /** Deposits whose first analysis is back. Older saves leave it out. */
+  depositsAnalysed?: string[]
   finds: string[]
   messages: TeamMessage[]
   lightOn: boolean
@@ -87,7 +96,10 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     spawn: campaign.spawn ? { ...campaign.spawn } : null,
     carried: campaign.carried.map((item) => ({ ...item })),
     analyses: campaign.analyses.map((item) => ({ ...item })),
-    materials: [...campaign.materials],
+    analysed: [...campaign.analysed],
+    store: { ...campaign.store },
+    deposits: { ...campaign.deposits },
+    depositsAnalysed: [...campaign.depositsAnalysed],
     finds: [...campaign.finds],
     messages: campaign.messages.map((item) => ({ ...item })),
     lightOn: campaign.lightOn,
@@ -116,7 +128,7 @@ function isSaveState(value: unknown): value is SaveState {
     typeof saved.panelDust === 'number' &&
     Array.isArray(saved.carried) &&
     Array.isArray(saved.analyses) &&
-    Array.isArray(saved.materials) &&
+    Array.isArray(saved.analysed ?? saved.materials) &&
     Array.isArray(saved.finds) &&
     Array.isArray(saved.messages)
   )
@@ -142,8 +154,8 @@ export const useSave = create<SaveState>()(
 // until the first real change. Seed the key when the module loads.
 useSave.setState(useSave.getState())
 
-/** Where Ginny was parked when the resume point was written. */
-export type ResumePose = { x: number; z: number; yaw: number }
+/** Where Ginny was parked when the resume point was written. `padYaw`: on Percy's deck pad (CraftSpawn). */
+export type ResumePose = { x: number; z: number; yaw: number; padYaw?: number }
 
 export type ResumePoint = { schemaVersion: typeof saveConfig.schemaVersion; state: SaveState; craft: ResumePose }
 

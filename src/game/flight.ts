@@ -454,6 +454,8 @@ export function stepFlight(
   }
 
   const s = cloneFlightState(state)
+  // Parked on Percy's deck pad (or touching down on it), she rides with it as it drives and turns.
+  if (obstacles.solids) obstacles.solids.carry(s)
   const pitchIn = clamp(input.pitch, -1, 1)
   const rollIn = clamp(input.roll, -1, 1)
   const yawIn = clamp(input.yaw, -1, 1)

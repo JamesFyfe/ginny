@@ -11,6 +11,7 @@ import {
 } from '../game/input.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { notePad, usePointer } from './pointer.ts'
+import { toggleResources } from './resources.ts'
 import { useSurvey } from './survey.ts'
 
 export type InputFrame = {
@@ -33,7 +34,7 @@ export type InputFrame = {
 }
 
 /** Keys that fly the craft. They only work while the mouse is captured. */
-const flightKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyR', 'Space', 'ShiftLeft'])
+const flightKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Space', 'ShiftLeft'])
 
 const blockedKeys = new Set([
   'KeyW',
@@ -91,6 +92,8 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       if (event.code === 'Backspace') pending.current.reset = true
       // L: the landing light, in the air or on the ground. Without one fitted, the store says so.
       if (event.code === 'KeyL') useCampaign.getState().toggleLight()
+      // R: the Resources window (or the workshop's Resources tab). It never holds the clock.
+      if (event.code === 'KeyR') toggleResources()
     }
     const onKeyUp = (event: KeyboardEvent) => {
       held.current.delete(event.code)

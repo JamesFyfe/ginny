@@ -158,4 +158,12 @@ const drawings: Partial<Record<UpgradePart, ReactNode>> = {
       <path d="M10 54l4-4M54 54l-4-4" stroke={dim} />
     </>
   ),
+  rack: (
+    <>
+      <path d="M10 46h44M14 46v8M50 46v8" />
+      <path d="M18 22v20M26 22v20M34 22v20" />
+      <path d="M42 22v20M50 22v20" stroke={accent} />
+      <path d="M14 30h40" stroke={dim} />
+    </>
+  ),
 }

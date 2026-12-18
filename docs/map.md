@@ -46,7 +46,7 @@ Percy leaves the pad by swinging out west, away from the helicopter, then heads 
 
 ## Inlet Vallis
 
-The set piece, a Grand Canyon in miniature: layered walls stepping down in cliffs and terraces, a free-standing butte, a side canyon, an inner gorge and a box head where the river fell in. The floor is about **2 km**, winding, from the mouth at about [−160, 1600] to the head at about [1500, 1950]. A Battery II and Rotors II pack cruises about 2 km, so the floor is about one flight flown straight through; the section landings are what split the trip.
+The set piece, a Grand Canyon in miniature: layered walls stepping down in cliffs and terraces, a free-standing butte, a side canyon, an inner gorge and a box head where the river fell in. The floor is about **2 km**, winding, from the mouth at about [−160, 1600] to the head at about [1500, 1950]. A Battery II and Rotors II pack cruises about 2 km, so the floor is about one flight flown straight through; the section landings are what split the trip. No mission needs those upgrades: a stock pack (about 1.15 km) flies mouth → Temple foot → Sunbar, charging at each.
 
 | Part | From the mouth | Floor width | Rim to rim | Depth | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -62,7 +62,7 @@ Floor heights: +16 m at the mouth, about +40 m in the Amphitheater, +60 m at the
 - **Alcove**: dark notch in the north wall at the Narrows entrance, a level shelf 3 m above the floor with a sheer wall behind (a `pads` entry in `map.ts`; a height field cannot overhang). Organics. Needs the landing light.
 - **Light**: the Narrows are shaded all day; the rest of the floor gets sun only near midday.
 - **Radio**: the walls block it. Percy is out of sight of almost the whole floor, so files wait until Ginny lands where Percy can see her.
-- **Flights**: mouth → Sunbar about 1.1 km. Sunbar → plunge pool about 0.9 km, then about 205 m up the head wall to Percy at stop 7.
+- **Flights**: mouth → Sunbar about 1.1 km, or on a stock pack mouth → Temple foot (about 750 m) and Temple foot → Sunbar (about 370 m). Sunbar → plunge pool about 0.9 km, then about 205 m up the head wall to Percy at stop 7.
 
 ## Ember Table and Umbra Tube
 
@@ -103,14 +103,30 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 | Summit rim | +1000, [5000, 1545] | Dawn to dusk |
 
 - Gusts grow with height. Percy hears Ginny above the Lava Bench only with Antenna II and only from the relay ridge.
-- The climb is several flights: land, sleep, climb again. With Battery III (23 Wh) it should take about 3–4 flights.
+- The climb is several flights: land, sleep, climb again. With Battery III (23 Wh) it should take about 3–4 flights; on a stock pack, one flight a ledge (the longest hop, Lava Bench → Spatter Cone rim, is about 500 m and 150 m up). The climb is arrive-only, so nothing has to reach Percy from the ledges.
 
 ## Craters
 
 - **Scattered craters** use a realistic size spread: many small (a few metres), fewer medium, very few large. Placed at random, avoiding the route corridor. No hand-placed patterns.
-- **Quarry**: about 960 m across, rim +34 m, floor −34 m, a 30 m pit and a small dune on the floor, dunes against the south wall. Lobate ejecta to the south-east (the ground was icy or muddy when it formed).
+- **Quarry**: about 960 m across, rim +34 m, floor −34 m, a 30 m pit and a small dune on the floor, dunes against the south wall. Lobate ejecta to the south-east (the ground was icy or muddy when it formed). The Quarry floor mission's landing is on the floor's east side, about 420 m from stop 3, so a stock pack makes the trip with a charge on the floor.
 - **Secondary chain**: five small craters in a line on the flats, from rocks thrown out by the Quarry impact. They are elongated and point back toward Quarry. Real geology that looks staged to a layperson, so the briefing says so in plain words. The mission photographs the third from the east (chain-1, about 400 m south-south-west of stop 1, past stock radio range) and the westmost (chain-2, about 530 m west-south-west, on Quarry's ejecta, past Antenna I's 450 m).
 - **Stop 1's features**, around the stop: the spherule patch about 65 m east at the south foot of a hummock, the **pedestal crater** about 150 m west-south-west (standing about 3 m above the plain), and the float rock about 190 m east-south-east. The Silt Flats region reaches north-west to cover them; the Knoll Grounds start just north of the stop. All are clear of the pad missions and the chain. Neither the ventifacts nor the spherules are one-offs: smaller wind-cut clusters dot the pad area (`outcropVentifactRocks`, solid) and smaller dark spherule stains the flats around stop 1 (`spheruleStains`, visual only); the mission's are the biggest. The float rock stays alone: a meteorite is the odd one out.
+
+## Resource deposits
+
+`src/config/deposits.ts` lists 33 sampleable deposits (positions, material, radius, tool, uses, stop) with lookups (`depositById`, `depositsOf`, `depositsAtStop`, `depositsNear`, `depositAt`, `depositSize`; `depositSubject` in `src/game/deposits.ts`). Each is placed where the geology fits and is level enough to land on (`deposits.test.ts`):
+
+| Area | Deposits |
+| --- | --- |
+| Silt Flats | Spherule glass on two of the dark stains; a basalt sand drift |
+| Knolls | River pebbles on the east, north and south-west knoll tops; a sand drift |
+| Quarry | Hematite nodules and sand on the east floor |
+| Stillwater, Slipface | Clay on the lower bench, carbonate (drill) on the upper, hematite nodules on the lake floor, magnetite on Slipface's ripple crests, a drift |
+| Kite Butte | Clay at the butte's foot, nodules on the lake floor, more Slipface magnetite |
+| Inlet Vallis | Opal and gypsum veins (drill) at the Gate, a Fin Yard drift, magnetite ripples by the Sunbar, gypsum at the Narrows foot and opal on the head floor, a South Rim drift |
+| Ember Table | Opal on Sinter Terrace, olivine sand between the flows (two), a drift, silica by First Light |
+| Umbra Tube | Water ice under the roof east of Middle Eye (drill, in the dark) |
+| Foothills | Olivine sand and a drift near the relay ridge |
 
 ## Other surface features
 

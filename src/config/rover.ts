@@ -48,6 +48,8 @@ export const roverTuning = {
   yieldLookahead: 25,
   /** Ginny hovering higher than this above the ground passes over the mast. */
   yieldMaxAgl: 4,
+  /** Ginny within this many horizontal metres of its centre is on its deck pad (or over it), never in its way. */
+  yieldOnBody: 1.6,
   /** Rock-free corridor radius along the track: half the rover's width plus a margin. */
   corridorRadius: 1.9,
   /** Past this many horizontal metres the HUD shows which way the rover is. */
@@ -251,6 +253,16 @@ export const roverArmTuning = {
  */
 export const roverVisitTuning = {
   /**
+   * Off: Ginny uses Percy from its deck pad (roverPadTuning), so it never turns and
+   * drives up to her. On restores the old visit, for Ginny landed on the ground beside it.
+   */
+  comeOver: false,
+  /**
+   * Off: Percy never stops and waits for Ginny landed near it (campaignTuning.besideWaitSeconds);
+   * with her on the pad it carries on with its drive and science. Yielding to her on the track stays.
+   */
+  holdForGinny: false,
+  /**
    * Seconds a change of mind must last before Percy acts on it: she spins the rotors up
    * (or stops them) and it sits a moment first, so toggling them does not send it
    * back and forth. Opening the workshop or asking for a charge skips it.
@@ -280,12 +292,42 @@ export const roverVisitTuning = {
 } as const
 
 /**
+ * Ginny's landing pad on Percy's rear deck: a flat plate on four short posts, clear
+ * of the antennas below it. She lands on it, rides on it while Percy drives, and uses
+ * Percy only from it (charge, hand-over, workshop, cleaning, the save). Static for now.
+ * Rover frame (x right, y up from the wheels' contact, z back), metres. Her feet span
+ * 0.58 m and her rotors 1.2 m; the mast head is about 1.1 m from the pad's centre.
+ */
+export const roverPadTuning = {
+  /** Centre of the plate's top. The tallest antenna under it (UHF) reaches 1.85 m. */
+  x: 0,
+  y: 1.9,
+  z: 0.7,
+  /** Half the plate's size: room for her feet with a margin either way. */
+  halfX: 0.55,
+  halfZ: 0.55,
+  thickness: 0.04,
+  /** The collision block under the plate reaches down to here, into the deck, so nothing slips under it. */
+  baseY: 1.45,
+  /** Counts as on the pad: feet within this far past the plate's edge, origin within this height of its top. */
+  edgeMargin: 0.1,
+  heightBelow: 0.08,
+  heightAbove: 0.12,
+  /** The RTG (the model's 'rtg' node) moves back and down out from under the plate, metres in the rover's frame. */
+  rtgOffset: { y: -0.25, z: 0.4 },
+  plateColour: '#8d8a84',
+  postColour: '#3a3936',
+  postRadius: 0.025,
+} as const
+
+/**
  * Percy's charge arm: a slim telescoping boom on a swivel post at the front of the
  * deck, behind the mast and right of the stowed robotic arm, carrying the RTG's power.
  * It is separate from the robotic arm (which fits upgrades, cleans the panel and takes
- * samples). Parked in reach, the post rises, the boom swings round level above the
- * deck, then pitches down as it telescopes out and docks on top of Ginny's mast, above
- * her rotors, over campaignTuning.chargeLinkSeconds. Percy's power flows once it is in.
+ * samples). With Ginny on the deck pad, the post rises above her mast, the boom swings
+ * round level from across the deck to point back at her, then pitches down a little as
+ * it telescopes out and docks on top of her mast, above her rotors, over
+ * campaignTuning.chargeLinkSeconds. Percy's power flows once it is in.
  * Positions are in the rover's frame (x right, y up from the wheels' contact, z back),
  * measured from perseverance.glb: the deck top is at 1.13 m.
  */
@@ -294,13 +336,17 @@ export const roverChargeArmTuning = {
   mount: { x: 0.1, y: 1.13, z: -0.45 },
   /**
    * Swivel post: the boom pivots this far above the mount, stowed and raised. Raised,
-   * the boom clears everything on the deck (the stowed arm's turret is 1.55 m up).
+   * the pivot (2.68 m) is above Ginny's port on the pad (2.5 m), so the boom reaches back
+   * over her rotors (2.2 to 2.4 m) and never cuts them.
    */
   postHeight: 0.12,
-  postRaised: 0.55,
+  postRaised: 1.55,
   postRadius: 0.045,
-  /** Stowed: lying level along the deck toward the back (yaw from +z, radians), clear of the deck below. */
-  stowYaw: 0,
+  /**
+   * Stowed: lying level across the deck to the left (yaw from +z, radians), in front of
+   * the pad, so it rises clear of the plate.
+   */
+  stowYaw: -Math.PI / 2,
   stowPitch: 0,
   /**
    * The boom never swings through this yaw: the mast, seen from the mount. It goes the

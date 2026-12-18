@@ -1,15 +1,17 @@
 /**
  * The required path, from a new campaign to the ending, through the pure rules.
  * Ginny flies only required missions and buys only the required upgrades, in
- * order, as soon as they can be bought. Every shot is taken at its site, every
- * sample handed over and analysed, every file sent from beside Percy, and Percy
- * drives on its own schedule. Fails on anything that blocks progress: a mission
+ * order, as soon as they can be bought, sampling resource deposits for the
+ * materials they use. Every shot is taken at its site, every sample handed over
+ * and analysed, every file sent from beside Percy, and Percy drives on its own
+ * schedule. Fails on anything that blocks progress: a mission
  * that can't open, a departure that never fires, an upgrade or material out of
  * reach, a site off the map or not landable.
  */
 import { describe, expect, it } from 'vitest'
 import { departures } from '../config/departures.ts'
 import { plan, routeStops } from '../config/map.ts'
+import { depositsOf } from '../config/deposits.ts'
 import { siteById } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { timeTuning } from '../config/time.ts'
@@ -29,10 +31,13 @@ import { lockReasons, missionById, missions, openShots, shotSubject, sideDirecti
 import { roverPose } from './rover.ts'
 import { terrainHeight } from './terrain.ts'
 import { clockAt, sunAt } from './time.ts'
-import { buyCheck, buyUpgrade, hasLandingLight, upgradeById } from './upgrades.ts'
+import { depositRemaining } from './deposits.ts'
+import { discardMaterial } from './lab.ts'
+import { buyCheck, buyUpgrade, hasLandingLight, missingMaterials, toolsFor, upgradeById } from './upgrades.ts'
+import { collectDeposit } from '../test/campaigns.ts'
 
 /** docs/upgrades.md, "Required purchases on the main path", in order. */
-const requiredUpgrades = ['scoop-1', 'battery-1', 'battery-2', 'sampler-1', 'spectrometer', 'rotors-2', 'light-1', 'antenna-2', 'battery-3', 'radar-1']
+const requiredUpgrades = ['scoop-1', 'sampler-1', 'spectrometer', 'light-1', 'radar-1']
 
 /** Metres from Percy while waiting: inside the arm's reach and the radio link. */
 const beside = 4
@@ -136,7 +141,12 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
   }
   if (next.lightOn) next = toggleLight(next)
   // Home to Percy: F opens the sample box for the arm; files send, analyses come back.
-  next = handOverNow(next, beside, true)
+  next = handOverNow(next, true, true)
+  // A full store refuses the sample: throw out what the main path no longer needs, and try again.
+  for (let guard = 0; guard < 6 && next.carried.length > 0; guard += 1) {
+    next = handOverNow(makeRoom(next), true, true)
+  }
+  expect(next.carried, `${def.id}: sample not handed over: ${next.hint}`).toEqual([])
   for (let hour = 0; hour < 24 && state(next, def.id).status !== 'complete'; hour += 1) {
     next = waitSeconds(next, 3600, beside)
   }
@@ -156,10 +166,56 @@ function shop(campaign: Campaign, bought: string[]): Campaign {
   return next
 }
 
+/** Units the required upgrades not yet bought still use, by material. */
+function stillNeeded(campaign: Campaign): Record<string, number> {
+  const wanted: Record<string, number> = {}
+  for (const id of requiredUpgrades) {
+    if (campaign.owned.includes(id)) continue
+    for (const [material, count] of Object.entries(upgradeById(id)!.materials ?? {})) wanted[material] = (wanted[material] ?? 0) + count
+  }
+  return wanted
+}
+
+/** Resources window: discard one unit the main path does not need, most plentiful first. */
+function makeRoom(campaign: Campaign): Campaign {
+  const wanted = stillNeeded(campaign)
+  const spare = Object.entries(campaign.store)
+    .map(([material, count]) => [material, count - (wanted[material] ?? 0)] as const)
+    .filter(([, extra]) => extra > 0)
+    .sort((a, b) => b[1] - a[1])
+  return spare.length > 0 ? discardMaterial(campaign, spare[0][0]) : campaign
+}
+
+/**
+ * The next required upgrade is on offer and paid for but short of a material: fly to the
+ * nearest deposit of it Ginny can sample, take one, and hand it to Percy.
+ */
+function gather(campaign: Campaign, id: string): Campaign {
+  const missing = Object.keys(missingMaterials(campaign, upgradeById(id)!))
+  const tools = toolsFor(campaign.owned)
+  const percy = roverPose(campaign.rover)
+  for (const material of missing) {
+    const options = depositsOf(material)
+      .filter((deposit) => tools.includes(deposit.tool) && depositRemaining(campaign, deposit) > 0)
+      .sort((a, b) => Math.hypot(a.x - percy.x, a.z - percy.z) - Math.hypot(b.x - percy.x, b.z - percy.z))
+    const deposit = options[0]
+    if (!deposit) continue
+    expect(slopeAt(deposit.x, deposit.z), `${deposit.id}: the deposit is not landable`).toBeLessThan(12)
+    gathered.push(deposit.id)
+    let next = collectDeposit(campaign, deposit.id, beside)
+    for (let guard = 0; guard < 6 && next.carried.length > 0; guard += 1) next = collectDeposit(makeRoom(next), deposit.id, beside)
+    return next
+  }
+  return campaign
+}
+
+/** Deposits the run sampled, in order. */
+const gathered: string[] = []
+
 /** Anything that counts as the game moving on. */
 function progress(campaign: Campaign): string {
   const statuses = campaign.missions.map((mission) => mission.status[0]).join('')
-  return `${campaign.rover.stop}:${campaign.rover.distance.toFixed(1)}:${statuses}:${campaign.materials.length}:${campaign.analyses.length}:${campaign.finds.length}`
+  return `${campaign.rover.stop}:${campaign.rover.distance.toFixed(1)}:${statuses}:${campaign.analysed.length}:${JSON.stringify(campaign.store)}:${campaign.analyses.length}:${campaign.finds.length}`
 }
 
 function stuck(campaign: Campaign): string {
@@ -169,7 +225,7 @@ function stuck(campaign: Campaign): string {
   const unbought = requiredUpgrades
     .filter((id) => !campaign.owned.includes(id))
     .map((id) => `${id}: ${buyCheck(campaign, id)}`)
-  return `Percy at stop ${campaign.rover.stop}, ${campaign.insight} Insight, finds [${campaign.finds}], materials [${campaign.materials}]\n${lines.join('\n')}\nupgrades: ${unbought.join(', ')}`
+  return `Percy at stop ${campaign.rover.stop}, ${campaign.insight} Insight, finds [${campaign.finds}], store ${JSON.stringify(campaign.store)}\n${lines.join('\n')}\nupgrades: ${unbought.join(', ')}`
 }
 
 describe('required path', () => {
@@ -181,6 +237,12 @@ describe('required path', () => {
     let sleptHours = 0
     for (let step = 0; step < 4000 && !isEnded(game); step += 1) {
       game = shop(game, bought)
+      const wanted = requiredUpgrades.find((id) => !game.owned.includes(id))
+      if (wanted && buyCheck(game, wanted) === 'material') {
+        const before = progress(game)
+        game = gather(game, wanted)
+        if (progress(game) !== before) continue
+      }
       const def = required.find((item) => ['available', 'active'].includes(state(game, item.id).status))
       if (def) {
         game = fly(game, def)
@@ -200,7 +262,7 @@ describe('required path', () => {
     // Every required mission done.
     for (const def of required) expect(state(game, def.id).status, def.id).toBe('complete')
     const sols = clockAt(game.absSeconds, timeTuning).sol - clockAt(createCampaign().absSeconds, timeTuning).sol
-    console.info(`Required path: ${flown.length} missions, ${sols} sols, ~${sleptHours} game hours waited.`)
+    console.info(`Required path: ${flown.length} missions, ${sols} sols, ~${sleptHours} game hours waited; deposits sampled: ${gathered.join(', ')}.`)
   }, 120_000)
 
   it('stops every departure list at its own stop with required missions', () => {

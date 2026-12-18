@@ -534,7 +534,7 @@ export const routeStops: readonly { name: string; at: PlanPoint }[] = [
 
 /** Dashed off-route flights: into Quarry, and up Cinder Mons by its ledges. */
 export const offRouteFlights: readonly (readonly PlanPoint[])[] = [
-  [[-763.7, 678.5], [-1320, 560]],
+  [[-763.7, 678.5], [-1180, 640]],
   [[3700, 1760], [3953, 1515], [4398, 1278], [4752, 1270], [4944, 1383], [5000, 1520]],
 ]
 

@@ -2321,3 +2321,118 @@ button.danger:hover {
   background: rgba(255, 107, 85, 0.85);
 }
 
+
+/* Resources: Percy's store and every material (R anywhere, or the workshop's tab) */
+
+.resources.modal {
+  width: min(46rem, calc(100% - 2rem));
+  padding: 20px 24px;
+  font-size: 14px;
+}
+
+.resources .modal-head {
+  gap: 12px;
+}
+
+.resources-count {
+  color: var(--ui-dim);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.resources-count.full {
+  color: var(--ui-warn);
+}
+
+.workshop-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.workshop-tabs .resources-count {
+  margin-left: auto;
+}
+
+.workshop-tab {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ui-dim);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+}
+
+.workshop-tab.active {
+  color: var(--ui-text);
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.resources-list {
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.resource {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  align-items: start;
+  gap: 12px;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+}
+
+.resource.unknown {
+  opacity: 0.7;
+}
+
+.resource-art {
+  width: 56px;
+  height: 56px;
+}
+
+.resource-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.resource-name {
+  font-weight: 600;
+}
+
+.resource-held {
+  color: var(--ui-good);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.resource-text {
+  margin: 4px 0 0;
+  color: var(--ui-dim);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.resource-label {
+  color: var(--ui-text);
+  font-weight: 600;
+}
+
+.resource-discard {
+  align-self: center;
+}

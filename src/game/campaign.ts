@@ -13,7 +13,20 @@ import { heatingWatts } from './cold.ts'
 import { dustDevilAt, dustDevilSubject } from './dustDevil.ts'
 import { findById } from './finds.ts'
 import { completionText } from './insight.ts'
-import { analysisBack, analysisEtaSeconds, freeSlots, handOver, stepLab, takeSample, type Analysis, type CarriedSample } from './lab.ts'
+import { depositInView, judgeDeposit, takeDepositSample } from './deposits.ts'
+import {
+  addUnits,
+  analysisBack,
+  analysisEtaSeconds,
+  freeSlots,
+  handOver,
+  stepLab,
+  storeRoom,
+  takeSample,
+  type Analysis,
+  type CarriedSample,
+} from './lab.ts'
+import { materialName, type MaterialCounts } from './materials.ts'
 import { messagesFor, type StoryEvent, type TeamMessage } from './story.ts'
 import {
   arrivalsAt,
@@ -103,8 +116,12 @@ export type Outbound = {
   baseInsight: number
 }
 
-/** Where Ginny sits parked: her spot at a save beside Percy, or at her last liftoff. */
-export type CraftSpawn = { x: number; z: number; yaw: number }
+/**
+ * Where Ginny sits parked: her spot at a save on Percy's pad, or at her last liftoff.
+ * `padYaw` (her heading less Percy's) means she sat on Percy's deck pad: she goes back
+ * onto the pad wherever Percy is then.
+ */
+export type CraftSpawn = { x: number; z: number; yaw: number; padYaw?: number }
 
 export type Campaign = {
   absSeconds: number
@@ -148,8 +165,14 @@ export type Campaign = {
   carried: CarriedSample[]
   /** Samples in Percy's lab. */
   analyses: Analysis[]
-  /** Analysed sample ids in Percy's store: materials for upgrades. Never used up. */
-  materials: string[]
+  /** Mission sample ids Percy has analysed. Never shrinks: it is what completes sample missions. */
+  analysed: string[]
+  /** Percy's store: units of each material (materials.json ids). Upgrades use them up. */
+  store: MaterialCounts
+  /** Samples taken so far at each deposit (src/config/deposits.ts ids). */
+  deposits: Record<string, number>
+  /** Deposits whose first analysis is back (and paid its Insight). */
+  depositsAnalysed: string[]
   /** Percy's finds so far (src/content/finds.json ids). They can open missions. */
   finds: string[]
   /** Messages from the science team, oldest first. */
@@ -205,6 +228,11 @@ export type CampaignTick = {
   airborne?: boolean
   /** Parked on the ground, not crashed. With craft, a landing can complete an arrive shot. */
   grounded?: boolean
+  /**
+   * Parked on Percy's deck pad, not crashed (roverPadTuning): the only place Percy charges
+   * her, takes samples, opens the workshop and cleans the panel. Default off.
+   */
+  onPad?: boolean
   /** Keep the rover where it is: the workshop is open or its arm is busy with Ginny. */
   holdRover?: boolean
   /** Ginny is using Percy (workshop, arm job, the moments after): its wait for her starts over. */
@@ -236,7 +264,10 @@ export function createCampaign(): Campaign {
     spawn: null,
     carried: [],
     analyses: [],
-    materials: [],
+    analysed: [],
+    store: {},
+    deposits: {},
+    depositsAnalysed: [],
     finds: [],
     messages: [],
     lightOn: false,
@@ -265,7 +296,12 @@ export function campaignFromSave(saved: {
   spawn?: CraftSpawn | null
   carried?: CarriedSample[]
   analyses?: Analysis[]
+  analysed?: string[]
+  /** Older saves: analysed sample ids, which were never used up. */
   materials?: string[]
+  store?: MaterialCounts
+  deposits?: Record<string, number>
+  depositsAnalysed?: string[]
   finds?: string[]
   messages?: TeamMessage[]
   lightOn?: boolean
@@ -295,7 +331,11 @@ export function campaignFromSave(saved: {
     spawn: saved.spawn ? { ...saved.spawn } : null,
     carried: (saved.carried ?? []).map((item) => ({ ...item })),
     analyses: (saved.analyses ?? []).map((item) => ({ ...item })),
-    materials: [...(saved.materials ?? [])],
+    analysed: [...(saved.analysed ?? saved.materials ?? [])],
+    // Older saves kept analysed samples, not units: they start with an empty store.
+    store: { ...(saved.store ?? {}) },
+    deposits: { ...(saved.deposits ?? {}) },
+    depositsAnalysed: [...(saved.depositsAnalysed ?? [])],
     finds: [...(saved.finds ?? [])],
     messages: (saved.messages ?? []).map((item) => ({ ...item })),
     lightOn: saved.lightOn ?? false,
@@ -325,7 +365,10 @@ export function cloneCampaign(campaign: Campaign): Campaign {
     spawn: campaign.spawn ? { ...campaign.spawn } : null,
     carried: campaign.carried.map((item) => ({ ...item })),
     analyses: campaign.analyses.map((item) => ({ ...item })),
-    materials: [...campaign.materials],
+    analysed: [...campaign.analysed],
+    store: { ...campaign.store },
+    deposits: { ...campaign.deposits },
+    depositsAnalysed: [...campaign.depositsAnalysed],
     finds: [...campaign.finds],
     messages: campaign.messages.map((item) => ({ ...item })),
     seen: [...campaign.seen],
@@ -424,27 +467,34 @@ export function takePhoto(campaign: Campaign, shutter: ShutterContext): Campaign
 }
 
 /**
- * F, landed at a sample site: scoop or drill the sample the board's missions want
- * here. Says why not when the nearest sample shot cannot be taken.
+ * F, landed or hovering low at a sample site: scoop or drill the sample the board's
+ * missions want here, or else a deposit's (src/config/deposits.ts). Says why not
+ * when the nearest sample shot or deposit cannot be taken.
  */
 export function takeSampleNow(campaign: Campaign, shutter: ShutterContext): Campaign {
   const ctx = equipContext(campaign, shutter)
   const hit = shutterHit(campaign, shutter, 'sample')
-  if (!hit) {
-    const near = nearestRefusal(campaign, ctx, 'sample')
-    return near ? hint(campaign, `${near.def.title}: ${near.message}`) : campaign
-  }
-  return { ...takeSample(campaign, hit.def, hit.index), focus: hit.def.id }
+  if (hit) return { ...takeSample(campaign, hit.def, hit.index), focus: hit.def.id }
+  const deposit = depositInView(ctx.x, ctx.z)
+  const verdict = deposit ? judgeDeposit(campaign, deposit, ctx) : null
+  if (deposit && verdict?.ok) return takeDepositSample(campaign, deposit)
+  const near = nearestRefusal(campaign, ctx, 'sample')
+  if (near) return hint(campaign, `${near.def.title}: ${near.message}`)
+  if (deposit && verdict && !verdict.ok) return hint(campaign, `${deposit.label}: ${verdict.message}`)
+  return campaign
 }
 
+/** The answer to E, F or C pressed near Percy but not on its pad. */
+export const landOnPadHint = "Land on Percy's pad."
+
 /**
- * F beside Percy: open the sample box for its arm. Every carried sample goes into
- * the lab. Ginny must be parked within arm's reach with the rotors stopped.
+ * F on Percy's pad: open the sample box for its arm. Every carried sample goes into
+ * the lab. Ginny must be parked on the pad with the rotors stopped.
  */
-export function handOverNow(campaign: Campaign, roverDistance: number, rotorsStopped: boolean): Campaign {
+export function handOverNow(campaign: Campaign, onPad: boolean, rotorsStopped: boolean): Campaign {
   if (campaign.carried.length === 0) return campaign
+  if (!onPad) return hint(campaign, landOnPadHint)
   if (!rotorsStopped) return hint(campaign, 'Stop the rotors first, so Percy\'s arm can reach the sample box.')
-  if (roverDistance > campaignTuning.armRadius) return hint(campaign, 'Land closer to Percy, within reach of its arm.')
   return handOver(campaign)
 }
 
@@ -614,8 +664,8 @@ export function tellStory(before: Campaign, after: Campaign): Campaign {
     if (before.missions.find((m) => m.id === state.id)?.status === 'complete') continue
     events.push({ kind: 'mission-complete', id: state.id })
   }
-  for (const id of after.materials) {
-    if (before.materials.includes(id)) continue
+  for (const id of after.analysed) {
+    if (before.analysed.includes(id)) continue
     // Materials Percy found itself come with the find, not an analysis.
     const missionId = missions.find((def) => def.sample?.id === id)?.id
     if (missionId) events.push({ kind: 'analysis-done', sampleId: id, missionId })
@@ -713,12 +763,12 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   // Parked, the pack keeps itself warm at night; in flight the motors do.
   const heating = spinning ? 0 : heatingWatts(campaign.owned, campaign.absSeconds, tick.craft ?? null)
   const power = powerFor(campaign)
-  // Asked for in the workshop, parked in reach and not full: Percy charges her.
+  // Asked for in the workshop, parked on the pad and not full: Percy charges her.
   const notFull = batteryFraction(campaign.batteryWh, power) < campaignTuning.chargedFraction
-  const chargeRequested =
-    campaign.chargeRequested === true && tick.grounded === true && besidePercy(tick.roverDistance) && notFull
-  // Near Percy it stops and waits for Ginny: while she uses it or charges from it, and
-  // besideWaitSeconds while she does not.
+  const onPad = tick.grounded === true && tick.onPad === true
+  const chargeRequested = campaign.chargeRequested === true && onPad && notFull
+  // With holdForGinny, near Percy it stops and waits for Ginny: while she uses it or
+  // charges from it, and besideWaitSeconds while she does not.
   const beside = tick.grounded === true && nearPercy(tick.roverDistance)
   const besideIdle = beside ? (tick.usingPercy || chargeRequested ? 0 : (campaign.besideIdle ?? 0) + tick.dt) : undefined
   const percyCalled = beside && (campaign.percyCalled === true || tick.callPercy === true || chargeRequested)
@@ -754,7 +804,8 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
     waitingForGinny(stepped, tick.roverDistance, tick.grounded === true) ||
     rover.visit != null ||
     visitLatch.on
-  next = advanceRover(next, campaign.absSeconds, gameDt, tick.craft, hold, tick.roverPace)
+  // Riding on its pad she is never in its way.
+  next = advanceRover(next, campaign.absSeconds, gameDt, onPad ? undefined : tick.craft, hold, tick.roverPace)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
   if (emptied && next.notice === campaign.notice) {
     const dark = sunAt(campaign.absSeconds, timeTuning).elevation <= 0
@@ -783,6 +834,7 @@ function visitStep(
   const craft = tick.craft
   const pose = roverPose(rover)
   const wanted =
+    roverVisitTuning.comeOver &&
     called &&
     waiting &&
     craft != null &&
@@ -845,10 +897,11 @@ export function waitSeconds(
   campaign: Campaign,
   seconds: number,
   roverDistance: number,
+  onPad = false,
 ): Campaign {
   if (!Number.isFinite(seconds) || seconds <= 0) return campaign
   const insightBefore = campaign.insight
-  const next = advanceWait(campaign, seconds, roverDistance)
+  const next = advanceWait(campaign, seconds, roverDistance, undefined, false, onPad)
   if (next.insight !== insightBefore) return next
   if (next.rover.stop !== campaign.rover.stop) {
     return say(next, `Waited ${formatDuration(seconds)}. ${next.notice}`)
@@ -856,7 +909,7 @@ export function waitSeconds(
   return say(next, `Waited ${formatDuration(seconds)}.`)
 }
 
-export function waitUntilCharged(campaign: Campaign, roverDistance: number): Campaign {
+export function waitUntilCharged(campaign: Campaign, roverDistance: number, onPad = false): Campaign {
   const power = powerFor(campaign)
   if (batteryFraction(campaign.batteryWh, power) >= campaignTuning.chargedFraction) {
     return campaign
@@ -869,7 +922,7 @@ export function waitUntilCharged(campaign: Campaign, roverDistance: number): Cam
     batteryFraction(current.batteryWh, power) < campaignTuning.chargedFraction
   ) {
     const slice = Math.min(60, campaignTuning.maxChargeSeconds - elapsed)
-    current = advanceWait(current, slice, roverDistance)
+    current = advanceWait(current, slice, roverDistance, undefined, false, onPad)
     elapsed += slice
   }
   if (current.insight !== insightBefore) return current
@@ -904,7 +957,8 @@ export function completeMissionNow(campaign: Campaign, id: string): Campaign {
   if (!def || !state || !isOpen(state)) return campaign
   const next: Campaign = {
     ...campaign,
-    materials: def.sample && !campaign.materials.includes(def.sample.id) ? [...campaign.materials, def.sample.id] : campaign.materials,
+    analysed: def.sample && !campaign.analysed.includes(def.sample.id) ? [...campaign.analysed, def.sample.id] : campaign.analysed,
+    store: def.sample && !campaign.analysed.includes(def.sample.id) && storeRoom(campaign) > 0 ? addUnits(campaign.store, def.sample.material) : campaign.store,
     carried: campaign.carried.filter((item) => item.missionId !== id),
     analyses: campaign.analyses.filter((item) => item.missionId !== id),
     insight: campaign.insight + def.insight,
@@ -990,11 +1044,11 @@ export function sunriseWakeSeconds(now: number): number | null {
  * nothing to wait for. Percy keeps driving while Ginny sleeps, so the send and
  * charge times are estimates; the sleep itself re-checks the goal as it goes.
  */
-export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: number): SleepRun | null {
+export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: number, onPad = false): SleepRun | null {
   let length: number | null = null
   if (goal === 'charge') {
     if (batteryFraction(campaign.batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction) {
-      length = waitUntilCharged(campaign, roverDistance).absSeconds - campaign.absSeconds
+      length = waitUntilCharged(campaign, roverDistance, onPad).absSeconds - campaign.absSeconds
     }
   } else if (goal === 'sunrise') {
     length = sunriseWakeSeconds(campaign.absSeconds)
@@ -1025,6 +1079,7 @@ export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: nu
 /**
  * Sleeps up to `slice` more game seconds of `run`, with the radio path as it is
  * now. `done` once the time is up or the goal is met (or, sending, the link is lost).
+ * `onPad`: asleep on Percy's deck pad, where its charge arm reaches her.
  */
 export function sleepStep(
   campaign: Campaign,
@@ -1032,11 +1087,13 @@ export function sleepStep(
   slice: number,
   roverDistance: number,
   craft?: CraftNearRover,
+  onPad = false,
 ): { campaign: Campaign; run: SleepRun; done: boolean } {
   const step = Math.max(0, Math.min(slice, run.seconds - run.elapsed))
-  // Percy's arm is busy with Ginny during an install, and it waits while she charges from it.
-  const hold = run.goal === 'install' || chargingFromPercy(campaign, roverDistance)
-  const next = step > 0 ? advanceWait(campaign, step, roverDistance, craft, hold) : campaign
+  // Percy's arm is busy with Ginny during an install. With holdForGinny it also waits while
+  // she charges from it; on the pad it drives on with her aboard.
+  const hold = run.goal === 'install' || (roverVisitTuning.holdForGinny && chargingFromPercy(campaign, onPad))
+  const next = step > 0 ? advanceWait(campaign, step, roverDistance, craft, hold, onPad) : campaign
   const elapsed = run.elapsed + step
   // An urgent mission wakes Ginny: a fleeting event would be over by the morning.
   const woken = urgentMissions(next).length > urgentMissions(campaign).length
@@ -1076,6 +1133,7 @@ function advanceWait(
   roverDistance: number,
   craft?: CraftNearRover,
   holdRover = false,
+  onPad = false,
 ): Campaign {
   const batteryWh = chargeAcross(
     campaign.batteryWh,
@@ -1087,12 +1145,12 @@ function advanceWait(
     undefined,
     (offset) =>
       heatingWatts(campaign.owned, addSeconds(campaign.absSeconds, offset), craft ?? null) -
-      (campaign.chargeRequested ? percyChargeWatts(roverDistance, campaign.owned) : 0),
+      (campaign.chargeRequested ? percyChargeWatts(onPad, campaign.owned) : 0),
   )
   const absSeconds = addSeconds(campaign.absSeconds, seconds)
-  // Asleep beside Percy, its charge arm is plugged in for as long as the pack takes in power.
+  // Asleep on Percy's pad, its charge arm is plugged in for as long as the pack takes in power.
   const needsCharge = batteryFraction(batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction
-  const chargeLink = campaign.chargeRequested && besidePercy(roverDistance) && needsCharge ? campaignTuning.chargeLinkSeconds : 0
+  const chargeLink = campaign.chargeRequested && onPad && needsCharge ? campaignTuning.chargeLinkSeconds : 0
   // Step in two so an analysis that returns part way through can pay before the rest.
   const chargeRequested = campaign.chargeRequested === true && needsCharge
   const next = labStep(
@@ -1103,7 +1161,8 @@ function advanceWait(
     holdRover || !next.rover.visit
       ? next
       : { ...next, rover: withoutVisit(next.rover), visitLatch: { on: false, pending: 0 } }
-  return departureNews(campaign, tellStory(campaign, advanceRover(onRoute, campaign.absSeconds, seconds, craft, holdRover)))
+  // Riding on its pad she is never in its way.
+  return departureNews(campaign, tellStory(campaign, advanceRover(onRoute, campaign.absSeconds, seconds, onPad ? undefined : craft, holdRover)))
 }
 
 /**
@@ -1137,20 +1196,25 @@ function advanceRover(
       ? [{ id: `find-${id}`, text, at: campaign.absSeconds + dt, read: false }]
       : []
   })
-  // Some finds are materials Percy keeps for the workshop: straight into its store.
-  const kept = found.flatMap((id) => {
+  // Some finds are materials Percy keeps for the workshop: straight into its store, if it has room.
+  let store = campaign.store
+  const left: string[] = []
+  for (const id of found) {
     const material = findById(id)?.material
-    return material && !campaign.materials.includes(material) ? [material] : []
-  })
-  const base =
+    if (!material) continue
+    if (storeRoom({ ...campaign, store }) > 0) store = addUnits(store, material)
+    else left.push(materialName(material).toLowerCase())
+  }
+  const found0: Campaign =
     found.length > 0
       ? {
           ...campaign,
           finds: [...campaign.finds, ...found],
           messages: [...campaign.messages, ...findMessages],
-          materials: kept.length > 0 ? [...campaign.materials, ...kept] : campaign.materials,
+          store,
         }
       : campaign
+  const base = left.length > 0 ? hint(found0, `Percy's store is full, so it left the ${left.join(' and the ')} behind.`) : found0
   // Where Percy is and what it is doing shows on the board and the HUD; only being in its way is said.
   const yielded = events.some((event) => event.kind === 'yield')
   const moved = yielded ? say({ ...base, rover }, roverEventNotice({ kind: 'yield' })) : { ...base, rover }
@@ -1227,46 +1291,42 @@ function withoutVisit(rover: RoverState): RoverState {
 
 /**
  * Ginny near enough that Percy waits for her and comes over (roverVisitTuning.radius):
- * a little past arm's reach, so a near miss still gets it.
+ * a little past arm's reach, so a near miss still gets it. Never with holdForGinny off.
  */
 export function nearPercy(roverDistance: number): boolean {
-  return roverDistance <= roverVisitTuning.radius
+  return roverVisitTuning.holdForGinny && roverDistance <= roverVisitTuning.radius
 }
 
-/** Ginny within reach of Percy's arm: the workshop, the hand-over and Percy's charge. */
-export function besidePercy(roverDistance: number): boolean {
-  return roverDistance <= campaignTuning.armRadius
-}
-
-/** Parked beside Percy with a pack that is not yet full: Percy is charging her. */
+/** Parked on Percy's pad with a pack that is not yet full: Percy is charging her. */
 export function chargingFromPercy(
   campaign: Pick<Campaign, 'batteryWh' | 'owned' | 'chargeRequested'>,
-  roverDistance: number,
+  onPad: boolean,
 ): boolean {
   return (
     campaign.chargeRequested === true &&
-    besidePercy(roverDistance) &&
+    onPad &&
     batteryFraction(campaign.batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction
   )
 }
 
 /**
- * C in the workshop: ask Percy for a charge. Its charge arm reaches over once Percy has
- * come over and the rotors are stopped. Refused out of reach or with a full pack.
+ * C in the workshop: ask Percy for a charge. Its charge arm reaches back to her on the
+ * pad once the rotors are stopped. Refused off the pad or with a full pack.
  */
-export function requestCharge(campaign: Campaign, roverDistance: number): Campaign {
-  if (!besidePercy(roverDistance)) return hint(campaign, 'Land closer to Percy, within reach of its charge arm.')
+export function requestCharge(campaign: Campaign, onPad: boolean): Campaign {
+  if (!onPad) return hint(campaign, landOnPadHint)
   if (batteryFraction(campaign.batteryWh, powerFor(campaign)) >= campaignTuning.chargedFraction) {
     return hint(campaign, 'The battery is already full.')
   }
-  // Asking calls Percy over at once, with no settling pause.
-  return { ...campaign, chargeRequested: true, percyCalled: true, besideIdle: 0, visitLatch: { on: true, pending: 0 } }
+  // With comeOver, asking calls Percy over at once, with no settling pause.
+  const visitLatch = roverVisitTuning.comeOver ? { on: true, pending: 0 } : campaign.visitLatch
+  return { ...campaign, chargeRequested: true, percyCalled: true, besideIdle: 0, visitLatch }
 }
 
 /**
- * Percy stops for Ginny landed near it (nearPercy) and watches her. It waits while she
- * uses it or charges from it, and for besideWaitSeconds when she is not, before or
- * after; then it drives on or goes back to its rock.
+ * With holdForGinny, Percy stops for Ginny landed near it (nearPercy) and watches her.
+ * It waits while she uses it or charges from it, and for besideWaitSeconds when she is
+ * not, before or after; then it drives on or goes back to its rock.
  */
 export function waitingForGinny(
   campaign: Pick<Campaign, 'besideIdle'>,
@@ -1286,9 +1346,9 @@ export function chargeLinkProgress(campaign: Pick<Campaign, 'chargeLink'>): numb
   return Math.min(1, Math.max(0, (campaign.chargeLink ?? 0) / campaignTuning.chargeLinkSeconds))
 }
 
-/** Watts Percy's RTG gives Ginny when she is parked within arm's reach, rotors stopped; 0 farther off. */
-export function percyChargeWatts(roverDistance: number, owned: readonly string[] = []): number {
-  return besidePercy(roverDistance) ? percyChargeFor(owned) : 0
+/** Watts Percy's RTG gives Ginny parked on its pad, rotors stopped; 0 anywhere else. */
+export function percyChargeWatts(onPad: boolean, owned: readonly string[] = []): number {
+  return onPad ? percyChargeFor(owned) : 0
 }
 
 function sunlight(absSeconds: number): number {

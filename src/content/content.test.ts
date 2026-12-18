@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
+import { depositsAtStop, deposits, depositDistance, storeTuning } from '../config/deposits.ts'
 import { departures } from '../config/departures.ts'
+import { plan, routeStops } from '../config/map.ts'
 import { roverScienceStops } from '../config/rover.ts'
 import { dustDevilTuning, urgentEvents } from '../config/urgent.ts'
 import { parseFinds } from '../game/finds.ts'
-import { parseMissions, type MissionDef } from '../game/mission.ts'
+import { parseMaterials } from '../game/materials.ts'
+import { parseMissions, type MissionDef, type SampleTool } from '../game/mission.ts'
 import { parseMessages } from '../game/story.ts'
 import { parseUpgrades } from '../game/upgrades.ts'
 import finds from './finds.json'
+import materials from './materials.json'
 import messages from './messages.json'
 import missions from './missions.json'
 import storms from './storms.json'
@@ -18,21 +22,14 @@ const required = defs.filter((def) => def.required)
 const upgradeDefs = parseUpgrades(upgrades)
 const lastStop = departures.length - 1
 
-/** docs/upgrades.md, "Required purchases on the main path". */
-const requiredPurchases = ['scoop-1', 'battery-2', 'sampler-1', 'spectrometer', 'rotors-2', 'light-1', 'antenna-2', 'battery-3', 'radar-1']
-/** Costs from docs/upgrades.md, used until an upgrade is in upgrades.json. */
-const plannedCosts: Record<string, number> = {
-  'battery-1': 30,
-  'battery-2': 60,
-  'sampler-1': 40,
-  spectrometer: 50,
-  'rotors-2': 60,
-  'light-1': 50,
-  'antenna-2': 70,
-  'battery-3': 90,
-  'radar-1': 80,
-}
-const cost = (id: string) => upgradeDefs.find((def) => def.id === id)?.cost ?? plannedCosts[id]
+/**
+ * docs/upgrades.md, "Required purchases on the main path": only true tool gates.
+ * Upgrades help; they do not gate. Range is never a requirement.
+ */
+const requiredPurchases = ['scoop-1', 'sampler-1', 'spectrometer', 'light-1', 'radar-1']
+const upgradeOf = (id: string) => upgradeDefs.find((def) => def.id === id)!
+const cost = (id: string) => upgradeOf(id).cost
+const materialIds = new Set(parseMaterials(materials).map((def) => def.id))
 
 describe('content files', () => {
   it('parses the upgrades', () => {
@@ -43,7 +40,7 @@ describe('content files', () => {
 
   it('loads every mission in docs/missions.md and keeps storms empty for now', () => {
     expect(storms).toEqual([])
-    expect(defs).toHaveLength(49)
+    expect(defs).toHaveLength(50)
     expect(required).toHaveLength(27)
     for (const def of defs) {
       // Rescues pay nothing: Percy moving again is the reward.
@@ -60,7 +57,7 @@ describe('content files', () => {
   })
 
   it('points missions only at upgrades and finds that exist', () => {
-    const upgradeIds = new Set([...upgradeDefs.map((def) => def.id), ...requiredPurchases, 'camera-2', 'heater-1', 'solar-2'])
+    const upgradeIds = new Set(upgradeDefs.map((def) => def.id))
     const findIds = new Set(parseFinds(finds).map((def) => def.id))
     for (const def of defs) {
       for (const id of def.upgrades) expect(upgradeIds.has(id), `${def.id} needs ${id}`).toBe(true)
@@ -110,25 +107,94 @@ describe('the main path', () => {
     }
   })
 
-  it('takes the main path\'s materials from required samples, and every material from a sample or a find', () => {
-    const requiredSamples = new Set(required.flatMap((def) => (def.sample ? [def.sample.id] : [])))
-    const anySample = new Set(defs.flatMap((def) => (def.sample ? [def.sample.id] : [])))
-    const found = new Set(parseFinds(finds).flatMap((def) => (def.material ? [def.material] : [])))
-    for (const raw of upgrades as { id: string; material?: string }[]) {
-      if (raw.material === undefined) continue
-      if (requiredPurchases.includes(raw.id)) expect(requiredSamples.has(raw.material), `${raw.id} uses ${raw.material}`).toBe(true)
-      else expect(anySample.has(raw.material) || found.has(raw.material), `${raw.id} uses ${raw.material}`).toBe(true)
+  it('names a known material on every sample, and has a deposit for every material', () => {
+    for (const def of defs) if (def.sample) expect(materialIds.has(def.sample.material), `${def.id}: ${def.sample.material}`).toBe(true)
+    for (const find of parseFinds(finds)) if (find.material) expect(materialIds.has(find.material), find.id).toBe(true)
+    for (const id of materialIds) expect(deposits.some((deposit) => deposit.material === id), id).toBe(true)
+    for (const deposit of deposits) expect(materialIds.has(deposit.material), deposit.id).toBe(true)
+  })
+
+  it('offers every material an upgrade uses by the stop it is offered: a deposit, a sample, or Percy\'s find on an earlier leg', () => {
+    const foundOnLeg = (material: string) =>
+      parseFinds(finds).flatMap((find) => (find.material === material ? roverScienceStops.filter((site) => site.find === find.id).map((site) => site.leg) : []))
+    for (const def of upgradeDefs) {
+      for (const id of Object.keys(def.materials ?? {})) {
+        const deposit = deposits.some((item) => item.material === id && item.stop <= def.stop)
+        const found = foundOnLeg(id).some((leg) => leg < def.stop)
+        const sampled = defs.some((mission) => mission.sample?.material === id && mission.stop <= def.stop)
+        expect(deposit || found || sampled, `${def.id} uses ${id}`).toBe(true)
+      }
     }
   })
 
-  it('has Percy find a material on the drive before the upgrades that need it are offered', () => {
+  it('keeps Percy\'s finds a bonus: every material Percy finds also has a deposit', () => {
     for (const find of parseFinds(finds)) {
       if (!find.material) continue
-      const stop = roverScienceStops.find((site) => site.find === find.id)
-      expect(stop, find.id).toBeDefined()
-      for (const raw of upgrades as { id: string; stop: number; material?: string }[]) {
-        if (raw.material === find.material) expect(stop!.leg, raw.id).toBeLessThan(raw.stop)
+      expect(roverScienceStops.some((site) => site.find === find.id), find.id).toBe(true)
+      expect(deposits.some((deposit) => deposit.material === find.material), find.id).toBe(true)
+    }
+  })
+
+  it('spends nothing at the pad and Silt Flats without the scoop: the first upgrade is the scoop', () => {
+    for (const def of upgradeDefs.filter((upgrade) => upgrade.stop <= 1 && upgrade.id !== 'scoop-1')) {
+      expect(Object.keys(def.materials ?? {}).length, def.id).toBeGreaterThan(0)
+      // Every deposit at Silt Flats needs the scoop.
+      for (const id of Object.keys(def.materials ?? {})) {
+        for (const deposit of deposits.filter((item) => item.material === id && item.stop <= 1)) expect(deposit.tool).toBe('scoop')
       }
+    }
+    expect(upgradeOf('scoop-1').materials).toBeUndefined()
+  })
+
+  /**
+   * Softlock guard: arriving at a stop with 0 Insight and an empty store, the player
+   * can still afford every upgrade that stop's required missions need, from the
+   * deposits in reach of it (their first analysis pays storeTuning.depositInsight;
+   * each gives `uses` units) plus that stop's required missions that do not need
+   * those upgrades. Upgrades needed at earlier stops count as owned. From the Knolls
+   * on; the scoop at stops 0–1 is covered by the test above and the sampler test.
+   */
+  it('never leaves a player unable to afford a required upgrade', () => {
+    for (let stop = 2; stop <= lastStop; stop += 1) {
+      const owned = new Set(required.filter((def) => def.stop < stop).flatMap((def) => def.upgrades))
+      const here = required.filter((def) => def.stop === stop)
+      const needs = [...new Set(here.flatMap((def) => def.upgrades))].filter((id) => !owned.has(id))
+      if (needs.length === 0) continue
+      const tools = new Set<SampleTool>()
+      if (owned.has('scoop-1') || owned.has('sampler-1')) tools.add('scoop')
+      if (owned.has('sampler-1')) tools.add('drill')
+      // Missions at this stop flyable with what is owned, following `requires`.
+      const doable = new Set<string>()
+      for (let grew = true; grew; ) {
+        grew = false
+        for (const def of here) {
+          if (doable.has(def.id) || !def.upgrades.every((id) => owned.has(id))) continue
+          if (!def.requires.every((id) => doable.has(id) || (byId.get(id)?.stop ?? 0) < stop)) continue
+          doable.add(def.id)
+          grew = true
+        }
+      }
+      const at = plan(routeStops[stop - 1].at)
+      const reachable = depositsAtStop(stop).filter(
+        (deposit) => tools.has(deposit.tool) && depositDistance(deposit, at.x, at.z) <= storeTuning.reachMetres,
+      )
+      let insight = reachable.length * storeTuning.depositInsight
+      const units: Record<string, number> = {}
+      for (const deposit of reachable) units[deposit.material] = (units[deposit.material] ?? 0) + deposit.uses * storeTuning.unitsPerSample
+      for (const id of doable) {
+        const def = byId.get(id)!
+        insight += def.insight
+        if (def.sample) units[def.sample.material] = (units[def.sample.material] ?? 0) + storeTuning.unitsPerSample
+      }
+      const wanted: Record<string, number> = {}
+      for (const id of needs) {
+        for (const [material, count] of Object.entries(upgradeOf(id).materials ?? {})) wanted[material] = (wanted[material] ?? 0) + count
+      }
+      expect(insight, `stop ${stop}: Insight for ${needs.join(', ')}`).toBeGreaterThanOrEqual(sum(needs.map(cost)))
+      for (const [material, count] of Object.entries(wanted)) {
+        expect(units[material] ?? 0, `stop ${stop}: ${material} for ${needs.join(', ')}`).toBeGreaterThanOrEqual(count)
+      }
+      expect(sum(Object.values(wanted)), `stop ${stop}: fits the stock store`).toBeLessThanOrEqual(storeTuning.baseSlots)
     }
   })
 
