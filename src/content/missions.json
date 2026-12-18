@@ -15,9 +15,7 @@
         "bytes": 1600000
       }
     ],
-    "insight": 15,
-    "bonusInsight": 5,
-    "bonusSols": 1
+    "insight": 15
   },
   {
     "id": "five-metre-hop",
@@ -36,9 +34,7 @@
         "arrive": true
       }
     ],
-    "insight": 10,
-    "bonusInsight": 5,
-    "bonusSols": 1
+    "insight": 10
   },
   {
     "id": "first-hop",
@@ -58,9 +54,7 @@
         "arrive": true
       }
     ],
-    "insight": 15,
-    "bonusInsight": 5,
-    "bonusSols": 1
+    "insight": 15
   },
   {
     "id": "ventifacts",
@@ -82,9 +76,7 @@
         "subjectHeight": 0.7
       }
     ],
-    "insight": 20,
-    "bonusInsight": 5,
-    "bonusSols": 1
+    "insight": 20
   },
   {
     "id": "percy-on-the-move",
@@ -105,9 +97,7 @@
         "bytes": 1800000
       }
     ],
-    "insight": 15,
-    "bonusInsight": 5,
-    "bonusSols": 2,
+    "insight": 20,
     "lifeStops": 2
   },
   {
@@ -137,9 +127,7 @@
         "bytes": 1100000
       }
     ],
-    "insight": 20,
-    "bonusInsight": 6,
-    "bonusSols": 2
+    "insight": 26
   },
   {
     "id": "spherule-patch",
@@ -165,9 +153,7 @@
         "sample": "scoop"
       }
     ],
-    "insight": 25,
-    "bonusInsight": 8,
-    "bonusSols": 2
+    "insight": 25
   },
   {
     "id": "pedestal-crater",
@@ -188,9 +174,7 @@
         "whole": true
       }
     ],
-    "insight": 25,
-    "bonusInsight": 8,
-    "bonusSols": 2
+    "insight": 33
   },
   {
     "id": "float-rock",
@@ -211,9 +195,7 @@
         "subjectHeight": 1.2
       }
     ],
-    "insight": 30,
-    "bonusInsight": 8,
-    "bonusSols": 2
+    "insight": 30
   },
   {
     "id": "secondary-chain",
@@ -237,9 +219,7 @@
         "bytes": 2500000
       }
     ],
-    "insight": 40,
-    "bonusInsight": 10,
-    "bonusSols": 3
+    "insight": 50
   },
   {
     "id": "rounded-pebbles",
@@ -278,9 +258,7 @@
         "sample": "scoop"
       }
     ],
-    "insight": 35,
-    "bonusInsight": 10,
-    "bonusSols": 2
+    "insight": 35
   },
   {
     "id": "route-bend",
@@ -309,9 +287,7 @@
         "bytes": 1500000
       }
     ],
-    "insight": 25,
-    "bonusInsight": 6,
-    "bonusSols": 2
+    "insight": 25
   },
   {
     "id": "island-tops",
@@ -343,9 +319,7 @@
         "arrive": true
       }
     ],
-    "insight": 30,
-    "bonusInsight": 8,
-    "bonusSols": 2,
+    "insight": 38,
     "ordered": false
   },
   {
@@ -370,9 +344,7 @@
         "bytes": 1400000
       }
     ],
-    "insight": 20,
-    "bonusInsight": 6,
-    "bonusSols": 2
+    "insight": 26
   },
   {
     "id": "wall-strata",
@@ -410,9 +382,7 @@
         "frame": "none"
       }
     ],
-    "insight": 35,
-    "bonusInsight": 10,
-    "bonusSols": 2
+    "insight": 35
   },
   {
     "id": "quarry-floor",
@@ -442,9 +412,7 @@
         "sample": "drill"
       }
     ],
-    "insight": 60,
-    "bonusInsight": 15,
-    "bonusSols": 3
+    "insight": 60
   },
   {
     "id": "lobate-ejecta",
@@ -468,9 +436,7 @@
         "bytes": 2400000
       }
     ],
-    "insight": 30,
-    "bonusInsight": 8,
-    "bonusSols": 3,
+    "insight": 38,
     "ordered": false
   },
   {
@@ -492,9 +458,7 @@
         "bytes": 2200000
       }
     ],
-    "insight": 40,
-    "bonusInsight": 10,
-    "bonusSols": 4
+    "insight": 50
   },
   {
     "id": "two-benches",
@@ -524,9 +488,7 @@
         "bytes": 600000
       }
     ],
-    "insight": 60,
-    "bonusInsight": 15,
-    "bonusSols": 2
+    "insight": 60
   },
   {
     "id": "carbonate-vein",
@@ -558,9 +520,7 @@
         "subjectHeight": 0
       }
     ],
-    "insight": 35,
-    "bonusInsight": 10,
-    "bonusSols": 2
+    "insight": 45
   },
   {
     "id": "ripples",
@@ -588,9 +548,7 @@
         "subjectHeight": 0
       }
     ],
-    "insight": 30,
-    "bonusInsight": 8,
-    "bonusSols": 2,
+    "insight": 38,
     "ordered": false
   },
   {
@@ -617,9 +575,7 @@
         "sample": "drill"
       }
     ],
-    "insight": 35,
-    "bonusInsight": 10,
-    "bonusSols": 2
+    "insight": 45
   },
   {
     "id": "foresets",
@@ -639,9 +595,7 @@
         "frame": "none"
       }
     ],
-    "insight": 50,
-    "bonusInsight": 12,
-    "bonusSols": 2
+    "insight": 50
   },
   {
     "id": "butte-mudstone",
@@ -670,9 +624,7 @@
         "sample": "drill"
       }
     ],
-    "insight": 60,
-    "bonusInsight": 15,
-    "bonusSols": 2
+    "insight": 60
   },
   {
     "id": "the-gate",
@@ -692,9 +644,7 @@
         "frame": "none"
       }
     ],
-    "insight": 40,
-    "bonusInsight": 10,
-    "bonusSols": 2
+    "insight": 40
   },
   {
     "id": "stair-scout",
@@ -723,9 +673,7 @@
         "bytes": 1500000
       }
     ],
-    "insight": 35,
-    "bonusInsight": 8,
-    "bonusSols": 2
+    "insight": 35
   },
   {
     "id": "canyon-section",
@@ -785,9 +733,7 @@
         "frame": "none"
       }
     ],
-    "insight": 80,
-    "bonusInsight": 20,
-    "bonusSols": 4
+    "insight": 80
   },
   {
     "id": "alcove-organics",
@@ -825,9 +771,7 @@
         "sample": "drill"
       }
     ],
-    "insight": 90,
-    "bonusInsight": 22,
-    "bonusSols": 4
+    "insight": 90
   },
   {
     "id": "the-temple",
@@ -855,9 +799,7 @@
         "subjectHeight": 5
       }
     ],
-    "insight": 50,
-    "bonusInsight": 12,
-    "bonusSols": 3
+    "insight": 62
   },
   {
     "id": "fin-yard",
@@ -883,9 +825,7 @@
         "subjectHeight": 3
       }
     ],
-    "insight": 25,
-    "bonusInsight": 6,
-    "bonusSols": 2,
+    "insight": 31,
     "ordered": false
   },
   {
@@ -908,9 +848,7 @@
         "maxRange": 80
       }
     ],
-    "insight": 30,
-    "bonusInsight": 8,
-    "bonusSols": 2
+    "insight": 38
   },
   {
     "id": "night-frost",
@@ -939,9 +877,7 @@
         "arrive": true
       }
     ],
-    "insight": 60,
-    "bonusInsight": 15,
-    "bonusSols": 4
+    "insight": 75
   },
   {
     "id": "narrows",
@@ -983,9 +919,7 @@
         "sample": "scoop"
       }
     ],
-    "insight": 90,
-    "bonusInsight": 22,
-    "bonusSols": 3
+    "insight": 90
   },
   {
     "id": "meet-percy",
@@ -1004,9 +938,7 @@
         "bytes": 1800000
       }
     ],
-    "insight": 30,
-    "bonusInsight": 8,
-    "bonusSols": 2
+    "insight": 38
   },
   {
     "id": "sinter-texture",
@@ -1039,9 +971,7 @@
         "sample": "drill"
       }
     ],
-    "insight": 80,
-    "bonusInsight": 20,
-    "bonusSols": 2
+    "insight": 80
   },
   {
     "id": "the-tone",
@@ -1077,9 +1007,7 @@
         "arrive": true
       }
     ],
-    "insight": 60,
-    "bonusInsight": 15,
-    "bonusSols": 2
+    "insight": 60
   },
   {
     "id": "two-channels",
@@ -1101,9 +1029,7 @@
         "frame": "none"
       }
     ],
-    "insight": 40,
-    "bonusInsight": 10,
-    "bonusSols": 2
+    "insight": 50
   },
   {
     "id": "polygons",
@@ -1126,9 +1052,7 @@
         "bytes": 900000
       }
     ],
-    "insight": 50,
-    "bonusInsight": 12,
-    "bonusSols": 3
+    "insight": 62
   },
   {
     "id": "warm-skylights",
@@ -1164,9 +1088,7 @@
         "arrive": true
       }
     ],
-    "insight": 80,
-    "bonusInsight": 20,
-    "bonusSols": 2
+    "insight": 80
   },
   {
     "id": "dim-eye",
@@ -1203,9 +1125,7 @@
         "sample": "drill"
       }
     ],
-    "insight": 90,
-    "bonusInsight": 22,
-    "bonusSols": 3
+    "insight": 90
   },
   {
     "id": "the-choke",
@@ -1225,9 +1145,7 @@
         "subjectHeight": 2
       }
     ],
-    "insight": 70,
-    "bonusInsight": 18,
-    "bonusSols": 3
+    "insight": 70
   },
   {
     "id": "foothills-scout",
@@ -1256,9 +1174,7 @@
         "bytes": 1500000
       }
     ],
-    "insight": 50,
-    "bonusInsight": 12,
-    "bonusSols": 2
+    "insight": 50
   },
   {
     "id": "first-light",
@@ -1277,9 +1193,7 @@
         "whole": true
       }
     ],
-    "insight": 35,
-    "bonusInsight": 8,
-    "bonusSols": 2
+    "insight": 43
   },
   {
     "id": "percy-aa",
@@ -1301,9 +1215,7 @@
         "maxRange": 80
       }
     ],
-    "insight": 30,
-    "bonusInsight": 8,
-    "bonusSols": 2
+    "insight": 38
   },
   {
     "id": "the-climb",
@@ -1355,9 +1267,7 @@
         "bytes": 4000000
       }
     ],
-    "insight": 120,
-    "bonusInsight": 30,
-    "bonusSols": 5
+    "insight": 120
   },
   {
     "id": "the-source",
@@ -1378,9 +1288,7 @@
         "arrive": true
       }
     ],
-    "insight": 0,
-    "bonusInsight": 0,
-    "bonusSols": 0
+    "insight": 0
   },
   {
     "id": "side-cone",
@@ -1397,8 +1305,6 @@
         "arrive": true
       }
     ],
-    "insight": 40,
-    "bonusInsight": 10,
-    "bonusSols": 2
+    "insight": 50
   }
 ]

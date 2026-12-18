@@ -75,8 +75,6 @@ const minimal = {
   objective: 'o',
   shots: [{ label: 's', bytes: 1 }],
   insight: 1,
-  bonusInsight: 1,
-  bonusSols: 1,
 }
 
 describe('parseMissions', () => {
@@ -338,7 +336,7 @@ describe('framing', () => {
   })
 
   it('parses frame and overhead, and rejects overhead without a frame', () => {
-    const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1, bonusInsight: 0, bonusSols: 1 }
+    const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1 }
     const parsed = parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'rover', overhead: true }] }])
     expect(parsed[0]?.shots[0]).toMatchObject({ frame: 'rover', overhead: true })
     expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, overhead: true }] }])).toThrow(/needs a framed subject/)
@@ -413,7 +411,7 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
   })
 
   it('parses the new conditions', () => {
-    const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1, bonusInsight: 0, bonusSols: 1 }
+    const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1 }
     const site = sites['first-hop'].id
     const parsed = parseMissions([
       {

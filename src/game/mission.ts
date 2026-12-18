@@ -137,9 +137,6 @@ export type MissionDef = {
   ordered: boolean
   shots: ShotDef[]
   insight: number
-  bonusInsight: number
-  /** Bonus is paid when the last file arrives by sol (unlock sol + bonusSols). */
-  bonusSols: number
   /** Optional missions only: sols on the board untouched before it expires. Default missionTuning.optionalLifeSols. */
   lifeSols?: number
   /** Optional missions only: stops Percy may reach past where it was offered before it expires. Default 1. */
@@ -440,8 +437,6 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
   if (!Array.isArray(raw.shots) || raw.shots.length === 0) {
     throw new Error(`${where}: "shots" must be a non-empty list`)
   }
-  const bonusSols = requireNumber(raw, 'bonusSols', where)
-  if (bonusSols < 0) throw new Error(`${where}: "bonusSols" must be >= 0`)
   if (raw.required !== undefined && typeof raw.required !== 'boolean') throw new Error(`${where}: "required" must be true or false`)
   if (raw.ending !== undefined && typeof raw.ending !== 'boolean') throw new Error(`${where}: "ending" must be true or false`)
   const shots = raw.shots.map((shot, i) => parseShot(shot, `${where}.shots[${i}]`))
@@ -463,8 +458,6 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
     ordered: raw.ordered === undefined ? true : raw.ordered,
     shots,
     insight: requireNumber(raw, 'insight', where),
-    bonusInsight: requireNumber(raw, 'bonusInsight', where),
-    bonusSols,
     ...lifeOf(raw, where),
   }
 }

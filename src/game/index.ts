@@ -46,7 +46,6 @@ export {
 } from './input.ts'
 export type { GamepadButtons, RawStick } from './input.ts'
 export {
-  bonusTargetSol,
   campaignFromSave,
   cloneCampaign,
   createCampaign,
@@ -62,8 +61,7 @@ export {
   waitUntilCharged,
 } from './campaign.ts'
 export type { Campaign, CampaignTick, Outbound, StoredFile } from './campaign.ts'
-export { insightOnDelivery } from './insight.ts'
-export type { InsightAward } from './insight.ts'
+export { completionText } from './insight.ts'
 export {
   focusedMission,
   framing,

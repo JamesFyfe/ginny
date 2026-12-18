@@ -11,7 +11,7 @@ import { rotorsTurning } from './flight.ts'
 import { panelFactor, stepDust } from './dust.ts'
 import { heatingWatts } from './cold.ts'
 import { findById } from './finds.ts'
-import { insightOnDelivery } from './insight.ts'
+import { completionText } from './insight.ts'
 import { analysisBack, analysisEtaSeconds, freeSlots, handOver, stepLab, takeSample, type Analysis, type CarriedSample } from './lab.ts'
 import { messagesFor, type StoryEvent, type TeamMessage } from './story.ts'
 import {
@@ -96,8 +96,6 @@ export type Outbound = {
   missionId: string
   transfer: Transfer
   baseInsight: number
-  bonusInsight: number
-  targetSol: number
 }
 
 /** Where the craft restarts after a crash: the last landing beside the rover. */
@@ -347,11 +345,6 @@ export function hasUnsavedProgress(live: Campaign, saved: Campaign): boolean {
   )
 }
 
-/** The sol by which the last file must arrive for the bonus. */
-export function bonusTargetSol(def: MissionDef, state: MissionState, now: number): number {
-  return clockAt(state.availableAt ?? now, timeTuning).sol + def.bonusSols
-}
-
 /** Shows mission `id` on the board. Switching is free and keeps every mission's pictures. */
 export function focusMission(campaign: Campaign, id: string): Campaign {
   if (campaign.focus === id && campaign.seen.includes(id)) return campaign
@@ -380,7 +373,7 @@ export function takePhoto(campaign: Campaign, shutter: ShutterContext): Campaign
     if (!near) return campaign
     return hint(campaign, `${near.def.title}: ${near.message}`)
   }
-  const { def, state, index } = hit
+  const { def, index } = hit
   const shot = def.shots[index]
   const file: StoredFile = {
     id: `${shot.instrument ? 'reading' : 'photo'}-${def.id}-${index}`,
@@ -393,8 +386,6 @@ export function takePhoto(campaign: Campaign, shutter: ShutterContext): Campaign
     missionId: def.id,
     transfer: beginTransfer(shot.bytes),
     baseInsight: def.insight,
-    bonusInsight: def.bonusInsight,
-    targetSol: bonusTargetSol(def, state, campaign.absSeconds),
   }
   return {
     ...campaign,
@@ -726,18 +717,9 @@ export function landAt(campaign: Campaign, x: number, z: number): Campaign {
     const after = states.find((state) => state.id === def.id)
     if (after?.status !== 'captured' || campaign.outbound.some((item) => item.missionId === def.id)) continue
     if (!analysisBack(campaign, def)) continue
-    const award = insightOnDelivery({
-      base: def.insight,
-      bonus: def.bonusInsight,
-      deliveredSol: clockAt(campaign.absSeconds, timeTuning).sol,
-      targetSol: bonusTargetSol(def, before, campaign.absSeconds),
-    })
-    insight += award.total
+    insight += def.insight
     states = markComplete(states, def.id)
-    awardText =
-      award.bonus > 0
-        ? `${def.title} complete. Insight +${award.total}, including a +${award.bonus} bonus for being ahead of schedule.`
-        : `${def.title} complete. Insight +${award.total}.`
+    awardText = completionText(def.title, def.insight)
   }
   const next = { ...campaign, missions: states, insight }
   // A landing that is only one step of a mission shows on the checklist; no update.
@@ -805,18 +787,12 @@ export function completeMissionNow(campaign: Campaign, id: string): Campaign {
   const def = missionById(missions, id)
   const state = campaign.missions.find((mission) => mission.id === id)
   if (!def || !state || !isOpen(state)) return campaign
-  const award = insightOnDelivery({
-    base: def.insight,
-    bonus: def.bonusInsight,
-    deliveredSol: clockAt(campaign.absSeconds, timeTuning).sol,
-    targetSol: bonusTargetSol(def, state, campaign.absSeconds),
-  })
   const next: Campaign = {
     ...campaign,
     materials: def.sample && !campaign.materials.includes(def.sample.id) ? [...campaign.materials, def.sample.id] : campaign.materials,
     carried: campaign.carried.filter((item) => item.missionId !== id),
     analyses: campaign.analyses.filter((item) => item.missionId !== id),
-    insight: campaign.insight + award.total,
+    insight: campaign.insight + def.insight,
     missions: campaign.missions.map((mission) =>
       mission.id === id ? { ...mission, status: 'complete', taken: def.shots.map((_, index) => index) } : mission,
     ),
@@ -824,7 +800,7 @@ export function completeMissionNow(campaign: Campaign, id: string): Campaign {
     outbound: campaign.outbound.filter((item) => item.missionId !== id),
     focus: campaign.focus === id ? null : campaign.focus,
   }
-  return tellStory(campaign, refreshMissions(next, `${def.title} complete (playtest). Insight +${award.total}.`))
+  return tellStory(campaign, refreshMissions(next, `${def.title} complete (playtest). Insight +${def.insight}.`))
 }
 
 /**
@@ -1097,19 +1073,9 @@ function advanceOutbound(campaign: Campaign, dt: number, distance: number): Camp
     if (state?.status !== 'captured' || outbound.some((other) => other.missionId === missionId)) continue
     const def = missionById(missions, missionId)
     if (def && !analysisBack(campaign, def)) continue
-    const award = insightOnDelivery({
-      base: item.baseInsight,
-      bonus: item.bonusInsight,
-      deliveredSol: clockAt(campaign.absSeconds, timeTuning).sol,
-      targetSol: item.targetSol,
-    })
-    insight += award.total
+    insight += item.baseInsight
     missionStates = markComplete(missionStates, missionId)
-    const title = missionById(missions, missionId)?.title ?? 'Mission'
-    awardText =
-      award.bonus > 0
-        ? `${title} complete. Insight +${award.total}, including a +${award.bonus} bonus for being ahead of schedule.`
-        : `${title} complete. Insight +${award.total}.`
+    awardText = completionText(def?.title ?? 'Mission', item.baseInsight)
   }
   return refreshMissions({ ...campaign, insight, missions: missionStates, files, outbound }, awardText)
 }

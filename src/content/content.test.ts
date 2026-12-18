@@ -115,10 +115,10 @@ describe('the main path', () => {
   })
 
   /**
-   * Rule: base Insight (no bonus) from required missions at stops 0..N pays for
+   * Rule: Insight from required missions at stops 0..N pays for
    * every required upgrade that a required mission at stops 0..N+1 needs. So the
    * player can always buy the next area's required kit from the main path alone;
-   * bonuses and optional missions pay for everything else.
+   * optional missions pay for everything else.
    */
   it('pays for the required upgrades from required Insight one stop ahead', () => {
     const neededAt = new Map<string, number>()

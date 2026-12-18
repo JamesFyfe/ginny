@@ -10,9 +10,9 @@
  */
 import { timeTuning } from '../config/time.ts'
 import type { Campaign } from './campaign.ts'
-import { insightOnDelivery } from './insight.ts'
+import { completionText } from './insight.ts'
 import { markComplete, missionById, missions, recordShot, type MissionDef } from './mission.ts'
-import { clockAt, marsHourSeconds } from './time.ts'
+import { marsHourSeconds } from './time.ts'
 import { carryCapacityFor } from './upgrades.ts'
 
 /** A sample in Ginny's sample box, waiting for the hand-over. */
@@ -134,18 +134,9 @@ export function payIfReady(campaign: Campaign, def: MissionDef): { campaign: Cam
   if (state?.status !== 'captured') return { campaign, text: '' }
   if (campaign.outbound.some((item) => item.missionId === def.id)) return { campaign, text: '' }
   if (!analysisBack(campaign, def)) return { campaign, text: '' }
-  const award = insightOnDelivery({
-    base: def.insight,
-    bonus: def.bonusInsight,
-    deliveredSol: clockAt(campaign.absSeconds, timeTuning).sol,
-    targetSol: clockAt(state.availableAt ?? campaign.absSeconds, timeTuning).sol + def.bonusSols,
-  })
-  const text =
-    award.bonus > 0
-      ? `${def.title} complete. Insight +${award.total}, including a +${award.bonus} bonus for being ahead of schedule.`
-      : `${def.title} complete. Insight +${award.total}.`
+  const text = completionText(def.title, def.insight)
   return {
-    campaign: { ...campaign, insight: campaign.insight + award.total, missions: markComplete(campaign.missions, def.id) },
+    campaign: { ...campaign, insight: campaign.insight + def.insight, missions: markComplete(campaign.missions, def.id) },
     text,
   }
 }

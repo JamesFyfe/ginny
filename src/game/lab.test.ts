@@ -17,8 +17,6 @@ const fake = vi.hoisted(() => {
       shots: [landedSample('scoop')],
       sample: { id: 'lab-glass', name: 'Lab glass', minutes: 30, result: 'Impact glass from far away.' },
       insight: 20,
-      bonusInsight: 5,
-      bonusSols: 2,
     },
     {
       id: 'lab-scoop-2',
@@ -29,8 +27,6 @@ const fake = vi.hoisted(() => {
       shots: [landedSample('scoop')],
       sample: { id: 'lab-sand', name: 'Lab sand', minutes: 10, result: 'Basaltic sand.' },
       insight: 10,
-      bonusInsight: 0,
-      bonusSols: 2,
     },
     {
       id: 'lab-drill',
@@ -41,8 +37,6 @@ const fake = vi.hoisted(() => {
       shots: [landedSample('drill')],
       sample: { id: 'lab-core', name: 'Lab core', minutes: 60, result: 'Mudstone with clay.' },
       insight: 30,
-      bonusInsight: 0,
-      bonusSols: 2,
     },
     {
       id: 'lab-photo-sample',
@@ -57,8 +51,6 @@ const fake = vi.hoisted(() => {
       ],
       sample: { id: 'lab-mud', name: 'Lab mud', minutes: 10, result: 'Fine mud.' },
       insight: 15,
-      bonusInsight: 0,
-      bonusSols: 2,
     },
     {
       id: 'lab-follow',
@@ -69,8 +61,6 @@ const fake = vi.hoisted(() => {
       requires: ['lab-scoop'],
       shots: [{ label: 'Any picture', bytes: 1000 }],
       insight: 5,
-      bonusInsight: 0,
-      bonusSols: 2,
     },
   ]
   const upgrades = [
@@ -252,12 +242,12 @@ describe('hand-over and analysis', () => {
 
     const after = waitSeconds(before, 60, 3)
     expect(status(after, 'lab-scoop')).toBe('complete')
-    expect(after.insight).toBe(25)
+    expect(after.insight).toBe(20)
     expect(after.materials).toEqual(['lab-glass'])
     expect(after.analyses).toEqual([])
     expect(status(after, 'lab-follow')).toBe('available')
     // The toast carries the award; the result waits on the message card until closed.
-    expect(after.notice).toMatch(/Lab scoop complete. Insight \+25, including a \+5 bonus/)
+    expect(after.notice).toMatch(/Lab scoop complete\. Insight \+20\.$/)
     expect(after.notice).not.toMatch(/Impact glass/)
     expect(after.messages.find((m) => m.id === 'analysis-lab-glass')).toMatchObject({
       read: false,
@@ -308,7 +298,7 @@ describe('hand-over and analysis', () => {
     expect(c.absSeconds - readyAt).toBeGreaterThan(0)
     expect(c.absSeconds - readyAt).toBeLessThanOrEqual(1.01)
     expect(status(c, 'lab-scoop')).toBe('complete')
-    expect(c.insight).toBe(25)
+    expect(c.insight).toBe(20)
     expect(c.notice).toMatch(/Lab scoop complete/)
     expect(planSleep(c, 'analysis', 3)).toBeNull()
   })

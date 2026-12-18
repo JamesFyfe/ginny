@@ -43,7 +43,6 @@ const tick = (dt: number, drawWatts = 0, roverDistance = 0) => ({ dt, drawWatts,
 /** Content and tuning values read at run time, so retuning a mission or the radio does not break these. */
 const mission = (id: string) => missionDefs.find((def) => def.id === id)!
 const base = (id: string) => mission(id).insight
-const full = (id: string) => mission(id).insight + mission(id).bonusInsight
 const testShot = mission('test-flight').shots[0]!
 const trackShot = mission('dust-devil-tracks').shots[0]!
 const trackAgl = 8
@@ -141,10 +140,10 @@ describe('test flight loop', () => {
     expect(takePhoto(shot, fromGround()).files).toHaveLength(1)
 
     const done = stepCampaign(shot, tick(sendSeconds(testShot.bytes)))
-    expect(done.insight).toBe(full('test-flight'))
+    expect(done.insight).toBe(base('test-flight'))
     // Everything the test flight opens is on the board straight away.
     // What it opens shows on the board, tagged New; the notice is the award alone.
-    expect(done.notice).toMatch(new RegExp(`^Check on Percy complete\\. Insight \\+${full('test-flight')}`))
+    expect(done.notice).toMatch(new RegExp(`^Check on Percy complete\\. Insight \\+${base('test-flight')}`))
     expect(done.missions[0]?.status).toBe('complete')
     expect(status(done, 'five-metre-hop')).toBe('available')
     expect(status(done, 'first-hop')).toBe('locked')
@@ -162,20 +161,8 @@ describe('test flight loop', () => {
     expect(describeTransfer(held.outbound[0]!, 400)).toMatch(/no link/)
   })
 
-  it('pays the bonus within bonusSols of the mission opening, and only the base after', () => {
+  it('pays the same Insight however long the mission took', () => {
     const shot = takePhoto(createCampaign(), fromGround())
-    expect(shot.outbound[0]?.targetSol).toBe(2)
-    // Early on sol 2 and sol 3, before Percy's drive window, so its news does not cover the award.
-    const onTime = stepCampaign(
-      { ...shot, absSeconds: shot.absSeconds + (timeTuning.solSeconds * 19) / 24 },
-      tick(sendSeconds(testShot.bytes)),
-    )
-    expect(clockAt(onTime.absSeconds, timeTuning).sol).toBe(2)
-    expect(onTime.insight).toBe(full('test-flight'))
-    expect(onTime.notice).toMatch(
-      new RegExp(`including a \\+${mission('test-flight').bonusInsight} bonus for being ahead of schedule`),
-    )
-
     const late = stepCampaign(
       { ...shot, absSeconds: shot.absSeconds + (timeTuning.solSeconds * 43) / 24 },
       tick(sendSeconds(testShot.bytes)),
@@ -183,20 +170,6 @@ describe('test flight loop', () => {
     expect(clockAt(late.absSeconds, timeTuning).sol).toBe(3)
     expect(late.insight).toBe(base('test-flight'))
     expect(late.notice).toMatch(new RegExp(`^Check on Percy complete\\. Insight \\+${base('test-flight')}\\.`))
-  })
-
-  it('counts the bonus window from when the mission opened, not from the start', () => {
-    const later = { ...createCampaign() }
-    later.absSeconds += timeTuning.solSeconds * 3
-    const opened = withComplete(later, ['test-flight', 'five-metre-hop'])
-    const hop = opened.missions.find((mission) => mission.id === 'first-hop')
-    expect(hop?.availableAt).toBe(later.absSeconds + 1)
-    const flag = sites['first-hop']
-    // Landing on the flag the same sol it opened earns the bonus at once.
-    expect(landAt(opened, flag.x, flag.z).insight).toBe(full('first-hop'))
-    // Two sols after it opened is past its one-sol bonus window, wherever the game started.
-    const late = { ...opened, absSeconds: opened.absSeconds + timeTuning.solSeconds * 2 }
-    expect(landAt(late, flag.x, flag.z).insight).toBe(base('first-hop'))
   })
 
   it('completes the five-metre hop on landing after climbing to 5 m, anywhere', () => {
@@ -225,7 +198,7 @@ describe('test flight loop', () => {
     const landed = stepCampaign(opened, { ...tick(1), grounded: true, craft: { x: flag.x + radius / 2, z: flag.z, agl: 0 } })
     expect(landed.missions.find((mission) => mission.id === 'first-hop')?.status).toBe('complete')
     expect(landed.outbound).toEqual([])
-    expect(landed.notice).toMatch(new RegExp(`^Land on the mark complete\\. Insight \\+${full('first-hop')}`))
+    expect(landed.notice).toMatch(new RegExp(`^Land on the mark complete\\. Insight \\+${base('first-hop')}`))
   })
 
   it('holds the link while airborne and resumes it on the ground', () => {
@@ -267,7 +240,7 @@ describe('missions in general', () => {
     expect(partial.outbound[0]?.transfer.bytesSent).toBeGreaterThan(0)
     expect(partial.outbound[1]?.transfer.bytesSent).toBe(0)
     const done = stepCampaign(campaign, tick(2 * sendSeconds(trackShot.bytes)))
-    expect(done.insight).toBe(full('dust-devil-tracks'))
+    expect(done.insight).toBe(base('dust-devil-tracks'))
     expect(done.files).toEqual([])
     expect(status(done, 'dust-devil-tracks')).toBe('complete')
   })
@@ -333,7 +306,7 @@ describe('playtest complete', () => {
     expect(shot.outbound).toHaveLength(1)
     const done = completeMissionNow(shot, 'test-flight')
     expect(status(done, 'test-flight')).toBe('complete')
-    expect(done.insight).toBe(full('test-flight'))
+    expect(done.insight).toBe(base('test-flight'))
     expect(done.outbound).toEqual([])
     expect(done.files).toEqual([])
     expect(status(done, 'five-metre-hop')).toBe('available')
@@ -369,7 +342,7 @@ describe('played sleep', () => {
     campaign = woke.campaign
     expect(campaign.outbound).toEqual([])
     expect(status(campaign, 'dust-devil-tracks')).toBe('complete')
-    expect(campaign.insight).toBe(full('dust-devil-tracks'))
+    expect(campaign.insight).toBe(base('dust-devil-tracks'))
   })
 
   it('stops and says so when the link is lost part way, instead of leaving the file stuck', () => {
@@ -432,7 +405,7 @@ describe('time skips', () => {
   it('finishes a send beside the rover when the wait is skipped', () => {
     const shot = takePhoto(createCampaign(), fromGround())
     const skipped = skipLink(shot, 0)
-    expect(skipped.insight).toBe(full('test-flight'))
+    expect(skipped.insight).toBe(base('test-flight'))
     expect(skipped.outbound).toEqual([])
   })
 
