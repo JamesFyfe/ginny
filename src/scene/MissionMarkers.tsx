@@ -81,6 +81,7 @@ function ShotMarker({ shot }: { shot: ShotDef }) {
       <mesh geometry={ring} renderOrder={2}>
         <meshBasicMaterial
           color={markerTuning.color}
+          toneMapped={false}
           transparent
           opacity={markerTuning.opacity}
           depthWrite={false}

@@ -139,7 +139,15 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   const flight = useRef(createFlightState())
   const obstacles = useRef<ObstacleIndex | null>(null)
   const roverGroup = useRef<Group>(null)
-  const roverSync = useRef<RoverSync>({ distance: Number.NaN, world: null, group: null, bumps: -1 })
+  const roverSync = useRef<RoverSync>({
+    distance: Number.NaN,
+    visit: undefined,
+    world: null,
+    group: null,
+    bumps: -1,
+    last: null,
+    visitRoll: 0,
+  })
   const washCarry = useRef({ value: 0 })
   const camera = useThree((state) => state.camera)
   const gl = useThree((state) => state.gl)
@@ -647,7 +655,16 @@ function roverRange(position: { x: number; y: number; z: number }, rover: RoverP
   return { radio: Math.hypot(x, y, z), horizontal: Math.hypot(x, z) }
 }
 
-type RoverSync = { distance: number; world: ObstacleIndex | null; group: Group | null; bumps: number }
+type RoverSync = {
+  distance: number
+  visit: RoverState['visit']
+  world: ObstacleIndex | null
+  group: Group | null
+  bumps: number
+  /** Last pose placed, and metres rolled on visits to Ginny off the route, for the wheels. */
+  last: RoverPose | null
+  visitRoll: number
+}
 
 const groundAt = (x: number, z: number) => terrainHeight(x, z, terrainTuning)
 
@@ -666,17 +683,30 @@ function placeRover(
   const pose = roverPose(rover)
   noteRoverDistance(rover.distance)
   const rocks = roverBumps(pose.x, pose.z, seconds)
-  if (sync.distance === rover.distance && sync.world === world && sync.group === group && sync.bumps === rocks.version) {
+  if (
+    sync.distance === rover.distance &&
+    sync.visit === rover.visit &&
+    sync.world === world &&
+    sync.group === group &&
+    sync.bumps === rocks.version
+  ) {
     return pose
+  }
+  // Driving to or from Ginny off the route: the wheels roll with the ground it covers, nose first.
+  if (sync.last && sync.distance === rover.distance && (rover.visit || sync.visit)) {
+    const forward = -(Math.sin(pose.yaw) * (pose.x - sync.last.x) + Math.cos(pose.yaw) * (pose.z - sync.last.z))
+    sync.visitRoll += forward
   }
   const ground = roverSuspensionPose(pose, groundAt, liftFrom(rocks.bumps))
   group?.position.set(ground.position.x, ground.position.y, ground.position.z)
   group?.quaternion.set(ground.orientation.x, ground.orientation.y, ground.orientation.z, ground.orientation.w)
   world?.solids?.setRover(ground.position, ground.orientation)
   roverLive.wheelOffsets = ground.wheelOffsets
-  roverLive.distance = rover.distance
-  roverLive.curvature = roverCurvature(rover.distance)
+  roverLive.distance = rover.distance + sync.visitRoll
+  roverLive.curvature = rover.visit ? 0 : roverCurvature(rover.distance)
   sync.distance = rover.distance
+  sync.visit = rover.visit
+  sync.last = pose
   sync.world = world
   sync.group = group
   sync.bumps = rocks.version

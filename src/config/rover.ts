@@ -243,39 +243,83 @@ export const roverArmTuning = {
 } as const
 
 /**
- * Percy's charge arm: a slim telescoping boom on a swivel post, mid-deck, carrying the RTG's power, separate from the robotic arm (which fits upgrades, cleans the panel
- * and takes samples). Parked in reach, it swings round, telescopes out and plugs into
- * Ginny's side over campaignTuning.chargeLinkSeconds; Percy's power flows once it is in.
- * Positions are in the rover's frame (x right, y up from the wheels' contact, z back).
+ * Ginny parked near Percy while it waits for her: it turns its nose to her and, if she
+ * is short of the spot, drives up to it, so its arm and charge arm reach her from the
+ * front, clear of the mast, RTG and antenna. It leaves its route by at most
+ * maxOffset, and goes back to the route before it drives on. Real seconds and metres.
+ */
+export const roverVisitTuning = {
+  /** Ginny parked this close (horizontal metres from its centre) and Percy comes over. Past armRadius, so a near miss still gets it. */
+  radius: 6,
+  /** Where it stops: Ginny's centre this far ahead of its centre. Nose and wheels reach about 1.45 m, her rotors about 0.65 m. */
+  standoff: 2.8,
+  /**
+   * Closer than this and turning in place could sweep a corner (about 1.97 m out) into
+   * her rotors, so it backs off along the line to her first.
+   */
+  turnClear: 2.7,
+  /** Farthest it strays from its route, metres. */
+  maxOffset: 3.5,
+  /** Drive speed, m/s, and turn rate, rad/s, slowing over the last easeMetres and easeAngle. */
+  speed: 0.6,
+  turnRate: 0.6,
+  easeMetres: 0.5,
+  easeAngle: 0.35,
+  /** Settled within these; it only sets off again past the larger start values, so it does not fidget. */
+  doneMetres: 0.03,
+  doneAngle: 0.02,
+  startMetres: 0.2,
+  startAngle: 0.12,
+} as const
+
+/**
+ * Percy's charge arm: a slim telescoping boom on a swivel post at the front of the
+ * deck, behind the mast and right of the stowed robotic arm, carrying the RTG's power.
+ * It is separate from the robotic arm (which fits upgrades, cleans the panel and takes
+ * samples). Parked in reach, the post rises, the boom swings round level above the
+ * deck, then pitches down as it telescopes out and docks on top of Ginny's mast, above
+ * her rotors, over campaignTuning.chargeLinkSeconds. Percy's power flows once it is in.
+ * Positions are in the rover's frame (x right, y up from the wheels' contact, z back),
+ * measured from perseverance.glb: the deck top is at 1.13 m.
  */
 export const roverChargeArmTuning = {
-  /** Foot of the swivel, mid-deck, so the boom clears the deck's edge whichever side Ginny is on. */
-  mount: { x: 0.35, y: 1.44, z: 0.15 },
+  /** Foot of the swivel, on the deck: 0.55 m from the mast's foot (x 0.48, z -0.84). */
+  mount: { x: 0.1, y: 1.13, z: -0.45 },
   /**
-   * Swivel post: the boom pivots this far above the mount, stowed and raised. The
-   * post telescopes up while the boom swings round, so it clears the deck on the way down.
+   * Swivel post: the boom pivots this far above the mount, stowed and raised. Raised,
+   * the boom clears everything on the deck (the stowed arm's turret is 1.55 m up).
    */
-  postHeight: 0.1,
+  postHeight: 0.12,
   postRaised: 0.55,
   postRadius: 0.045,
-  /** Stowed: lying along the deck toward the nose (yaw from +z, radians), tipped a hair down. */
-  stowYaw: Math.PI,
-  stowPitch: -0.05,
-  /** Nested tubes, widest first; each this long, keeping `overlap` metres inside the next when fully out. */
-  segments: 6,
-  segmentLength: 0.95,
+  /** Stowed: lying level along the deck toward the back (yaw from +z, radians), clear of the deck below. */
+  stowYaw: 0,
+  stowPitch: 0,
+  /**
+   * The boom never swings through this yaw: the mast, seen from the mount. It goes the
+   * other way round, over the left of the deck.
+   */
+  mastYaw: Math.atan2(0.38, -0.39),
+  /** Nested tubes, widest first; each this long, keeping `overlap` metres inside the next when fully out (5 m). */
+  segments: 7,
+  segmentLength: 0.8,
   overlap: 0.1,
   radiusOuter: 0.028,
   radiusInner: 0.011,
   tubeColour: '#d9d5cc',
-  /** The plug on the end, and where on Ginny it goes in: her side facing Percy, this high above her feet. */
+  /**
+   * The plug on the end, and where on Ginny it docks: on top of her mast, above the
+   * solar panel (0.56 m) and the rotors (0.48 m, 0.55 m out), so the boom comes down
+   * on her from above and never cuts the blades.
+   */
   plugLength: 0.07,
   plugRadius: 0.02,
   plugColour: '#c9a24a',
-  portHeight: 0.2,
-  /** The plug stops this far from Ginny's centre line, at her skin. */
-  portInset: 0.08,
-  /** Share of the link time spent swinging round; the rest telescopes out. */
+  portHeight: 0.6,
+  /** The plug stops this far from her centre line, toward Percy. */
+  portInset: 0.04,
+  /** Shares of the link time: the post rises, then the boom swings round level; the rest pitches down and telescopes out. */
+  riseShare: 0.15,
   swingShare: 0.3,
   /** Seconds to pull back in and lie down again once unplugged. */
   retractSeconds: 1.4,

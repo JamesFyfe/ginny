@@ -22,6 +22,7 @@ import { clockAt, marsHourSeconds } from './time.ts'
 import { roverPlacement, roverWheels } from '../config/tuning.ts'
 import { eulerToQuat, quatMul, quatNormalize, type Quat } from './quat.ts'
 import type { Vec3 } from './vec.ts'
+import { withVisit, type RoverVisit } from './roverVisit.ts'
 
 /**
  * `distance` is metres along the drive line from the rover's parked start.
@@ -40,6 +41,8 @@ export type RoverState = {
   driveSol?: number
   /** Metres driven so far on `driveSol`. Percy parks for the sol at its leg's daily limit. */
   driven?: number
+  /** Off its route to face Ginny parked near it (roverVisit.ts). It drives on only once this is gone. */
+  visit?: RoverVisit
 }
 
 /** A science stop placed on the route. */
@@ -629,9 +632,9 @@ export function roverPoseAt(distance: number, route: RoverRoute = roverRoute): R
   return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, yaw }
 }
 
-/** World pose of the rover: x east, z south, yaw for the model group. */
+/** World pose of the rover: x east, z south, yaw for the model group. Includes any visit to Ginny off the route. */
 export function roverPose(rover: RoverState): RoverPose {
-  return roverPoseAt(rover.distance)
+  return withVisit(roverPoseAt(rover.distance), rover.visit)
 }
 
 /**

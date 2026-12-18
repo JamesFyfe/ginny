@@ -33,7 +33,7 @@ import { missions as missionDefs, type MissionState, type ShutterContext } from 
 import { batteryFraction } from './power.ts'
 import { roverPose } from './rover.ts'
 import { clockAt, marsHourSeconds } from './time.ts'
-import { roverStops } from '../config/rover.ts'
+import { roverStops, roverVisitTuning } from '../config/rover.ts'
 import { terrainHeight } from './terrain.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { linkBytesPerSecond } from './transfer.ts'
@@ -410,6 +410,31 @@ describe('time skips', () => {
     // The rotors spin up: the arm lets go at once.
     const off = stepCampaign(plugged, { ...parked, rotorSpeed: 0.3 })
     expect(off.chargeLink).toBe(0)
+  })
+
+  it('has Percy turn and drive to face Ginny parked near it before its charge arm reaches, then go back to its route', () => {
+    const night = { ...createCampaign(), absSeconds: 0, batteryWh: 0.5 }
+    const start = roverPose(night.rover)
+    // Off Percy's right side, past arm's reach but near enough for it to come over.
+    const right = { x: Math.cos(start.yaw), z: -Math.sin(start.yaw) }
+    const craft = { x: start.x + right.x * 5.5, z: start.z + right.z * 5.5, agl: 0 }
+    const parked = { ...tick(0.1, 0, 5.5), grounded: true, rotorSpeed: 0, clockRate: 1, craft }
+    let c = stepCampaign(night, parked)
+    expect(c.rover.visit?.moving).toBe(true)
+    let reachedWhileMoving = false
+    for (let t = 0; t < 30; t += 0.1) {
+      const pose = roverPose(c.rover)
+      const distance = Math.hypot(craft.x - pose.x, craft.z - pose.z)
+      c = stepCampaign(c, { ...parked, roverDistance: distance })
+      if (c.rover.visit?.moving && (c.chargeLink ?? 0) > 0) reachedWhileMoving = true
+    }
+    const pose = roverPose(c.rover)
+    expect(Math.hypot(craft.x - pose.x, craft.z - pose.z)).toBeCloseTo(roverVisitTuning.standoff, 1)
+    expect(reachedWhileMoving).toBe(false)
+    expect(chargeLinked(c)).toBe(true)
+    // She flies off: Percy drives back onto its route and the visit ends.
+    for (let t = 0; t < 30; t += 0.1) c = stepCampaign(c, { ...tick(0.1, 0, 50), airborne: true, clockRate: 1 })
+    expect(c.rover.visit).toBeUndefined()
   })
 
   it('does not skip time when the link cannot carry the file', () => {

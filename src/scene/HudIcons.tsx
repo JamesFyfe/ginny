@@ -72,27 +72,6 @@ export function FlameIcon(props: IconProps) {
   )
 }
 
-/** The solar panel. */
-export function PanelIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M2.5 3.5h11l-1.2 7h-8.6z" />
-      <path d="M8 3.5v7M3.1 7h9.8M8 10.5v3M5.5 13.5h5" />
-    </Icon>
-  )
-}
-
-/** Dust in the air: haze lines. */
-export function HazeIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M2 5.5c1.5-1 3-1 4.5 0s3 1 4.5 0 2-.7 3 0" />
-      <path d="M2 8.5c1.5-1 3-1 4.5 0s3 1 4.5 0 2-.7 3 0" />
-      <path d="M2 11.5c1.5-1 3-1 4.5 0s3 1 4.5 0 2-.7 3 0" />
-    </Icon>
-  )
-}
-
 export function ClockIcon(props: IconProps) {
   return (
     <Icon {...props}>

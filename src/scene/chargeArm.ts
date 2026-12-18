@@ -14,11 +14,11 @@ import { roverChargeArmTuning as tuning } from '../config/rover.ts'
 import { roverLive } from './roverRig.ts'
 
 /**
- * Percy's charge arm (roverChargeArmTuning): a swivel post on the rear deck and a
- * telescoping boom that plugs into Ginny's side. Its pose follows the campaign's
- * charge link (roverLive.chargeLink, 0 stowed .. 1 plugged in), so it is seen to
- * reach her exactly as Percy's power starts to flow. Unplugged, it pulls back in
- * and lies down along the deck.
+ * Percy's charge arm (roverChargeArmTuning): a swivel post at the front of the deck
+ * and a telescoping boom that docks on top of Ginny's mast. Its pose follows the
+ * campaign's charge link (roverLive.chargeLink, 0 stowed .. 1 plugged in), so it is
+ * seen to reach her exactly as Percy's power starts to flow. Unplugged, it pulls
+ * back in and lies down along the deck.
  */
 export type ChargeArm = {
   group: Group
@@ -128,6 +128,7 @@ export function createChargeArm(root: Object3D): ChargeArm {
 const port = new Vector3()
 const pivot = new Vector3()
 const toPercy = new Vector3()
+const up = new Vector3()
 
 /** Each frame: aim at Ginny's port while linking, follow the link, and show power flowing when it does. */
 export function animateChargeArm(arm: ChargeArm, root: Object3D, dt: number, time: number) {
@@ -146,20 +147,35 @@ export function animateChargeArm(arm: ChargeArm, root: Object3D, dt: number, tim
 function aimAtPort(arm: ChargeArm, root: Object3D) {
   root.updateWorldMatrix(true, false)
   arm.yaw.getWorldPosition(pivot)
-  // Her side facing Percy's pivot, at port height.
+  // Her up axis, from her feet to the panel, so the port tilts with her on a slope.
+  up.set(roverLive.panel.x - roverLive.craft.x, roverLive.panel.y - roverLive.craft.y, roverLive.panel.z - roverLive.craft.z)
+  if (up.lengthSq() > 1e-6) up.normalize()
+  else up.set(0, 1, 0)
+  // On top of her mast, nudged toward Percy's pivot.
   toPercy.set(pivot.x - roverLive.craft.x, 0, pivot.z - roverLive.craft.z)
   if (toPercy.lengthSq() > 1e-6) toPercy.normalize()
   port
-    .set(roverLive.craft.x, roverLive.craft.y + tuning.portHeight, roverLive.craft.z)
+    .set(roverLive.craft.x, roverLive.craft.y, roverLive.craft.z)
+    .addScaledVector(up, tuning.portHeight)
     .addScaledVector(toPercy, tuning.portInset)
   root.worldToLocal(port)
   // From the pivot as it stands once the post is up.
   port.sub(arm.group.position)
   port.y -= tuning.postRaised
   const flat = Math.hypot(port.x, port.z)
-  arm.aim.yaw = Math.atan2(port.x, port.z)
+  arm.aim.yaw = swingYaw(Math.atan2(port.x, port.z))
   arm.aim.pitch = Math.atan2(port.y, flat)
   arm.aim.length = Math.min(maxLength, Math.max(stowLength, port.length() - tuning.plugLength))
+}
+
+/**
+ * The yaw to swing to, written so a straight sweep from the stowed yaw never passes
+ * the mast: into the turn of the circle that starts just past the mast.
+ */
+function swingYaw(yaw: number): number {
+  const twoPi = Math.PI * 2
+  const from = tuning.mastYaw - twoPi
+  return from + ((((yaw - from) % twoPi) + twoPi) % twoPi)
 }
 
 function smooth(t: number): number {
@@ -167,22 +183,21 @@ function smooth(t: number): number {
   return x * x * (3 - 2 * x)
 }
 
-function lerpAngle(from: number, to: number, t: number): number {
-  const delta = Math.atan2(Math.sin(to - from), Math.cos(to - from))
-  return from + delta * t
-}
-
-/** Swing first (the first swingShare of the link), then telescope out. */
+/**
+ * The post rises first, then the boom swings round level, high over the deck; last
+ * it pitches down toward Ginny as it telescopes out. Retracting runs it backwards.
+ */
 function pose(arm: ChargeArm, shown: number, time: number) {
-  const swing = smooth(shown / tuning.swingShare)
-  const reach = smooth((shown - tuning.swingShare) / (1 - tuning.swingShare))
-  // The post rises with the swing, and the boom pivots on top of it.
-  const height = tuning.postHeight + (tuning.postRaised - tuning.postHeight) * swing
+  const swingEnd = tuning.riseShare + tuning.swingShare
+  const rise = smooth(shown / tuning.riseShare)
+  const swing = smooth((shown - tuning.riseShare) / tuning.swingShare)
+  const reach = smooth((shown - swingEnd) / (1 - swingEnd))
+  const height = tuning.postHeight + (tuning.postRaised - tuning.postHeight) * rise
   arm.riser.scale.y = height
   arm.yaw.position.y = height
-  arm.yaw.rotation.y = lerpAngle(tuning.stowYaw, arm.aim.yaw, swing)
+  arm.yaw.rotation.y = tuning.stowYaw + (arm.aim.yaw - tuning.stowYaw) * swing
   // Rotating +z about x by -pitch tips it up for a positive pitch.
-  arm.pitch.rotation.x = -(tuning.stowPitch + (arm.aim.pitch - tuning.stowPitch) * swing)
+  arm.pitch.rotation.x = -(tuning.stowPitch + (arm.aim.pitch - tuning.stowPitch) * reach)
   const length = stowLength + (arm.aim.length - stowLength) * reach
   const step = arm.tubes.length > 1 ? (length - tuning.segmentLength) / (arm.tubes.length - 1) : 0
   arm.tubes.forEach((tube, index) => {

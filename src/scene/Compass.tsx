@@ -2,8 +2,8 @@ import { compassPoint } from '../game/compass.ts'
 
 /**
  * A heading-up compass. The top of the dial is where Ginny's nose points; the
- * card turns underneath. A teal tick on the rim always points at Percy, and an
- * amber one at the board's mission target when it has a place to go.
+ * card turns underneath. An orange tick on the rim always points at Percy, and a
+ * blue one (the mission circles' blue) at the board's mission target when it has a place to go.
  */
 
 export type CompassMark = {

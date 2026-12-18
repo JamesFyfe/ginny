@@ -12,7 +12,6 @@ import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
-import type { ReactNode } from 'react'
 import { besidePercy, chargeLinked, chargingFromPercy, waitingForGinny, type Campaign } from '../game/campaign.ts'
 import { percyChargeFor } from '../game/upgrades.ts'
 import { chargeReadout, type ChargeReadout } from './chargeReadout.ts'
@@ -20,9 +19,7 @@ import {
   BoltIcon,
   ClockIcon,
   FlameIcon,
-  HazeIcon,
   MoonIcon,
-  PanelIcon,
   PlugIcon,
   RotorIcon,
   SunIcon,
@@ -95,22 +92,10 @@ export function Hud() {
         </div>
       </div>
       <div className={`hud-battery ${level}${charging ? ` charging ${source}` : ''}`}>
-        <div className="hud-row">
-          {charging ? (
-            <span className={`label hud-charging-label ${source}`}>
-              <BoltIcon className="hud-bolt" />
-              {source === 'percy' ? <BoltIcon className="hud-bolt second" /> : null}
-              {toFull > 0 ? (
-                <span className="hud-tofull" title="Time to full">
-                  <ClockIcon />
-                  {formatWait(toFull)}
-                </span>
-              ) : null}
-            </span>
-          ) : (
-            <span className="label">{level === 'ok' ? 'Battery' : level === 'low' ? 'Battery low' : 'Battery critical'}</span>
-          )}
-          <span className={`value ${level}`}>
+        <div className="hud-row hud-battery-row">
+          <ChargeLine readout={readout} full={fraction >= campaignTuning.chargedFraction} toFull={toFull} level={level} />
+          <span className={`value hud-pct ${level}`}>
+            {charging ? <BoltIcon className="hud-bolt" /> : null}
             {pct}
             <small>%</small>
           </span>
@@ -118,7 +103,6 @@ export function Hud() {
         <div className={`meter ${level}${charging ? ` charging ${source}` : ''}`} aria-hidden="true">
           <span style={{ width: `${pct}%` }} />
         </div>
-        <ChargeSources readout={readout} full={fraction >= campaignTuning.chargedFraction} />
         <PanelHealth readout={readout} dust={live.panelDust} parked={parked} />
       </div>
       <div className="hud-stats">
@@ -214,102 +198,120 @@ function fullInSeconds(batteryWh: number, capacityWh: number, netWatts: number):
   return (missingWh * 3600) / netWatts
 }
 
-/** "40 s", "3 min", "1 h 10 min". */
-function formatWait(seconds: number): string {
-  if (seconds < 60) return `${Math.max(5, Math.round(seconds / 5) * 5)} s`
-  const minutes = Math.round(seconds / 60)
-  if (minutes < 60) return `${minutes} min`
-  return `${Math.floor(minutes / 60)} h ${minutes % 60} min`
+/** "4.2 W", "10 W", "0.07 W": fewer decimals as they grow, the unit small. */
+function watts(value: number) {
+  const size = Math.abs(value)
+  return (
+    <>
+      {size >= 10 ? size.toFixed(0) : size >= 1 ? size.toFixed(1) : size.toFixed(2)}
+      <small>W</small>
+    </>
+  )
 }
 
-/** "+4.2", "+10", "−0.07": watts with a sign, fewer decimals as they grow. */
-function watts(value: number, sign: '+' | '−'): string {
-  const size = Math.abs(value)
-  return `${sign}${size >= 10 ? size.toFixed(0) : size >= 1 ? size.toFixed(1) : size.toFixed(2)}`
+/** "40s", "25m", "1h 10m": the time to full, short enough for the charge line. */
+function shortWait(seconds: number): string {
+  if (seconds < 60) return `${Math.max(5, Math.round(seconds / 5) * 5)}s`
+  const minutes = Math.round(seconds / 60)
+  if (minutes < 60) return `${minutes}m`
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}m`
 }
 
 /**
- * One chip per charge source, parked: the sun (the moon when it is down), Percy's
- * plug (reaching over, then plugged in), and the battery heater at night, then the
- * net. Rotors turning on the ground get one chip: nothing charges.
+ * The line above the battery bar, parked: what the panel gives (the moon when the sun
+ * is down), what Percy's charger gives (dots while it plugs in), the heater's draw at
+ * night, and the time to full. Rotors turning on the ground get one chip: nothing
+ * charges. In flight it only says when the pack is low.
  */
-function ChargeSources({ readout, full }: { readout: ChargeReadout; full: boolean }) {
+function ChargeLine({
+  readout,
+  full,
+  toFull,
+  level,
+}: {
+  readout: ChargeReadout
+  full: boolean
+  toFull: number
+  level: 'ok' | 'low' | 'critical'
+}) {
+  const warning = level === 'ok' ? null : <span className="label hud-level">{level === 'low' ? 'Low' : 'Critical'}</span>
   if (readout.rotorsBlock) {
     return (
-      <div className="hud-sources">
+      <span className="hud-sources">
         <span className="hud-chip off" title="Not charging while the rotors turn">
           <RotorIcon />
+          Rotors
         </span>
-      </div>
+      </span>
     )
   }
-  if (!readout.parked) return null
   const { solar, percy, heater } = readout
-  if (full && heater <= 0 && percy.state === 'off') return null
+  if (!readout.parked || (full && heater <= 0 && percy.state === 'off')) return warning ?? <span />
   const SunGlyph = solar.state === 'down' ? MoonIcon : solar.state === 'low' ? SunLowIcon : SunIcon
   const solarTitle =
     solar.state === 'down' ? 'Sun down: the panel gives nothing' : solar.state === 'low' ? 'Solar panel, sun low' : 'Solar panel'
-  const net = readout.net
   return (
-    <div className="hud-sources">
+    <span className="hud-sources">
       <span className={`hud-chip solar ${solar.watts > 0.01 ? 'on' : 'off'}`} title={solarTitle}>
         <SunGlyph />
-        <span>{solar.watts > 0.01 ? watts(solar.watts, '+') : '0'}</span>
+        {solar.watts > 0.01 ? watts(solar.watts) : solar.state === 'down' ? null : watts(0)}
       </span>
       {percy.state !== 'off' ? (
         <span
           className={`hud-chip percy ${percy.state}`}
-          title={percy.state === 'on' ? "Percy's RTG, through its charge arm" : "Percy's charge arm is plugging in"}
+          title={percy.state === 'on' ? "Percy's charger, through its charge arm" : "Percy's charge arm is plugging in"}
         >
           <PlugIcon />
-          {percy.state === 'on' ? <span>{watts(percy.watts, '+')}</span> : <span className="hud-dots" aria-hidden="true" />}
+          {percy.state === 'on' ? watts(percy.watts) : <span className="hud-dots" aria-hidden="true" />}
         </span>
       ) : null}
       {heater > 0 ? (
         <span className="hud-chip heater" title="Battery heater keeping the pack warm">
           <FlameIcon />
-          <span>{watts(heater, '−')}</span>
+          {watts(heater)}
         </span>
       ) : null}
-      <span className={`hud-net ${net > 0.01 ? 'up' : net < -0.001 ? 'down' : ''}`} title="Net into the battery">
-        {net >= 0 ? watts(net, '+') : watts(net, '−')}
-        <small>W</small>
-      </span>
-    </div>
+      {toFull > 0 ? (
+        <span className="hud-tofull" title="Time to full">
+          <ClockIcon />
+          {shortWait(toFull)}
+        </span>
+      ) : null}
+    </span>
   )
 }
 
 /**
- * How well the panel can work right now, and why: the product, then three small
- * gauges for the sun's height, dust on the panel and dust in the air. Shown parked,
- * or any time the panel is dirty enough to need Percy.
+ * How well the panel can work right now, and why, in words: its output share, the
+ * sunlight reaching it (the sun's height and any dust in the air), and the dust on
+ * it. Shown parked, or any time the panel is dirty enough to need Percy.
  */
 function PanelHealth({ readout, dust, parked }: { readout: ChargeReadout; dust: number; parked: boolean }) {
   const dirty = dust >= dustTuning.warnAbove
   if (!parked && !dirty) return null
   const { solar } = readout
-  const dustPct = Math.round(Math.max(0, dust) * 100)
-  const showDust = dust >= dustTuning.showAbove
+  const dustShare = Math.min(1, Math.max(0, dust))
+  const dustPct = Math.round(dustShare * 100)
+  const sunlight = solar.sun * solar.air
   return (
     <div className={dirty ? 'hud-panel dirty' : 'hud-panel'}>
-      <span className="hud-panel-total" title="Solar panel output now: sun height × clean panel × clear air">
-        <PanelIcon />
+      <span className="hud-panel-total" title="Solar panel output now: sunlight × clean panel">
+        <span className="hud-word">Panel</span>
         {Math.round(solar.effectiveness * 100)}
         <small>%</small>
       </span>
-      <Gauge icon={<SunIcon />} value={solar.sun} title={`Sun height: ${Math.round(solar.sun * 100)}% of overhead sun`} />
       <Gauge
-        icon={<span className="hud-dust-dots" aria-hidden="true" />}
-        value={solar.panel}
-        tone={dirty ? 'bad' : dust >= 0.3 ? 'warn' : undefined}
-        title={`Panel dust ${dustPct}%: the panel gives ${Math.round(solar.panel * 100)}%`}
-        label={showDust ? `${dustPct}%` : undefined}
+        word="Sun"
+        value={sunlight}
+        tone={solar.air < 0.6 ? 'warn' : undefined}
+        title={`Sunlight: ${Math.round(sunlight * 100)}% of a clear overhead sun (sun height, and dust in the air)`}
       />
       <Gauge
-        icon={<HazeIcon />}
-        value={solar.air}
-        tone={solar.air < 0.6 ? 'warn' : undefined}
-        title={`Dust in the air: ${Math.round(solar.air * 100)}% of the sunlight gets through`}
+        word="Dust"
+        value={dustShare}
+        tone={dirty ? 'bad' : dust >= 0.3 ? 'warn' : 'dust'}
+        title={`Dust on the panel ${dustPct}%: the panel gives ${Math.round(solar.panel * 100)}%`}
+        label={dust >= dustTuning.showAbove ? `${dustPct}%` : undefined}
       />
       {dirty ? (
         <span className="hud-panel-tip" title="Land beside Percy and press E">
@@ -321,22 +323,22 @@ function PanelHealth({ readout, dust, parked }: { readout: ChargeReadout; dust: 
 }
 
 function Gauge({
-  icon,
+  word,
   value,
   title,
   tone,
   label,
 }: {
-  icon: ReactNode
+  word: string
   value: number
   title: string
-  tone?: 'warn' | 'bad'
+  tone?: 'warn' | 'bad' | 'dust'
   label?: string
 }) {
   const share = Math.round(Math.min(1, Math.max(0, value)) * 100)
   return (
     <span className={tone ? `hud-gauge ${tone}` : 'hud-gauge'} title={title}>
-      {icon}
+      <span className="hud-word">{word}</span>
       <span className="hud-gauge-bar" aria-hidden="true">
         <span style={{ width: `${share}%` }} />
       </span>

@@ -12,7 +12,7 @@ import { useSurvey } from './survey.ts'
 
 /** Same blue as the mission circles, kept thin and faint so it guides without covering the ground. */
 const routeStyle = { width: 0.35, step: 3, color: markerTuning.color, opacity: 0.5 } as const
-const flightStyle = { width: 1.2, step: 3, dash: 14, gap: 10, color: '#7fd8ff' } as const
+const flightStyle = { width: 1.2, step: 3, dash: 14, gap: 10, color: markerTuning.color } as const
 const poleHeight = 9
 
 type P = { x: number; z: number }
@@ -52,6 +52,7 @@ export function RoverRoute() {
         <mesh key={index} geometry={geometry} renderOrder={1}>
           <meshBasicMaterial
             color={flightStyle.color}
+            toneMapped={false}
             polygonOffset
             polygonOffsetFactor={-4}
             polygonOffsetUnits={-4}
