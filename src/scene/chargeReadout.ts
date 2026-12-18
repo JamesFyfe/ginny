@@ -25,8 +25,6 @@ export type ChargeReadout = {
   charging: boolean
   /** What the charging animation shows: Percy's fast charge, the panel's slow one, or none. */
   source: 'percy' | 'solar' | null
-  /** On the ground, not full, rotors turning: nothing charges until they stop. */
-  rotorsBlock: boolean
   /** Parked: the sources row is worth showing. */
   parked: boolean
 }
@@ -45,7 +43,7 @@ export function chargeReadout(input: {
   spinning: boolean
   crashed: boolean
   heating: number
-  /** Parked within reach of Percy's arm and not full: its charge arm is reaching for her. */
+  /** Asked Percy for a charge and parked within reach of its arm: its charge arm is reaching for her. */
   besidePercy: boolean
   /** The charge arm is plugged in. */
   linked: boolean
@@ -75,7 +73,6 @@ export function chargeReadout(input: {
     net,
     charging,
     source: !charging ? null : percyWatts > 0 ? 'percy' : 'solar',
-    rotorsBlock: input.grounded && input.spinning && !input.crashed && !full,
     parked,
   }
 }

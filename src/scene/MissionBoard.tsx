@@ -13,8 +13,11 @@ import { analysisLines, formatLabTime, sampleStage } from '../game/lab.ts'
 import {
   focusedMission,
   instrumentName,
+  dustDevilFrame,
   judgeFrame,
   judgeShot,
+  judgeSide,
+  sideName,
   expiresAt,
   shotRadius,
   lockReasons,
@@ -29,6 +32,7 @@ import {
   type ShotDef,
 } from '../game/mission.ts'
 import { roverActivity, roverPose } from '../game/rover.ts'
+import { dustDevilAt, dustDevilSubject } from '../game/dustDevil.ts'
 import { useSandbox } from '../state/sandbox.ts'
 import { linkBytesPerSecond, signalBars, signalMaxBars, transferRemainingSeconds } from '../game/transfer.ts'
 import { radioFor, shotRadiusScaleFor, upgradeById } from '../game/upgrades.ts'
@@ -65,10 +69,8 @@ export function MissionBoard() {
     .filter((state) => state.status === 'complete' || state.status === 'expired')
     .map((state) => ({ state, def: missionById(missions, state.id) }))
     .filter((item): item is { state: MissionState; def: MissionDef } => item.def != null)
-  // Required missions lead the list; otherwise the order the content gives.
-  const open = [...openMissions(live.missions, missions)].sort(
-    (a, b) => Number(b.def.required) - Number(a.def.required),
-  )
+  // Urgent missions are pinned at the top (rescues first), then required ones; otherwise the order the content gives.
+  const open = [...openMissions(live.missions, missions)].sort((a, b) => listRank(a.def) - listRank(b.def))
   const focused = focusedMission(live.missions, missions, live.focus)
   const lab = analysisLines(live)
   useCompletionWatch(live)
@@ -98,13 +100,14 @@ export function MissionBoard() {
               {open.map(({ def, state }) => (
                 <li
                   key={def.id}
-                  className={[focused?.def.id === def.id ? 'chosen' : '', def.required ? 'required' : '']
+                  className={[focused?.def.id === def.id ? 'chosen' : '', def.urgent ? 'urgent' : def.required ? 'required' : '']
                     .filter(Boolean)
                     .join(' ') || undefined}
                 >
                   <button type="button" onMouseDown={keepFlightKeys} onClick={() => useCampaign.getState().focus(def.id)}>
                     <span className="mission-pick-title">
                       {def.title}
+                      {def.urgent ? <small className="mission-urgent">Urgent</small> : null}
                       {isNewMission(live, def.id) ? <small className="mission-new">New</small> : null}
                     </span>
                     <span className="mission-pick-insight">{pickStatus(def, state, live, hud)}</span>
@@ -120,6 +123,19 @@ export function MissionBoard() {
       <InsightFlyers />
     </section>
   )
+}
+
+/** Board order: urgent rescues, urgent events, required, optional. */
+function listRank(def: MissionDef): number {
+  if (def.urgent === 'rescue') return 0
+  if (def.urgent) return 1
+  return def.required ? 2 : 3
+}
+
+/** "Urgent · Required", "Mission · Optional": the card's label. */
+function cardLabel(def: MissionDef): string {
+  if (def.urgent) return `Urgent · ${def.urgent === 'rescue' ? 'Percy needs help' : 'Fleeting event'}`
+  return `Mission · ${def.required ? 'Required' : 'Optional'}`
 }
 
 /** Spots missions completing (not ones a loaded save already had) and starts the hold and the Insight flight. */
@@ -151,11 +167,13 @@ function CompletedCard({ defs, amount }: { defs: MissionDef[]; amount: number })
         <span className="label">Mission complete</span>
         <h2>{defs.map((def) => def.title).join(' · ')}</h2>
       </header>
-      <div className="reward">
-        <span className="reward-insight" data-insight-source>
-          +{amount} Insight
-        </span>
-      </div>
+      {amount > 0 ? (
+        <div className="reward">
+          <span className="reward-insight" data-insight-source>
+            +{amount} Insight
+          </span>
+        </div>
+      ) : null}
     </div>
   )
 }
@@ -270,7 +288,8 @@ function pickStatus(def: MissionDef, state: MissionState, live: Campaign, hud: H
   }
   if (state.status === 'active' && def.shots.length > 1) return `${state.taken.length}/${def.shots.length}`
   if (state.status === 'active' || state.status === 'captured') return 'In progress'
-  return `+${def.insight}`
+  // A rescue pays nothing: Percy moving again is the reward.
+  return def.insight > 0 ? `+${def.insight}` : 'Percy waits'
 }
 
 function MissionCard({
@@ -298,13 +317,20 @@ function MissionCard({
   const expiry = ends != null ? Math.max(0, ends - live.absSeconds) : null
 
   return (
-    <>
+    <div className={def.urgent ? 'mission-urgent-card' : undefined}>
       <header className="mission-head">
-        <span className="label">Mission · {def.required ? 'Required' : 'Optional'}</span>
+        <span className="label">{cardLabel(def)}</span>
         <h2>{def.title}</h2>
       </header>
       <p className="mission-brief">{state.taken.length === 0 ? def.briefing : def.objective}</p>
-      {expiry != null ? <p className="mission-expiry">Optional · goes off the board in {formatDuration(expiry)} if not started</p> : null}
+      {def.urgent === 'rescue' ? <p className="mission-expiry">Percy has stopped and waits until this is done. No timer.</p> : null}
+      {expiry != null ? (
+        <p className="mission-expiry">
+          {def.urgent === 'fleeting'
+            ? `Gone in ${formatDuration(expiry)}`
+            : `Optional · goes off the board in ${formatDuration(expiry)} if not started`}
+        </p>
+      ) : null}
       <ol className="checklist">
         {steps.map((step, index) => (
           <li key={step.key} className={step.done ? 'done' : index === next ? 'current' : undefined}>
@@ -338,7 +364,7 @@ function MissionCard({
         ))}
       </ol>
       <div className="reward">
-        <span>+{def.insight} Insight</span>
+        <span>{def.insight > 0 ? `+${def.insight} Insight` : 'No Insight: Percy moving again is the reward'}</span>
         {sandbox ? (
           <button
             type="button"
@@ -351,7 +377,7 @@ function MissionCard({
           </button>
         ) : null}
       </div>
-    </>
+    </div>
   )
 }
 
@@ -517,7 +543,9 @@ function shotReadout(
   rover: { x: number; z: number },
   live: Campaign,
 ): Step['value'] {
-  const target = shotTarget(shot, rover)
+  const devil = shot.frame === dustDevilFrame ? dustDevilSubject(dustDevilAt(live.missions, live.absSeconds)) : undefined
+  if (shot.frame === dustDevilFrame && !devil) return { text: 'Broken up', good: false }
+  const target = shotTarget(shot, rover, devil)
   const scale = shotRadiusScaleFor(live.owned)
   const radius = shotRadius(shot, scale)
   const distance = target ? Math.hypot(hud.craftX - target.x, hud.craftZ - target.z) : 0
@@ -552,7 +580,7 @@ function shotReadout(
   }
   if (shot.landed) {
     if (!hud.grounded || hud.crashed) return { text: 'Land', good: false }
-    return groundShotValue(shot, hud, rover, scale)
+    return groundShotValue(shot, hud, rover, live)
   }
   // Said before anything else in the air: no point lining up while Percy is idle.
   if (shot.roverDriving && !roverDriving()) {
@@ -568,17 +596,17 @@ function shotReadout(
   // The float rock counts from the ground too.
   const onGround = shot.orLanded === true && hud.grounded && !hud.crashed
   const good = (inAir && !low && !high) || onGround
-  const missed = good ? frameMiss(shot, hud, rover, scale) : null
-  if (onGround) return groundShotValue(shot, hud, rover, scale)
+  const missed = good ? frameMiss(shot, hud, rover, live) : null
+  if (onGround) return groundShotValue(shot, hud, rover, live)
   if (missed) return { text: missed, good: false }
   const text = !inAir ? 'Take off' : `${agl.toFixed(1)} m${low ? ' ↑' : high ? ' ↓' : ' · P'}`
   return { text, good }
 }
 
 /** On the ground: only what is left to do. Open the camera, then line up, then shoot. */
-function groundShotValue(shot: ShotDef, hud: HudState, rover: { x: number; z: number }, scale: number): Step['value'] {
+function groundShotValue(shot: ShotDef, hud: HudState, rover: { x: number; z: number }, live: Campaign): Step['value'] {
   if (shot.frame && hud.cameraMode !== 'drone') return { text: 'C', good: false }
-  const missed = frameMiss(shot, hud, rover, scale)
+  const missed = frameMiss(shot, hud, rover, live)
   if (missed) return { text: missed, good: false }
   return { text: 'P', good: true }
 }
@@ -625,9 +653,10 @@ function EmptyBoard({ live }: { live: Campaign }) {
 }
 
 /** Why a framed shot is not lined up yet, as a short HUD word, or null when it is (or frames nothing). */
-function frameMiss(shot: ShotDef, hud: HudState, rover: { x: number; z: number }, scale: number): string | null {
+function frameMiss(shot: ShotDef, hud: HudState, rover: { x: number; z: number }, live: Campaign): string | null {
   if (!shot.frame) return null
-  const framed = judgeFrame(shot, {
+  // Through equipContext: Percy's heading for a side, the dust devil while it lasts, the zoom.
+  const ctx = equipContext(live, {
     x: hud.craftX,
     z: hud.craftZ,
     yaw: 0,
@@ -637,8 +666,13 @@ function frameMiss(shot: ShotDef, hud: HudState, rover: { x: number; z: number }
     crashed: hud.crashed,
     rover: { ...rover, y: hud.roverY },
     view: hud.view ?? undefined,
-    radiusScale: scale,
   })
+  if (shot.frame === dustDevilFrame && !ctx.dustDevil) return 'Broken up'
+  if (shot.side) {
+    const side = judgeSide(shot.side, ctx)
+    if (!side.ok) return `Go to ${sideName(shot.side)}`
+  }
+  const framed = judgeFrame(shot, ctx)
   if (framed.ok) return null
   if (framed.reason === 'not-overhead') return 'Get above it'
   if (framed.reason === 'too-close') return 'Back off'

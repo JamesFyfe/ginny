@@ -12,6 +12,8 @@
   /* Percy on the compass, and the mission: its compass tick and the circles in the world (markerTuning.color) */
   --ui-percy: #f0a46a;
   --ui-mission: #5aa9ff;
+  /* Urgent missions (Percy needs help, fleeting events): pinned at the top of the board. */
+  --ui-urgent: #ff5f8a;
   --ui-radius: 10px;
   --ui-gap: 14px;
 }
@@ -360,8 +362,7 @@ body {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px 8px;
+  gap: 4px 9px;
   margin-top: 7px;
   color: var(--ui-dim);
   font-size: 11px;
@@ -389,14 +390,18 @@ body {
   color: var(--ui-dim);
 }
 
+/* The sun and dust bars share the row after the panel's share, as long as it allows */
 .hud-gauge {
   display: inline-flex;
+  flex: 1 1 0;
   align-items: center;
   gap: 3px;
+  min-width: 0;
 }
 
 .hud-gauge-bar {
-  width: 22px;
+  flex: 1 1 auto;
+  min-width: 16px;
   height: 4px;
   border-radius: 2px;
   background: rgba(255, 255, 255, 0.12);
@@ -871,6 +876,24 @@ body {
 
 .mission-pick li.required button {
   border-left: 3px solid var(--ui-accent);
+}
+
+.mission-pick li.urgent button {
+  border-left: 3px solid var(--ui-urgent);
+}
+
+.mission-urgent {
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 10px;
+  color: #1a1410;
+  background: var(--ui-urgent);
+}
+
+.mission-urgent-card .mission-head .label,
+.mission-urgent-card .mission-expiry {
+  color: var(--ui-urgent);
 }
 
 .mission-new {

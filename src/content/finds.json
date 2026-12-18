@@ -6,5 +6,7 @@
   { "id": "tone-summit", "text": "Percy's microphone hears the tone again, strongest toward the summit of Cinder Mons." },
   { "id": "olivine-sand", "text": "Percy's abrasion patch is packed with green olivine crystals, settled out of a cooling lava long before the lake. It kept the cuttings: olivine sand is in its store for the workshop.", "material": "olivine-sand" },
   { "id": "hematite", "text": "Percy's abrasion patch is studded with small grey hematite nodules, grown where iron-rich water seeped through the rock. It kept a handful: hematite is in its store for the workshop.", "material": "hematite" },
-  { "id": "opal", "text": "Percy's drill core holds bands of opal, silica that groundwater left behind in the canyon floor. It kept the core: opal is in its store for the workshop.", "material": "opal" }
+  { "id": "opal", "text": "Percy's drill core holds bands of opal, silica that groundwater left behind in the canyon floor. It kept the core: opal is in its store for the workshop.", "material": "opal" },
+  { "id": "stuck-stair", "text": "Percy calling for help: its front-left wheel has sunk into loose talus half way up the Stair, and it has stopped. The team needs pictures of it from set sides to plan the way out." },
+  { "id": "dust-devil", "text": "Percy's cameras see a big dust devil spinning up on the plain beside it. It won't last long: photograph it before it breaks up, and keep clear of the column." }
 ]

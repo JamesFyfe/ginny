@@ -18,7 +18,7 @@ Ginny is a browser game. You fly a stretched Mars helicopter beside the rover Pe
 2. Fly out, photograph, sample or scan the target, land.
 3. Land in radio range of Percy with the rotors stopped: files send. Samples are handed over at Percy's arm.
 4. Insight is paid when the last file arrives, or when Percy's analysis comes back for sample missions.
-5. Charge: a minute or two beside Percy (its charge arm plugs in first), about five minutes on the panel. The clock runs 20× awake, so charging, sending and Percy's drives pass in real minutes; sleep skips nights and long waits. Return to Percy for upgrades, panel cleaning and a save. Upgrades cost Insight and, from the Knolls on, a material: samples Ginny brings back, or what Percy finds on the drive. Extra Insight comes from optional missions; there is no reward for speed. A crash goes back to just before the last flight.
+5. Charge: a minute or two beside Percy once asked for in the workshop (C; it comes over and its charge arm plugs in first), about five minutes on the panel. The clock runs 20× awake, so charging, sending and Percy's drives pass in real minutes; sleep skips nights and long waits. Return to Percy for upgrades, panel cleaning and a save. Upgrades cost Insight and, from the Knolls on, a material: samples Ginny brings back, or what Percy finds on the drive. Extra Insight comes from optional missions; there is no reward for speed. A crash goes back to just before the last flight.
 
 Files never send in flight, and the panel never charges while the rotors turn. This is deliberate: landing somewhere Percy can see you is the end of every mission, and the canyon's radio shadow depends on it.
 

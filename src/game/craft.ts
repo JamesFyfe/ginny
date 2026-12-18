@@ -4,7 +4,8 @@ import type { Vec3 } from './vec.ts'
 /** What the player sees after the impact, not a separate hidden flag. */
 export type CrashReason = 'none' | 'leg' | 'breakup'
 
-export type CrashCause = 'none' | 'ground' | 'rock' | 'rover'
+/** What broke her. 'wind' is the dust devil's core (src/game/dustDevil.ts). */
+export type CrashCause = 'none' | 'ground' | 'rock' | 'rover' | 'wind'
 
 export const legIds = ['leg_01', 'leg_02', 'leg_03', 'leg_04'] as const
 export type LegId = (typeof legIds)[number]

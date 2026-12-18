@@ -140,6 +140,9 @@ type Wheel = {
   steers: boolean
   /** Distance from the middle axle along the body, metres, signed toward the nose. */
   fromMiddle: number
+  /** Turning in place: the steer angle that rolls it round the rover's centre, and metres it rolls per radian of turn. */
+  turnSteer: number
+  turnArm: number
 }
 
 type Arm = {
@@ -194,6 +197,10 @@ type Mast = {
   nextGlimpse: number
 }
 
+/** Seconds after the last turn in place that the wheels stay steered for it, and how fast they steer, blend per second. */
+const turnHoldSeconds = 0.4
+const turnSteerRate = 2.5
+
 type Antenna = { node: Object3D; rest: Quaternion; angle: number; goal: number; nextAt: number }
 
 type Rig = {
@@ -205,6 +212,8 @@ type Rig = {
   chargeArm: ChargeArm
   mast: Mast | null
   antenna: Antenna | null
+  /** 0 steering for driving .. 1 steered for turning in place. */
+  turnBlend: number
   dustCarry: { value: number }
   jetCarry: { value: number }
   panelCarry: { value: number }
@@ -223,6 +232,7 @@ function rigFor(root: Object3D): Rig {
     chargeArm: createChargeArm(root),
     mast: rigMast(root),
     antenna: rigAntenna(root),
+    turnBlend: 0,
     dustCarry: { value: 0 },
     jetCarry: { value: 0 },
     panelCarry: { value: 0 },
@@ -321,10 +331,31 @@ function splitWheels(root: Object3D): Wheel[] {
       steers: Math.abs(roverWheels[index].z) > 0.5,
       // Holder frame faces the other way from the model frame: its +z is the nose.
       fromMiddle: centre.z - middleZ,
+      ...turnInPlace(roverWheels[index].x, roverWheels[index].z, Math.abs(roverWheels[index].z) > 0.5),
     }
   })
   for (const mesh of meshes) mesh.visible = false
   return wheels
+}
+
+/**
+ * A wheel at (x, z) in the model frame (nose -z) turning the rover about its centre:
+ * the steer that lines it up with the circle it rolls round (corner wheels only, within
+ * a quarter turn either way), and metres it rolls forward per radian of yaw. A turn of
+ * +yaw moves the point (x, z) along (z, -x); the steered wheel rolls along (-sin a, -cos a).
+ */
+function turnInPlace(x: number, z: number, steers: boolean): { turnSteer: number; turnArm: number } {
+  if (!steers) return { turnSteer: 0, turnArm: x }
+  let angle = Math.atan2(-z, x)
+  let sign = 1
+  if (angle > Math.PI / 2) {
+    angle -= Math.PI
+    sign = -1
+  } else if (angle <= -Math.PI / 2) {
+    angle += Math.PI
+    sign = -1
+  }
+  return { turnSteer: angle, turnArm: sign * Math.hypot(x, z) }
 }
 
 function rigArm(root: Object3D): Arm | null {
@@ -415,7 +446,7 @@ const crossV = new Vector3()
 const rootQ = new Quaternion()
 
 function animate(rig: Rig, dt: number, time: number) {
-  animateWheels(rig)
+  animateWheels(rig, dt)
   if (rig.arm) animateArm(rig, rig.arm, dt, time)
   else ledFx.group.visible = false
   animateChargeArm(rig.chargeArm, rig.root, dt, time)
@@ -534,14 +565,20 @@ function animateAntenna(antenna: Antenna, dt: number, time: number) {
   roverLive.mastSpeed += Math.abs(turn) / Math.max(dt, 1e-3)
 }
 
-function animateWheels(rig: Rig) {
-  const roll = roverLive.distance / rig.wheelRadius
+function animateWheels(rig: Rig, dt: number) {
+  // Turning in place to face Ginny: the corner wheels swing to the diamond first and back after.
+  const turning = performance.now() / 1000 - roverLive.turnAt < turnHoldSeconds
+  const goal = turning ? 1 : 0
+  rig.turnBlend += Math.sign(goal - rig.turnBlend) * Math.min(Math.abs(goal - rig.turnBlend), dt * turnSteerRate)
+  const blend = rig.turnBlend * rig.turnBlend * (3 - 2 * rig.turnBlend)
   const curvature = roverLive.curvature
   rig.wheels.forEach((wheel, index) => {
     wheel.steer.position.set(wheel.rest.x, wheel.rest.y + (roverLive.wheelOffsets[index] ?? 0), wheel.rest.z)
     // Corner wheels point along the arc the body follows: atan(distance from the middle axle · curvature).
-    wheel.steer.rotation.y = wheel.steers ? Math.atan(wheel.fromMiddle * curvature) : 0
-    wheel.spin.rotation.x = roll
+    const driving = wheel.steers ? Math.atan(wheel.fromMiddle * curvature) : 0
+    wheel.steer.rotation.y = driving + (wheel.turnSteer - driving) * blend
+    // Driven metres, plus what each wheel rolled round the centre on turns in place.
+    wheel.spin.rotation.x = (roverLive.distance + wheel.turnArm * roverLive.turnSpin) / rig.wheelRadius
   })
 }
 

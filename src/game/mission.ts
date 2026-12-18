@@ -5,6 +5,7 @@
 import missionsJson from '../content/missions.json'
 import { missionTuning } from '../config/campaign.ts'
 import { siteById, siteRocks, siteSize } from '../config/sites.ts'
+import { dustDevilTuning } from '../config/urgent.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { resolveBriefing } from './briefing.ts'
 import { terrainHeight } from './terrain.ts'
@@ -20,6 +21,34 @@ export type MissionStatus = 'locked' | 'available' | 'active' | 'captured' | 'co
 
 /** "rover" means Percy (Perseverance) itself, wherever it is parked. */
 export const roverSite = 'rover'
+
+/** The frame of a picture of the dust devil (src/config/urgent.ts), wherever it has drifted. */
+export const dustDevilFrame = 'dust-devil'
+
+/**
+ * Which side of Percy a picture is taken from, relative to its heading: where the
+ * camera stands, not where it looks. Rescues need set views (the stuck wheel, the rear).
+ */
+export type RoverSide = 'front' | 'front-left' | 'left' | 'rear-left' | 'rear' | 'rear-right' | 'right' | 'front-right'
+
+/** Bearing of each side, degrees from Percy's nose, positive to its left. */
+export const roverSideBearing: Record<RoverSide, number> = {
+  front: 0,
+  'front-left': 45,
+  left: 90,
+  'rear-left': 135,
+  rear: 180,
+  'rear-right': -135,
+  right: -90,
+  'front-right': -45,
+}
+
+/**
+ * Urgent missions (docs/missions.md): pinned at the top of the board with their own
+ * colour. A rescue holds Percy where it is until done and pays nothing; a fleeting
+ * event pays Insight and is gone after a short real timer.
+ */
+export type UrgentKind = 'rescue' | 'fleeting'
 
 export type ShotDef = {
   label: string
@@ -42,7 +71,9 @@ export type ShotDef = {
    * in the air at a site frame the site by default; "none" turns that off (walls shot
    * at set heights). Landed photos frame nothing unless they say so.
    */
-  frame?: 'rover' | 'site'
+  frame?: 'rover' | 'site' | typeof dustDevilFrame
+  /** With frame "rover": the side of Percy the camera must be on (roverSideBearing ± framing.sideHalfAngle). */
+  side?: RoverSide
   /** The framed subject has to be seen from above, looking steeply down at it. */
   overhead?: boolean
   /**
@@ -137,7 +168,12 @@ export type MissionDef = {
   ordered: boolean
   shots: ShotDef[]
   insight: number
-  /** Optional missions only: sols on the board untouched before it expires. Default missionTuning.optionalLifeSols. */
+  /** Pinned at the top of the board: a rescue (required, holds Percy, no Insight) or a fleeting event (optional, short timer). */
+  urgent?: UrgentKind
+  /**
+   * Optional missions only: sols on the board untouched before it expires. Default missionTuning.optionalLifeSols.
+   * A fleeting event's life counts whether or not it is started: it expires unless every shot is in.
+   */
   lifeSols?: number
   /** Optional missions only: stops Percy may reach past where it was offered before it expires. Default 1. */
   lifeStops?: number
@@ -163,8 +199,10 @@ export type ShutterContext = {
   airborne: boolean
   grounded: boolean
   crashed: boolean
-  /** `y` is the rover's middle; only shots with a frame need it. */
-  rover: { x: number; z: number; y?: number }
+  /** `y` is the rover's middle; only shots with a frame need it. `yaw` only shots with a side (equipContext fills it in). */
+  rover: { x: number; z: number; y?: number; yaw?: number }
+  /** The dust devil's middle while it is active (equipContext fills it in); absent, it has broken up or never formed. */
+  dustDevil?: { x: number; z: number; y: number }
   /** The onboard camera's position and unit view direction. Only shots with a frame need it. */
   view?: CameraView
   /** Percy is parked at a science stop, working. Only shots with roverWorking need it. */
@@ -210,6 +248,10 @@ export const framing = {
   minDownAngle: (50 * Math.PI) / 180,
   /** Rover centre above the ground under it, m. */
   roverMiddle: 1,
+  /** A picture from one side of Percy: the camera within this many radians of that side's bearing. */
+  sideHalfAngle: (35 * Math.PI) / 180,
+  /** Closer than this horizontally, m, the camera is over Percy, not to one side. */
+  sideMinMetres: 1.5,
 } as const
 
 export type ShotRefusal =
@@ -230,6 +272,8 @@ export type ShotRefusal =
   | 'hands-full'
   | 'too-close'
   | 'hidden'
+  | 'wrong-side'
+  | 'gone'
 
 export type ShotVerdict = { ok: true } | { ok: false; reason: ShotRefusal; message: string }
 
@@ -338,8 +382,11 @@ function parseShot(raw: unknown, label: string): ShotDef {
   const photoInAir = !shot.landed && !arrive && raw.sample === undefined && raw.instrument === undefined
   if (raw.frame !== undefined) {
     const frame = requireString(raw, 'frame', label)
-    if (frame !== roverSite && frame !== 'site' && frame !== 'none') throw new Error(`${label}: "frame" must be "rover", "site" or "none"`)
+    if (frame !== roverSite && frame !== 'site' && frame !== 'none' && frame !== dustDevilFrame) {
+      throw new Error(`${label}: "frame" must be "rover", "site", "${dustDevilFrame}" or "none"`)
+    }
     if (frame === 'site' && shot.site === undefined) throw new Error(`${label}: "frame": "site" needs a "site"`)
+    if (frame === dustDevilFrame && shot.site !== undefined) throw new Error(`${label}: the dust devil drifts, so no "site"`)
     if (frame !== 'none') shot.frame = frame
   } else if (photoInAir && shot.site !== undefined) {
     // A picture taken at a site has the site in it, or it is a picture of something else.
@@ -385,6 +432,13 @@ function parseShot(raw: unknown, label: string): ShotDef {
     if (raw.roverDriving !== true) throw new Error(`${label}: "roverDriving" must be true`)
     if (arrive || shot.frame !== roverSite) throw new Error(`${label}: "roverDriving" is for pictures of Percy`)
     shot.roverDriving = true
+  }
+  if (raw.side !== undefined) {
+    if (typeof raw.side !== 'string' || !(raw.side in roverSideBearing)) {
+      throw new Error(`${label}: "side" must be one of ${Object.keys(roverSideBearing).join(', ')}`)
+    }
+    if (shot.frame !== roverSite) throw new Error(`${label}: "side" is for pictures of Percy`)
+    shot.side = raw.side as RoverSide
   }
   if (minAgl !== undefined) shot.minAgl = minAgl
   if (maxAgl !== undefined) shot.maxAgl = maxAgl
@@ -439,6 +493,7 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
   }
   if (raw.required !== undefined && typeof raw.required !== 'boolean') throw new Error(`${where}: "required" must be true or false`)
   if (raw.ending !== undefined && typeof raw.ending !== 'boolean') throw new Error(`${where}: "ending" must be true or false`)
+  const urgent = parseUrgent(raw, where)
   const shots = raw.shots.map((shot, i) => parseShot(shot, `${where}.shots[${i}]`))
   const sample = raw.sample === undefined ? undefined : parseSample(raw.sample, where)
   if (sample && !shots.some((shot) => shot.sample)) throw new Error(`${where}: a "sample" needs a shot that takes it`)
@@ -455,11 +510,30 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
     required: raw.required === true,
     ...(sample ? { sample } : {}),
     ...(raw.ending ? { ending: true } : {}),
+    ...(urgent ? { urgent } : {}),
     ordered: raw.ordered === undefined ? true : raw.ordered,
     shots,
     insight: requireNumber(raw, 'insight', where),
     ...lifeOf(raw, where),
   }
+}
+
+/**
+ * Urgent missions open with a find (the event on Percy's leg). A rescue is required,
+ * pays nothing and never expires; a fleeting event is optional with a short life.
+ */
+function parseUrgent(raw: Record<string, unknown>, where: string): UrgentKind | undefined {
+  if (raw.urgent === undefined) return undefined
+  if (raw.urgent !== 'rescue' && raw.urgent !== 'fleeting') throw new Error(`${where}: "urgent" must be "rescue" or "fleeting"`)
+  if (!Array.isArray(raw.finds) || raw.finds.length === 0) throw new Error(`${where}: an urgent mission opens with a find, so it needs "finds"`)
+  if (raw.urgent === 'rescue') {
+    if (raw.required !== true) throw new Error(`${where}: a rescue holds Percy, so it is required`)
+    if (raw.insight !== 0) throw new Error(`${where}: a rescue pays no Insight (Percy moving again is the reward)`)
+  } else {
+    if (raw.required === true) throw new Error(`${where}: a fleeting event is optional`)
+    if (typeof raw.lifeSols !== 'number') throw new Error(`${where}: a fleeting event needs a short "lifeSols"`)
+  }
+  return raw.urgent
 }
 
 function lifeOf(raw: Record<string, unknown>, where: string): Pick<MissionDef, 'lifeSols' | 'lifeStops'> {
@@ -640,7 +714,9 @@ export function expireMissions(
     if (!def || def.required) return
     const leftBehind = state.availableStop != null && roverStop > state.availableStop + (def.lifeStops ?? 1) - 1
     const life = (def.lifeSols ?? missionTuning.optionalLifeSols) * solSeconds
-    const stale = state.status === 'available' && state.availableAt != null && now - state.availableAt > life
+    // A fleeting event is over when it is over, started or not.
+    const counts = state.status === 'available' || def.urgent === 'fleeting'
+    const stale = counts && state.availableAt != null && now - state.availableAt > life
     if (!leftBehind && !stale) return
     next ??= copyStates(states)
     next[i] = { ...next[i], status: 'expired' }
@@ -649,9 +725,13 @@ export function expireMissions(
   return { states: next ?? states, expired }
 }
 
-/** When an optional mission will expire from the clock, absSeconds, or null (required, started, or not on the board). */
+/**
+ * When an optional mission will expire from the clock, absSeconds, or null (required,
+ * started, or not on the board). A fleeting event keeps its clock once started.
+ */
 export function expiresAt(def: MissionDef, state: MissionState, solSeconds: number): number | null {
-  if (def.required || state.status !== 'available' || state.availableAt == null) return null
+  if (def.required || state.availableAt == null) return null
+  if (state.status !== 'available' && !(def.urgent === 'fleeting' && state.status === 'active')) return null
   return state.availableAt + (def.lifeSols ?? missionTuning.optionalLifeSols) * solSeconds
 }
 
@@ -726,6 +806,7 @@ export type ShotTarget = { x: number; z: number; label: string }
 /** Metres across of what a framed shot has to have in the picture. */
 export function subjectSize(shot: ShotDef): number {
   if (shot.frame === roverSite) return missionTuning.roverSize
+  if (shot.frame === dustDevilFrame) return dustDevilTuning.size
   const site = shot.site ? siteById(shot.site) : undefined
   return site ? siteSize(site) : missionTuning.roverSize
 }
@@ -740,16 +821,21 @@ function defaultReach(shot: ShotDef): number {
  * Where a shot has to be taken from or of, or null for anywhere. A framed picture's
  * target is its subject (Percy, wherever it is), and its radius is the reach.
  */
-export function shotTarget(shot: ShotDef, rover: { x: number; z: number }): ShotTarget | null {
+export function shotTarget(
+  shot: ShotDef,
+  rover: { x: number; z: number },
+  dustDevil?: { x: number; z: number },
+): ShotTarget | null {
   if (shot.frame === roverSite) return { x: rover.x, z: rover.z, label: 'The rover' }
+  if (shot.frame === dustDevilFrame) return dustDevil ? { x: dustDevil.x, z: dustDevil.z, label: 'The dust devil' } : null
   if (!shot.site) return null
   if (shot.site === roverSite) return { x: rover.x, z: rover.z, label: 'The rover' }
   const site = siteById(shot.site)
   return site ? { x: site.x, z: site.z, label: site.label } : null
 }
 
-export function shotDistance(shot: ShotDef, ctx: Pick<ShutterContext, 'x' | 'z' | 'rover'>): number | null {
-  const target = shotTarget(shot, ctx.rover)
+export function shotDistance(shot: ShotDef, ctx: Pick<ShutterContext, 'x' | 'z' | 'rover' | 'dustDevil'>): number | null {
+  const target = shotTarget(shot, ctx.rover, ctx.dustDevil)
   return target ? Math.hypot(ctx.x - target.x, ctx.z - target.z) : null
 }
 
@@ -764,7 +850,7 @@ function metres(value: number): string {
 export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   if (ctx.crashed) return { ok: false, reason: 'crashed', message: 'The helicopter is down.' }
   if (shot.arrive) {
-    const target = shotTarget(shot, ctx.rover)
+    const target = shotTarget(shot, ctx.rover, ctx.dustDevil)
     const where = target ? ` within ${shot.radius} m of ${target.label === 'The rover' ? 'the rover' : target.label}` : ''
     const climb = shot.climb !== undefined ? `Climb to ${shot.climb} m, then land` : 'Land'
     return { ok: false, reason: 'arrive', message: `No picture needed. ${climb}${where}.` }
@@ -801,7 +887,7 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   if (!shot.landed && !shot.orLanded && !shot.sample && !ctx.airborne) {
     return { ok: false, reason: 'lift-off', message: `Lift off first. ${what} is taken in the air.` }
   }
-  const target = shotTarget(shot, ctx.rover)
+  const target = shotTarget(shot, ctx.rover, ctx.dustDevil)
   const radius = shotRadius(shot, ctx.radiusScale)
   if (target && radius !== undefined) {
     const distance = Math.hypot(ctx.x - target.x, ctx.z - target.z)
@@ -845,18 +931,69 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
       message: ctx.roverWorkingHint ?? 'Percy is not doing science right now. Wait for it to stop at a rock on its drive.',
     }
   }
+  if (shot.frame === dustDevilFrame && !ctx.dustDevil) {
+    return { ok: false, reason: 'gone', message: 'The dust devil has broken up.' }
+  }
+  if (shot.side) {
+    const side = judgeSide(shot.side, ctx)
+    if (!side.ok) return side
+  }
   if (shot.frame) return judgeFrame(shot, ctx)
+  return { ok: true }
+}
+
+/** "front left", for messages. */
+export function sideName(side: RoverSide): string {
+  return side.replace('-', ' ')
+}
+
+/** Unit vector (x east, z south) from Percy toward `side`, for a heading `yaw` (roverPose). */
+export function sideDirection(yaw: number, side: RoverSide): { x: number; z: number } {
+  const bearing = (roverSideBearing[side] * Math.PI) / 180
+  // The nose is -z at yaw 0 (rover.ts headingYaw); left is -x.
+  const forward = { x: -Math.sin(yaw), z: -Math.cos(yaw) }
+  const left = { x: -Math.cos(yaw), z: Math.sin(yaw) }
+  return {
+    x: forward.x * Math.cos(bearing) + left.x * Math.sin(bearing),
+    z: forward.z * Math.cos(bearing) + left.z * Math.sin(bearing),
+  }
+}
+
+/**
+ * The camera stands on `side` of Percy, relative to its heading. Without Percy's yaw
+ * in the context there is nothing to judge by, so it passes (equipContext fills it in).
+ */
+export function judgeSide(side: RoverSide, ctx: Pick<ShutterContext, 'x' | 'z' | 'rover' | 'view'>): ShotVerdict {
+  const yaw = ctx.rover.yaw
+  if (yaw === undefined) return { ok: true }
+  const cx = ctx.view?.x ?? ctx.x
+  const cz = ctx.view?.z ?? ctx.z
+  const ox = cx - ctx.rover.x
+  const oz = cz - ctx.rover.z
+  const where = `Move round to Percy's ${sideName(side)}.`
+  if (Math.hypot(ox, oz) < framing.sideMinMetres) {
+    return { ok: false, reason: 'wrong-side', message: `You are over Percy. ${where}` }
+  }
+  const ahead = sideDirection(yaw, 'front')
+  const left = sideDirection(yaw, 'left')
+  const bearing = Math.atan2(ox * left.x + oz * left.z, ox * ahead.x + oz * ahead.z)
+  const wanted = (roverSideBearing[side] * Math.PI) / 180
+  const off = Math.abs(Math.atan2(Math.sin(bearing - wanted), Math.cos(bearing - wanted)))
+  if (off > framing.sideHalfAngle) return { ok: false, reason: 'wrong-side', message: `Wrong side of Percy. ${where}` }
   return { ok: true }
 }
 
 /** The thing a framed shot must have in the picture, in world metres, or null when it frames nothing. */
 export function shotSubject(
   shot: ShotDef,
-  ctx: Pick<ShutterContext, 'rover'>,
+  ctx: Pick<ShutterContext, 'rover' | 'dustDevil'>,
 ): { x: number; y: number; z: number; label: string; isRover: boolean } | null {
   if (!shot.frame) return null
   if (shot.frame === roverSite) {
     return { x: ctx.rover.x, y: ctx.rover.y ?? 0, z: ctx.rover.z, label: 'the rover', isRover: true }
+  }
+  if (shot.frame === dustDevilFrame) {
+    return ctx.dustDevil ? { ...ctx.dustDevil, label: 'the dust devil', isRover: false } : null
   }
   const site = shot.site ? siteById(shot.site) : undefined
   if (!site) return null

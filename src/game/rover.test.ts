@@ -200,8 +200,8 @@ describe('departure gate', () => {
   const done = (ids: string[]) => ids.map((id) => ({ id, status: 'complete' }))
 
   it('leaves the pad once the required pad missions are done, on any sol', () => {
-    expect(departureReady(0, done(['test-flight', 'five-metre-hop', 'first-hop']), at(1, 10))).toBe(false)
-    expect(departureReady(0, done(['test-flight', 'five-metre-hop', 'first-hop', 'ventifacts']), at(1, 10))).toBe(true)
+    expect(departureReady(0, done(['test-flight']), at(1, 10))).toBe(false)
+    expect(departureReady(0, done(['test-flight', 'five-metre-hop']), at(1, 10))).toBe(true)
   })
 
   it('still honours a departure sol where a stop sets one', () => {
@@ -563,7 +563,8 @@ describe('daily drive', () => {
       // Science behind the stop (and the stop's own onArrival work) counted as done.
       const science = roverRoute.science.filter((site) => site.distance <= d[leg] + 1e-3).length
       let rover: RoverState = { distance: d[leg], stop: leg, science }
-      const result = stepRover(rover, 30 * sol, at(1, roverTuning.driveStartHour), true)
+      // Without the urgent events: a rescue would stop Percy on the Stair.
+      const result = stepRover(rover, 30 * sol, at(1, roverTuning.driveStartHour), true, Infinity, { ...roverRoute, urgent: [] })
       rover = result.rover
       expect(rover.stop).toBe(leg + 1)
       const parks = result.events.filter((event) => event.kind === 'parked').length
@@ -695,7 +696,7 @@ describe("Percy's finds", () => {
   it('emits every find inside one long step, across parks and nights', () => {
     for (const [stop, id] of [[1, 'pebbles'], [3, 'carbonate-vein'], [9, 'tone-summit']] as const) {
       const rover: RoverState = { distance: d[stop], stop, science: scienceFrom(stop) }
-      const result = stepRover(rover, 20 * sol, at(1, 20), true)
+      const result = stepRover(rover, 20 * sol, at(1, 20), true, Infinity, { ...roverRoute, urgent: [] })
       expect(result.rover.stop).toBe(stop + 1)
       expect(findsOf(result.events)).toEqual([id])
       const done = result.events.findIndex((event) => event.kind === 'find')

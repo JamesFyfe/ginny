@@ -56,7 +56,8 @@ export function chargeEtaSeconds(campaign: Campaign, context: SleepContext): num
   const power = powerFor(campaign)
   if (batteryFraction(campaign.batteryWh, power) >= campaignTuning.chargedFraction) return 0
   const panel = panelFactor(campaign.panelDust)
-  const topUp = percyChargeWatts(context.roverDistance, campaign.owned)
+  // Percy only charges her once she has asked for it in the workshop.
+  const topUp = campaign.chargeRequested ? percyChargeWatts(context.roverDistance, campaign.owned) : 0
   const full = power.capacityWh * campaignTuning.chargedFraction
   let wh = campaign.batteryWh
   for (let t = 0; t < chargeLookahead; t += chargeStep) {

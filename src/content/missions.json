@@ -86,7 +86,7 @@
     "stop": 0,
     "required": false,
     "requires": [
-      "ventifacts"
+      "five-metre-hop"
     ],
     "shots": [
       {
@@ -459,6 +459,38 @@
       }
     ],
     "insight": 50
+  },
+  {
+    "id": "dust-devil",
+    "title": "Dust devil",
+    "briefing": "A big dust devil has spun up near Percy on the plain. Photograph the whole column while it lasts, then a closer shot from low down. The wind near it is fierce, and inside it would tear Ginny apart: keep clear of the column.",
+    "objective": "Photograph the dust devil whole, then from low down, before it breaks up. Keep clear of the column.",
+    "stop": 3,
+    "required": false,
+    "urgent": "fleeting",
+    "finds": [
+      "dust-devil"
+    ],
+    "lifeSols": 0.1,
+    "lifeStops": 2,
+    "shots": [
+      {
+        "label": "The whole column",
+        "frame": "dust-devil",
+        "whole": true,
+        "maxRange": 220,
+        "bytes": 2500000
+      },
+      {
+        "label": "Close in, low",
+        "frame": "dust-devil",
+        "maxAgl": 15,
+        "maxRange": 70,
+        "bytes": 2500000
+      }
+    ],
+    "insight": 40,
+    "ordered": false
   },
   {
     "id": "two-benches",
@@ -864,6 +896,43 @@
       }
     ],
     "insight": 38
+  },
+  {
+    "id": "stuck-stair",
+    "title": "Stuck on the Stair",
+    "briefing": "Percy is stuck: a front-left wheel has sunk into loose talus on the Stair, {dist:stair-2} {dir:stair-2} of the canyon mouth, and it will not drive until the team can plan the way out. Photograph the wheel low from Percy's front left, Percy from behind, and Percy from up the slope ahead.",
+    "objective": "Photograph Percy from its front left (low, for the wheel), from behind, and from up the slope ahead.",
+    "stop": 6,
+    "required": true,
+    "urgent": "rescue",
+    "finds": [
+      "stuck-stair"
+    ],
+    "shots": [
+      {
+        "label": "The front-left wheel, low",
+        "frame": "rover",
+        "side": "front-left",
+        "maxAgl": 6,
+        "orLanded": true,
+        "bytes": 2000000
+      },
+      {
+        "label": "Percy from behind",
+        "frame": "rover",
+        "side": "rear",
+        "bytes": 2000000
+      },
+      {
+        "label": "From up the slope ahead",
+        "frame": "rover",
+        "side": "front",
+        "minAgl": 10,
+        "bytes": 2000000
+      }
+    ],
+    "insight": 0,
+    "ordered": false
   },
   {
     "id": "night-frost",

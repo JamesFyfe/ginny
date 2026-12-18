@@ -27,6 +27,8 @@ import {
   type Campaign,
   type SleepRun,
   chargeLinked,
+  requestCharge,
+  type CampaignTick,
 } from './campaign.ts'
 import { campaignTuning } from '../config/campaign.ts'
 import { missions as missionDefs, type MissionState, type ShutterContext } from './mission.ts'
@@ -390,13 +392,13 @@ describe('time skips', () => {
 
   it('tops Ginny up from Percy when she sleeps within reach of its arm, even at night', () => {
     const night = { ...createCampaign(), absSeconds: 0, batteryWh: 0.5 }
-    const beside = waitSeconds(night, 1800, 3)
+    const beside = waitSeconds({ ...night, chargeRequested: true }, 1800, 3)
     const away = waitSeconds(night, 1800, 100)
     expect(beside.batteryWh).toBeGreaterThan(away.batteryWh + 4)
   })
 
   it('starts Percy\'s charge only once its charge arm is plugged in, and unplugs on liftoff', () => {
-    const night = { ...createCampaign(), absSeconds: 0, batteryWh: 0.5 }
+    const night: Campaign = { ...createCampaign(), absSeconds: 0, batteryWh: 0.5, chargeRequested: true }
     const parked = { ...tick(0.5, 0, 3), grounded: true, rotorSpeed: 0, clockRate: 20 }
     let c = night
     // Reaching over: no power yet.
@@ -412,28 +414,43 @@ describe('time skips', () => {
     expect(off.chargeLink).toBe(0)
   })
 
-  it('has Percy turn and drive to face Ginny parked near it before its charge arm reaches, then go back to its route', () => {
+  it('has Percy only watch Ginny until she asks for a charge, then come over before its charge arm reaches', () => {
     const night = { ...createCampaign(), absSeconds: 0, batteryWh: 0.5 }
     const start = roverPose(night.rover)
-    // Off Percy's right side, past arm's reach but near enough for it to come over.
+    // Off Percy's right side, inside arm's reach.
     const right = { x: Math.cos(start.yaw), z: -Math.sin(start.yaw) }
-    const craft = { x: start.x + right.x * 5.5, z: start.z + right.z * 5.5, agl: 0 }
-    const parked = { ...tick(0.1, 0, 5.5), grounded: true, rotorSpeed: 0, clockRate: 1, craft }
-    let c = stepCampaign(night, parked)
-    expect(c.rover.visit?.moving).toBe(true)
+    const craft = { x: start.x + right.x * 4.2, z: start.z + right.z * 4.2, agl: 0 }
+    const parked = { ...tick(0.1, 0, 4.2), grounded: true, rotorSpeed: 0, clockRate: 1, craft }
+    const run = (from: Campaign, seconds: number, extra: Partial<CampaignTick> = {}) => {
+      let c = from
+      for (let t = 0; t < seconds; t += 0.1) {
+        const pose = roverPose(c.rover)
+        c = stepCampaign(c, { ...parked, ...extra, roverDistance: Math.hypot(craft.x - pose.x, craft.z - pose.z) })
+      }
+      return c
+    }
+    // Landed but not called: it stays put and does not charge her.
+    let c = run(night, 5)
+    expect(c.rover.visit).toBeUndefined()
+    expect(c.chargeLink ?? 0).toBe(0)
+    // Asked for a charge: after a moment's pause it comes over, and only then does the arm reach.
+    c = requestCharge(c, 4.2)
+    c = run(c, 1)
+    expect(c.rover.visit).toBeUndefined()
     let reachedWhileMoving = false
     for (let t = 0; t < 30; t += 0.1) {
-      const pose = roverPose(c.rover)
-      const distance = Math.hypot(craft.x - pose.x, craft.z - pose.z)
-      c = stepCampaign(c, { ...parked, roverDistance: distance })
+      c = run(c, 0.1)
       if (c.rover.visit?.moving && (c.chargeLink ?? 0) > 0) reachedWhileMoving = true
     }
     const pose = roverPose(c.rover)
     expect(Math.hypot(craft.x - pose.x, craft.z - pose.z)).toBeCloseTo(roverVisitTuning.standoff, 1)
     expect(reachedWhileMoving).toBe(false)
     expect(chargeLinked(c)).toBe(true)
-    // She flies off: Percy drives back onto its route and the visit ends.
-    for (let t = 0; t < 30; t += 0.1) c = stepCampaign(c, { ...tick(0.1, 0, 50), airborne: true, clockRate: 1 })
+    // Rotors on for a moment, then off: it sits where it is rather than turning away and back.
+    const toggled = run(run(c, 1, { rotorSpeed: 0.5 }), 1)
+    expect(toggled.rover.visit).toEqual({ ...c.rover.visit, moving: false })
+    // She flies off: after its pause, Percy drives back onto its route and the visit ends.
+    for (let t = 0; t < 40; t += 0.1) c = stepCampaign(c, { ...tick(0.1, 0, 50), airborne: true, clockRate: 1 })
     expect(c.rover.visit).toBeUndefined()
   })
 

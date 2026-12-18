@@ -1,6 +1,6 @@
 # Missions
 
-Updated Dec 17, 2026. Rules and every mission, by stop. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md).
+Updated Dec 17, 2026. Rules and every mission, by stop. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`, urgent events in `src/config/urgent.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md).
 
 ## Rules (built unless marked)
 
@@ -17,6 +17,27 @@ Updated Dec 17, 2026. Rules and every mission, by stop. Built missions are in `s
 - **A few missions at a time.** Every mission whose stop, requirements and upgrades are met is on the board, with no limit, but content chains most of a stop's missions (`requires`) so only two or three are open at once, fewest early on. Follow-ups open the moment what they need is done (`refreshMissions` in `src/game/campaign.ts`). Nothing waits on Earth. In the fiction, the team plans each stop ahead, contingencies included, and uplinks it while Percy drives. The light-time delay is never shown. The only planned waits are Percy's analyses, which the player sleeps through while charging. New missions appear on the board tagged New; no notice.
 - **Required** missions are on the main path: they are a stop's departure missions or lead to them. **Optional** missions pay Insight and story colour; no stop waits on them. Every mission states `required` in the JSON and the board tags it Required or Optional; each stop's departure list is `src/config/departures.ts`.
 - The only in-world marker is a thin dotted circle: around the area to land in for landings and samples, or one round the subject of a picture (half its size, at least `markerTuning.subjectRingMetres`). Pictures of Percy get none. The circle is draped on the drawn 1 m ground, so it follows slopes. Briefings give a landmark, a distance and a compass direction from the pad or Percy's stop.
+
+### Urgent missions
+
+Things that happen on Percy's drive and want Ginny now: Percy needs help, or something worth seeing will not last. Built: the rescue Stuck on the Stair (stop 6) and the fleeting Dust devil (stop 3). Planned: the storm front (below).
+
+- **Fixed points, not random.** Each is an event at a set place on a leg (`urgentEvents` in `src/config/urgent.ts`: a leg plus a site whose nearest route point it takes, or a fraction of the leg), like Percy's finds. Reaching it makes a find (`src/content/finds.json`), and the urgent mission lists that find in `finds`. Percy only drives inside the daytime drive window, so events always fire by day, and Ginny is usually near Percy when they happen. The places make sense (Percy sinks in the loose talus on the steep ramp, not on flat silt), and the headless playthrough meets them like any other find.
+- **No interruption.** The player's picked mission stays picked. The find's text is the update (Percy calling for help), and the mission is pinned at the top of the board with an **Urgent** tag and its own colour (`--ui-urgent`), rescues first. The player switches when ready. The shutter tries the picked mission first, then urgent ones, then the rest, so a picture that fits a rescue and another mission (Percy on the Stair) counts for the rescue.
+- **A sleep wakes** when an urgent mission opens (`sleepStep`), so a fleeting event is not slept through.
+- **Rescues (Percy needs help)** have no timer: Percy waits. Percy stops at the event (`RoverState.stuck`, set by `simulateRover`) and does not drive, turn toward Ginny or show any drive estimate until every rescue its find opened is complete; then `freeRover` lets it go ("Percy is free. It drives on."). The urgency comes from the story stopping. A timer would mostly punish a player who happened to be mid-charge 2 km away. Rescues are `required`, pay **no Insight** (Percy moving again is the reward; any science comes from a follow-up, as with the silica), and never expire. They are not departure missions: Percy is out on a leg.
+- **Fleeting events (opportunities)** are optional and pay Insight. They have a short real timer: `lifeSols` of a few game hours (0.1 sol ≈ 2.4 h, about 7 real minutes at 20×), counted from when the event opened them, **started or not**. Unless every shot is in by then, they go to the Mission log as expired like any optional mission. The card shows "Gone in …". There is no reward for speed: `bonusSols` was dropped, and Insight is the same however long the event took.
+- In the JSON: `"urgent": "rescue"` (needs `required: true`, `insight: 0`, `finds`) or `"urgent": "fleeting"` (needs `required: false`, `lifeSols`, `finds`). Content tests check that every event's find opens an urgent mission at that leg's stop, with no `requires`.
+
+| Event | Kind | Where | Mission | Status |
+| --- | --- | --- | --- | --- |
+| Stuck on the Stair | Rescue | Leg 6, the route point nearest Stair middle | `stuck-stair` | Built |
+| Dust devil | Fleeting | Leg 3 (Quarry rim → Stillwater), 70% along | `dust-devil` | Built |
+| Storm front | Fleeting | Before Sinter's long exposed flights (stop 7 or 8) | `storm-front` | Planned |
+
+**Dust devil** (`src/game/dustDevil.ts`, tuning `dustDevilTuning`). A column that forms near Percy when the event fires and drifts across its track behind it over the mission's life, wandering a little; it builds up and breaks up over the first and last 6%. It is a pure function of the clock and the mission's `availableAt`, so a reload or a sleep lands on the same devil. Up to `reach` (120 m) it adds a swirl with some inflow to the breeze, peaking at 24 m/s at the core's edge and pushing four times harder than the breeze. That is felt, and it has to be flown against. In the air inside the core (7 m) Ginny is torn apart (crash cause `wind`; not in the sandbox). Pictures frame it with `"frame": "dust-devil"`. The graphic is a placeholder: two spinning, see-through cones of streaked dust (`src/scene/DustDevil.tsx`).
+
+**Storm front (planned).** This is the first storm forecast (plan item 5, `src/content/storms.json`). As a fleeting event, the forecast comes in on a leg, the team asks for the front photographed from height, and then Ginny must land at Percy before it arrives. To build: a storm in `storms.json` with an arrival time; a frame for the front (a moving wall like the devil, far off and wide); a final arrive shot at Percy that must land before the front does (an `arrive` shot with a deadline, or `lifeSols` set to the arrival); and, when it hits, `campaignTuning.weather` dropping the panel's charge, plus wind and dust for Ginny if she is still out.
 
 ### Shot conditions
 
@@ -38,6 +59,8 @@ Updated Dec 17, 2026. Rules and every mission, by stop. Built missions are in `s
 | `instrument` | A reading instead of a photo, taken with P (file is a "reading"). Needs the instrument. Spectrometer readings are `landed`; radar passes are flown | Built |
 | `night` | Sun at or below the horizon. Ordinary photos are allowed at night too | Built |
 | `light` | Landing light fitted and switched on (L) | Built |
+| `side` | With `"frame": "rover"`: which side of Percy the camera stands on, relative to its heading: `front`, `front-left`, `left`, `rear-left`, `rear`, `rear-right`, `right`, `front-right`, each ±35° (`framing.sideHalfAngle`). It judges where the camera is, not where it looks; directly over Percy (within 1.5 m) is no side. The board's readout says "Go to front left". Rescues use it for their set views | Built |
+| `"frame": "dust-devil"` | The dust devil in the picture while it lasts (reach, close-up or whole as usual; size 20 m, framed 25 m up). Refused once it has broken up | Built |
 
 ### Night and cold
 
@@ -51,13 +74,13 @@ Updated Dec 17, 2026. Rules and every mission, by stop. Built missions are in `s
 | --- | --- | --- | --- | --- | --- |
 | 0–1 | Silt Flats | 5 | 5 | 14 | 15 |
 | 2 | Knolls | 2 | 2 | 12 | 6 |
-| 3 | Quarry | 2 | 2 | 18 | 6 |
+| 3 | Quarry | 2 | 3 | 18 | 9 |
 | 4–5 | Stillwater, Kite Butte | 3 | 3 | 20 | 8 |
-| 6–7 | Inlet Vallis | 5 | 5 | 40 | 12 |
+| 6–7 | Inlet Vallis | 6 | 5 | 44 | 12 |
 | 8 | Sinter | 2 | 2 | 12 | 5 |
 | 9 | Umbra | 4 | 2 | 20 | 5 |
 | 10 | Foothills, Cinder Mons | 2 | 1 | 40 | 3 |
-| | **Total** | **25** | **21** | **~3 h** | **~1 h** |
+| | **Total** | **26** | **22** | **~3 h** | **~1 h** |
 
 Real minutes awake, including reading, retries and charging stops (a minute or two each at 20×), not time skipped asleep. Aim for about one sol per area.
 
@@ -73,10 +96,10 @@ Percy is parked beside you, and Ginny starts facing it. Teaches the camera from 
 | Five-metre hop | `five-metre-hop` | R | Climb to 5 m, then land anywhere (arrive) | Check on Percy | 10 |
 | Land on the mark | `first-hop` | R | Land within 3 m of the mark 46 m north (arrive). Rocks scatter there like anywhere else | Five-metre hop | 15 |
 | Ventifacts | `ventifacts` | R | The biggest cluster of the wind-cut rocks dotted round the pad, 85 m north-east, in the picture, under 10 m up and at least 5 m from the rocks. Panel dust builds | Land on the mark | 20 |
-| Percy on the move | `percy-on-the-move` | O | Percy in the picture while it drives (`roverDriving`). Expires two stops on | Ventifacts | 20 |
+| Percy on the move | `percy-on-the-move` | O | Percy in the picture while it drives (`roverDriving`). Expires two stops on | Five-metre hop | 20 |
 | Dust-devil tracks | `dust-devil-tracks` | O | Three shots along the tracks west, each track in the picture, in order | Ventifacts | 26 |
 
-**Departs** when Check on Percy, Five-metre hop, Land on the mark and Ventifacts are done. Only the Sample scoop on offer.
+**Departs** when Check on Percy and Five-metre hop are done; Land on the mark and Ventifacts stay open as it drives off. Only the Sample scoop on offer.
 
 ## Stop 1: Silt Flats (built)
 
@@ -116,6 +139,7 @@ Teaches descending into a bowl, climbing out, and holding a precise height.
 | Quarry floor | `quarry-floor` | R | About 600 m out and 68 m down: land on the floor, drill a sample, climb out. Analysis: thin layers of fine mud that settle only in still water | Wall strata, Battery II, Drill sampler | 60 |
 | Lobate ejecta | `lobate-ejecta` | O | Two overhead shots of the south-east ejecta lobes | Wall strata | 38 |
 | The pit | `quarry-pit` | O | Return mission: photograph inside the 30 m pit on the floor with the light on | Landing light | 50 |
+| Dust devil | `dust-devil` | O | **Urgent, fleeting.** Opened by the dust-devil event on the leg to Stillwater. Two pictures of the dust devil before it breaks up (about 7 real minutes): the whole column (within 220 m), then close in, under 15 m up, within 70 m. Fierce wind near it, and its core destroys Ginny. Expires two stops on | Find `dust-devil` | 40 |
 
 **Departs** when Wall strata and Quarry floor are done. Battery II, Drill sampler, Efficient blades and Dust-shedding coat on offer.
 
@@ -159,6 +183,7 @@ The set piece. At least two flights through the canyon, charging on the Sunbar a
 | Fin Yard | `fin-yard` | O | Two shots along the yardangs, 10–30 m up | The Stair | 31 |
 | Percy on the Stair | `percy-stair` | O | Drive-by: Percy on the ramp while it climbs, framed | The Stair | 38 |
 | Night frost | `night-frost` | O | **Night.** After dark, photograph frost on the shaded floor with the light on, land on the Sunbar | Landing light | 75 |
+| Stuck on the Stair | `stuck-stair` | R | **Urgent, rescue.** Opened when a wheel sinks into the talus half way up the Stair; Percy stops there until it is done. Three pictures of Percy, any order: the front-left wheel from its front left (under 6 m up, or landed), from behind, and from up the slope ahead (10 m up or higher). No Insight | Find `stuck-stair` | 0 |
 
 **Departs** when The Gate and The Stair are done; slow rough leg. Canyon section is not a departure mission because its files usually reach Percy at stop 7. Gust damper, Landing light and Charge link II on offer.
 

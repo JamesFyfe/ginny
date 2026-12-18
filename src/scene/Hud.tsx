@@ -12,7 +12,7 @@ import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { besidePercy, chargeLinked, chargingFromPercy, waitingForGinny, type Campaign } from '../game/campaign.ts'
+import { besideWaitFor, besidePercy, chargeLinked, chargingFromPercy, waitingForGinny, type Campaign } from '../game/campaign.ts'
 import { percyChargeFor } from '../game/upgrades.ts'
 import { chargeReadout, type ChargeReadout } from './chargeReadout.ts'
 import {
@@ -21,7 +21,6 @@ import {
   FlameIcon,
   MoonIcon,
   PlugIcon,
-  RotorIcon,
   SunIcon,
   SunLowIcon,
 } from './HudIcons.tsx'
@@ -56,7 +55,7 @@ export function Hud() {
     spinning,
     crashed: hud.crashed,
     heating,
-    besidePercy: besidePercy(hud.horizontalToRover),
+    besidePercy: live.chargeRequested === true && besidePercy(hud.horizontalToRover),
     linked: chargeLinked(live),
     percyWatts: percyChargeFor(live.owned),
   })
@@ -143,7 +142,7 @@ export function Hud() {
 
 /**
  * What Percy is up to: working a rock, or waiting for Ginny landed beside it, while
- * she charges from it and then for a minute (campaignTuning.besideWaitSeconds).
+ * she charges from it and then for a while (besideWaitFor).
  */
 function roverLine(live: Campaign, grounded: boolean, roverDistance: number) {
   const activity = roverActivity(live.rover)
@@ -153,7 +152,7 @@ function roverLine(live: Campaign, grounded: boolean, roverDistance: number) {
   if (busy && waitingForGinny(live, roverDistance, grounded)) {
     const what = activity ? 'Percy has paused its work for you' : 'Percy is waiting for you'
     if (chargingFromPercy(live, roverDistance)) return <p className="hud-meta hud-rover">{what} while it charges you</p>
-    const left = Math.max(1, Math.ceil(campaignTuning.besideWaitSeconds - (live.besideIdle ?? 0)))
+    const left = Math.max(1, Math.ceil(besideWaitFor(live) - (live.besideIdle ?? 0)))
     return (
       <p className="hud-meta hud-rover">
         {what} · {activity ? 'back to it' : 'drives on'} in {left} s
@@ -220,8 +219,8 @@ function shortWait(seconds: number): string {
 /**
  * The line above the battery bar, parked: what the panel gives (the moon when the sun
  * is down), what Percy's charger gives (dots while it plugs in), the heater's draw at
- * night, and the time to full. Rotors turning on the ground get one chip: nothing
- * charges. In flight it only says when the pack is low.
+ * night, and the time to full. In flight, or with the rotors turning, it only says
+ * when the pack is low.
  */
 function ChargeLine({
   readout,
@@ -235,16 +234,6 @@ function ChargeLine({
   level: 'ok' | 'low' | 'critical'
 }) {
   const warning = level === 'ok' ? null : <span className="label hud-level">{level === 'low' ? 'Low' : 'Critical'}</span>
-  if (readout.rotorsBlock) {
-    return (
-      <span className="hud-sources">
-        <span className="hud-chip off" title="Not charging while the rotors turn">
-          <RotorIcon />
-          Rotors
-        </span>
-      </span>
-    )
-  }
   const { solar, percy, heater } = readout
   if (!readout.parked || (full && heater <= 0 && percy.state === 'off')) return warning ?? <span />
   const SunGlyph = solar.state === 'down' ? MoonIcon : solar.state === 'low' ? SunLowIcon : SunIcon

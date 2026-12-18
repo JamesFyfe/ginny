@@ -27,9 +27,14 @@ export const campaignTuning = {
    */
   chargeLinkSeconds: 3,
   /**
-   * Real seconds Percy waits for Ginny landed within arm's reach while she is not
-   * using it (no workshop, no arm job, no charge from Percy). Then it drives on, or
-   * carries on with its science stop.
+   * Real seconds Percy waits, stopped and watching, for Ginny landed near it before she
+   * opens the workshop or asks it for a charge. Then it drives on, or carries on with
+   * its science stop.
+   */
+  landWaitSeconds: 10,
+  /**
+   * Real seconds Percy waits for her after she has called it over (the workshop, or a
+   * charge) while she is not using it (no workshop, no arm job, no charge from Percy).
    */
   besideWaitSeconds: 60,
   /** A crash restart below this charge share says so, and suggests charging before flying again. */

@@ -1,0 +1,75 @@
+/**
+ * Urgent events (docs/missions.md, "Urgent missions"): fixed points on Percy's legs
+ * where something happens that opens an urgent mission through a find. Percy only
+ * drives inside the daytime drive window, so they always fire by day.
+ */
+import { timeTuning } from './time.ts'
+
+export type UrgentEventDef = {
+  /** The find it makes (src/content/finds.json id). The urgent mission lists it in `finds`. */
+  find: string
+  /** Leg index: 0 is the pad to stop 1, 1 is stop 1 to stop 2, and so on. */
+  leg: number
+  /** Where on the leg: the point of the leg nearest this site (src/config/sites.ts) … */
+  site?: string
+  /** … or this fraction of the way along it. */
+  at?: number
+  /**
+   * A rescue: Percy stops there (RoverState.stuck) until every rescue mission the find
+   * opens is complete. Without it Percy drives on (a fleeting event).
+   */
+  stuck?: boolean
+}
+
+export const urgentEvents: readonly UrgentEventDef[] = [
+  // A wheel sinks into the loose talus half way up the Stair.
+  { find: 'stuck-stair', leg: 6, site: 'stair-2', stuck: true },
+  // Crossing the open plain from the Quarry rim to the shore, a big dust devil forms near Percy.
+  { find: 'dust-devil', leg: 3, at: 0.7 },
+]
+
+/** Wind is felt in real seconds on screen; the devil's drift is in game seconds, so speeds divide by this. */
+const realSecond = timeTuning.clockRate
+
+/**
+ * The dust devil: a column of spinning dust that drifts across Percy's track. It
+ * lives as long as its mission (the mission's lifeSols, from when the find opened it),
+ * then breaks up. Strong wind near it; inside the core it tears Ginny apart.
+ */
+export const dustDevilTuning = {
+  /** The mission whose clock it follows (src/content/missions.json). */
+  mission: 'dust-devil',
+  /**
+   * Where it forms and where it breaks up, in Percy's frame at the event point (metres
+   * ahead along the leg, metres to its left). It crosses the track behind Percy, so
+   * Percy drives away from it.
+   */
+  from: { ahead: -40, left: 260 },
+  to: { ahead: -160, left: -260 },
+  /** Side to side wander of its path, m, and its period in real seconds. */
+  wander: 25,
+  wanderSeconds: 50 * realSecond,
+  /** The deadly core, m: an airborne Ginny inside it under `height` is torn apart. */
+  coreRadius: 7,
+  /** Height of the column, m. */
+  height: 260,
+  /** Radius of the column's top, m: it flares out as it rises. */
+  topRadius: 26,
+  /** Peak swirl at the core's edge, m/s. Falls off as (core / r)^falloff outside it. */
+  swirl: 24,
+  falloff: 1.2,
+  /**
+   * The breeze's push (windTuning.push) is gentle; near the devil it shoves this many
+   * times harder, so it is felt and has to be flown against.
+   */
+  pushScale: 4,
+  /** Share of the swirl that blows inward, drawing things toward the core. */
+  inflow: 0.35,
+  /** Past this many metres from the core it adds nothing. */
+  reach: 120,
+  /** Share of its life spent building up at the start and breaking up at the end. */
+  fadeShare: 0.06,
+  /** What a picture of it frames: this far above the ground, m, and this big across. */
+  subjectHeight: 25,
+  size: 20,
+} as const

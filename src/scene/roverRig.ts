@@ -15,6 +15,9 @@ export const roverLive = {
   distance: 0,
   /** Yaw change per metre along the route here, for steering the corner wheels. */
   curvature: 0,
+  /** Radians turned in place on visits to Ginny, for each wheel's roll; when it last turned, seconds (performance clock). */
+  turnSpin: 0,
+  turnAt: -Infinity,
   /** Ginny's solar panel in world space, for the cleaning arm. */
   panel: { x: 0, y: 0, z: 0 },
   /** Ginny's feet (craft origin) and attitude in world space, for the install arm. */

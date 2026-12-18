@@ -81,17 +81,6 @@ export function ClockIcon(props: IconProps) {
   )
 }
 
-/** Rotors turning, so nothing charges. */
-export function RotorIcon(props: IconProps) {
-  return (
-    <Icon {...props}>
-      <path d="M8 8 3 5.2M8 8l5 2.8M8 8V3.5" />
-      <circle cx="8" cy="8" r="1.2" />
-      <path d="M2.5 13.5 13.5 2.5" />
-    </Icon>
-  )
-}
-
 export function BoltIcon(props: IconProps) {
   return (
     <Icon {...props}>

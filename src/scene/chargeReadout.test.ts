@@ -43,10 +43,9 @@ describe('chargeReadout', () => {
     expect(night.charging).toBe(false)
   })
 
-  it('says the rotors block charging on the ground, and nothing in the air', () => {
-    expect(chargeReadout({ ...parked, spinning: true }).rotorsBlock).toBe(true)
+  it('shows nothing charging with the rotors turning or in the air', () => {
+    expect(chargeReadout({ ...parked, spinning: true }).parked).toBe(false)
     const flying = chargeReadout({ ...parked, grounded: false, spinning: true })
-    expect(flying.rotorsBlock).toBe(false)
     expect(flying.parked).toBe(false)
     expect(flying.net).toBe(0)
   })

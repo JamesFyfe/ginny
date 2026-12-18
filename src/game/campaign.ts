@@ -10,6 +10,7 @@ import { timeTuning } from '../config/time.ts'
 import { rotorsTurning } from './flight.ts'
 import { panelFactor, stepDust } from './dust.ts'
 import { heatingWatts } from './cold.ts'
+import { dustDevilAt, dustDevilSubject } from './dustDevil.ts'
 import { findById } from './finds.ts'
 import { completionText } from './insight.ts'
 import { analysisBack, analysisEtaSeconds, freeSlots, handOver, stepLab, takeSample, type Analysis, type CarriedSample } from './lab.ts'
@@ -120,10 +121,23 @@ export type Campaign = {
   /** Null means the pad. */
   spawn: CraftSpawn | null
   /**
-   * Real seconds Ginny has sat beside Percy without using it (besideWaitSeconds).
-   * Not saved: a reload starts the wait again.
+   * Real seconds Ginny has sat near Percy without using it (landWaitSeconds, or
+   * besideWaitSeconds once she has called it over). Not saved: a reload starts the wait again.
    */
   besideIdle?: number
+  /**
+   * She asked Percy for a charge in the workshop (C): its charge arm reaches for her
+   * whenever she is parked in reach with the rotors stopped, until the pack is full or
+   * she lifts off or leaves.
+   */
+  chargeRequested?: boolean
+  /** She opened the workshop or asked for a charge since landing near Percy: it comes over to her. */
+  percyCalled?: boolean
+  /**
+   * Whether Percy is going to Ginny (`on`), and how long a change of mind has lasted
+   * (`pending`, real seconds, up to roverVisitTuning.settleSeconds).
+   */
+  visitLatch?: { on: boolean; pending: number }
   /**
    * Real seconds Percy's charge arm has been reaching for Ginny, up to
    * campaignTuning.chargeLinkSeconds, when it is plugged in and Percy's power flows.
@@ -195,6 +209,8 @@ export type CampaignTick = {
   holdRover?: boolean
   /** Ginny is using Percy (workshop, arm job, the moments after): its wait for her starts over. */
   usingPercy?: boolean
+  /** The workshop is open: Percy comes over to her (percyCalled). */
+  callPercy?: boolean
   /** Share of full drive speed this tick, 0..1, while Percy eases off the mark. Default full. */
   roverPace?: number
 }
@@ -493,7 +509,7 @@ export function wantsReading(campaign: Campaign): boolean {
 
 /**
  * The shot a press of P would count for right now, by the shutter's rule: the
- * focused mission first, then any other one on the board. Null when it would
+ * focused mission first, then urgent ones, then any other one on the board. Null when it would
  * count for nothing. The viewfinder and the scene use it for hints.
  */
 export function shutterHit(
@@ -503,7 +519,8 @@ export function shutterHit(
 ): { def: MissionDef; state: MissionState; index: number } | null {
   const ctx = equipContext(campaign, shutter)
   const focused = focusedMission(campaign.missions, missions, campaign.focus)
-  const open = openMissions(campaign.missions, missions)
+  // Urgent missions come next: a picture that fits a rescue and something else counts for the rescue.
+  const open = [...openMissions(campaign.missions, missions)].sort((a, b) => Number(b.def.urgent != null) - Number(a.def.urgent != null))
   const ordered = focused ? [focused, ...open.filter((item) => item.def.id !== focused.def.id)] : open
   for (const item of ordered) {
     const verdict = judgeMissionShot(item.def, item.state, ctx, use ? (shot) => usesShot(use, shot) : undefined)
@@ -527,7 +544,34 @@ export function equipContext(campaign: Campaign, ctx: ShutterContext): ShutterCo
     freeSlots: freeSlots(campaign),
     radiusScale: shotRadiusScaleFor(campaign.owned),
     roverWorkingHint: ctx.roverWorking ? undefined : roverWorkLine(campaign),
+    // Percy's heading for pictures from one side of it, and the dust devil while it lasts.
+    rover: { ...ctx.rover, yaw: ctx.rover.yaw ?? roverPose(campaign.rover).yaw },
+    dustDevil: ctx.dustDevil ?? dustDevilSubject(dustDevilAt(campaign.missions, campaign.absSeconds)),
   }
+}
+
+/**
+ * Urgent missions on the board, rescues first: the board pins them at the top. A
+ * rescue holds Percy where it is (RoverState.stuck) until it is done.
+ */
+export function urgentMissions(campaign: Pick<Campaign, 'missions'>): { def: MissionDef; state: MissionState }[] {
+  return openMissions(campaign.missions, missions)
+    .filter((item) => item.def.urgent != null)
+    .sort((a, b) => Number(b.def.urgent === 'rescue') - Number(a.def.urgent === 'rescue'))
+}
+
+/**
+ * Percy stuck at an urgent event drives on once every rescue its find opened is
+ * complete. Says so: Percy moving again is the reward.
+ */
+export function freeRover(campaign: Campaign): Campaign {
+  const find = campaign.rover.stuck
+  if (!find) return campaign
+  const rescues = missions.filter((def) => def.urgent === 'rescue' && def.finds.includes(find))
+  const done = rescues.every((def) => campaign.missions.find((state) => state.id === def.id)?.status === 'complete')
+  if (!done) return campaign
+  const { stuck: _free, ...rover } = campaign.rover
+  return say({ ...campaign, rover }, 'Percy is free. It drives on.')
 }
 
 /** When Percy is next at work with its arm on a rock, for the board and the shutter. */
@@ -617,7 +661,10 @@ export function refreshMissions(campaign: Campaign, lead = ''): Campaign {
   const aged = expireMissions(refreshed.states, missions, campaign.rover.stop, campaign.absSeconds, timeTuning.solSeconds)
   const next = aged.states !== campaign.missions ? { ...campaign, missions: aged.states } : campaign
   // New missions show on the board, tagged New; the notice only carries the lead (an award).
-  return lead ? say(next, lead) : next
+  const said = lead ? say(next, lead) : next
+  // A finished rescue lets Percy go: its line follows the award.
+  const freed = freeRover(said)
+  return freed !== said && lead ? say(freed, `${lead} ${freed.notice}`) : freed
 }
 
 /** "New mission: First hop." or "New missions: A, B and C." */
@@ -666,14 +713,22 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   // Parked, the pack keeps itself warm at night; in flight the motors do.
   const heating = spinning ? 0 : heatingWatts(campaign.owned, campaign.absSeconds, tick.craft ?? null)
   const power = powerFor(campaign)
-  // Parked in reach and not full: the charge arm reaches over, and Percy's power flows once it is plugged in.
-  // It only reaches once Percy has stopped turning or driving to her.
-  const wantsCharge =
-    tick.grounded === true &&
-    !spinning &&
-    besidePercy(tick.roverDistance) &&
-    !campaign.rover.visit?.moving &&
-    batteryFraction(campaign.batteryWh, power) < campaignTuning.chargedFraction
+  // Asked for in the workshop, parked in reach and not full: Percy charges her.
+  const notFull = batteryFraction(campaign.batteryWh, power) < campaignTuning.chargedFraction
+  const chargeRequested =
+    campaign.chargeRequested === true && tick.grounded === true && besidePercy(tick.roverDistance) && notFull
+  // Near Percy it stops and waits for Ginny: a few seconds, or while she uses it or charges
+  // from it and a minute after once she has called it over.
+  const beside = tick.grounded === true && nearPercy(tick.roverDistance)
+  const besideIdle = beside ? (tick.usingPercy || chargeRequested ? 0 : (campaign.besideIdle ?? 0) + tick.dt) : undefined
+  const percyCalled = beside && (campaign.percyCalled === true || tick.callPercy === true || chargeRequested)
+  const called = { ...campaign, besideIdle, percyCalled, chargeRequested }
+  const waiting = waitingForGinny(called, tick.roverDistance, beside)
+  const { rover, visitLatch } = visitStep(campaign.rover, campaign.visitLatch, tick, spinning, waiting, percyCalled)
+  // The charge arm reaches over, and Percy's power flows once it is plugged in, only with the
+  // rotors stopped and Percy done coming over (not pausing, turning or driving to her).
+  const percyReady = visitLatch.pending === 0 && (!visitLatch.on || (rover.visit != null && !rover.visit.moving))
+  const wantsCharge = chargeRequested && !spinning && percyReady
   const topUp = wantsCharge && chargeLinked(campaign) ? percyChargeFor(campaign.owned) : 0
   const chargeLink = wantsCharge ? Math.min(campaignTuning.chargeLinkSeconds, (campaign.chargeLink ?? 0) + tick.dt) : 0
   const panel = panelFactor(campaign.panelDust)
@@ -686,19 +741,19 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
       ? campaign.panelDust
       : stepDust(campaign.panelDust, tick.dt, tick.agl, tick.rotorSpeed, dustConfigFor(campaign.owned))
   const peakAgl = tick.airborne && tick.agl != null ? Math.max(campaign.peakAgl, tick.agl) : campaign.peakAgl
-  // Near Percy it waits for Ginny while she uses it or charges from it, and for a minute after.
-  const beside = tick.grounded === true && nearPercy(tick.roverDistance)
-  const besideIdle = beside ? (tick.usingPercy || wantsCharge ? 0 : (campaign.besideIdle ?? 0) + tick.dt) : undefined
-  const rover = visitStep(campaign.rover, tick, spinning, besideIdle)
-  const stepped = { ...campaign, batteryWh, absSeconds, panelDust, peakAgl, besideIdle, chargeLink, rover }
+  const stepped = { ...called, batteryWh, absSeconds, panelDust, peakAgl, chargeLink, rover, visitLatch }
   // The link only runs on the ground with the rotors stopped; otherwise the queue waits where it is.
   let next =
     tick.airborne || spinning ? refreshMissions(stepped) : advanceOutbound(stepped, gameDt, tick.roverDistance)
   // On the ground the climb so far is spent: the next arrive shot with a climb needs a new flight.
   if (tick.grounded && tick.craft) next = { ...landAt(next, tick.craft.x, tick.craft.z), peakAgl: 0 }
   next = labStep(next)
-  // Off its route for Ginny, it drives back to it before it drives on.
-  const hold = tick.holdRover || waitingForGinny(stepped, tick.roverDistance, tick.grounded === true) || rover.visit != null
+  // Off its route for Ginny, or about to go to her, it drives back to it before it drives on.
+  const hold =
+    tick.holdRover ||
+    waitingForGinny(stepped, tick.roverDistance, tick.grounded === true) ||
+    rover.visit != null ||
+    visitLatch.on
   next = advanceRover(next, campaign.absSeconds, gameDt, tick.craft, hold, tick.roverPace)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
   if (emptied && next.notice === campaign.notice) {
@@ -711,23 +766,40 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
 }
 
 /**
- * Percy turning and driving to face Ginny (roverVisit.ts) while it waits for her parked
- * near it, rotors stopped; back to its route once she leaves or it stops waiting. Not
- * at a science stop, where its arm is on the rock.
+ * Percy turning and driving to face Ginny (roverVisit.ts) once she has called it over
+ * and while it waits for her, rotors stopped; back to its route once she leaves or it
+ * stops waiting. A change either way must last roverVisitTuning.settleSeconds first, so
+ * toggling the rotors leaves it sitting still. Not at a science stop, where its arm is
+ * on the rock.
  */
-function visitStep(rover: RoverState, tick: CampaignTick, spinning: boolean, besideIdle: number | undefined): RoverState {
+function visitStep(
+  rover: RoverState,
+  latch: Campaign['visitLatch'],
+  tick: CampaignTick,
+  spinning: boolean,
+  waiting: boolean,
+  called: boolean,
+): { rover: RoverState; visitLatch: NonNullable<Campaign['visitLatch']> } {
   const craft = tick.craft
   const pose = roverPose(rover)
   const wanted =
+    called &&
+    waiting &&
     craft != null &&
     tick.grounded === true &&
     !spinning &&
-    (besideIdle ?? Infinity) < campaignTuning.besideWaitSeconds &&
     Math.hypot(craft.x - pose.x, craft.z - pose.z) <= roverVisitTuning.radius &&
     roverAtScience(rover) == null
-  if (!rover.visit && !wanted) return rover
-  const visit = stepVisit(rover.visit, roverPoseAt(rover.distance), wanted ? craft : null, tick.dt)
-  return visit === undefined ? withoutVisit(rover) : { ...rover, visit }
+  const before = latch ?? { on: false, pending: 0 }
+  const pending = wanted === before.on ? 0 : before.pending + tick.dt
+  const visitLatch = pending >= roverVisitTuning.settleSeconds ? { on: wanted, pending: 0 } : { on: before.on, pending }
+  // Craft is only null when the latch is off; while it settles, Percy sits where it is.
+  const settling = visitLatch.pending > 0
+  if (settling && rover.visit) return { rover: { ...rover, visit: { ...rover.visit, moving: false } }, visitLatch }
+  if (!rover.visit && !visitLatch.on) return { rover, visitLatch }
+  const goal = visitLatch.on && craft ? craft : null
+  const visit = stepVisit(rover.visit, roverPoseAt(rover.distance), goal, tick.dt)
+  return { rover: visit === undefined ? withoutVisit(rover) : { ...rover, visit }, visitLatch }
 }
 
 /**
@@ -964,7 +1036,9 @@ export function sleepStep(
   const hold = run.goal === 'install' || chargingFromPercy(campaign, roverDistance)
   const next = step > 0 ? advanceWait(campaign, step, roverDistance, craft, hold) : campaign
   const elapsed = run.elapsed + step
-  const done = elapsed >= run.seconds - 1e-6 || sleepGoalMet(next, run, roverDistance)
+  // An urgent mission wakes Ginny: a fleeting event would be over by the morning.
+  const woken = urgentMissions(next).length > urgentMissions(campaign).length
+  const done = elapsed >= run.seconds - 1e-6 || sleepGoalMet(next, run, roverDistance) || woken
   return { campaign: next, run: { ...run, elapsed }, done }
 }
 
@@ -1011,16 +1085,22 @@ function advanceWait(
     undefined,
     (offset) =>
       heatingWatts(campaign.owned, addSeconds(campaign.absSeconds, offset), craft ?? null) -
-      percyChargeWatts(roverDistance, campaign.owned),
+      (campaign.chargeRequested ? percyChargeWatts(roverDistance, campaign.owned) : 0),
   )
   const absSeconds = addSeconds(campaign.absSeconds, seconds)
   // Asleep beside Percy, its charge arm is plugged in for as long as the pack takes in power.
   const needsCharge = batteryFraction(batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction
-  const chargeLink = besidePercy(roverDistance) && needsCharge ? campaignTuning.chargeLinkSeconds : 0
+  const chargeLink = campaign.chargeRequested && besidePercy(roverDistance) && needsCharge ? campaignTuning.chargeLinkSeconds : 0
   // Step in two so an analysis that returns part way through can pay before the rest.
-  const next = labStep(advanceOutbound({ ...campaign, batteryWh, absSeconds, chargeLink }, seconds, roverDistance))
+  const chargeRequested = campaign.chargeRequested === true && needsCharge
+  const next = labStep(
+    advanceOutbound({ ...campaign, batteryWh, absSeconds, chargeLink, chargeRequested }, seconds, roverDistance),
+  )
   // Asleep and not held, Percy is back on its route at once: no drive back to see.
-  const onRoute = holdRover || !next.rover.visit ? next : { ...next, rover: withoutVisit(next.rover) }
+  const onRoute =
+    holdRover || !next.rover.visit
+      ? next
+      : { ...next, rover: withoutVisit(next.rover), visitLatch: { on: false, pending: 0 } }
   return departureNews(campaign, tellStory(campaign, advanceRover(onRoute, campaign.absSeconds, seconds, craft, holdRover)))
 }
 
@@ -1157,16 +1237,45 @@ export function besidePercy(roverDistance: number): boolean {
 }
 
 /** Parked beside Percy with a pack that is not yet full: Percy is charging her. */
-export function chargingFromPercy(campaign: Pick<Campaign, 'batteryWh' | 'owned'>, roverDistance: number): boolean {
-  return besidePercy(roverDistance) && batteryFraction(campaign.batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction
+export function chargingFromPercy(
+  campaign: Pick<Campaign, 'batteryWh' | 'owned' | 'chargeRequested'>,
+  roverDistance: number,
+): boolean {
+  return (
+    campaign.chargeRequested === true &&
+    besidePercy(roverDistance) &&
+    batteryFraction(campaign.batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction
+  )
 }
 
 /**
- * Percy holds still for Ginny landed near it (nearPercy) while she uses it or charges
+ * C in the workshop: ask Percy for a charge. Its charge arm reaches over once Percy has
+ * come over and the rotors are stopped. Refused out of reach or with a full pack.
+ */
+export function requestCharge(campaign: Campaign, roverDistance: number): Campaign {
+  if (!besidePercy(roverDistance)) return hint(campaign, 'Land closer to Percy, within reach of its charge arm.')
+  if (batteryFraction(campaign.batteryWh, powerFor(campaign)) >= campaignTuning.chargedFraction) {
+    return hint(campaign, 'The battery is already full.')
+  }
+  return { ...campaign, chargeRequested: true, percyCalled: true, besideIdle: 0 }
+}
+
+/**
+ * Percy stops for Ginny landed near it (nearPercy) and watches her for landWaitSeconds.
+ * Once she has called it over (workshop, charge) it waits while she uses it or charges
  * from it, and for besideWaitSeconds after; then it drives on or goes back to its rock.
  */
-export function waitingForGinny(campaign: Pick<Campaign, 'besideIdle'>, roverDistance: number, grounded: boolean): boolean {
-  return grounded && nearPercy(roverDistance) && (campaign.besideIdle ?? 0) < campaignTuning.besideWaitSeconds
+export function waitingForGinny(
+  campaign: Pick<Campaign, 'besideIdle' | 'percyCalled'>,
+  roverDistance: number,
+  grounded: boolean,
+): boolean {
+  return grounded && nearPercy(roverDistance) && (campaign.besideIdle ?? 0) < besideWaitFor(campaign)
+}
+
+/** How long Percy waits for Ginny near it: a few seconds, or a minute once she has called it over. */
+export function besideWaitFor(campaign: Pick<Campaign, 'percyCalled'>): number {
+  return campaign.percyCalled ? campaignTuning.besideWaitSeconds : campaignTuning.landWaitSeconds
 }
 
 /** Percy's charge arm is plugged into Ginny: its power flows (see chargeLinkSeconds). */

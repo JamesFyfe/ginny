@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { departures } from '../config/departures.ts'
 import { roverScienceStops } from '../config/rover.ts'
+import { dustDevilTuning, urgentEvents } from '../config/urgent.ts'
 import { parseFinds } from '../game/finds.ts'
 import { parseMissions, type MissionDef } from '../game/mission.ts'
 import { parseMessages } from '../game/story.ts'
@@ -42,10 +43,11 @@ describe('content files', () => {
 
   it('loads every mission in docs/missions.md and keeps storms empty for now', () => {
     expect(storms).toEqual([])
-    expect(defs).toHaveLength(47)
-    expect(required).toHaveLength(26)
+    expect(defs).toHaveLength(49)
+    expect(required).toHaveLength(27)
     for (const def of defs) {
-      if (def.ending) expect(def.insight, def.id).toBe(0)
+      // Rescues pay nothing: Percy moving again is the reward.
+      if (def.ending || def.urgent === 'rescue') expect(def.insight, def.id).toBe(0)
       else expect(def.insight, def.id).toBeGreaterThan(0)
     }
     expect(defs.filter((def) => def.ending).map((def) => def.id)).toEqual(['the-source'])
@@ -176,6 +178,36 @@ describe('sample tools', () => {
   })
 })
 
+describe('urgent missions', () => {
+  const findIds = new Set(parseFinds(finds).map((def) => def.id))
+  const urgent = defs.filter((def) => def.urgent)
+
+  it('fires each event at a find that opens an urgent mission at that leg\'s stop', () => {
+    for (const event of urgentEvents) {
+      expect(findIds.has(event.find), event.find).toBe(true)
+      const opened = urgent.filter((def) => def.finds.includes(event.find))
+      expect(opened.length, event.find).toBeGreaterThan(0)
+      for (const def of opened) {
+        // Percy is on the leg out of this stop when it happens.
+        expect(def.stop, def.id).toBe(event.leg)
+        // A rescue holds Percy; a fleeting event does not.
+        expect(def.urgent, def.id).toBe(event.stuck ? 'rescue' : 'fleeting')
+        expect(def.requires, `${def.id}: opens on the find alone`).toEqual([])
+      }
+    }
+  })
+
+  it('opens every urgent mission from an event', () => {
+    for (const def of urgent) {
+      expect(def.finds.some((id) => urgentEvents.some((event) => event.find === id)), def.id).toBe(true)
+    }
+  })
+
+  it('ties the dust devil to a fleeting mission', () => {
+    expect(byId.get(dustDevilTuning.mission)?.urgent).toBe('fleeting')
+  })
+})
+
 describe('story text', () => {
   const texts = (def: MissionDef) => [def.briefing, def.objective, def.sample?.result ?? '']
 
@@ -204,7 +236,7 @@ describe('story text', () => {
     }
   })
 
-  it('keeps the eight finds: five for the story, three materials for the workshop', () => {
+  it('keeps the ten finds: five for the story, three materials for the workshop, two urgent events', () => {
     expect(parseFinds(finds).map((def) => def.id)).toEqual([
       'pebbles',
       'carbonate-vein',
@@ -214,6 +246,8 @@ describe('story text', () => {
       'olivine-sand',
       'hematite',
       'opal',
+      'stuck-stair',
+      'dust-devil',
     ])
   })
 })

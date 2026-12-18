@@ -1,3 +1,4 @@
+import { useWorkshop } from './workshop.ts'
 import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import { inputTuning } from '../config/tuning.ts'
 import {
@@ -82,7 +83,8 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       if (flightKeys.has(event.code)) notePad(false)
       if (event.repeat) return
       if (event.code === 'KeyH') pending.current.mode = true
-      if (event.code === 'KeyC') pending.current.camera = true
+      // In the workshop, C asks Percy for a charge instead (RoverWorkshop.tsx).
+      if (event.code === 'KeyC' && !useWorkshop.getState().open) pending.current.camera = true
       if (event.code === 'KeyP') pending.current.photo = true
       if (event.code === 'KeyF') pending.current.sample = true
       if (event.code === 'KeyE') pending.current.workshop = true

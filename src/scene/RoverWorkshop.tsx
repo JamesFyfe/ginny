@@ -1,5 +1,7 @@
-import { dustTuning } from '../config/campaign.ts'
+import { useEffect } from 'react'
+import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { panelFactor } from '../game/dust.ts'
+import { batteryFraction } from '../game/power.ts'
 import { materialSource, tubesFilled } from '../game/lab.ts'
 import {
   availableUpgrades,
@@ -13,6 +15,7 @@ import {
   shownStats,
   statChanges,
   statSpecs,
+  powerFor,
   upgradeById,
   type UpgradeDef,
 } from '../game/upgrades.ts'
@@ -27,7 +30,7 @@ import { setWorkshopOpen, useWorkshop } from './workshop.ts'
 
 /**
  * The rover's arm, offered only while Ginny is parked beside Percy:
- * spend Insight on upgrades and blow dust off the solar panel. E opens it as a
+ * spend Insight on upgrades, ask for a charge (C) and blow dust off the solar panel. E opens it as a
  * window in the middle of the screen; its ×, Esc, or taking off closes it. Percy
  * holds still while it is open.
  */
@@ -88,6 +91,25 @@ function WorkshopWindow() {
     setWorkshopOpen(false)
     startCleaning()
   }
+  const batteryPct = Math.round(batteryFraction(live.batteryWh, powerFor(live)) * 100)
+  const full = batteryFraction(live.batteryWh, powerFor(live)) >= campaignTuning.chargedFraction
+  const charging = live.chargeRequested === true
+  const canCharge = !full && !charging && !busy
+  // Close the window so the charge arm can be seen reaching over.
+  const charge = () => {
+    if (!canCharge) return
+    if (useCampaign.getState().requestCharge(useFlightHud.getState().roverDistance)) setWorkshopOpen(false)
+  }
+  // C asks for the charge while the window is open (the flight keys leave C alone then).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.code !== 'KeyC' || event.repeat) return
+      event.preventDefault()
+      charge()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  })
 
   return (
     <div className="modal-backdrop" onMouseDown={keepFlightKeys} onClick={close}>
@@ -156,6 +178,28 @@ function WorkshopWindow() {
             ) : (
               <p className="workshop-note">Stock, as she landed.</p>
             )}
+
+            <div className="workshop-clean workshop-charge">
+              <span className="workshop-item">
+                <span className="workshop-name">Battery {batteryPct}%</span>
+                <small>
+                  {full
+                    ? 'Full'
+                    : charging
+                      ? 'Percy is charging you'
+                      : 'Percy plugs in its charge arm once the rotors are stopped'}
+                </small>
+              </span>
+              <button
+                type="button"
+                className="workshop-secondary workshop-charge-button"
+                disabled={!canCharge}
+                onMouseDown={keepFlightKeys}
+                onClick={charge}
+              >
+                <kbd>C</kbd> Charge
+              </button>
+            </div>
 
             <div className={dirty ? 'workshop-clean dirty' : 'workshop-clean'}>
               <span className="workshop-item">

@@ -15,6 +15,7 @@ import {
   planSleep,
   sleepStep,
   handOverNow,
+  requestCharge,
   stepCampaign,
   takePhoto,
   takeSampleNow,
@@ -49,6 +50,8 @@ type CampaignStore = {
   sample: (context: ShutterContext) => void
   /** F beside Percy: open the sample box for its arm. True when samples went over. */
   handOver: (roverDistance: number, rotorsStopped: boolean) => boolean
+  /** C in the workshop: ask Percy for a charge. True when it agreed. */
+  requestCharge: (roverDistance: number) => boolean
   /** The message card was closed: mark message `id` read. */
   readMessage: (id: string) => void
   tick: (tick: CampaignTick) => void
@@ -212,6 +215,11 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     const live = handOverNow(before, roverDistance, rotorsStopped)
     set({ live })
     return live.carried.length < before.carried.length
+  },
+  requestCharge: (roverDistance) => {
+    const live = requestCharge(get().live, roverDistance)
+    set({ live })
+    return live.chargeRequested === true
   },
   readMessage: (id) => {
     const live = get().live

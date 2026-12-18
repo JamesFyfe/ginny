@@ -191,6 +191,11 @@ function breakLeg(state: WreckBody, id: LegId, cause: CrashCause) {
   state.damage.debris = [...state.damage.debris, spawn(state, id)]
 }
 
+/** Torn apart in the air by something that is not an impact: the dust devil's core. */
+export function tearApart(state: WreckBody, cause: CrashCause) {
+  breakApart(state, cause)
+}
+
 function breakApart(state: WreckBody, cause: CrashCause) {
   if (state.damage.apart) return
   const have = new Set(state.damage.debris.map((piece) => piece.part))

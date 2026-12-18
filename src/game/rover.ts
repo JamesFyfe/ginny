@@ -18,6 +18,8 @@ import {
   type RoverStopDef,
 } from '../config/rover.ts'
 import { timeTuning } from '../config/time.ts'
+import { siteById } from '../config/sites.ts'
+import { urgentEvents, type UrgentEventDef } from '../config/urgent.ts'
 import { clockAt, marsHourSeconds } from './time.ts'
 import { roverPlacement, roverWheels } from '../config/tuning.ts'
 import { eulerToQuat, quatMul, quatNormalize, type Quat } from './quat.ts'
@@ -43,7 +45,15 @@ export type RoverState = {
   driven?: number
   /** Off its route to face Ginny parked near it (roverVisit.ts). It drives on only once this is gone. */
   visit?: RoverVisit
+  /**
+   * Stuck at an urgent event (src/config/urgent.ts): the find that stopped it. Percy does
+   * not move, and every estimate says so, until the campaign clears it when the rescue is done.
+   */
+  stuck?: string
 }
+
+/** An urgent event placed on the route: reaching it makes the find, and a rescue stops Percy there. */
+export type RoverUrgentSite = { distance: number; find: string; stuck: boolean }
 
 /** A science stop placed on the route. */
 export type RoverScienceSite = {
@@ -80,6 +90,8 @@ export type RoverRoute = {
   science: readonly RoverScienceSite[]
   /** Metres a sol Percy may drive on each leg (Infinity: no daily limit). */
   daily: readonly number[]
+  /** Urgent events, sorted by arc length. */
+  urgent: readonly RoverUrgentSite[]
 }
 
 export type RoverEvent =
@@ -118,6 +130,7 @@ export function buildRoverRoute(
   scienceStops: readonly RoverScienceDef[] = [],
   dailyMetres: (leg: number, length: number) => number = () => Number.POSITIVE_INFINITY,
   stowSeconds = 0,
+  urgentDefs: readonly UrgentEventDef[] = [],
 ): RoverRoute {
   if (points.length < 2) throw new Error('rover route needs two points')
   const cumulative = [0]
@@ -180,6 +193,10 @@ export function buildRoverRoute(
     // On a tie the stop's own work comes first.
     .sort((a, b) => a.distance - b.distance || Number(!!b.onArrival) - Number(!!a.onArrival))
   const daily = stopDistances.slice(1).map((to, leg) => dailyMetres(leg, to - stopDistances[leg]))
+  const urgent = urgentDefs
+    .filter((def) => def.leg >= 0 && def.leg < stopDistances.length - 1)
+    .map((def) => ({ distance: urgentDistance(def, points, cumulative, stopVertices), find: def.find, stuck: def.stuck === true }))
+    .sort((a, b) => a.distance - b.distance)
   return {
     points,
     cumulative,
@@ -191,7 +208,39 @@ export function buildRoverRoute(
     startYaw,
     science,
     daily,
+    urgent,
   }
+}
+
+/**
+ * Arc length of an urgent event: the point of its leg nearest its site, or its fraction
+ * of the leg. Kept a little inside the leg, so it never lands on a stop.
+ */
+function urgentDistance(def: UrgentEventDef, points: readonly P[], cumulative: readonly number[], stopVertices: readonly number[]): number {
+  const first = stopVertices[def.leg]
+  const last = stopVertices[def.leg + 1]
+  const from = cumulative[first]
+  const to = cumulative[last]
+  const inside = (s: number) => Math.min(to - 1, Math.max(from + 1, s))
+  const site = def.site ? siteById(def.site) : undefined
+  if (def.site && !site) throw new Error(`urgent event ${def.find}: unknown site "${def.site}"`)
+  if (!site) return inside(from + (to - from) * Math.min(0.95, Math.max(0.05, def.at ?? 0.5)))
+  let best = from
+  let bestGap = Infinity
+  for (let j = first; j < last; j += 1) {
+    const a = points[j]
+    const b = points[j + 1]
+    const dx = b.x - a.x
+    const dz = b.z - a.z
+    const lengthSq = dx * dx + dz * dz
+    const t = lengthSq > 0 ? Math.min(1, Math.max(0, ((site.x - a.x) * dx + (site.z - a.z) * dz) / lengthSq)) : 0
+    const gap = Math.hypot(a.x + dx * t - site.x, a.z + dz * t - site.z)
+    if (gap < bestGap) {
+      bestGap = gap
+      best = cumulative[j] + t * Math.sqrt(lengthSq)
+    }
+  }
+  return inside(best)
 }
 
 export const roverRoute: RoverRoute = buildRoverRoute(
@@ -202,6 +251,7 @@ export const roverRoute: RoverRoute = buildRoverRoute(
   roverScienceStops,
   roverDailyMetres,
   roverTuning.stowSeconds,
+  urgentEvents,
 )
 
 export function initialRover(): RoverState {
@@ -373,7 +423,7 @@ function simulateRover(
   config: SolConfig,
 ): { rover: RoverState; events: TimedEvent[] } {
   const last = route.stopDistances.length - 1
-  if (!(dt > 0) || rover.stop >= last) return { rover, events: [] }
+  if (!(dt > 0) || rover.stop >= last || rover.stuck) return { rover, events: [] }
   const end = start + dt
   const events: TimedEvent[] = []
   let stop = rover.stop
@@ -383,6 +433,7 @@ function simulateRover(
   let driveSol = rover.driveSol
   let driven = rover.driven ?? 0
   let held = false
+  let stuck: string | undefined
   let t = start
   const from = route.stopDistances[stop]
   const target = route.stopDistances[stop + 1]
@@ -456,7 +507,9 @@ function simulateRover(
           if (working >= siteAhead.seconds - 1e-6) finishSite(siteAhead, clock)
           continue
         }
-        const goal = siteAhead ? siteAhead.distance : target
+        // An urgent event ahead on the leg: reaching it makes its find, and a rescue stops Percy there.
+        const urgent = route.urgent.find((item) => item.distance > distance + arriveSlack && item.distance < target - arriveSlack)
+        const goal = Math.min(siteAhead ? siteAhead.distance : target, urgent ? urgent.distance : Infinity)
         const free = Math.min(distance + budget * tuning.speed, goal, cap)
         const reached = Math.min(free, Math.max(limit, distance))
         const moved = Math.max(0, reached - distance)
@@ -476,6 +529,14 @@ function simulateRover(
         if (reached < free - 1e-9) {
           held = true
           break windows
+        }
+        if (urgent && reached >= urgent.distance - 1e-9) {
+          events.push({ event: { kind: 'find', id: urgent.find }, at: clock })
+          if (urgent.stuck) {
+            stuck = urgent.find
+            break windows
+          }
+          continue
         }
         if (reached >= cap - 1e-9 && cap < goal) {
           events.push({ event: { kind: 'parked' }, at: clock })
@@ -509,6 +570,7 @@ function simulateRover(
   const next: RoverState = { distance, stop, science }
   if (working > 0) next.working = working
   if (held) next.held = true
+  if (stuck) next.stuck = stuck
   if (driveSol != null) {
     next.driveSol = driveSol
     next.driven = driven
@@ -518,6 +580,7 @@ function simulateRover(
     next.science === scienceIndex(rover, route) &&
     (next.working ?? 0) === (rover.working ?? 0) &&
     !!next.held === !!rover.held &&
+    next.stuck === rover.stuck &&
     next.driveSol === rover.driveSol &&
     (next.driven ?? 0) === (rover.driven ?? 0)
   ) {

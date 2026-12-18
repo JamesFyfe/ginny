@@ -46,7 +46,9 @@ describe('the sleep prompt', () => {
 
   it('offers a charge at night beside Percy, after the morning', () => {
     const night = { ...createCampaign(), absSeconds: at(23), batteryWh: 2 }
-    expect(goals(night, beside)).toEqual(['sunrise', 'charge'])
+    // Only once she has asked Percy for a charge.
+    expect(goals(night, beside)).toEqual(['sunrise'])
+    expect(goals({ ...night, chargeRequested: true }, beside)).toEqual(['sunrise', 'charge'])
   })
 
   it('offers to wait for Percy only when there is nothing to fly, and not while it charges Ginny', () => {
@@ -57,7 +59,7 @@ describe('the sleep prompt', () => {
     expect(offers[0].action).toBe(`Sleep until Percy reaches ${roverStops[1].name}`)
     // Beside it with a full pack, Percy goes on after a minute; charging her, it stays.
     expect(goals(driving, beside)).toEqual(['parked'])
-    expect(goals({ ...driving, batteryWh: 2 }, beside)).not.toContain('parked')
+    expect(goals({ ...driving, batteryWh: 2, chargeRequested: true }, beside)).not.toContain('parked')
     // With a mission on the board, there is something to do instead.
     expect(goals({ ...driving, missions: createCampaign().missions }, far)).toEqual([])
   })

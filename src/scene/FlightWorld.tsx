@@ -39,9 +39,10 @@ import { flightConfigFor, percyChargeFor, powerFor, windScaleFor } from '../game
 import { batteryFraction } from '../game/power.ts'
 import { zeroStick } from '../game/input.ts'
 import { clamp } from '../game/vec.ts'
-import { focusPoint } from '../game/wreck.ts'
+import { focusPoint, tearApart } from '../game/wreck.ts'
+import { dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from '../game/dustDevil.ts'
 import { sunAt, sunFactor } from '../game/time.ts'
-import { windAt, withWind } from '../game/wind.ts'
+import { windAt, windHeightFactor, withWind } from '../game/wind.ts'
 import {
   roverActivity,
   roverAtScience,
@@ -56,6 +57,7 @@ import { play } from '../audio/engine.ts'
 import { Drone } from './Drone.tsx'
 import { LandingLight } from './LandingLight.tsx'
 import { MissionMarkers } from './MissionMarkers.tsx'
+import { DustDevil } from './DustDevil.tsx'
 import { emitCount, emitParticle, particleLight, particleWind } from './particlePool.ts'
 import { Particles } from './Particles.tsx'
 import { liftFrom, roverBumps } from './roverGround.ts'
@@ -232,9 +234,16 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const aglNow = bag.state.position.y - terrain.height(bag.state.position.x, bag.state.position.z)
     const owned = useCampaign.getState().live.owned
     const sandbox = sandboxOn()
+    // Near the dust devil (an urgent event) the wind swirls hard; inside its core it tears her apart.
+    const devil = dustDevilAt(useCampaign.getState().live.missions, useCampaign.getState().live.absSeconds)
+    const gust = dustDevilWind(devil, bag.state.position.x, bag.state.position.z)
+    const breeze = withWind(flightConfigFor(view.flight, owned), wind, aglNow, windScaleFor(owned))
     const config = {
-      ...withWind(flightConfigFor(view.flight, owned), wind, aglNow, windScaleFor(owned)),
+      ...withDustDevil(breeze, gust, windHeightFactor(aglNow) * windScaleFor(owned)),
       invulnerable: sandbox,
+    }
+    if (!sandbox && bag.state.airborne && !bag.state.crashed && insideDustDevil(devil, bag.state.position.x, bag.state.position.z, aglNow)) {
+      tearApart(bag.state, 'wind')
     }
     particleWind.x = wind.x
     particleWind.z = wind.z
@@ -309,6 +318,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     {
       const live = useCampaign.getState().live
       roverLive.charging =
+        live.chargeRequested === true &&
         parkedByRover &&
         !state.crashed &&
         !rotorsTurning(state.rotorSpeed) &&
@@ -352,6 +362,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         // science stop is timed in the game rules (roverTuning.stowSeconds), never waited on here.
         holdRover: workshopOpen || cleaning || pace <= 0,
         usingPercy,
+        callPercy: workshopOpen,
         roverPace: pace,
         craft: craftNear,
       })
@@ -474,6 +485,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <SurveyCamera />
       <FreeFlyCamera />
       <MissionMarkers />
+      <DustDevil />
       <Soundscape flight={flight} />
       <Particles />
       <group ref={drone}>
@@ -692,10 +704,16 @@ function placeRover(
   ) {
     return pose
   }
-  // Driving to or from Ginny off the route: the wheels roll with the ground it covers, nose first.
+  // Driving to or from Ginny off the route: the wheels roll with the ground it covers, nose
+  // first, and turning in place each rolls round the centre (Rover.tsx animateWheels).
   if (sync.last && sync.distance === rover.distance && (rover.visit || sync.visit)) {
     const forward = -(Math.sin(pose.yaw) * (pose.x - sync.last.x) + Math.cos(pose.yaw) * (pose.z - sync.last.z))
     sync.visitRoll += forward
+    const turn = Math.atan2(Math.sin(pose.yaw - sync.last.yaw), Math.cos(pose.yaw - sync.last.yaw))
+    if (Math.abs(turn) > 1e-6) {
+      roverLive.turnSpin += turn
+      roverLive.turnAt = performance.now() / 1000
+    }
   }
   const ground = roverSuspensionPose(pose, groundAt, liftFrom(rocks.bumps))
   group?.position.set(ground.position.x, ground.position.y, ground.position.z)

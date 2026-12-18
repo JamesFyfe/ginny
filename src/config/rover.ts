@@ -243,12 +243,19 @@ export const roverArmTuning = {
 } as const
 
 /**
- * Ginny parked near Percy while it waits for her: it turns its nose to her and, if she
- * is short of the spot, drives up to it, so its arm and charge arm reach her from the
- * front, clear of the mast, RTG and antenna. It leaves its route by at most
- * maxOffset, and goes back to the route before it drives on. Real seconds and metres.
+ * Ginny parked near Percy, once she calls it over (opens the workshop, or asks for a
+ * charge): it turns its nose to her and, if she is short of the spot, drives up to it,
+ * so its arm and charge arm reach her from the front, clear of the mast, RTG and
+ * antenna. It leaves its route by at most maxOffset, and goes back to the route before
+ * it drives on. Real seconds and metres.
  */
 export const roverVisitTuning = {
+  /**
+   * Seconds a change of mind must last before Percy acts on it: she spins the rotors up
+   * (or stops them) and it sits a moment first, so toggling them does not send it
+   * back and forth.
+   */
+  settleSeconds: 2.5,
   /** Ginny parked this close (horizontal metres from its centre) and Percy comes over. Past armRadius, so a near miss still gets it. */
   radius: 6,
   /** Where it stops: Ginny's centre this far ahead of its centre. Nose and wheels reach about 1.45 m, her rotors about 0.65 m. */

@@ -25,7 +25,7 @@ import {
   type Campaign,
 } from './campaign.ts'
 import { missionTuning } from '../config/campaign.ts'
-import { lockReasons, missionById, missions, openShots, shotSubject, subjectSize, type MissionDef, type ShotDef, type ShutterContext } from './mission.ts'
+import { lockReasons, missionById, missions, openShots, shotSubject, sideDirection, subjectSize, type MissionDef, type ShotDef, type ShutterContext } from './mission.ts'
 import { roverPose } from './rover.ts'
 import { terrainHeight } from './terrain.ts'
 import { clockAt, sunAt } from './time.ts'
@@ -106,6 +106,10 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
       if (subject && shot.overhead) {
         agl = Math.max(agl, back)
         from = { x: subject.x + 0.5, z: subject.z }
+      } else if (subject && shot.side) {
+        // From the side of Percy the shot asks for (a rescue's set views).
+        const side = sideDirection(rover.yaw, shot.side)
+        from = { x: subject.x + side.x * back, z: subject.z + side.z * back }
       } else if (subject) from = { x: subject.x + back, z: subject.z }
       const eye = { x: from.x, y: terrainHeight(from.x, from.z, terrainTuning) + agl + 0.3, z: from.z }
       const aim = subject ?? percy

@@ -1,0 +1,347 @@
+/**
+ * Urgent missions (docs/missions.md): rescues that hold Percy, fleeting events on a
+ * short timer, the side-of-Percy shot condition, and the dust devil.
+ */
+import { describe, expect, it } from 'vitest'
+import { dustDevilTuning, urgentEvents } from '../config/urgent.ts'
+import { terrainTuning } from '../config/tuning.ts'
+import { terrainHeight } from './terrain.ts'
+import { timeTuning } from '../config/time.ts'
+import { completeMissionNow, createCampaign, equipContext, shutterHit, sleepStep, urgentMissions, waitSeconds, type Campaign, type SleepRun } from './campaign.ts'
+import { dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from './dustDevil.ts'
+import type { FlightConfig } from './flight.ts'
+import {
+  expireMissions,
+  expiresAt,
+  judgeShot,
+  judgeSide,
+  missionById,
+  missions,
+  parseMissions,
+  recordShot,
+  refreshAvailability,
+  sideDirection,
+  type MissionState,
+  type RoverSide,
+  type ShutterContext,
+} from './mission.ts'
+import {
+  buildRoverRoute,
+  roverArrivalSeconds,
+  roverNextPark,
+  roverPoseAt,
+  roverRoute,
+  stepRover,
+  type RoverState,
+} from './rover.ts'
+
+const sol = timeTuning.solSeconds
+const hr = sol / 24
+const at = (solIndex: number, hour: number) => (solIndex - 1) * sol + hour * hr
+const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1, shots: [{ label: 'l', bytes: 1 }] }
+
+describe('parsing urgent missions', () => {
+  it('needs a find, and a rescue is required and pays nothing', () => {
+    expect(() => parseMissions([{ ...base, urgent: 'rescue', required: true, insight: 0 }])).toThrow(/needs "finds"/)
+    expect(() => parseMissions([{ ...base, urgent: 'rescue', finds: ['f'], insight: 0 }])).toThrow(/is required/)
+    expect(() => parseMissions([{ ...base, urgent: 'rescue', finds: ['f'], required: true }])).toThrow(/no Insight/)
+    expect(parseMissions([{ ...base, urgent: 'rescue', finds: ['f'], required: true, insight: 0 }])[0].urgent).toBe('rescue')
+  })
+
+  it('makes a fleeting event optional with a short life', () => {
+    expect(() => parseMissions([{ ...base, urgent: 'fleeting', finds: ['f'] }])).toThrow(/"lifeSols"/)
+    expect(() => parseMissions([{ ...base, urgent: 'fleeting', finds: ['f'], required: true, lifeSols: 0.1 }])).toThrow(/optional/)
+    expect(() => parseMissions([{ ...base, urgent: 'other', finds: ['f'] }])).toThrow(/"rescue" or "fleeting"/)
+  })
+
+  it('takes a side only on pictures of Percy, and the dust devil only without a site', () => {
+    expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, side: 'rear' }] }])).toThrow(/pictures of Percy/)
+    expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'rover', side: 'aft' }] }])).toThrow(/"side" must be/)
+    expect(parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'rover', side: 'front-left' }] }])[0].shots[0].side).toBe('front-left')
+    expect(() =>
+      parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'dust-devil', site: 'stair-2' }] }]),
+    ).toThrow(/drifts/)
+  })
+})
+
+describe('shots from one side of Percy', () => {
+  const percy = { x: 10, z: -20, y: 1, yaw: 0.9 }
+  function from(side: RoverSide, metres = 6) {
+    const dir = sideDirection(percy.yaw, side)
+    return { x: percy.x + dir.x * metres, z: percy.z + dir.z * metres, rover: percy }
+  }
+
+  it('puts the front ahead of Percy\'s nose and the left on its left', () => {
+    // At yaw 0 the nose is -z (north) and the left is -x (west).
+    expect(sideDirection(0, 'front').z).toBeCloseTo(-1)
+    expect(sideDirection(0, 'left').x).toBeCloseTo(-1)
+    expect(sideDirection(0, 'rear-right').x).toBeGreaterThan(0)
+    expect(sideDirection(0, 'rear-right').z).toBeGreaterThan(0)
+  })
+
+  it('passes from the side asked for and refuses the others', () => {
+    const sides: RoverSide[] = ['front', 'front-left', 'left', 'rear-left', 'rear', 'rear-right', 'right', 'front-right']
+    for (const side of sides) {
+      expect(judgeSide(side, from(side)).ok, side).toBe(true)
+      const opposite = sides[(sides.indexOf(side) + 4) % 8]
+      expect(judgeSide(side, from(opposite)).ok, `${side} from ${opposite}`).toBe(false)
+    }
+    // A neighbouring side 45° away is outside the 35° allowance.
+    expect(judgeSide('front-left', from('left')).ok).toBe(false)
+  })
+
+  it('refuses from right over Percy, and passes without a heading to judge by', () => {
+    expect(judgeSide('rear', { x: percy.x + 0.5, z: percy.z, rover: percy })).toMatchObject({ ok: false, reason: 'wrong-side' })
+    expect(judgeSide('rear', { x: 0, z: 0, rover: { x: 10, z: 10 } }).ok).toBe(true)
+  })
+
+  it('is judged with the frame: the picture must still have Percy in it', () => {
+    const shot = parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'rover', side: 'rear' }] }])[0].shots[0]
+    const eye = from('rear')
+    const ctx: ShutterContext = {
+      ...eye,
+      yaw: 0,
+      agl: 3,
+      airborne: true,
+      grounded: false,
+      crashed: false,
+      view: { x: eye.x, y: 4, z: eye.z, dx: (percy.x - eye.x) / 6, dy: -3 / 6, dz: (percy.z - eye.z) / 6 },
+    }
+    // Flat test ground is not guaranteed here, so only the side is checked: looking away fails the frame, not the side.
+    const away = judgeShot(shot, { ...ctx, view: { ...ctx.view!, dx: -ctx.view!.dx, dz: -ctx.view!.dz } })
+    expect(away.ok).toBe(false)
+    if (!away.ok) expect(away.reason).not.toBe('wrong-side')
+    const front = from('front')
+    const wrong = judgeShot(shot, { ...ctx, ...front, view: { ...ctx.view!, x: front.x, z: front.z } })
+    expect(wrong).toMatchObject({ ok: false, reason: 'wrong-side' })
+  })
+})
+
+describe('urgent events on the route', () => {
+  const points = [
+    { x: 0, z: 0 },
+    { x: 0, z: -1000 },
+    { x: 0, z: -2000 },
+  ]
+  const stops = [
+    { name: 'A', at: null, departAfter: [] },
+    { name: 'B', at: [0, 1000] as [number, number], departAfter: [] },
+    { name: 'C', at: [0, 2000] as [number, number], departAfter: null },
+  ]
+  const route = buildRoverRoute(points, stops, 0, 2.5, [], undefined, 0, [
+    { find: 'devil', leg: 0, at: 0.3 },
+    { find: 'stuck', leg: 1, at: 0.5, stuck: true },
+  ])
+
+  it('places each on its leg', () => {
+    expect(route.urgent.map((item) => [item.find, Math.round(item.distance), item.stuck])).toEqual([
+      ['devil', 300, false],
+      ['stuck', 1500, true],
+    ])
+  })
+
+  it('makes a fleeting event\'s find and drives on', () => {
+    const result = stepRover({ distance: 0, stop: 0 }, 3 * sol, at(1, 6), true, Infinity, route)
+    expect(result.events.filter((event) => event.kind === 'find')).toEqual([{ kind: 'find', id: 'devil' }])
+    expect(result.rover.stop).toBe(1)
+    expect(result.rover.stuck).toBeUndefined()
+  })
+
+  it('stops Percy at a rescue, by day, and holds it however long until freed', () => {
+    const result = stepRover({ distance: 1000, stop: 1 }, 3 * sol, at(1, 0), true, Infinity, route)
+    expect(result.events).toContainEqual({ kind: 'find', id: 'stuck' })
+    expect(result.rover.stuck).toBe('stuck')
+    expect(result.rover.distance).toBeCloseTo(1500)
+    const later = stepRover(result.rover, 10 * sol, at(4, 0), true, Infinity, route)
+    expect(later.rover).toBe(result.rover)
+    // No estimate says it is going anywhere.
+    expect(roverArrivalSeconds(result.rover, at(4, 0), true, route)).toBeNull()
+    expect(roverNextPark(result.rover, at(4, 0), true, route)).toBeNull()
+    // Freed, it drives on from the same spot and does not get stuck there again.
+    const { stuck: _gone, ...free } = result.rover
+    const on = stepRover(free, 3 * sol, at(4, 0), true, Infinity, route)
+    expect(on.rover.stop).toBe(2)
+    expect(on.events.some((event) => event.kind === 'find')).toBe(false)
+  })
+
+  it('places the shipped events on their legs, the rescue on the Stair', () => {
+    const d = roverRoute.stopDistances
+    for (const def of urgentEvents) {
+      const site = roverRoute.urgent.find((item) => item.find === def.find)!
+      expect(site.distance, def.find).toBeGreaterThan(d[def.leg])
+      expect(site.distance, def.find).toBeLessThan(d[def.leg + 1])
+      expect(site.stuck, def.find).toBe(def.stuck === true)
+    }
+    const stair = roverPoseAt(roverRoute.urgent.find((item) => item.find === 'stuck-stair')!.distance)
+    expect(Math.hypot(stair.x - 180, stair.z + 1375)).toBeLessThan(30)
+  })
+})
+
+/** The campaign with Percy just short of an urgent event's point, its find made by driving there. */
+function reachEvent(find: string): Campaign {
+  const event = urgentEvents.find((item) => item.find === find)!
+  const site = roverRoute.urgent.find((item) => item.find === find)!
+  const science = roverRoute.science.filter((item) => item.distance < site.distance).length
+  const rover: RoverState = { distance: site.distance - 5, stop: event.leg, science }
+  const start = createCampaign()
+  // Every earlier mission done, so nothing else is in the way; midday, so Percy drives.
+  const missionsDone = start.missions.map((state) => {
+    const def = missionById(missions, state.id)!
+    return def.stop < event.leg ? { ...state, status: 'complete' as const } : state
+  })
+  const campaign: Campaign = { ...start, rover, missions: missionsDone, absSeconds: at(3, 12) }
+  return waitSeconds(campaign, 600, 2000)
+}
+
+describe('a rescue in the campaign', () => {
+  it('opens pinned as urgent when Percy gets stuck, and frees Percy when done', () => {
+    const stuck = reachEvent('stuck-stair')
+    expect(stuck.rover.stuck).toBe('stuck-stair')
+    expect(stuck.finds).toContain('stuck-stair')
+    expect(stuck.messages.some((item) => item.id === 'find-stuck-stair')).toBe(true)
+    expect(urgentMissions(stuck).map((item) => item.def.id)).toEqual(['stuck-stair'])
+    // Hours later it has not moved.
+    const waited = waitSeconds(stuck, 6 * 3600, 2000)
+    expect(waited.rover.distance).toBe(stuck.rover.distance)
+    const freed = completeMissionNow(waited, 'stuck-stair')
+    expect(freed.rover.stuck).toBeUndefined()
+    expect(freed.insight).toBe(waited.insight)
+    expect(freed.notice).toMatch(/Percy is free/)
+    const driving = waitSeconds({ ...freed, absSeconds: at(10, 8) }, 600, 2000)
+    expect(driving.rover.distance).toBeGreaterThan(freed.rover.distance)
+  })
+
+  it('counts a picture that fits a rescue and another mission for the rescue', () => {
+    const reached = reachEvent('stuck-stair')
+    // Percy on the Stair is open too, and a picture of Percy there fits it as well.
+    const stuck: Campaign = {
+      ...reached,
+      focus: null,
+      missions: reached.missions.map((state) => (state.id === 'percy-stair' ? { ...state, status: 'available', availableAt: reached.absSeconds } : state)),
+    }
+    const percy = roverPoseAt(stuck.rover.distance)
+    const roverY = terrainHeight(percy.x, percy.z, terrainTuning) + 1
+    const def = missionById(missions, 'stuck-stair')!
+    const shot = def.shots.findIndex((item) => item.side === 'rear')
+    const dir = sideDirection(percy.yaw, 'rear')
+    const eye = { x: percy.x + dir.x * 3, z: percy.z + dir.z * 3 }
+    const y = terrainHeight(eye.x, eye.z, terrainTuning) + 3.3
+    const dx = percy.x - eye.x
+    const dy = roverY - y
+    const dz = percy.z - eye.z
+    const length = Math.hypot(dx, dy, dz)
+    const ctx: ShutterContext = {
+      ...eye,
+      yaw: 0,
+      agl: 3,
+      airborne: true,
+      grounded: false,
+      crashed: false,
+      rover: { x: percy.x, z: percy.z, y: roverY },
+      view: { x: eye.x, y, z: eye.z, dx: dx / length, dy: dy / length, dz: dz / length },
+    }
+    expect(equipContext(stuck, ctx).rover.yaw).toBeCloseTo(percy.yaw)
+    const percyStair = missionById(missions, 'percy-stair')!
+    expect(judgeShot(percyStair.shots[0], equipContext(stuck, ctx)).ok).toBe(true)
+    const hit = shutterHit(stuck, ctx)
+    expect(hit?.def.id).toBe('stuck-stair')
+    expect(hit?.index).toBe(shot)
+  })
+})
+
+describe('a fleeting event', () => {
+  const def = missionById(missions, 'dust-devil')!
+
+  it('expires on its short clock even once started, unless every shot is in', () => {
+    const opened = refreshAvailability(
+      missions.map((item) => ({ id: item.id, status: 'locked' as const, taken: [], availableAt: null })) as MissionState[],
+      missions,
+      def.stop,
+      [],
+      0,
+      ['dust-devil'],
+    ).states
+    const started = recordShot(opened, def, 0)
+    const life = (def.lifeSols ?? 0) * sol
+    expect(life / timeTuning.clockRate / 60).toBeGreaterThan(5)
+    expect(life / timeTuning.clockRate / 60).toBeLessThan(10)
+    const state = started.find((item) => item.id === def.id)!
+    expect(state.status).toBe('active')
+    expect(expiresAt(def, state, sol)).toBeCloseTo(life)
+    expect(expireMissions(started, missions, def.stop, life - 1, sol).expired).toEqual([])
+    expect(expireMissions(started, missions, def.stop, life + 1, sol).expired.map((item) => item.id)).toEqual(['dust-devil'])
+    const captured = recordShot(started, def, 1)
+    expect(expireMissions(captured, missions, def.stop, life + 1, sol).expired).toEqual([])
+  })
+
+  it('wakes a sleep when it opens', () => {
+    const before = reachEvent('dust-devil')
+    expect(urgentMissions(before).map((item) => item.def.id)).toEqual(['dust-devil'])
+    // Back up to just short of the event and sleep through it.
+    const site = roverRoute.urgent.find((item) => item.find === 'dust-devil')!
+    const short: Campaign = {
+      ...before,
+      rover: { ...before.rover, distance: site.distance - 3 },
+      finds: before.finds.filter((id) => id !== 'dust-devil'),
+      missions: before.missions.map((state) => (state.id === 'dust-devil' ? { ...state, status: 'locked', availableAt: null } : state)),
+    }
+    const run: SleepRun = { goal: 'sunrise', seconds: sol, elapsed: 0, insight: short.insight, noticeId: short.noticeId, roverStop: short.rover.stop }
+    const step = sleepStep(short, run, 3600, 2000)
+    expect(step.done).toBe(true)
+    expect(urgentMissions(step.campaign).length).toBe(1)
+  })
+})
+
+describe('the dust devil', () => {
+  it('forms when its mission opens, drifts, and breaks up when its life is over', () => {
+    const campaign = reachEvent('dust-devil')
+    const opened = campaign.missions.find((state) => state.id === 'dust-devil')!
+    expect(opened.availableAt).not.toBeNull()
+    const born = opened.availableAt!
+    const life = (missionById(missions, 'dust-devil')!.lifeSols ?? 0) * sol
+    expect(dustDevilAt(campaign.missions, born - 1)).toBeNull()
+    const early = dustDevilAt(campaign.missions, born + life * 0.2)!
+    const late = dustDevilAt(campaign.missions, born + life * 0.8)!
+    expect(early.strength).toBe(1)
+    expect(Math.hypot(late.x - early.x, late.z - early.z)).toBeGreaterThan(100)
+    expect(dustDevilAt(campaign.missions, born + life + 1)).toBeNull()
+    // Near Percy when it forms.
+    const first = dustDevilAt(campaign.missions, born)!
+    const percy = roverPoseAt(roverRoute.urgent.find((item) => item.find === 'dust-devil')!.distance)
+    expect(Math.hypot(first.x - percy.x, first.z - percy.z)).toBeLessThan(400)
+    // The shutter sees it.
+    const ctx = equipContext({ ...campaign, absSeconds: born + life * 0.5 }, {
+      x: 0, z: 0, yaw: 0, agl: 10, airborne: true, grounded: false, crashed: false, rover: { x: 0, z: 0 },
+    })
+    expect(ctx.dustDevil).toBeDefined()
+  })
+
+  it('blows hard near the core, nothing far off, and tears Ginny apart inside it', () => {
+    const devil = { x: 0, z: 0, strength: 1, age: 0 }
+    const edge = dustDevilWind(devil, dustDevilTuning.coreRadius, 0)
+    expect(Math.hypot(edge.x, edge.z)).toBeGreaterThan(dustDevilTuning.swirl * 0.9)
+    const far = dustDevilWind(devil, dustDevilTuning.reach + 1, 0)
+    expect(far).toEqual({ x: 0, z: 0 })
+    const mid = dustDevilWind(devil, 40, 0)
+    // Inflow: some of it blows toward the core.
+    expect(mid.x).toBeLessThan(0)
+    expect(insideDustDevil(devil, 2, 2, 30)).toBe(true)
+    expect(insideDustDevil(devil, 30, 0, 30)).toBe(false)
+    expect(insideDustDevil(devil, 2, 2, dustDevilTuning.height + 1)).toBe(false)
+    expect(insideDustDevil(null, 0, 0, 1)).toBe(false)
+  })
+
+  it('adds its wind on top of the breeze, pushing harder than the breeze', () => {
+    const flight = { windX: 1, windZ: 0, windAccelX: 0.014, windAccelZ: 0 } as FlightConfig
+    const out = withDustDevil(flight, { x: 10, z: 0 }, 1)
+    expect(out.windX).toBe(11)
+    expect(out.windAccelX - flight.windAccelX).toBeGreaterThan(10 * 0.014)
+    expect(withDustDevil(flight, { x: 0, z: 0 }, 1)).toBe(flight)
+  })
+
+  it('refuses a picture once it has broken up', () => {
+    const shot = missionById(missions, 'dust-devil')!.shots[0]
+    const verdict = judgeShot(shot, { x: 0, z: 0, yaw: 0, agl: 10, airborne: true, grounded: false, crashed: false, rover: { x: 0, z: 0 } })
+    expect(verdict).toMatchObject({ ok: false, reason: 'gone' })
+  })
+})
