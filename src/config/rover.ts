@@ -253,7 +253,7 @@ export const roverVisitTuning = {
   /**
    * Seconds a change of mind must last before Percy acts on it: she spins the rotors up
    * (or stops them) and it sits a moment first, so toggling them does not send it
-   * back and forth.
+   * back and forth. Opening the workshop or asking for a charge skips it.
    */
   settleSeconds: 2.5,
   /** Ginny parked this close (horizontal metres from its centre) and Percy comes over. Past armRadius, so a near miss still gets it. */

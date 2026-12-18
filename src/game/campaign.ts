@@ -791,6 +791,8 @@ function visitStep(
     Math.hypot(craft.x - pose.x, craft.z - pose.z) <= roverVisitTuning.radius &&
     roverAtScience(rover) == null
   const before = latch ?? { on: false, pending: 0 }
+  // Opening the workshop calls it over at once; only other changes (the rotors) wait to settle.
+  if (wanted && tick.callPercy === true && !before.on) return visitStep(rover, { on: true, pending: 0 }, tick, spinning, waiting, called)
   const pending = wanted === before.on ? 0 : before.pending + tick.dt
   const visitLatch = pending >= roverVisitTuning.settleSeconds ? { on: wanted, pending: 0 } : { on: before.on, pending }
   // Craft is only null when the latch is off; while it settles, Percy sits where it is.
@@ -1257,7 +1259,8 @@ export function requestCharge(campaign: Campaign, roverDistance: number): Campai
   if (batteryFraction(campaign.batteryWh, powerFor(campaign)) >= campaignTuning.chargedFraction) {
     return hint(campaign, 'The battery is already full.')
   }
-  return { ...campaign, chargeRequested: true, percyCalled: true, besideIdle: 0 }
+  // Asking calls Percy over at once, with no settling pause.
+  return { ...campaign, chargeRequested: true, percyCalled: true, besideIdle: 0, visitLatch: { on: true, pending: 0 } }
 }
 
 /**

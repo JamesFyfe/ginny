@@ -433,10 +433,10 @@ describe('time skips', () => {
     let c = run(night, 5)
     expect(c.rover.visit).toBeUndefined()
     expect(c.chargeLink ?? 0).toBe(0)
-    // Asked for a charge: after a moment's pause it comes over, and only then does the arm reach.
+    // Asked for a charge: it comes over at once, and only then does the arm reach.
     c = requestCharge(c, 4.2)
-    c = run(c, 1)
-    expect(c.rover.visit).toBeUndefined()
+    c = run(c, 0.2)
+    expect(c.rover.visit?.moving).toBe(true)
     let reachedWhileMoving = false
     for (let t = 0; t < 30; t += 0.1) {
       c = run(c, 0.1)
@@ -452,6 +452,15 @@ describe('time skips', () => {
     // She flies off: after its pause, Percy drives back onto its route and the visit ends.
     for (let t = 0; t < 40; t += 0.1) c = stepCampaign(c, { ...tick(0.1, 0, 50), airborne: true, clockRate: 1 })
     expect(c.rover.visit).toBeUndefined()
+  })
+
+  it('sends Percy over the moment she opens the workshop', () => {
+    const start = roverPose(createCampaign().rover)
+    const right = { x: Math.cos(start.yaw), z: -Math.sin(start.yaw) }
+    const craft = { x: start.x + right.x * 4.2, z: start.z + right.z * 4.2, agl: 0 }
+    const open = { ...tick(0.1, 0, 4.2), grounded: true, rotorSpeed: 0, clockRate: 1, craft, callPercy: true }
+    const c = stepCampaign(stepCampaign(createCampaign(), open), open)
+    expect(c.rover.visit?.moving).toBe(true)
   })
 
   it('does not skip time when the link cannot carry the file', () => {
