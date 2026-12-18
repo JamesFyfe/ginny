@@ -1,6 +1,6 @@
 import { dustTuning } from '../config/campaign.ts'
 import { panelFactor } from '../game/dust.ts'
-import { tubesFilled } from '../game/lab.ts'
+import { materialSource, tubesFilled } from '../game/lab.ts'
 import {
   availableUpgrades,
   canAfford,
@@ -251,7 +251,7 @@ function UpgradeCard({
               <span className="upgrade-stat-value">
                 {stocked
                   ? `${materialName(def.material)} (in store)`
-                  : `a ${materialName(def.material)} sample from Percy's lab`}
+                  : `${materialName(def.material)} · ${materialSource(def.material)}`}
               </span>
             </li>
           ) : null}

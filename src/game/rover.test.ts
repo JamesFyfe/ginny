@@ -687,6 +687,9 @@ describe("Percy's finds", () => {
     expect(legOf(byFind.get('sinter-texture')!)).toBe(7)
     expect(byFind.get('the-tone')).toBe(d[8])
     expect(legOf(byFind.get('tone-summit')!)).toBe(9)
+    expect(legOf(byFind.get('olivine-sand')!)).toBe(2)
+    expect(legOf(byFind.get('hematite')!)).toBe(5)
+    expect(legOf(byFind.get('opal')!)).toBe(6)
   })
 
   it('emits every find inside one long step, across parks and nights', () => {
@@ -715,6 +718,20 @@ describe("Percy's finds", () => {
     expect(roverActivity(heard.rover)).toBeNull()
     // Only once.
     expect(stepRover(heard.rover, sol, at(2, 1), false).events).toEqual([])
+  })
+
+  it('puts a material Percy finds straight into its store, with no sample to fetch', () => {
+    const campaign: Campaign = {
+      ...createCampaign(),
+      absSeconds: at(1, 7),
+      rover: { distance: d[2], stop: 2, science: scienceFrom(2) },
+      // Knolls departure done, so Percy drives the leg to Quarry and abrades on the way.
+      missions: createCampaign().missions.map((m) => ({ ...m, status: 'complete' as const })),
+    }
+    const after = waitSeconds(campaign, sol, 1000)
+    expect(after.finds).toContain('olivine-sand')
+    expect(after.materials).toContain('olivine-sand')
+    expect(after.messages.some((item) => item.id === 'find-olivine-sand')).toBe(true)
   })
 
   it('records the tone on the campaign over a sleep into Sinter', () => {

@@ -1,6 +1,6 @@
 # Ginny: plan
 
-Updated Dec 16, 2026. Start at [README.md](README.md) for which doc covers what.
+Updated Dec 17, 2026. Start at [README.md](README.md) for which doc covers what.
 
 Ginny is a browser game. You fly a stretched Mars helicopter beside the rover Percy (Perseverance) on science missions across a dried lake, a canyon and volcanic ground, and piece together the planet's history. Physics are believable; time and distance are stretched.
 
@@ -9,6 +9,7 @@ Ginny is a browser game. You fly a stretched Mars helicopter beside the rover Pe
 - **Believable until the last minute.** Every finding fits current Mars science and imagery, and the clues lead the player to expect microbial life. Only the ending breaks this, on purpose. See [story.md](story.md).
 - **Distance is limited by charge, not by caps.** Going fast is fun and allowed; it costs power.
 - **Percy is a partner.** It drives where you can see it, finds things itself, and analyses what you bring back. See [percy.md](percy.md).
+- **Collecting builds Ginny.** Upgrades need materials as well as Insight: samples she brings back, and things Percy finds on its drive. See [upgrades.md](upgrades.md).
 - **Get to the good places fast.** The start area is short. The canyon and the volcano get the time.
 
 ## Core loop
@@ -17,7 +18,7 @@ Ginny is a browser game. You fly a stretched Mars helicopter beside the rover Pe
 2. Fly out, photograph, sample or scan the target, land.
 3. Land in radio range of Percy with the rotors stopped: files send. Samples are handed over at Percy's arm.
 4. Insight is paid when the last file arrives, or when Percy's analysis comes back for sample missions.
-5. Charge: a minute or two beside Percy, about five minutes on the panel. The clock runs 20× awake, so charging, sending and Percy's drives pass in real minutes; sleep skips nights and long waits. Return to Percy for upgrades, panel cleaning and a save.
+5. Charge: a minute or two beside Percy (its charge arm plugs in first), about five minutes on the panel. The clock runs 20× awake, so charging, sending and Percy's drives pass in real minutes; sleep skips nights and long waits. Return to Percy for upgrades, panel cleaning and a save. Upgrades cost Insight and, from the Knolls on, a material: samples Ginny brings back, or what Percy finds on the drive. Extra Insight comes from optional missions; there is no reward for speed. A crash goes back to just before the last flight.
 
 Files never send in flight, and the panel never charges while the rotors turn. This is deliberate: landing somewhere Percy can see you is the end of every mission, and the canyon's radio shadow depends on it.
 
@@ -82,7 +83,7 @@ NASA's Perseverance and Ingenuity models, exported as GLB in metres, rotors sepa
 
 ## Status
 
-**Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map at full detail; the whole layout ([map.md](map.md)) blocked out at low detail with every mission site landable, and Umbra Tube as a roofed trench; sky and sun; battery, solar, panel dust and cleaning, night battery heating; sols and a 20× clock, the sleep prompt and the sleep time-lapse; radio transfer; save points; all 47 missions on the board, required and optional, with briefings resolved from the map; Percy's daily drive, scouted rough legs, finds and science stops; samples, hand-over and the lab with materials; instruments (spectrometer, radar), night and landing-light shots; the workshop with all 22 upgrades; science team messages; the ending; wind; audio; sandbox mode. A headless test plays the required path to the ending (`src/game/playthrough.test.ts`).
+**Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map at full detail; the whole layout ([map.md](map.md)) blocked out at low detail with every mission site landable, and Umbra Tube as a roofed trench; sky and sun; battery, solar, panel dust and cleaning, night battery heating; sols and a 20× clock, the sleep prompt and the sleep time-lapse; radio transfer; save points; all 47 missions on the board, required and optional, with briefings resolved from the map; Percy's daily drive, scouted rough legs, finds (some of them materials) and science stops; its telescoping charge arm; samples, hand-over and the lab with materials; instruments (spectrometer, radar), night and landing-light shots; the workshop with all 22 upgrades; science team messages; the ending; wind; audio; sandbox mode. A headless test plays the required path to the ending (`src/game/playthrough.test.ts`).
 
 **Next, in order:**
 1. Flight retune to the remaining targets above (drag, power with speed, tilt, thrust).

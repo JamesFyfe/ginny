@@ -525,13 +525,22 @@
   {
     "id": "ripples",
     "title": "Ripple wavelength",
-    "briefing": "Sand ripples floor Slipface Hollow, {dist:ripples-1} {dir:ripples-1} of Percy; their spacing gives today's wind. Photograph two patches from under 6 metres, and keep it brief.",
-    "objective": "Photograph two ripple patches from low down, under 6 m.",
+    "briefing": "Sand ripples floor Slipface Hollow, {dist:ripples-1} {dir:ripples-1} of Percy; their spacing gives today's wind. Photograph two patches from under 6 metres, then scoop a cup of the dark ripple sand for Percy's workshop.",
+    "objective": "Photograph two ripple patches from under 6 m, and scoop the sand.",
     "stop": 4,
     "required": false,
     "requires": [
       "two-benches"
     ],
+    "upgrades": [
+      "scoop-1"
+    ],
+    "sample": {
+      "id": "ripple-sand",
+      "name": "Ripple sand",
+      "minutes": 10,
+      "result": "Basalt sand, rich in olivine and magnetite: the dark grains the wind sorts onto ripple crests. The magnetite is strongly magnetic, and Percy can press it into cores for Ginny's charge gear."
+    },
     "shots": [
       {
         "label": "Ripples",
@@ -546,6 +555,12 @@
         "maxAgl": 6,
         "bytes": 1200000,
         "subjectHeight": 0
+      },
+      {
+        "label": "Scoop the ripple sand",
+        "site": "ripples-1",
+        "radius": 10,
+        "sample": "scoop"
       }
     ],
     "insight": 38,

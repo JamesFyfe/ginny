@@ -38,6 +38,14 @@ Once or twice a leg Percy parks to work a rock in front of its wheels: abrade, d
 | At Sinter | **The tone** in SuperCam's microphone | The tone |
 | Umbra → foothills | The tone strongest toward the summit | Relay ridge context, The climb |
 
+**Materials Percy finds.** Three science stops turn up a material instead, which Percy keeps: it goes straight into its store for the workshop, with no sample to fetch (`material` in `finds.json`). Each is found on the leg before the upgrades that use it are offered (`content.test.ts`).
+
+| Leg | Find | Feeds |
+| --- | --- | --- |
+| Knolls → Quarry rim | Olivine sand from an abrasion | Efficient blades, Long blades |
+| Kite Butte → canyon mouth | Hematite nodules from an abrasion | Gust damper |
+| Canyon mouth → canyon head | Opal in a drill core | Solar II |
+
 ## Lab
 
 Built in `src/game/lab.ts`; tests in `lab.test.ts`.
@@ -45,7 +53,7 @@ Built in `src/game/lab.ts`; tests in `lab.test.ts`.
 - Ginny collects samples with **F** on a mission's `sample` shot, inside its circle, landed or hovering under 0.6 m, from either camera view; her telescoping side arm slides out to the ground: the scoop (loose or soft material only) once the Sample scoop is fitted, the drill (rock and ice) with the Drill sampler (see [upgrades.md](upgrades.md)). She carries one at a time, two with the sampler. A full box or a missing drill is refused with a plain line. Each mission's sample is taken once. The HUD shows the sample box ("Sample box: Spherule glass (1/2)").
 - **Hand-over:** land beside Percy within arm's reach (`armRadius`) with the rotors stopped and press **F** to open the sample box. Percy's arm reaches to Ginny's body and takes every carried sample. Nothing is handed over without the key press.
 - **Analysis** takes the mission's `minutes` (5–60 game minutes) and is the **last step** of a sample mission. The mission completes and pays Insight when the result comes back and its files are all in; the board is re-checked then, so a result can open the next mission. The award and the result wait on screen as updates until dismissed, and stay in Menu · Log. The board and HUD show "Percy: analysing <sample>, 15 min". Sleep "until analysis is done" wakes right after the result.
-- **Materials:** analysed samples go into Percy's store. From tier 2, upgrades need one named sample as well as Insight ("Percy is refining the iron from the float rock"). Every required material comes from a required mission, so the player always has it.
+- **Materials:** analysed samples go into Percy's store, with what it keeps from its own finds. From the Knolls on, upgrades need one named material as well as Insight. Every material a required upgrade needs comes from a required mission, so the player always has it; optional upgrades need optional samples or Percy's finds ([upgrades.md](upgrades.md)).
 - Percy keeps sealed sample tubes like the real rover; the workshop shows how many are filled (`tubesFilled`).
 - A crash puts everything back as it was at the last liftoff, carried samples included.
 

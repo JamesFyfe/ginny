@@ -10,10 +10,22 @@
  */
 import { timeTuning } from '../config/time.ts'
 import type { Campaign } from './campaign.ts'
+import { finds } from './finds.ts'
 import { completionText } from './insight.ts'
 import { markComplete, missionById, missions, recordShot, type MissionDef } from './mission.ts'
 import { marsHourSeconds } from './time.ts'
 import { carryCapacityFor } from './upgrades.ts'
+
+/**
+ * Where an upgrade material comes from, for the workshop: the mission whose sample
+ * it is ("Ripple wavelength sample"), or Percy's own finds on the drive.
+ */
+export function materialSource(id: string): string {
+  const def = missions.find((mission) => mission.sample?.id === id)
+  if (def) return `${def.title} sample`
+  if (finds.some((find) => find.material === id)) return 'Percy may find it on the drive'
+  return "Percy's lab"
+}
 
 /** A sample in Ginny's sample box, waiting for the hand-over. */
 export type CarriedSample = { sampleId: string; missionId: string }

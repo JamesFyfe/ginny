@@ -568,8 +568,9 @@ export function tellStory(before: Campaign, after: Campaign): Campaign {
   }
   for (const id of after.materials) {
     if (before.materials.includes(id)) continue
-    const missionId = missions.find((def) => def.sample?.id === id)?.id ?? ''
-    events.push({ kind: 'analysis-done', sampleId: id, missionId })
+    // Materials Percy found itself come with the find, not an analysis.
+    const missionId = missions.find((def) => def.sample?.id === id)?.id
+    if (missionId) events.push({ kind: 'analysis-done', sampleId: id, missionId })
   }
   for (const id of after.finds) if (!before.finds.includes(id)) events.push({ kind: 'find', id })
   for (let stop = before.rover.stop + 1; stop <= after.rover.stop; stop += 1) events.push({ kind: 'stop-reached', stop })
@@ -1024,8 +1025,20 @@ function advanceRover(
       ? [{ id: `find-${id}`, text, at: campaign.absSeconds + dt, read: false }]
       : []
   })
+  // Some finds are materials Percy keeps for the workshop: straight into its store.
+  const kept = found.flatMap((id) => {
+    const material = findById(id)?.material
+    return material && !campaign.materials.includes(material) ? [material] : []
+  })
   const base =
-    found.length > 0 ? { ...campaign, finds: [...campaign.finds, ...found], messages: [...campaign.messages, ...findMessages] } : campaign
+    found.length > 0
+      ? {
+          ...campaign,
+          finds: [...campaign.finds, ...found],
+          messages: [...campaign.messages, ...findMessages],
+          materials: kept.length > 0 ? [...campaign.materials, ...kept] : campaign.materials,
+        }
+      : campaign
   // Where Percy is and what it is doing shows on the board and the HUD; only being in its way is said.
   const yielded = events.some((event) => event.kind === 'yield')
   const moved = yielded ? say({ ...base, rover }, roverEventNotice({ kind: 'yield' })) : { ...base, rover }

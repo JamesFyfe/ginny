@@ -3,5 +3,8 @@
   { "id": "carbonate-vein", "text": "Percy's drill core cuts a pale vein of carbonate running out along the lower bench." },
   { "id": "sinter-texture", "text": "Percy's close-up shows fine, crinkled layers in a pale rock, like the sinter hot springs leave." },
   { "id": "the-tone", "text": "Percy's microphone recorded a faint tone, repeating every few seconds, under the laser clicks." },
-  { "id": "tone-summit", "text": "Percy's microphone hears the tone again, strongest toward the summit of Cinder Mons." }
+  { "id": "tone-summit", "text": "Percy's microphone hears the tone again, strongest toward the summit of Cinder Mons." },
+  { "id": "olivine-sand", "text": "Percy's abrasion patch is packed with green olivine crystals, settled out of a cooling lava long before the lake. It kept the cuttings: olivine sand is in its store for the workshop.", "material": "olivine-sand" },
+  { "id": "hematite", "text": "Percy's abrasion patch is studded with small grey hematite nodules, grown where iron-rich water seeped through the rock. It kept a handful: hematite is in its store for the workshop.", "material": "hematite" },
+  { "id": "opal", "text": "Percy's drill core holds bands of opal, silica that groundwater left behind in the canyon floor. It kept the core: opal is in its store for the workshop.", "material": "opal" }
 ]

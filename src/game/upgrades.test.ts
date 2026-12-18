@@ -379,22 +379,22 @@ describe('panel dust', () => {
 const ladder: [id: string, stop: number, cost: number, material?: string][] = [
   ['scoop-1', 0, 15],
   ['battery-1', 1, 30],
-  ['antenna-1', 2, 30],
-  ['legs-1', 2, 20],
-  ['rotors-1', 3, 45],
-  ['coating-1', 3, 25],
+  ['antenna-1', 2, 30, 'spherule-glass'],
+  ['legs-1', 2, 20, 'knoll-pebbles'],
+  ['rotors-1', 3, 45, 'olivine-sand'],
+  ['coating-1', 3, 25, 'quarry-mud'],
   ['battery-2', 3, 60, 'knoll-pebbles'],
   ['sampler-1', 3, 40],
-  ['solar-1', 4, 35],
-  ['charge-1', 4, 35],
+  ['solar-1', 4, 35, 'channel-sandstone'],
+  ['charge-1', 4, 35, 'ripple-sand'],
   ['spectrometer', 4, 50, 'quarry-mud'],
-  ['rotors-long', 5, 70],
-  ['camera-2', 5, 40],
+  ['rotors-long', 5, 70, 'olivine-sand'],
+  ['camera-2', 5, 40, 'spherule-glass'],
   ['rotors-2', 5, 60, 'knoll-pebbles'],
-  ['charge-2', 6, 60, 'knoll-pebbles'],
-  ['gyro-1', 6, 50],
+  ['charge-2', 6, 60, 'ripple-sand'],
+  ['gyro-1', 6, 50, 'hematite'],
   ['light-1', 6, 50, 'spherule-glass'],
-  ['solar-2', 7, 60, 'knoll-pebbles'],
+  ['solar-2', 7, 60, 'opal'],
   ['antenna-2', 7, 70, 'plunge-sediment'],
   ['battery-3', 8, 90, 'sinter-silica'],
   ['radar-1', 8, 80],
@@ -414,8 +414,8 @@ const requiredUpgrades = [
   'radar-1',
 ]
 
-/** Samples from optional missions. Every other material comes from a required one. */
-const optionalMaterials = ['channel-sandstone']
+/** Materials from optional missions and Percy's finds. The main path never waits on them. */
+const optionalMaterials = ['channel-sandstone', 'ripple-sand', 'olivine-sand', 'hematite', 'opal']
 
 describe('the upgrade ladder', () => {
   it('has all 22 upgrades with their stops, costs and materials', () => {
@@ -430,7 +430,7 @@ describe('the upgrade ladder', () => {
   })
 
   it('every material is a known sample id with a name', () => {
-    expect(materialIds).toHaveLength(9)
+    expect(materialIds).toHaveLength(13)
     for (const def of upgrades) {
       if (!def.material) continue
       expect(materialIds, def.id).toContain(def.material)
@@ -445,9 +445,14 @@ describe('the upgrade ladder', () => {
     }
   })
 
-  it('tier 1 needs no material', () => {
-    for (const id of ['battery-1', 'antenna-1', 'legs-1', 'solar-1', 'charge-1', 'rotors-1', 'coating-1', 'sampler-1']) {
-      expect(def(id).material, id).toBeUndefined()
+  it('needs no material at the pad and Silt Flats, nor for the sample tools and radar', () => {
+    for (const id of ['scoop-1', 'battery-1', 'sampler-1', 'radar-1']) expect(def(id).material, id).toBeUndefined()
+  })
+
+  it('needs a material for every optional upgrade after Silt Flats: collecting is how they are built', () => {
+    for (const upgrade of upgrades) {
+      if (upgrade.stop < 2 || requiredUpgrades.includes(upgrade.id)) continue
+      expect(upgrade.material, upgrade.id).toBeDefined()
     }
   })
 
@@ -467,7 +472,8 @@ describe('the upgrade ladder', () => {
     // Insight is checked before the material.
     expect(buyCheck({ ...rich, insight: 0 }, 'rotors-2')).toBe('insight')
     // Upgrades without one never ask.
-    expect(buyCheck(rich, 'camera-2')).toBe('ok')
+    expect(buyCheck(rich, 'radar-1')).toBe('not-offered')
+    expect(buyCheck({ ...rich, rover: atStop(8) }, 'radar-1')).toBe('ok')
   })
 })
 

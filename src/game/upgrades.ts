@@ -95,14 +95,19 @@ export type UpgradeDef = {
 }
 
 /**
- * Materials: the samples Percy's lab can refine for upgrades (missions.json
- * `sample.id`), with the names the workshop shows. Fixed by the plan.
+ * Materials for upgrades, with the names the workshop shows: samples Percy's lab
+ * has analysed (missions.json `sample.id`), and what Percy keeps from its own finds
+ * on the drive (finds.json `material`).
  */
 export const materialNames = {
   'spherule-glass': 'Spherule glass',
   'knoll-pebbles': 'Knolls pebbles',
+  'olivine-sand': 'Olivine sand',
   'quarry-mud': 'Quarry floor mud',
   'channel-sandstone': 'Channel sandstone',
+  'ripple-sand': 'Ripple sand',
+  hematite: 'Hematite nodules',
+  opal: 'Opal',
   'butte-mudstone': 'Butte mudstone',
   'alcove-organics': 'Alcove organics',
   'plunge-sediment': 'Plunge pool sediment',
@@ -336,7 +341,7 @@ function buyNotice(check: BuyCheck, def: UpgradeDef | undefined): string {
   if (!def || check === 'unknown') return 'That upgrade does not exist.'
   if (check === 'owned') return `${def.name} is already installed.`
   if (check === 'not-offered') return `${def.name} is not on offer at this stop.`
-  if (check === 'material') return `${def.name} needs a ${materialName(def.material ?? '')} sample from Percy's lab.`
+  if (check === 'material') return `${def.name} needs ${materialName(def.material ?? '')} in Percy's store.`
   return `${def.name} needs ${def.cost} Insight.`
 }
 

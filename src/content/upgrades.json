@@ -21,37 +21,41 @@
     "id": "antenna-1",
     "name": "Antenna I",
     "part": "antenna",
-    "description": "A taller radio mast on the panel. Images reach Percy faster, and from further away.",
+    "description": "A taller radio mast on the panel, its insulators fused from spherule glass. Images reach Percy faster, and from further away.",
     "cost": 30,
     "stop": 2,
-    "effects": { "radioRangeMetres": 450, "linkRateScale": 1.5, "linkFalloffScale": 1.4 }
+    "effects": { "radioRangeMetres": 450, "linkRateScale": 1.5, "linkFalloffScale": 1.4 },
+    "material": "spherule-glass"
   },
   {
     "id": "legs-1",
     "name": "Sturdy legs",
     "part": "legs",
-    "description": "Shock-absorbing sleeves and wide foot pads. A hard landing that would snap a stock leg is soaked up, and touchdowns settle instead of bouncing, for almost no extra weight.",
+    "description": "Shock-absorbing sleeves and wide foot pads, sprung with iron Percy refined from the Knolls pebbles. A hard landing that would snap a stock leg is soaked up, and touchdowns settle instead of bouncing, for almost no extra weight.",
     "cost": 20,
     "stop": 2,
-    "effects": { "legStrengthScale": 2.5, "legDamping": 14, "massKg": 0.01 }
+    "effects": { "legStrengthScale": 2.5, "legDamping": 14, "massKg": 0.01 },
+    "material": "knoll-pebbles"
   },
   {
     "id": "rotors-1",
     "name": "Efficient blades",
     "part": "rotors",
-    "description": "Reshaped blade tips that bite the thin air with less effort. Cheaper to hover, a touch more lift.",
+    "description": "Reshaped blade tips, edged with hard olivine ceramic from the sand Percy kept on the drive to Quarry. Cheaper to hover, a touch more lift.",
     "cost": 45,
     "stop": 3,
-    "effects": { "hoverPowerScale": 0.85, "thrustScale": 1.06 }
+    "effects": { "hoverPowerScale": 0.85, "thrustScale": 1.06 },
+    "material": "olivine-sand"
   },
   {
     "id": "coating-1",
     "name": "Dust-shedding coat",
     "part": "coating",
-    "description": "An electrostatic film over the solar cells. Most of the dust kicked up on takeoff and landing slides off.",
+    "description": "An electrostatic film over the solar cells, cast from the fine Quarry floor clay. Most of the dust kicked up on takeoff and landing slides off.",
     "cost": 25,
     "stop": 3,
-    "effects": { "dustRateScale": 0.4 }
+    "effects": { "dustRateScale": 0.4 },
+    "material": "quarry-mud"
   },
   {
     "id": "battery-2",
@@ -76,19 +80,21 @@
     "id": "solar-1",
     "name": "Solar I",
     "part": "solar",
-    "description": "Wider cells around the panel, so the battery fills faster.",
+    "description": "Wider cells around the panel, their silicon refined from the quartz in the channel sandstone. The battery fills faster.",
     "cost": 35,
     "stop": 4,
-    "effects": { "panelPeakWatts": 20 }
+    "effects": { "panelPeakWatts": 20 },
+    "material": "channel-sandstone"
   },
   {
     "id": "charge-1",
     "name": "Charge link I",
     "part": "chargeLink",
-    "description": "A heavier lead on the umbilical to Percy. Parked beside the rover, the pack fills faster.",
+    "description": "A heavier lead on Ginny's charge port, its transformer cores pressed from the magnetite in the ripple sand. Plugged into Percy, the pack fills faster.",
     "cost": 35,
     "stop": 4,
-    "effects": { "percyChargeWatts": 20 }
+    "effects": { "percyChargeWatts": 20 },
+    "material": "ripple-sand"
   },
   {
     "id": "spectrometer",
@@ -104,19 +110,21 @@
     "id": "rotors-long",
     "name": "Long blades",
     "part": "longBlades",
-    "description": "Longer blades sweep a bigger disc of air: more lift to spare, and a cheaper hover.",
+    "description": "Longer blades sweep a bigger disc of air, stiffened with olivine ceramic spars. More lift to spare, and a cheaper hover.",
     "cost": 70,
     "stop": 5,
-    "effects": { "thrustScale": 1.14, "hoverPowerScale": 0.92, "massKg": 0.05 }
+    "effects": { "thrustScale": 1.14, "hoverPowerScale": 0.92, "massKg": 0.05 },
+    "material": "olivine-sand"
   },
   {
     "id": "camera-2",
     "name": "Camera II",
     "part": "camera",
-    "description": "A zoom lens on the colour camera. Pictures can be taken from further away.",
+    "description": "A zoom lens on the colour camera, ground from spherule glass. Pictures can be taken from further away.",
     "cost": 40,
     "stop": 5,
-    "effects": { "shotRadiusScale": 1.4, "massKg": 0.01 }
+    "effects": { "shotRadiusScale": 1.4, "massKg": 0.01 },
+    "material": "spherule-glass"
   },
   {
     "id": "rotors-2",
@@ -132,20 +140,21 @@
     "id": "charge-2",
     "name": "Charge link II",
     "part": "chargeLink",
-    "description": "A better converter for Percy's power, its contacts made from the Knolls oxides. The pack fills faster still when Ginny is parked beside the rover.",
+    "description": "A better converter for Percy's power, wound on magnetite cores from the ripple sand. The pack fills faster still while Percy's charge arm is plugged in.",
     "cost": 60,
     "stop": 6,
     "effects": { "percyChargeWatts": 30 },
-    "material": "knoll-pebbles"
+    "material": "ripple-sand"
   },
   {
     "id": "gyro-1",
     "name": "Gust damper",
     "part": "gyro",
-    "description": "A spinning reaction wheel above the panel that steadies Ginny against gusts.",
+    "description": "A spinning reaction wheel above the panel that steadies Ginny against gusts, weighted with the hematite nodules Percy found on the way to the canyon.",
     "cost": 50,
     "stop": 6,
-    "effects": { "windScale": 0.5, "massKg": 0.02 }
+    "effects": { "windScale": 0.5, "massKg": 0.02 },
+    "material": "hematite"
   },
   {
     "id": "light-1",
@@ -161,11 +170,11 @@
     "id": "solar-2",
     "name": "Solar II",
     "part": "solar",
-    "description": "A wider, higher-grade cell sheet, its contacts made from the Knolls oxides. The battery fills faster still.",
+    "description": "A wider, higher-grade cell sheet, its silicon refined from the opal Percy drilled out of the canyon floor. The battery fills faster still.",
     "cost": 60,
     "stop": 7,
     "effects": { "panelPeakWatts": 28 },
-    "material": "knoll-pebbles"
+    "material": "opal"
   },
   {
     "id": "antenna-2",

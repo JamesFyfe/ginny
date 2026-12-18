@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { departures } from '../config/departures.ts'
+import { roverScienceStops } from '../config/rover.ts'
 import { parseFinds } from '../game/finds.ts'
 import { parseMissions, type MissionDef } from '../game/mission.ts'
 import { parseMessages } from '../game/story.ts'
@@ -107,10 +108,25 @@ describe('the main path', () => {
     }
   })
 
-  it('takes every upgrade material from a sample that a required mission produces', () => {
-    const samples = new Set(required.flatMap((def) => (def.sample ? [def.sample.id] : [])))
+  it('takes the main path\'s materials from required samples, and every material from a sample or a find', () => {
+    const requiredSamples = new Set(required.flatMap((def) => (def.sample ? [def.sample.id] : [])))
+    const anySample = new Set(defs.flatMap((def) => (def.sample ? [def.sample.id] : [])))
+    const found = new Set(parseFinds(finds).flatMap((def) => (def.material ? [def.material] : [])))
     for (const raw of upgrades as { id: string; material?: string }[]) {
-      if (raw.material !== undefined) expect(samples.has(raw.material), `${raw.id} uses ${raw.material}`).toBe(true)
+      if (raw.material === undefined) continue
+      if (requiredPurchases.includes(raw.id)) expect(requiredSamples.has(raw.material), `${raw.id} uses ${raw.material}`).toBe(true)
+      else expect(anySample.has(raw.material) || found.has(raw.material), `${raw.id} uses ${raw.material}`).toBe(true)
+    }
+  })
+
+  it('has Percy find a material on the drive before the upgrades that need it are offered', () => {
+    for (const find of parseFinds(finds)) {
+      if (!find.material) continue
+      const stop = roverScienceStops.find((site) => site.find === find.id)
+      expect(stop, find.id).toBeDefined()
+      for (const raw of upgrades as { id: string; stop: number; material?: string }[]) {
+        if (raw.material === find.material) expect(stop!.leg, raw.id).toBeLessThan(raw.stop)
+      }
     }
   })
 
@@ -188,8 +204,17 @@ describe('story text', () => {
     }
   })
 
-  it('keeps the five finds', () => {
-    expect(parseFinds(finds).map((def) => def.id)).toEqual(['pebbles', 'carbonate-vein', 'sinter-texture', 'the-tone', 'tone-summit'])
+  it('keeps the eight finds: five for the story, three materials for the workshop', () => {
+    expect(parseFinds(finds).map((def) => def.id)).toEqual([
+      'pebbles',
+      'carbonate-vein',
+      'sinter-texture',
+      'the-tone',
+      'tone-summit',
+      'olivine-sand',
+      'hematite',
+      'opal',
+    ])
   })
 })
 

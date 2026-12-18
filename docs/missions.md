@@ -127,7 +127,7 @@ Teaches the spectrometer, telling two benches apart, and the first storm forecas
 | --- | --- | --- | --- | --- | --- |
 | Two benches | `two-benches` | R | Spectrometer readings landed on the lower (+14 m) and upper (+18 m) benches. Clay below, carbonate above. The science team names the lake; you landed on its deep floor | Spectrometer | 60 |
 | Carbonate vein | `carbonate-vein` | O | Opened by Percy's find. Three shots following the vein along the bench, in order | Stop 4 | 45 |
-| Ripple wavelength | `ripples` | O | Low hover in Slipface Hollow, 2–5 m up, two shots | Two benches | 38 |
+| Ripple wavelength | `ripples` | O | Low hover in Slipface Hollow, 2–5 m up, two shots, then scoop the ripple sand. Analysis: basalt sand rich in magnetite, the material for both Charge links | Two benches, Sample scoop | 38 |
 | Inverted channel | `inverted-channel` | O | Land on the ridge, drill the cemented capping rock | Two benches, Drill sampler | 45 |
 
 **Departs** when Two benches is done. Spectrometer, Solar I and Charge link I on offer.
