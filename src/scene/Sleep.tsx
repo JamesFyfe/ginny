@@ -104,8 +104,7 @@ export function SleepPrompt() {
   const start = (offer: SleepOffer) => () => useCampaign.getState().startSleep(offer.goal, hud.roverDistance)
   return (
     <div className="sleep-prompt" role="status" key={first.goal}>
-      <span className="sleep-icon" aria-hidden="true" />
-      <span className="sleep-prompt-text">{first.reason}</span>
+      {first.reason ? <span className="sleep-prompt-text">{first.reason}</span> : null}
       {shown.map((offer, index) => (
         <button
           key={offer.goal}

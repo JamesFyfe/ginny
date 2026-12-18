@@ -26,7 +26,7 @@ import { powerFor } from './upgrades.ts'
 
 export type SleepOffer = {
   goal: SleepGoal
-  /** Why the prompt is up: "Charging · full in about 4 min". */
+  /** Why the prompt is up: "Sending to Percy · 2 min left". Empty when the button says it all (a charge). */
   reason: string
   /** The button: "Sleep until charged". */
   action: string
@@ -151,7 +151,7 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
   if (charge != null && charge > 0 && long(charge)) {
     offers.push({
       goal: 'charge',
-      reason: `Charging · full in ${realWait(charge, rate)}`,
+      reason: '',
       action: 'Sleep until charged',
       gameSeconds: charge,
     })

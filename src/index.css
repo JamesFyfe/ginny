@@ -392,7 +392,7 @@ body {
 .hud-panel-total .hud-panel-icon {
   align-self: center;
   margin-right: 3px;
-  color: var(--ui-sun);
+  color: var(--ui-mission);
 }
 
 .hud-panel-total small {
@@ -424,9 +424,9 @@ body {
   background: var(--ui-sun);
 }
 
-/* Dust fills as it builds up: a dull dust colour while it does not matter yet */
+/* Dust fills as it builds up: a darker orange while it does not matter yet */
 .hud-gauge.dust .hud-gauge-bar > span {
-  background: #c49a78;
+  background: #c9692f;
 }
 
 .hud-gauge.warn,
