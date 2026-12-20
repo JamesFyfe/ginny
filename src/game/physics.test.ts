@@ -38,6 +38,39 @@ describe('rigid surfaces', () => {
     solids.free()
   })
 
+  it('reads height above a crater floor that sits below the world datum', () => {
+    const solids = createPrimitiveSolids([])
+    const site = { x: -1415, z: -515 }
+    const ground = terrainHeight(site.x, site.z, terrainTuning)
+    expect(ground).toBeLessThan(-20)
+    const state = createFlightState({ position: { x: site.x, y: ground + 5, z: site.z } })
+    for (const gap of solids.footGaps(state, terrain)) expect(gap).toBeCloseTo(5, 0)
+    expect(solids.clearance(state, terrain)).toBeGreaterThan(4)
+    solids.free()
+  })
+
+  it('does not treat crater air below the datum as ground contact', () => {
+    const solids = createPrimitiveSolids([])
+    const site = { x: -1415, z: -515 }
+    const ground = terrainHeight(site.x, site.z, terrainTuning)
+    const hover = Math.sqrt(1 / flightTuning.thrustToWeight)
+    let state = createFlightState({
+      airborne: true,
+      collective: hover,
+      rotorSpeed: hover,
+      position: { x: site.x, y: ground + 8, z: site.z },
+    })
+    const world = { query: () => [], solids }
+    const config = { ...flightTuning, windX: 0, windZ: 0, windAccelX: 0, windAccelZ: 0 }
+    for (let step = 0; step < Math.round(0.6 / flightFixedDt); step += 1) {
+      state = stepFlight(state, { pitch: 0, roll: 0, yaw: 0, collective: -1, controlMode: 'assisted' }, flightFixedDt, config, terrain, world)
+    }
+    expect(state.collective).toBeGreaterThan(0.3)
+    expect(state.rotorSpeed).toBeGreaterThan(0.3)
+    expect(state.airborne).toBe(true)
+    solids.free()
+  })
+
   it('finds the ground kilometres from the pad', () => {
     const solids = createPrimitiveSolids([])
     for (const site of [

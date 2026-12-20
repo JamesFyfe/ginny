@@ -3,6 +3,8 @@ import { depositsOf } from '../config/deposits.ts'
 import { materialFound, storeSlots, storeUnits } from '../game/lab.ts'
 import { materials, type MaterialDef } from '../game/materials.ts'
 import { materialUses } from '../game/upgrades.ts'
+import { materialIdentified } from '../game/waypoints.ts'
+import { legRepairTuning } from '../config/legs.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useEscapeLayer } from './escape.ts'
 import { captureMouse } from './pointer.ts'
@@ -71,17 +73,22 @@ export function ResourcesPanel() {
     <ul className="resources-list">
       {materials.map((def) => {
         const found = materialFound(live, def.id)
+        // Tagged from the camera (T): named and described, but not found until a sample is analysed.
+        const known = materialIdentified(live, def.id, found)
         const count = live.store[def.id] ?? 0
-        const uses = materialUses(def.id)
+        const uses = [
+          ...materialUses(def.id).map((use) => `${use.def.name} ×${use.count}`),
+          ...(def.id === legRepairTuning.material ? [`Leg repair ×${legRepairTuning.units}`] : []),
+        ]
         return (
-          <li key={def.id} className={found ? 'resource' : 'resource unknown'}>
-            <MaterialArt def={def} found={found} />
+          <li key={def.id} className={found ? 'resource' : known ? 'resource identified' : 'resource unknown'}>
+            <MaterialArt def={def} found={known} />
             <div className="resource-main">
               <div className="resource-head">
-                <span className="resource-name">{found ? def.name : 'Not found yet'}</span>
-                <span className="resource-held">{count > 0 ? `${count} in store` : ''}</span>
+                <span className="resource-name">{known ? def.name : 'Not found yet'}</span>
+                <span className="resource-held">{count > 0 ? `${count} in store` : found ? '' : known ? 'Identified, not sampled yet' : ''}</span>
               </div>
-              {found ? (
+              {known ? (
                 <>
                   <p className="resource-text">{def.what}</p>
                   <p className="resource-text">
@@ -99,8 +106,7 @@ export function ResourcesPanel() {
               )}
               {uses.length > 0 ? (
                 <p className="resource-text resource-uses">
-                  <span className="resource-label">Used by</span>{' '}
-                  {uses.map((use) => `${use.def.name} ×${use.count}`).join(', ')}
+                  <span className="resource-label">Used by</span> {uses.join(', ')}
                 </p>
               ) : null}
             </div>

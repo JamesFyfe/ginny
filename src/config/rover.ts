@@ -26,10 +26,12 @@ export const roverTuning = {
    */
   speed: 0.75 / timeTuning.clockRate,
   /**
-   * Local hours, from time.ts clockAt. The rover only rolls inside this window, just
-   * after sunrise (about 05:50) to near sunset (about 18:15): 37 real minutes, about 1.6 km.
+   * Local hours, from time.ts clockAt. The rover only rolls inside this window.
+   * Sleep-until-morning wakes 30 Mars minutes after sunrise (about 06:16), so the
+   * window opens shortly after that; it closes at 18:00, a little before sunset
+   * (about 18:15). About 35 real minutes and 1.6 km a sol.
    */
-  driveStartHour: 6,
+  driveStartHour: 6.5,
   driveEndHour: 18,
   /** Metres either side of a corner over which the heading swings to the next leg. */
   turnBlend: 2.5,
@@ -64,6 +66,8 @@ export const roverTuning = {
    */
   startRampSeconds: 3,
   faceAheadMaxSeconds: 4,
+  /** Slowing to a stop when the pad comes out for Ginny, real seconds. */
+  stopRampSeconds: 2.5,
   /**
    * After a science stop's work, drive-window game seconds Percy stays parked while its
    * arm folds away: 25 real seconds. A rule of the game, not the animation: Percy drives
@@ -214,6 +218,11 @@ export const roverArmTuning = {
    */
   ready: { x: -0.45, y: 0.85, z: -2.3 },
   /**
+   * Ready pose for jobs on Ginny on the deck pad: the arm stays up, over the deck,
+   * pointing back toward her, instead of dropping in front of the rover.
+   */
+  rearReady: { x: -0.12, y: 1.72, z: 0.05 },
+  /**
    * Joint groups, by index into armJoints (shoulder turn, shoulder lift, elbow, wrist,
    * turret), moved one group at a time between the stow and the ready pose. Folding
    * runs the unfold backwards. The stowed turret sits over the shoulder, so the arm
@@ -222,9 +231,16 @@ export const roverArmTuning = {
    * drags the turret or forearm through the shoulder.
    */
   unfoldOrder: [[0], [1, 2], [3, 4]] as readonly (readonly number[])[],
+  /**
+   * Unfold toward Ginny on the pad: lift and open the elbow first so the arm stays
+   * up, then yaw the shoulder back toward her, then the wrist.
+   */
+  rearUnfoldOrder: [[1, 2], [0], [3, 4]] as readonly (readonly number[])[],
   /** Seconds a fold or unfold stage may run before its joints are set to the goal, so it can never hang. */
   stageTimeout: 8,
   foldOrder: [[3, 4], [1, 2], [0]] as readonly (readonly number[])[],
+  /** Fold after a pad job: wrist, then yaw back to the stow heading while still up, then lower. */
+  rearFoldOrder: [[3, 4], [0], [1, 2]] as readonly (readonly number[])[],
   /** Where the tool works the ground, in the rover's frame: x right, z back (nose is -z). */
   workSpot: { x: -0.5, z: -2.05 },
   /** Close-up spots WATSON visits in turn, metres from workSpot, and seconds at each. */
@@ -265,7 +281,7 @@ export const roverVisitTuning = {
   /**
    * Seconds a change of mind must last before Percy acts on it: she spins the rotors up
    * (or stops them) and it sits a moment first, so toggling them does not send it
-   * back and forth. Opening the workshop or asking for a charge skips it.
+   * back and forth. Opening the workshop skips it.
    */
   settleSeconds: 2.5,
   /** Ginny parked this close (horizontal metres from its centre) and Percy comes over. Past armRadius, so a near miss still gets it. */
@@ -292,100 +308,131 @@ export const roverVisitTuning = {
 } as const
 
 /**
- * Ginny's landing pad on Percy's rear deck: a flat plate on four short posts, clear
- * of the antennas below it. She lands on it, rides on it while Percy drives, and uses
- * Percy only from it (charge, hand-over, workshop, cleaning, the save). Static for now.
+ * Ginny's landing pad on Percy's rear deck: a thin round pad that folds away when she
+ * is far off and fans out as she comes back (src/game/padDeploy.ts). Stowed, a short
+ * arm and a tube of about the same length lie stacked on the deck, joined at the far
+ * end and centred on the same line. Both rotate up to vertical, the tube hanging
+ * along the arm from that joint; the tube swings up level; then a turntable spins
+ * the arm once round and the tube sweeps a full circle, fanning the pad out behind
+ * it (ribs and very thin cloth).
+ * She lands on it, rides on it while Percy drives, and uses Percy only from it
+ * (charge, hand-over, workshop, cleaning, the save). The model is
+ * public/models/deck_pad.glb from scripts/generate-pad.py; its sizes match these.
  * Rover frame (x right, y up from the wheels' contact, z back), metres. Her feet span
- * 0.58 m and her rotors 1.2 m; the mast head is about 1.1 m from the pad's centre.
+ * 0.58 m and her rotors 1.2 m; the mast head is about 1 m from the pad's centre.
  */
 export const roverPadTuning = {
-  /** Centre of the plate's top. The tallest antenna under it (UHF) reaches 1.85 m. */
+  /**
+   * On: Percy's charge, hand-over, workshop, cleaning and save need Ginny on the pad.
+   * Off restores the old rule: landed on the ground within campaignTuning.armRadius.
+   */
+  useFromPad: true,
+  /** Centre of the pad's top: the joint at the top of the arm. The tallest antenna under it (UHF) reaches 1.85 m. */
   x: 0,
   y: 1.9,
-  z: 0.7,
-  /** Half the plate's size: room for her feet with a margin either way. */
-  halfX: 0.55,
-  halfZ: 0.55,
-  thickness: 0.04,
-  /** The collision block under the plate reaches down to here, into the deck, so nothing slips under it. */
-  baseY: 1.45,
-  /** Counts as on the pad: feet within this far past the plate's edge, origin within this height of its top. */
+  z: 0.5,
+  /** The open pad's radius: the tube's length plus a little. Room for her 0.58 m feet with a good margin. */
+  radius: 0.81,
+  /** The collision disc under the pad's top reaches down to here, clear of the RTG (1.62 m). */
+  baseY: 1.66,
+  /** Counts as on the pad: feet within this far past its edge, origin within this height of its top. */
   edgeMargin: 0.1,
   heightBelow: 0.08,
   heightAbove: 0.12,
-  /** The RTG (the model's 'rtg' node) moves back and down out from under the plate, metres in the rover's frame. */
-  rtgOffset: { y: -0.25, z: 0.4 },
-  plateColour: '#8d8a84',
-  postColour: '#3a3936',
-  postRadius: 0.025,
+  /**
+   * Over the pad for the deploy: within its radius and this high above its top. Ginny
+   * there (a restart lifts her 0.25 m over it) has it open at once.
+   */
+  overHeight: 0.5,
+  /**
+   * Deck top under the arm's turntable (perseverance.glb: 1.134 m), and the arm's hinge
+   * axle above it: high enough that the arm and tube lying flat clear the rocker
+   * differential bar across the deck (1.2 m at z 0.1 to 0.2).
+   */
+  deckY: 1.134,
+  hingeHeight: 0.096,
+  /** Hinge axle to the joint at the top: the pad's height less the axle's. */
+  armLength: 0.67,
+  /** The tube, from the joint to its cap: the cloth reaches its end. */
+  tubeLength: 0.8,
+  /** The tube is centred on the arm and the pad hub. */
+  tubeOffset: 0,
+  /**
+   * While the tube is not yet level, it sits this far off the arm in the fold plane
+   * so the centred tube does not pass through the arm. Open, the offset is zero.
+   */
+  tubeClearance: 0.042,
+  /** Fan ribs fixed in the cloth, the first at the seam behind the arm; the tube is the leading edge. */
+  ribs: 12,
+  /** Ribs with a light at the tip: green once the pad is open, dark while it moves. */
+  lightRibs: [2, 5, 8, 11],
+  lightOn: '#3dff7f',
+  lightOff: '#18241c',
+  /** The cloth: beta-cloth white, an orange target ring and a dark rim, by radius as a share of the pad's. */
+  clothColour: '#e4e1da',
+  ringColour: '#d0611c',
+  rimColour: '#3a3836',
+  ring: { from: 0.52, to: 0.58 },
+  rim: 0.95,
+  /** Each panel of cloth dips this much along its middle, metres: the pleats. */
+  pleatDepth: 0.005,
 } as const
 
 /**
- * Percy's charge arm: a slim telescoping boom on a swivel post at the front of the
- * deck, behind the mast and right of the stowed robotic arm, carrying the RTG's power.
- * It is separate from the robotic arm (which fits upgrades, cleans the panel and takes
- * samples). With Ginny on the deck pad, the post rises above her mast, the boom swings
- * round level from across the deck to point back at her, then pitches down a little as
- * it telescopes out and docks on top of her mast, above her rotors, over
- * campaignTuning.chargeLinkSeconds. Percy's power flows once it is in.
- * Positions are in the rover's frame (x right, y up from the wheels' contact, z back),
- * measured from perseverance.glb: the deck top is at 1.13 m.
+ * The pad's deploy: open while Ginny is within deployRadius of it (3D distance,
+ * altitude included), folded away once she is past stowRadius (between the two it
+ * keeps doing what it was doing), and open at once whenever she is over it. She can
+ * only land on it fully open. Real seconds.
+ */
+export const padDeployTuning = {
+  deployRadius: 10,
+  stowRadius: 20,
+  /** Percy keeps driving after takeoff until she has gone this far, metres, 3D. */
+  holdLeaveRadius: 10,
+  /** After leaving, Percy stops once she comes back within this many metres. */
+  holdReturnRadius: 5,
+  deploySeconds: 3.6,
+  stowSeconds: 3,
+  /** Shares of the move: arm and tube rise to vertical, the tube swings up level, then the fan. */
+  riseShare: 0.28,
+  swingShare: 0.17,
+} as const
+
+/**
+ * Percy's pad charger: a small pin that rises from the well in the middle of the
+ * open pad, then leans and telescopes to the socket on Ginny's belly. She does
+ * not always land on the pad's centre, so the pin has to reach anywhere her
+ * feet still count as on it (radius + edgeMargin). Separate from the robotic
+ * arm (which fits upgrades, cleans the panel and takes samples). Power flows once
+ * it is in, over campaignTuning.chargeLinkSeconds.
  */
 export const roverChargeArmTuning = {
-  /** Foot of the swivel, on the deck: 0.55 m from the mast's foot (x 0.48, z -0.84). */
-  mount: { x: 0.1, y: 1.13, z: -0.45 },
-  /**
-   * Swivel post: the boom pivots this far above the mount, stowed and raised. Raised,
-   * the pivot (2.68 m) is above Ginny's port on the pad (2.5 m), so the boom reaches back
-   * over her rotors (2.2 to 2.4 m) and never cuts them.
-   */
-  postHeight: 0.12,
-  postRaised: 1.55,
-  postRadius: 0.045,
-  /**
-   * Stowed: lying level across the deck to the left (yaw from +z, radians), in front of
-   * the pad, so it rises clear of the plate.
-   */
-  stowYaw: -Math.PI / 2,
-  stowPitch: 0,
-  /**
-   * The boom never swings through this yaw: the mast, seen from the mount. It goes the
-   * other way round, over the left of the deck.
-   */
-  mastYaw: Math.atan2(0.38, -0.39),
-  /** Nested tubes, widest first; each this long, keeping `overlap` metres inside the next when fully out (5 m). */
-  segments: 7,
-  segmentLength: 0.8,
-  overlap: 0.1,
-  radiusOuter: 0.028,
-  radiusInner: 0.011,
-  tubeColour: '#d9d5cc',
-  /**
-   * The plug on the end, and where on Ginny it docks: on top of her mast, above the
-   * solar panel (0.56 m) and the rotors (0.48 m, 0.55 m out), so the boom comes down
-   * on her from above and never cuts the blades.
-   */
-  plugLength: 0.07,
-  plugRadius: 0.02,
+  /** Pin radius and the well it rises from, matching scripts/generate-pad.py. */
+  pinRadius: 0.011,
+  wellRadius: 0.028,
+  /** Authored pin length in the GLB, metres; the game scales it to the reach. */
+  pinModel: 0.12,
+  /** Retracted pin length, metres, sitting in the well. */
+  pinStowed: 0.018,
+  plugLength: 0.016,
+  plugRadius: 0.016,
   plugColour: '#c9a24a',
-  portHeight: 0.6,
-  /** The plug stops this far from her centre line, toward Percy. */
-  portInset: 0.04,
-  /** Shares of the link time: the post rises, then the boom swings round level; the rest pitches down and telescopes out. */
-  riseShare: 0.15,
-  swingShare: 0.3,
-  /** Seconds to pull back in and lie down again once unplugged. */
-  retractSeconds: 1.4,
+  /** Ginny's belly socket, metres above her feet. The body's underside is about 0.128 m. */
+  portHeight: 0.12,
+  /** Share of the link time spent rising out of the well; the rest leans and seats the plug. */
+  riseShare: 0.45,
+  /** Seconds to drop back into the well once unplugged. */
+  retractSeconds: 1.1,
   /**
-   * Power pulses running down the boom while Percy charges her: count, and speed in
+   * Power pulses running up the pin while Percy charges her: count, and speed in
    * metres a second at the stock charge; faster and brighter with each Charge link.
    */
-  pulseCount: 4,
-  pulseSpeed: 2.2,
-  pulseRadius: 0.022,
+  pulseCount: 3,
+  pulseSpeed: 0.18,
+  pulseRadius: 0.014,
   pulseColour: '#8ff0ff',
   /** Glow round the plug while power flows, metres, and how fast it throbs (Hz at the stock charge). */
-  glowRadius: 0.06,
+  glowRadius: 0.028,
   glowHz: 1.6,
 } as const
 

@@ -4,18 +4,20 @@ import { timeTuning } from '../config/time.ts'
 import { batteryFraction, fullBattery } from '../game/power.ts'
 import { saveConfig } from '../config/tuning.ts'
 import { beginInstall, powerFor } from '../game/upgrades.ts'
+import { beginRepair, landOnLegs, planRepair } from '../game/legs.ts'
+import type { Touchdown } from '../game/flight.ts'
 import { sandboxOn } from './sandbox.ts'
 import {
   campaignFromSave,
   cleanPanel,
   cloneCampaign,
   completeMissionNow,
+  exploreAt,
   focusMission,
   planInstall,
   planSleep,
   sleepStep,
   handOverNow,
-  requestCharge,
   stepCampaign,
   takePhoto,
   takeSampleNow,
@@ -31,7 +33,8 @@ import {
   type SleepRun,
 } from '../game/campaign.ts'
 import { discardMaterial } from '../game/lab.ts'
-import type { ShutterContext } from '../game/mission.ts'
+import type { CameraView, ShutterContext } from '../game/mission.ts'
+import { dropWaypoint, tagDeposit } from '../game/waypoints.ts'
 import { spawnMoved, type CraftNearRover, type SpawnPose } from '../game/rover.ts'
 import { readResume, saveFromCampaign, subscribeSaveRehydrate, useSave, writeResume, type ResumePose } from './save.ts'
 
@@ -51,8 +54,6 @@ type CampaignStore = {
   sample: (context: ShutterContext) => void
   /** F on Percy's pad: open the sample box for its arm. True when samples went over. */
   handOver: (onPad: boolean, rotorsStopped: boolean) => boolean
-  /** C in the workshop: ask Percy for a charge. True when it agreed. */
-  requestCharge: (onPad: boolean) => boolean
   /** The message card was closed: mark message `id` read. */
   readMessage: (id: string) => void
   tick: (tick: CampaignTick) => void
@@ -74,6 +75,10 @@ type CampaignStore = {
    * plays like a short sleep and the upgrade goes on at its end, which commits the save.
    */
   buy: (id: string) => void
+  /** Workshop: pay for a leg repair and start Percy's arm on it, like an install. */
+  repairLegs: () => void
+  /** Ginny has just settled after a touchdown: add any leg damage, with a hint. */
+  noteTouchdown: (touchdown: Touchdown, invulnerable: boolean) => void
   /** Percy's arm has blown the dust off the panel. The scene plays the motion first. */
   clean: (onPad: boolean) => void
   /** Parked on Percy's deck pad: Ginny's spot becomes the restart point, and the save is refreshed. */
@@ -97,6 +102,12 @@ type CampaignStore = {
   discard: (material: string) => void
   /** The board showed the science team's messages. */
   readMessages: () => void
+  /** Ginny is at (x, z), `agl` metres up: the map's explored mask grows round her. */
+  explore: (x: number, z: number, agl: number) => void
+  /** T in the onboard camera: tag the deposit in the middle of `view` and set a waypoint on it. */
+  tag: (view: CameraView | undefined) => void
+  /** The map: remove the waypoint on deposit `id`. */
+  removeWaypoint: (id: string) => void
 }
 
 function diverged(live: Campaign, saved: Campaign): boolean {
@@ -115,6 +126,9 @@ function diverged(live: Campaign, saved: Campaign): boolean {
   if (live.seen.length !== saved.seen.length) return true
   if (live.messages.filter((item) => item.read).length !== saved.messages.filter((item) => item.read).length) return true
   if (Math.abs(live.panelDust - saved.panelDust) > 0.01) return true
+  if (live.legDamage !== saved.legDamage) return true
+  if (live.explored !== saved.explored || live.identified.length !== saved.identified.length) return true
+  if (JSON.stringify(live.waypoints) !== JSON.stringify(saved.waypoints)) return true
   if (live.spawn && spawnMoved(saved.spawn, live.spawn)) return true
   return live.missions.some(
     (mission, index) =>
@@ -216,11 +230,6 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     set({ live })
     return live.carried.length < before.carried.length
   },
-  requestCharge: (onPad) => {
-    const live = requestCharge(get().live, onPad)
-    set({ live })
-    return live.chargeRequested === true
-  },
   readMessage: (id) => {
     const live = get().live
     if (!live.messages.some((item) => item.id === id && !item.read)) return
@@ -271,6 +280,19 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     const run = planInstall(started.campaign, id)
     set({ live: started.campaign, sleep: run, spoolDown: true })
   },
+  repairLegs: () => {
+    if (get().sleep) return
+    const started = beginRepair(get().live)
+    if (!started.ok) {
+      set({ live: started.campaign })
+      return
+    }
+    set({ live: started.campaign, sleep: planRepair(started.campaign), spoolDown: true })
+  },
+  noteTouchdown: (touchdown, invulnerable) => {
+    const live = landOnLegs(get().live, touchdown, invulnerable)
+    if (live !== get().live) set({ live })
+  },
   clean: (onPad) => {
     set({ live: cleanPanel(get().live) })
     if (onPad) get().commit()
@@ -305,9 +327,12 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
   },
   restore: () => {
     const noticeId = get().live.noticeId + 1
-    // Back to the last liftoff; before any flight, the save point.
+    // Back to the last liftoff; before any flight, the save point. Ginny herself always
+    // goes back onto Percy's pad, wherever the rewound Percy is.
     const start = get().flightStart
-    const point = start ? { ...start.campaign, spawn: { ...start.craft } } : get().savePoint
+    const from = start ? start.campaign : get().savePoint
+    const craft = start ? start.craft : spawnPose(from)
+    const point = { ...from, spawn: { ...craft, padYaw: craft.padYaw ?? 0 } }
     // The log runs on through a crash: what happened still happened, and the restart joins it.
     const live = { ...cloneCampaign(point), log: get().live.log.map((item) => ({ ...item })), notice: restartNotice(point), noticeId }
     set({ live, spoolDown: true, sleep: null })
@@ -325,6 +350,17 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
   },
   readMessages: () => {
     set({ live: readMessages(get().live) })
+  },
+  explore: (x, z, agl) => {
+    const live = exploreAt(get().live, x, z, agl)
+    if (live !== get().live) set({ live })
+  },
+  tag: (view) => {
+    set({ live: tagDeposit(get().live, view) })
+  },
+  removeWaypoint: (id) => {
+    const live = dropWaypoint(get().live, id)
+    if (live !== get().live) set({ live })
   },
   dismiss: (id) => {
     set({ live: readLog(get().live, id) })

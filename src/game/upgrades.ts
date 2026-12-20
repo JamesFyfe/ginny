@@ -9,7 +9,8 @@ import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { powerTuning } from '../config/power.ts'
 import { storeTuning } from '../config/deposits.ts'
 import { radioTuning, type RadioConfig } from '../config/radio.ts'
-import { flightTuning } from '../config/tuning.ts'
+import { legTuning } from '../config/legs.ts'
+import { cameraTuning, flightTuning } from '../config/tuning.ts'
 import type { Campaign } from './campaign.ts'
 import type { DustConfig } from './dust.ts'
 import type { FlightConfig } from './flight.ts'
@@ -37,6 +38,7 @@ export const upgradeParts = [
   'flashlight',
   'heater',
   'rack',
+  'filter',
 ] as const
 
 export type UpgradePart = (typeof upgradeParts)[number]
@@ -46,7 +48,7 @@ export type UpgradeEffects = {
   capacityWh?: number
   /** Panel peak target, W. */
   panelPeakWatts?: number
-  /** Watts Percy feeds in when Ginny is parked within arm's reach. Highest owned target wins. */
+  /** Watts Percy feeds in when Ginny is parked on its pad. Highest owned target wins. */
   percyChargeWatts?: number
   /** Radio range target, m. */
   radioRangeMetres?: number
@@ -60,8 +62,12 @@ export type UpgradeEffects = {
   hoverPowerScale?: number
   /** Multiplies full-collective thrust (better blades). */
   thrustScale?: number
-  /** Multiplies the touchdown speed and skid load a leg survives. */
+  /** Multiplies the touchdown speed and skid load a leg survives before it breaks. */
   legStrengthScale?: number
+  /** Added to the touchdown speed the legs take without damage, m/s (legTuning.safeTouchdown). */
+  safeTouchdownBonus?: number
+  /** Multiplies the leg damage a hard landing does. */
+  legDamageScale?: number
   /** Leg shock absorbers: how fast a bounce dies away while a foot is down, 1/s. Adds up. */
   legDamping?: number
   /** Multiplies how fast rotor wash coats the solar panel. */
@@ -82,8 +88,10 @@ export type UpgradeEffects = {
   radar?: number
   /** Multiplies the battery's night heating draw (Battery heater: 0.5). */
   heaterScale?: number
-  /** Multiplies shot radii (Camera II's zoom lets pictures be taken from further). */
-  shotRadiusScale?: number
+  /** The onboard camera's top zoom, target (Camera II). Default cameraTuning.zoomStockMax. */
+  maxZoom?: number
+  /** 1: the mineral filter is fitted: the onboard camera outlines deposits in range, by material. */
+  mineralFilter?: number
   /** Units Percy's store holds, target. Default storeTuning.baseSlots. */
   storeSlots?: number
 }
@@ -135,6 +143,8 @@ const effectKeys = [
   'hoverPowerScale',
   'thrustScale',
   'legStrengthScale',
+  'safeTouchdownBonus',
+  'legDamageScale',
   'legDamping',
   'dustRateScale',
   'windScale',
@@ -145,7 +155,8 @@ const effectKeys = [
   'spectrometer',
   'radar',
   'heaterScale',
-  'shotRadiusScale',
+  'maxZoom',
+  'mineralFilter',
   'storeSlots',
 ] as const satisfies readonly (keyof UpgradeEffects)[]
 
@@ -155,10 +166,10 @@ const scaleKeys = [
   'hoverPowerScale',
   'thrustScale',
   'legStrengthScale',
+  'legDamageScale',
   'dustRateScale',
   'windScale',
   'heaterScale',
-  'shotRadiusScale',
 ] as const satisfies readonly (keyof UpgradeEffects)[]
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -415,6 +426,8 @@ type Combined = {
   hoverPowerScale: number
   thrustScale: number
   legStrengthScale: number
+  safeTouchdownBonus: number
+  legDamageScale: number
   legDamping: number
   dustRateScale: number
   windScale: number
@@ -428,6 +441,8 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     hoverPowerScale: 1,
     thrustScale: 1,
     legStrengthScale: 1,
+    safeTouchdownBonus: 0,
+    legDamageScale: 1,
     legDamping: 0,
     dustRateScale: 1,
     windScale: 1,
@@ -447,6 +462,8 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     total.hoverPowerScale *= effects.hoverPowerScale ?? 1
     total.thrustScale *= effects.thrustScale ?? 1
     total.legStrengthScale *= effects.legStrengthScale ?? 1
+    total.safeTouchdownBonus += effects.safeTouchdownBonus ?? 0
+    total.legDamageScale *= effects.legDamageScale ?? 1
     total.legDamping += effects.legDamping ?? 0
     total.dustRateScale *= effects.dustRateScale ?? 1
     total.windScale *= effects.windScale ?? 1
@@ -527,6 +544,14 @@ export function flightConfigFor(
 
 let cache: { base: FlightConfig; key: string; defs: readonly UpgradeDef[]; config: FlightConfig } | null = null
 
+/** What the fitted legs take: the safe touchdown speed, m/s, and the share of damage a hard landing does. */
+export type LegStats = { safeTouchdown: number; damageScale: number }
+
+export function legStatsFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): LegStats {
+  const total = combine(owned, defs)
+  return { safeTouchdown: legTuning.safeTouchdown + total.safeTouchdownBonus, damageScale: total.legDamageScale }
+}
+
 /* Small helpers so callers don't thread owned lists around */
 
 export function powerFor(campaign: Pick<Campaign, 'owned'>): BatteryConfig {
@@ -568,13 +593,17 @@ export type CraftStats = {
   hoverSeconds: number
   thrustToWeight: number
   panelPeakWatts: number
-  /** Watts from Percy when parked within arm's reach. */
+  /** Watts from Percy when parked on its pad. */
   percyChargeWatts: number
   /** Best link rate, right beside Percy, kilobits per second. */
   peakUploadKbps: number
   radioRangeMetres: number
-  /** Fastest touchdown the legs survive, m/s. */
+  /** Fastest touchdown the legs take without damage, m/s. */
   safeLandingSpeed: number
+  /** Touchdown speed that breaks a sound leg, m/s. */
+  legBreakSpeed: number
+  /** Share of the stock leg damage a hard landing does, 1 is stock. */
+  legDamage: number
   /** Share of the stock dust build-up, 1 is stock. */
   dustRate: number
   /** Share of the wind's push the craft feels, 1 is stock. */
@@ -591,8 +620,10 @@ export type CraftStats = {
   radar: number
   /** 1 with the landing light fitted. */
   landingLight: number
-  /** How far a shot can be taken from, 1 is stock. */
-  shotReach: number
+  /** The onboard camera's top zoom, ×. */
+  maxZoom: number
+  /** 1 with the mineral filter fitted. */
+  mineralFilter: number
   /** Share of the stock night heating draw, 1 is stock. */
   heaterDraw: number
   /** Units Percy's store holds. */
@@ -618,7 +649,9 @@ export function craftStats(
     percyChargeWatts: percyChargeFor(owned, defs),
     peakUploadKbps: (radio.nearBytesPerSecond * 8) / 1000,
     radioRangeMetres: radio.maxRangeMetres,
-    safeLandingSpeed: flight.hardLandingSpeed,
+    safeLandingSpeed: legStatsFor(owned, defs).safeTouchdown,
+    legBreakSpeed: flight.hardLandingSpeed,
+    legDamage: total.legDamageScale,
     dustRate: total.dustRateScale,
     windFelt: total.windScale,
     carryCapacity: carryCapacityFor(owned, defs),
@@ -627,7 +660,8 @@ export function craftStats(
     spectrometer: hasEffect(owned, 'spectrometer', defs) ? 1 : 0,
     radar: hasEffect(owned, 'radar', defs) ? 1 : 0,
     landingLight: hasLandingLight(owned, defs) ? 1 : 0,
-    shotReach: shotRadiusScaleFor(owned, defs),
+    maxZoom: maxZoomFor(owned, defs),
+    mineralFilter: hasMineralFilter(owned, defs) ? 1 : 0,
     heaterDraw: heaterScaleFor(owned, defs),
     storeSlots: storeSlotsFor(owned, defs),
   }
@@ -663,6 +697,8 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   peakUploadKbps: { label: 'Peak upload', better: 'higher', format: (v) => `${Math.round(v)} kbps`, epsilon: 0.5 },
   radioRangeMetres: { label: 'Radio range', better: 'higher', format: (v) => `${Math.round(v)} m`, epsilon: 0.5 },
   safeLandingSpeed: { label: 'Safe touchdown', better: 'higher', format: (v) => `${v.toFixed(1)} m/s`, epsilon: 0.05 },
+  legBreakSpeed: { label: 'Leg-breaking touchdown', better: 'higher', format: (v) => `${v.toFixed(1)} m/s`, epsilon: 0.05 },
+  legDamage: { label: 'Leg damage taken', better: 'lower', format: percent, epsilon: 0.005 },
   dustRate: { label: 'Panel dust build-up', better: 'lower', format: percent, epsilon: 0.005 },
   windFelt: { label: 'Gust push', better: 'lower', format: percent, epsilon: 0.005 },
   carryCapacity: {
@@ -676,7 +712,8 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   spectrometer: { label: 'Spectrometer', better: 'higher', format: fitted, epsilon: 0.5 },
   radar: { label: 'Ground radar', better: 'higher', format: fitted, epsilon: 0.5 },
   landingLight: { label: 'Landing light', better: 'higher', format: fitted, epsilon: 0.5 },
-  shotReach: { label: 'Camera reach', better: 'higher', format: percent, epsilon: 0.005 },
+  maxZoom: { label: 'Camera zoom', better: 'higher', format: (v) => `${+v.toFixed(1)}×`, epsilon: 0.05 },
+  mineralFilter: { label: 'Mineral filter', better: 'higher', format: fitted, epsilon: 0.5 },
   heaterDraw: { label: 'Night heating draw', better: 'lower', format: percent, epsilon: 0.005 },
   storeSlots: { label: "Percy's store", better: 'higher', format: (v) => `${v} units`, epsilon: 0.5 },
 }
@@ -702,7 +739,8 @@ const changeOrder: readonly StatKey[] = [
   'spectrometer',
   'radar',
   'landingLight',
-  'shotReach',
+  'mineralFilter',
+  'maxZoom',
   'heaterDraw',
   'storeSlots',
   'capacityWh',
@@ -711,6 +749,8 @@ const changeOrder: readonly StatKey[] = [
   'panelPeakWatts',
   'percyChargeWatts',
   'safeLandingSpeed',
+  'legDamage',
+  'legBreakSpeed',
   'dustRate',
   'windFelt',
   'hoverSeconds',
@@ -803,6 +843,14 @@ export function heaterScaleFor(owned: readonly string[], defs: readonly UpgradeD
   return product(owned, 'heaterScale', defs)
 }
 
-export function shotRadiusScaleFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
-  return product(owned, 'shotRadiusScale', defs)
+/** The onboard camera's top zoom: cameraTuning.zoomStockMax, or the highest owned target (Camera II). */
+export function maxZoomFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
+  let zoom: number = cameraTuning.zoomStockMax
+  for (const id of owned) zoom = Math.max(zoom, upgradeById(id, defs)?.effects.maxZoom ?? 0)
+  return zoom
+}
+
+/** The mineral filter is fitted: the onboard camera outlines deposits in range. */
+export function hasMineralFilter(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): boolean {
+  return hasEffect(owned, 'mineralFilter', defs)
 }

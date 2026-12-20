@@ -14,6 +14,11 @@ import { dustDevilAt, dustDevilSubject } from './dustDevil.ts'
 import { findById } from './finds.ts'
 import { completionText } from './insight.ts'
 import { depositInView, judgeDeposit, takeDepositSample } from './deposits.ts'
+import { depositById } from '../config/deposits.ts'
+import { exploreTuning } from '../config/exploration.ts'
+import { decodeMask, revealAround, revealCircle, startMask } from './explored.ts'
+import { liveWaypoints, type Waypoint } from './waypoints.ts'
+import { clampZoom, zoomReachScale } from './zoom.ts'
 import {
   addUnits,
   analysisBack,
@@ -75,6 +80,7 @@ import {
   type RoverState,
 } from './rover.ts'
 import { stepVisit } from './roverVisit.ts'
+import { finishRepair } from './legs.ts'
 import { roverVisitTuning } from '../config/rover.ts'
 import { addSeconds, clockAt, formatLocalTime, marsHourSeconds, secondsToSunrise, startSeconds, sunAt, sunFactor } from './time.ts'
 import {
@@ -94,7 +100,7 @@ import {
   powerConfigFor,
   powerFor,
   radioFor,
-  shotRadiusScaleFor,
+  maxZoomFor,
   toolsFor,
   upgradeById,
 } from './upgrades.ts'
@@ -135,6 +141,8 @@ export type Campaign = {
   owned: string[]
   /** 0 is a clean solar panel, 1 is fully coated. */
   panelDust: number
+  /** Landing leg damage, 0 sound … 1 the next hard landing breaks a leg (src/game/legs.ts). */
+  legDamage: number
   /** Null means the pad. */
   spawn: CraftSpawn | null
   /**
@@ -142,13 +150,7 @@ export type Campaign = {
    * Not saved: a reload starts the wait again.
    */
   besideIdle?: number
-  /**
-   * She asked Percy for a charge in the workshop (C): its charge arm reaches for her
-   * whenever she is parked in reach with the rotors stopped, until the pack is full or
-   * she lifts off or leaves.
-   */
-  chargeRequested?: boolean
-  /** She opened the workshop or asked for a charge since landing near Percy: it comes over to her. */
+  /** She opened the workshop since landing near Percy: it comes over to her. */
   percyCalled?: boolean
   /**
    * Whether Percy is going to Ginny (`on`), and how long a change of mind has lasted
@@ -156,7 +158,7 @@ export type Campaign = {
    */
   visitLatch?: { on: boolean; pending: number }
   /**
-   * Real seconds Percy's charge arm has been reaching for Ginny, up to
+   * Real seconds Percy's pad charger has been reaching for Ginny, up to
    * campaignTuning.chargeLinkSeconds, when it is plugged in and Percy's power flows.
    * Back to 0 when she lifts off, moves out of reach or is full. Not saved.
    */
@@ -173,6 +175,15 @@ export type Campaign = {
   deposits: Record<string, number>
   /** Deposits whose first analysis is back (and paid its Insight). */
   depositsAnalysed: string[]
+  /**
+   * What Ginny has seen, for the pop-up map: a bit per cell of exploreGrid
+   * (src/game/explored.ts). Never mutated: revealing makes a new array.
+   */
+  explored: Uint8Array
+  /** Waypoints on tagged deposits (T in the onboard camera), at most waypointTuning.max. */
+  waypoints: Waypoint[]
+  /** Materials identified by tagging a deposit: Resources names them before one is found. */
+  identified: string[]
   /** Percy's finds so far (src/content/finds.json ids). They can open missions. */
   finds: string[]
   /** Messages from the science team, oldest first. */
@@ -261,6 +272,7 @@ export function createCampaign(): Campaign {
     rover: initialRover(),
     owned: [],
     panelDust: 0,
+    legDamage: 0,
     spawn: null,
     carried: [],
     analyses: [],
@@ -268,6 +280,9 @@ export function createCampaign(): Campaign {
     store: {},
     deposits: {},
     depositsAnalysed: [],
+    explored: startMask(),
+    waypoints: [],
+    identified: [],
     finds: [],
     messages: [],
     lightOn: false,
@@ -293,6 +308,7 @@ export function campaignFromSave(saved: {
   rover?: RoverState
   owned?: string[]
   panelDust?: number
+  legDamage?: number
   spawn?: CraftSpawn | null
   carried?: CarriedSample[]
   analyses?: Analysis[]
@@ -302,6 +318,10 @@ export function campaignFromSave(saved: {
   store?: MaterialCounts
   deposits?: Record<string, number>
   depositsAnalysed?: string[]
+  /** The explored mask as base64 (encodeMask). Older saves leave it out. */
+  explored?: string
+  waypoints?: Waypoint[]
+  identified?: string[]
   finds?: string[]
   messages?: TeamMessage[]
   lightOn?: boolean
@@ -328,6 +348,7 @@ export function campaignFromSave(saved: {
     rover: saved.rover ? { ...saved.rover } : initialRover(),
     owned: saved.owned ? [...saved.owned] : [],
     panelDust: saved.panelDust ?? 0,
+    legDamage: saved.legDamage ?? 0,
     spawn: saved.spawn ? { ...saved.spawn } : null,
     carried: (saved.carried ?? []).map((item) => ({ ...item })),
     analyses: (saved.analyses ?? []).map((item) => ({ ...item })),
@@ -336,6 +357,10 @@ export function campaignFromSave(saved: {
     store: { ...(saved.store ?? {}) },
     deposits: { ...(saved.deposits ?? {}) },
     depositsAnalysed: [...(saved.depositsAnalysed ?? [])],
+    // Older saves (or a grid that changed size): the start, plus round wherever Percy is now.
+    explored: decodeMask(saved.explored) ?? olderSaveMask(saved.rover ?? initialRover()),
+    waypoints: (saved.waypoints ?? []).filter((item) => depositById(item.deposit) != null).map((item) => ({ ...item })),
+    identified: [...(saved.identified ?? [])],
     finds: [...(saved.finds ?? [])],
     messages: (saved.messages ?? []).map((item) => ({ ...item })),
     lightOn: saved.lightOn ?? false,
@@ -349,6 +374,24 @@ export function campaignFromSave(saved: {
     hint: '',
     hintId: 0,
   }
+}
+
+/** An older save's explored mask: the start, and round where Percy is now. */
+function olderSaveMask(rover: RoverState): Uint8Array {
+  const at = roverPose(rover)
+  return revealCircle(startMask(), at.x, at.z, exploreTuning.startRadius)
+}
+
+/** Ginny at (x, z), `agl` metres up, sees the ground round her: the map's explored mask grows. */
+export function exploreAt(campaign: Campaign, x: number, z: number, agl: number): Campaign {
+  const explored = revealAround(campaign.explored, x, z, agl)
+  return explored === campaign.explored ? campaign : { ...campaign, explored }
+}
+
+/** Drop waypoints on deposits that are sampled out. */
+export function pruneWaypoints(campaign: Campaign): Campaign {
+  const live = liveWaypoints(campaign)
+  return live.length === campaign.waypoints.length ? campaign : { ...campaign, waypoints: live }
 }
 
 export function cloneCampaign(campaign: Campaign): Campaign {
@@ -369,6 +412,10 @@ export function cloneCampaign(campaign: Campaign): Campaign {
     store: { ...campaign.store },
     deposits: { ...campaign.deposits },
     depositsAnalysed: [...campaign.depositsAnalysed],
+    // The mask is never mutated, so snapshots share it.
+    explored: campaign.explored,
+    waypoints: campaign.waypoints.map((item) => ({ ...item })),
+    identified: [...campaign.identified],
     finds: [...campaign.finds],
     messages: campaign.messages.map((item) => ({ ...item })),
     seen: [...campaign.seen],
@@ -477,7 +524,7 @@ export function takeSampleNow(campaign: Campaign, shutter: ShutterContext): Camp
   if (hit) return { ...takeSample(campaign, hit.def, hit.index), focus: hit.def.id }
   const deposit = depositInView(ctx.x, ctx.z)
   const verdict = deposit ? judgeDeposit(campaign, deposit, ctx) : null
-  if (deposit && verdict?.ok) return takeDepositSample(campaign, deposit)
+  if (deposit && verdict?.ok) return pruneWaypoints(takeDepositSample(campaign, deposit))
   const near = nearestRefusal(campaign, ctx, 'sample')
   if (near) return hint(campaign, `${near.def.title}: ${near.message}`)
   if (deposit && verdict && !verdict.ok) return hint(campaign, `${deposit.label}: ${verdict.message}`)
@@ -592,7 +639,8 @@ export function equipContext(campaign: Campaign, ctx: ShutterContext): ShutterCo
     instruments: instrumentsFor(campaign.owned),
     tools: toolsFor(campaign.owned),
     freeSlots: freeSlots(campaign),
-    radiusScale: shotRadiusScaleFor(campaign.owned),
+    // Zoomed in, pictures count from farther (src/game/zoom.ts), up to the camera's top zoom.
+    radiusScale: zoomReachScale(clampZoom(ctx.view?.zoom ?? 1, maxZoomFor(campaign.owned))),
     roverWorkingHint: ctx.roverWorking ? undefined : roverWorkLine(campaign),
     // Percy's heading for pictures from one side of it, and the dust devil while it lasts.
     rover: { ...ctx.rover, yaw: ctx.rover.yaw ?? roverPose(campaign.rover).yaw },
@@ -763,22 +811,22 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   // Parked, the pack keeps itself warm at night; in flight the motors do.
   const heating = spinning ? 0 : heatingWatts(campaign.owned, campaign.absSeconds, tick.craft ?? null)
   const power = powerFor(campaign)
-  // Asked for in the workshop, parked on the pad and not full: Percy charges her.
+  // Parked on the pad and not full: Percy charges her, with no ask in the workshop.
   const notFull = batteryFraction(campaign.batteryWh, power) < campaignTuning.chargedFraction
   const onPad = tick.grounded === true && tick.onPad === true
-  const chargeRequested = campaign.chargeRequested === true && onPad && notFull
+  const charging = onPad && notFull
   // With holdForGinny, near Percy it stops and waits for Ginny: while she uses it or
   // charges from it, and besideWaitSeconds while she does not.
   const beside = tick.grounded === true && nearPercy(tick.roverDistance)
-  const besideIdle = beside ? (tick.usingPercy || chargeRequested ? 0 : (campaign.besideIdle ?? 0) + tick.dt) : undefined
-  const percyCalled = beside && (campaign.percyCalled === true || tick.callPercy === true || chargeRequested)
-  const called = { ...campaign, besideIdle, percyCalled, chargeRequested }
+  const besideIdle = beside ? (tick.usingPercy || charging ? 0 : (campaign.besideIdle ?? 0) + tick.dt) : undefined
+  const percyCalled = beside && (campaign.percyCalled === true || tick.callPercy === true || charging)
+  const called = { ...campaign, besideIdle, percyCalled }
   const waiting = waitingForGinny(called, tick.roverDistance, beside)
   const { rover, visitLatch } = visitStep(campaign.rover, campaign.visitLatch, tick, spinning, waiting, percyCalled)
-  // The charge arm reaches over, and Percy's power flows once it is plugged in, only with the
+  // The pad charger rises, and Percy's power flows once it is plugged in, only with the
   // rotors stopped and Percy done coming over (not pausing, turning or driving to her).
   const percyReady = visitLatch.pending === 0 && (!visitLatch.on || (rover.visit != null && !rover.visit.moving))
-  const wantsCharge = chargeRequested && !spinning && percyReady
+  const wantsCharge = charging && !spinning && percyReady
   const topUp = wantsCharge && chargeLinked(campaign) ? percyChargeFor(campaign.owned) : 0
   const chargeLink = wantsCharge ? Math.min(campaignTuning.chargeLinkSeconds, (campaign.chargeLink ?? 0) + tick.dt) : 0
   const panel = panelFactor(campaign.panelDust)
@@ -996,6 +1044,8 @@ export type SleepRun = {
   rover?: RoverState
   /** For an install: the upgrade being fitted. */
   upgradeId?: string
+  /** For an install: the arm is repairing the legs instead (src/game/legs.ts). */
+  repair?: boolean
 }
 
 /**
@@ -1079,7 +1129,7 @@ export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: nu
 /**
  * Sleeps up to `slice` more game seconds of `run`, with the radio path as it is
  * now. `done` once the time is up or the goal is met (or, sending, the link is lost).
- * `onPad`: asleep on Percy's deck pad, where its charge arm reaches her.
+ * `onPad`: asleep on Percy's deck pad, where its pad charger reaches her.
  */
 export function sleepStep(
   campaign: Campaign,
@@ -1115,6 +1165,7 @@ function sleepGoalMet(campaign: Campaign, run: SleepRun, roverDistance: number):
 
 /** The line on waking: an award stands on its own; otherwise how long, and anything that went wrong. */
 export function wakeFromSleep(campaign: Campaign, run: SleepRun, roverDistance: number): Campaign {
+  if (run.goal === 'install' && run.repair) return finishRepair(campaign)
   if (run.goal === 'install' && run.upgradeId) {
     return finishInstall(campaign, run.upgradeId)
   }
@@ -1145,16 +1196,15 @@ function advanceWait(
     undefined,
     (offset) =>
       heatingWatts(campaign.owned, addSeconds(campaign.absSeconds, offset), craft ?? null) -
-      (campaign.chargeRequested ? percyChargeWatts(onPad, campaign.owned) : 0),
+      (onPad ? percyChargeWatts(true, campaign.owned) : 0),
   )
   const absSeconds = addSeconds(campaign.absSeconds, seconds)
-  // Asleep on Percy's pad, its charge arm is plugged in for as long as the pack takes in power.
+  // Asleep on Percy's pad, its pad charger is plugged in for as long as the pack takes in power.
   const needsCharge = batteryFraction(batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction
-  const chargeLink = campaign.chargeRequested && onPad && needsCharge ? campaignTuning.chargeLinkSeconds : 0
+  const chargeLink = onPad && needsCharge ? campaignTuning.chargeLinkSeconds : 0
   // Step in two so an analysis that returns part way through can pay before the rest.
-  const chargeRequested = campaign.chargeRequested === true && needsCharge
   const next = labStep(
-    advanceOutbound({ ...campaign, batteryWh, absSeconds, chargeLink, chargeRequested }, seconds, roverDistance),
+    advanceOutbound({ ...campaign, batteryWh, absSeconds, chargeLink }, seconds, roverDistance),
   )
   // Asleep and not held, Percy is back on its route at once: no drive back to see.
   const onRoute =
@@ -1299,28 +1349,10 @@ export function nearPercy(roverDistance: number): boolean {
 
 /** Parked on Percy's pad with a pack that is not yet full: Percy is charging her. */
 export function chargingFromPercy(
-  campaign: Pick<Campaign, 'batteryWh' | 'owned' | 'chargeRequested'>,
+  campaign: Pick<Campaign, 'batteryWh' | 'owned'>,
   onPad: boolean,
 ): boolean {
-  return (
-    campaign.chargeRequested === true &&
-    onPad &&
-    batteryFraction(campaign.batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction
-  )
-}
-
-/**
- * C in the workshop: ask Percy for a charge. Its charge arm reaches back to her on the
- * pad once the rotors are stopped. Refused off the pad or with a full pack.
- */
-export function requestCharge(campaign: Campaign, onPad: boolean): Campaign {
-  if (!onPad) return hint(campaign, landOnPadHint)
-  if (batteryFraction(campaign.batteryWh, powerFor(campaign)) >= campaignTuning.chargedFraction) {
-    return hint(campaign, 'The battery is already full.')
-  }
-  // With comeOver, asking calls Percy over at once, with no settling pause.
-  const visitLatch = roverVisitTuning.comeOver ? { on: true, pending: 0 } : campaign.visitLatch
-  return { ...campaign, chargeRequested: true, percyCalled: true, besideIdle: 0, visitLatch }
+  return onPad && batteryFraction(campaign.batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction
 }
 
 /**
@@ -1336,12 +1368,12 @@ export function waitingForGinny(
   return grounded && nearPercy(roverDistance) && (campaign.besideIdle ?? 0) < campaignTuning.besideWaitSeconds
 }
 
-/** Percy's charge arm is plugged into Ginny: its power flows (see chargeLinkSeconds). */
+/** Percy's pad charger is plugged into Ginny: its power flows (see chargeLinkSeconds). */
 export function chargeLinked(campaign: Pick<Campaign, 'chargeLink'>): boolean {
   return (campaign.chargeLink ?? 0) >= campaignTuning.chargeLinkSeconds
 }
 
-/** How far Percy's charge arm is through reaching for Ginny, 0 stowed .. 1 plugged in. */
+/** How far Percy's pad charger is through reaching for Ginny, 0 stowed .. 1 plugged in. */
 export function chargeLinkProgress(campaign: Pick<Campaign, 'chargeLink'>): number {
   return Math.min(1, Math.max(0, (campaign.chargeLink ?? 0) / campaignTuning.chargeLinkSeconds))
 }

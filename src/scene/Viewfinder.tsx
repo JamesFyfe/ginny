@@ -1,6 +1,7 @@
 import { shutterHit } from '../game/campaign.ts'
 import { roverActivity, roverPose } from '../game/rover.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { hasMineralFilter } from '../game/upgrades.ts'
 import { roverDriving } from './roverRig.ts'
 import { hudShutterContext, shutterVerb, useFlightHud } from './hud.ts'
 
@@ -23,6 +24,7 @@ export function Viewfinder() {
   const hint = hit ? `${shutterVerb(hit.def.shots[hit.index])} · counts for ${hit.def.title}` : 'P to capture'
   const tilt = Math.round(hud.cameraTiltDeg)
   const pan = Math.round(hud.cameraPanDeg)
+  const filter = hasMineralFilter(live.owned)
 
   return (
     <div className="viewfinder" aria-hidden="true">
@@ -35,8 +37,12 @@ export function Viewfinder() {
         <i className="vf-dot" />
         REC · Nav cam · tilt {tilt <= 0 ? `${-tilt}° up` : `${tilt}° down`}
         {pan !== 0 ? ` · pan ${Math.abs(pan)}° ${pan > 0 ? 'right' : 'left'}` : ''}
+        {` · ${hud.cameraZoom.toFixed(1)}× of ${hud.maxZoom}×`}
+        {filter ? ' · Multispectral' : ''}
       </span>
-      <span className={ready ? 'vf-hint ready' : 'vf-hint'}>{hint}</span>
+      <span className={ready ? 'vf-hint ready' : 'vf-hint'}>
+        {hint} · T tags
+      </span>
     </div>
   )
 }

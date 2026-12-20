@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { campaignTuning } from '../config/campaign.ts'
-import { roverStops } from '../config/rover.ts'
+import { roverStops, roverTuning } from '../config/rover.ts'
 import { timeTuning } from '../config/time.ts'
-import { createCampaign, type Campaign } from './campaign.ts'
+import { createCampaign, sunriseWakeSeconds, type Campaign } from './campaign.ts'
 import { roverRoute } from './rover.ts'
 import { nothingToFly, realWait, sleepOffers } from './sleep.ts'
-import { marsHourSeconds } from './time.ts'
+import { clockAt, marsHourSeconds, sunAt } from './time.ts'
 
 const hr = marsHourSeconds(timeTuning)
 const at = (hour: number) => hour * hr
 const far = { roverDistance: 200 }
 const beside = { roverDistance: campaignTuning.armRadius - 1 }
+/** On Percy's deck pad. */
+const onPad = { roverDistance: 2, onPad: true }
 
 /** Nothing on the board to fly: every mission done or locked. */
 function idle(campaign: Campaign): Campaign {
@@ -22,7 +24,7 @@ function idle(campaign: Campaign): Campaign {
   }
 }
 
-const goals = (campaign: Campaign, context: { roverDistance: number }) => sleepOffers(campaign, context).map((offer) => offer.goal)
+const goals = (campaign: Campaign, context: { roverDistance: number; onPad?: boolean }) => sleepOffers(campaign, context).map((offer) => offer.goal)
 
 describe('the sleep prompt', () => {
   it('stays away by day with a full pack and missions to fly', () => {
@@ -31,9 +33,23 @@ describe('the sleep prompt', () => {
     expect(goals(day, far)).toEqual([])
   })
 
-  it('offers the morning in the evening and at night', () => {
+  it('offers the morning a bit before sunset, and at night', () => {
+    const lead = roverTuning.driveEndHour - campaignTuning.eveningLeadHours
+    expect(goals({ ...createCampaign(), absSeconds: at(lead - 0.1) }, far)).toEqual([])
+    expect(goals({ ...createCampaign(), absSeconds: at(lead + 0.1) }, far)).toEqual(['sunrise'])
+    expect(sunAt(at(lead + 0.1), timeTuning).elevation).toBeGreaterThan(0)
     expect(goals({ ...createCampaign(), absSeconds: at(18.1) }, far)).toEqual(['sunrise'])
     expect(goals({ ...createCampaign(), absSeconds: at(23) }, far)).toEqual(['sunrise'])
+  })
+
+  it('wakes from the night before Percy starts driving, and Percy rolls shortly after', () => {
+    const evening = at(18.1)
+    const wakeAfter = sunriseWakeSeconds(evening)
+    expect(wakeAfter).not.toBeNull()
+    const wakeHour = clockAt(evening + wakeAfter!, timeTuning).hour
+    expect(sunAt(evening + wakeAfter!, timeTuning).elevation).toBeGreaterThan(0)
+    expect(wakeHour).toBeLessThan(roverTuning.driveStartHour)
+    expect(roverTuning.driveStartHour - wakeHour).toBeLessThan(0.5)
   })
 
   it('offers a charge only when it would take a while awake', () => {
@@ -44,22 +60,22 @@ describe('the sleep prompt', () => {
     expect(goals(nearly, beside)).toEqual([])
   })
 
-  it('offers a charge at night beside Percy, after the morning', () => {
+  it("offers a charge at night on Percy's pad, after the morning", () => {
     const night = { ...createCampaign(), absSeconds: at(23), batteryWh: 2 }
-    // Only once she has asked Percy for a charge.
+    expect(goals(night, onPad)).toEqual(['sunrise', 'charge'])
+    // On the ground beside it Percy cannot reach her.
     expect(goals(night, beside)).toEqual(['sunrise'])
-    expect(goals({ ...night, chargeRequested: true }, beside)).toEqual(['sunrise', 'charge'])
   })
 
-  it('offers to wait for Percy only when there is nothing to fly, and not while it charges Ginny', () => {
+  it('offers to wait for Percy only when there is nothing to fly, even while it charges her on its pad', () => {
     const d = roverRoute.stopDistances
     const driving = idle({ ...createCampaign(), absSeconds: at(10), rover: { distance: d[0] + 50, stop: 0 } })
     const offers = sleepOffers(driving, far)
     expect(offers.map((offer) => offer.goal)).toEqual(['parked'])
     expect(offers[0].action).toBe(`Sleep until Percy reaches ${roverStops[1].name}`)
-    // Beside it with a full pack, Percy goes on after a minute; charging her, it stays.
+    // Percy drives on with her aboard, charging or not.
     expect(goals(driving, beside)).toEqual(['parked'])
-    expect(goals({ ...driving, batteryWh: 2, chargeRequested: true }, beside)).not.toContain('parked')
+    expect(goals({ ...driving, batteryWh: 2 }, onPad)).toContain('parked')
     // With a mission on the board, there is something to do instead.
     expect(goals({ ...driving, missions: createCampaign().missions }, far)).toEqual([])
   })

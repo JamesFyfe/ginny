@@ -164,7 +164,7 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
       normals[v * 3] = normal.x
       normals[v * 3 + 1] = normal.y
       normals[v * 3 + 2] = normal.z
-      groundColor(x, z, normal, config, colors, v * 3)
+      groundColor(x, z, normal, config, colors, v * 3, y)
       uvs[v * 2] = x / 3.5
       uvs[v * 2 + 1] = z / 3.5
     }

@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 import { useSandbox } from '../state/sandbox.ts'
-import { useSurvey } from './survey.ts'
 
 /**
  * Free fly: a sandbox camera that leaves Ginny behind and flies anywhere, with
@@ -10,7 +9,6 @@ export const useFreeFly = create<{ on: boolean }>(() => ({ on: false }))
 
 export function setFreeFly(on: boolean) {
   if (on && !useSandbox.getState().on) return
-  if (on) useSurvey.setState({ on: false })
   useFreeFly.setState({ on })
 }
 
@@ -23,14 +21,9 @@ useSandbox.subscribe((state) => {
   if (!state.on && useFreeFly.getState().on) useFreeFly.setState({ on: false })
 })
 
-// The survey view and free fly both take the camera; the newer one wins.
-useSurvey.subscribe((state) => {
-  if (state.on && useFreeFly.getState().on) useFreeFly.setState({ on: false })
-})
-
-/** The camera has left Ginny: the survey view or free fly. The craft holds still meanwhile. */
+/** The camera has left Ginny (free fly). The craft holds still meanwhile. */
 export function cameraDetached(): boolean {
-  return useSurvey.getState().on || useFreeFly.getState().on
+  return useFreeFly.getState().on
 }
 
 export const freeFlyTuning = {

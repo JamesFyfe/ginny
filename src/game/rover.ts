@@ -885,8 +885,9 @@ export function spawnMoved(saved: SpawnPose | null, now: SpawnPose): boolean {
 const footReach = 0.45
 
 /**
- * Where a restart puts Ginny: the saved spot on the ground or on Percy's deck pad, or
- * the landing pad when there is none.
+ * Where Ginny is put: on Percy's deck pad (a new game, a crash or restart, a resume
+ * point on the pad) when Percy's body is given, or her saved spot on the ground. With
+ * no body and no spot, the landing pad beside Percy.
  * The height is the highest ground under the feet, so it settles down rather than up.
  */
 export function spawnStart(
@@ -895,8 +896,10 @@ export function spawnStart(
   /** Percy's body now: a spot on its pad (padYaw) is put back on the pad wherever it is. */
   rover?: RoverBody,
 ): { position: Vec3; yaw: number } {
-  if (spawn?.padYaw != null && rover) {
-    const seat = padSeat(rover, spawn.padYaw)
+  // A new game starts on the pad too, facing the way Percy does.
+  const padYaw = spawn ? spawn.padYaw : 0
+  if (padYaw != null && rover) {
+    const seat = padSeat(rover, padYaw)
     return { position: seat.position, yaw: quatToEuler(seat.orientation).yaw }
   }
   if (!spawn) {

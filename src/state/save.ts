@@ -12,7 +12,9 @@ import {
   type StoredFile,
   type TeamMessage,
 } from '../game/campaign.ts'
+import { encodeMask } from '../game/explored.ts'
 import type { MaterialCounts } from '../game/materials.ts'
+import type { Waypoint } from '../game/waypoints.ts'
 import type { MissionState } from '../game/mission.ts'
 import type { RoverState } from '../game/rover.ts'
 
@@ -27,6 +29,8 @@ export type SaveState = {
   rover: RoverState
   owned: string[]
   panelDust: number
+  /** Landing leg damage, 0..1. Older saves leave it out. */
+  legDamage?: number
   spawn: CraftSpawn | null
   carried: CarriedSample[]
   analyses: Analysis[]
@@ -39,6 +43,12 @@ export type SaveState = {
   deposits?: Record<string, number>
   /** Deposits whose first analysis is back. Older saves leave it out. */
   depositsAnalysed?: string[]
+  /** The map's explored mask, base64 (src/game/explored.ts). Older saves leave it out. */
+  explored?: string
+  /** Waypoints on tagged deposits. Older saves leave it out. */
+  waypoints?: Waypoint[]
+  /** Materials identified by tagging. Older saves leave it out. */
+  identified?: string[]
   finds: string[]
   messages: TeamMessage[]
   lightOn: boolean
@@ -93,6 +103,7 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     rover: { ...campaign.rover },
     owned: [...campaign.owned],
     panelDust: campaign.panelDust,
+    legDamage: campaign.legDamage,
     spawn: campaign.spawn ? { ...campaign.spawn } : null,
     carried: campaign.carried.map((item) => ({ ...item })),
     analyses: campaign.analyses.map((item) => ({ ...item })),
@@ -100,6 +111,9 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     store: { ...campaign.store },
     deposits: { ...campaign.deposits },
     depositsAnalysed: [...campaign.depositsAnalysed],
+    explored: encodeMask(campaign.explored),
+    waypoints: campaign.waypoints.map((item) => ({ ...item })),
+    identified: [...campaign.identified],
     finds: [...campaign.finds],
     messages: campaign.messages.map((item) => ({ ...item })),
     lightOn: campaign.lightOn,

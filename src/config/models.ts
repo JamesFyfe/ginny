@@ -3,6 +3,10 @@
 export const modelFiles = {
   ingenuity: 'models/ingenuity.glb',
   perseverance: 'models/perseverance.glb',
+  /** Percy's deck pad mechanism, ours (scripts/generate-pad.py). */
+  deckPad: 'models/deck_pad.glb',
+  /** Ginny's belly charge socket, ours (scripts/generate-charge-port.py). */
+  chargePort: 'models/charge_port.glb',
 } as const
 
 export function modelUrl(file: string): string {

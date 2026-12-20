@@ -1,0 +1,67 @@
+/**
+ * The pop-up map (M), the explored mask, waypoints and tagging deposits
+ * (docs/map.md, "The map"; docs/upgrades.md, "Materials"). Rules are in
+ * src/game/explored.ts and src/game/waypoints.ts.
+ */
+import { playArea } from './playArea.ts'
+
+/** What Ginny has seen: a coarse bit grid over the meshed world, saved in the campaign. */
+export const exploreTuning = {
+  /** World bounds of the grid and the map image: the map square plus its sand margin. */
+  bounds: playArea.bounds,
+  /** Metres per cell. 25 m gives 422 × 237 cells, about 12.5 kB as bits. */
+  cellMetres: 25,
+  /** Reveal radius around Ginny on the ground, m. */
+  groundRadius: 90,
+  /** Extra reveal radius per metre of height above the ground. */
+  perMetreAgl: 2.5,
+  /** Largest reveal radius, m. */
+  maxRadius: 650,
+  /** Explored from the start: this far round the pad, m. */
+  startRadius: 450,
+  /** Ginny must move this far (m, height counted too) before the mask is checked again. */
+  checkEveryMetres: 6,
+} as const
+
+/** Waypoints set by tagging deposits (T in the onboard camera). */
+export const waypointTuning = {
+  /** At most this many at once; a further tag is refused until one is removed on the map. */
+  max: 3,
+  /** One colour per slot: on the compass, the map and the filter outline. Clear of Percy's orange, the mission blue and urgent pink. */
+  colors: ['#c58cff', '#5ee0c2', '#ece35a'],
+} as const
+
+/**
+ * Identifying a deposit from the onboard camera (T): it must be near the middle
+ * of the picture, in sight and within base + perSize × its size metres, times the
+ * zoom (a longer lens resolves farther). The Multispectral filter outlines deposits
+ * within the same range.
+ */
+export const identifyTuning = {
+  baseMetres: 60,
+  perSize: 5,
+  /** Range grows as zoom to this power: linear, since identifying is about resolution. */
+  zoomExponent: 1,
+  /** Near the middle: within this share of the frame cone (missions' framing.halfAngle). */
+  coneShare: 1,
+  /** The filter re-checks line of sight this often, real seconds. */
+  filterCheckSeconds: 0.25,
+} as const
+
+/** The map images: built once from the terrain, in a worker (src/scene/mapImage.ts). */
+export const mapImageTuning = {
+  /** Metres per pixel of the explored (sharp) image. */
+  metresPerPixel: 8,
+  /** The unexplored image is this many times coarser, then blurred up. */
+  lowFactor: 10,
+  /** Unexplored: share of colour kept (the rest goes grey) and brightness. */
+  lowSaturation: 0.5,
+  lowBrightness: 0.8,
+  /** Extra hillshade over the ground colours, 0 none. Lit from the north-west. */
+  shade: 0.45,
+  /** Real ms after start before the image is built, so it does not compete with the first terrain. */
+  buildDelayMs: 6000,
+  /** Map window zoom limits, pixels per metre on screen. */
+  minScale: 0.04,
+  maxScale: 2,
+} as const

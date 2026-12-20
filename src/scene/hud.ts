@@ -22,6 +22,9 @@ export type HudState = FlightReadout & {
   cameraTiltDeg: number
   /** Onboard camera pan right of the nose, degrees. */
   cameraPanDeg: number
+  /** Onboard camera zoom, ×, and the most the fitted camera allows. */
+  cameraZoom: number
+  maxZoom: number
   /** Campaign time Ginny was last in the air, s. -Infinity until she flies. */
   lastAirborneAt: number
   /** Ginny's onboard camera, whichever view is on screen, for checking what is in the picture. */
@@ -32,6 +35,10 @@ export type HudState = FlightReadout & {
   paused: boolean
   /** Near the edge of the world, or shut down for flying past it. */
   boundary: 'clear' | 'warn' | 'terminated'
+  /** Smoothed energy per distance, Wh/km, or null while hovering or parked (src/game/efficiency.ts). */
+  whPerKm: number | null
+  /** The best steady-cruise Wh/km for the fitted upgrades. */
+  bestWhPerKm: number
 }
 
 export const useFlightHud = create<HudState>(() => ({
@@ -63,11 +70,15 @@ export const useFlightHud = create<HudState>(() => ({
   craftZ: 0,
   cameraTiltDeg: 0,
   cameraPanDeg: 0,
+  cameraZoom: 1,
+  maxZoom: 2,
   lastAirborneAt: Number.NEGATIVE_INFINITY,
   view: null,
   roverY: 0,
   paused: false,
   boundary: 'clear',
+  whPerKm: null,
+  bestWhPerKm: 0,
 }))
 
 /**

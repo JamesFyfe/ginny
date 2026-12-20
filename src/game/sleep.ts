@@ -6,7 +6,7 @@
  */
 
 import { campaignTuning } from '../config/campaign.ts'
-import { roverVisitTuning } from '../config/rover.ts'
+import { roverTuning, roverVisitTuning } from '../config/rover.ts'
 import { timeTuning } from '../config/time.ts'
 import { heatingWatts } from './cold.ts'
 import {
@@ -58,8 +58,8 @@ export function chargeEtaSeconds(campaign: Campaign, context: SleepContext): num
   const power = powerFor(campaign)
   if (batteryFraction(campaign.batteryWh, power) >= campaignTuning.chargedFraction) return 0
   const panel = panelFactor(campaign.panelDust)
-  // Percy only charges her once she has asked for it in the workshop.
-  const topUp = campaign.chargeRequested ? percyChargeWatts(context.onPad === true, campaign.owned) : 0
+  // On the pad Percy charges her whenever the pack is not full.
+  const topUp = percyChargeWatts(context.onPad === true, campaign.owned)
   const full = power.capacityWh * campaignTuning.chargedFraction
   let wh = campaign.batteryWh
   for (let t = 0; t < chargeLookahead; t += chargeStep) {
@@ -72,9 +72,16 @@ export function chargeEtaSeconds(campaign: Campaign, context: SleepContext): num
   return null
 }
 
-/** Evening (Percy's drive window has closed) or night: "until morning" makes sense. */
+/** Late day (a bit before Percy's drive window closes) or night: "until morning" makes sense. */
 export function eveningOrNight(now: number): boolean {
-  return sunAt(now, timeTuning).elevation <= 0 || clockAt(now, timeTuning).hour >= campaignTuning.eveningHour
+  const hour = clockAt(now, timeTuning).hour
+  return sunAt(now, timeTuning).elevation <= 0 || hour >= roverTuning.driveEndHour - campaignTuning.eveningLeadHours
+}
+
+/** Percy is inside its daytime drive window. */
+function percyDriveWindow(now: number): boolean {
+  const hour = clockAt(now, timeTuning).hour
+  return hour >= roverTuning.driveStartHour && hour < roverTuning.driveEndHour
 }
 
 /** Nothing on the board to fly: every open mission is waiting on files or an analysis. */
@@ -105,7 +112,11 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
       const dark = sunAt(now, timeTuning).elevation <= 0
       offers.push({
         goal: 'sunrise',
-        reason: dark ? 'Night · nothing charges from the sun until morning' : 'Evening · Percy has stopped driving for the day',
+        reason: dark
+          ? 'Night · nothing charges from the sun until morning'
+          : percyDriveWindow(now)
+            ? 'Evening · Percy stops driving soon'
+            : 'Evening · Percy has stopped driving for the day',
         action: 'Sleep until morning',
         gameSeconds: sunrise,
       })

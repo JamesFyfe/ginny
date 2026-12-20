@@ -35,7 +35,8 @@ import { roverActivity, roverPose } from '../game/rover.ts'
 import { dustDevilAt, dustDevilSubject } from '../game/dustDevil.ts'
 import { useSandbox } from '../state/sandbox.ts'
 import { linkBytesPerSecond, signalBars, signalMaxBars, transferRemainingSeconds } from '../game/transfer.ts'
-import { radioFor, shotRadiusScaleFor, upgradeById } from '../game/upgrades.ts'
+import { maxZoomFor, radioFor, upgradeById } from '../game/upgrades.ts'
+import { clampZoom, zoomReachScale } from '../game/zoom.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { hudShutterContext, useFlightHud, type HudState } from './hud.ts'
 import { roverDriving } from './roverRig.ts'
@@ -472,9 +473,10 @@ function checklist(
 ): Step[] {
   const open = new Set(openShots(def, state))
   const rover = roverPose(live.rover)
-  // A mission shot from the ground beside Percy (Check on Percy) needs no flight.
-  const fromPad = def.shots.every((shot) => shot.landed && shot.site === 'rover')
-  const steps: Step[] = fromPad ? [] : [{ key: 'takeoff', label: 'Take off (hold Space)', done: flew }]
+  // A mission whose pictures all count from Percy's pad (Check on Percy) needs no flight:
+  // no take-off step, and its files send where she sits.
+  const noFlight = def.shots.every((shot) => shot.fromPad)
+  const steps: Step[] = noFlight ? [] : [{ key: 'takeoff', label: 'Take off (hold Space)', done: flew }]
   def.shots.forEach((shot, index) => {
     const done = state.taken.includes(index)
     const band = bandText(shot)
@@ -491,7 +493,9 @@ function checklist(
   if (def.shots.every((shot) => shot.arrive || shot.sample)) return steps
   steps.push({
     key: 'send',
-    label: `Land in radio range, rotors stopped, to send ${def.shots.length > 1 ? 'them' : 'it'}`,
+    label: noFlight
+      ? `Send ${def.shots.length > 1 ? 'them' : 'it'} to Percy`
+      : `Land in radio range, rotors stopped, to send ${def.shots.length > 1 ? 'them' : 'it'}`,
     done: state.status === 'complete',
     uplink: sending,
   })
@@ -506,7 +510,7 @@ function sampleSteps(def: MissionDef, live: Campaign): Step[] {
   return [
     {
       key: 'hand-over',
-      label: `Land at Percy's arm and press F to hand over the ${name.toLowerCase()}`,
+      label: `Land on Percy's pad and press F to hand over the ${name.toLowerCase()}`,
       done: stage === 'analysing' || stage === 'analysed',
     },
     {
@@ -546,7 +550,7 @@ function shotReadout(
   const devil = shot.frame === dustDevilFrame ? dustDevilSubject(dustDevilAt(live.missions, live.absSeconds)) : undefined
   if (shot.frame === dustDevilFrame && !devil) return { text: 'Broken up', good: false }
   const target = shotTarget(shot, rover, devil)
-  const scale = shotRadiusScaleFor(live.owned)
+  const scale = zoomReachScale(clampZoom(hud.view?.zoom ?? 1, maxZoomFor(live.owned)))
   const radius = shotRadius(shot, scale)
   const distance = target ? Math.hypot(hud.craftX - target.x, hud.craftZ - target.z) : 0
   if (target && radius !== undefined && distance > radius) {

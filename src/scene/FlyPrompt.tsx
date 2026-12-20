@@ -7,7 +7,7 @@ import { useFreeFly } from './freeFly.ts'
 import { hudShutterContext, shutterVerb, useFlightHud } from './hud.ts'
 import { useMenu } from './menu.ts'
 import { usePointer } from './pointer.ts'
-import { useSurvey } from './survey.ts'
+import { useMapView } from './mapView.ts'
 import { useWorkshop } from './workshop.ts'
 
 /**
@@ -19,7 +19,7 @@ export function FlyPrompt() {
   const live = usePointer((state) => state.locked || state.pad)
   const menu = useMenu((state) => state.page != null)
   const workshop = useWorkshop((state) => state.open)
-  const surveying = useSurvey((state) => state.on)
+  const mapOpen = useMapView((state) => state.open)
   const sleeping = useCampaign((state) => state.sleep != null)
   const crashed = useFlightHud((state) => state.crashed)
   const freeFly = useFreeFly((state) => state.on)
@@ -31,7 +31,7 @@ export function FlyPrompt() {
       </p>
     )
   }
-  if (menu || workshop || surveying || sleeping || crashed) return null
+  if (menu || workshop || mapOpen || sleeping || crashed) return null
   if (live) return <ReadingHint />
   return (
     <p className="fly-hint panel" role="status">

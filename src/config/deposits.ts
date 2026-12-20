@@ -90,7 +90,7 @@ export const deposits: readonly Deposit[] = [
   // Stop 8, Sinter Terrace and Ember Table.
   { id: 'sinter-opal', material: 'opal', label: 'Sinter opal', x: 2260, z: -1800, radius: 4, tool: drill, uses: 2, stop: 8 },
   { id: 'table-olivine', material: 'olivine-sand', label: 'Ember Table olivine sand', x: 2520, z: -1795, radius: 4, tool: scoop, uses: 2, stop: 8 },
-  { id: 'table-drift', material: 'basalt-sand', label: 'Ember Table drift', x: 2150, z: -1700, radius: 4, tool: scoop, uses: 3, stop: 8 },
+  { id: 'table-drift', material: 'basalt-sand', label: 'Ember Table drift', x: 2216, z: -1724, radius: 4, tool: scoop, uses: 3, stop: 8 },
   // Stop 9, Umbra: silica crust by First Light, ice in the tube's shade (under the roof east of Middle Eye).
   { id: 'skylight-opal', material: 'opal', label: 'First Light silica', x: 2370, z: -1440, radius: 4, tool: drill, uses: 2, stop: 9 },
   { id: 'tube-ice', material: 'ice', label: 'Umbra Tube ice', x: 2700, z: -1512, radius: 4, tool: drill, uses: 2, stop: 9 },

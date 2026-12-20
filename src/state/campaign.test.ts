@@ -3,6 +3,7 @@ import { takePhoto } from '../game/campaign.ts'
 import { hoppedCampaign as createCampaign } from '../test/campaigns.ts'
 import type { ShutterContext } from '../game/mission.ts'
 import { roverPose } from '../game/rover.ts'
+import { isExplored } from '../game/explored.ts'
 import { forgetResumeMark, useCampaign } from './campaign.ts'
 import { clearResume, readResume, saveFromCampaign, useSave } from './save.ts'
 
@@ -61,20 +62,33 @@ describe('campaign save point', () => {
     const live = useCampaign.getState().live
     expect(live.files).toHaveLength(1)
     expect(live.insight).toBe(shot.insight)
-    expect(live.spawn).toEqual({ x: 12, z: -7, yaw: 0.5 })
+    // Ginny herself goes back onto Percy's pad (padYaw), wherever the rewound Percy is.
+    expect(live.spawn).toEqual({ x: 12, z: -7, yaw: 0.5, padYaw: 0 })
     expect(live.notice).toMatch(/just before your last flight/)
     // A reload after the crash comes back to the same place.
-    expect(readResume()?.craft).toEqual({ x: 12, z: -7, yaw: 0.5 })
+    expect(readResume()?.craft).toEqual({ x: 12, z: -7, yaw: 0.5, padYaw: 0 })
+  })
+
+  it('a crash puts the explored map and the waypoints back as they were at liftoff', () => {
+    useCampaign.getState().noteLiftoff({ x: 12, z: -7, yaw: 0.5 })
+    const before = useCampaign.getState().live.explored
+    useCampaign.getState().explore(2500, -1600, 120)
+    useCampaign.setState({ live: { ...useCampaign.getState().live, waypoints: [{ deposit: 'gate-opal', color: 0 }] } })
+    expect(isExplored(useCampaign.getState().live.explored, 2500, -1600)).toBe(true)
+    useCampaign.getState().restore()
+    expect(useCampaign.getState().live.explored).toBe(before)
+    expect(isExplored(useCampaign.getState().live.explored, 2500, -1600)).toBe(false)
+    expect(useCampaign.getState().live.waypoints).toEqual([])
   })
 
   it('never goes back past a save made parked after the liftoff', () => {
     useCampaign.getState().noteLiftoff({ x: 12, z: -7, yaw: 0.5 })
     const shot = takePhoto(useCampaign.getState().live, unsaved)
     useCampaign.setState({ live: shot })
-    useCampaign.getState().noteVisit(4, true, { x: 3, z: -2, yaw: 0.4 })
+    useCampaign.getState().noteVisit(true, true, { x: 3, z: -2, yaw: 0.4, padYaw: 0.3 })
     useCampaign.getState().restore()
     expect(useCampaign.getState().live.files).toHaveLength(1)
-    expect(useCampaign.getState().live.spawn).toEqual({ x: 3, z: -2, yaw: 0.4 })
+    expect(useCampaign.getState().live.spawn).toEqual({ x: 3, z: -2, yaw: 0.4, padYaw: 0.3 })
   })
 
   it('logs every update through the store, not hints, and keeps the log through a crash restart', () => {
@@ -90,18 +104,18 @@ describe('campaign save point', () => {
     expect(log.map((item) => item.read)).toEqual([true, false])
   })
 
-  it('writes a picture into the save once the helicopter is on the ground beside the rover', () => {
+  it("writes a picture into the save once the helicopter is on Percy's pad", () => {
     const shot = takePhoto(createCampaign(), unsaved)
     useCampaign.setState({ live: shot })
-    useCampaign.getState().noteVisit(4, true)
+    useCampaign.getState().noteVisit(true, true)
     expect(useSave.getState().files).toHaveLength(1)
     expect(useSave.getState().missions[0]?.status).toBe('captured')
   })
 
-  it('does not commit a landing that is still out by the rocks', () => {
+  it('does not commit a landing off the pad, even right beside Percy', () => {
     const shot = takePhoto(createCampaign(), unsaved)
     useCampaign.setState({ live: shot })
-    useCampaign.getState().noteVisit(40, true)
+    useCampaign.getState().noteVisit(false, true)
     expect(useSave.getState().files).toEqual([])
   })
 
@@ -131,5 +145,17 @@ describe('campaign save point', () => {
     const live = useCampaign.getState().live
     expect(live.files).toHaveLength(1)
     expect(live.missions[0]?.status).toBe('captured')
+  })
+  it('keeps leg damage from earlier landings, and a crash undoes the damage of its own flight', () => {
+    useCampaign.getState().noteTouchdown({ closing: 2, slide: 0, tilt: 0 }, false)
+    const earlier = useCampaign.getState().live.legDamage
+    expect(earlier).toBeGreaterThan(0)
+    expect(useCampaign.getState().live.hint).toMatch(/^Hard landing: legs \d+%$/)
+    useCampaign.getState().noteLiftoff({ x: 12, z: -7, yaw: 0.5 })
+    useCampaign.getState().noteTouchdown({ closing: 2.5, slide: 0, tilt: 0 }, false)
+    expect(useCampaign.getState().live.legDamage).toBeGreaterThan(earlier)
+    useCampaign.getState().restore()
+    expect(useCampaign.getState().live.legDamage).toBe(earlier)
+    expect(saveFromCampaign(useCampaign.getState().live).legDamage).toBe(earlier)
   })
 })

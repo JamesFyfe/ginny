@@ -25,6 +25,7 @@ import { breakPartIds, legIds, partPivotOffset, partScale, type BreakPartId } fr
 import type { FlightState } from '../game/flight.ts'
 import { quatRotate } from '../game/quat.ts'
 import { modelFiles, modelUrl, rotorNames } from '../config/models.ts'
+import { roverChargeArmTuning } from '../config/rover.ts'
 import { dustTuning } from '../config/campaign.ts'
 import { droneVisual, terrainTuning } from '../config/tuning.ts'
 import { partLevels, type UpgradePart } from '../game/upgrades.ts'
@@ -36,7 +37,9 @@ import { sampleArmReach } from './sampleArm.ts'
 import { terrainHeight } from '../game/terrain.ts'
 
 const ingenuityUrl = modelUrl(modelFiles.ingenuity)
+const chargePortUrl = modelUrl(modelFiles.chargePort)
 useGLTF.preload(ingenuityUrl)
+useGLTF.preload(chargePortUrl)
 
 type DroneProps = {
   rotorSpeed: RefObject<number>
@@ -61,6 +64,7 @@ const pivotOffsets = Object.fromEntries(breakPartIds.map((id) => [id, partPivotO
 
 export function Drone({ rotorSpeed, flight }: DroneProps) {
   const { scene: model } = useGLTF(ingenuityUrl)
+  const { scene: chargePort } = useGLTF(chargePortUrl)
   const world = useThree((state) => state.scene)
   const parts = useRef(new Map<BreakPartId, PartRest>())
   const upper = model.getObjectByName(rotorNames.upper)
@@ -136,6 +140,39 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
     }
   }, [model, upper, lower])
 
+  useLayoutEffect(() => {
+    const port = chargePort.clone(true)
+    port.name = 'charge_port'
+    // Mating face on the belly; the GLB origin is that face, +Y into the body.
+    port.position.set(0, roverChargeArmTuning.portHeight, 0)
+    model.add(port)
+    return () => {
+      model.remove(port)
+    }
+  }, [model, chargePort])
+
+  useLayoutEffect(() => {
+    const camera = model.getObjectByName('camera')
+    if (!camera?.parent) return
+    // The GLTF scene is cached, so remember the rest pose instead of reading a pose we already seated.
+    const stored = camera.userData.restPosition as [number, number, number] | undefined
+    const rest = stored ? new Vector3().fromArray(stored) : camera.position.clone()
+    camera.userData.restPosition = rest.toArray() as [number, number, number]
+    camera.position.copy(rest)
+    camera.updateWorldMatrix(true, true)
+    const up = new Vector3(0, 1, 0).transformDirection(model.matrixWorld).normalize()
+    const local = camera.parent.worldToLocal(camera.getWorldPosition(new Vector3()).addScaledVector(up, droneVisual.cameraSeat))
+    camera.position.copy(local)
+    // The carbon-fiber housing reads as a pale ring under the belly. Keep the lenses.
+    const housing = camera.getObjectByName('Cube002')
+    const housingVisible = housing?.visible
+    if (housing) housing.visible = false
+    return () => {
+      camera.position.copy(rest)
+      if (housing && housingVisible != null) housing.visible = housingVisible
+    }
+  }, [model])
+
   useFrame((_, frameDt) => {
     // The menu freezes everything, rotors included.
     const dt = useFlightHud.getState().paused ? 0 : frameDt
@@ -165,7 +202,7 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
     if (fit) {
       const job = installing()
       const growth = (part: UpgradePart) =>
-        job && job.part === part ? smooth((job.progress - upgradeLook.growFrom) / (upgradeLook.growTo - upgradeLook.growFrom)) : 1
+        job && !job.repair && job.part === part ? smooth((job.progress - upgradeLook.growFrom) / (upgradeLook.growTo - upgradeLook.growFrom)) : 1
       for (const [part, meshes] of fit.meshes) {
         const g = part === fixedMeshes ? 1 : growth(part)
         for (const mesh of meshes) {
@@ -250,30 +287,32 @@ const upgradeLook = {
    * A flat gold-foil pack strapped under the body, centred so the craft stays balanced.
    * attach_battery sits mid-body; the body's underside is about 0.09 m below it.
    */
-  battery: { size: [0.12, 0.022, 0.1], offset: [0, -0.103, 0.002], strap: '#3a3632', color: '#c9a24a' },
+  battery: { size: [0.12, 0.022, 0.1], offset: [0, -0.103, 0.062], strap: '#3a3632', color: '#c9a24a' },
   /** Whip mast on the solar panel, where Ingenuity's radio antenna sits. */
   antenna: { height: 0.17, radius: 0.004, tip: 0.016, color: '#d9d4cc' },
   /** Wider cell sheet just under the stock panel, so its rim shows all round. */
   solar: { size: [0.53, 0.006, 0.23], offset: [0.025, -0.019, 0], color: '#22314f' },
   /** Battery II: a second flat pack under the first. Battery III: slim packs down each side, matched left and right. */
-  battery2: { size: [0.12, 0.02, 0.1], offset: [0, -0.125, 0.002] },
+  battery2: { size: [0.12, 0.02, 0.1], offset: [0, -0.125, 0.062] },
   battery3: { size: [0.035, 0.085, 0.08], offset: [0.1, -0.02, -0.002], color: '#d8d2c4' },
   /** Battery heater: a white insulating wrap over the packs, or a blanket on the body's back with none. */
-  heater: { margin: 0.006, blanket: [0.15, 0.1, 0.004], blanketOffset: [0, -0.02, 0.082], color: '#f1ede4' },
+  heater: { margin: 0.006, blanket: [0.15, 0.1, 0.004], blanketOffset: [0, -0.02, 0.09], color: '#f1ede4' },
   /** Antenna II: a thinner extension above the Antenna I mast, with a crossbar near the top. */
   antenna2: { height: 0.13, radius: 0.003, bar: 0.06, color: '#e6e2da' },
   /** Solar II: a second, wider sheet under the Solar I one. */
   solar2: { size: [0.6, 0.006, 0.27], offset: [0.03, -0.024, 0], color: '#1b2a48' },
-  /** Charge link: a short lead and plug on the body's side, where Percy's umbilical mates. */
-  chargeLink: { radius: 0.006, length: 0.05, offset: [0.16, -0.02, 0.05], color: '#1c1c1e', plug: '#c9a24a' },
-  /** Charge link II: a thicker lead beside the first. */
-  chargeLink2: { radius: 0.009, length: 0.07, offset: [0.16, -0.02, 0.07] },
+  /** Charge link: a thicker contact ring round the belly socket Percy's pad charger plugs into. */
+  chargeLink: { radius: 0.02, length: 0.008, offset: [0, -0.1, 0], color: '#1c1c1e', plug: '#c9a24a' },
+  /** Charge link II: a second ring round the first. */
+  chargeLink2: { radius: 0.024, length: 0.006, offset: [0, -0.104, 0] },
   /** Blade tint for the reshaped rotors. */
   rotors: { color: '#e08a4c' },
   /** Rotors II: a brighter tint and slightly longer tips. */
   rotors2: { color: '#f2c14e', tipScale: 1.05 },
   /** Camera II: a zoom barrel under the camera, pointing down and forward. */
   camera: { radius: 0.013, length: 0.035, offset: [0, -0.02, -0.004], tilt: 0.4, color: '#2a2a2e', ring: '#c9a24a' },
+  /** Multispectral filter: a thin filter-wheel disc in front of the camera, tinted glass windows round its rim. */
+  filter: { radius: 0.016, thickness: 0.004, offset: [0, -0.012, -0.03], color: '#3a3632', glass: '#7a5bd0' },
   /** A small sensor box beside the camera. */
   spectrometer: { size: [0.03, 0.022, 0.028], offset: [0.034, -0.012, 0.004], color: '#8c939c', window: '#3fa7c9' },
   /** Lamp housing under the body beside the camera; the beam is LandingLight.tsx's. */
@@ -356,17 +395,12 @@ const barGeometry = new BoxGeometry(antenna2.bar, 0.004, 0.004)
 const antenna2Material = new MeshStandardMaterial({ color: antenna2.color, metalness: 0.5, roughness: 0.4 })
 const solar2Geometry = new BoxGeometry(...upgradeLook.solar2.size)
 const solar2Material = new MeshStandardMaterial({ color: upgradeLook.solar2.color, metalness: 0.45, roughness: 0.25 })
-const chargeLeadGeometry = new CylinderGeometry(upgradeLook.chargeLink.radius, upgradeLook.chargeLink.radius, upgradeLook.chargeLink.length, 8)
-chargeLeadGeometry.rotateZ(Math.PI / 2)
-chargeLeadGeometry.translate(upgradeLook.chargeLink.length / 2, 0, 0)
-const chargePlugGeometry = new CylinderGeometry(upgradeLook.chargeLink.radius * 1.8, upgradeLook.chargeLink.radius * 1.8, 0.012, 8)
-chargePlugGeometry.rotateZ(Math.PI / 2)
-chargePlugGeometry.translate(upgradeLook.chargeLink.length, 0, 0)
+const chargeLeadGeometry = new CylinderGeometry(upgradeLook.chargeLink.radius, upgradeLook.chargeLink.radius, upgradeLook.chargeLink.length, 16)
+const chargePlugGeometry = new CylinderGeometry(upgradeLook.chargeLink.radius * 0.55, upgradeLook.chargeLink.radius * 0.55, 0.006, 12)
+chargePlugGeometry.translate(0, -0.004, 0)
 const chargeLeadMaterial = new MeshStandardMaterial({ color: upgradeLook.chargeLink.color, metalness: 0.3, roughness: 0.6 })
 const chargePlugMaterial = new MeshStandardMaterial({ color: upgradeLook.chargeLink.plug, metalness: 0.7, roughness: 0.35 })
-const chargeLead2Geometry = new CylinderGeometry(upgradeLook.chargeLink2.radius, upgradeLook.chargeLink2.radius, upgradeLook.chargeLink2.length, 8)
-chargeLead2Geometry.rotateZ(Math.PI / 2)
-chargeLead2Geometry.translate(upgradeLook.chargeLink2.length / 2, 0, 0)
+const chargeLead2Geometry = new CylinderGeometry(upgradeLook.chargeLink2.radius, upgradeLook.chargeLink2.radius, upgradeLook.chargeLink2.length, 16)
 const cam = upgradeLook.camera
 const barrelGeometry = new CylinderGeometry(cam.radius, cam.radius * 1.1, cam.length, 16)
 barrelGeometry.translate(0, -cam.length / 2, 0)
@@ -374,6 +408,12 @@ const barrelMaterial = new MeshStandardMaterial({ color: cam.color, metalness: 0
 const ringGeometry = new CylinderGeometry(cam.radius * 1.15, cam.radius * 1.15, 0.005, 16)
 ringGeometry.translate(0, -cam.length * 0.6, 0)
 const ringMaterial = new MeshStandardMaterial({ color: cam.ring, metalness: 0.8, roughness: 0.3 })
+const filterLook = upgradeLook.filter
+const filterWheelGeometry = new CylinderGeometry(filterLook.radius, filterLook.radius, filterLook.thickness, 20)
+filterWheelGeometry.rotateX(Math.PI / 2)
+const filterGlassGeometry = new CircleGeometry(filterLook.radius * 0.32, 12)
+const filterWheelMaterial = new MeshStandardMaterial({ color: filterLook.color, metalness: 0.5, roughness: 0.45 })
+const filterGlassMaterial = new MeshStandardMaterial({ color: filterLook.glass, metalness: 0.2, roughness: 0.15, emissive: filterLook.glass, emissiveIntensity: 0.25 })
 const spec = upgradeLook.spectrometer
 const specGeometry = new BoxGeometry(...spec.size)
 const specMaterial = new MeshStandardMaterial({ color: spec.color, metalness: 0.6, roughness: 0.4 })
@@ -650,6 +690,17 @@ function fitUpgrades(
     if (barrel) {
       barrel.rotation.x = cam.tilt
       barrel.add(new Mesh(ringGeometry, ringMaterial))
+    }
+  }
+  if (level('filter') >= 1) {
+    const wheel = fit('filter', 'attach_camera', new Mesh(filterWheelGeometry, filterWheelMaterial), filterLook.offset)
+    if (wheel) {
+      for (const angle of [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3]) {
+        const glass = new Mesh(filterGlassGeometry, filterGlassMaterial)
+        glass.position.set(Math.cos(angle) * filterLook.radius * 0.55, Math.sin(angle) * filterLook.radius * 0.55, -filterLook.thickness / 2 - 0.0005)
+        glass.rotation.y = Math.PI
+        wheel.add(glass)
+      }
     }
   }
   if (level('spectrometer') >= 1) {

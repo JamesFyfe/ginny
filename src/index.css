@@ -514,7 +514,7 @@ body {
 
 .hud-stats {
   display: grid;
-  grid-template-columns: 1fr 1fr auto;
+  grid-template-columns: 1fr 1fr auto auto;
   gap: 10px;
   margin-top: 12px;
   padding-top: 12px;
@@ -535,6 +535,30 @@ body {
 .stat-sub {
   color: var(--ui-dim);
   font-size: 11px;
+}
+
+/* Energy per distance under the speed: green near the best cruise, orange well off it. */
+.hud-efficiency.good {
+  color: var(--ui-good);
+}
+
+.hud-efficiency.bad {
+  color: var(--ui-accent);
+}
+
+/* Landing leg damage: dim when sound, amber when worn, red when the next hard landing may break one. */
+.hud-legs.ok .value {
+  color: var(--ui-dim);
+}
+
+.hud-legs.worn .value,
+.hud-legs.worn .label {
+  color: var(--ui-warn);
+}
+
+.hud-legs.bad .value,
+.hud-legs.bad .label {
+  color: var(--ui-bad);
 }
 
 /* Compass: heading-up dial. Orange points at Percy, blue at the mission. */
@@ -644,6 +668,23 @@ body {
 
 .compass-key.goal::before {
   background: var(--ui-mission);
+}
+
+/* Waypoints on tagged deposits: a dot on the rim and a legend line, each in its own colour (waypointTuning.colors). */
+.compass-waypoint {
+  stroke: rgba(0, 0, 0, 0.55);
+  stroke-width: 1;
+}
+
+.compass-key.waypoint::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  transform: rotate(45deg) scale(0.85);
+  background: var(--waypoint);
+  vertical-align: 0;
 }
 
 .hud-meta {
@@ -1986,31 +2027,6 @@ button.danger:hover {
   }
 }
 
-/* Survey view labels on the blocked-out map. */
-.map-label {
-  display: block;
-  white-space: nowrap;
-  pointer-events: none;
-  padding: 2px 7px;
-  border-radius: 4px;
-  background: rgba(20, 14, 10, 0.62);
-  color: #fff6ea;
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-
-.map-label.minor {
-  font-size: 11px;
-  font-weight: 500;
-  background: rgba(20, 14, 10, 0.45);
-}
-
-.map-label.stop {
-  background: #e0533a;
-  font-size: 11px;
-}
-
 /* Sleep fast-forward: the running control and a soft dusk over the view */
 .top-centre {
   position: absolute;
@@ -2435,4 +2451,99 @@ button.danger:hover {
 
 .resource-discard {
   align-self: center;
+}
+
+/* Pop-up map (M): the whole area from above, explored ground sharp, the rest blurred. */
+
+.map-window.modal {
+  display: flex;
+  flex-direction: column;
+  width: min(84rem, calc(100% - 2rem));
+  height: min(52rem, calc(100% - 2rem));
+  padding: 16px 18px;
+  overflow: hidden;
+}
+
+.map-window .modal-head {
+  gap: 12px;
+}
+
+.map-explored {
+  color: var(--ui-dim);
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.map-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin-top: 10px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--ui-line);
+}
+
+.map-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.map-canvas:active {
+  cursor: grabbing;
+}
+
+.map-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--ui-dim);
+}
+
+.map-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.map-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: 6px;
+  border-radius: 50%;
+}
+
+.map-dot-ginny {
+  background: #ffffff;
+}
+
+.map-dot-percy {
+  background: var(--ui-percy);
+}
+
+.map-dot-mission {
+  background: var(--ui-mission);
+}
+
+.map-waypoint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ui-text);
+}
+
+.map-waypoint::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: var(--waypoint);
 }

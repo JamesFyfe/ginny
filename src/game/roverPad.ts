@@ -13,7 +13,7 @@ export type RoverBody = { position: Vec3; orientation: Quat }
 
 type PadTuning = Pick<
   typeof roverPadTuning,
-  'x' | 'y' | 'z' | 'halfX' | 'halfZ' | 'edgeMargin' | 'heightBelow' | 'heightAbove'
+  'x' | 'y' | 'z' | 'radius' | 'edgeMargin' | 'heightBelow' | 'heightAbove'
 >
 
 /** A world point in Percy's frame (x right, y up from the wheels' contact, z back). */
@@ -27,17 +27,35 @@ export function fromRoverFrame(rover: RoverBody, local: Vec3): Vec3 {
 }
 
 /**
- * Ginny's origin (between her feet) is on the pad: over the plate, give or take
+ * Ginny's origin (between her feet) is on the pad: over the round pad, give or take
  * edgeMargin, and within a few centimetres of its top. Landed or not: callers add that.
  */
 export function onRoverPad(rover: RoverBody, craft: Vec3, tuning: PadTuning = roverPadTuning): boolean {
   const local = inRoverFrame(rover, craft)
   return (
-    Math.abs(local.x - tuning.x) <= tuning.halfX + tuning.edgeMargin &&
-    Math.abs(local.z - tuning.z) <= tuning.halfZ + tuning.edgeMargin &&
+    Math.hypot(local.x - tuning.x, local.z - tuning.z) <= tuning.radius + tuning.edgeMargin &&
     local.y >= tuning.y - tuning.heightBelow &&
     local.y <= tuning.y + tuning.heightAbove
   )
+}
+
+/**
+ * Ginny is over the pad, on it or just above (up to overHeight): where a restart or a
+ * load puts her. The pad opens at once for her there (padDeploy.ts).
+ */
+export function overRoverPad(rover: RoverBody, craft: Vec3, tuning: PadTuning & Pick<typeof roverPadTuning, 'overHeight'> = roverPadTuning): boolean {
+  const local = inRoverFrame(rover, craft)
+  return (
+    Math.hypot(local.x - tuning.x, local.z - tuning.z) <= tuning.radius + tuning.edgeMargin &&
+    local.y >= tuning.y - tuning.heightBelow &&
+    local.y <= tuning.y + tuning.overHeight
+  )
+}
+
+/** Ginny's distance from the pad's centre, metres, altitude included, for the deploy. */
+export function padDistance(rover: RoverBody, craft: Vec3, tuning: PadTuning = roverPadTuning): number {
+  const centre = padCentre(rover, tuning)
+  return Math.hypot(craft.x - centre.x, craft.y - centre.y, craft.z - centre.z)
 }
 
 /** The middle of the pad's top in the world. */
@@ -51,7 +69,7 @@ export function yawOnPad(rover: RoverBody, craftYaw: number): number {
   return Math.atan2(Math.sin(craftYaw - roverYaw), Math.cos(craftYaw - roverYaw))
 }
 
-/** Where Ginny sits on the pad with `yaw` relative to Percy: on the plate's centre, tilted with the deck. */
+/** Where Ginny sits on the pad with `yaw` relative to Percy: on its centre, tilted with the deck. */
 export function padSeat(rover: RoverBody, yaw: number, tuning: PadTuning = roverPadTuning): { position: Vec3; orientation: Quat } {
   return {
     position: padCentre(rover, tuning),

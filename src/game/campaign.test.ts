@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hoppedCampaign } from '../test/campaigns.ts'
+import { hoppedCampaign, withPercyVisits } from '../test/campaigns.ts'
 import { sites } from '../config/sites.ts'
 import { timeTuning } from '../config/time.ts'
 import { powerTuning } from '../config/power.ts'
@@ -27,7 +27,6 @@ import {
   type Campaign,
   type SleepRun,
   chargeLinked,
-  requestCharge,
   type CampaignTick,
 } from './campaign.ts'
 import { campaignTuning } from '../config/campaign.ts'
@@ -126,6 +125,8 @@ describe('test flight loop', () => {
     expect(flying.files).toEqual([])
     expect(flying.hint).toMatch(/^Check on Percy: Land first/)
     expect(flying.missions[0]?.status).toBe('available')
+    // She starts on Percy's deck pad, and the picture counts from there: no flight needed.
+    expect(takePhoto(fresh, fromGround({ onPad: true })).files).toHaveLength(1)
     expect(takePhoto(fresh, fromGround()).files).toHaveLength(1)
     // Percy has to be in the picture: looking away does not count.
     const rover = roverPose(fresh.rover)
@@ -390,16 +391,18 @@ describe('time skips', () => {
     expect(charged.notice).toMatch(/Waited/)
   })
 
-  it('tops Ginny up from Percy when she sleeps within reach of its arm, even at night', () => {
+  it("tops Ginny up from Percy when she sleeps on its pad, even at night, and not on the ground beside it", () => {
     const night = { ...createCampaign(), absSeconds: 0, batteryWh: 0.5 }
-    const beside = waitSeconds({ ...night, chargeRequested: true }, 1800, 3)
+    const onPad = waitSeconds(night, 1800, 2, true)
+    const ground = waitSeconds(night, 1800, 3)
     const away = waitSeconds(night, 1800, 100)
-    expect(beside.batteryWh).toBeGreaterThan(away.batteryWh + 4)
+    expect(onPad.batteryWh).toBeGreaterThan(away.batteryWh + 4)
+    expect(ground.batteryWh).toBeCloseTo(away.batteryWh, 6)
   })
 
   it('starts Percy\'s charge only once its charge arm is plugged in, and unplugs on liftoff', () => {
-    const night: Campaign = { ...createCampaign(), absSeconds: 0, batteryWh: 0.5, chargeRequested: true }
-    const parked = { ...tick(0.5, 0, 3), grounded: true, rotorSpeed: 0, clockRate: 20 }
+    const night: Campaign = { ...createCampaign(), absSeconds: 0, batteryWh: 0.5 }
+    const parked = { ...tick(0.5, 0, 3), grounded: true, onPad: true, rotorSpeed: 0, clockRate: 20 }
     let c = night
     // Reaching over: no power yet.
     for (let t = 0; t + 0.5 < campaignTuning.chargeLinkSeconds; t += 0.5) c = stepCampaign(c, parked)
@@ -414,13 +417,19 @@ describe('time skips', () => {
     expect(off.chargeLink).toBe(0)
   })
 
-  it('has Percy only watch Ginny until she asks for a charge, then come over before its charge arm reaches', () => {
+})
+
+describe('Percy coming over to Ginny on the ground (roverVisitTuning switches, off by default)', () => {
+  withPercyVisits()
+
+  it('comes over to charge her, and the charger waits until it is parked', () => {
     const night = { ...createCampaign(), absSeconds: 0, batteryWh: 0.5 }
     const start = roverPose(night.rover)
     // Off Percy's right side, inside arm's reach.
     const right = { x: Math.cos(start.yaw), z: -Math.sin(start.yaw) }
     const craft = { x: start.x + right.x * 4.2, z: start.z + right.z * 4.2, agl: 0 }
-    const parked = { ...tick(0.1, 0, 4.2), grounded: true, rotorSpeed: 0, clockRate: 1, craft }
+    // In reach counts as on the pad here (roverPadTuning.useFromPad off).
+    const parked = { ...tick(0.1, 0, 4.2), grounded: true, onPad: true, rotorSpeed: 0, clockRate: 1, craft }
     const run = (from: Campaign, seconds: number, extra: Partial<CampaignTick> = {}) => {
       let c = from
       for (let t = 0; t < seconds; t += 0.1) {
@@ -429,13 +438,8 @@ describe('time skips', () => {
       }
       return c
     }
-    // Landed but not called: it stays put and does not charge her.
-    let c = run(night, 5)
-    expect(c.rover.visit).toBeUndefined()
-    expect(c.chargeLink ?? 0).toBe(0)
-    // Asked for a charge: it comes over at once, and only then does the arm reach.
-    c = requestCharge(c, 4.2)
-    c = run(c, 0.2)
+    // A low pack starts the charge, which calls Percy over after the settle; the charger waits until it has parked.
+    let c = run(night, roverVisitTuning.settleSeconds + 0.3)
     expect(c.rover.visit?.moving).toBe(true)
     let reachedWhileMoving = false
     for (let t = 0; t < 30; t += 0.1) {
@@ -462,7 +466,9 @@ describe('time skips', () => {
     const c = stepCampaign(stepCampaign(createCampaign(), open), open)
     expect(c.rover.visit?.moving).toBe(true)
   })
+})
 
+describe('time skips, sending', () => {
   it('does not skip time when the link cannot carry the file', () => {
     const shot = takePhoto(createCampaign(), fromGround())
     const skipped = skipLink(shot, 400)

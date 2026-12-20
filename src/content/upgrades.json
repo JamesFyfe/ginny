@@ -32,10 +32,10 @@
     "id": "legs-1",
     "name": "Sturdy legs",
     "part": "legs",
-    "description": "Shock-absorbing sleeves and wide foot pads, sprung with iron Percy refined from river pebbles. A hard landing that would snap a stock leg is soaked up, and touchdowns settle instead of bouncing, for almost no extra weight.",
+    "description": "Shock-absorbing sleeves and wide foot pads, sprung with iron Percy refined from river pebbles. Firmer touchdowns do no harm, hard ones do half the damage and take more to snap a leg, and landings settle instead of bouncing, for almost no extra weight.",
     "cost": 20,
     "stop": 2,
-    "effects": { "legStrengthScale": 2.5, "legDamping": 14, "massKg": 0.01 },
+    "effects": { "safeTouchdownBonus": 0.6, "legDamageScale": 0.5, "legStrengthScale": 1.3, "legDamping": 14, "massKg": 0.01 },
     "materials": { "river-pebbles": 1 }
   },
   {
@@ -132,10 +132,10 @@
     "id": "camera-2",
     "name": "Camera II",
     "part": "camera",
-    "description": "A zoom lens on the colour camera, ground from spherule glass. Pictures can be taken from further away.",
+    "description": "A longer zoom lens on the colour camera, ground from spherule glass. The onboard camera zooms to 4× instead of 2×, so pictures and tags reach further.",
     "cost": 40,
     "stop": 5,
-    "effects": { "shotRadiusScale": 1.4, "massKg": 0.01 },
+    "effects": { "maxZoom": 4, "massKg": 0.01 },
     "materials": { "spherule-glass": 1 }
   },
   {
@@ -177,6 +177,16 @@
     "stop": 6,
     "effects": { "landingLight": 1, "massKg": 0.01 },
     "materials": { "opal": 1 }
+  },
+  {
+    "id": "filter-1",
+    "name": "Multispectral filter",
+    "part": "filter",
+    "description": "A filter wheel in front of the colour camera, its window cut from clear gypsum. Each band picks out a mineral, so the onboard camera outlines resource deposits in range, coloured by material.",
+    "cost": 45,
+    "stop": 6,
+    "effects": { "mineralFilter": 1, "massKg": 0.01 },
+    "materials": { "gypsum": 1 }
   },
   {
     "id": "solar-2",

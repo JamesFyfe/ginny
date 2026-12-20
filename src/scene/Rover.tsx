@@ -41,10 +41,12 @@ import { emitCount, emitParticle } from './particlePool.ts'
 import type { UpgradePart } from '../game/upgrades.ts'
 import { armJobKind, cleaningElapsed, installing, markArmReached, roverLive, roverTaskHeld } from './roverRig.ts'
 import { animateChargeArm, createChargeArm, type ChargeArm } from './chargeArm.ts'
-import { fitDeckPad } from './deckPad.ts'
+import { animateDeckPad, fitDeckPad, type DeckPad } from './deckPad.ts'
 
 const perseveranceUrl = modelUrl(modelFiles.perseverance)
+const deckPadUrl = modelUrl(modelFiles.deckPad)
 useGLTF.preload(perseveranceUrl)
+useGLTF.preload(deckPadUrl)
 
 /**
  * Percy. The model's six wheels come as one mesh, so they are split per wheel
@@ -54,12 +56,13 @@ useGLTF.preload(perseveranceUrl)
  * and welder while it fits an upgrade. The mast is stood up at load; its head
  * watches Ginny when she is close and glances round the plain otherwise, and the
  * high-gain antenna re-points now and then. Ginny lands on the pad on its rear deck
- * (deckPad.ts), where both arms reach her.
+ * (deckPad.ts), which folds away while she is far off; the arm reaches back to her there.
  */
 export function Rover() {
   const { scene } = useGLTF(perseveranceUrl)
+  const { scene: padParts } = useGLTF(deckPadUrl)
   const world = useThree((state) => state.scene)
-  const rig = useMemo(() => rigFor(scene), [scene])
+  const rig = useMemo(() => rigFor(scene, padParts), [scene, padParts])
   // The laser, weld glow and LEDs live in world space, outside the rover's moving group.
   useEffect(() => {
     world.add(installFx.group, ledFx.group)
@@ -176,6 +179,8 @@ type Arm = {
   stageSeconds: number
   /** Seconds out in front with no job, heading back to ready: one that never settles there still folds. */
   idleSeconds: number
+  /** Last job was on Ginny on the pad: unfold and fold through the rear ready pose. */
+  rear: boolean
 }
 
 type Mast = {
@@ -210,8 +215,10 @@ type Rig = {
   wheels: Wheel[]
   wheelRadius: number
   arm: Arm | null
-  /** The telescoping charge boom on the rear deck (chargeArm.ts). */
+  /** The pad charger that rises from the hub (chargeArm.ts). */
   chargeArm: ChargeArm
+  /** Ginny's landing pad, folding away and fanning out (deckPad.ts). */
+  deckPad: DeckPad
   mast: Mast | null
   antenna: Antenna | null
   /** 0 steering for driving .. 1 steered for turning in place. */
@@ -222,18 +229,18 @@ type Rig = {
   sparkCarry: { value: number }
 }
 
-function rigFor(root: Object3D): Rig {
+function rigFor(root: Object3D, padParts: Object3D): Rig {
   const cached = root.userData.percyRig as Rig | undefined
   if (cached) return cached
   root.updateMatrixWorld(true)
-  // Ginny's landing pad on the rear deck, with the RTG moved out from under it.
-  fitDeckPad(root)
   const rig: Rig = {
     root,
     wheels: splitWheels(root),
     wheelRadius: roverTuning.wheelRadius,
     arm: rigArm(root),
-    chargeArm: createChargeArm(root),
+    chargeArm: createChargeArm(root, padParts),
+    // Ginny's landing pad on the rear deck.
+    deckPad: fitDeckPad(root, padParts),
     mast: rigMast(root),
     antenna: rigAntenna(root),
     turnBlend: 0,
@@ -396,6 +403,7 @@ function rigArm(root: Object3D): Arm | null {
     elbowSweep: null,
     stageSeconds: 0,
     idleSeconds: 0,
+    rear: false,
   }
 }
 
@@ -454,6 +462,7 @@ function animate(rig: Rig, dt: number, time: number) {
   if (rig.arm) animateArm(rig, rig.arm, dt, time)
   else ledFx.group.visible = false
   animateChargeArm(rig.chargeArm, rig.root, dt, time)
+  animateDeckPad(rig.deckPad, dt)
   if (rig.mast) animateMast(rig, rig.mast, dt, time)
   if (rig.antenna) animateAntenna(rig.antenna, dt, time)
 }
@@ -619,8 +628,12 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   const goal =
     installGoal(rig, time) ?? cleaningGoal(rig, time) ?? (sciencePaused ? null : scienceGoal(rig, time))
   // Folding away runs at the pace of the job it finished.
-  if (goal) arm.speed = goal.speed
+  if (goal) {
+    arm.speed = goal.speed
+    arm.rear = goal.tool === 'center'
+  }
   const speed = arm.speed
+  const rear = arm.rear
 
   // Out in front the arm moves straight to the job (or back to ready). Between ready and
   // the stow it folds or unfolds one joint group at a time.
@@ -631,7 +644,7 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
       target = solveArm(arm, goal)
       arm.idleSeconds = 0
     } else {
-      target = solveReady(rig, arm)
+      target = solveReady(rig, arm, rear)
       arm.idleSeconds = sciencePaused ? 0 : arm.idleSeconds + dt
       // The ready pose can be a hair out of reach (Percy on a slope, a joint easing in
       // forever): past the timeout, snap the last bit and fold anyway, so the arm never stays out.
@@ -650,8 +663,14 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
       arm.stage = 0
       arm.stageSeconds = 0
     }
-    const order = unfolding ? roverArmTuning.unfoldOrder : roverArmTuning.foldOrder
-    target = unfolding ? solveReady(rig, arm) : arm.rest
+    const order = unfolding
+      ? rear
+        ? roverArmTuning.rearUnfoldOrder
+        : roverArmTuning.unfoldOrder
+      : rear
+        ? roverArmTuning.rearFoldOrder
+        : roverArmTuning.foldOrder
+    target = unfolding ? solveReady(rig, arm, rear) : arm.rest
     // A stage that has not settled in time is finished off, so the arm can never hang mid-fold.
     if (arm.stage < order.length && arm.stageSeconds > roverArmTuning.stageTimeout) {
       for (const index of order[arm.stage]) arm.current[index].copy(target[index])
@@ -817,11 +836,19 @@ function foldsThrough(arm: Arm, from: Quaternion, to: Quaternion): boolean {
   return false
 }
 
-/** The ready pose: unfolded and clear of the body, the turret hanging over the ground in front. */
-function solveReady(rig: Rig, arm: Arm): readonly Quaternion[] {
-  const spot = roverArmTuning.ready
+/**
+ * The ready pose: unfolded and clear of the body. Science hangs the turret over the
+ * ground in front; pad jobs keep it up and pointing back toward Ginny.
+ */
+function solveReady(rig: Rig, arm: Arm, rear = false): readonly Quaternion[] {
+  const spot = rear ? roverArmTuning.rearReady : roverArmTuning.ready
   readyTarget.set(spot.x, spot.y, spot.z).applyMatrix4(rig.root.matrixWorld)
-  readyAim.copy(up).negate()
+  if (rear) {
+    // Aim back and a little down, toward Ginny on the pad.
+    readyAim.set(0, -0.35, 1).normalize().applyQuaternion(rootQ)
+  } else {
+    readyAim.copy(up).negate()
+  }
   const pose = solveArm(arm, { target: readyTarget, aim: readyAim, tool: 'center', twist: 0, speed: 0, grit: 0 })
   pose.forEach((q, index) => readyPose[index].copy(q))
   return readyPose
@@ -863,6 +890,7 @@ const installArea: Record<UpgradePart, InstallArea> = {
   heater: 'body',
   // The Sample rack goes on Percy's own deck; the arm still makes its passes over Ginny for now.
   rack: 'body',
+  filter: 'body',
 }
 
 const installSpot = new Vector3()

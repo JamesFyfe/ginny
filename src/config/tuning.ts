@@ -101,12 +101,15 @@ export const flightTuning = {
   windAccelZ: 0,
   hoverVerticalGain: 1.3,
   assistedVerticalBand: 1.4,
-  assistedDescent: 5,
-  assistedDescentSlew: 2.5,
-  assistedRecoverSlew: 1.1,
-  /** Auto-flare: about 1 m/s at touchdown, 2.6 m/s at 5 m, 5 m/s from about 20 m up. */
-  flareTouchdownSpeed: 1,
-  flareDecel: 0.6,
+  /**
+   * Assisted power-down descent, and the fastest descent assisted holds, m/s. Held into
+   * the ground it is faster than a survivable touchdown, so a landing needs the power
+   * eased off before the feet arrive.
+   */
+  assistedDescent: 4,
+  assistedDescentSlew: 3.2,
+  /** How quickly releasing Shift arrests the 4 m/s descent, m/s². */
+  assistedRecoverSlew: 3.5,
   horizontalBleedTau: 8,
   manualAttitudeRate: 0.95,
   manualAttitudeTau: 0.045,
@@ -188,6 +191,14 @@ export const cameraTuning = {
   minChaseDistance: 1.9,
   /** How fast the chase camera swings back behind the craft, 1/s. Higher is snappier. */
   recenterRate: 2.5,
+  /**
+   * Onboard camera zoom (src/game/zoom.ts): 1× is the 50° lens. Stock tops out at
+   * zoomStockMax; Camera II's `maxZoom` effect raises it. Each wheel notch multiplies
+   * or divides by zoomWheelStep; held = / - change it by zoomKeyRate times a second.
+   */
+  zoomStockMax: 2,
+  zoomWheelStep: 1.15,
+  zoomKeyRate: 2,
 } as const
 
 export const inputTuning = {
@@ -212,6 +223,11 @@ export const droneVisual = {
   rotorRadius: 0.6,
   /** Radians per second at full rotor speed. Fast enough to read as spinning. */
   spin: 46,
+  /**
+   * Lift the belly camera onto the body, metres along her up. The carbon-fiber
+   * housing is hidden in the scene because it still reads as a pale ring.
+   */
+  cameraSeat: 0.014,
 } as const
 
 /**

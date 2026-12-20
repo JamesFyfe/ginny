@@ -19,14 +19,14 @@ export const campaignTuning = {
    */
   percyChargeWatts: 10,
   /**
-   * Real seconds Percy's charge arm takes to swing round, telescope out and plug into
+   * Real seconds Percy's pad charger takes to rise from the hub and plug into
    * Ginny once she is parked on its pad, rotors stopped, pack not full. Percy's power
-   * only flows once it is in; the scene plays the arm on the same timeline.
+   * only flows once it is in; the scene plays the charger on the same timeline.
    */
   chargeLinkSeconds: 3,
   /**
    * With roverVisitTuning.holdForGinny: real seconds Percy waits, stopped and watching, for Ginny landed near it while she
-   * is not using it: before she opens the workshop or asks for a charge, and again after
+   * is not using it: before she opens the workshop, and again after
    * she finishes (no workshop, no arm job, no charge from Percy). Then it drives on, or
    * carries on with its science stop.
    */
@@ -40,8 +40,12 @@ export const campaignTuning = {
   maxChargeSeconds: timeTuning.solSeconds * 5,
   /** Sleep-until-sunrise wakes this long after the sun is up, so the panel is already charging. Game seconds (30 Mars minutes). */
   sunriseExtraSeconds: timeTuning.solSeconds / 48,
-  /** Local hour from which the sleep prompt offers "until morning" (it always does with the sun down): Percy's drive window has closed. */
-  eveningHour: 18,
+  /**
+   * Mars hours before Percy's drive window closes that the sleep prompt offers
+   * "until morning" (it always does with the sun down). A bit before sunset, while
+   * Percy is still finishing the day's drive.
+   */
+  eveningLeadHours: 0.5,
   /**
    * The sleep prompt offers to skip a charge or a send only when it would take at
    * least this many real seconds awake; anything shorter is quicker to wait out.
@@ -151,9 +155,14 @@ export const missionTuning = {
   roverSize: 3,
   /**
    * The farthest a picture of a subject counts from, m: base + perSize × its size
-   * (Percy 40 m, the ventifacts 65 m, a crater 175 m). Camera II's zoom stretches it.
+   * (Percy 40 m, the ventifacts 65 m, a crater 175 m), at 1× zoom.
    */
   reachMetres: { base: 25, perSize: 5 },
+  /**
+   * Reach and air-photo radii grow with the onboard camera's zoom to this power
+   * (src/game/zoom.ts): 2× (stock) about 1.19×, 4× (Camera II) about 1.41×.
+   */
+  zoomReachExponent: 0.25,
   /** A close-up: within base + perSize × size of the subject, m. */
   closeUpMetres: { base: 4, perSize: 1 },
   /**

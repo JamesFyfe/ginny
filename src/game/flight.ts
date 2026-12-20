@@ -123,20 +123,16 @@ export type FlightConfig = SurfaceTuning &
   hoverVerticalGain: number
   /** Largest vertical-speed error, m/s, that the power loop is allowed to chase at once. */
   assistedVerticalBand: number
-  /** Descent speed at full power-down in assisted mode, m/s. Faster than a safe touchdown. */
+  /**
+   * Descent speed at full power-down in assisted mode, m/s, and the fastest descent
+   * assisted ever holds. Holding it into the ground is faster than a survivable
+   * touchdown, so a landing needs the power eased off.
+   */
   assistedDescent: number
   /** How fast assisted mode speeds up a descent, m/s². */
   assistedDescentSlew: number
   /** How fast it eases back toward a hover after you release power, m/s². */
   assistedRecoverSlew: number
-  /**
-   * Assisted auto-flare: the fastest descent allowed at a height is
-   * sqrt(flareTouchdownSpeed² + 2 · flareDecel · height), so the craft always has
-   * room to slow to flareTouchdownSpeed by the ground, whatever the stick says.
-   */
-  flareTouchdownSpeed: number
-  /** Deceleration the flare plans for, m/s². Below what the rotors can give, so it keeps a margin. */
-  flareDecel: number
   /**
    * Hands-off horizontal speed decay time in assisted mode, seconds.
    * Leveling can overshoot and shed a little speed; this fades whatever remains.
@@ -178,11 +174,30 @@ export type FlightConfig = SurfaceTuning &
    * Absent or 0 for the stock legs.
    */
   legDamping?: number
+  /**
+   * Vertical touchdown speed the legs take without damage, m/s (legTuning, with Sturdy
+   * legs and leg damage applied in src/game/legs.ts). Left out, landings only warn above
+   * three quarters of hardLandingSpeed.
+   */
+  safeTouchdown?: number
+  /** Damaged legs: share of the vertical speed over safeTouchdown thrown back up on touchdown. */
+  legBounce?: number
   /** Sandbox: impacts never break anything. */
   invulnerable?: boolean
 }
 
 export type { CrashCause, CrashReason }
+
+/**
+ * The hardest a touchdown has been since Ginny was last clear of the ground: the worst
+ * vertical (closing) and sideways speed, m/s, and tilt from the surface, radians. The
+ * campaign reads it when she settles, to add leg damage (src/game/legs.ts).
+ */
+export type Touchdown = { closing: number; slide: number; tilt: number }
+
+export function zeroTouchdown(): Touchdown {
+  return { closing: 0, slide: 0, tilt: 0 }
+}
 
 export type FlightState = {
   position: Vec3
@@ -219,6 +234,7 @@ export type FlightState = {
   orientation: Quat
   legLoad: LegLoad
   damage: CraftDamage
+  touchdown: Touchdown
 }
 
 export type ControlMode = 'assisted' | 'manual'
@@ -278,7 +294,7 @@ export function rotorsTurning(rotorSpeed: number): boolean {
 const maxSubsteps = 8
 
 export function createFlightState(overrides: Partial<FlightState> = {}): FlightState {
-  const { position, velocity, spin, orientation, damage, legLoad, ...rest } = overrides
+  const { position, velocity, spin, orientation, damage, legLoad, touchdown, ...rest } = overrides
   const state: FlightState = {
     position: { x: 0, y: 0, z: 0, ...position },
     velocity: { x: 0, y: 0, z: 0, ...velocity },
@@ -304,6 +320,7 @@ export function createFlightState(overrides: Partial<FlightState> = {}): FlightS
     orientation: { x: 0, y: 0, z: 0, w: 1 },
     legLoad: { ...zeroLegLoad(), ...legLoad },
     damage: damage ? cloneDamage(damage) : intactDamage(),
+    touchdown: { ...zeroTouchdown(), ...touchdown },
     ...rest,
   }
   state.orientation = orientation ?? eulerToQuat(state.pitch, state.yaw, state.roll)
@@ -417,7 +434,8 @@ export function flightReadout(
   const tilt = angleBetween(axes.up, terrain.normal(state.position.x, state.position.z))
   // Warn only when coming down too fast close to the ground, where it matters.
   const low = state.airborne && agl < 4 && !config.invulnerable
-  const descending = state.velocity.y < -config.hardLandingSpeed * 0.75
+  // Coming down faster than the legs take without damage (or, with no leg rule, near a crash).
+  const descending = state.velocity.y < -(config.safeTouchdown ?? config.hardLandingSpeed * 0.75)
   return {
     agl,
     speed: Math.hypot(state.velocity.x, state.velocity.z),
@@ -501,8 +519,7 @@ export function stepFlight(
       s.assistedClimb = s.velocity.y
     } else {
       const targetClimb = collectiveIn * config.assistedDescent
-      // The flare: never ask for a descent the rotors could not stop before the ground.
-      const floor = -flareLimit(agl, config)
+      const floor = -config.assistedDescent
       s.assistedClimb = Math.max(floor, slewClimb(s.assistedClimb, targetClimb, dt, config))
       // A pitch or roll spends lift sideways. Power makes up part of it, so a turn sinks only a little.
       const assist = tilting && collectiveIn >= 0 ? config.tiltLiftAssist : 0
@@ -540,6 +557,7 @@ export function stepFlight(
     const parkedLift = parkedThrust * Math.max(0, axes.up.y)
     if (parkedLift > config.mass * config.gravity * config.liftoffFactor && axes.up.y > 0.5) {
       s.airborne = true
+      s.touchdown = zeroTouchdown()
     } else {
       if (obstacles.solids) obstacles.solids.settle(s, terrain, config)
       else restOnSurface(s, terrain, obstacles)
@@ -610,8 +628,24 @@ function finishContact(
   obstacles: ObstacleIndex,
   climbing: boolean,
 ): FlightState {
+  const firstContact = !s.touching
   if (impact.contacts > 0) applyImpact(s, impact, config)
   if (impact.contacts > 0 && !s.damage.apart) {
+    // Vertical speed is worst over the whole contact; sideways speed and tilt are taken as
+    // the feet meet the ground, before the landing itself sways the craft.
+    const closing = Math.max(0, ...Object.values(impact.closing).map((value) => value ?? 0))
+    s.touchdown = { ...s.touchdown, closing: Math.max(s.touchdown.closing, closing) }
+    if (firstContact) {
+      const up = bodyAxes(s.pitch, s.roll, s.yaw).up
+      const tilt = angleBetween(up, terrain.normal(s.position.x, s.position.z))
+      s.touchdown.slide = Math.max(s.touchdown.slide, impact.slide)
+      s.touchdown.tilt = Math.max(s.touchdown.tilt, tilt)
+    }
+    // Damaged legs throw part of a hard touchdown back up.
+    const safe = config.safeTouchdown
+    if (firstContact && !s.crashed && config.legBounce && safe != null && closing > safe) {
+      s.velocity.y = Math.max(0, s.velocity.y) + config.legBounce * (closing - safe)
+    }
     s.touching = true
     if (!climbing) {
       const speed = length(s.velocity)
@@ -649,8 +683,16 @@ function finishContact(
     s.settleSteps = 0
     if (!s.crashed) s.legLoad = zeroLegLoad()
   }
+  // Well clear of the ground: the next touchdown is a new one.
+  const touched = s.touchdown.closing > 0 || s.touchdown.slide > 0 || s.touchdown.tilt > 0
+  if (touched && !s.touching && s.airborne && !s.crashed && footClearance(s, terrain, obstacles) > touchdownResetClearance) {
+    s.touchdown = zeroTouchdown()
+  }
   return s
 }
+
+/** Feet this far up, m, end a touchdown: a hop or a bounce lower than this is still the same landing. */
+const touchdownResetClearance = 0.5
 
 function applyCollective(
   state: FlightState,
@@ -762,12 +804,6 @@ function dampTouchdown(s: FlightState, dt: number, rate: number) {
   s.spin.x *= keep
   s.spin.y *= keep
   s.spin.z *= keep
-}
-
-/** The fastest assisted descent at `agl`, m/s: the auto-flare's limit. */
-export function flareLimit(agl: number, config: Pick<FlightConfig, 'flareTouchdownSpeed' | 'flareDecel'>): number {
-  const v0 = config.flareTouchdownSpeed
-  return Math.sqrt(v0 * v0 + 2 * config.flareDecel * Math.max(0, agl))
 }
 
 function slewClimb(current: number, target: number, dt: number, config: FlightConfig): number {
@@ -949,5 +985,6 @@ function cloneFlightState(state: FlightState): FlightState {
     orientation: { ...state.orientation },
     legLoad: { ...state.legLoad },
     damage: cloneDamage(state.damage),
+    touchdown: { ...state.touchdown },
   }
 }

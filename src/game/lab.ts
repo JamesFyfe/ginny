@@ -129,7 +129,7 @@ export function takeSample(campaign: Campaign, def: MissionDef, index: number): 
 }
 
 /**
- * Landed beside Percy with the rotors stopped: the arm takes every carried sample
+ * Landed on Percy's pad with the rotors stopped: the arm takes every carried sample
  * its store has room for into the lab. A sample that would not fit stays in the box,
  * with a hint to make room in the Resources window.
  */

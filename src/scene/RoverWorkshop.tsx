@@ -1,9 +1,8 @@
-import { useEffect } from 'react'
-import { campaignTuning, dustTuning } from '../config/campaign.ts'
+import { dustTuning } from '../config/campaign.ts'
 import { panelFactor } from '../game/dust.ts'
-import { batteryFraction } from '../game/power.ts'
 import { storeSlots, storeUnits, tubesFilled } from '../game/lab.ts'
-import { materialName } from '../game/materials.ts'
+import { formatCounts, materialName } from '../game/materials.ts'
+import { legPercent, legRepairCheck, legRepairCost, legSeverity } from '../game/legs.ts'
 import {
   availableUpgrades,
   canAfford,
@@ -15,7 +14,6 @@ import {
   shownStats,
   statChanges,
   statSpecs,
-  powerFor,
   upgradeById,
   type UpgradeDef,
 } from '../game/upgrades.ts'
@@ -30,10 +28,10 @@ import { ResourcesPanel, StoreCount } from './Resources.tsx'
 import { setWorkshopOpen, setWorkshopTab, useWorkshop } from './workshop.ts'
 
 /**
- * The rover's arm, offered only while Ginny is parked beside Percy:
- * spend Insight on upgrades, ask for a charge (C) and blow dust off the solar panel. E opens it as a
+ * The rover's arm, offered only while Ginny is parked on Percy's pad:
+ * spend Insight on upgrades and blow dust off the solar panel. E opens it as a
  * window in the middle of the screen; its ×, Esc, or taking off closes it. Percy
- * holds still while it is open.
+ * holds still while it is open. Charging starts on its own once she is on the pad.
  */
 export function RoverWorkshop() {
   const parked = useFlightHud((state) => state.onPad && state.grounded && !state.crashed)
@@ -41,7 +39,11 @@ export function RoverWorkshop() {
   const open = useWorkshop((state) => state.open)
   const job = useRoverArm((state) => state.job?.kind ?? null)
   const fitting = useCampaign((state) =>
-    state.sleep?.goal === 'install' && state.sleep.upgradeId ? upgradeById(state.sleep.upgradeId)?.name : undefined,
+    state.sleep?.goal === 'install' && state.sleep.repair
+      ? 'repair'
+      : state.sleep?.goal === 'install' && state.sleep.upgradeId
+        ? upgradeById(state.sleep.upgradeId)?.name
+        : undefined,
   )
   if (!parked) return null
   if (fitting) return null
@@ -93,26 +95,15 @@ function WorkshopWindow() {
     setWorkshopOpen(false)
     startCleaning()
   }
-  const batteryPct = Math.round(batteryFraction(live.batteryWh, powerFor(live)) * 100)
-  const full = batteryFraction(live.batteryWh, powerFor(live)) >= campaignTuning.chargedFraction
-  const charging = live.chargeRequested === true
-  const canCharge = !full && !charging && !busy
-  // Close the window so the charge arm can be seen reaching over.
-  const charge = () => {
-    if (!canCharge) return
-    if (useCampaign.getState().requestCharge(useFlightHud.getState().onPad)) setWorkshopOpen(false)
+  const legPct = legPercent(live.legDamage)
+  const repairCost = legRepairCost(live.legDamage)
+  const repairCheck = legRepairCheck(live)
+  // Close the window so the arm's work can be watched. A refusal stays open and says why.
+  const repair = () => {
+    if (installing()) return
+    if (repairCheck === 'ok') setWorkshopOpen(false)
+    useCampaign.getState().repairLegs()
   }
-  // C asks for the charge while the window is open (the flight keys leave C alone then).
-  useEffect(() => {
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.code !== 'KeyC' || event.repeat) return
-      event.preventDefault()
-      charge()
-    }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  })
-
   return (
     <div className="modal-backdrop" onMouseDown={keepFlightKeys} onClick={close}>
       <section
@@ -205,25 +196,28 @@ function WorkshopWindow() {
               <p className="workshop-note">Stock, as she landed.</p>
             )}
 
-            <div className="workshop-clean workshop-charge">
+            <div className={legSeverity(live.legDamage) !== 'ok' ? 'workshop-clean dirty' : 'workshop-clean'}>
               <span className="workshop-item">
-                <span className="workshop-name">Battery {batteryPct}%</span>
+                <span className="workshop-name">Legs {legPct > 0 ? `${legPct}% damaged` : 'sound'}</span>
                 <small>
-                  {full
-                    ? 'Full'
-                    : charging
-                      ? 'Percy is charging you'
-                      : 'Percy plugs in its charge arm once the rotors are stopped'}
+                  {repairCost
+                    ? `Repair: ${repairCost.insight} Insight, ${formatCounts(repairCost.materials)}` +
+                      (repairCheck === 'insight'
+                        ? ` · needs ${repairCost.insight - live.insight} more Insight`
+                        : repairCheck === 'material'
+                          ? ` · ${Object.entries(repairCost.materials).map(([id]) => `${live.store[id] ?? 0} ${materialName(id)} in store`).join(', ')}`
+                          : '')
+                    : 'Hard landings damage them'}
                 </small>
               </span>
               <button
                 type="button"
-                className="workshop-secondary workshop-charge-button"
-                disabled={!canCharge}
+                className="workshop-secondary"
+                disabled={!repairCost || busy}
                 onMouseDown={keepFlightKeys}
-                onClick={charge}
+                onClick={repair}
               >
-                <kbd>C</kbd> Charge
+                Repair legs
               </button>
             </div>
 

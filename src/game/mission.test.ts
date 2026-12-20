@@ -260,6 +260,26 @@ describe('judgeShot', () => {
     const moved = { ...from(10), rover: { x: 200, z: 200, y: 1 } }
     expect(judgeShot(check, moved)).toMatchObject({ reason: 'too-far' })
   })
+
+  it('takes Check on Percy from Percy’s deck pad, with no flight', () => {
+    // Ginny starts on the pad; the first mission is only a picture from there (docs/missions.md, stop 0).
+    const check = def('test-flight').shots[0]
+    expect(def('test-flight').shots.every((shot) => shot.fromPad)).toBe(true)
+    const percy = { ...rover, y: 1 }
+    const onPad = ctx({
+      x: rover.x,
+      z: rover.z + 0.55,
+      agl: 0,
+      airborne: false,
+      grounded: true,
+      onPad: true,
+      rover: percy,
+      view: lookAt(rover.x, 2.3, rover.z + 0.55, rover.x, 1.2, rover.z - 1),
+    })
+    expect(judgeShot(check, onPad)).toEqual({ ok: true })
+    // Other landed shots still want the ground.
+    expect(judgeShot({ ...check, fromPad: undefined }, onPad)).toMatchObject({ reason: 'land' })
+  })
 })
 
 describe('mission flow', () => {
@@ -397,7 +417,7 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
     expect(judgeShot(scoop, { ...here, freeSlots: 0 })).toMatchObject({ reason: 'hands-full', message: expect.stringMatching(/Hands full: hand the sample to Percy first/) })
   })
 
-  it('Camera II zoom relaxes only photos taken in the air', () => {
+  it('zoom relaxes only photos taken in the air', () => {
     const site = sites['first-hop']
     const photo: ShotDef = { ...air, site: site.id, radius: 10 }
     const from = ctx({ x: site.x + 13, z: site.z })

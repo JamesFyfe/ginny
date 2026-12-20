@@ -43,9 +43,9 @@ export function chargeReadout(input: {
   spinning: boolean
   crashed: boolean
   heating: number
-  /** Asked Percy for a charge and parked within reach of its arm: its charge arm is reaching for her. */
+  /** Parked on Percy's pad: its pad charger is reaching for her. */
   besidePercy: boolean
-  /** The charge arm is plugged in. */
+  /** The pad charger is plugged in. */
   linked: boolean
   /** What Percy gives through the arm once plugged in, W. */
   percyWatts: number

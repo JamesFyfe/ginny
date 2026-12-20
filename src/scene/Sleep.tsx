@@ -82,7 +82,7 @@ export function SleepPrompt() {
     return (
       <div className="sleep-prompt installing" role="status">
         <span className="install-icon" aria-hidden="true" />
-        <span className="sleep-prompt-text">Fitting {fitting?.name ?? 'the upgrade'}</span>
+        <span className="sleep-prompt-text">{sleeping.repair ? 'Repairing the legs' : `Fitting ${fitting?.name ?? 'the upgrade'}`}</span>
         <span className="install-bar" aria-hidden="true">
           <span style={{ width: `${progress * 100}%` }} />
         </span>

@@ -9,6 +9,7 @@ import { dustDevilTuning } from '../config/urgent.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { resolveBriefing } from './briefing.ts'
 import { terrainHeight } from './terrain.ts'
+import { zoomedOffAxis } from './zoom.ts'
 
 /**
  * locked: not offered yet. available: on the board, no shots yet. active: some
@@ -66,6 +67,8 @@ export type ShotDef = {
   landed: boolean
   /** An air photo that also counts taken on the ground (the float rock). */
   orLanded?: boolean
+  /** A landed shot that also counts sitting on Percy's deck pad (Check on Percy: no flight). */
+  fromPad?: boolean
   /**
    * What has to be in the picture: "rover" (Percy), or the site itself. Photos taken
    * in the air at a site frame the site by default; "none" turns that off (walls shot
@@ -200,6 +203,8 @@ export type ShutterContext = {
   agl: number
   airborne: boolean
   grounded: boolean
+  /** Parked on Percy's deck pad: landed, but not on the ground, so a `landed` shot does not count. */
+  onPad?: boolean
   crashed: boolean
   /** `y` is the rover's middle; only shots with a frame need it. `yaw` only shots with a side (equipContext fills it in). */
   rover: { x: number; z: number; y?: number; yaw?: number }
@@ -222,8 +227,9 @@ export type ShutterContext = {
   /** Samples Ginny can still carry. Only sample shots need it; absent counts as room. */
   freeSlots?: number
   /**
-   * Multiplies the radius of photos taken in the air (Camera II's zoom,
-   * shotRadiusScaleFor). Landed shots, arrivals, samples and readings keep theirs. Absent is 1.
+   * Multiplies the radius of photos taken in the air and the reach of framed ones: the
+   * zoom's zoomReachScale (equipContext fills it in from view.zoom). Landed shots,
+   * arrivals, samples and readings keep theirs. Absent is 1.
    */
   radiusScale?: number
   /** What to say when a roverWorking shot is refused: when Percy will next be at work. */
@@ -237,6 +243,8 @@ export type CameraView = {
   dx: number
   dy: number
   dz: number
+  /** The onboard camera's zoom (src/game/zoom.ts). Absent is 1×. */
+  zoom?: number
 }
 
 /**
@@ -352,6 +360,11 @@ function parseShot(raw: unknown, label: string): ShotDef {
     if (raw.orLanded !== true) throw new Error(`${label}: "orLanded" must be true`)
     if (shot.landed || noFile || raw.instrument !== undefined) throw new Error(`${label}: "orLanded" is for air photos`)
     shot.orLanded = true
+  }
+  if (raw.fromPad !== undefined) {
+    if (raw.fromPad !== true) throw new Error(`${label}: "fromPad" must be true`)
+    if (!shot.landed || noFile) throw new Error(`${label}: "fromPad" is for landed pictures`)
+    shot.fromPad = true
   }
   if (raw.site !== undefined) {
     const site = requireString(raw, 'site', label)
@@ -871,7 +884,7 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
         : { ok: false, reason: 'need-tool', message: 'Needs the Sample scoop. Percy can fit one at its workshop.' }
     }
     if ((ctx.freeSlots ?? 1) <= 0) {
-      return { ok: false, reason: 'hands-full', message: 'Hands full: hand the sample to Percy first (land beside it and press F).' }
+      return { ok: false, reason: 'hands-full', message: 'Hands full: hand the sample to Percy first (land on its pad and press F).' }
     }
   }
   const what = shotNoun(shot)
@@ -888,6 +901,9 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   }
   if (shot.landed && !ctx.grounded) {
     return { ok: false, reason: 'land', message: `Land first. ${what} is taken on the ground.` }
+  }
+  if (shot.landed && ctx.onPad && !shot.fromPad) {
+    return { ok: false, reason: 'land', message: `Hop down off Percy's pad. ${what} is taken on the ground.` }
   }
   if (!shot.landed && !shot.orLanded && !shot.sample && !ctx.airborne) {
     return { ok: false, reason: 'lift-off', message: `Lift off first. ${what} is taken in the air.` }
@@ -1013,7 +1029,7 @@ export function isNight(sunElevation: number | undefined): boolean {
 
 /**
  * The radius a shot is judged by: photos taken in the air scale with the camera's
- * zoom (Camera II); landed shots, arrivals, samples and instrument readings do not.
+ * zoom (zoomReachScale); landed shots, arrivals, samples and instrument readings do not.
  */
 export function shotRadius(shot: ShotDef, scale = 1): number | undefined {
   if (shot.reach !== undefined) return scale > 0 ? shot.reach * scale : shot.reach
@@ -1087,15 +1103,17 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
       }
     }
   }
+  const zoom = Math.max(1, view.zoom ?? 1)
   const closeUp = missionTuning.closeUpMetres.base + missionTuning.closeUpMetres.perSize * size
-  const whole = missionTuning.wholePerSize * size
+  // Zoomed in, the whole subject only fits from proportionally farther back.
+  const whole = missionTuning.wholePerSize * size * zoom
   if (length < whole && (shot.whole || length > closeUp)) {
     return {
       ok: false,
       reason: 'too-close',
       message: shot.whole
-        ? `Too close to get all of ${name} in: ${metres(length)} m, back off to ${metres(whole)} m.`
-        : `Back off to ${metres(whole)} m to fit all of ${name} in, or come within ${metres(closeUp)} m for a close-up.`,
+        ? `Too close to get all of ${name} in: ${metres(length)} m, back off to ${metres(whole)} m${zoom > 1.05 ? ' or zoom out' : ''}.`
+        : `Back off to ${metres(whole)} m to fit all of ${name} in${zoom > 1.05 ? ' (or zoom out)' : ''}, or come within ${metres(closeUp)} m for a close-up.`,
     }
   }
   if (shot.overhead && length > 1e-6) {
@@ -1109,10 +1127,12 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
     }
   }
   // A big subject close up need not be centred: its middle may sit a little outside the cone.
-  const angularRadius = length > 1e-6 ? Math.atan(size / 2 / length) : Math.PI / 2
+  // Angles are judged as they look on screen, so zooming in narrows the cone.
+  const angularRadius = zoomedOffAxis(length > 1e-6 ? Math.atan(size / 2 / length) : Math.PI / 2, zoom)
   const allowed = framing.halfAngle + Math.min(angularRadius * missionTuning.edgeShare, framing.halfAngle)
   const cos = length > 1e-6 ? (tx * view.dx + ty * view.dy + tz * view.dz) / length : 1
-  if (cos < Math.cos(allowed)) {
+  const offAxis = zoomedOffAxis(Math.acos(Math.min(1, Math.max(-1, cos))), zoom)
+  if (offAxis > allowed) {
     return {
       ok: false,
       reason: 'not-in-frame',

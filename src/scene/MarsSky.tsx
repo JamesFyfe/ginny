@@ -20,7 +20,6 @@ import type { SkyGrade } from '../game/time.ts'
 import { skyAt, sunAt } from '../game/time.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { freeFlyTuning, useFreeFly } from './freeFly.ts'
-import { surveyTuning, useSurvey } from './survey.ts'
 
 const skyRadius = 1800
 const skyWidthSegments = 48
@@ -171,10 +170,9 @@ export function SolLight({ dayHorizon }: SkyProps) {
     if (scene.background instanceof Color) scene.background.copy(horizon)
     if (scene.fog instanceof Fog) {
       scene.fog.color.copy(horizon)
-      const survey = useSurvey.getState().on
       const freeFly = useFreeFly.getState().on
-      scene.fog.near = freeFly ? freeFlyTuning.fogNear : survey ? surveyTuning.fogNear : grade.fogNear
-      scene.fog.far = freeFly ? freeFlyTuning.fogFar : survey ? surveyTuning.fogFar : grade.fogFar
+      scene.fog.near = freeFly ? freeFlyTuning.fogNear : grade.fogNear
+      scene.fog.far = freeFly ? freeFlyTuning.fogFar : grade.fogFar
     }
     if (typeof document !== 'undefined') document.body.style.background = grade.horizon
 

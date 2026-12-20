@@ -78,6 +78,7 @@ export function groundColor(
   config: TerrainConfig,
   out: Float32Array,
   offset: number,
+  height = 0,
 ): void {
   const slope = Math.acos(Math.min(1, Math.max(-1, normal.y)))
   const edge = Math.max(Math.abs(x), Math.abs(z))
@@ -94,7 +95,7 @@ export function groundColor(
     patchColor.lerp(tints.soil, Math.min(1, slope / patchSlopeFull) * 0.35)
   }
   if (mapWeight > 0) {
-    writeMapColor(x, z, normal, slope, config)
+    writeMapColor(x, z, normal, slope, config, height)
     if (mapWeight < 1) patchColor.lerp(mapColor, mapWeight)
     else patchColor.copy(mapColor)
   }
@@ -109,7 +110,7 @@ export function groundColor(
   out[offset + 2] = patchColor.b
 }
 
-function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config: TerrainConfig): void {
+function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config: TerrainConfig, height: number): void {
   const tone = palette(config)
   const layout = tone.layout
   const vertex = mapColor
@@ -124,7 +125,9 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
 
   for (const tint of tone.regions) {
     const region = map.regions[tint.index]
-    const weight = regionWeight(x, z, region.poly, Math.min(region.feather, 30))
+    const weight = region.scarp
+      ? regionWeight(x, z, region.poly, region.feather, true)
+      : regionWeight(x, z, region.poly, Math.min(region.feather, 30))
     if (weight > 0) vertex.lerp(tint.color, weight * tint.strength)
   }
 
@@ -145,7 +148,17 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
     if (r < 1.1) vertex.lerp(tints.dark, Math.min(1, (1.1 - r) * 3))
   }
 
-  vertex.lerp(tints.cliff, Math.min(1, Math.max(0, (slope - 0.25) / 0.5)) * 0.6)
+  for (const crater of map.craters) {
+    const reach = Math.hypot(x - crater.p.x, z - crater.p.z) / crater.radius
+    if (reach > 1.05 && reach < 2.3) vertex.lerp(tints.impact, (1 - (reach - 1.05) / 1.25) * 0.28)
+  }
+
+  const cliff = Math.min(1, Math.max(0, (slope - 0.28) / 0.42))
+  if (cliff > 0) {
+    // Beds in the cliff face: pale layers between darker rock, like the canyon and Quarry walls.
+    const bed = 0.5 + 0.5 * Math.sin(height * 0.28 + x * 0.012)
+    vertex.lerp(bed > 0.62 ? tints.pale : tints.cliff, cliff * (bed > 0.62 ? 0.5 : 0.72))
+  }
   const lit = normal.x * shadeLight.x + normal.y * shadeLight.y + normal.z * shadeLight.z
   // Flat ground lands at 1; slopes facing the light brighten, slopes away darken.
   vertex.multiplyScalar(Math.max(0.25, 1 + ((lit - shadeLight.y) / shadeLength) * shadeStrength * 3))

@@ -1,11 +1,11 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
-import { Quaternion, Vector3, type Camera, type Group } from 'three'
+import { PerspectiveCamera, Quaternion, Vector3, type Camera, type Group } from 'three'
 import { rockArea, rockAssets } from '../config/rocks.ts'
 import { siteRocks } from '../config/sites.ts'
 import { campaignTuning } from '../config/campaign.ts'
 import { particleTuning } from '../config/particles.ts'
-import { cleanTiming, roverArmTuning } from '../config/rover.ts'
+import { cleanTiming, roverArmTuning, roverPadTuning } from '../config/rover.ts'
 import { timeTuning } from '../config/time.ts'
 import { rockKeepOuts } from '../config/keepOuts.ts'
 import { boundaryTuning, playArea } from '../config/playArea.ts'
@@ -30,13 +30,18 @@ import {
 } from '../game/flight.ts'
 import { framing, missionById, missions, type CameraView, type ShotDef, type ShutterContext } from '../game/mission.ts'
 import { chargeLinkProgress, landOnPadHint, shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
-import { onRoverPad, yawOnPad, type RoverBody } from '../game/roverPad.ts'
+import { initialPadDeploy, initialPadHold, padHoldsRover, padOpen, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from '../game/padDeploy.ts'
+import { onRoverPad, overRoverPad, padDistance, yawOnPad, type RoverBody } from '../game/roverPad.ts'
 import { startSampleArm } from './sampleArm.ts'
 import { createWorldObstacles, type ObstacleIndex } from '../game/obstacles.ts'
 import { outsideWorld, worldEdgeDistance } from '../game/playArea.ts'
 import { axesFromQuat } from '../game/quat.ts'
 import { terrainHeight, createTerrain } from '../game/terrain.ts'
-import { flightConfigFor, percyChargeFor, powerFor, windScaleFor } from '../game/upgrades.ts'
+import { flightConfigFor, maxZoomFor, percyChargeFor, powerFor, windScaleFor } from '../game/upgrades.ts'
+import { clampZoom, heldZoom, wheelZoom, zoomedFov } from '../game/zoom.ts'
+import { exploreTuning } from '../config/exploration.ts'
+import { flightWithLegs } from '../game/legs.ts'
+import { bestCruise, createEfficiencyMeter, meterWhPerKm, stepEfficiencyMeter, type EfficiencyMeter } from '../game/efficiency.ts'
 import { batteryFraction } from '../game/power.ts'
 import { zeroStick } from '../game/input.ts'
 import { clamp } from '../game/vec.ts'
@@ -67,7 +72,8 @@ import { useCampaign } from '../state/campaign.ts'
 import { useFlightHud, type CameraMode } from './hud.ts'
 import { Rover } from './Rover.tsx'
 import { RoverRoute } from './RoverRoute.tsx'
-import { SurveyCamera } from './SurveyCamera.tsx'
+import { DepositFilter } from './DepositFilter.tsx'
+import { filterOverlay } from './filterOverlay.ts'
 import { cameraDetached } from './freeFly.ts'
 import { FreeFlyCamera } from './FreeFlyCamera.tsx'
 import { SiteFeatures } from './SiteFeatures.tsx'
@@ -92,7 +98,17 @@ type SimBag = {
   cameraTilt: number
   /** Onboard camera pan right of the nose, radians. Mouse X aims it. */
   cameraPan: number
+  /** Onboard camera zoom, ×: the wheel and = / - set it (src/game/zoom.ts). */
+  zoom: number
+  /** Where the explored mask was last grown, or null to grow it next frame. */
+  explored: { x: number; y: number; z: number } | null
   crashTimer: number
+  /** Smoothed rotor power and ground speed for the HUD's Wh/km. */
+  efficiency: EfficiencyMeter
+  /** Percy's deck pad folding away and opening (src/game/padDeploy.ts); null until Percy is first placed. */
+  pad: PadDeploy | null
+  /** Whether Percy should hold for Ginny coming back to the pad (src/game/padDeploy.ts). */
+  padHold: PadHold | null
   /**
    * Seconds since NASA shut Ginny down for flying off the mission area, or -1.
    * The rotors stay off until the campaign is put back as it was at liftoff.
@@ -129,7 +145,12 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         lookPitch: 0,
         cameraTilt: cameraTuning.droneTilt,
         cameraPan: 0,
+        zoom: 1,
+        explored: null,
         crashTimer: 0,
+        efficiency: createEfficiencyMeter(),
+        pad: null,
+        padHold: null,
         terminated: -1,
         ...poseOf(state),
       }
@@ -218,14 +239,22 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       )
       recenterLook(bag, frame, dt)
     }
+    const maxZoom = maxZoomFor(campaign.live.owned)
     if (bag.cameraMode === 'drone' && !surveying) {
+      if (frame.zoomSteps !== 0) bag.zoom = wheelZoom(bag.zoom, frame.zoomSteps, maxZoom)
+      if (frame.zoomHeld !== 0) bag.zoom = heldZoom(bag.zoom, frame.zoomHeld, dt, maxZoom)
+    }
+    bag.zoom = clampZoom(bag.zoom, maxZoom)
+    if (bag.cameraMode === 'drone' && !surveying) {
+      // Zoomed in, the mouse aims finer, so the picture moves about as fast on screen.
+      const aim = cameraTuning.lookSensitivity / bag.zoom
       bag.cameraTilt = clamp(
-        bag.cameraTilt + frame.lookY * cameraTuning.lookSensitivity,
+        bag.cameraTilt + frame.lookY * aim,
         cameraTuning.droneTiltMin,
         cameraTuning.droneTiltMax,
       )
       bag.cameraPan = clamp(
-        bag.cameraPan + frame.lookX * cameraTuning.lookSensitivity,
+        bag.cameraPan + frame.lookX * aim,
         -cameraTuning.dronePanMax,
         cameraTuning.dronePanMax,
       )
@@ -239,7 +268,9 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // Near the dust devil (an urgent event) the wind swirls hard; inside its core it tears her apart.
     const devil = dustDevilAt(useCampaign.getState().live.missions, useCampaign.getState().live.absSeconds)
     const gust = dustDevilWind(devil, bag.state.position.x, bag.state.position.z)
-    const breeze = withWind(flightConfigFor(view.flight, owned), wind, aglNow, windScaleFor(owned))
+    // The upgrades, then the legs as they are (leg damage lowers what breaks one), then the wind.
+    const upgraded = flightConfigFor(view.flight, owned)
+    const breeze = withWind(flightWithLegs(upgraded, useCampaign.getState().live), wind, aglNow, windScaleFor(owned))
     const config = {
       ...withDustDevil(breeze, gust, windHeightFactor(aglNow) * windScaleFor(owned)),
       invulnerable: sandbox,
@@ -297,6 +328,15 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     )
     const world = obstacles.current
     if (!world) return
+    // Percy's deck pad opens as she comes back and folds away once she is far off; she can
+    // land on it only fully open (padDeploy.ts).
+    const padBody = roverSync.current.body
+    if (padBody) {
+      const near = { distance: padDistance(padBody, bag.state.position), overPad: overRoverPad(padBody, bag.state.position) }
+      bag.pad = bag.pad ? stepPadDeploy(bag.pad, { ...near, dt }) : initialPadDeploy(near)
+      roverLive.padShare = bag.pad.share
+      world.solids?.setPadOpen(padOpen(bag.pad))
+    }
     // On Percy's deck pad she rides with it: the physics carries her as the rover moves (roverPad.ts).
     const advanced = advanceFlight(bag.state, stick, dt, bag.accumulator, config, terrain, world)
     if (advanced.previous) rememberPose(bag, advanced.previous)
@@ -308,22 +348,33 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (liftoff && bag.terminated < 0) {
       useCampaign.getState().noteLiftoff(parkedPose(bag.state, roverSync.current.body))
     }
+    // Settled after a touchdown: a hard one damages the legs (src/game/legs.ts).
+    if (bag.state.airborne && !advanced.state.airborne && !advanced.state.crashed && bag.terminated < 0) {
+      useCampaign.getState().noteTouchdown(advanced.state.touchdown, sandbox)
+    }
     bag.state = advanced.state
     bag.accumulator = advanced.accumulator
+    bag.efficiency = stepEfficiencyMeter(
+      bag.efficiency,
+      bag.state.crashed ? 0 : flightPowerWatts(bag.state.rotorSpeed, bag.state.velocity, config),
+      bag.state.airborne && !bag.state.crashed ? Math.hypot(bag.state.velocity.x, bag.state.velocity.z) : 0,
+      dt,
+    )
 
     const state = bag.state
     const range = roverRange(state.position, roverAt)
     // Parked on Percy's deck pad: the workshop, cleaning, the hand-over, the charge and the save.
-    const parkedByRover = !state.airborne && !state.crashed && onPadNow(state, roverSync.current.body)
+    // (With roverPadTuning.useFromPad off, the old rule: landed within arm's reach.)
+    const inReach = roverPadTuning.useFromPad ? onPadNow(state, roverSync.current.body) : range.horizontal <= campaignTuning.armRadius
+    const parkedByRover = !state.airborne && !state.crashed && inReach
     // Landed beside Percy instead: E and F only say to land on the pad.
     const besideOnGround = !state.airborne && !state.crashed && !parkedByRover && range.horizontal <= campaignTuning.armRadius
     const cleaning = superviseCleaning(parkedByRover && !rotorsTurning(state.rotorSpeed), parkedByRover)
-    // On the pad with the rotors stopped and the pack not full: Percy's charge arm
-    // reaches back, and its power flows once the plug is in (the campaign's charge link).
+    // On the pad with the rotors stopped and the pack not full: Percy's pad charger
+    // rises from the hub, and its power flows once the plug is in (the campaign's charge link).
     {
       const live = useCampaign.getState().live
       roverLive.charging =
-        live.chargeRequested === true &&
         parkedByRover &&
         !state.crashed &&
         !rotorsTurning(state.rotorSpeed) &&
@@ -349,7 +400,16 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       // a head turn and a gentle start.
       const usingPercy = roverTaskHeld() || cleaning
       const waiting = waitingForGinny(useCampaign.getState().live, range.radio, !state.airborne)
-      const pace = roverPace(atScienceStop, waiting)
+      const padDistanceNow = roverSync.current.body
+        ? padDistance(roverSync.current.body, state.position)
+        : Number.POSITIVE_INFINITY
+      if (bag.pad) {
+        const grounded = !state.airborne && !state.crashed
+        bag.padHold = bag.padHold
+          ? stepPadHold(bag.padHold, { distance: padDistanceNow, grounded, deploy: bag.pad })
+          : initialPadHold(padDistanceNow, grounded && padDistanceNow < 1)
+      }
+      const pace = roverPace(atScienceStop, waiting, bag.padHold != null && padHoldsRover(bag.padHold))
       const simulatedDt = Math.min(Math.max(dt, 0), flightFixedDt * 8)
       const workshopOpen = useWorkshop.getState().open
       useCampaign.getState().tick({
@@ -379,7 +439,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       const padInteract = frame.padInteractEdge && !onboardView
       const stopped = !rotorsTurning(state.rotorSpeed)
       const carrying = useCampaign.getState().live.carried.length > 0
-      // E: parked beside Percy with the rotors stopped, open the workshop; Escape or its × closes it.
+      // E: parked on Percy's pad with the rotors stopped, open the workshop; Escape or its × closes it.
       // E also yaws, so with the rotors turning it does nothing here. The gamepad's X opens it
       // when there is no sample to hand over.
       const workshopPressed = (frame.workshopEdge && stopped) || (padInteract && !carrying)
@@ -396,7 +456,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         } else {
           // The side arm samples landed or from a low hover; it reaches out as it takes one.
           const before = useCampaign.getState().live
-          useCampaign.getState().sample(shutterContext(state, config, onboard.current))
+          useCampaign.getState().sample(shutterContext(state, config, onboard.current, bag.zoom))
           const after = useCampaign.getState().live
           if (after.carried.length > before.carried.length) startSampleArm()
           // Beside Percy on the ground with samples aboard, and nothing to sample here: say where to go.
@@ -409,6 +469,13 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         shutterPressed = true
         shutterOnboard = onboardView
       }
+      // T: tag the deposit in the middle of the onboard camera's picture, from the ground or the air.
+      if (frame.tagEdge && !useWorkshop.getState().open && !surveying) {
+        if (onboardView) useCampaign.getState().tag(cameraView(onboard.current, bag.zoom))
+        else useCampaign.getState().notify('Switch to the onboard camera (C) to tag a deposit.')
+      }
+      // The map's explored ground grows round her, wider the higher she flies.
+      if (bag.terminated < 0) exploreAround(bag, craftNear)
       const pose = parkedPose(state, parkedByRover ? roverSync.current.body : null)
       useCampaign.getState().noteVisit(parkedByRover, !state.airborne, pose)
       // Parked safely anywhere: a reload resumes here, with everything done so far.
@@ -459,12 +526,20 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     )
     // Ginny's own camera, whichever view is on screen: photos and the frame check use it.
     aimOnboard(onboard.current, focus, drawn.orientation, bag.cameraTilt, bag.cameraPan)
+    // Zoom: the onboard camera always (photos come from it), the screen only in the onboard view.
+    setFov(onboard.current, zoomedFov(cameraTuning.fov, bag.zoom))
+    if (!surveying && camera instanceof PerspectiveCamera) {
+      const onboardOnScreen = bag.cameraMode === 'drone' && !state.damage.apart
+      setFov(camera, onboardOnScreen ? zoomedFov(cameraTuning.fov, bag.zoom) : cameraTuning.fov)
+    }
     if (shutterPressed) {
-      takePicture(gl, scene, onboard.current, group, shutterContext(state, config, onboard.current), shutterOnboard)
+      takePicture(gl, scene, onboard.current, group, shutterContext(state, config, onboard.current, bag.zoom), shutterOnboard)
     }
     const roverPoint = roverMiddle(useCampaign.getState().live.rover)
     useFlightHud.setState({
       ...flightReadout(state, config, terrain),
+      whPerKm: meterWhPerKm(bag.efficiency),
+      bestWhPerKm: bestCruise(upgraded).whPerKm,
       cameraMode: bag.cameraMode,
       controlMode: bag.controlMode,
       gamepad: frame.gamepad,
@@ -476,9 +551,11 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       craftZ: state.position.z,
       cameraTiltDeg: (bag.cameraTilt * 180) / Math.PI,
       cameraPanDeg: (bag.cameraPan * 180) / Math.PI,
+      cameraZoom: bag.zoom,
+      maxZoom,
       lastAirborneAt:
         state.airborne && !state.crashed ? useCampaign.getState().live.absSeconds : useFlightHud.getState().lastAirborneAt,
-      view: cameraView(onboard.current),
+      view: cameraView(onboard.current, bag.zoom),
       roverY: roverPoint.y,
       boundary:
         bag.terminated >= 0
@@ -494,7 +571,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <Terrain color={groundColor} />
       <RoverRoute />
       <SiteFeatures />
-      <SurveyCamera />
+      <DepositFilter />
       <FreeFlyCamera />
       <MissionMarkers />
       <DustDevil />
@@ -520,8 +597,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
 
 const viewDirection = new Vector3()
 
-/** Where the rendered camera is and which way it looks, for the frame check. */
-function cameraView(camera: Camera): CameraView {
+/** Where the rendered camera is, which way it looks and its zoom, for the frame check. */
+function cameraView(camera: Camera, zoom: number): CameraView {
   camera.getWorldDirection(viewDirection)
   return {
     x: camera.position.x,
@@ -530,7 +607,23 @@ function cameraView(camera: Camera): CameraView {
     dx: viewDirection.x,
     dy: viewDirection.y,
     dz: viewDirection.z,
+    zoom,
   }
+}
+
+function setFov(camera: PerspectiveCamera, fov: number) {
+  if (Math.abs(camera.fov - fov) < 1e-4) return
+  camera.fov = fov
+  camera.updateProjectionMatrix()
+}
+
+/** Grow the map's explored ground round Ginny once she has moved a little since the last time. */
+function exploreAround(bag: SimBag, craft: { x: number; z: number; agl: number }) {
+  const last = bag.explored
+  const y = Math.max(0, craft.agl)
+  if (last && Math.hypot(craft.x - last.x, y - last.y, craft.z - last.z) < exploreTuning.checkEveryMetres) return
+  bag.explored = { x: craft.x, y, z: craft.z }
+  useCampaign.getState().explore(craft.x, craft.z, y)
 }
 
 /** The rover's middle, which the frame check aims at. */
@@ -539,7 +632,7 @@ function roverMiddle(rover: RoverState) {
   return { x: pose.x, z: pose.z, y: terrainHeight(pose.x, pose.z, terrainTuning) + framing.roverMiddle }
 }
 
-function shutterContext(state: FlightState, config: FlightConfig, onboardCamera: Camera): ShutterContext {
+function shutterContext(state: FlightState, config: FlightConfig, onboardCamera: Camera, zoom: number): ShutterContext {
   const readout = flightReadout(state, config, terrain)
   return {
     x: state.position.x,
@@ -548,9 +641,10 @@ function shutterContext(state: FlightState, config: FlightConfig, onboardCamera:
     agl: readout.agl,
     airborne: state.airborne,
     grounded: !state.airborne && !state.crashed,
+    onPad: !state.airborne && !state.crashed && onPadNow(state, roverBodyNow),
     crashed: state.crashed,
     rover: roverMiddle(useCampaign.getState().live.rover),
-    view: cameraView(onboardCamera),
+    view: cameraView(onboardCamera, zoom),
     roverWorking: roverActivity(useCampaign.getState().live.rover) != null,
     roverDriving: roverDriving(),
   }
@@ -605,7 +699,12 @@ function takePicture(
     headingDeg: Math.round(useFlightHud.getState().headingDeg) % 360,
     ...(def ? { mission: def.title, shot: def.shots[shotIndex]?.label } : {}),
   }
+  // The filter's outlines are an overlay on the screen, not in the picture.
+  const outlines = filterOverlay.group
+  const outlined = outlines?.visible ?? false
+  if (outlines) outlines.visible = false
   const shot = capturePhoto(gl, scene, onboardCamera, body)
+  if (outlines) outlines.visible = outlined
   if (!shot) return
   void Promise.all([canvasToJpeg(shot.image), canvasToJpeg(shot.thumb)]).then(([image, thumb]) => {
     if (image && thumb) void useGallery.getState().add(meta, image, thumb)
@@ -694,6 +793,9 @@ type RoverSync = {
 
 const groundAt = (x: number, z: number) => terrainHeight(x, z, terrainTuning)
 
+/** Percy's body as last placed (placeRover), for the shutter's on-the-pad check. */
+let roverBodyNow: RoverBody | null = null
+
 /**
  * Sit the rover model and its collision body where the campaign says it is, on
  * its six wheels over the ground and any rocks under them. Both only change when
@@ -734,6 +836,7 @@ function placeRover(
   group?.quaternion.set(ground.orientation.x, ground.orientation.y, ground.orientation.z, ground.orientation.w)
   world?.solids?.setRover(ground.position, ground.orientation)
   sync.body = { position: ground.position, orientation: ground.orientation }
+  roverBodyNow = sync.body
   roverLive.wheelOffsets = ground.wheelOffsets
   roverLive.distance = rover.distance + sync.visitRoll
   roverLive.curvature = rover.visit ? 0 : roverCurvature(rover.distance)
@@ -761,12 +864,14 @@ function parkedPose(state: FlightState, body: RoverBody | null) {
 const padSpawnLift = 0.25
 
 /**
- * Where the campaign says Ginny is parked: her last liftoff spot after a crash, or the
- * pad. A spot on Percy's deck pad puts her back on the pad wherever Percy is now.
+ * Where the campaign says Ginny is parked: on Percy's deck pad (a new game, after a
+ * crash or restart, or a resume point on the pad), wherever Percy is now; otherwise the
+ * resume point's spot on the ground.
  */
 function craftAtSpawn(): FlightState {
   const live = useCampaign.getState().live
-  const body = live.spawn?.padYaw != null ? roverSuspensionPose(roverPose(live.rover), groundAt) : undefined
+  // A new game, a crash or a restart, and a resume point on the pad all put her on Percy's pad.
+  const body = !live.spawn || live.spawn.padYaw != null ? roverSuspensionPose(roverPose(live.rover), groundAt) : undefined
   const start = spawnStart(live.spawn, groundAt, body)
   const position = body ? { ...start.position, y: start.position.y + padSpawnLift } : start.position
   return createFlightState({ position, yaw: start.yaw })
@@ -810,7 +915,9 @@ function resetCraft(bag: SimBag) {
   rememberPose(bag, bag.state)
   bag.accumulator = 0
   bag.crashTimer = 0
+  bag.efficiency = createEfficiencyMeter()
   bag.terminated = -1
+  bag.explored = null
   bag.lookYaw = 0
   bag.lookPitch = 0
   resetGimbal(bag)
@@ -820,6 +927,7 @@ function resetCraft(bag: SimBag) {
 function resetGimbal(bag: SimBag) {
   bag.cameraTilt = cameraTuning.droneTilt
   bag.cameraPan = 0
+  bag.zoom = 1
 }
 
 /**

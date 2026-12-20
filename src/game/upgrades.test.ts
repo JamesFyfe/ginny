@@ -43,7 +43,8 @@ import {
   materialName,
   partLevels,
   percyChargeFor,
-  shotRadiusScaleFor,
+  maxZoomFor,
+  hasMineralFilter,
   toolsFor,
   dustConfigFor,
   flightConfigFor,
@@ -115,7 +116,7 @@ describe('offers and buying', () => {
     expect(newlyOffered(0, 1).map((def) => def.id)).toEqual(['battery-1'])
     expect(newlyOffered(1, 1)).toEqual([])
     expect(upgradeNews(0, 1)).toBe(' New upgrade at the rover workshop: Battery I.')
-    expect(upgradeNews(5, 6)).toBe(' New upgrades at the rover workshop: Charge link II, Gust damper and Landing light.')
+    expect(upgradeNews(5, 6)).toBe(' New upgrades at the rover workshop: Charge link II, Gust damper, Landing light and Multispectral filter.')
     expect(upgradeNews(8, 9)).toBe(' New upgrade at the rover workshop: Battery heater.')
     expect(upgradeNews(1, 1)).toBe('')
   })
@@ -400,6 +401,7 @@ const ladder: [id: string, stop: number, cost: number, materials?: Record<string
   ['charge-2', 6, 60, { magnetite: 2 }],
   ['gyro-1', 6, 50, { hematite: 1 }],
   ['light-1', 6, 50, { opal: 1 }],
+  ['filter-1', 6, 45, { gypsum: 1 }],
   ['solar-2', 7, 60, { opal: 2 }],
   ['antenna-2', 7, 70, { gypsum: 2 }],
   ['battery-3', 8, 90, { opal: 1, 'olivine-sand': 1 }],
@@ -408,7 +410,7 @@ const ladder: [id: string, stop: number, cost: number, materials?: Record<string
 ]
 
 describe('the upgrade ladder', () => {
-  it('has all 23 upgrades with their stops, costs and materials', () => {
+  it('has all 24 upgrades with their stops, costs and materials', () => {
     expect(upgrades.map((def) => [def.id, def.stop, def.cost, def.materials])).toEqual(
       ladder.map(([id, stop, cost, materials]) => [id, stop, cost, materials]),
     )
@@ -528,8 +530,10 @@ describe('new upgrade effects', () => {
     expect(hasLandingLight(['light-1'])).toBe(true)
     expect(heaterScaleFor([])).toBe(1)
     expect(heaterScaleFor(['heater-1'])).toBe(0.5)
-    expect(shotRadiusScaleFor([])).toBe(1)
-    expect(shotRadiusScaleFor(['camera-2'])).toBeCloseTo(1.4)
+    expect(maxZoomFor([])).toBe(2)
+    expect(maxZoomFor(['camera-2'])).toBe(4)
+    expect(hasMineralFilter([])).toBe(false)
+    expect(hasMineralFilter(['filter-1'])).toBe(true)
   })
 
   it('the workshop names the new effects', () => {
@@ -540,7 +544,8 @@ describe('new upgrade effects', () => {
     expect(statChanges([], 'spectrometer')[0]).toMatchObject({ key: 'spectrometer', improves: true })
     expect(statChanges([], 'radar-1')[0]).toMatchObject({ key: 'radar', improves: true })
     expect(statChanges([], 'light-1')[0]).toMatchObject({ key: 'landingLight', improves: true })
-    expect(statChanges([], 'camera-2')[0]).toMatchObject({ key: 'shotReach', from: '100%', to: '140%' })
+    expect(statChanges([], 'camera-2')[0]).toMatchObject({ key: 'maxZoom', from: '2×', to: '4×' })
+    expect(statChanges([], 'filter-1')[0]).toMatchObject({ key: 'mineralFilter', from: 'none', to: 'fitted', improves: true })
     expect(statChanges([], 'heater-1')[0]).toMatchObject({ key: 'heaterDraw', to: '50%', improves: true })
   })
 

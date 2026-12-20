@@ -126,7 +126,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
       rotor: rotorMix(rotorSpeed, load, craftDistance),
       wind: windMix(wind.speed, windHeightFactor(Math.max(0, state.position.y - ground))),
       drive: m.roverMoving > 0 ? soundTuning.rover.drive * roverNear : 0,
-      arm: armMix(roverLive.armSpeed, roverListener),
+      arm: armMix(Math.max(roverLive.armSpeed, roverLive.padSpeed), roverListener),
       puff: puffing ? soundTuning.rover.puff * roverNear : hissing ? soundTuning.rover.puff * 0.35 * roverNear : 0,
       mast: mastMix(roverLive.mastSpeed, roverListener),
     })

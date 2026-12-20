@@ -1,6 +1,6 @@
 # Ginny: map
 
-Updated Dec 17, 2026. `src/config/map.ts` holds this layout, blocked out at low detail: positions, heights and scale are right; fine shapes are not there yet. It is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
+Updated Dec 18, 2026. `src/config/map.ts` holds the layout. `src/game/map.ts` builds the relief on it: craters, hummocks, wrinkle ridges, rocky patches, the scarp, Inlet Vallis and Cinder Mons. The layout is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
 
 ## Frame
 
@@ -42,7 +42,7 @@ Stop numbers are shared with [percy.md](percy.md) and [missions.md](missions.md)
 
 Percy leaves the pad by swinging out west, away from the helicopter, then heads straight for stop 1; the first leg already points at the Knolls. Every turn on the route is under 100° except the Stair's switchback (`map.test.ts`). Between Sinter and Umbra the route goes round the west end of Umbra Tube, south of First Light, so Percy never crosses the trench.
 
-**The Stair**: a talus ramp about 470 m long running back west up the scarp face at about 10°, from +10 m to the rim at +90 m, 25 m from the canyon edge, then a graded road east onto the rising plateau. The rover's only way onto the plateau. The foothills leg is also a graded track (`ramps` in `map.ts`) so Percy can cross the a'a.
+**The Stair**: a talus ramp about 470 m long running back west up the scarp face at about 10°, from +10 m to the rim at +90 m, 25 m from the canyon edge, then a graded road along the South Rim to the overlook. The rover's only way onto the plateau. The foothills leg is also a graded track (`ramps` in `map.ts`) so Percy can cross the a'a.
 
 ## Inlet Vallis
 
@@ -56,7 +56,7 @@ The set piece, a Grand Canyon in miniature: layered walls stepping down in cliff
 | The Narrows | 1280–1750 m | 20–28 m | 130–150 m | 205–235 m | Inner gorge, overhangs on the north side, gusts and downdrafts. Alcove at the entrance |
 | The head | 1750–2000 m | 120–150 m | 260–300 m | ~205 m | Box head. A 25 m dry fall pours off Inlet Wash into a plunge pool 70 m across |
 
-Floor heights: +16 m at the mouth, about +40 m in the Amphitheater, +60 m at the foot of the dry fall, +85 m at the head. Exact stations are in `map.ts`. The station joins still show as thin slits in the blockout; the detail pass should smooth them.
+Floor heights: +16 m at the mouth, about +40 m in the Amphitheater, +60 m at the foot of the dry fall, +85 m at the head. Exact stations are in `map.ts`. The walls are talus, two wandering cliffs and a bench, cut by gullies. A few station joins still crease the floor.
 
 - **Sunbar**: sand terrace against the Amphitheater's north wall at [835, 1880], about 150 × 50 m. The only floor with direct sun, about 10:00–14:00. Land, charge and sleep here between the halves. A second, smaller sunlit ledge near the Temple allows a three-flight run.
 - **Alcove**: dark notch in the north wall at the Narrows entrance, a level shelf 3 m above the floor with a sheer wall behind (a `pads` entry in `map.ts`; a height field cannot overhang). Organics. Needs the landing light.
@@ -91,8 +91,8 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 
 - Centre [5000, 1700]. Base radius 1.3 km; its west foot merges into the foothills, and it rises from an apron at +400 m.
 - Summit rim **+1000 m**, about 700 m above Ember Table. Summit crater 320 m across and 60 m deep, with a **vent** 30 m wide and 80 m deep in its floor: the way in for the ending.
-- Flanks: concave (gentle at the foot, steep near the top), roughened, cut by 14 gullies. Lava lobes, spatter, a collapse scarp and side craters come with the detail pass. Average slope about 30° on the climb, steeper near the top.
-- **Ledges** for landing and sleeping, about every 150 m of height on the climb route (west and south flanks), plus a level spot on the south rim:
+- Flanks: concave (gentle at the foot, steep near the top), roughened, cut by 14 gullies. Average slope about 30° on the climb, steeper near the top. Side cones stand in the foothills.
+- **Ledges** for landing and sleeping, about every 150 m of height on the climb route (west and south flanks), plus a spot on the south rim. Each shelf follows the slope; only the landing point is level:
 
 | Ledge | Height | Sun |
 | --- | --- | --- |
@@ -107,7 +107,7 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 
 ## Craters
 
-- **Scattered craters** use a realistic size spread: many small (a few metres), fewer medium, very few large. Placed at random, avoiding the route corridor. No hand-placed patterns.
+- **Scattered craters** use a realistic size spread: many small (a few metres), fewer medium, very few large, with raised rims, steeper inner walls and a little ejecta. Placed at random, avoiding the route corridor. No hand-placed patterns.
 - **Quarry**: about 960 m across, rim +34 m, floor −34 m, a 30 m pit and a small dune on the floor, dunes against the south wall. Lobate ejecta to the south-east (the ground was icy or muddy when it formed). The Quarry floor mission's landing is on the floor's east side, about 420 m from stop 3, so a stock pack makes the trip with a charge on the floor.
 - **Secondary chain**: five small craters in a line on the flats, from rocks thrown out by the Quarry impact. They are elongated and point back toward Quarry. Real geology that looks staged to a layperson, so the briefing says so in plain words. The mission photographs the third from the east (chain-1, about 400 m south-south-west of stop 1, past stock radio range) and the westmost (chain-2, about 530 m west-south-west, on Quarry's ejecta, past Antenna I's 450 m).
 - **Stop 1's features**, around the stop: the spherule patch about 65 m east at the south foot of a hummock, the **pedestal crater** about 150 m west-south-west (standing about 3 m above the plain), and the float rock about 190 m east-south-east. The Silt Flats region reaches north-west to cover them; the Knoll Grounds start just north of the stop. All are clear of the pad missions and the chain. Neither the ventifacts nor the spherules are one-offs: smaller wind-cut clusters dot the pad area (`outcropVentifactRocks`, solid) and smaller dark spherule stains the flats around stop 1 (`spheruleStains`, visual only); the mission's are the biggest. The float rock stays alone: a meteorite is the odd one out.
@@ -127,6 +127,13 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 | Ember Table | Opal on Sinter Terrace, olivine sand between the flows (two), a drift, silica by First Light |
 | Umbra Tube | Water ice under the roof east of Middle Eye (drill, in the dark) |
 | Foothills | Olivine sand and a drift near the relay ridge |
+
+## The map (M)
+
+`src/scene/MapWindow.tsx`, rules in `src/game/explored.ts`, tuning `src/config/exploration.ts`. A pop-up window over the game (the clock keeps running, like Resources): a top-down picture of the whole meshed area with Ginny and her heading, Percy, the stops it has reached, the board's mission circle, waypoints and place names. Drag pans, the wheel zooms, a click on a waypoint removes it.
+
+- **Pictures**: built once at runtime in a worker from the terrain's heights and ground colours, with a hillshade (`src/game/mapImage.ts`, 8 m a pixel, about 2.5 s). Unexplored ground uses a copy 10× coarser, blurred up, with half its colour and 80% of its light.
+- **Explored**: a bit per 25 m cell (about 12.5 kB, base64 in the save), set round Ginny as she flies: 90 m on the ground plus 2.5 m per metre of height, up to 650 m. The 450 m round the pad starts explored. A crash rewinds it with the rest of the campaign. Place names show once their ground is explored.
 
 ## Other surface features
 

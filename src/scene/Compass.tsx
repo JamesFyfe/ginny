@@ -2,8 +2,9 @@ import { compassPoint } from '../game/compass.ts'
 
 /**
  * A heading-up compass. The top of the dial is where Ginny's nose points; the
- * card turns underneath. An orange tick on the rim always points at Percy, and a
- * blue one (the mission circles' blue) at the board's mission target when it has a place to go.
+ * card turns underneath. An orange tick on the rim always points at Percy, a
+ * blue one (the mission circles' blue) at the board's mission target when it has a
+ * place to go, and a dot in its own colour at each waypoint (tagged deposits).
  */
 
 export type CompassMark = {
@@ -16,6 +17,8 @@ type CompassProps = {
   headingDeg: number
   percy: CompassMark
   mission: CompassMark | null
+  /** Waypoints on tagged deposits, each in its colour, with a short name. */
+  waypoints?: readonly (CompassMark & { color: string; label: string })[]
   /** Where the wind blows from, degrees clockwise from north, and its speed. */
   wind: { fromDeg: number; speed: number }
 }
@@ -48,7 +51,7 @@ function Pip({ mark, heading, className }: { mark: CompassMark; heading: number;
   return <line className={className} x1={inner.x} y1={inner.y} x2={outer.x} y2={outer.y} />
 }
 
-export function Compass({ headingDeg, percy, mission, wind }: CompassProps) {
+export function Compass({ headingDeg, percy, mission, waypoints = [], wind }: CompassProps) {
   const heading = ((headingDeg % 360) + 360) % 360
   const ticks = Array.from({ length: 24 }, (_, i) => i * 15)
   return (
@@ -78,6 +81,10 @@ export function Compass({ headingDeg, percy, mission, wind }: CompassProps) {
             </text>
           )
         })}
+        {waypoints.map((mark, index) => {
+          const at = polar(mark.bearing - heading, rim + 1)
+          return <circle key={index} className="compass-waypoint" cx={at.x} cy={at.y} r={3.2} style={{ fill: mark.color }} />
+        })}
         {mission ? <Pip mark={mission} heading={heading} className="compass-pip goal" /> : null}
         <Pip mark={percy} heading={heading} className="compass-pip percy" />
         {/* Ginny in the middle, nose up, and the lubber mark it reads against. */}
@@ -90,6 +97,11 @@ export function Compass({ headingDeg, percy, mission, wind }: CompassProps) {
         </span>
         <span className="compass-key percy">Percy {formatMetres(percy.metres)}</span>
         {mission ? <span className="compass-key goal">Mission {formatMetres(mission.metres)}</span> : null}
+        {waypoints.map((mark, index) => (
+          <span key={index} className="compass-key waypoint" style={{ ['--waypoint' as string]: mark.color }}>
+            {mark.label} {formatMetres(mark.metres)}
+          </span>
+        ))}
         <span className="compass-key wind">
           Wind {wind.speed.toFixed(1)} m/s from {compassPoint(wind.fromDeg)}
         </span>

@@ -166,4 +166,14 @@ const drawings: Partial<Record<UpgradePart, ReactNode>> = {
       <path d="M14 30h40" stroke={dim} />
     </>
   ),
+  filter: (
+    <>
+      <circle cx="26" cy="30" r="14" />
+      <circle cx="26" cy="21" r="4" fill={accent} stroke={accent} />
+      <circle cx="34" cy="34" r="4" />
+      <circle cx="18" cy="34" r="4" stroke={dim} />
+      <path d="M44 50a6 4 0 1 0 0.1 0M52 44l4-4M40 44l-3-4" stroke={accent} />
+      <path d="M8 56h48" stroke={dim} />
+    </>
+  ),
 }

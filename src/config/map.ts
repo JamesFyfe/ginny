@@ -18,6 +18,11 @@ export type MapRegion = {
   rise?: { from: PlanPoint; to: PlanPoint; toLevel: number }
   /** Metres either side of the border over which the level blends in. */
   feather: number
+  /**
+   * A scarp instead of a smooth blend: talus, a wandering cliff and spurs.
+   * Used for the plateau edge above the lake.
+   */
+  scarp?: boolean
   /** Ground tint, mixed into the sand colour. */
   tint?: string
   tintStrength?: number
@@ -67,8 +72,8 @@ export type MapTube = {
 
 /**
  * A cross-section of a canyon. The floor is flat out to `halfWidth`; the walls
- * climb from there to `rim` at `rimHalfWidth`, with a bench part way up, then
- * keep climbing until they meet the ground around.
+ * climb from there to `rim` at `rimHalfWidth` in cliffs and terraces, then keep
+ * climbing until they meet the ground around. The wall line wanders.
  */
 export type MapCanyonStation = { at: PlanPoint; floor: number; halfWidth: number; rimHalfWidth: number; rim: number }
 export type MapCanyon = { name: string; stations: readonly MapCanyonStation[] }
@@ -76,7 +81,8 @@ export type MapCanyon = { name: string; stations: readonly MapCanyonStation[] }
 /**
  * Cinder Mons. A concave cone (`profile` > 1 steepens it toward the top) rising
  * from the local ground to `top` at the crater rim, roughened and cut by gullies,
- * with flat ledges to land on, a summit crater and a vent in its floor.
+ * with contour shelves to land on, a summit crater and a vent in its floor.
+ * The shelves follow the slope; they are not circular pads.
  */
 export type MapVolcano = {
   at: PlanPoint
@@ -92,7 +98,7 @@ export type MapVolcano = {
   /** The way in for the ending: a shaft in the crater floor. */
   ventRadius: number
   ventDepth: number
-  /** Landing ledges on the climb, in climbing order, flattened to `top`. */
+  /** Landing shelves on the climb, in climbing order. `top` is the height at `at`. */
   ledges: readonly { name: string; at: PlanPoint; radius: number; top: number }[]
 }
 
@@ -121,8 +127,8 @@ export type MapLayout = {
   fracture: { outline: readonly PlanPoint[]; spacing: number; depth: number; along: PlanPoint }
   canyons: readonly MapCanyon[]
   /**
-   * Wall profile, as fractions of the way from the floor edge (0) to the rim (1)
-   * against fractions of the height: an inner cliff, a bench, then the upper cliffs.
+   * Design sketch of the wall, floor edge (0) to rim (1). The height field builds
+   * its own wandering cliffs from this idea; it does not trace this polyline.
    */
   canyonWall: readonly PlanPoint[]
   volcano: MapVolcano
@@ -228,7 +234,8 @@ export const mapLayout: MapLayout = {
       ],
       level: 95,
       rise: { from: [100, 0], to: [1250, 0], toLevel: 290 },
-      feather: 50,
+      feather: 240,
+      scarp: true,
       tint: '#9a7556',
       tintStrength: 0.35,
     },
@@ -257,7 +264,7 @@ export const mapLayout: MapLayout = {
       feather: 120,
       tint: '#4a3428',
       tintStrength: 0.6,
-      rough: { amplitude: 4, wavelength: 70 },
+      rough: { amplitude: 4.5, wavelength: 58 },
     },
     {
       name: 'Volcano apron',
@@ -363,7 +370,7 @@ export const mapLayout: MapLayout = {
   ramps: [
     // The Stair: a talus ramp that climbs west along the scarp face to the South Rim, about 10°,
     // then the graded start of the rim road east.
-    { points: [[420, 1200], [40, 1475], [300, 1465], [560, 1420]], levels: [10, 90, 129, 173], halfWidth: 7, feather: 25 },
+    { points: [[420, 1200], [40, 1475], [300, 1465], [560, 1420], [740, 1220], [920, 1230], [1150, 1420], [1350, 1640], [1540, 1770]], levels: [10, 90, 129, 173, 201, 232, 274, 290, 287], halfWidth: 7, feather: 25 },
     // Percy's scouted track through the foothills a'a, graded smooth.
     {
       points: [[2800, 1430], [3050, 1480], [3300, 1560], [3500, 1650], [3700, 1760]],
@@ -416,10 +423,19 @@ export const mapLayout: MapLayout = {
       ],
     },
   ],
+  // Cliffs and benches, like a small Grand Canyon: talus, then alternating
+  // walls and terraces up to a broken rim. The height field wanders this line.
   canyonWall: [
     [0, 0],
-    [0.22, 0.38],
-    [0.42, 0.45],
+    [0.05, 0.03],
+    [0.13, 0.24],
+    [0.21, 0.3],
+    [0.3, 0.48],
+    [0.4, 0.54],
+    [0.52, 0.72],
+    [0.62, 0.77],
+    [0.76, 0.93],
+    [0.88, 0.97],
     [1, 1],
   ],
   // About 2.6 km across and 600 m above its apron; summit rim +1000 m. Ledges sit where the
@@ -470,7 +486,7 @@ export const mapLayout: MapLayout = {
     chokeLength: 40,
     roofColor: '#4a3428',
   },
-  swell: { wavelength: 320, amplitude: 3 },
+  swell: { wavelength: 560, amplitude: 5.5 },
 }
 
 /** Rover route, docs/map.png's dark line, from the pad to Middle Eye. */

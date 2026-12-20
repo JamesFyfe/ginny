@@ -1,14 +1,12 @@
-import { Html } from '@react-three/drei'
 import { useEffect, useMemo } from 'react'
 import { BufferAttribute, BufferGeometry } from 'three'
 import { markerTuning } from '../config/markers.ts'
-import { mapLabels, offRouteFlights, plan, roverRoutePlan, routeStops, type PlanPoint } from '../config/map.ts'
+import { offRouteFlights, plan, roverRoutePlan, routeStops, type PlanPoint } from '../config/map.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { resamplePolyline } from '../game/map.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useSandbox } from '../state/sandbox.ts'
 import { SleepTimeLapse } from './Sleep.tsx'
-import { useSurvey } from './survey.ts'
 
 /** Same blue as the mission circles, kept thin and faint so it guides without covering the ground. */
 const routeStyle = { width: 0.35, step: 3, color: markerTuning.color, opacity: 0.5 } as const
@@ -60,58 +58,30 @@ export function RoverRoute() {
         </mesh>
       ))}
       {routeStops.map((stop) => (
-        <StopPole key={stop.name} name={stop.name} at={stop.at} flag={sandbox} />
+        <StopPole key={stop.name} at={stop.at} flag={sandbox} />
       ))}
-      <MapLabels />
       {/* The sleep time-lapse camera lives in the flight scene; see Sleep.tsx. */}
       <SleepTimeLapse />
     </group>
   )
 }
 
-function StopPole({ name, at, flag }: { name: string; at: PlanPoint; flag: boolean }) {
-  const survey = useSurvey((state) => state.on)
-  if (!flag && !survey) return null
+/** A flag pole at a stop: a sandbox guide. Place names are on the pop-up map (M). */
+function StopPole({ at, flag }: { at: PlanPoint; flag: boolean }) {
+  if (!flag) return null
   const { x, z } = plan(at)
   const ground = terrainHeight(x, z, terrainTuning)
   return (
     <group position={[x, ground, z]}>
-      {flag ? (
-        <>
-          <mesh position={[0, poleHeight / 2, 0]}>
-            <cylinderGeometry args={[0.12, 0.12, poleHeight, 6]} />
-            <meshBasicMaterial color="#f4efe4" />
-          </mesh>
-          <mesh position={[0.9, poleHeight - 0.6, 0]}>
-            <boxGeometry args={[1.8, 1.1, 0.05]} />
-            <meshBasicMaterial color="#e0533a" />
-          </mesh>
-        </>
-      ) : null}
-      {survey ? (
-        <Html position={[0, poleHeight + 4, 0]} center zIndexRange={[20, 0]}>
-          <span className="map-label stop">{name}</span>
-        </Html>
-      ) : null}
+      <mesh position={[0, poleHeight / 2, 0]}>
+        <cylinderGeometry args={[0.12, 0.12, poleHeight, 6]} />
+        <meshBasicMaterial color="#f4efe4" />
+      </mesh>
+      <mesh position={[0.9, poleHeight - 0.6, 0]}>
+        <boxGeometry args={[1.8, 1.1, 0.05]} />
+        <meshBasicMaterial color="#e0533a" />
+      </mesh>
     </group>
-  )
-}
-
-function MapLabels() {
-  const survey = useSurvey((state) => state.on)
-  if (!survey) return null
-  return (
-    <>
-      {mapLabels.map((label) => {
-        const { x, z } = plan(label.at)
-        const y = terrainHeight(x, z, terrainTuning) + (label.minor ? 12 : 30)
-        return (
-          <Html key={label.name} position={[x, y, z]} center zIndexRange={[10, 0]}>
-            <span className={label.minor ? 'map-label minor' : 'map-label'}>{label.name}</span>
-          </Html>
-        )
-      })}
-    </>
   )
 }
 

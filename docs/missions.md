@@ -1,11 +1,11 @@
 # Missions
 
-Updated Dec 17, 2026. Rules and every mission, by stop. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`, urgent events in `src/config/urgent.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md).
+Updated Dec 18, 2026. Rules and every mission, by stop. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`, urgent events in `src/config/urgent.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md).
 
 ## Rules (built unless marked)
 
 - Every available mission is on the board; switch any time, in the air or on the ground. No accept step. Required missions are listed first, with an accent rule; missions not yet opened are tagged New. The shutter tries the picked mission first, then any other on offer; a picture counts for the first it fits, silently (the checklist ticks). A picture that fits nothing says why only when Ginny was lining up a shot, and names the mission of the shot nearest her (`nearestRefusal`). Each mission keeps its own pictures.
-- The card shows a short briefing (one or two sentences; the objective replaces it after the first shot) and a checklist of step titles with a live readout beside the current one: what is left to do (distance, height, "Land", "C", "P"), nothing more. No step descriptions: a rule the readout cannot show goes in the step title (height bands are added automatically). "Take off" ticks only for a flight since the mission opened.
+- The card shows a short briefing (one or two sentences; the objective replaces it after the first shot) and a checklist of step titles with a live readout beside the current one: what is left to do (distance, height, "Land", "C", "P"), nothing more. No step descriptions: a rule the readout cannot show goes in the step title (height bands are added automatically). "Take off" ticks only for a flight since the mission opened. A mission whose pictures all count from Percy's pad (`fromPad`, only Check on Percy) has no "Take off" step, and its send step reads "Send it to Percy", not "Land in radio range".
 - A mission that completes holds on the board as **Mission complete** for `presentation.completeHoldMs` (3.5 s) before what it opened shows; its Insight flies from the card to the counter top left, which counts it in on arrival.
 - Finished and expired missions fold into the **Mission log** under the board; each opens to its briefing.
 - **Updates wait to be read.** The board, the HUD and the checklist show progress, so updates are few: awards, Percy reaching a stop or setting off, new upgrades on offer, analysis results, finds and the science team's messages. Nothing the player clearly just did themselves (an upgrade bought, a sample handed over, one step of a mission) gets an update. Each shows bottom left until dismissed (× or X, oldest first; "Dismiss all" for a pile) or for `updateTuning.expireSeconds` (20 s) on screen, and every one stays in **Menu · Log** with its sol and time (`log` in the campaign, saved; `logNotice` files each new notice). A key press that did nothing ("Land first", "too far") gets a short **hint** bottom centre instead: it fades after a few seconds and is not logged.
@@ -43,11 +43,11 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 
 | Condition | Meaning | Status |
 | --- | --- | --- |
-| `site` + `radius` | Within a horizontal radius of a named site, or of the rover: landings, samples, readings and photos with no subject (`"frame": "none"`). Camera II scales the radius of photos taken in the air, and the reach of framed ones | Built |
+| `site` + `radius` | Within a horizontal radius of a named site, or of the rover: landings, samples, readings and photos with no subject (`"frame": "none"`). The onboard camera's zoom scales the radius of photos taken in the air, and the reach of framed ones (below) | Built |
 | `minAgl` / `maxAgl` | Height band above the ground | Built |
-| `landed` | Taken on the ground after a clean landing | Built |
-| `frame` | Subject within 21° of the middle of the view (more for a big subject close up: up to half its angular radius outside). Air photos with a site frame that site by default (`"frame": "none"` turns it off, for walls shot at set heights); `"rover"` frames Percy. The site's subject point is `subjectHeight` above its ground (default `missionTuning.subjectHeight`) | Built |
-| reach, close-up or whole | A framed picture has **no zone to stand in**. It counts from anywhere the subject is in frame, in sight (the ground does not rise across the line to it) and within reach: `missionTuning.reachMetres` base + per-size × the subject's size (`siteSize` in `src/config/sites.ts`; Percy 3 m), or the shot's `maxRange`. Close up (within 4 m + its size) or far enough back to fit it all in (1.07 × its size) both count; `"whole": true` takes only the latter (the pedestal crater, the Temple cap, First Light). A picture of Percy with a `site` and `radius` (Percy on the Stair) needs Percy within that radius of the site | Built |
+| `landed` | Taken on the ground after a clean landing; not from Percy's deck pad | Built |
+| `frame` | Subject within 21° of the middle of the view (more for a big subject close up: up to half its angular radius outside), judged as it looks on screen, so zooming in narrows it. Air photos with a site frame that site by default (`"frame": "none"` turns it off, for walls shot at set heights); `"rover"` frames Percy. The site's subject point is `subjectHeight` above its ground (default `missionTuning.subjectHeight`) | Built |
+| reach, close-up or whole | A framed picture has **no zone to stand in**. It counts from anywhere the subject is in frame, in sight (the ground does not rise across the line to it) and within reach: `missionTuning.reachMetres` base + per-size × the subject's size (`siteSize` in `src/config/sites.ts`; Percy 3 m), or the shot's `maxRange`, times zoom^0.25 (`zoomReachScale` in `src/game/zoom.ts`: 1.19× at the stock 2×, 1.41× at Camera II's 4×). Close up (within 4 m + its size) or far enough back to fit it all in (1.07 × its size × the zoom) both count; `"whole": true` takes only the latter (the pedestal crater, the Temple cap, First Light). A picture of Percy with a `site` and `radius` (Percy on the Stair) needs Percy within that radius of the site | Built |
 | `standOff` | With a framed site: the camera stays at least this far from the centre of every solid rock at the site (Ventifacts, 5 m) | Built |
 | `overhead` | With a frame, looking down at least 50° | Built |
 | `arrive` | No picture: landing inside the circle completes the shot, no file | Built |
@@ -55,7 +55,8 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | `roverWorking` | Percy is at a science stop with its arm on a rock | Built |
 | `roverDriving` | A picture of Percy while it is rolling along its route | Built |
 | `orLanded` | An air photo that also counts taken on the ground | Built |
-| `sample` | In the circle, landed or hovering with her feet under `missionTuning.sampleReachAgl` (0.6 m): **F** slides Ginny's telescoping side arm out to the ground: the Sample scoop takes only loose or soft material (grains, pebbles, sediment); rock and ice need the Drill sampler. No file. Carried until Ginny lands within reach of Percy's arm, stops the rotors and presses **F** to open the sample box; the arm takes it if Percy's store has room and the analysis runs `minutes` (5–60 game minutes). The sample adds a unit of its `material` to the store. Refused with full hands or without the tool. F away from any mission sample takes a resource deposit's instead ([upgrades.md](upgrades.md#materials)) | Built |
+| `fromPad` | A landed picture that also counts sitting on Percy's deck pad (other landed shots refuse the pad: "Hop down off Percy's pad"). A mission of only these needs no flight (Check on Percy) | Built |
+| `sample` | In the circle, landed or hovering with her feet under `missionTuning.sampleReachAgl` (0.6 m): **F** slides Ginny's telescoping side arm out to the ground: the Sample scoop takes only loose or soft material (grains, pebbles, sediment); rock and ice need the Drill sampler. No file. Carried until Ginny lands on Percy's pad, stops the rotors and presses **F** to open the sample box; the arm takes it if Percy's store has room and the analysis runs `minutes` (5–60 game minutes). The sample adds a unit of its `material` to the store. Refused with full hands or without the tool. F away from any mission sample takes a resource deposit's instead ([upgrades.md](upgrades.md#materials)) | Built |
 | `instrument` | A reading instead of a photo, taken with P (file is a "reading"). Needs the instrument. Spectrometer readings are `landed`; radar passes are flown | Built |
 | `night` | Sun at or below the horizon. Ordinary photos are allowed at night too | Built |
 | `light` | Landing light fitted and switched on (L) | Built |
@@ -66,7 +67,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 
 - At night the ground is dark and photos come out black without the **landing light** (L toggles it once fitted; it lights the ground ahead and below). Below about -4° sun a picture without it keeps only faint starlight; with it, the lit middle of the frame shows. Flying at night is allowed; nothing charges until sunrise.
 - Parked at night (sun below the horizon, rotors stopped), the battery spends a little on heating, like the real Ingenuity: `heatingTuning` in `src/config/power.ts`. A night is about 11.9 h; the lake floor costs about 0.8 Wh, so a full 10 Wh pack wakes near 92%. It scales with ground height from +350 m to three times that at +1000 m, so a ledge night costs about 2.5 Wh (a full Battery III, 23 Wh, wakes near 89%). The Battery heater halves it. The HUD's charge line names the heater and its draw whenever it runs. Never a failure: the pack clamps at empty and the panel charges it after sunrise.
-- Parked within reach of Percy's arm, Percy's RTG tops Ginny up (`percyChargeWatts`), day or night. Night missions are waited for on the fast clock: the sleep prompt only offers the morning.
+- Parked on Percy's pad, Percy's RTG tops Ginny up (`percyChargeWatts`), day or night. Night missions are waited for on the fast clock: the sleep prompt only offers the morning.
 
 ## Playtime budget
 
@@ -88,12 +89,12 @@ Real minutes awake, including reading, retries and charging stops (a minute or t
 
 ## Stop 0: Landing pad (built)
 
-Percy is parked beside you, and Ginny starts facing it. Teaches the camera from the ground, then liftoff and landing (a 5 m hop), landing on a mark among the rocks, low flight and dust.
+Percy is parked beside the landing pad, and Ginny starts on its deck pad ([percy.md](percy.md#deck-pad)). Teaches the camera first, from where Ginny sits on the pad with no flight, then a 5 m hop, landing on a mark among the rocks, low flight and dust.
 
 | Mission | id | R/O | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
-| Check on Percy | `test-flight` | R | Percy in the picture from the ground, no flight: is it in good shape after landing? Sends where she sits | | 15 |
-| Five-metre hop | `five-metre-hop` | R | Climb to 5 m, then land anywhere (arrive) | Check on Percy | 10 |
+| Check on Percy | `test-flight` | R | Percy in the picture from where Ginny sits on its deck pad (`fromPad`): is it in good shape after landing? **No flight at all**: no take-off step, and the briefing and checklist never ask her to take off or land in radio range; the file sends where she sits | | 15 |
+| Five-metre hop | `five-metre-hop` | R | Climb to 5 m, then land anywhere, Percy's pad included (arrive) | Check on Percy | 10 |
 | Land on the mark | `first-hop` | R | Land within 3 m of the mark 46 m north (arrive). Rocks scatter there like anywhere else | Five-metre hop | 15 |
 | Ventifacts | `ventifacts` | R | The biggest cluster of the wind-cut rocks dotted round the pad, 85 m north-east, in the picture, under 10 m up and at least 5 m from the rocks. Panel dust builds | Land on the mark | 20 |
 | Percy on the move | `percy-on-the-move` | O | Percy in the picture while it drives (`roverDriving`). Expires two stops on | Five-metre hop | 20 |
@@ -185,7 +186,7 @@ The set piece. At least two flights through the canyon, charging on the Sunbar a
 | Night frost | `night-frost` | O | **Night.** After dark, photograph frost on the shaded floor with the light on, land on the Sunbar | Landing light | 75 |
 | Stuck on the Stair | `stuck-stair` | R | **Urgent, rescue.** Opened when a wheel sinks into the talus half way up the Stair; Percy stops there until it is done. Three pictures of Percy, any order: the front-left wheel from its front left (under 6 m up, or landed), from behind, and from up the slope ahead (10 m up or higher). No Insight | Find `stuck-stair` | 0 |
 
-**Departs** when The Gate and The Stair are done; slow rough leg. Canyon section is not a departure mission because its files usually reach Percy at stop 7. Gust damper, Landing light and Charge link II on offer.
+**Departs** when The Gate and The Stair are done; slow rough leg. Canyon section is not a departure mission because its files usually reach Percy at stop 7. Gust damper, Landing light, Charge link II and the Multispectral filter on offer.
 
 ### Stop 7: Canyon head
 

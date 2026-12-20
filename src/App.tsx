@@ -21,6 +21,7 @@ import { openMenu } from './scene/menu.ts'
 import { installPointer, releaseMouse } from './scene/pointer.ts'
 import { MissionBoard } from './scene/MissionBoard.tsx'
 import { ResourcesWindow } from './scene/Resources.tsx'
+import { MapWindow } from './scene/MapWindow.tsx'
 import { RoverWorkshop } from './scene/RoverWorkshop.tsx'
 import { SleepPrompt, SleepVeil } from './scene/Sleep.tsx'
 import { Hint, Updates } from './scene/Updates.tsx'
@@ -85,6 +86,7 @@ export default function App() {
       </div>
       <RoverWorkshop />
       <ResourcesWindow />
+      <MapWindow />
       <Updates />
       <Hint />
       <Boundary />

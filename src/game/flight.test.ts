@@ -21,6 +21,7 @@ import {
   type FlightState,
 } from './flight.ts'
 import { rockAssets } from '../config/rocks.ts'
+import { legTuning } from '../config/legs.ts'
 import { indexObstacles, rockCollider } from './obstacles.ts'
 import { axesFromQuat } from './quat.ts'
 import { createTerrain, terrainHeight, terrainNormal } from './terrain.ts'
@@ -675,22 +676,36 @@ describe('assisted flight', () => {
       config,
       terrain,
     )
-    expect(diving.velocity.y).toBeLessThan(-4)
-    const early = simulateFlight(diving, assisted, 1.5, config, terrain)
-    expect(early.velocity.y).toBeLessThan(-2)
+    expect(diving.velocity.y).toBeLessThan(-config.assistedDescent * 0.9)
+    const early = simulateFlight(diving, assisted, 1.0, config, terrain)
+    expect(early.velocity.y).toBeLessThan(-0.4)
     expect(early.velocity.y).toBeGreaterThan(diving.velocity.y + 0.4)
     const settled = simulateFlight(diving, assisted, 10, config, terrain)
     expect(settled.airborne).toBe(true)
     expect(settled.crashed).toBe(false)
     expect(Math.abs(settled.velocity.y)).toBeLessThan(0.45)
-    expect(settled.position.y).toBeLessThan(diving.position.y - 8)
+    expect(settled.position.y).toBeLessThan(diving.position.y - 2)
   })
 
-  it('flares by itself: power down held from cruise height lands without damage', () => {
+  it('power down held into the ground does not slow near the surface, and hits harder than a safe touchdown', () => {
     for (const height of [8, 20, 40]) {
-      const next = simulateFlight(flying({ position: { x: 0, y: height, z: 0 } }), { ...assisted, collective: -1 }, 40, calm(), terrain)
-      expect(next.crashed, `from ${height} m`).toBe(false)
-      expect(next.airborne, `from ${height} m`).toBe(false)
+      let state = flying({ position: { x: 0, y: height, z: 0 } })
+      for (let step = 0; step < 40 / flightFixedDt && state.airborne && !state.crashed; step += 1) {
+        state = stepFlight(state, { ...assisted, collective: -1 }, flightFixedDt, calm(), terrain)
+      }
+      expect(state.touchdown.closing, `from ${height} m`).toBeGreaterThan(legTuning.safeTouchdown + 0.5)
+    }
+  })
+
+  it('never holds a descent faster than assistedDescent, at any height', () => {
+    for (const height of [3, 10, 60]) {
+      let state = flying({ position: { x: 0, y: height + 20, z: 0 } })
+      let fastest = 0
+      for (let step = 0; step < 12 / flightFixedDt && state.position.y > height; step += 1) {
+        state = stepFlight(state, { ...assisted, collective: -1 }, flightFixedDt, calm(), terrain)
+        fastest = Math.max(fastest, -state.velocity.y)
+      }
+      expect(fastest).toBeLessThan(flightTuning.assistedDescent + 0.3)
     }
   })
 

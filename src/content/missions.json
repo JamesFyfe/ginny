@@ -2,15 +2,16 @@
   {
     "id": "test-flight",
     "title": "Check on Percy",
-    "briefing": "Make sure Percy came through the landing in one piece. Press C for the onboard camera, aim at the rover with the mouse, and press P.",
-    "objective": "From the ground, photograph Percy (C, then P).",
+    "briefing": "Make sure Percy came through the landing in one piece. No flying yet: from where you sit on its deck pad, press C for the onboard camera, aim at the rover with the mouse, and press P. The picture sends from there.",
+    "objective": "Photograph Percy from where you sit (C, then P).",
     "stop": 0,
     "required": true,
     "shots": [
       {
-        "label": "Photograph Percy from the ground",
+        "label": "Photograph Percy",
         "site": "rover",
         "landed": true,
+        "fromPad": true,
         "frame": "rover",
         "bytes": 1600000
       }
@@ -20,7 +21,7 @@
   {
     "id": "five-metre-hop",
     "title": "Five-metre hop",
-    "briefing": "Time to fly. Hold Space to lift off, climb to 5 metres, then ease off the power and settle back down anywhere.",
+    "briefing": "Time to fly properly. Hold Space to lift off, climb to 5 metres, then ease off the power and settle back down anywhere, on the ground or on Percy's pad.",
     "objective": "Climb to 5 m, then land anywhere.",
     "stop": 0,
     "required": true,
@@ -132,7 +133,7 @@
   {
     "id": "spherule-patch",
     "title": "Spherule patch",
-    "briefing": "A dark patch of small round grains lies {dist:spherules} {dir:spherules} of Percy. Land or hover low on it, press F to scoop some, then hand them to Percy (F beside it).",
+    "briefing": "A dark patch of small round grains lies {dist:spherules} {dir:spherules} of Percy. Land or hover low on it, press F to scoop some, then hand them to Percy (F on its pad).",
     "objective": "Scoop grains from the dark patch (F), then hand them to Percy (F).",
     "stop": 1,
     "required": true,

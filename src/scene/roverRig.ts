@@ -33,6 +33,10 @@ export const roverLive = {
   chargeLink: 0,
   /** Watts flowing from Percy through the charge arm; 0 until it is plugged in. */
   percyWatts: 0,
+  /** Percy's deck pad, 0 folded away .. 1 open (src/game/padDeploy.ts). Starts open: the game starts on it. */
+  padShare: 1,
+  /** How fast the pad's busiest joint is turning, rad/s, for the servo sound. Written by deckPad.ts. */
+  padSpeed: 0,
   /** The arm model is folded away. For show only: drive permission never waits on it. */
   armStowed: true,
   /** How fast the mast head (and high-gain antenna) is turning, rad/s, for its servo sound. */
@@ -145,20 +149,35 @@ export function roverTaskHeld(): boolean {
 }
 
 let startup: { phase: 'face'; since: number } | { phase: 'ramp'; since: number } | null = null
+let stopping: { since: number; from: number } | null = null
+let lastPace = 1
 
 /**
  * Percy's drive speed this frame as a share of full, 0..1. After a hold for Ginny
  * (roverTaskHeld, or `waiting` for her beside it) it does not jump straight back to speed: it turns its head to face
  * ahead, then eases up to full over startRampSeconds. A science stop's work just
- * resumes, with no startup.
+ * resumes, with no startup. While the pad is out for her (`padHold`) it eases
+ * down to a stop over stopRampSeconds instead of freezing at once.
  */
-export function roverPace(atScienceStop: boolean, waiting = false): number {
+export function roverPace(atScienceStop: boolean, waiting = false, padHold = false): number {
   const t = now()
   if (roverTaskHeld() || waiting) {
+    stopping = null
+    lastPace = 0
     startup = atScienceStop ? null : { phase: 'face', since: t }
     roverLive.mastFaceAhead = false
     return 0
   }
+  if (padHold) {
+    startup = atScienceStop ? null : { phase: 'face', since: t }
+    roverLive.mastFaceAhead = false
+    if (!stopping) stopping = { since: t, from: lastPace }
+    const share = Math.min(1, (t - stopping.since) / roverTuning.stopRampSeconds)
+    lastPace = stopping.from * (1 - share * share * (3 - 2 * share))
+    if (share >= 1) lastPace = 0
+    return lastPace
+  }
+  stopping = null
   if (startup?.phase === 'face') {
     if (atScienceStop) startup = null
     else if (roverLive.mastAhead || t - startup.since >= roverTuning.faceAheadMaxSeconds) {
@@ -170,6 +189,7 @@ export function roverPace(atScienceStop: boolean, waiting = false): number {
   }
   if (startup?.phase !== 'ramp') {
     roverLive.mastFaceAhead = false
+    lastPace = 1
     return 1
   }
   const share = (t - startup.since) / roverTuning.startRampSeconds
@@ -177,17 +197,25 @@ export function roverPace(atScienceStop: boolean, waiting = false): number {
   roverLive.mastFaceAhead = share < 1
   if (share >= 1) {
     startup = null
+    lastPace = 1
     return 1
   }
   // Ease in: gentle off the mark, a starting crawl so it visibly moves.
-  return Math.max(0.05, share * share * (3 - 2 * share))
+  lastPace = Math.max(0.05, share * share * (3 - 2 * share))
+  return lastPace
 }
 
-/** The upgrade Percy's arm is fitting and how far along it is, 0..1, or null. */
-export function installing(): { id: string; part: UpgradePart; progress: number } | null {
+/**
+ * The upgrade Percy's arm is fitting and how far along it is, 0..1, or null. A leg
+ * repair works on the legs (`repair`), with nothing new to grow on the model.
+ */
+export function installing(): { id: string; part: UpgradePart; progress: number; repair?: boolean } | null {
   const run = useCampaign.getState().sleep
-  if (run?.goal !== 'install' || !run.upgradeId) return null
+  if (run?.goal !== 'install') return null
+  const progress = run.seconds > 0 ? Math.min(1, run.elapsed / run.seconds) : 1
+  if (run.repair) return { id: 'repair-legs', part: 'legs', progress, repair: true }
+  if (!run.upgradeId) return null
   const def = upgradeById(run.upgradeId)
   if (!def) return null
-  return { id: def.id, part: def.part, progress: run.seconds > 0 ? Math.min(1, run.elapsed / run.seconds) : 1 }
+  return { id: def.id, part: def.part, progress }
 }

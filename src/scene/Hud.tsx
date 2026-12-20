@@ -26,7 +26,12 @@ import {
   SunLowIcon,
 } from './HudIcons.tsx'
 import { heatingWatts } from '../game/cold.ts'
+import { efficiencyTone } from '../game/efficiency.ts'
+import { legPercent, legSeverity } from '../game/legs.ts'
 import { useFlightHud } from './hud.ts'
+import { depositById } from '../config/deposits.ts'
+import { materialName } from '../game/materials.ts'
+import { liveWaypoints, waypointColor } from '../game/waypoints.ts'
 import { useInsightFlight } from './insightFlight.ts'
 
 /** Top-left flight readout: sol, local time and Insight, battery, altitude, speed and rotor, then the compass. */
@@ -56,7 +61,7 @@ export function Hud() {
     spinning,
     crashed: hud.crashed,
     heating,
-    besidePercy: live.chargeRequested === true && hud.onPad,
+    besidePercy: hud.onPad,
     linked: chargeLinked(live),
     percyWatts: percyChargeFor(live.owned),
   })
@@ -119,6 +124,7 @@ export function Hud() {
             {totalSpeed.toFixed(1)}
             <small>m/s</small>
           </span>
+          <EnergyPerDistance value={hud.whPerKm} best={hud.bestWhPerKm} />
         </div>
         <div className="stat" title="Rotor speed, and the power it draws">
           <span className="label">Rotor</span>
@@ -128,16 +134,49 @@ export function Hud() {
           </span>
           <small className="stat-sub">{Math.round(hud.powerWatts)} W</small>
         </div>
+        <LegsStat damage={live.legDamage} />
       </div>
       <Compass
         headingDeg={hud.headingDeg}
         percy={percy}
         mission={missionMark(live, hud.craftX, hud.craftZ)}
+        waypoints={waypointMarks(live, hud.craftX, hud.craftZ)}
         wind={windAt(live.absSeconds)}
       />
       {hud.crashed ? null : roverLine(live, hud.grounded, hud.roverDistance, hud.onPad)}
       {sampleLines(live)}
     </section>
+  )
+}
+
+/**
+ * Energy per distance under the speed, Wh/km: green near the best cruise for the fitted
+ * upgrades, gray in between, orange well off it; a dash while hovering.
+ */
+function EnergyPerDistance({ value, best }: { value: number | null; best: number }) {
+  const tone = value == null ? 'neutral' : efficiencyTone(value, best)
+  const title =
+    best > 0 && Number.isFinite(best)
+      ? `Energy per distance. Best steady cruise with this kit: ${best.toFixed(1)} Wh/km`
+      : 'Energy per distance'
+  return (
+    <small className={`stat-sub hud-efficiency ${tone}`} title={title}>
+      {value == null ? '—' : value >= 100 ? Math.round(value) : value.toFixed(1)} Wh/km
+    </small>
+  )
+}
+
+/** Landing leg damage, coloured by severity. Hard landings add to it; Percy's workshop repairs it. */
+function LegsStat({ damage }: { damage: number }) {
+  const severity = legSeverity(damage)
+  return (
+    <div className={`stat hud-legs ${severity}`} title="Landing leg damage: hard landings add to it, Percy's workshop repairs it">
+      <span className="label">Legs</span>
+      <span className="value">
+        {legPercent(damage)}
+        <small>%</small>
+      </span>
+    </div>
   )
 }
 
@@ -190,6 +229,22 @@ function missionMark(live: Campaign, x: number, z: number): CompassMark | null {
   const target = shotTarget(open.def.shots[index], roverPose(live.rover))
   if (!target) return null
   return { bearing: bearingTo(x, z, target.x, target.z), metres: Math.hypot(target.x - x, target.z - z) }
+}
+
+/** Each waypoint on a tagged deposit, for the compass: its colour, its material and where it is. */
+function waypointMarks(live: Campaign, x: number, z: number) {
+  return liveWaypoints(live).flatMap((item) => {
+    const deposit = depositById(item.deposit)
+    if (!deposit) return []
+    return [
+      {
+        bearing: bearingTo(x, z, deposit.x, deposit.z),
+        metres: Math.hypot(deposit.x - x, deposit.z - z),
+        color: waypointColor(item.color),
+        label: materialName(deposit.material),
+      },
+    ]
+  })
 }
 
 /** Game seconds until the pack is full at `netWatts`, on the mission clock rather than the player's. */
@@ -249,7 +304,7 @@ function ChargeLine({
       {percy.state !== 'off' ? (
         <span
           className={`hud-chip percy ${percy.state}`}
-          title={percy.state === 'on' ? "Percy's charger, through its charge arm" : "Percy's charge arm is plugging in"}
+          title={percy.state === 'on' ? "Percy's charger, plugged into Ginny's belly" : "Percy's pad charger is plugging in"}
         >
           <PlugIcon />
           {percy.state === 'on' ? watts(percy.watts) : <span className="hud-dots" aria-hidden="true" />}
@@ -304,7 +359,7 @@ function PanelHealth({ readout, dust, parked }: { readout: ChargeReadout; dust: 
         title={`Dust on the panel ${dustPct}%: the panel gives ${Math.round(solar.panel * 100)}%`}
       />
       {dirty ? (
-        <span className="hud-panel-tip" title="Land beside Percy and press E">
+        <span className="hud-panel-tip" title="Land on Percy's pad and press E">
           Clean at Percy · E
         </span>
       ) : null}

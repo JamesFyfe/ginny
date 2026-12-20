@@ -437,7 +437,8 @@ export function installSound(): () => void {
     play('uiTick')
   }
   const onKey = (event: KeyboardEvent) => {
-    if (event.code !== 'KeyM' || event.repeat) return
+    // N mutes (M is the map).
+    if (event.code !== 'KeyN' || event.repeat) return
     const target = event.target as HTMLElement | null
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return
     toggleMute()

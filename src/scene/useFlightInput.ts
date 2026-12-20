@@ -11,8 +11,8 @@ import {
 } from '../game/input.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { notePad, usePointer } from './pointer.ts'
+import { toggleMap, useMapView } from './mapView.ts'
 import { toggleResources } from './resources.ts'
-import { useSurvey } from './survey.ts'
 
 export type InputFrame = {
   stick: RawStick
@@ -22,12 +22,18 @@ export type InputFrame = {
   resetEdge: boolean
   /** P: take a photo with the onboard camera. */
   photoEdge: boolean
-  /** F: take a sample, or beside Percy open the sample box for its arm. */
+  /** F: take a sample, or on Percy's pad open the sample box for its arm. */
   sampleEdge: boolean
-  /** E: parked beside Percy with the rotors stopped, open the workshop. (E also yaws in flight.) */
+  /** E: parked on Percy's pad with the rotors stopped, open the workshop. (E also yaws in flight.) */
   workshopEdge: boolean
   /** Gamepad X: a photo in the onboard view, else the workshop. */
   padInteractEdge: boolean
+  /** T: tag the deposit in the middle of the onboard camera's picture. */
+  tagEdge: boolean
+  /** Mouse wheel notches since the last read, positive zooms the onboard camera in. */
+  zoomSteps: number
+  /** = held zooms in (+1), - out (-1), neither 0. */
+  zoomHeld: number
   /** Pixels of mouse movement since the last read. Only while the mouse is captured. */
   lookX: number
   lookY: number
@@ -51,8 +57,17 @@ const blockedKeys = new Set([
   'KeyH',
   'KeyC',
   'KeyL',
+  'KeyT',
+  'KeyM',
+  'Equal',
+  'Minus',
+  'NumpadAdd',
+  'NumpadSubtract',
   'Backspace',
 ])
+
+const zoomInKeys = ['Equal', 'NumpadAdd'] as const
+const zoomOutKeys = ['Minus', 'NumpadSubtract'] as const
 
 const idleFrame: InputFrame = {
   stick: zeroStick,
@@ -64,6 +79,9 @@ const idleFrame: InputFrame = {
   sampleEdge: false,
   workshopEdge: false,
   padInteractEdge: false,
+  tagEdge: false,
+  zoomSteps: 0,
+  zoomHeld: 0,
   lookX: 0,
   lookY: 0,
 }
@@ -71,29 +89,35 @@ const idleFrame: InputFrame = {
 export function useFlightInput(): RefObject<() => InputFrame> {
   const held = useRef(new Set<string>())
   const edges = useRef({ mode: false, camera: false, reset: false, interact: false })
-  const pending = useRef({ mode: false, camera: false, reset: false, photo: false, sample: false, workshop: false })
+  const pending = useRef({ mode: false, camera: false, reset: false, photo: false, sample: false, workshop: false, tag: false })
   const look = useRef({ x: 0, y: 0 })
+  const wheel = useRef(0)
   const read = useRef<() => InputFrame>(() => idleFrame)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTyping(event)) return
-      if (blockedKeys.has(event.code)) event.preventDefault()
+      // Leave browser shortcuts alone: Cmd/Ctrl+R and hard refresh must still reload.
+      const browserShortcut = event.metaKey || event.ctrlKey
+      if (blockedKeys.has(event.code) && !browserShortcut) event.preventDefault()
       held.current.add(event.code)
       // Flying from the keyboard again: the gamepad no longer keeps the controls live on its own.
       if (flightKeys.has(event.code)) notePad(false)
       if (event.repeat) return
       if (event.code === 'KeyH') pending.current.mode = true
-      // In the workshop, C asks Percy for a charge instead (RoverWorkshop.tsx).
+      // C switches cameras; ignored while the workshop is open.
       if (event.code === 'KeyC' && !useWorkshop.getState().open) pending.current.camera = true
       if (event.code === 'KeyP') pending.current.photo = true
       if (event.code === 'KeyF') pending.current.sample = true
       if (event.code === 'KeyE') pending.current.workshop = true
       if (event.code === 'Backspace') pending.current.reset = true
+      if (event.code === 'KeyT') pending.current.tag = true
+      // M: the pop-up map. Like Resources, it never holds the clock.
+      if (event.code === 'KeyM') toggleMap()
       // L: the landing light, in the air or on the ground. Without one fitted, the store says so.
       if (event.code === 'KeyL') useCampaign.getState().toggleLight()
       // R: the Resources window (or the workshop's Resources tab). It never holds the clock.
-      if (event.code === 'KeyR') toggleResources()
+      if (event.code === 'KeyR' && !browserShortcut) toggleResources()
     }
     const onKeyUp = (event: KeyboardEvent) => {
       held.current.delete(event.code)
@@ -111,16 +135,25 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       if (event.button !== 0) return
       const target = event.target
       if (!(target instanceof HTMLCanvasElement)) return
-      // The survey camera drags with the mouse, so it needs the pointer free.
-      if (useSurvey.getState().on) return
+      // The map drags with the mouse, so it needs the pointer free.
+      if (useMapView.getState().open) return
       if (document.pointerLockElement !== target) target.requestPointerLock()
+    }
+    const onWheel = (event: WheelEvent) => {
+      // The wheel zooms the onboard camera over the view, captured or not; panels scroll as usual.
+      if (useMapView.getState().open) return
+      if (document.pointerLockElement === null && !(event.target instanceof HTMLCanvasElement)) return
+      const lines = event.deltaMode === 1 ? event.deltaY / 3 : event.deltaMode === 2 ? event.deltaY * 10 : event.deltaY / 100
+      wheel.current -= lines
     }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
     window.addEventListener('mousemove', onMouseMove)
     window.addEventListener('pointerdown', onPointerDown)
+    window.addEventListener('wheel', onWheel, { passive: true })
     return () => {
+      window.removeEventListener('wheel', onWheel)
       window.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
@@ -157,6 +190,10 @@ export function useFlightInput(): RefObject<() => InputFrame> {
         sampleEdge: pending.current.sample,
         workshopEdge: pending.current.workshop,
         padInteractEdge: buttons.interact && !previous.interact,
+        tagEdge: pending.current.tag,
+        zoomSteps: wheel.current,
+        zoomHeld:
+          (zoomInKeys.some((key) => held.current.has(key)) ? 1 : 0) - (zoomOutKeys.some((key) => held.current.has(key)) ? 1 : 0),
         lookX: look.current.x,
         lookY: look.current.y,
       }
@@ -166,6 +203,8 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       pending.current.photo = false
       pending.current.sample = false
       pending.current.workshop = false
+      pending.current.tag = false
+      wheel.current = 0
       look.current.x = 0
       look.current.y = 0
       previous.mode = buttons.mode

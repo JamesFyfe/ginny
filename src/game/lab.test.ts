@@ -66,7 +66,7 @@ const fake = vi.hoisted(() => {
   const upgrades = [
     { id: 'lab-sampler', name: 'Lab sampler', part: 'sampler', description: 'Drill.', cost: 0, stop: 0, installMinutes: 1, effects: { drill: 1, carryCapacity: 2 } },
     { id: 'lab-light', name: 'Lab light', part: 'flashlight', description: 'Light.', cost: 0, stop: 0, installMinutes: 1, effects: { landingLight: 1 } },
-    { id: 'lab-camera', name: 'Lab camera', part: 'camera', description: 'Zoom.', cost: 0, stop: 0, installMinutes: 1, effects: { shotRadiusScale: 1.5 } },
+    { id: 'lab-camera', name: 'Lab camera', part: 'camera', description: 'Zoom.', cost: 0, stop: 0, installMinutes: 1, effects: { maxZoom: 3 } },
   ]
   const messages = [{ id: 'lab-message', on: { kind: 'mission-complete', id: 'lab-scoop' }, text: 'The team is thrilled with the glass.' }]
   return { missions, upgrades, messages }
@@ -104,6 +104,7 @@ import {
 import { missionById, missions, type ShutterContext } from './mission.ts'
 import { roverPose } from './rover.ts'
 import { marsHourSeconds } from './time.ts'
+import { zoomReachScale } from './zoom.ts'
 import { saveFromCampaign } from '../state/save.ts'
 import { missionTuning } from '../config/campaign.ts'
 
@@ -340,14 +341,18 @@ describe('equipment', () => {
     expect(lightShining({ ...fitted, owned: [] })).toBe(false)
   })
 
-  it('fills the shutter context from the campaign, including Camera II zoom', () => {
+  it('fills the shutter context from the campaign, including the zoom, capped by the camera', () => {
     const c = { ...createCampaign(), owned: ['lab-sampler', 'lab-camera'] }
     expect(equipContext(createCampaign(), landed(c)).tools).toEqual([])
     const ctx = equipContext(c, landed(c))
     expect(ctx.tools).toEqual(['scoop', 'drill'])
     expect(ctx.freeSlots).toBe(2)
-    expect(ctx.radiusScale).toBeCloseTo(1.5)
+    expect(ctx.radiusScale).toBe(1)
     expect(ctx.sunElevation).toBeGreaterThan(0)
+    const view = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: -1, zoom: 8 }
+    // The lab camera tops out at 3×; stock at 2×.
+    expect(equipContext(c, landed(c, { view })).radiusScale).toBeCloseTo(zoomReachScale(3))
+    expect(equipContext(createCampaign(), landed(c, { view })).radiusScale).toBeCloseTo(zoomReachScale(2))
   })
 })
 

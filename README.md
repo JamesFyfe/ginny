@@ -17,11 +17,14 @@ npm run build
 - W/S pitch, Q/E yaw, A/D roll
 - Space raises power, Left Shift lowers it
 - H switches between assisted and manual flight. Assisted is the default: releasing the sticks levels the helicopter, power holds a hover, power-down targets a descent, and horizontal speed bleeds off. Manual keeps pitch, roll, and power where you leave them.
-- C switches between the chase camera and the drone camera. Move the mouse to orbit the chase camera (pull it down to the ground to look up past Ginny), or to tilt and pan the drone camera. It keeps its aim for the rest of the flight and starts level and straight ahead at each takeoff. Click the scene to capture the mouse. Backspace resets to the last save.
-- P takes a photo, only in the drone camera view, so what is on screen is what is shot. Parked beside the rover with the rotors stopped, E opens the rover workshop; Esc or its × closes it. F takes samples (a mission's, or a resource deposit's), and beside the rover opens the sample box for its arm. Percy (Perseverance) waits for Ginny landed beside it while she uses it or charges, then a minute more; the clock holds while the workshop is open, and its arm blows the dust off Ginny's panel in a few seconds.
+- C switches between the chase camera and the drone camera. Move the mouse to orbit the chase camera (pull it down to the ground to look up past Ginny), or to tilt and pan the drone camera. It keeps its aim for the rest of the flight and starts level, straight ahead and unzoomed at each takeoff. The mouse wheel or = / - zoom the drone camera: up to 2×, 4× with Camera II. Click the scene to capture the mouse. Backspace resets to the last save.
+- T in the drone camera tags the resource deposit in the middle of the picture, in sight and in range (farther when zoomed): it names the material in Resources and sets a waypoint on it, up to 3, each in its own colour.
+- M opens the map: the whole area from above, sharp where Ginny has been and blurred elsewhere, with Ginny, Percy, the stops it has reached, the board's mission and the waypoints. Drag to pan, wheel to zoom, click a waypoint to remove it. The clock keeps running.
+- P takes a photo, only in the drone camera view, so what is on screen is what is shot. Parked on the pad on the rover's deck with the rotors stopped, E opens the rover workshop; Esc or its × closes it. F takes samples (a mission's, or a resource deposit's), and on the pad opens the sample box for its arm. Percy (Perseverance) carries Ginny on its pad as it drives; the clock holds while the workshop is open, and its arm blows the dust off Ginny's panel in a few seconds.
 - L switches the landing light on and off, once Percy has fitted one. At night photos come out black without it.
 - R opens Resources anywhere: Percy's store against its slots, every material, where it is found and which upgrades use it, and a discard button to make room. The clock keeps running, so read it while charging. In the workshop it is a tab.
 - Z takes the sleep prompt's offer when one shows top middle (at night, during a long charge or send, or while waiting on Percy), and wakes. The game clock runs 20× while you are awake.
+- N mutes and unmutes the sound.
 - Esc frees the mouse without pausing; only the menu pauses. Esc again opens the menu.
 - Menu → Sandbox mode: unlimited battery, no crashes or damage, and a Skip button on each mission.
 - Gamepad: left stick pitch and roll, right stick yaw, triggers power, A flight mode, Y camera, X photo (drone view) / workshop (chase view), B reset
@@ -30,4 +33,4 @@ Pushes to `main` deploy to GitHub Pages.
 
 ## HUD
 
-Top left: sol, time and Insight; battery and panel dust; altitude, speed and rotor speed with the power it draws. Charging and the radio link pause whenever the rotors turn at all. The compass is heading-up: the teal pip points at Percy, the amber one at the board's mission target, and the line under it gives the wind, a light breeze that drifts Ginny in the air.
+Top left: sol, time and Insight; battery and panel dust; altitude, speed and rotor speed with the power it draws. Charging and the radio link pause whenever the rotors turn at all. The compass is heading-up: the orange pip points at Percy, the blue one at the board's mission target, a dot in each waypoint's colour at its deposit, and the line under it gives the wind, a light breeze that drifts Ginny in the air.

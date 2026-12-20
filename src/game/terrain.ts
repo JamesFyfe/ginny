@@ -1,6 +1,6 @@
 import type { MapLayout } from '../config/map.ts'
 import type { PlayAreaLayout } from '../config/playArea.ts'
-import { mapBroadHeight, mapHeight } from './map.ts'
+import { mapBroadHeight, mapHeight, mapRockiness } from './map.ts'
 import { sandTileSpacing, tileSize, tileSpacing } from './heightTiles.ts'
 import { fbm } from './noise.ts'
 import { playCoverage, playDetail } from './playArea.ts'
@@ -156,7 +156,8 @@ export function terrainRockiness(x: number, z: number, config: TerrainConfig): n
     const dome = 0.5 * (1 + Math.cos(Math.PI * frame.t))
     hillRock = Math.max(hillRock, dome)
   }
-  return Math.min(1, Math.max(shaped, hillRock * 0.95) * fade * terrainDetail(x, z, config))
+  const patch = config.map ? mapRockiness(x, z, config.map) : 0
+  return Math.min(1, Math.max(shaped, hillRock * 0.95, patch) * fade * terrainDetail(x, z, config))
 }
 
 export function sampleSurface(

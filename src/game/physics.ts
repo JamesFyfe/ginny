@@ -62,6 +62,11 @@ export type SolidWorld = {
    * before anything else moves her.
    */
   carry(state: ContactBody & { airborne: boolean; touching: boolean; crashed: boolean }): void
+  /**
+   * Percy's deck pad is open (padDeploy.ts): only then is it there to land on. Folded
+   * away, its collision is off and the deck below is what she meets. Starts open.
+   */
+  setPadOpen(open: boolean): void
   free(): void
 }
 
@@ -84,14 +89,13 @@ export type CollisionLibrary = {
 }
 
 /**
- * A few boxes around the body, belly, RTG (moved back and down from under the pad,
- * roverPadTuning.rtgOffset) and wheels, and the standing mast with its head (wide
+ * A few boxes around the body, belly, RTG and wheels, and the standing mast with its head (wide
  * enough for any way the head turns). Not a mesh hull. The pad is its own block.
  */
 const roverBoxes = [
   { x: 0, y: 0.55, z: 0.04, hx: 1.15, hy: 0.28, hz: 1.2 },
   { x: 0, y: 1.08, z: 0.14, hx: 0.8, hy: 0.42, hz: 1.05 },
-  { x: 0, y: 1.16 + roverPadTuning.rtgOffset.y, z: 1.25 + roverPadTuning.rtgOffset.z, hx: 0.58, hy: 0.46, hz: 0.5 },
+  { x: 0, y: 1.16, z: 1.25, hx: 0.58, hy: 0.46, hz: 0.5 },
   { x: 0.55, y: 1.65, z: -0.72, hx: 0.08, hy: 0.18, hz: 0.08 },
   { x: 0.56, y: 2.0, z: -0.72, hx: 0.32, hy: 0.2, hz: 0.32 },
 ] as const
@@ -182,6 +186,7 @@ class Simulation {
   private readonly craft: RAPIER.RigidBody
   private readonly craftColliders: CraftCollider[]
   private roverBody: RAPIER.RigidBody | null = null
+  private padCollider: RAPIER.Collider | null = null
   /** The rover's body as last placed, and as it was when Ginny was last carried. */
   private roverNow: RoverBody | null = null
   private roverCarried: RoverBody | null = null
@@ -347,9 +352,14 @@ class Simulation {
 
   setRover(position: Vec3, orientation: Quat): void {
     if (!this.roverBody) return
-    // Kinematic, moved a few millimetres a frame: a teleport each change is enough.
+    // Kinematic, moved a few millimetres a frame: a teleport each change is enough. The next
+    // kinematic pose too, or the next step slides its colliders back toward a stale one.
     this.roverBody.setTranslation(position, true)
     this.roverBody.setRotation(orientation, true)
+    this.roverBody.setNextKinematicTranslation(position)
+    this.roverBody.setNextKinematicRotation(orientation)
+    // Queries before the next step (probes, foot gaps) must see it where it now is.
+    this.world.propagateModifiedBodyPositionsToColliders()
     this.roverNow = { position: { ...position }, orientation: { ...orientation } }
     // The first placement is where it starts, not a move to carry her through.
     this.roverCarried ??= this.roverNow
@@ -370,6 +380,11 @@ class Simulation {
     state.pitch = euler.pitch
     state.yaw = euler.yaw
     state.roll = euler.roll
+  }
+
+  setPadOpen(open: boolean): void {
+    if (!this.padCollider || this.padCollider.isEnabled() === open) return
+    this.padCollider.setEnabled(open)
   }
 
   free(): void {
@@ -419,14 +434,15 @@ class Simulation {
     for (const wheel of roverWheels) {
       addRover(RAPIER.ColliderDesc.cuboid(0.19, 0.26, 0.28).setTranslation(wheel.x, 0.26, wheel.z))
     }
-    // Ginny's pad: a block from the deck up to the plate's top, so its top is the landing surface.
+    // Ginny's pad: a disc from above the RTG up to the pad's top, so its top is the landing surface.
     const pad = roverPadTuning
     const padHalfHeight = (pad.y - pad.baseY) / 2
     const padCollider = this.world.createCollider(
-      surfaceDesc(RAPIER.ColliderDesc.cuboid(pad.halfX, padHalfHeight, pad.halfZ)).setTranslation(pad.x, pad.baseY + padHalfHeight, pad.z),
+      surfaceDesc(RAPIER.ColliderDesc.cylinder(padHalfHeight, pad.radius)).setTranslation(pad.x, pad.baseY + padHalfHeight, pad.z),
       roverBody,
     )
     this.surfaces.set(padCollider.handle, 'pad')
+    this.padCollider = padCollider
   }
 
   /** Convex hull of the rock's mesh at its scattered pose. Pebbles stay visual. */
@@ -848,7 +864,14 @@ class Simulation {
       undefined,
       this.craft,
     )
-    if (!hit) return center.y - radius
+    if (!hit) {
+      // The ray only reaches a few metres. A miss means the feet are well clear,
+      // so measure from the terrain under them rather than from the world datum:
+      // crater floors sit below y = 0, and using height above the datum made
+      // assisted flight treat that air as ground.
+      const ground = this.groundSampler?.height(center.x, center.z)
+      return ground == null ? Number.POSITIVE_INFINITY : center.y - radius - ground
+    }
     return center.y - radius - (origin.y - hit.timeOfImpact)
   }
 }
