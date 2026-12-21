@@ -51,10 +51,11 @@ describe("Percy's deck pad, as geometry", () => {
     expect(yawOnPad(later, quatToEuler(moved.orientation).yaw)).toBeCloseTo(0.4, 6)
   })
 
-  it('puts a spot saved on the pad, and a new game, back on the pad wherever Percy is', () => {
+  it('puts a spot saved on the pad back on the pad wherever Percy is, and a new game on the ground beside it', () => {
     const height = () => 0
     expect(onRoverPad(rover, spawnStart({ x: 0, z: 0, yaw: 0, padYaw: 0.2 }, height, rover).position)).toBe(true)
-    expect(onRoverPad(rover, spawnStart(null, height, rover).position)).toBe(true)
+    expect(onRoverPad(rover, spawnStart(null, height, rover).position)).toBe(false)
+    expect(spawnStart(null, height, rover).position).toEqual({ x: 0, y: 0, z: 0 })
     // A spot on the ground stays on the ground.
     expect(spawnStart({ x: 40, z: -12, yaw: 1.2 }, height, rover).position).toEqual({ x: 40, y: 0, z: -12 })
   })

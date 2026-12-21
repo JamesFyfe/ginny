@@ -180,6 +180,7 @@ export class TerrainStreamer {
     } else {
       const mesh = new Mesh(geometry, this.material)
       mesh.matrixAutoUpdate = false
+      mesh.receiveShadow = true
       mesh.name = `terrain ${chunk.ix},${chunk.iz}`
       this.group.add(mesh)
       slot.mesh = mesh

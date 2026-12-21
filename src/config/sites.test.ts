@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { trackShade } from '../game/siteGround.ts'
+import { mineralShade, trackShade } from '../game/siteGround.ts'
 import { withFixedRocks } from '../game/obstacles.ts'
 import { scatterRocks, type RockKeepOut } from '../game/rocks.ts'
 import { terrainHeight, terrainNormal } from '../game/terrain.ts'
@@ -13,6 +13,8 @@ import {
   siteRockRadius,
   outcropVentifactRocks,
   siteRocks,
+  siteScatters,
+  siteStains,
   sites,
   spheruleStains,
   ventifactRocks,
@@ -201,6 +203,18 @@ describe('site features', () => {
     expect(trackShade(sites['first-hop'].x, sites['first-hop'].z)).toBe(0)
   })
 
+  it('puts the two mission dust-devil tracks at least 50 m apart', () => {
+    const first = sites['tracks-1']
+    const second = sites['tracks-2']
+    expect(Math.hypot(first.x - second.x, first.z - second.z)).toBeGreaterThanOrEqual(50)
+    // Separate streaks: the ground between the photo sites is not one continuous track.
+    for (let t = 0.2; t <= 0.8; t += 0.1) {
+      const x = first.x + (second.x - first.x) * t
+      const z = first.z + (second.z - first.z) * t
+      expect(trackShade(x, z), `gap at t=${t.toFixed(1)}`).toBe(0)
+    }
+  })
+
   it('gives the photographed craters relief that reads from 30–60 m', () => {
     for (const id of ['pedestal-crater', 'chain-1', 'chain-2'] as const) {
       const site = sites[id]
@@ -217,6 +231,49 @@ describe('site features', () => {
       // docs/map.md: everything on the Silt Flats stays within 0–8 m. Chain 2 is out on Quarry's ejecta.
       if (id !== 'chain-2') expect(rim, id).toBeLessThan(8)
     }
+  })
+
+  it('bakes visible, bounded mineral patches into the ground mesh', () => {
+    for (const stain of siteStains) {
+      const { x, z } = sites[stain.site]
+      const values = []
+      for (let dx = -2; dx <= 2; dx += 1) {
+        for (let dz = -2; dz <= 2; dz += 1) {
+          values.push(mineralShade(stain, x + dx, z + dz))
+        }
+      }
+      expect(Math.max(...values), stain.site).toBeGreaterThan(0.3)
+      expect(mineralShade(stain, x + stain.radius + 1, z)).toBe(0)
+      if (stain.pattern) expect(Math.min(...values), stain.site).toBeLessThan(0.35)
+    }
+  })
+
+  it('gives narrow search targets a drawn look', () => {
+    const drawn = new Set([...siteScatters.map((item) => item.site), ...siteStains.map((item) => item.site)])
+    for (const id of [
+      'first-hop',
+      'basalt-sand',
+      'hematite-nodules',
+      'bench-lower',
+      'bench-upper',
+      'carbonate-sample',
+      'vein-1',
+      'ripples-1',
+      'gypsum-veins',
+      'olivine-sand',
+      'meet-percy',
+      'tone-1',
+      'tone-3',
+      'polygons',
+      'ejecta-1',
+      'aa-1',
+      'aa-2',
+      'aa-3',
+    ] as const) {
+      expect(drawn.has(id), id).toBe(true)
+    }
+    expect(sites['first-hop'].kind).toBe('hill')
+    expect(Math.hypot(sites['tracks-1'].x - sites['tracks-2'].x, sites['tracks-1'].z - sites['tracks-2'].z)).toBeGreaterThanOrEqual(50)
   })
 
   it('feeds the solid site rocks to the collision world by tile', () => {

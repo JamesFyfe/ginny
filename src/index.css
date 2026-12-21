@@ -9,7 +9,7 @@
   --ui-warn: #f2c25b;
   --ui-bad: #ff6b55;
   --ui-sun: #f6d27a;
-  /* Percy on the compass, and the mission: its compass tick and the circles in the world (markerTuning.color) */
+  /* Percy and the search area on the compass */
   --ui-percy: #f0a46a;
   --ui-mission: #5aa9ff;
   /* Urgent missions (Percy needs help, fleeting events): pinned at the top of the board. */
@@ -514,7 +514,7 @@ body {
 
 .hud-stats {
   display: grid;
-  grid-template-columns: 1fr 1fr auto auto;
+  grid-template-columns: 1fr 1fr auto;
   gap: 10px;
   margin-top: 12px;
   padding-top: 12px;
@@ -544,21 +544,6 @@ body {
 
 .hud-efficiency.bad {
   color: var(--ui-accent);
-}
-
-/* Landing leg damage: dim when sound, amber when worn, red when the next hard landing may break one. */
-.hud-legs.ok .value {
-  color: var(--ui-dim);
-}
-
-.hud-legs.worn .value,
-.hud-legs.worn .label {
-  color: var(--ui-warn);
-}
-
-.hud-legs.bad .value,
-.hud-legs.bad .label {
-  color: var(--ui-bad);
 }
 
 /* Compass: heading-up dial. Orange points at Percy, blue at the mission. */
@@ -1401,6 +1386,19 @@ body {
   white-space: nowrap;
 }
 
+.upgrade-material {
+  color: var(--ui-dim);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  max-width: 9.5rem;
+  line-height: 1.3;
+}
+
+.upgrade-material.short {
+  color: var(--ui-warn);
+}
+
 /* Prompt for what F does here, above the notice toast */
 
 .interact-prompt {
@@ -1669,6 +1667,46 @@ body {
   from {
     opacity: 0;
     transform: translate(-50%, 6px);
+  }
+}
+
+/* Sample just taken: swatch and name, then it fades like a hint. */
+.pickup {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  bottom: 72px;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 14px 6px 6px;
+  pointer-events: none;
+  user-select: none;
+  animation: pickup-in 2.2s ease-out both;
+}
+
+.pickup .resource-art {
+  width: 44px;
+  height: 44px;
+}
+
+.pickup-name {
+  font-weight: 600;
+}
+
+@keyframes pickup-in {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 8px);
+  }
+  10%, 85% {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -8px);
   }
 }
 
@@ -2228,6 +2266,10 @@ button.danger:hover {
   list-style: none;
 }
 
+.gallery-grid li {
+  position: relative;
+}
+
 .gallery-grid button {
   position: relative;
   display: block;
@@ -2250,6 +2292,27 @@ button.danger:hover {
 
 .gallery-grid button:hover img {
   filter: brightness(1.12);
+}
+
+.gallery-thumb-delete {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  padding: 3px 7px;
+  border: 0;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ui-text);
+  background: rgba(8, 6, 5, 0.72);
+  box-shadow: inset 0 0 0 1px var(--ui-line);
+  cursor: pointer;
+}
+
+.gallery-thumb-delete.confirm {
+  color: #fff;
+  background: rgba(255, 107, 85, 0.9);
 }
 
 .gallery-tag {

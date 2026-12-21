@@ -28,29 +28,36 @@ import {
 import { terrainTuning } from '../config/tuning.ts'
 import { hash2 } from '../game/noise.ts'
 import { rockOrientation, type RockInstance } from '../game/rocks.ts'
-import { terrainHeight } from '../game/terrain.ts'
+import { heightTile, tileIndex, tileSurfaceHeight } from '../game/heightTiles.ts'
+import { createTerrain, terrainHeight } from '../game/terrain.ts'
 import { Deposits } from './Deposits.tsx'
 import { rockFullGeometry } from './rockLodGeometry.ts'
 import { UmbraTube } from './UmbraTube.tsx'
 import { ventifactGeometry } from './ventifactGeometry.ts'
 
 const dummy = new Object3D()
+const scatterTerrain = createTerrain(terrainTuning)
+
+/** Drawn 1 m mesh height, so placeholder stones sit on the ground the player sees. */
+function drawnHeight(x: number, z: number): number {
+  return tileSurfaceHeight(heightTile(scatterTerrain, tileIndex(x), tileIndex(z)), x, z)
+}
 
 /**
- * What the Silt Flats missions point at: the ventifact cluster, the spherule
- * grains and the float rock; and placeholder stones at the Knolls sites (the
- * fracture pavement itself is terrain, config/map.ts). The dust-devil tracks and the stain
- * under the spherules are in the ground colour (game/siteGround.ts). The
- * ventifacts and the float rock are also in the collision world, from the same
- * placements (config/sites.ts siteRocks). Umbra Tube's roof and the resource
- * deposits' placeholder stones (config/deposits.ts) are here too.
+ * What the missions point at: the ventifact cluster, the spherule grains and the
+ * float rock, and local stone beds and trails. The dust-devil tracks, sand
+ * drifts, mineral patches and stain under the spherules are in the ground colour
+ * (game/siteGround.ts). The ventifacts and the float rock are also in the
+ * collision world, from the same placements (config/sites.ts siteRocks). Umbra
+ * Tube's roof and the resource deposits' placeholder stones (config/deposits.ts)
+ * are here too.
  */
 export function SiteFeatures() {
   return (
     <group>
       <Spherules />
       {siteScatters.map((scatter) => (
-        <Scatter key={scatter.site} scatter={scatter} />
+        <Scatter key={`${scatter.site}:${scatter.toward ?? ''}`} scatter={scatter} />
       ))}
       <Deposits />
       <UmbraTube />
@@ -104,7 +111,7 @@ function Spherules() {
     grains.computeBoundingSphere()
   }, [])
 
-  return <instancedMesh ref={mesh} args={[geometry, material, grainCount]} />
+  return <instancedMesh ref={mesh} args={[geometry, material, grainCount]} receiveShadow />
 }
 
 /** Placeholder stones at one site: a cloud, or a line toward another site with a boulder at its head. */
@@ -141,14 +148,15 @@ function Scatter({ scatter }: { scatter: SiteScatter }) {
         x = site.x + dx * t - (dz / length) * across
         z = site.z + dz * t + (dx / length) * across
       } else {
-        const r = scatter.radius * Math.sqrt(hash2(index, 1, seed))
+        const inner = scatter.inner ?? 0
+        const r = inner + (scatter.radius - inner) * Math.sqrt(hash2(index, 1, seed))
         const angle = hash2(index, 2, seed) * Math.PI * 2
         x = site.x + Math.cos(angle) * r
         z = site.z + Math.sin(angle) * r
       }
-      dummy.position.set(x, terrainHeight(x, z, terrainTuning) + size * 0.35, z)
+      dummy.position.set(x, drawnHeight(x, z) + size * 0.45, z)
       dummy.rotation.set(hash2(index, 4, seed) * 3, hash2(index, 5, seed) * 3, 0)
-      dummy.scale.set(size, size * 0.7, size * 1.1)
+      dummy.scale.set(size * 1.15, size * 0.85, size)
       dummy.updateMatrix()
       stones.setMatrixAt(index, dummy.matrix)
     }
@@ -164,7 +172,7 @@ function Scatter({ scatter }: { scatter: SiteScatter }) {
     stones.computeBoundingSphere()
   }, [scatter])
 
-  return <instancedMesh ref={mesh} args={[geometry, material, total]} />
+  return <instancedMesh ref={mesh} args={[geometry, material, total]} receiveShadow />
 }
 
 const ventifactAssets = [...new Set(allVentifactRocks.map((rock) => rock.asset))]
@@ -269,7 +277,7 @@ function VentifactBatch({
     batch.instanceMatrix.needsUpdate = true
     batch.computeBoundingSphere()
   }, [rocks])
-  return <instancedMesh ref={mesh} args={[geometry, material, rocks.length]} />
+  return <instancedMesh ref={mesh} args={[geometry, material, rocks.length]} receiveShadow />
 }
 
 function FloatRock({ geometry, material }: { geometry: BufferGeometry; material: MeshStandardNodeMaterial }) {
@@ -281,7 +289,7 @@ function FloatRock({ geometry, material }: { geometry: BufferGeometry; material:
     rock.matrix.copy(dummy.matrix)
     rock.matrixWorldNeedsUpdate = true
   }, [])
-  return <mesh ref={mesh} geometry={geometry} material={material} matrixAutoUpdate={false} />
+  return <mesh ref={mesh} geometry={geometry} material={material} matrixAutoUpdate={false} receiveShadow />
 }
 
 for (const url of siteUrls) useGLTF.preload(url)

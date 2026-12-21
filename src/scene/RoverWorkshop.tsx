@@ -1,8 +1,7 @@
 import { dustTuning } from '../config/campaign.ts'
 import { panelFactor } from '../game/dust.ts'
 import { storeSlots, storeUnits, tubesFilled } from '../game/lab.ts'
-import { formatCounts, materialName } from '../game/materials.ts'
-import { legPercent, legRepairCheck, legRepairCost, legSeverity } from '../game/legs.ts'
+import { materialName } from '../game/materials.ts'
 import {
   availableUpgrades,
   canAfford,
@@ -30,8 +29,8 @@ import { setWorkshopOpen, setWorkshopTab, useWorkshop } from './workshop.ts'
 /**
  * The rover's arm, offered only while Ginny is parked on Percy's pad:
  * spend Insight on upgrades and blow dust off the solar panel. E opens it as a
- * window in the middle of the screen; its ×, Esc, or taking off closes it. Percy
- * holds still while it is open. Charging starts on its own once she is on the pad.
+ * window in the middle of the screen; its ×, Esc, or taking off closes it.
+ * Charging starts on its own once she is on the pad.
  */
 export function RoverWorkshop() {
   const parked = useFlightHud((state) => state.onPad && state.grounded && !state.crashed)
@@ -94,15 +93,6 @@ function WorkshopWindow() {
     // Close the window so the arm can be watched; FlightWorld applies the clean when the puff ends.
     setWorkshopOpen(false)
     startCleaning()
-  }
-  const legPct = legPercent(live.legDamage)
-  const repairCost = legRepairCost(live.legDamage)
-  const repairCheck = legRepairCheck(live)
-  // Close the window so the arm's work can be watched. A refusal stays open and says why.
-  const repair = () => {
-    if (installing()) return
-    if (repairCheck === 'ok') setWorkshopOpen(false)
-    useCampaign.getState().repairLegs()
   }
   return (
     <div className="modal-backdrop" onMouseDown={keepFlightKeys} onClick={close}>
@@ -196,31 +186,6 @@ function WorkshopWindow() {
               <p className="workshop-note">Stock, as she landed.</p>
             )}
 
-            <div className={legSeverity(live.legDamage) !== 'ok' ? 'workshop-clean dirty' : 'workshop-clean'}>
-              <span className="workshop-item">
-                <span className="workshop-name">Legs {legPct > 0 ? `${legPct}% damaged` : 'sound'}</span>
-                <small>
-                  {repairCost
-                    ? `Repair: ${repairCost.insight} Insight, ${formatCounts(repairCost.materials)}` +
-                      (repairCheck === 'insight'
-                        ? ` · needs ${repairCost.insight - live.insight} more Insight`
-                        : repairCheck === 'material'
-                          ? ` · ${Object.entries(repairCost.materials).map(([id]) => `${live.store[id] ?? 0} ${materialName(id)} in store`).join(', ')}`
-                          : '')
-                    : 'Hard landings damage them'}
-                </small>
-              </span>
-              <button
-                type="button"
-                className="workshop-secondary"
-                disabled={!repairCost || busy}
-                onMouseDown={keepFlightKeys}
-                onClick={repair}
-              >
-                Repair legs
-              </button>
-            </div>
-
             <div className={dirty ? 'workshop-clean dirty' : 'workshop-clean'}>
               <span className="workshop-item">
                 <span className="workshop-name">Solar panel</span>
@@ -298,36 +263,36 @@ function UpgradeCard({
   const changes = statChanges(owned, def.id)
   return (
     <li className="upgrade-card">
-      <UpgradeArt part={def.part} />
+      <UpgradeArt id={def.id} part={def.part} />
       <div className="upgrade-main">
         <div className="upgrade-head">
           <span className="upgrade-name">{def.name}</span>
         </div>
         <p className="upgrade-description">{def.description}</p>
-        <ul className="upgrade-stats">
-          {changes.map((change) => (
-            <li key={change.key} className={change.improves ? 'gain' : 'cost'}>
-              <span className="upgrade-stat-label">{change.label}</span>
-              <span className="upgrade-stat-value">
-                {change.from} <span aria-label="to">→</span> <strong>{change.to}</strong>
-              </span>
-            </li>
-          ))}
-          {Object.entries(def.materials ?? {}).map(([id, count]) => {
-            const have = store[id] ?? 0
-            return (
-              <li key={id} className={have >= count ? 'gain' : 'cost'}>
-                <span className="upgrade-stat-label">Uses</span>
+        {changes.length > 0 ? (
+          <ul className="upgrade-stats">
+            {changes.map((change) => (
+              <li key={change.key} className={change.improves ? 'gain' : 'cost'}>
+                <span className="upgrade-stat-label">{change.label}</span>
                 <span className="upgrade-stat-value">
-                  {count} {materialName(id)} · {have} in store{have >= count ? '' : ' (R: where to find it)'}
+                  {change.from} <span aria-label="to">→</span> <strong>{change.to}</strong>
                 </span>
               </li>
-            )
-          })}
-        </ul>
+            ))}
+          </ul>
+        ) : null}
       </div>
       <div className="upgrade-buy">
         <span className="upgrade-cost">{def.cost} Insight</span>
+        {Object.entries(def.materials ?? {}).map(([id, count]) => {
+          const have = store[id] ?? 0
+          return (
+            <span key={id} className={have >= count ? 'upgrade-material' : 'upgrade-material short'}>
+              {count} {materialName(id)}
+              {have >= count ? '' : ` · ${have} in store`}
+            </span>
+          )
+        })}
         <button
           type="button"
           className="workshop-buy"

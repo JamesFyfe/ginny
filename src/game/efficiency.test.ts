@@ -43,7 +43,7 @@ describe('energy per distance', () => {
   })
 
   it('gets better with lighter, better blades', () => {
-    const upgraded = flightConfigFor(flightTuning, ['rotors-1', 'rotors-2'])
+    const upgraded = flightConfigFor(flightTuning, ['rotors-1', 'rotors-motors'])
     expect(bestCruise(upgraded).whPerKm).toBeLessThan(bestCruise(flightTuning).whPerKm)
   })
 

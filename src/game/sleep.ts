@@ -20,7 +20,7 @@ import {
 import { panelFactor } from './dust.ts'
 import { analysisEtaSeconds } from './lab.ts'
 import { batteryFraction, stepBattery } from './power.ts'
-import { departureReady, roverNextPark, roverStopName, type CraftNearRover } from './rover.ts'
+import { roverDrivePlan, roverNextPark, type CraftNearRover } from './rover.ts'
 import { clockAt, marsHourSeconds, sunAt, sunFactor } from './time.ts'
 import { powerFor } from './upgrades.ts'
 
@@ -39,7 +39,7 @@ export type SleepContext = {
   roverDistance: number
   /** Parked on Percy's deck pad, where its charge arm reaches her. Default off. */
   onPad?: boolean
-  /** Where Ginny is parked, for the battery heater. */
+  /** Where Ginny is parked. */
   craft?: Pick<CraftNearRover, 'x' | 'z'> | null
   /** Game seconds per real second. Default timeTuning.clockRate. */
   clockRate?: number
@@ -123,19 +123,21 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
     }
   }
 
-  if (nothingToFly(campaign)) {
+  const plan = roverDrivePlan(campaign.rover, campaign.missions, now)
+  // A photo rendezvous depends on Percy reaching the site, even with its card open.
+  const rendezvous = plan.waitAt != null && !campaign.rover.held
+  if (nothingToFly(campaign) || rendezvous) {
     // With holdForGinny, charging from Percy holds it: it cannot drive off while she sleeps
     // there. On its pad she rides along instead.
-    const canDepart = departureReady(campaign.rover.stop, campaign.missions, now)
     const held = roverVisitTuning.holdForGinny && chargingFromPercy(campaign, context.onPad === true)
-    const park = held ? null : roverNextPark(campaign.rover, now, canDepart)
+    const park = held ? null : roverNextPark(campaign.rover, now, plan.canDepart, undefined, undefined, undefined, plan)
     if (park) {
       offers.push({
         goal: 'parked',
-        reason: park.arrives
-          ? `Nothing to fly until Percy reaches ${roverStopName(park.stop)}`
+        reason: rendezvous ? 'Waiting for Percy to reach the photo site' : park.arrives
+          ? `Nothing to fly until Percy reaches ${park.area}`
           : 'Nothing to fly while Percy drives',
-        action: park.arrives ? `Sleep until Percy reaches ${roverStopName(park.stop)}` : 'Sleep until Percy parks',
+        action: park.arrives ? `Sleep until Percy reaches ${park.area}` : 'Sleep until Percy parks',
         gameSeconds: park.seconds,
       })
     } else {

@@ -36,6 +36,11 @@ export type HorizonShield = {
 export const horizonTuning = {
   /** Ring radius, metres. Inside the sky dome, past the fog. */
   radius: 1700,
+  /**
+   * How much of Ginny's travel the ring follows. 1 keeps the mountains at a fixed
+   * distance; a little under 1 lets them drift a few metres as she crosses the map.
+   */
+  follow: 0.97,
   /** How far the ring hangs below the horizon, degrees, so no gap opens under it. */
   below: 4,
   /** Degrees of bearing between columns. */

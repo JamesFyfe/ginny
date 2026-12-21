@@ -7,16 +7,16 @@ import { missionTuning } from '../config/campaign.ts'
 import { siteById, siteRocks, siteSize } from '../config/sites.ts'
 import { dustDevilTuning } from '../config/urgent.ts'
 import { terrainTuning } from '../config/tuning.ts'
-import { resolveBriefing } from './briefing.ts'
+import { resolveBriefing, roundMissionMetres } from './briefing.ts'
 import { terrainHeight } from './terrain.ts'
 import { zoomedOffAxis } from './zoom.ts'
 
 /**
  * locked: not offered yet. available: on the board, no shots yet. active: some
  * shots taken. captured: every shot taken, files still sending. complete: the
- * rover has them all. expired: an optional mission that was left too long or left
- * behind (missionTuning). Any available or active mission can take shots; there is
- * no accept step.
+ * rover has them all. expired: a fleeting event whose shots were not all in
+ * before its short life ran out. Any available or active mission can take shots;
+ * there is no accept step.
  */
 export type MissionStatus = 'locked' | 'available' | 'active' | 'captured' | 'complete' | 'expired'
 
@@ -51,6 +51,10 @@ export const roverSideBearing: Record<RoverSide, number> = {
  */
 export type UrgentKind = 'rescue' | 'fleeting'
 
+/** Why a mission is on the path (docs/missions.md). A mission may list more than one. */
+export const missionPurposes = ['story', 'science', 'resource', 'percy', 'upgrade', 'capability'] as const
+export type MissionPurpose = (typeof missionPurposes)[number]
+
 export type ShotDef = {
   label: string
   /** A site id from src/config/sites.ts, or "rover". Absent means anywhere. */
@@ -67,7 +71,10 @@ export type ShotDef = {
   landed: boolean
   /** An air photo that also counts taken on the ground (the float rock). */
   orLanded?: boolean
-  /** A landed shot that also counts sitting on Percy's deck pad (Check on Percy: no flight). */
+  /**
+   * A landed shot that also counts sitting on Percy's deck pad (Check on Percy: no flight).
+   * On an arrive shot, the landing has to be on that pad (Land on Percy's pad).
+   */
   fromPad?: boolean
   /**
    * What has to be in the picture: "rover" (Percy), or the site itself. Photos taken
@@ -100,6 +107,8 @@ export type ShotDef = {
   roverWorking?: boolean
   /** Percy has to be driving along its route when the picture is taken. */
   roverDriving?: boolean
+  /** A required driving picture can also be taken once Percy has reached this stop. */
+  arrivalStop?: number
   /**
    * No picture: landing inside the site's radius completes the shot by itself,
    * and there is no file to send. Always landed.
@@ -163,8 +172,8 @@ export type MissionDef = {
   upgrades: string[]
   /** Percy's finds (src/content/finds.json ids) that must have happened. */
   finds: string[]
-  /** On the main path: a departure mission or one that leads to one. Defaults to false; missions.json states it on every mission. */
-  required: boolean
+  /** Why the mission is on the path. Content states at least one. */
+  purpose: MissionPurpose[]
   /** Sample missions: what Percy analyses. Completion waits on the analysis. */
   sample?: SampleDef
   /** Completing it plays the ending. */
@@ -173,15 +182,21 @@ export type MissionDef = {
   ordered: boolean
   shots: ShotDef[]
   insight: number
-  /** Pinned at the top of the board: a rescue (required, holds Percy, no Insight) or a fleeting event (optional, short timer). */
+  /** Pinned at the top of the board: a rescue (holds Percy, no Insight) or a fleeting event (short timer). */
   urgent?: UrgentKind
   /**
-   * Optional missions only: sols on the board untouched before it expires. Default missionTuning.optionalLifeSols.
-   * A fleeting event's life counts whether or not it is started: it expires unless every shot is in.
+   * Fleeting events only: sols on the board before it expires unless every shot is in.
+   * Counted from when the event opened it, started or not.
    */
   lifeSols?: number
-  /** Optional missions only: stops Percy may reach past where it was offered before it expires. Default 1. */
-  lifeStops?: number
+  /** Optional map search radius, metres. Normally derived from each shot. */
+  searchRadius?: number
+  /**
+   * While this chain mission is active, Percy stays near the mission area as a
+   * landmark. Default true for chain missions, false for urgent ones. Set false
+   * when the shot needs Percy driving away.
+   */
+  percyHold: boolean
 }
 
 export type MissionState = {
@@ -214,6 +229,7 @@ export type ShutterContext = {
   view?: CameraView
   /** Percy is parked at a science stop, working. Only shots with roverWorking need it. */
   roverWorking?: boolean
+  roverStop?: number
   /** Percy is rolling along its route. Only shots with roverDriving need it. */
   roverDriving?: boolean
   /** Sun elevation, radians. Only shots with night need it; absent counts as day. */
@@ -345,7 +361,9 @@ function parseShot(raw: unknown, label: string): ShotDef {
   }
   if (arrive) {
     shot.arrive = true
-    if (raw.site === undefined && raw.climb === undefined) throw new Error(`${label}: "arrive" needs a "site" or a "climb"`)
+    if (raw.site === undefined && raw.climb === undefined && raw.fromPad !== true) {
+      throw new Error(`${label}: "arrive" needs a "site", a "climb" or "fromPad"`)
+    }
     if (raw.bytes !== undefined) throw new Error(`${label}: an arrive shot has no file, so no "bytes"`)
     if (raw.frame !== undefined) throw new Error(`${label}: an arrive shot takes no picture, so no "frame"`)
   } else if (raw.sample !== undefined) {
@@ -363,7 +381,7 @@ function parseShot(raw: unknown, label: string): ShotDef {
   }
   if (raw.fromPad !== undefined) {
     if (raw.fromPad !== true) throw new Error(`${label}: "fromPad" must be true`)
-    if (!shot.landed || noFile) throw new Error(`${label}: "fromPad" is for landed pictures`)
+    if (!shot.landed || (noFile && !arrive)) throw new Error(`${label}: "fromPad" is for landed pictures or an arrive landing`)
     shot.fromPad = true
   }
   if (raw.site !== undefined) {
@@ -448,6 +466,13 @@ function parseShot(raw: unknown, label: string): ShotDef {
     if (arrive || shot.frame !== roverSite) throw new Error(`${label}: "roverDriving" is for pictures of Percy`)
     shot.roverDriving = true
   }
+  const arrivalStop = optionalNumber(raw, 'arrivalStop', label)
+  if (arrivalStop !== undefined) {
+    if (!shot.roverDriving || !Number.isInteger(arrivalStop) || arrivalStop < 1) {
+      throw new Error(`${label}: "arrivalStop" needs a driving shot and a positive stop number`)
+    }
+    shot.arrivalStop = arrivalStop
+  }
   if (raw.side !== undefined) {
     if (typeof raw.side !== 'string' || !(raw.side in roverSideBearing)) {
       throw new Error(`${label}: "side" must be one of ${Object.keys(roverSideBearing).join(', ')}`)
@@ -509,58 +534,90 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
   if (!Array.isArray(raw.shots) || raw.shots.length === 0) {
     throw new Error(`${where}: "shots" must be a non-empty list`)
   }
-  if (raw.required !== undefined && typeof raw.required !== 'boolean') throw new Error(`${where}: "required" must be true or false`)
+  if (raw.required !== undefined) throw new Error(`${where}: "required" is gone; list "purpose" instead`)
   if (raw.ending !== undefined && typeof raw.ending !== 'boolean') throw new Error(`${where}: "ending" must be true or false`)
   const urgent = parseUrgent(raw, where)
   const shots = raw.shots.map((shot, i) => parseShot(shot, `${where}.shots[${i}]`))
   const sample = raw.sample === undefined ? undefined : parseSample(raw.sample, where)
   if (sample && !shots.some((shot) => shot.sample)) throw new Error(`${where}: a "sample" needs a shot that takes it`)
   if (!sample && shots.some((shot) => shot.sample)) throw new Error(`${where}: a sample shot needs the mission's "sample"`)
+  const purpose = parsePurpose(raw, where)
+  const searchRadius = optionalNumber(raw, 'searchRadius', where)
+  if (searchRadius !== undefined && searchRadius <= 0) throw new Error(`${where}: "searchRadius" must be positive`)
+  if (raw.percyHold !== undefined && typeof raw.percyHold !== 'boolean') {
+    throw new Error(`${where}: "percyHold" must be true or false`)
+  }
+  const briefing = resolveBriefing(requireString(raw, 'briefing', where), stop, where)
+  const objective =
+    raw.objective === undefined ? briefing : resolveBriefing(requireString(raw, 'objective', where), stop, where)
   return {
     id,
     title: requireString(raw, 'title', where),
-    briefing: resolveBriefing(requireString(raw, 'briefing', where), stop, where),
-    objective: resolveBriefing(requireString(raw, 'objective', where), stop, where),
+    briefing,
+    objective,
     stop,
     requires: stringList(raw, 'requires', where),
     upgrades: stringList(raw, 'upgrades', where),
     finds: stringList(raw, 'finds', where),
-    required: raw.required === true,
+    purpose,
     ...(sample ? { sample } : {}),
     ...(raw.ending ? { ending: true } : {}),
     ...(urgent ? { urgent } : {}),
     ordered: raw.ordered === undefined ? true : raw.ordered,
     shots,
     insight: requireNumber(raw, 'insight', where),
-    ...lifeOf(raw, where),
+    searchRadius,
+    percyHold: raw.percyHold === undefined ? urgent == null : raw.percyHold,
+    ...lifeOf(raw, where, urgent),
   }
 }
 
+function parsePurpose(raw: Record<string, unknown>, where: string): MissionPurpose[] {
+  const value = raw.purpose
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new Error(`${where}: "purpose" must be a non-empty list`)
+  }
+  const purpose: MissionPurpose[] = []
+  for (const item of value) {
+    if (typeof item !== 'string' || !(missionPurposes as readonly string[]).includes(item)) {
+      throw new Error(`${where}: "purpose" must be one of ${missionPurposes.join(', ')}`)
+    }
+    if (purpose.includes(item as MissionPurpose)) throw new Error(`${where}: duplicate purpose "${item}"`)
+    purpose.push(item as MissionPurpose)
+  }
+  return purpose
+}
+
 /**
- * Urgent missions open with a find (the event on Percy's leg). A rescue is required,
- * pays nothing and never expires; a fleeting event is optional with a short life.
+ * Urgent missions open with a find (the event on Percy's leg). A rescue pays
+ * nothing and never expires; a fleeting event has a short life.
  */
 function parseUrgent(raw: Record<string, unknown>, where: string): UrgentKind | undefined {
   if (raw.urgent === undefined) return undefined
   if (raw.urgent !== 'rescue' && raw.urgent !== 'fleeting') throw new Error(`${where}: "urgent" must be "rescue" or "fleeting"`)
   if (!Array.isArray(raw.finds) || raw.finds.length === 0) throw new Error(`${where}: an urgent mission opens with a find, so it needs "finds"`)
   if (raw.urgent === 'rescue') {
-    if (raw.required !== true) throw new Error(`${where}: a rescue holds Percy, so it is required`)
     if (raw.insight !== 0) throw new Error(`${where}: a rescue pays no Insight (Percy moving again is the reward)`)
-  } else {
-    if (raw.required === true) throw new Error(`${where}: a fleeting event is optional`)
-    if (typeof raw.lifeSols !== 'number') throw new Error(`${where}: a fleeting event needs a short "lifeSols"`)
+    if (raw.lifeSols !== undefined || raw.lifeStops !== undefined) {
+      throw new Error(`${where}: a rescue never expires, so no "lifeSols" or "lifeStops"`)
+    }
+  } else if (typeof raw.lifeSols !== 'number') {
+    throw new Error(`${where}: a fleeting event needs a short "lifeSols"`)
   }
   return raw.urgent
 }
 
-function lifeOf(raw: Record<string, unknown>, where: string): Pick<MissionDef, 'lifeSols' | 'lifeStops'> {
+function lifeOf(
+  raw: Record<string, unknown>,
+  where: string,
+  urgent: UrgentKind | undefined,
+): Pick<MissionDef, 'lifeSols'> {
   const lifeSols = optionalNumber(raw, 'lifeSols', where)
-  const lifeStops = optionalNumber(raw, 'lifeStops', where)
-  if ((lifeSols !== undefined || lifeStops !== undefined) && raw.required === true) {
-    throw new Error(`${where}: required missions never expire, so no "lifeSols" or "lifeStops"`)
+  if (raw.lifeStops !== undefined) throw new Error(`${where}: "lifeStops" is gone; only a fleeting event expires`)
+  if (lifeSols !== undefined && urgent !== 'fleeting') {
+    throw new Error(`${where}: only a fleeting event expires, so no "lifeSols"`)
   }
-  return { ...(lifeSols !== undefined ? { lifeSols } : {}), ...(lifeStops !== undefined ? { lifeStops } : {}) }
+  return { ...(lifeSols !== undefined ? { lifeSols } : {}) }
 }
 
 export function parseMissions(raw: unknown): MissionDef[] {
@@ -604,43 +661,59 @@ export function initialMissions(defs: readonly MissionDef[]): MissionState[] {
 const statuses: readonly MissionStatus[] = ['locked', 'available', 'active', 'captured', 'complete', 'expired']
 
 /**
- * One state per def, in def order, from whatever an older save holds.
- * Unknown ids are dropped, missing ones start locked, bad fields are repaired.
- * A mission added since the save that an already-open mission requires counts as
- * done, so an old save does not grow a step it is past (the test hop).
+ * A pre-chain save could have several open offers, expired side jobs, and
+ * partially completed surveys in areas Percy can no longer return to. Resume
+ * at the last job actually started, or the first outstanding job in this area.
+ * Old offers alone never count as progress. Urgent events keep their own clock.
  */
 export function normalizeMissions(
   saved: readonly Partial<MissionState>[],
   defs: readonly MissionDef[],
+  roverStop = 0,
 ): MissionState[] {
-  // Missions the save never had but is past: something it holds open needs them, directly
-  // or through other missions it never had (a mission added early in the chain).
-  const reached = new Set(
-    saved.filter((state) => state?.id && state.status !== undefined && state.status !== 'locked').map((state) => state.id!),
-  )
-  for (let grew = true; grew; ) {
-    grew = false
-    for (const def of defs) {
-      if (!reached.has(def.id)) continue
-      for (const id of def.requires) {
-        if (reached.has(id) || saved.some((state) => state?.id === id)) continue
-        reached.add(id)
-        grew = true
+  const byId = new Map(saved.map((state) => [state?.id, state]))
+  const legacy = !byId.has('land-on-pad')
+  let passed = -1
+  let firstSaved = true
+  for (const [i, def] of defs.entries()) {
+    if (def.urgent) continue
+    const status = byId.get(def.id)?.status
+    if (status === 'complete' || (legacy && def.stop < roverStop)) passed = i
+    else if (status === 'captured' || status === 'active') passed = i - 1
+    // Very old, sparse saves omitted earlier jobs entirely.
+    else if (firstSaved && status === 'available') passed = i - 1
+    if (status) firstSaved = false
+  }
+
+  let current = true
+  return defs.map((def, i) => {
+    const found = byId.get(def.id)
+    let status = statuses.find((item) => item === found?.status) ?? 'locked'
+    if (!def.urgent) {
+      if (i <= passed) status = 'complete'
+      else if (!current || status === 'expired') status = 'locked'
+      current = status === 'complete'
+    }
+    if (status === 'locked') return { id: def.id, status, taken: [], availableAt: null }
+
+    const taken = new Set<number>()
+    if (status !== 'available' && Array.isArray(found?.taken)) {
+      for (let index of found.taken) {
+        // These surveys used to require two photos before the sample.
+        if (legacy && (def.id === 'rounded-pebbles' || def.id === 'ripples') && index > 0) {
+          if (index === 1) continue
+          index -= 1
+        }
+        if (Number.isInteger(index) && index >= 0 && index < def.shots.length) taken.add(index)
       }
     }
-  }
-  return defs.map((def) => {
-    const found = saved.find((state) => state?.id === def.id)
-    const passed = !found && reached.has(def.id)
-    const status = found && statuses.includes(found.status as MissionStatus) ? (found.status as MissionStatus) : passed ? 'complete' : 'locked'
-    const taken = Array.isArray(found?.taken)
-      ? found.taken.filter(
-          (index, i, all) =>
-            Number.isInteger(index) && index >= 0 && index < def.shots.length && all.indexOf(index) === i,
-        )
-      : []
+    // Cutting duplicate shots can put a partially flown survey at its end.
+    // Photos still have files to send. Landing-only missions have no such step.
+    if (status === 'active' && taken.size === def.shots.length) {
+      status = def.shots.every((shot) => shot.arrive) ? 'complete' : 'captured'
+    }
     const availableAt = typeof found?.availableAt === 'number' ? found.availableAt : null
-    const state: MissionState = { id: def.id, status, taken: status === 'available' || status === 'locked' ? [] : taken, availableAt }
+    const state: MissionState = { id: def.id, status, taken: [...taken], availableAt }
     if (typeof found?.availableStop === 'number') state.availableStop = found.availableStop
     return state
   })
@@ -674,8 +747,9 @@ export function lockReasons(
 
 /**
  * Moves locked missions whose conditions are met to available, stamping `now`.
- * At most `maxOpen` missions sit on the board; the rest wait, in def order, for a
- * slot. Returns the same array when nothing changed, so it is cheap to call every tick.
+ * At most one non-urgent chain mission sits on the board; urgent missions may
+ * open beside it. The rest wait, in def order. Returns the same array when
+ * nothing changed, so it is cheap to call every tick.
  */
 export function refreshAvailability(
   states: MissionState[],
@@ -685,9 +759,14 @@ export function refreshAvailability(
   now: number,
   finds: readonly string[] = [],
   maxOpen = Number.POSITIVE_INFINITY,
+  landed = true,
 ): { states: MissionState[]; unlocked: MissionDef[] } {
   let next: MissionState[] | null = null
   const unlocked: MissionDef[] = []
+  let chainOpen = states.some((state) => {
+    if (!isOpen(state)) return false
+    return missionById(defs, state.id)?.urgent == null
+  })
   let open = states.filter(isOpen).length
   for (let i = 0; i < states.length; i += 1) {
     const state = states[i]
@@ -702,8 +781,15 @@ export function refreshAvailability(
     if (!def) continue
     // Read through `next` so a chain of requirements opens in one pass in def order.
     if (lockReasons(def, next ?? states, roverStop, owned, finds).length > 0) continue
+    // A rescue can interrupt a flight. A fleeting find waits until Ginny is
+    // down between jobs, including any pending file transfers and analyses.
+    if (def.urgent === 'fleeting' && (!landed || states.some((item) =>
+      (item.status === 'active' || item.status === 'captured') && !missionById(defs, item.id)?.urgent
+    ))) continue
     if (open >= maxOpen) continue
+    if (!def.urgent && chainOpen) continue
     open += 1
+    if (!def.urgent) chainOpen = true
     next ??= copyStates(states)
     next[i] = { ...next[i], status: 'available', availableAt: now, availableStop: roverStop }
     unlocked.push(def)
@@ -712,10 +798,8 @@ export function refreshAvailability(
 }
 
 /**
- * Optional missions do not pile up: one still untouched after its life in sols, or
- * one not finished by the time Percy has moved its life in stops past where it was
- * offered, expires. Required missions, and ones whose shots are all in, never do.
- * Returns the same array when nothing changed.
+ * A fleeting event expires when its short life runs out unless every shot is in.
+ * Chain missions never expire. Returns the same array when nothing changed.
  */
 export function expireMissions(
   states: MissionState[],
@@ -729,28 +813,45 @@ export function expireMissions(
   states.forEach((state, i) => {
     if (!takesShots(state)) return
     const def = missionById(defs, state.id)
-    if (!def || def.required) return
-    const leftBehind = state.availableStop != null && roverStop > state.availableStop + (def.lifeStops ?? 1) - 1
-    const life = (def.lifeSols ?? missionTuning.optionalLifeSols) * solSeconds
-    // A fleeting event is over when it is over, started or not.
-    const counts = state.status === 'available' || def.urgent === 'fleeting'
-    const stale = counts && state.availableAt != null && now - state.availableAt > life
-    if (!leftBehind && !stale) return
+    if (!def || def.urgent !== 'fleeting' || def.lifeSols == null) return
+    const life = def.lifeSols * solSeconds
+    const stale = state.availableAt != null && now >= state.availableAt + life
+    if (!stale) return
     next ??= copyStates(states)
     next[i] = { ...next[i], status: 'expired' }
     expired.push(def)
   })
+  void roverStop
   return { states: next ?? states, expired }
 }
 
 /**
- * When an optional mission will expire from the clock, absSeconds, or null (required,
- * started, or not on the board). A fleeting event keeps its clock once started.
+ * When a fleeting event will expire from the clock, absSeconds, or null.
+ * A fleeting event keeps its clock once started.
  */
 export function expiresAt(def: MissionDef, state: MissionState, solSeconds: number): number | null {
-  if (def.required || state.availableAt == null) return null
-  if (state.status !== 'available' && !(def.urgent === 'fleeting' && state.status === 'active')) return null
-  return state.availableAt + (def.lifeSols ?? missionTuning.optionalLifeSols) * solSeconds
+  if (def.urgent !== 'fleeting' || def.lifeSols == null || state.availableAt == null) return null
+  if (state.status !== 'available' && state.status !== 'active') return null
+  return state.availableAt + def.lifeSols * solSeconds
+}
+
+/**
+ * The non-urgent mission currently on the board, if any. Urgent events sit beside it.
+ */
+export function activeChainMission(
+  states: readonly MissionState[],
+  defs: readonly MissionDef[],
+): { state: MissionState; def: MissionDef } | undefined {
+  return openMissions(states, defs).find((item) => item.def.urgent == null)
+}
+
+/**
+ * Hook for Percy's pace: while a chain mission with `percyHold` is active, Percy
+ * should not leave the mission area. Urgent events do not use this hold.
+ */
+export function percyHeldByChain(states: readonly MissionState[], defs: readonly MissionDef[]): boolean {
+  const current = activeChainMission(states, defs)
+  return current != null && current.def.percyHold
 }
 
 /** Stores shot `index`; once every shot is in, the mission waits on its files. */
@@ -857,6 +958,11 @@ export function shotDistance(shot: ShotDef, ctx: Pick<ShutterContext, 'x' | 'z' 
   return target ? Math.hypot(ctx.x - target.x, ctx.z - target.z) : null
 }
 
+// A shutter miss should not reveal the centre of the search to the metre.
+function missionDistance(distance: number): string {
+  return `${roundMissionMetres(distance) ?? '<50'} m`
+}
+
 function metres(value: number): string {
   return value < 10 ? value.toFixed(1) : String(Math.round(value))
 }
@@ -884,7 +990,7 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
         : { ok: false, reason: 'need-tool', message: 'Needs the Sample scoop. Percy can fit one at its workshop.' }
     }
     if ((ctx.freeSlots ?? 1) <= 0) {
-      return { ok: false, reason: 'hands-full', message: 'Hands full: hand the sample to Percy first (land on its pad and press F).' }
+      return { ok: false, reason: 'hands-full', message: 'Hands full: land on Percy\'s pad and stop the rotors.' }
     }
   }
   const what = shotNoun(shot)
@@ -916,13 +1022,16 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
       return {
         ok: false,
         reason: 'too-far',
-        message: `${target.label} is ${metres(distance)} m away, get within ${metres(radius)} m.`,
+        message: `${target.label} is ${missionDistance(distance)} away, get within ${metres(radius)} m.`,
       }
     }
   }
   // Percy on the Stair: the picture is of Percy, and Percy has to be there.
   const place = shot.frame === roverSite && shot.site && shot.site !== roverSite ? siteById(shot.site) : undefined
   if (place && shot.radius !== undefined) {
+    if (shot.landed && Math.hypot(ctx.x - place.x, ctx.z - place.z) > shot.radius) {
+      return { ok: false, reason: 'too-far', message: `Land at ${place.label} to photograph Percy.` }
+    }
     const away = Math.hypot(ctx.rover.x - place.x, ctx.rover.z - place.z)
     if (away > shot.radius) {
       return { ok: false, reason: 'rover-idle', message: `Percy is not at ${place.label} yet: wait for it to drive there.` }
@@ -942,7 +1051,7 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   if (shot.light && !ctx.lightOn) {
     return { ok: false, reason: 'need-light', message: 'Too dark to see. Switch the landing light on (L).' }
   }
-  if (shot.roverDriving && !ctx.roverDriving) {
+  if (shot.roverDriving && !ctx.roverDriving && (shot.arrivalStop == null || ctx.roverStop !== shot.arrivalStop)) {
     return { ok: false, reason: 'rover-idle', message: 'Percy is parked. Catch it while it drives between stops.' }
   }
   if (shot.roverWorking && !ctx.roverWorking) {
@@ -1091,7 +1200,7 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   const size = subjectSize(shot)
   const reach = shotRadius(shot, ctx.radiusScale) ?? Infinity
   if (length > reach) {
-    return { ok: false, reason: 'too-far', message: `${capital(name)} is ${metres(length)} m away, get within ${metres(reach)} m.` }
+    return { ok: false, reason: 'too-far', message: `${capital(name)} is ${missionDistance(length)} away, get within ${metres(reach)} m.` }
   }
   if (shot.standOff !== undefined && shot.site !== undefined) {
     const nearest = nearestSiteRock(shot.site, view)
@@ -1178,6 +1287,8 @@ function capital(text: string): string {
 /**
  * Arrive shots on the board that a landing at (x, z) completes, by mission. `peakAgl`
  * is the highest the flight that ended here climbed, for shots with a climb.
+ * `onPad`: landed on Percy's deck pad. Arrive shots with `fromPad`, or whose site is
+ * the rover, count only then: a landing on the ground beside Percy is not the pad.
  */
 export function arrivalsAt(
   states: readonly MissionState[],
@@ -1186,6 +1297,7 @@ export function arrivalsAt(
   z: number,
   rover: { x: number; z: number },
   peakAgl = 0,
+  onPad = false,
 ): { def: MissionDef; index: number }[] {
   const found: { def: MissionDef; index: number }[] = []
   for (const { def, state } of openMissions(states, defs)) {
@@ -1193,6 +1305,11 @@ export function arrivalsAt(
       const shot = def.shots[index]
       if (!shot.arrive) continue
       if (shot.climb !== undefined && peakAgl < shot.climb) continue
+      const padLanding = shot.fromPad === true || shot.site === roverSite
+      if (padLanding) {
+        if (onPad) found.push({ def, index })
+        continue
+      }
       const distance = shotDistance(shot, { x, z, rover })
       const inside = shot.site === undefined || (distance != null && shot.radius !== undefined && distance <= shot.radius)
       if (inside) found.push({ def, index })

@@ -10,7 +10,7 @@ export function hoppedCampaign(): Campaign {
 
 /**
  * Lands at deposit `id`, samples it (F), flies home to Percy, hands the sample over
- * (F on its pad, radio path `beside` metres) and waits for the analysis. Returns the campaign
+ * (on its pad, radio path `beside` metres) and waits for the analysis. Returns the campaign
  * unchanged if the sample could not be taken or handed over; the caller checks.
  */
 export function collectDeposit(campaign: Campaign, id: string, beside = 4): Campaign {

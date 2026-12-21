@@ -1,0 +1,60 @@
+/**
+ * Finding the target: coarse distances for the compass and briefings, and the
+ * search area drawn on the map. Internal shot radii stay exact.
+ */
+import { bearingTo, wrapDegrees } from './compass.ts'
+import { findingTuning } from '../config/finding.ts'
+import { siteById, siteSize } from '../config/sites.ts'
+import { formatBriefingDist, roundMissionMetres } from './briefing.ts'
+import {
+  openShots,
+  roverSite,
+  type MissionDef,
+  type MissionState,
+  type ShotDef,
+} from './mission.ts'
+
+export { formatBriefingDist, roundMissionMetres }
+
+export type SearchArea = { x: number; z: number; radius: number }
+
+/** Compass legend: `<50`, `50 m`, `1.2 km`. */
+export function formatCompassDist(metres: number): string {
+  const rounded = roundMissionMetres(metres)
+  if (rounded == null) return '<50'
+  return rounded >= 1000 ? `${(rounded / 1000).toFixed(1)} km` : `${rounded} m`
+}
+
+/** True when Ginny is inside the shaded search area. */
+export function insideSearchArea(x: number, z: number, area: SearchArea): boolean {
+  return Math.hypot(x - area.x, z - area.z) <= area.radius
+}
+
+/**
+ * Even when the picture frames Percy (e.g. Meet Percy), search the named
+ * ground, not the moving rover. Percy already has his own compass mark.
+ */
+export function searchAreaFor(shot: ShotDef, overrideRadius?: number): SearchArea | null {
+  if (!shot.site || shot.site === roverSite) return null
+  const site = siteById(shot.site)
+  if (!site) return null
+  const inner = Math.max(shot.radius ?? 0, siteSize(site) / 2)
+  const { minSearchMetres, innerScale, padMetres } = findingTuning
+  const radius = overrideRadius != null && overrideRadius > inner
+    ? overrideRadius
+    : Math.max(minSearchMetres, inner * innerScale, inner + padMetres)
+  return { x: site.x, z: site.z, radius }
+}
+
+/** Search area for the board's next open shot, shared by map and compass. */
+export function focusedSearchArea(def: MissionDef, state: MissionState): SearchArea | null {
+  const index = openShots(def, state)[0]
+  return index == null ? null : searchAreaFor(def.shots[index], def.searchRadius)
+}
+
+/** Match the briefing's eight rough headings. The dial stays precise for Percy. */
+export function searchMark(x: number, z: number, area: SearchArea | null) {
+  if (!area || insideSearchArea(x, z, area)) return null
+  const bearing = wrapDegrees(Math.round(bearingTo(x, z, area.x, area.z) / 45) * 45)
+  return { bearing, metres: Math.hypot(area.x - x, area.z - z) }
+}

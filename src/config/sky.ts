@@ -22,6 +22,27 @@ export const skyTuning = {
   sunGlow: 0.16,
 } as const
 
+/**
+ * Sun shadow map. The frustum follows the camera so Ginny and Percy keep a
+ * shadow wherever the player is looking, including high flight.
+ */
+export const shadowTuning = {
+  mapSize: 2048,
+  /** Half-width of the frustum on the ground, metres. */
+  extent: 36,
+  /** Extra half-width per metre of camera height, so a high craft's shadow still lands in the map. */
+  extentPerMetre: 0.9,
+  maxExtent: 150,
+  /** Metres from the frustum centre to the sun light, along the sun direction. */
+  lightDistance: 180,
+  near: 1,
+  far: 480,
+  bias: -0.00018,
+  normalBias: 0.04,
+  /** PCF blur radius. */
+  radius: 2.2,
+} as const
+
 const white = new Color('#ffffff')
 
 export function skyZenith(horizon: string): string {

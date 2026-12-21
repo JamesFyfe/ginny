@@ -36,7 +36,7 @@ export function judgeDeposit(campaign: Pick<Campaign, 'deposits'>, deposit: Depo
       ? { ok: false, message: 'Needs the drill: this is rock or ice. Percy can fit the Drill sampler.' }
       : { ok: false, message: 'Needs the Sample scoop. Percy can fit one at its workshop.' }
   }
-  if ((ctx.freeSlots ?? 1) <= 0) return { ok: false, message: 'Hands full: hand the sample to Percy first (land on its pad and press F).' }
+  if ((ctx.freeSlots ?? 1) <= 0) return { ok: false, message: 'Hands full: land on Percy\'s pad and stop the rotors.' }
   if (!ctx.grounded) {
     if (!ctx.airborne) return { ok: false, message: 'Land or hover low. Samples are taken with the side arm.' }
     if (ctx.agl > missionTuning.sampleReachAgl) {
@@ -72,7 +72,7 @@ export function takeDepositSample(campaign: Campaign, deposit: Deposit): Campaig
     ...campaign,
     carried: [...campaign.carried, { sampleId: deposit.material, missionId: '', depositId: deposit.id }],
     deposits: { ...campaign.deposits, [deposit.id]: (campaign.deposits[deposit.id] ?? 0) + 1 },
-    hint: `${materialName(deposit.material)} in the sample box. Hand it to Percy (F beside it).`,
+    hint: `${materialName(deposit.material)} in the sample box. Stop the rotors on Percy's pad for automatic pickup.`,
     hintId: campaign.hintId + 1,
   }
 }

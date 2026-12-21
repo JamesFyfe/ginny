@@ -1,14 +1,17 @@
 /**
- * Percy (Perseverance) along its route. It rolls at a walking-pace crawl, only inside
- * the daytime drive window, and only once the missions holding it at a stop are
- * complete. Everything here is plain data in, plain data out.
+ * Percy (Perseverance) along its route. It rolls only inside the daytime drive
+ * window, holds near the active mission's landmark, and paces by how far ahead
+ * or behind that place it is. Everything here is plain data in, plain data out.
  */
 
 import { plan } from '../config/map.ts'
+import { areaName, holdOrder, percyHolds } from '../config/holds.ts'
 import {
   roverDailyDrive,
   roverDailyMetres,
   roverDriveLine,
+  roverExtraScienceStops,
+  roverPaceTuning,
   roverScienceStops,
   roverScienceText,
   roverStops,
@@ -51,6 +54,8 @@ export type RoverState = {
    * not move, and every estimate says so, until the campaign clears it when the rescue is done.
    */
   stuck?: string
+  /** Extra science stops finished so far, used when Percy is ahead of the hold. */
+  extra?: number
 }
 
 /** An urgent event placed on the route: reaching it makes the find, and a rescue stops Percy there. */
@@ -93,7 +98,31 @@ export type RoverRoute = {
   daily: readonly number[]
   /** Urgent events, sorted by arc length. */
   urgent: readonly RoverUrgentSite[]
+  /** Extra science stops used only when Percy is ahead of the mission hold. */
+  extraScience: readonly RoverScienceSite[]
 }
+
+export type RoverPace = 'ahead' | 'pace' | 'behind'
+export type RoverScienceMode = 'more' | 'usual' | 'none'
+
+/** Where Percy should be, and how it drives there. */
+export type RoverDrivePlan = {
+  holdAt: number
+  /** A mandatory picture on the drive. Stop here until Ginny gets the shot. */
+  waitAt?: number
+  /** Update pace even when one sleep crosses several speed bands. */
+  trackPace?: boolean
+  area: string
+  stop: number
+  missionId: string | null
+  pace: RoverPace
+  science: RoverScienceMode
+  /** Game metres per game second. */
+  speed: number
+  canDepart: boolean
+}
+
+export type MissionHoldState = { id: string; status: string }
 
 export type RoverEvent =
   | { kind: 'depart'; stop: number; name: string }
@@ -132,6 +161,7 @@ export function buildRoverRoute(
   dailyMetres: (leg: number, length: number) => number = () => Number.POSITIVE_INFINITY,
   stowSeconds = 0,
   urgentDefs: readonly UrgentEventDef[] = [],
+  extraStops: readonly RoverScienceDef[] = [],
 ): RoverRoute {
   if (points.length < 2) throw new Error('rover route needs two points')
   const cumulative = [0]
@@ -174,29 +204,32 @@ export function buildRoverRoute(
     from = found
   }
   const stopDistances = stopVertices.map((vertex) => cumulative[vertex])
-  const science = scienceStops
-    .filter((def) => def.leg >= 0 && def.leg < stopDistances.length - 1)
-    .map((def) => {
-      const from = stopDistances[def.leg]
-      const to = stopDistances[def.leg + 1]
-      const at = def.onArrival ? 0 : Math.min(0.95, Math.max(0.05, def.at))
-      const work = Math.max(0, def.minutes * 60)
-      const site: RoverScienceSite = {
-        distance: from + (to - from) * at,
-        kind: def.kind,
-        seconds: work > 0 ? work + stowSeconds : 0,
-        workSeconds: work,
-      }
-      if (def.find) site.find = def.find
-      if (def.onArrival) site.onArrival = true
-      return site
-    })
-    // On a tie the stop's own work comes first.
-    .sort((a, b) => a.distance - b.distance || Number(!!b.onArrival) - Number(!!a.onArrival))
+  const placeScience = (defs: readonly RoverScienceDef[]) =>
+    defs
+      .filter((def) => def.leg >= 0 && def.leg < stopDistances.length - 1)
+      .map((def) => {
+        const from = stopDistances[def.leg]
+        const to = stopDistances[def.leg + 1]
+        const at = def.onArrival ? 0 : Math.min(0.95, Math.max(0.05, def.at))
+        const work = Math.max(0, def.minutes * 60)
+        const site: RoverScienceSite = {
+          distance: from + (to - from) * at,
+          kind: def.kind,
+          seconds: work > 0 ? work + stowSeconds : 0,
+          workSeconds: work,
+        }
+        if (def.find) site.find = def.find
+        if (def.onArrival) site.onArrival = true
+        return site
+      })
+      // On a tie the stop's own work comes first.
+      .sort((a, b) => a.distance - b.distance || Number(!!b.onArrival) - Number(!!a.onArrival))
+  const science = placeScience(scienceStops)
+  const extraScience = placeScience(extraStops)
   const daily = stopDistances.slice(1).map((to, leg) => dailyMetres(leg, to - stopDistances[leg]))
   const urgent = urgentDefs
     .filter((def) => def.leg >= 0 && def.leg < stopDistances.length - 1)
-    .map((def) => ({ distance: urgentDistance(def, points, cumulative, stopVertices), find: def.find, stuck: def.stuck === true }))
+    .map((def) => ({ distance: driveDistance(def, points, cumulative, stopVertices), find: def.find, stuck: def.stuck === true }))
     .sort((a, b) => a.distance - b.distance)
   return {
     points,
@@ -210,21 +243,22 @@ export function buildRoverRoute(
     science,
     daily,
     urgent,
+    extraScience,
   }
 }
 
 /**
- * Arc length of an urgent event: the point of its leg nearest its site, or its fraction
+ * Arc length of an urgent event or a photo rendezvous: the point of its leg nearest its site, or its fraction
  * of the leg. Kept a little inside the leg, so it never lands on a stop.
  */
-function urgentDistance(def: UrgentEventDef, points: readonly P[], cumulative: readonly number[], stopVertices: readonly number[]): number {
+function driveDistance(def: Pick<UrgentEventDef, 'leg' | 'at' | 'site'>, points: readonly P[], cumulative: readonly number[], stopVertices: readonly number[]): number {
   const first = stopVertices[def.leg]
   const last = stopVertices[def.leg + 1]
   const from = cumulative[first]
   const to = cumulative[last]
   const inside = (s: number) => Math.min(to - 1, Math.max(from + 1, s))
   const site = def.site ? siteById(def.site) : undefined
-  if (def.site && !site) throw new Error(`urgent event ${def.find}: unknown site "${def.site}"`)
+  if (def.site && !site) throw new Error(`drive: unknown site "${def.site}"`)
   if (!site) return inside(from + (to - from) * Math.min(0.95, Math.max(0.05, def.at ?? 0.5)))
   let best = from
   let bestGap = Infinity
@@ -253,6 +287,7 @@ export const roverRoute: RoverRoute = buildRoverRoute(
   roverDailyMetres,
   roverTuning.stowSeconds,
   urgentEvents,
+  roverExtraScienceStops,
 )
 
 export function initialRover(): RoverState {
@@ -263,10 +298,113 @@ export function roverStopName(stop: number, route: RoverRoute = roverRoute): str
   return route.stops[stop]?.name ?? ''
 }
 
+/** The first unfinished job in chain order. A driving photo can be partway along a leg. */
+export function currentHold(
+  missions: readonly MissionHoldState[],
+  route: RoverRoute = roverRoute,
+): { stop: number; area: string; distance: number; missionId: string | null; waitAt?: number } {
+  const states = new Map(missions.map(({ id, status }) => [id, status]))
+  const last = route.stopDistances.length - 1
+  for (const id of holdOrder) {
+    const hold = percyHolds[id]
+    const status = states.get(id) ?? 'locked'
+    if (status === 'complete') continue
+    const stop = Math.min(hold.stop, last)
+    if (hold.required) return { stop, area: hold.area, distance: route.stopDistances[stop], missionId: id }
+    // A shot already taken cannot be missed while its file is on the way.
+    if (status === 'locked' || status === 'captured' || stop >= last) continue
+    if (!hold.rendezvous) {
+      // The first driving picture starts at the pad. Linger if Ginny hasn't caught up yet.
+      return { stop: stop + 1, area: areaName(stop + 1), distance: route.stopDistances[stop], missionId: id }
+    }
+    const site = hold.rendezvous
+    const distance = driveDistance({ site, leg: stop }, route.points, route.cumulative, route.stopVertices)
+    return { stop, area: siteById(site)!.label, distance, waitAt: distance, missionId: id }
+  }
+  return { stop: last, area: areaName(last), distance: route.stopDistances[last], missionId: null }
+}
+
+/** How far Percy is from the hold: ahead, on pace, or behind. */
+export function roverPaceOf(distance: number, holdAt: number): RoverPace {
+  const gap = holdAt - distance
+  if (gap > roverPaceTuning.onPaceMetres) return 'behind'
+  if (gap < -roverPaceTuning.onPaceMetres) return 'ahead'
+  return 'pace'
+}
+
+function scienceModeOf(pace: RoverPace): RoverScienceMode {
+  if (pace === 'ahead') return 'more'
+  if (pace === 'behind') return 'none'
+  return 'usual'
+}
+
+function screenSpeed(pace: RoverPace): number {
+  if (pace === 'ahead') return roverPaceTuning.aheadSpeed
+  if (pace === 'behind') return roverPaceTuning.behindSpeed
+  return roverTuning.speed * timeTuning.clockRate
+}
+
 /**
- * True once every mission holding the rover at its current stop is complete and,
- * for a stop with a departure sol, that sol has come. `now` is absolute game
- * seconds; left out, a departure sol is never met.
+ * Drive plan from the campaign: hold place, pace, science rate and whether
+ * Percy may leave. Used by the campaign stepper and the sleep prompt.
+ */
+export function roverDrivePlan(
+  rover: RoverState,
+  missions: readonly MissionHoldState[],
+  now?: number,
+  route: RoverRoute = roverRoute,
+): RoverDrivePlan {
+  const hold = currentHold(missions, route)
+  const status = missions.find((mission) => mission.id === hold.missionId)?.status
+  const waiting = status === 'available' || status === 'active' || status === 'captured'
+  // Behind only when the mission is already waiting and Percy is still short of
+  // the hold: waiting on Percy is the worst case. Ordinary drives to a hold
+  // whose mission is not open yet stay on pace, with the usual science stops.
+  let pace = roverPaceOf(rover.distance, hold.distance)
+  if (pace === 'behind' && !waiting) pace = 'pace'
+  const def = route.stops[rover.stop]
+  const solOk = def?.departSol == null || (now != null && clockAt(now, timeTuning).sol >= def.departSol)
+  const destination = hold.waitAt ?? route.stopDistances[hold.stop]
+  const canDepart = solOk && !rover.stuck && rover.stop < route.stops.length - 1 && rover.distance < destination - arriveSlack
+  return {
+    holdAt: hold.distance,
+    waitAt: hold.waitAt,
+    trackPace: waiting,
+    area: hold.area,
+    stop: hold.stop,
+    missionId: hold.missionId,
+    pace,
+    science: scienceModeOf(pace),
+    speed: screenSpeed(pace) / timeTuning.clockRate,
+    canDepart,
+  }
+}
+
+function defaultPlan(
+  rover: RoverState,
+  canDepart: boolean,
+  route: RoverRoute,
+  tuning: DriveTuning,
+): RoverDrivePlan {
+  const last = route.stopDistances.length - 1
+  const next = Math.min(last, rover.stop + 1)
+  return {
+    holdAt: route.stopDistances[next] ?? rover.distance,
+    area: areaName(next) || roverStopName(next, route),
+    stop: next,
+    missionId: null,
+    pace: 'pace',
+    science: 'usual',
+    speed: tuning.speed,
+    canDepart,
+  }
+}
+
+/**
+ * True once the current mission no longer needs Percy at this stop and, for a
+ * stop with a departure sol, that sol has come. `now` is absolute game seconds;
+ * left out, a departure sol is never met. A short test list still honours
+ * `departAfter` when it is the only gate those fixtures set.
  */
 export function departureReady(
   stop: number,
@@ -275,10 +413,14 @@ export function departureReady(
   route: RoverRoute = roverRoute,
 ): boolean {
   const def = route.stops[stop]
-  const ids = def?.departAfter
-  if (!ids || stop >= route.stops.length - 1) return false
+  if (!def || stop >= route.stops.length - 1) return false
   if (def.departSol != null && (now == null || clockAt(now, timeTuning).sol < def.departSol)) return false
-  return ids.every((id) => missions.some((mission) => mission.id === id && mission.status === 'complete'))
+  // Custom test routes keep the old list gate.
+  if (route !== roverRoute && def.departAfter) {
+    return def.departAfter.every((id) => missions.some((mission) => mission.id === id && mission.status === 'complete'))
+  }
+  if (route !== roverRoute && def.departAfter == null) return false
+  return roverDrivePlan({ distance: route.stopDistances[stop], stop }, missions, now, route).canDepart
 }
 
 /** Absolute game seconds at which `stop`'s departure sol begins, or null when it has none. */
@@ -343,6 +485,15 @@ export function scienceIndex(rover: RoverState, route: RoverRoute = roverRoute):
   return index
 }
 
+/** Index of the next extra science stop not yet finished. */
+export function extraIndex(rover: RoverState, route: RoverRoute = roverRoute): number {
+  const extras = route.extraScience ?? []
+  if (rover.extra != null) return rover.extra
+  let index = 0
+  while (index < extras.length && extras[index].distance < rover.distance - arriveSlack) index += 1
+  return index
+}
+
 /**
  * The science stop Percy is parked on, whether its arm is still on the rock or
  * already folding away, or null while it drives or waits at a campaign stop.
@@ -351,8 +502,13 @@ export function roverAtScience(
   rover: RoverState,
   route: RoverRoute = roverRoute,
 ): { site: RoverScienceSite; worked: number; stowing: boolean } | null {
-  const site = route.science[scienceIndex(rover, route)]
-  if (!site || Math.abs(site.distance - rover.distance) > arriveSlack) return null
+  let site = route.science[scienceIndex(rover, route)]
+  if (!site || Math.abs(site.distance - rover.distance) > arriveSlack) {
+    // An extra rock is only a stop while the arm is actually working there.
+    if (!rover.working) return null
+    site = route.extraScience[extraIndex(rover, route)]
+    if (!site || Math.abs(site.distance - rover.distance) > arriveSlack) return null
+  }
   const worked = Math.min(site.seconds, rover.working ?? 0)
   return { site, worked, stowing: worked >= site.workSeconds }
 }
@@ -379,14 +535,16 @@ export function roverScienceEta(
   route: RoverRoute = roverRoute,
   tuning: DriveTuning = roverTuning,
   config: SolConfig = timeTuning,
+  plan?: RoverDrivePlan,
 ): { seconds: number; workLeft: number } | null {
   const now = roverActivity(rover, route)
   if (now) return { seconds: 0, workLeft: Math.max(0, now.site.workSeconds - now.worked) }
-  const run = simulateRover(rover, absSeconds, estimateSols * config.solSeconds, canDepart, Infinity, route, tuning, config)
+  const run = simulateRover(rover, absSeconds, estimateSols * config.solSeconds, canDepart, Infinity, route, tuning, config, plan)
   const start = run.events.find((timed) => timed.event.kind === 'science')
   if (!start || start.event.kind !== 'science') return null
   const kind = start.event.science
-  const site = route.science.slice(scienceIndex(rover, route)).find((item) => item.kind === kind)
+  const site = [...route.science.slice(scienceIndex(rover, route)), ...route.extraScience.slice(extraIndex(rover, route))]
+    .find((item) => item.kind === kind)
   return { seconds: start.at - absSeconds, workLeft: site?.workSeconds ?? 0 }
 }
 
@@ -422,7 +580,9 @@ function simulateRover(
   route: RoverRoute,
   tuning: DriveTuning,
   config: SolConfig,
+  plan?: RoverDrivePlan,
 ): { rover: RoverState; events: TimedEvent[] } {
+  const drive = plan ?? defaultPlan(rover, canDepart, route, tuning)
   const last = route.stopDistances.length - 1
   if (!(dt > 0) || rover.stop >= last || rover.stuck) return { rover, events: [] }
   const end = start + dt
@@ -430,6 +590,7 @@ function simulateRover(
   let stop = rover.stop
   let distance = rover.distance
   let science = scienceIndex(rover, route)
+  let extra = extraIndex(rover, route)
   let working = rover.working ?? 0
   let driveSol = rover.driveSol
   let driven = rover.driven ?? 0
@@ -440,6 +601,9 @@ function simulateRover(
   const target = route.stopDistances[stop + 1]
   const daily = route.daily[stop] ?? Number.POSITIVE_INFINITY
   const underway = distance > from + arriveSlack
+  const waitAt = drive.waitAt ?? Infinity
+  if (waitAt <= distance) return { rover, events: [] }
+  const leave = plan ? drive.canDepart : canDepart
 
   const finishSite = (site: RoverScienceSite, at: number) => {
     events.push({ event: { kind: 'science-done', science: site.kind }, at })
@@ -466,7 +630,7 @@ function simulateRover(
   }
 
   let arrived = false
-  if (!underway && (workAtStop() || !canDepart)) {
+  if (!underway && (workAtStop() || !leave)) {
     // Still busy at the stop, or held there by its missions.
   } else {
     const sol = config.solSeconds
@@ -484,6 +648,13 @@ function simulateRover(
       let clock = windowFrom
       let parkedToday = false
       while (budget > 1e-9) {
+        // A long wait must make the same decisions as many short frames.
+        const band = roverPaceTuning.onPaceMetres
+        const pace = drive.trackPace ? roverPaceOf(distance + 1e-8, drive.holdAt) : drive.pace
+        const speed = drive.speed * screenSpeed(pace) / screenSpeed(drive.pace)
+        const mode = scienceModeOf(pace)
+        const changeAt = !drive.trackPace || pace === 'ahead' ? Infinity
+          : drive.holdAt + (pace === 'behind' ? -band : band)
         const cap = dailyCap(distance, target, drivenToday, daily)
         if (cap <= distance + 1e-9) {
           parkedToday = true
@@ -493,6 +664,19 @@ function simulateRover(
         const siteAhead = site && site.distance < target - arriveSlack ? site : null
         if (siteAhead && siteAhead.distance < distance - arriveSlack) {
           // Behind the rover already: nothing to do there.
+          science += 1
+          working = 0
+          continue
+        }
+        if (
+          siteAhead &&
+          mode === 'none' &&
+          !working &&
+          !siteAhead.find &&
+          !siteAhead.onArrival &&
+          Math.abs(siteAhead.distance - distance) <= arriveSlack
+        ) {
+          // Behind the hold: drive through ordinary science, still stopping for finds.
           science += 1
           working = 0
           continue
@@ -508,43 +692,73 @@ function simulateRover(
           if (working >= siteAhead.seconds - 1e-6) finishSite(siteAhead, clock)
           continue
         }
+        const extras = route.extraScience ?? []
+        const extraSite = mode === 'more' || working > 0 ? extras[extra] : null
+        const extraAhead = extraSite && extraSite.distance < target - arriveSlack ? extraSite : null
+        if (extraAhead && extraAhead.distance < distance - arriveSlack) {
+          extra += 1
+          continue
+        }
+        if (extraAhead && Math.abs(extraAhead.distance - distance) <= arriveSlack) {
+          if (working <= 0 && extraAhead.seconds > 0) {
+            events.push({ event: { kind: 'science', science: extraAhead.kind }, at: clock })
+          }
+          const spend = Math.min(budget, extraAhead.seconds - working)
+          working += spend
+          budget -= spend
+          clock += spend
+          if (working >= extraAhead.seconds - 1e-6) {
+            events.push({ event: { kind: 'science-done', science: extraAhead.kind }, at: clock })
+            extra += 1
+            working = 0
+          }
+          continue
+        }
         // An urgent event ahead on the leg: reaching it makes its find, and a rescue stops Percy there.
-        const urgent = route.urgent.find((item) => item.distance > distance + arriveSlack && item.distance < target - arriveSlack)
-        const goal = Math.min(siteAhead ? siteAhead.distance : target, urgent ? urgent.distance : Infinity)
-        const free = Math.min(distance + budget * tuning.speed, goal, cap)
+        const urgent = route.urgent.find((item) => item.distance > distance && item.distance < target - arriveSlack)
+        // Even a skipped rock advances the science cursor. Driving past it in one
+        // large step would also miss a later find on the same leg.
+        const goal = Math.min(target, siteAhead?.distance ?? Infinity, extraAhead?.distance ?? Infinity,
+          urgent?.distance ?? Infinity, changeAt, waitAt)
+        const free = Math.min(distance + budget * speed, goal, cap)
         const reached = Math.min(free, Math.max(limit, distance))
         const moved = Math.max(0, reached - distance)
         if (moved > 0) {
           if (!departed) {
             departed = true
             drivenToday = 0
-            events.push({ event: { kind: 'depart', stop: stop + 1, name: roverStopName(stop + 1, route) }, at: clock })
+            events.push({ event: { kind: 'depart', stop: stop + 1, name: drive.area || roverStopName(stop + 1, route) }, at: clock })
           }
           drivenToday += moved
           driven = drivenToday
           driveSol = today
         }
-        budget -= moved / tuning.speed
-        clock += moved / tuning.speed
+        budget -= moved / speed
+        clock += moved / speed
         distance = reached
         if (reached < free - 1e-9) {
           held = true
           break windows
         }
-        if (urgent && reached >= urgent.distance - 1e-9) {
+        if (urgent && reached >= urgent.distance) {
           events.push({ event: { kind: 'find', id: urgent.find }, at: clock })
           if (urgent.stuck) {
             stuck = urgent.find
+            if (reached >= waitAt) events.push({ event: { kind: 'arrive', stop, name: drive.area }, at: clock })
             break windows
           }
           continue
+        }
+        if (reached >= waitAt) {
+          events.push({ event: { kind: 'arrive', stop, name: drive.area }, at: clock })
+          break windows
         }
         if (reached >= cap - 1e-9 && cap < goal) {
           events.push({ event: { kind: 'parked' }, at: clock })
           parkedToday = true
           break
         }
-        if (!siteAhead) break
+        if (reached >= target - arriveSlack) break
       }
       if (distance >= target - arriveSlack) {
         arrived = true
@@ -566,10 +780,12 @@ function simulateRover(
     workAtStop()
     const next: RoverState = { distance, stop, science }
     if (working > 0) next.working = working
+    if (extra > 0) next.extra = extra
     return { rover: next, events }
   }
   const next: RoverState = { distance, stop, science }
   if (working > 0) next.working = working
+  if (extra > 0) next.extra = extra
   if (held) next.held = true
   if (stuck) next.stuck = stuck
   if (driveSol != null) {
@@ -579,6 +795,7 @@ function simulateRover(
   if (
     next.distance === rover.distance &&
     next.science === scienceIndex(rover, route) &&
+    (next.extra ?? 0) === extraIndex(rover, route) &&
     (next.working ?? 0) === (rover.working ?? 0) &&
     !!next.held === !!rover.held &&
     next.stuck === rover.stuck &&
@@ -608,8 +825,9 @@ export function stepRover(
   route: RoverRoute = roverRoute,
   tuning: DriveTuning = roverTuning,
   config: SolConfig = timeTuning,
+  plan?: RoverDrivePlan,
 ): { rover: RoverState; events: RoverEvent[] } {
-  const result = simulateRover(rover, absSeconds, dt, canDepart, limit, route, tuning, config)
+  const result = simulateRover(rover, absSeconds, dt, canDepart, limit, route, tuning, config, plan)
   return { rover: result.rover, events: result.events.map((timed) => timed.event) }
 }
 
@@ -639,12 +857,14 @@ export function roverArrivalSeconds(
   route: RoverRoute = roverRoute,
   tuning: DriveTuning = roverTuning,
   config: SolConfig = timeTuning,
+  plan?: RoverDrivePlan,
 ): number | null {
   const last = route.stopDistances.length - 1
   if (rover.stop >= last) return null
   const underway = rover.distance > route.stopDistances[rover.stop] + arriveSlack
-  if (!underway && !canDepart) return null
-  const run = simulateRover(rover, absSeconds, estimateSols * config.solSeconds, canDepart, Infinity, route, tuning, config)
+  const leave = plan ? plan.canDepart : canDepart
+  if (!underway && !leave) return null
+  const run = simulateRover(rover, absSeconds, estimateSols * config.solSeconds, canDepart, Infinity, route, tuning, config, plan)
   const arrive = run.events.find((timed) => timed.event.kind === 'arrive')
   return arrive ? arrive.at - absSeconds : null
 }
@@ -885,9 +1105,9 @@ export function spawnMoved(saved: SpawnPose | null, now: SpawnPose): boolean {
 const footReach = 0.45
 
 /**
- * Where Ginny is put: on Percy's deck pad (a new game, a crash or restart, a resume
- * point on the pad) when Percy's body is given, or her saved spot on the ground. With
- * no body and no spot, the landing pad beside Percy.
+ * Where Ginny is put: on Percy's deck pad when the spot was on it (`padYaw`),
+ * wherever Percy is now; otherwise her saved spot on the ground. A new game
+ * (no spot) starts on the landing pad beside Percy.
  * The height is the highest ground under the feet, so it settles down rather than up.
  */
 export function spawnStart(
@@ -896,23 +1116,25 @@ export function spawnStart(
   /** Percy's body now: a spot on its pad (padYaw) is put back on the pad wherever it is. */
   rover?: RoverBody,
 ): { position: Vec3; yaw: number } {
-  // A new game starts on the pad too, facing the way Percy does.
-  const padYaw = spawn ? spawn.padYaw : 0
-  if (padYaw != null && rover) {
-    const seat = padSeat(rover, padYaw)
+  if (spawn?.padYaw != null && rover) {
+    const seat = padSeat(rover, spawn.padYaw)
     return { position: seat.position, yaw: quatToEuler(seat.orientation).yaw }
   }
   if (!spawn) {
-    // A new game: on the pad, nose (and onboard camera) toward Percy, so Check on
-    // Percy can be shot from the ground. Stopped rotors cannot turn her.
+    // A new game: on the ground beside Percy, nose (and onboard camera) toward it,
+    // so Check on Percy can be shot without taking off. Stopped rotors cannot turn her.
     const percy = roverPoseAt(0)
-    return { position: { x: 0, y: 0, z: 0 }, yaw: Math.atan2(-percy.x, -percy.z) }
+    return { position: groundUnder(0, 0, height), yaw: Math.atan2(-percy.x, -percy.z) }
   }
-  let ground = height(spawn.x, spawn.z)
+  return { position: groundUnder(spawn.x, spawn.z, height), yaw: spawn.yaw }
+}
+
+function groundUnder(x: number, z: number, height: (x: number, z: number) => number): Vec3 {
+  let ground = height(x, z)
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    ground = Math.max(ground, height(spawn.x + dx * footReach, spawn.z + dz * footReach))
+    ground = Math.max(ground, height(x + dx * footReach, z + dz * footReach))
   }
-  return { position: { x: spawn.x, y: ground, z: spawn.z }, yaw: spawn.yaw }
+  return { x, y: ground, z }
 }
 
 /** Seconds until the rover reaches its next stop, from campaign state. Null if it is not going anywhere. */
@@ -921,10 +1143,15 @@ export function roverEta(campaign: {
   missions: readonly { id: string; status: string }[]
   absSeconds: number
 }): number | null {
+  const plan = roverDrivePlan(campaign.rover, campaign.missions, campaign.absSeconds)
   return roverArrivalSeconds(
     campaign.rover,
     campaign.absSeconds,
-    departureReady(campaign.rover.stop, campaign.missions, campaign.absSeconds),
+    plan.canDepart,
+    roverRoute,
+    roverTuning,
+    timeTuning,
+    plan,
   )
 }
 
@@ -963,16 +1190,19 @@ export function roverNextPark(
   route: RoverRoute = roverRoute,
   tuning: DriveTuning = roverTuning,
   config: SolConfig = timeTuning,
-): { seconds: number; arrives: boolean; stop: number } | null {
+  plan?: RoverDrivePlan,
+): { seconds: number; arrives: boolean; stop: number; area: string } | null {
   const last = route.stopDistances.length - 1
   if (rover.stop >= last) return null
   const underway = rover.distance > route.stopDistances[rover.stop] + arriveSlack
-  if (!underway && !canDepart) return null
-  const run = simulateRover(rover, absSeconds, estimateSols * config.solSeconds, canDepart, Infinity, route, tuning, config)
+  const leave = plan ? plan.canDepart : canDepart
+  if (!underway && !leave) return null
+  const run = simulateRover(rover, absSeconds, estimateSols * config.solSeconds, canDepart, Infinity, route, tuning, config, plan)
   const park = run.events.find((timed) => timed.event.kind === 'arrive' || timed.event.kind === 'parked')
   if (!park) return null
   const arrives = park.event.kind === 'arrive'
-  return { seconds: park.at - absSeconds, arrives, stop: arrives ? rover.stop + 1 : rover.stop }
+  const stop = park.event.kind === 'arrive' ? park.event.stop : rover.stop
+  return { seconds: park.at - absSeconds, arrives, stop, area: plan?.area || areaName(stop) || roverStopName(stop, route) }
 }
 
 /**
@@ -1004,8 +1234,8 @@ export function roverParkEtaSeconds(campaign: {
   missions: readonly { id: string; status: string }[]
   absSeconds: number
 }): number | null {
-  const canDepart = departureReady(campaign.rover.stop, campaign.missions, campaign.absSeconds)
-  return roverNextPark(campaign.rover, campaign.absSeconds, canDepart)?.seconds ?? null
+  const plan = roverDrivePlan(campaign.rover, campaign.missions, campaign.absSeconds)
+  return roverNextPark(campaign.rover, campaign.absSeconds, plan.canDepart, roverRoute, roverTuning, timeTuning, plan)?.seconds ?? null
 }
 
 /**

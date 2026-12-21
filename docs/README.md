@@ -7,9 +7,10 @@ Read only the doc for the job. Each one owns its subject; the others link to it 
 | [plan.md](plan.md) | Pillars, playtime and flight targets, tech stack, agent rules, build status | Always first; it is short |
 | [story.md](story.md) | The believability rule, what each area reveals, the tone, the ending | Writing briefings, messages, analysis results, or the ending |
 | [map.md](map.md) | World frame, layout, heights, the canyon, foothills, volcano, tube, craters | Terrain, sites, `src/config/map.ts`, `scripts/draw-map.py` |
-| [percy.md](percy.md) | The rover: drive rules, daily drive, scouting, science stops, lab, workshop, sleep | Rover, time, sleep, sample or workshop code |
-| [missions.md](missions.md) | Mission rules, shot conditions, every mission by stop, required or optional | Mission content or `src/game/mission.ts` |
-| [upgrades.md](upgrades.md) | The upgrade ladder, costs, materials, effects | Workshop, `src/content/upgrades.json`, balance |
+| [percy.md](percy.md) | The rover: drive rules, mission pace, landmark hold, science stops, lab, workshop, sleep | Rover, time, sleep, sample or workshop code |
+| [missions.md](missions.md) | Mission rules, finding the target, shot conditions, every mission by area, purpose | Mission content or `src/game/mission.ts` |
+| [upgrades.md](upgrades.md) | Unique stacking parts, costs, effects | Workshop, `src/content/upgrades.json`, balance |
+| [resources.md](resources.md) | Materials, deposits, Percy's store, sampling, tagging, teaching missions | Resources, deposits, `src/content/materials.json`, `src/config/deposits.ts` |
 
 ## Source of truth
 

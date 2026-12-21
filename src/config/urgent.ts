@@ -33,7 +33,7 @@ const realSecond = timeTuning.clockRate
 
 /**
  * The dust devil: a column of spinning dust that drifts across Percy's track. It
- * lives as long as its mission (the mission's lifeSols, from when the find opened it),
+ * lives as long as its mission (the mission's lifeSols, from when the mission opened),
  * then breaks up. Strong wind near it; inside the core it tears Ginny apart.
  */
 export const dustDevilTuning = {

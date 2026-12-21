@@ -32,10 +32,41 @@ export type Deposit = {
   stop: number
 }
 
+/** Shape shared by the store pictures and the ground scatter. */
+type Form = 'drift' | 'ripple' | 'bead' | 'pebble' | 'vein' | 'chunk'
+export function depositForm(material: string): Form {
+  switch (material) {
+    case 'basalt-sand':
+    case 'olivine-sand':
+    case 'clay':
+      return 'drift'
+    case 'magnetite':
+      return 'ripple'
+    case 'hematite':
+    case 'spherule-glass':
+      return 'bead'
+    case 'river-pebbles':
+      return 'pebble'
+    case 'gypsum':
+      return 'vein'
+    default:
+      return 'chunk'
+  }
+}
+
+export const depositScatter = {
+  drift: { count: 88, minSize: 0.1, maxSize: 0.38, height: 0.19, length: 1.6 },
+  ripple: { count: 92, minSize: 0.08, maxSize: 0.24, height: 0.25, length: 1.65 },
+  bead: { count: 120, minSize: 0.035, maxSize: 0.12, height: 1, length: 1 },
+  pebble: { count: 82, minSize: 0.06, maxSize: 0.18, height: 0.57, length: 1.3 },
+  vein: { count: 42, minSize: 0.09, maxSize: 0.23, height: 0.55, length: 1.35 },
+  chunk: { count: 22, minSize: 0.14, maxSize: 0.39, height: 0.67, length: 1.12 },
+} as const
+
 /** Store and deposit tuning. */
 export const storeTuning = {
   /** Units Percy's store holds with no Sample rack. The rack's `storeSlots` raises it. */
-  baseSlots: 6,
+  baseSlots: 8,
   /** Units an analysed sample adds to the store, mission or deposit. */
   unitsPerSample: 1,
   /** Insight the first analysis of each deposit pays. */
@@ -55,9 +86,10 @@ const scoop = 'scoop' as const
 const drill = 'drill' as const
 
 export const deposits: readonly Deposit[] = [
-  // Stop 1, Silt Flats: two of the dark spherule stains, and a sand drift.
+  // Stop 1, Silt Flats: three of the dark spherule stains, and a sand drift.
   { id: 'flats-glass-west', material: 'spherule-glass', label: 'Spherule stain, west', x: -350, z: -390, radius: 4, tool: scoop, uses: 2, stop: 1 },
   { id: 'flats-glass-east', material: 'spherule-glass', label: 'Spherule stain, east', x: -195, z: -460, radius: 4, tool: scoop, uses: 2, stop: 1 },
+  { id: 'flats-glass-south', material: 'spherule-glass', label: 'Spherule stain, south', x: -400, z: -440, radius: 4, tool: scoop, uses: 2, stop: 1 },
   { id: 'flats-drift', material: 'basalt-sand', label: 'Silt Flats drift', x: -275, z: -505, radius: 4, tool: scoop, uses: 3, stop: 1 },
   // Stop 2, Knolls: river gravel on the knoll tops.
   { id: 'east-knoll-pebbles', material: 'river-pebbles', label: 'East knoll gravel', x: -103, z: -640, radius: 4, tool: scoop, uses: 2, stop: 2 },
@@ -66,13 +98,16 @@ export const deposits: readonly Deposit[] = [
   // Stop 3, Quarry rim: gravel on the south-west knoll, nodules and sand on the crater floor.
   { id: 'west-knoll-pebbles', material: 'river-pebbles', label: 'South-west knoll gravel', x: -555, z: -582, radius: 4, tool: scoop, uses: 2, stop: 3 },
   { id: 'quarry-nodules', material: 'hematite', label: 'Quarry floor nodules', x: -1130, z: -600, radius: 4, tool: scoop, uses: 2, stop: 3 },
+  { id: 'quarry-clay', material: 'clay', label: 'Quarry floor clay', x: -1280, z: -700, radius: 4, tool: scoop, uses: 2, stop: 3 },
   { id: 'quarry-sand', material: 'basalt-sand', label: 'Quarry floor sand', x: -1200, z: -480, radius: 4, tool: scoop, uses: 3, stop: 3 },
   // Stop 4, Stillwater: clay below, carbonate above, nodules on the lake floor, magnetite on Slipface's ripples.
   { id: 'lower-bench-clay', material: 'clay', label: 'Lower bench clay', x: -870, z: -1470, radius: 4, tool: scoop, uses: 2, stop: 4 },
   { id: 'shore-clay', material: 'clay', label: 'Lower bench clay, east', x: -800, z: -1440, radius: 4, tool: scoop, uses: 2, stop: 4 },
   { id: 'upper-bench-carbonate', material: 'carbonate', label: 'Upper bench carbonate', x: -1160, z: -1440, radius: 4, tool: drill, uses: 2, stop: 4 },
+  { id: 'upper-bench-carbonate-west', material: 'carbonate', label: 'Upper bench carbonate, west', x: -1260, z: -1440, radius: 4, tool: drill, uses: 2, stop: 4 },
   { id: 'slipface-magnetite', material: 'magnetite', label: 'Slipface ripple crests', x: -520, z: -1150, radius: 4, tool: scoop, uses: 2, stop: 4 },
   { id: 'shore-nodules', material: 'hematite', label: 'Lake floor nodules', x: -850, z: -1080, radius: 4, tool: scoop, uses: 2, stop: 4 },
+  { id: 'slipface-nodules', material: 'hematite', label: 'Lake floor nodules, Slipface', x: -780, z: -1100, radius: 4, tool: scoop, uses: 2, stop: 4 },
   { id: 'shore-drift', material: 'basalt-sand', label: 'Stillwater drift', x: -1010, z: -1260, radius: 4, tool: scoop, uses: 3, stop: 4 },
   // Stop 5, Kite Butte.
   { id: 'slipface-east-magnetite', material: 'magnetite', label: 'Slipface ripple crests, east', x: -385, z: -1160, radius: 4, tool: scoop, uses: 2, stop: 5 },
@@ -83,17 +118,22 @@ export const deposits: readonly Deposit[] = [
   { id: 'gate-gypsum', material: 'gypsum', label: 'Gate wall veins', x: 130, z: -1690, radius: 4, tool: drill, uses: 2, stop: 6 },
   { id: 'fin-yard-drift', material: 'basalt-sand', label: 'Fin Yard drift', x: -300, z: -1380, radius: 4, tool: scoop, uses: 3, stop: 6 },
   { id: 'amphitheater-magnetite', material: 'magnetite', label: 'Amphitheater ripples', x: 760, z: -1860, radius: 4, tool: scoop, uses: 2, stop: 6 },
+  { id: 'amphitheater-gypsum', material: 'gypsum', label: 'Amphitheater wall veins', x: 600, z: -1840, radius: 4, tool: drill, uses: 2, stop: 6 },
   // Stop 7, canyon head.
   { id: 'narrows-gypsum', material: 'gypsum', label: 'Narrows foot veins', x: 1435, z: -1900, radius: 4, tool: drill, uses: 2, stop: 7 },
   { id: 'head-opal', material: 'opal', label: 'Canyon head opal', x: 1555, z: -1990, radius: 4, tool: drill, uses: 2, stop: 7 },
+  { id: 'head-pebbles', material: 'river-pebbles', label: 'Canyon head gravel', x: 1555, z: -1970, radius: 4, tool: scoop, uses: 2, stop: 7 },
+  { id: 'rim-opal', material: 'opal', label: 'South Rim opal', x: 1460, z: -1720, radius: 4, tool: drill, uses: 2, stop: 7 },
   { id: 'rim-drift', material: 'basalt-sand', label: 'South Rim drift', x: 1600, z: -1720, radius: 4, tool: scoop, uses: 3, stop: 7 },
   // Stop 8, Sinter Terrace and Ember Table.
   { id: 'sinter-opal', material: 'opal', label: 'Sinter opal', x: 2260, z: -1800, radius: 4, tool: drill, uses: 2, stop: 8 },
+  { id: 'sinter-olivine', material: 'olivine-sand', label: 'Sinter olivine sand', x: 2375, z: -1800, radius: 4, tool: scoop, uses: 2, stop: 8 },
   { id: 'table-olivine', material: 'olivine-sand', label: 'Ember Table olivine sand', x: 2520, z: -1795, radius: 4, tool: scoop, uses: 2, stop: 8 },
   { id: 'table-drift', material: 'basalt-sand', label: 'Ember Table drift', x: 2216, z: -1724, radius: 4, tool: scoop, uses: 3, stop: 8 },
   // Stop 9, Umbra: silica crust by First Light, ice in the tube's shade (under the roof east of Middle Eye).
   { id: 'skylight-opal', material: 'opal', label: 'First Light silica', x: 2370, z: -1440, radius: 4, tool: drill, uses: 2, stop: 9 },
   { id: 'tube-ice', material: 'ice', label: 'Umbra Tube ice', x: 2700, z: -1512, radius: 4, tool: drill, uses: 2, stop: 9 },
+  { id: 'tube-ice-east', material: 'ice', label: 'Umbra Tube ice, east', x: 3000, z: -1580, radius: 4, tool: drill, uses: 2, stop: 9 },
   { id: 'table-olivine-south', material: 'olivine-sand', label: 'Ember Table olivine sand, south', x: 2660, z: -1810, radius: 4, tool: scoop, uses: 2, stop: 9 },
   // Stop 10, foothills.
   { id: 'foothills-olivine', material: 'olivine-sand', label: 'Foothills olivine sand', x: 3650, z: -1680, radius: 4, tool: scoop, uses: 2, stop: 10 },

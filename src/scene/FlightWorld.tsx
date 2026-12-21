@@ -1,3 +1,4 @@
+import { roverRange } from '../game/roverRange.ts'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
 import { PerspectiveCamera, Quaternion, Vector3, type Camera, type Group } from 'three'
@@ -33,6 +34,7 @@ import { chargeLinkProgress, landOnPadHint, shutterHit, waitingForGinny, wantsRe
 import { initialPadDeploy, initialPadHold, padHoldsRover, padOpen, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from '../game/padDeploy.ts'
 import { onRoverPad, overRoverPad, padDistance, yawOnPad, type RoverBody } from '../game/roverPad.ts'
 import { startSampleArm } from './sampleArm.ts'
+import { showPickup } from './pickup.ts'
 import { createWorldObstacles, type ObstacleIndex } from '../game/obstacles.ts'
 import { outsideWorld, worldEdgeDistance } from '../game/playArea.ts'
 import { axesFromQuat } from '../game/quat.ts'
@@ -45,6 +47,7 @@ import { bestCruise, createEfficiencyMeter, meterWhPerKm, stepEfficiencyMeter, t
 import { batteryFraction } from '../game/power.ts'
 import { zeroStick } from '../game/input.ts'
 import { clamp } from '../game/vec.ts'
+import { headingFromLook, headingFromYaw, wrapDegrees } from '../game/compass.ts'
 import { focusPoint, tearApart } from '../game/wreck.ts'
 import { dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from '../game/dustDevil.ts'
 import { sunAt, sunFactor } from '../game/time.ts'
@@ -62,7 +65,6 @@ import {
 import { play } from '../audio/engine.ts'
 import { Drone } from './Drone.tsx'
 import { LandingLight } from './LandingLight.tsx'
-import { MissionMarkers } from './MissionMarkers.tsx'
 import { DustDevil } from './DustDevil.tsx'
 import { emitCount, emitParticle, particleLight, particleWind } from './particlePool.ts'
 import { Particles } from './Particles.tsx'
@@ -94,6 +96,10 @@ type SimBag = {
   cameraMode: CameraMode
   lookYaw: number
   lookPitch: number
+  /** Seconds since the last chase-camera mouse orbit. Recenter waits on this. */
+  lookIdle: number
+  /** Last stable view heading, used when the camera looks nearly straight up or down. */
+  cameraHeadingDeg: number
   /** Onboard camera tilt below the nose, radians. Mouse Y aims it. */
   cameraTilt: number
   /** Onboard camera pan right of the nose, radians. Mouse X aims it. */
@@ -123,6 +129,7 @@ type SimBag = {
 const terrain = createTerrain(terrainTuning)
 const desiredCam = new Vector3()
 const aimFrom = new Vector3()
+const lookDir = new Vector3()
 const drawnPosition = new Vector3()
 const drawnOrientation = new Quaternion()
 const stepOrientation = new Quaternion()
@@ -143,6 +150,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         cameraMode: 'chase',
         lookYaw: 0,
         lookPitch: 0,
+        lookIdle: Number.POSITIVE_INFINITY,
+        cameraHeadingDeg: 0,
         cameraTilt: cameraTuning.droneTilt,
         cameraPan: 0,
         zoom: 1,
@@ -231,6 +240,9 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       useCampaign.setState({ spoolDown: false })
     }
     if (bag.cameraMode === 'chase' && !surveying) {
+      const looking = frame.lookX !== 0 || frame.lookY !== 0
+      if (looking) bag.lookIdle = 0
+      else bag.lookIdle += dt
       bag.lookYaw -= frame.lookX * cameraTuning.lookSensitivity
       bag.lookPitch = clamp(
         bag.lookPitch + frame.lookY * cameraTuning.lookSensitivity,
@@ -268,7 +280,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // Near the dust devil (an urgent event) the wind swirls hard; inside its core it tears her apart.
     const devil = dustDevilAt(useCampaign.getState().live.missions, useCampaign.getState().live.absSeconds)
     const gust = dustDevilWind(devil, bag.state.position.x, bag.state.position.z)
-    // The upgrades, then the legs as they are (leg damage lowers what breaks one), then the wind.
+    // The upgrades, then the legs as fitted, then the wind.
     const upgraded = flightConfigFor(view.flight, owned)
     const breeze = withWind(flightWithLegs(upgraded, useCampaign.getState().live), wind, aglNow, windScaleFor(owned))
     const config = {
@@ -348,10 +360,6 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (liftoff && bag.terminated < 0) {
       useCampaign.getState().noteLiftoff(parkedPose(bag.state, roverSync.current.body))
     }
-    // Settled after a touchdown: a hard one damages the legs (src/game/legs.ts).
-    if (bag.state.airborne && !advanced.state.airborne && !advanced.state.crashed && bag.terminated < 0) {
-      useCampaign.getState().noteTouchdown(advanced.state.touchdown, sandbox)
-    }
     bag.state = advanced.state
     bag.accumulator = advanced.accumulator
     bag.efficiency = stepEfficiencyMeter(
@@ -362,6 +370,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     )
 
     const state = bag.state
+    roverLive.ginnyLanded = !state.airborne && !state.crashed
     const range = roverRange(state.position, roverAt)
     // Parked on Percy's deck pad: the workshop, cleaning, the hand-over, the charge and the save.
     // (With roverPadTuning.useFromPad off, the old rule: landed within arm's reach.)
@@ -411,28 +420,31 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       }
       const pace = roverPace(atScienceStop, waiting, bag.padHold != null && padHoldsRover(bag.padHold))
       const simulatedDt = Math.min(Math.max(dt, 0), flightFixedDt * 8)
-      const workshopOpen = useWorkshop.getState().open
+      const carriedBeforeTick = useCampaign.getState().live.carried.length
       useCampaign.getState().tick({
         dt: simulatedDt,
         drawWatts: flightPowerWatts(state.rotorSpeed, state.velocity, config),
-        // Reading the workshop costs no game time: the world clock holds while it is open.
-        clockRate: workshopOpen ? 0 : timeTuning.clockRate,
+        clockRate: timeTuning.clockRate,
         roverDistance: range.radio,
         agl: flightReadout(state, config, terrain).agl,
         rotorSpeed: state.rotorSpeed,
         airborne: state.airborne,
         grounded: !state.airborne,
         onPad: parkedByRover,
-        // Percy holds still while the workshop is open or its arm is busy with Ginny (and a
-        // few seconds after, then while it turns to face ahead). Folding the arm after a
-        // science stop is timed in the game rules (roverTuning.stowSeconds), never waited on here.
-        holdRover: workshopOpen || cleaning || pace <= 0,
+        // Percy holds still while its arm is busy with Ginny (and a few seconds after,
+        // then while it turns to face ahead). Opening the workshop does not stop it.
+        // Folding the arm after a science stop is timed in the game rules
+        // (roverTuning.stowSeconds), never waited on here.
+        holdRover: cleaning || pace <= 0,
         usingPercy,
-        callPercy: workshopOpen,
         roverPace: pace,
         craft: craftNear,
       })
       if (!parkedByRover) setWorkshopOpen(false)
+      // Parked with a sample: Percy takes it on its own, and the arm plays the grab.
+      if (parkedByRover && !rotorsTurning(state.rotorSpeed) && useCampaign.getState().live.carried.length < carriedBeforeTick) {
+        startHandOverArm()
+      }
       // The gamepad's X shoots through the onboard camera and opens the workshop from the chase view.
       const onboardView = bag.cameraMode === 'drone'
       const photoPressed = frame.photoEdge || (frame.padInteractEdge && onboardView)
@@ -440,28 +452,26 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       const stopped = !rotorsTurning(state.rotorSpeed)
       const carrying = useCampaign.getState().live.carried.length > 0
       // E: parked on Percy's pad with the rotors stopped, open the workshop; Escape or its × closes it.
-      // E also yaws, so with the rotors turning it does nothing here. The gamepad's X opens it
-      // when there is no sample to hand over.
-      const workshopPressed = (frame.workshopEdge && stopped) || (padInteract && !carrying)
+      // E also yaws, so with the rotors turning it does nothing here. The gamepad's X opens it on the pad.
+      const workshopPressed = stopped && (frame.workshopEdge || (padInteract && parkedByRover))
       if (workshopPressed && !useWorkshop.getState().open && !surveying) {
         if (parkedByRover) setWorkshopOpen(true)
         else if (besideOnGround) useCampaign.getState().notify(landOnPadHint)
       }
-      // F: on Percy's pad, hand over any samples (the arm reaches for the box). Elsewhere, the
-      // side arm scoops or drills a sample, landed or hovering low over the site.
-      const samplePressed = frame.sampleEdge || (padInteract && (carrying || !parkedByRover))
+      // F: the side arm scoops or drills a sample, landed or hovering low over the site.
+      // Hand-over on the pad needs no key: Percy takes the sample once the rotors stop.
+      const samplePressed = frame.sampleEdge || (padInteract && !parkedByRover)
       if (samplePressed && !useWorkshop.getState().open && !surveying) {
-        if (parkedByRover && carrying) {
-          if (useCampaign.getState().handOver(true, stopped)) startHandOverArm()
-        } else {
-          // The side arm samples landed or from a low hover; it reaches out as it takes one.
-          const before = useCampaign.getState().live
-          useCampaign.getState().sample(shutterContext(state, config, onboard.current, bag.zoom))
-          const after = useCampaign.getState().live
-          if (after.carried.length > before.carried.length) startSampleArm()
-          // Beside Percy on the ground with samples aboard, and nothing to sample here: say where to go.
-          else if (besideOnGround && carrying && after.hintId === before.hintId) useCampaign.getState().notify(landOnPadHint)
+        // The side arm samples landed or from a low hover; it reaches out as it takes one.
+        const before = useCampaign.getState().live
+        useCampaign.getState().sample(shutterContext(state, config, onboard.current, bag.zoom))
+        const after = useCampaign.getState().live
+        if (after.carried.length > before.carried.length) {
+          startSampleArm()
+          showPickup(after.carried[after.carried.length - 1])
         }
+        // Beside Percy on the ground with samples aboard, and nothing to sample here: say where to go.
+        else if (besideOnGround && carrying && after.hintId === before.hintId) useCampaign.getState().notify(landOnPadHint)
       }
       // P takes a picture, only through the onboard camera, so what is on screen is what is shot.
       // Samples and instrument readings take no picture, so P works for them from either view.
@@ -536,6 +546,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       takePicture(gl, scene, onboard.current, group, shutterContext(state, config, onboard.current, bag.zoom), shutterOnboard)
     }
     const roverPoint = roverMiddle(useCampaign.getState().live.rover)
+    bag.cameraHeadingDeg = viewHeadingDeg(camera, bag, drawn.yaw)
     useFlightHud.setState({
       ...flightReadout(state, config, terrain),
       whPerKm: meterWhPerKm(bag.efficiency),
@@ -549,6 +560,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       horizontalToRover: range.horizontal,
       craftX: state.position.x,
       craftZ: state.position.z,
+      cameraHeadingDeg: bag.cameraHeadingDeg,
       cameraTiltDeg: (bag.cameraTilt * 180) / Math.PI,
       cameraPanDeg: (bag.cameraPan * 180) / Math.PI,
       cameraZoom: bag.zoom,
@@ -573,7 +585,6 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <SiteFeatures />
       <DepositFilter />
       <FreeFlyCamera />
-      <MissionMarkers />
       <DustDevil />
       <Soundscape flight={flight} />
       <Particles />
@@ -771,13 +782,6 @@ function emitRotorWash(state: FlightState, dt: number, carry: { value: number })
   }
 }
 
-function roverRange(position: { x: number; y: number; z: number }, rover: RoverPose) {
-  const x = position.x - rover.x
-  const z = position.z - rover.z
-  const y = position.y - terrainHeight(rover.x, rover.z, terrainTuning)
-  return { radio: Math.hypot(x, y, z), horizontal: Math.hypot(x, z) }
-}
-
 type RoverSync = {
   distance: number
   visit: RoverState['visit']
@@ -864,14 +868,13 @@ function parkedPose(state: FlightState, body: RoverBody | null) {
 const padSpawnLift = 0.25
 
 /**
- * Where the campaign says Ginny is parked: on Percy's deck pad (a new game, after a
- * crash or restart, or a resume point on the pad), wherever Percy is now; otherwise the
- * resume point's spot on the ground.
+ * Where the campaign says Ginny is parked: on Percy's deck pad when the last
+ * takeoff (or resume) was from it, wherever Percy is now; otherwise the ground
+ * spot she left, or the landing pad beside Percy on a new game.
  */
 function craftAtSpawn(): FlightState {
   const live = useCampaign.getState().live
-  // A new game, a crash or a restart, and a resume point on the pad all put her on Percy's pad.
-  const body = !live.spawn || live.spawn.padYaw != null ? roverSuspensionPose(roverPose(live.rover), groundAt) : undefined
+  const body = live.spawn?.padYaw != null ? roverSuspensionPose(roverPose(live.rover), groundAt) : undefined
   const start = spawnStart(live.spawn, groundAt, body)
   const position = body ? { ...start.position, y: start.position.y + padSpawnLift } : start.position
   return createFlightState({ position, yaw: start.yaw })
@@ -920,6 +923,8 @@ function resetCraft(bag: SimBag) {
   bag.explored = null
   bag.lookYaw = 0
   bag.lookPitch = 0
+  bag.lookIdle = Number.POSITIVE_INFINITY
+  bag.cameraHeadingDeg = 0
   resetGimbal(bag)
   setWorkshopOpen(false)
 }
@@ -932,7 +937,9 @@ function resetGimbal(bag: SimBag) {
 
 /**
  * Swing the chase camera back behind the craft only while a flight control is held,
- * so forward always tips away from view. Otherwise it stays where the mouse put it.
+ * so forward always tips away from view. After a mouse orbit it waits
+ * `recenterDelay` seconds, so looking around is not immediately pulled back.
+ * With no stick input it stays where the mouse put it.
  */
 function recenterLook(
   bag: SimBag,
@@ -944,6 +951,7 @@ function recenterLook(
   dt: number,
 ) {
   if (frame.lookX !== 0 || frame.lookY !== 0) return
+  if (bag.lookIdle < cameraTuning.recenterDelay) return
   const { stick } = frame
   const steering = stick.pitch !== 0 || stick.roll !== 0 || stick.yaw !== 0 || stick.collective !== 0
   if (!steering) return
@@ -952,6 +960,19 @@ function recenterLook(
   const keep = Math.exp(-dt * cameraTuning.recenterRate)
   bag.lookYaw *= keep
   bag.lookPitch *= keep
+}
+
+/**
+ * Where the view camera is looking on the ground plane. Straight up or down
+ * has no horizontal look: the onboard gimbal uses yaw and pan, chase uses the
+ * orbit, and free fly keeps the last heading.
+ */
+function viewHeadingDeg(camera: Camera, bag: SimBag, yaw: number): number {
+  camera.getWorldDirection(lookDir)
+  if (Math.hypot(lookDir.x, lookDir.z) >= 0.08) return headingFromLook(lookDir.x, lookDir.z)
+  if (cameraDetached()) return bag.cameraHeadingDeg
+  if (bag.cameraMode === 'drone') return wrapDegrees(headingFromYaw(yaw) + (bag.cameraPan * 180) / Math.PI)
+  return headingFromYaw(yaw + bag.lookYaw)
 }
 
 function placeCamera(

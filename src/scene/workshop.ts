@@ -3,7 +3,7 @@ import { releaseMouse } from './pointer.ts'
 
 export type WorkshopTab = 'upgrades' | 'resources'
 
-/** Whether the rover workshop window is open, and which tab it shows. E beside the rover opens it. */
+/** Whether the rover workshop window is open, and which tab it shows. E opens it on the pad with the rotors stopped. */
 export const useWorkshop = create<{ open: boolean; tab: WorkshopTab }>(() => ({ open: false, tab: 'upgrades' }))
 
 export function setWorkshopOpen(open: boolean) {

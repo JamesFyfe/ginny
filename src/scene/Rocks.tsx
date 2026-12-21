@@ -31,7 +31,7 @@ const repickStep = 8
 const eye = new Vector3()
 
 type RocksProps = {
-  /** Shadow maps stay off until a quality setting turns them on. */
+  /** Cast into the sun shadow map. Receiving stays on so craft shadows land on the stones. */
   shadows?: boolean
   /** Tiling sand and pebble detail. Settles on the upper faces. */
   dustMap?: Texture
@@ -108,7 +108,7 @@ export function Rocks({ shadows = false, dustMap }: RocksProps) {
         mesh.material = material
         mesh.geometry = levels?.[asset][level] ?? fulls[asset]
         mesh.castShadow = shadows
-        mesh.receiveShadow = shadows
+        mesh.receiveShadow = true
       })
     })
     lastLod.current.set(NaN, NaN, NaN)
@@ -216,7 +216,7 @@ function ensureCapacity(
   mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
   mesh.matrixAutoUpdate = false
   mesh.castShadow = shadows
-  mesh.receiveShadow = shadows
+  mesh.receiveShadow = true
   mesh.count = 0
   if (current) {
     // Keep what this rebuild already wrote.

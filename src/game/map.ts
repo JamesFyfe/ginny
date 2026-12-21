@@ -800,6 +800,15 @@ function ledgeShelf(
   return lerp(h, ledge.top - down * 0.01 + ripple, weight)
 }
 
+/** Between the walls below the surrounding rim, where the radio path can be blocked. */
+export function inCanyon({ x, y, z }: P & { y: number }, layout: MapLayout): boolean {
+  return compileMap(layout).canyons.some(({ stations, reach }) => {
+    if (!inBox(x, z, reach)) return false
+    const frame = canyonFrame(x, z, stations)
+    return frame.distance < frame.rimHalfWidth && y < frame.rim
+  })
+}
+
 /** True on a canyon floor, inside the flat, so later grain does not move the stations. */
 function onCanyonFloor(x: number, z: number, map: Compiled): boolean {
   for (const canyon of map.canyons) {

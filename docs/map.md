@@ -1,6 +1,6 @@
 # Ginny: map
 
-Updated Dec 18, 2026. `src/config/map.ts` holds the layout. `src/game/map.ts` builds the relief on it: craters, hummocks, wrinkle ridges, rocky patches, the scarp, Inlet Vallis and Cinder Mons. The layout is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
+Updated Dec 20, 2026. `src/config/map.ts` holds the layout. `src/game/map.ts` builds the relief on it: craters, hummocks, wrinkle ridges, rocky patches, the scarp, Inlet Vallis and Cinder Mons. The layout is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
 
 ## Frame
 
@@ -24,7 +24,7 @@ One dried lake, a scarp, and a plateau rising east to a volcano. Percy drives ab
 
 ## Route and stops
 
-Stop numbers are shared with [percy.md](percy.md) and [missions.md](missions.md). Positions are plan `[east, north]`. The route never doubles back: every stop is further along the general direction of travel than the one before, starting with the first leg off the pad.
+The route is Percy's drive. Named places below are geography. Each mission gives Percy a nearby landmark or a photo rendezvous on the drive ([percy.md](percy.md), [missions.md](missions.md)). Stop numbers identify geographic areas and workshop offers. Positions are plan `[east, north]`. The route never doubles back: every named place is further along the general direction of travel than the one before, starting with the first leg off the pad.
 
 | # | Stop | Where | Height | Leg into it |
 | --- | --- | --- | --- | --- |
@@ -46,7 +46,7 @@ Percy leaves the pad by swinging out west, away from the helicopter, then heads 
 
 ## Inlet Vallis
 
-The set piece, a Grand Canyon in miniature: layered walls stepping down in cliffs and terraces, a free-standing butte, a side canyon, an inner gorge and a box head where the river fell in. The floor is about **2 km**, winding, from the mouth at about [−160, 1600] to the head at about [1500, 1950]. A Battery II and Rotors II pack cruises about 2 km, so the floor is about one flight flown straight through; the section landings are what split the trip. No mission needs those upgrades: a stock pack (about 1.15 km) flies mouth → Temple foot → Sunbar, charging at each.
+The set piece, a Grand Canyon in miniature: layered walls stepping down in cliffs and terraces, a free-standing butte, a side canyon, an inner gorge and a box head where the river fell in. The floor is about **2 km**, winding, from the mouth at about [−160, 1600] to the head at about [1500, 1950]. Stacked packs and rotor parts can make the floor about one flight; the section landings are what split the trip. No mission needs those upgrades: a stock pack (about 1.15 km) flies mouth → Temple foot → Sunbar, charging at each. Percy cannot sit on the floor; floor missions use Percy at the mouth or on the rim as the landmark.
 
 | Part | From the mouth | Floor width | Rim to rim | Depth | Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -102,35 +102,24 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 | Shoulder | +880, [4944, 1383] | Midday |
 | Summit rim | +1000, [5000, 1545] | Dawn to dusk |
 
-- Gusts grow with height. Percy hears Ginny above the Lava Bench only with Antenna II and only from the relay ridge.
-- The climb is several flights: land, sleep, climb again. With Battery III (23 Wh) it should take about 3–4 flights; on a stock pack, one flight a ledge (the longest hop, Lava Bench → Spatter Cone rim, is about 500 m and 150 m up). The climb is arrive-only, so nothing has to reach Percy from the ledges.
+- Gusts grow with height. Percy hears Ginny above the Lava Bench only with the longer-range radio parts and only from the relay ridge.
+- The climb is several flights: land, sleep, climb again. With stacked packs it should take about 3–4 flights; on a stock pack, one flight a ledge (the longest hop, Lava Bench → Spatter Cone rim, is about 500 m and 150 m up). The climb is arrive-only, so nothing has to reach Percy from the ledges. Each ledge is a visible shelf.
 
 ## Craters
 
 - **Scattered craters** use a realistic size spread: many small (a few metres), fewer medium, very few large, with raised rims, steeper inner walls and a little ejecta. Placed at random, avoiding the route corridor. No hand-placed patterns.
 - **Quarry**: about 960 m across, rim +34 m, floor −34 m, a 30 m pit and a small dune on the floor, dunes against the south wall. Lobate ejecta to the south-east (the ground was icy or muddy when it formed). The Quarry floor mission's landing is on the floor's east side, about 420 m from stop 3, so a stock pack makes the trip with a charge on the floor.
-- **Secondary chain**: five small craters in a line on the flats, from rocks thrown out by the Quarry impact. They are elongated and point back toward Quarry. Real geology that looks staged to a layperson, so the briefing says so in plain words. The mission photographs the third from the east (chain-1, about 400 m south-south-west of stop 1, past stock radio range) and the westmost (chain-2, about 530 m west-south-west, on Quarry's ejecta, past Antenna I's 450 m).
-- **Stop 1's features**, around the stop: the spherule patch about 65 m east at the south foot of a hummock, the **pedestal crater** about 150 m west-south-west (standing about 3 m above the plain), and the float rock about 190 m east-south-east. The Silt Flats region reaches north-west to cover them; the Knoll Grounds start just north of the stop. All are clear of the pad missions and the chain. Neither the ventifacts nor the spherules are one-offs: smaller wind-cut clusters dot the pad area (`outcropVentifactRocks`, solid) and smaller dark spherule stains the flats around stop 1 (`spheruleStains`, visual only); the mission's are the biggest. The float rock stays alone: a meteorite is the odd one out.
+- **Secondary chain**: five small craters in a line on the flats, from rocks thrown out by the Quarry impact. They are elongated and point back toward Quarry. Real geology that looks staged to a layperson, so the briefing says so in plain words. The mission photographs two of them: the first located from the briefing, the second relative to the first. The far one is past stock radio range.
+- **Silt Flats features**, around Percy's first science area: the spherule patch about 65 m east at the south foot of a hummock, the **pedestal crater** about 150 m west-south-west (standing about 3 m above the plain), and the float rock about 190 m east-south-east. The Silt Flats region reaches north-west to cover them; the Knoll Grounds start just north. All are clear of the pad missions and the chain. Neither the ventifacts nor the spherules are one-offs: smaller wind-cut clusters dot the pad area (`outcropVentifactRocks`, solid) and smaller dark spherule stains the flats (`spheruleStains`, visual only); the mission's are the biggest. The float rock stays alone: a meteorite is the odd one out.
+- **Finding landmarks.** Mission targets have a readable look: the west ridge for the first accuracy landing, Percy's pad, two dust-devil tracks at least 50 m apart, stains, rocks, benches, veins, walls, ledges, yardangs, fracture grooves and the plunge pool. The ejecta lobe and the a'a photo points carry drawn blocks. Drawn looks live in `src/config/sites.ts` (`siteStains`, `siteScatters`) and `src/scene/SiteFeatures.tsx`.
 
 ## Resource deposits
 
-`src/config/deposits.ts` lists 33 sampleable deposits (positions, material, radius, tool, uses, stop) with lookups (`depositById`, `depositsOf`, `depositsAtStop`, `depositsNear`, `depositAt`, `depositSize`; `depositSubject` in `src/game/deposits.ts`). Each is placed where the geology fits and is level enough to land on (`deposits.test.ts`):
-
-| Area | Deposits |
-| --- | --- |
-| Silt Flats | Spherule glass on two of the dark stains; a basalt sand drift |
-| Knolls | River pebbles on the east, north and south-west knoll tops; a sand drift |
-| Quarry | Hematite nodules and sand on the east floor |
-| Stillwater, Slipface | Clay on the lower bench, carbonate (drill) on the upper, hematite nodules on the lake floor, magnetite on Slipface's ripple crests, a drift |
-| Kite Butte | Clay at the butte's foot, nodules on the lake floor, more Slipface magnetite |
-| Inlet Vallis | Opal and gypsum veins (drill) at the Gate, a Fin Yard drift, magnetite ripples by the Sunbar, gypsum at the Narrows foot and opal on the head floor, a South Rim drift |
-| Ember Table | Opal on Sinter Terrace, olivine sand between the flows (two), a drift, silica by First Light |
-| Umbra Tube | Water ice under the roof east of Middle Eye (drill, in the dark) |
-| Foothills | Olivine sand and a drift near the relay ridge |
+Deposits sit where the geology fits and the ground is level enough to land on. The list, sampling rules and store are in [resources.md](resources.md). Positions are in `src/config/deposits.ts`.
 
 ## The map (M)
 
-`src/scene/MapWindow.tsx`, rules in `src/game/explored.ts`, tuning `src/config/exploration.ts`. A pop-up window over the game (the clock keeps running, like Resources): a top-down picture of the whole meshed area with Ginny and her heading, Percy, the stops it has reached, the board's mission circle, waypoints and place names. Drag pans, the wheel zooms, a click on a waypoint removes it.
+`src/scene/MapWindow.tsx`, rules in `src/game/explored.ts`, tuning `src/config/exploration.ts`. A pop-up window over the game (the clock keeps running, like Resources): a top-down picture of the whole meshed area with Ginny and her heading, Percy, named places Percy has reached, waypoints and place names. A shaded search area for the current mission, larger than the true target, with no centre pip. Drag pans, the wheel zooms, a click on a waypoint removes it. Waypoints on tagged deposits: [resources.md](resources.md). Finding rules: [missions.md](missions.md#finding-the-target).
 
 - **Pictures**: built once at runtime in a worker from the terrain's heights and ground colours, with a hillshade (`src/game/mapImage.ts`, 8 m a pixel, about 2.5 s). Unexplored ground uses a copy 10× coarser, blurred up, with half its colour and 80% of its light.
 - **Explored**: a bit per 25 m cell (about 12.5 kB, base64 in the save), set round Ginny as she flies: 90 m on the ground plus 2.5 m per metre of height, up to 650 m. The 450 m round the pad starts explored. A crash rewinds it with the rest of the campaign. Place names show once their ground is explored.
@@ -142,7 +131,7 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 - Knolls have small level tops (`flat` on their mounds); the inverted channel, the side cone's rim and the alcove have level `pads`; Quarry's pit has a flat floor. Every landing site is checked level across its radius in `sites.test.ts`.
 - Fin Yard: yardangs in lake silt south-west of the canyon mouth.
 - Inverted channel: a ridge from the canyon mouth across Stillwater, the river's skeleton.
-- Transverse aeolian ridges in the Amphitheater; a gully and a landslide on the canyon walls; boulder tracks on the knoll slopes; dust-devil tracks on the flats.
+- Transverse aeolian ridges in the Amphitheater; a gully and a landslide on the canyon walls; boulder tracks on the knoll slopes; dust-devil tracks on the flats. The tracks mission uses two tracks at least 50 m apart.
 - The North Rim: plateau the rover never reaches, the far wall in canyon photographs.
 
 ## Heights

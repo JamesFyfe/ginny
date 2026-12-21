@@ -1,6 +1,6 @@
 import { useGLTF } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
 import {
   AdditiveBlending,
   Box3,
@@ -28,12 +28,14 @@ import {
   roverArmTuning,
   roverLedTuning,
   roverMastTuning,
+  roverPadTuning,
   roverTuning,
   type InstallArea,
   type InstallPhase,
   type RoverScienceKind,
 } from '../config/rover.ts'
 import { roverWheels, terrainTuning } from '../config/tuning.ts'
+import { armPenetration, type ArmObstacles, type Capsule } from '../game/armClearance.ts'
 import { roverActivity } from '../game/rover.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -42,6 +44,7 @@ import type { UpgradePart } from '../game/upgrades.ts'
 import { armJobKind, cleaningElapsed, installing, markArmReached, roverLive, roverTaskHeld } from './roverRig.ts'
 import { animateChargeArm, createChargeArm, type ChargeArm } from './chargeArm.ts'
 import { animateDeckPad, fitDeckPad, type DeckPad } from './deckPad.ts'
+import { markCraftShadows } from './craftShadows.ts'
 
 const perseveranceUrl = modelUrl(modelFiles.perseverance)
 const deckPadUrl = modelUrl(modelFiles.deckPad)
@@ -63,6 +66,9 @@ export function Rover() {
   const { scene: padParts } = useGLTF(deckPadUrl)
   const world = useThree((state) => state.scene)
   const rig = useMemo(() => rigFor(scene, padParts), [scene, padParts])
+  useLayoutEffect(() => {
+    markCraftShadows(scene)
+  }, [scene, rig])
   // The laser, weld glow and LEDs live in world space, outside the rover's moving group.
   useEffect(() => {
     world.add(installFx.group, ledFx.group)
@@ -188,6 +194,8 @@ type Mast = {
   pan: Object3D
   /** Tips the head up and down about the elevation axle (its own y). */
   tilt: Object3D
+  /** The camera head itself: Mastcam-Z, NavCams and the housing. */
+  head: Object3D
   panRest: Quaternion
   tiltRest: Quaternion
   /** The camera face's direction in each joint's own frame, with both angles at zero. */
@@ -416,7 +424,8 @@ function rigMast(root: Object3D): Mast | null {
   const hinge = nodeNamed(root, 'Cylinder')
   const pan = nodeNamed(root, 'top')
   const tilt = nodeNamed(root, 'Cylinder.002')
-  if (!hinge || !pan || !tilt || !tilt.children.some((child) => child.name === 'head')) return null
+  const head = tilt?.children.find((child) => child.name === 'head')
+  if (!hinge || !pan || !tilt || !head) return null
   hinge.quaternion.multiply(new Quaternion().setFromAxisAngle(yAxis, roverMastTuning.deployAngle))
   hinge.updateMatrixWorld(true)
   const face = new Vector3(roverMastTuning.face.x, 0, roverMastTuning.face.z).normalize()
@@ -428,6 +437,7 @@ function rigMast(root: Object3D): Mast | null {
   return {
     pan,
     tilt,
+    head,
     panRest: pan.quaternion.clone(),
     tiltRest: tilt.quaternion.clone(),
     facePan: inFrame(pan),
@@ -641,7 +651,12 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   let joints: readonly number[] | null = null
   if (arm.out) {
     if (goal) {
-      target = solveArm(arm, goal)
+      target = solveArm(rig, arm, goal)
+      // A straight joint blend can cut the pad or the head even when both ends are clear.
+      if (!pathClear(rig, arm, arm.current, target)) {
+        const via = solveReady(rig, arm, rear)
+        target = arrived(arm, via, allJoints) ? solveArm(rig, arm, liftGoal(goal, 0.22)) : via
+      }
       arm.idleSeconds = 0
     } else {
       target = solveReady(rig, arm, rear)
@@ -687,7 +702,18 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
     }
   }
 
+  const before = arm.current.map((q) => q.clone())
+  const hitBefore = posePenetration(rig, arm)
   const turned = moveJoints(arm, target, joints ?? allJoints, speed, dt)
+  if (arm.out || arm.folding != null) {
+    clearArm(rig, arm)
+    const hitAfter = posePenetration(rig, arm)
+    // Do not walk deeper into the pad, the head or itself: hold and open a joint instead.
+    if (hitAfter > hitBefore + 0.012 && hitBefore < 0.04) {
+      arm.current.forEach((q, index) => q.copy(before[index]))
+      clearArm(rig, arm)
+    }
+  }
   roverLive.armSpeed = dt > 0 ? turned / dt : 0
   // A job on Ginny starts its puff or hand-over once the tool is there, or as close as it will get.
   if (goal && arm.out && !goal.install && cleaningElapsed() != null) {
@@ -849,7 +875,7 @@ function solveReady(rig: Rig, arm: Arm, rear = false): readonly Quaternion[] {
   } else {
     readyAim.copy(up).negate()
   }
-  const pose = solveArm(arm, { target: readyTarget, aim: readyAim, tool: 'center', twist: 0, speed: 0, grit: 0 })
+  const pose = solveArm(rig, arm, { target: readyTarget, aim: readyAim, tool: 'center', twist: 0, speed: 0, grit: 0 })
   pose.forEach((q, index) => readyPose[index].copy(q))
   return readyPose
 }
@@ -883,7 +909,6 @@ const installArea: Record<UpgradePart, InstallArea> = {
   legs: 'legs',
   camera: 'body',
   spectrometer: 'body',
-  sampler: 'body',
   scoop: 'body',
   radar: 'body',
   flashlight: 'body',
@@ -1170,7 +1195,148 @@ function setChain(arm: Arm, quats: readonly Quaternion[]) {
   arm.joints[0].updateMatrixWorld(true)
 }
 
-function solveArm(arm: Arm, goal: Goal): Quaternion[] {
+const jointAt = [new Vector3(), new Vector3(), new Vector3(), new Vector3(), new Vector3()]
+const obstaclePack: { capsules: Capsule[]; spheres: ArmObstacles['spheres'][number][]; cylinders: ArmObstacles['cylinders'][number][]; boxes: ArmObstacles['boxes'][number][] } = {
+  capsules: [],
+  spheres: [],
+  cylinders: [],
+  boxes: [],
+}
+const localPack: { capsules: Capsule[]; spheres: ArmObstacles['spheres'][number][]; cylinders: ArmObstacles['cylinders'][number][]; boxes: ArmObstacles['boxes'][number][] } = {
+  capsules: [],
+  spheres: [],
+  cylinders: [],
+  boxes: [],
+}
+const mastBase = new Vector3()
+const mastHead = new Vector3()
+const invRoot = new Matrix4()
+const localA = new Vector3()
+const localB = new Vector3()
+const headBox = new Box3()
+const pathPose = [new Quaternion(), new Quaternion(), new Quaternion(), new Quaternion(), new Quaternion()]
+
+function armCapsules(arm: Arm): Capsule[] {
+  arm.joints.forEach((joint, index) => joint.getWorldPosition(jointAt[index]))
+  const tool = toolWorld.copy(arm.tools.center).applyMatrix4(arm.joints[4].matrixWorld)
+  const radii = roverArmTuning.clearance
+  return [
+    { a: jointAt[0], b: jointAt[1], r: radii.shoulder },
+    { a: jointAt[1], b: jointAt[2], r: radii.upper },
+    { a: jointAt[2], b: jointAt[3], r: radii.forearm },
+    { a: jointAt[3], b: tool, r: radii.turret },
+  ]
+}
+
+function capsuleInRoot(capsule: Capsule, inverse: Matrix4): Capsule {
+  localA.set(capsule.a.x, capsule.a.y, capsule.a.z).applyMatrix4(inverse)
+  localB.set(capsule.b.x, capsule.b.y, capsule.b.z).applyMatrix4(inverse)
+  return {
+    a: { x: localA.x, y: localA.y, z: localA.z },
+    b: { x: localB.x, y: localB.y, z: localB.z },
+    r: capsule.r,
+  }
+}
+
+function roverObstacles(rig: Rig): ArmObstacles {
+  const radii = roverArmTuning.clearance
+  obstaclePack.capsules.length = 0
+  obstaclePack.spheres.length = 0
+  obstaclePack.cylinders.length = 0
+  obstaclePack.boxes.length = 0
+  if (rig.mast) {
+    rig.mast.pan.getWorldPosition(mastBase)
+    rig.mast.tilt.getWorldPosition(mastHead)
+    obstaclePack.capsules.push({
+      a: { x: mastBase.x, y: mastBase.y, z: mastBase.z },
+      b: { x: mastHead.x, y: mastHead.y, z: mastHead.z },
+      r: radii.mast,
+    })
+    headBox.setFromObject(rig.mast.head)
+    obstaclePack.boxes.push({
+      min: { x: headBox.min.x, y: headBox.min.y, z: headBox.min.z },
+      max: { x: headBox.max.x, y: headBox.max.y, z: headBox.max.z },
+    })
+    obstaclePack.spheres.push({ c: { x: mastHead.x, y: mastHead.y, z: mastHead.z }, r: radii.head })
+  }
+  return obstaclePack
+}
+
+function roverLocalObstacles(includeBody: boolean): ArmObstacles {
+  const radii = roverArmTuning.clearance
+  localPack.capsules.length = 0
+  localPack.spheres.length = 0
+  localPack.cylinders.length = 0
+  localPack.boxes.length = 0
+  if (includeBody) {
+    for (const box of roverArmTuning.bodyBoxes) localPack.boxes.push(box)
+  }
+  if (roverLive.padShare > 0.45) {
+    localPack.cylinders.push({
+      x: roverPadTuning.x,
+      z: roverPadTuning.z,
+      y0: roverPadTuning.baseY,
+      y1: roverPadTuning.y + radii.padPad,
+      r: roverPadTuning.radius,
+    })
+  }
+  return localPack
+}
+
+function posePenetration(rig: Rig, arm: Arm): number {
+  arm.joints[0].updateMatrixWorld(true)
+  const world = armCapsules(arm)
+  let hit = armPenetration(world, roverObstacles(rig))
+  const includeBody = arm.out || arm.folding != null
+  invRoot.copy(rig.root.matrixWorld).invert()
+  hit += armPenetration(
+    world.map((capsule) => capsuleInRoot(capsule, invRoot)),
+    roverLocalObstacles(includeBody),
+    true,
+    false,
+  )
+  return hit
+}
+
+function pathClear(rig: Rig, arm: Arm, from: readonly Quaternion[], to: readonly Quaternion[]): boolean {
+  for (let step = 1; step <= 6; step += 1) {
+    const t = step / 6
+    from.forEach((q, index) => pathPose[index].copy(q).slerp(to[index], t))
+    setChain(arm, pathPose)
+    if (posePenetration(rig, arm) > 1e-4) {
+      setChain(arm, arm.current)
+      return false
+    }
+  }
+  setChain(arm, arm.current)
+  return true
+}
+
+function liftGoal(goal: Goal, height: number): Goal {
+  return { ...goal, target: goal.target.clone().addScaledVector(up, height) }
+}
+
+/** After a working move, open a joint if the pose still cuts the pad, head, body or itself. */
+function clearArm(rig: Rig, arm: Arm) {
+  arm.joints.forEach((joint, index) => joint.quaternion.copy(arm.current[index]))
+  let best = posePenetration(rig, arm)
+  if (best <= 1e-4) return
+  for (const joint of [elbowIndex, 1, 3, 0]) {
+    const start = arm.current[joint].clone()
+    for (const delta of [0.08, -0.08, 0.16, -0.16, 0.28, -0.28, 0.42, -0.42, 0.6, -0.6]) {
+      arm.current[joint].copy(start).multiply(stepQ.setFromAxisAngle(yAxis, delta))
+      arm.joints.forEach((item, index) => item.quaternion.copy(arm.current[index]))
+      const hit = posePenetration(rig, arm)
+      if (hit < best) best = hit
+      else arm.current[joint].copy(start)
+      if (best <= 1e-4) break
+    }
+    if (best <= 1e-4) break
+  }
+  arm.joints.forEach((joint, index) => joint.quaternion.copy(arm.current[index]))
+}
+
+function solveArm(rig: Rig, arm: Arm, goal: Goal, lift = 0): Quaternion[] {
   const [shoulder, upper, elbow, wrist, turret] = arm.joints
   setChain(arm, arm.rest)
   const toolLocal = arm.tools[goal.tool]
@@ -1211,19 +1377,28 @@ function solveArm(arm: Arm, goal: Goal): Quaternion[] {
   // Elbow: try both bends (and both ways round from the folded rest) and keep the one that lands highest.
   const wanted = Math.acos(Math.min(1, Math.max(-1, (L1 * L1 + L2 * L2 - D * D) / (2 * L1 * L2))))
   const restBend = a.copy(U).sub(worldOf(elbow, E)).angleTo(b.copy(worldOf(wrist, W)).sub(E))
-  let best: { angle: number; error: number; height: number } | null = null
+  let best: { angle: number; error: number; height: number; hit: number } | null = null
   for (const angle of [wanted - restBend, restBend - wanted, wanted + restBend, -(wanted + restBend)]) {
     resetAfterAzimuth(arm)
     rotateWorld(elbow, normal, angle)
     alignUpper(upper, wrist)
+    a.copy(toolPoint(P)).sub(worldOf(wrist, W))
+    b.copy(goal.aim)
+    rotateWorld(wrist, normal, signedAngle(inPlane(a, normal), inPlane(b, normal), normal))
+    a.copy(toolPoint(P)).sub(worldOf(wrist, W)).normalize()
+    rotateWorld(turret, a, goal.twist)
     const error = worldOf(wrist, W).distanceTo(wristGoal)
     const height = worldOf(elbow, E).dot(up)
+    const hit = posePenetration(rig, arm)
+    const clear = hit <= 1e-4
+    const bestClear = best != null && best.hit <= 1e-4
     if (
       !best ||
-      (error < 0.04 && (best.error >= 0.04 || height > best.height)) ||
-      (best.error >= 0.04 && error < best.error)
+      (clear && !bestClear) ||
+      (clear === bestClear && error < 0.04 && (best.error >= 0.04 || (hit < best.hit - 1e-4) || (Math.abs(hit - best.hit) <= 1e-4 && height > best.height))) ||
+      (clear === bestClear && best.error >= 0.04 && (hit < best.hit - 1e-4 || (Math.abs(hit - best.hit) <= 1e-4 && error < best.error)))
     ) {
-      best = { angle, error, height }
+      best = { angle, error, height, hit }
     }
   }
   resetAfterAzimuth(arm)
@@ -1236,6 +1411,12 @@ function solveArm(arm: Arm, goal: Goal): Quaternion[] {
   rotateWorld(wrist, normal, signedAngle(inPlane(a, normal), inPlane(b, normal), normal))
   a.copy(toolPoint(P)).sub(worldOf(wrist, W)).normalize()
   rotateWorld(turret, a, goal.twist)
+
+  // Lift over the deck, pad and head when the pose still clips. Pad jobs may rise further than science.
+  const liftLimit = goal.tool === 'center' ? 4 : 2
+  if (lift < liftLimit && posePenetration(rig, arm) > 1e-4) {
+    return solveArm(rig, arm, liftGoal(goal, 0.12 + lift * 0.1), lift + 1)
+  }
 
   arm.joints.forEach((joint, index) => solved[index].copy(joint.quaternion))
   setChain(arm, arm.current)

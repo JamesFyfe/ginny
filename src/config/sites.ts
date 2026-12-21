@@ -8,10 +8,22 @@ import type { RockInstance, RockKeepOut } from '../game/rocks.ts'
 import { rockAssets } from './rocks.ts'
 
 /**
- * `feature` is a plain named spot (a wall, a bench, a ledge) with nothing drawn
- * for it yet; the terrain itself is the subject. Other kinds have hero art.
+ * `feature` is a named spot whose look is the terrain itself: a wall, a ledge, a
+ * skylight, a knoll. Other kinds have drawn art so a search can find them.
  */
-export type SiteKind = 'landing' | 'ventifacts' | 'tracks' | 'spherules' | 'crater' | 'float-rock' | 'feature'
+export type SiteKind =
+  | 'landing'
+  | 'hill'
+  | 'ventifacts'
+  | 'tracks'
+  | 'spherules'
+  | 'crater'
+  | 'float-rock'
+  | 'stain'
+  | 'rocks'
+  | 'bench'
+  | 'vein'
+  | 'feature'
 
 export type Site = {
   id: string
@@ -22,23 +34,26 @@ export type Site = {
 }
 
 export const sites = {
-  'first-hop': { id: 'first-hop', label: 'The landing mark', kind: 'landing', x: -14, z: -44 },
+  'first-hop': { id: 'first-hop', label: 'The west ridge', kind: 'hill', x: -78, z: -34 },
   ventifacts: { id: 'ventifacts', label: 'Ventifacts', kind: 'ventifacts', x: 58, z: -62 },
   'tracks-1': { id: 'tracks-1', label: 'Tracks 1', kind: 'tracks', x: -45, z: -15 },
-  'tracks-2': { id: 'tracks-2', label: 'Tracks 2', kind: 'tracks', x: -85, z: -40 },
+  // Second dust-devil track, south-west of the first and at least 50 m from tracks-1.
+  'tracks-2': { id: 'tracks-2', label: 'Tracks 2', kind: 'tracks', x: -95, z: 50 },
+  // Scenery on the first streak; the mission photographs tracks-1 and tracks-2.
   'tracks-3': { id: 'tracks-3', label: 'Tracks 3', kind: 'tracks', x: -125, z: -55 },
   spherules: { id: 'spherules', label: 'Spherule patch', kind: 'spherules', x: -240, z: -425 },
+  'basalt-sand': { id: 'basalt-sand', label: 'Basalt sand drift', kind: 'stain', x: -250, z: -490 },
   'pedestal-crater': { id: 'pedestal-crater', label: 'Pedestal crater', kind: 'crater', x: -446, z: -379 },
   'float-rock': { id: 'float-rock', label: 'Float rock', kind: 'float-rock', x: -125, z: -370 },
   'chain-1': { id: 'chain-1', label: 'Chain crater 1', kind: 'crater', x: -500.9, z: -80.9 },
   'chain-2': { id: 'chain-2', label: 'Chain crater 2', kind: 'crater', x: -800, z: -240 },
-  // Stops 2–10. Placeholder positions from docs/map.md (Phase A); the world workstream makes each landable.
+  // Knolls through Cinder Mons. Terrain features use the relief from config/map.ts.
   'pebble-flank-1': { id: 'pebble-flank-1', label: 'Pebble bed, west flank', kind: 'feature', x: -420, z: -740 },
   'pebble-flank-2': { id: 'pebble-flank-2', label: 'Pebble bed, east flank', kind: 'feature', x: -275, z: -725 },
   'knoll-top': { id: 'knoll-top', label: 'Knoll top', kind: 'feature', x: -342.4, z: -758.8 },
   'fracture-1': { id: 'fracture-1', label: 'Fracture pavement', kind: 'feature', x: -560, z: -638 },
   'fracture-2': { id: 'fracture-2', label: 'Fracture pavement edge', kind: 'feature', x: -665, z: -652 },
-  'rim-track': { id: 'rim-track', label: 'Rim track', kind: 'feature', x: -622.2, z: -739.5 },
+  'rim-track': { id: 'rim-track', label: 'Rim track', kind: 'tracks', x: -622.2, z: -739.5 },
   'knoll-summit-1': { id: 'knoll-summit-1', label: 'North knoll', kind: 'feature', x: -482.3, z: -918 },
   'knoll-summit-2': { id: 'knoll-summit-2', label: 'South-west knoll', kind: 'feature', x: -561.1, z: -578.8 },
   'knoll-summit-3': { id: 'knoll-summit-3', label: 'East knoll', kind: 'feature', x: -102.9, z: -638.3 },
@@ -46,20 +61,23 @@ export const sites = {
   'boulder-track-2': { id: 'boulder-track-2', label: 'Boulder track, lower', kind: 'feature', x: -545, z: -600 },
   'quarry-east-wall': { id: 'quarry-east-wall', label: 'Quarry east wall', kind: 'feature', x: -1000, z: -590 },
   'quarry-floor': { id: 'quarry-floor', label: 'Quarry floor', kind: 'feature', x: -1180, z: -640 },
+  'hematite-nodules': { id: 'hematite-nodules', label: 'Hematite nodules', kind: 'rocks', x: -1155, z: -620 },
   'quarry-pit': { id: 'quarry-pit', label: 'The pit', kind: 'feature', x: -1415, z: -515 },
   'ejecta-1': { id: 'ejecta-1', label: 'Ejecta lobe', kind: 'feature', x: -960, z: -140 },
   'ejecta-2': { id: 'ejecta-2', label: 'Outer ejecta lobe', kind: 'feature', x: -1200, z: -40 },
-  'bench-lower': { id: 'bench-lower', label: 'Lower bench', kind: 'feature', x: -850, z: -1490 },
-  'bench-upper': { id: 'bench-upper', label: 'Upper bench', kind: 'feature', x: -1180, z: -1460 },
-  'vein-1': { id: 'vein-1', label: 'Vein start', kind: 'feature', x: -1040, z: -1330 },
-  'vein-2': { id: 'vein-2', label: 'Vein middle', kind: 'feature', x: -1080, z: -1345 },
-  'vein-3': { id: 'vein-3', label: 'Vein end', kind: 'feature', x: -1120, z: -1360 },
-  'ripples-1': { id: 'ripples-1', label: 'Ripples', kind: 'feature', x: -500, z: -1140 },
-  'ripples-2': { id: 'ripples-2', label: 'Ripples, east', kind: 'feature', x: -385, z: -1160 },
+  'bench-lower': { id: 'bench-lower', label: 'Lower bench', kind: 'bench', x: -850, z: -1490 },
+  'bench-upper': { id: 'bench-upper', label: 'Upper bench', kind: 'bench', x: -1180, z: -1460 },
+  'carbonate-sample': { id: 'carbonate-sample', label: 'Upper-bench carbonate', kind: 'stain', x: -1140, z: -1455 },
+  'vein-1': { id: 'vein-1', label: 'Vein start', kind: 'vein', x: -1040, z: -1330 },
+  'vein-2': { id: 'vein-2', label: 'Vein middle', kind: 'vein', x: -1080, z: -1345 },
+  'vein-3': { id: 'vein-3', label: 'Vein end', kind: 'vein', x: -1120, z: -1360 },
+  'ripples-1': { id: 'ripples-1', label: 'Ripples', kind: 'stain', x: -500, z: -1140 },
+  'ripples-2': { id: 'ripples-2', label: 'Ripples, east', kind: 'stain', x: -385, z: -1160 },
   'inverted-channel': { id: 'inverted-channel', label: 'Inverted channel', kind: 'feature', x: -546.6, z: -1463 },
   foresets: { id: 'foresets', label: 'Foresets viewpoint', kind: 'feature', x: -643, z: -1495 },
   'butte-top': { id: 'butte-top', label: 'Kite Butte top', kind: 'feature', x: -643.1, z: -1562.7 },
   'the-gate': { id: 'the-gate', label: 'The Gate', kind: 'feature', x: 100, z: -1660 },
+  'gypsum-veins': { id: 'gypsum-veins', label: 'Gate gypsum veins', kind: 'vein', x: 150, z: -1710 },
   'stair-1': { id: 'stair-1', label: 'Stair foot', kind: 'feature', x: 330, z: -1265 },
   'stair-2': { id: 'stair-2', label: 'Stair middle', kind: 'feature', x: 180, z: -1375 },
   'stair-3': { id: 'stair-3', label: 'Stair top', kind: 'feature', x: 60, z: -1460 },
@@ -70,17 +88,18 @@ export const sites = {
   'temple-foot': { id: 'temple-foot', label: 'Temple foot', kind: 'feature', x: 480, z: -1765 },
   'fin-yard-1': { id: 'fin-yard-1', label: 'Fin Yard', kind: 'feature', x: -370, z: -1440 },
   'fin-yard-2': { id: 'fin-yard-2', label: 'Fin Yard, east', kind: 'feature', x: -260, z: -1440 },
-  'frost-floor': { id: 'frost-floor', label: 'Shaded floor', kind: 'feature', x: 700, z: -1810 },
+  'frost-floor': { id: 'frost-floor', label: 'Shaded floor', kind: 'stain', x: 700, z: -1810 },
   'narrows-entrance': { id: 'narrows-entrance', label: 'Narrows entrance', kind: 'feature', x: 1220, z: -1930 },
   'dry-fall': { id: 'dry-fall', label: 'Dry fall', kind: 'feature', x: 1480, z: -1940 },
   'plunge-pool': { id: 'plunge-pool', label: 'Plunge pool', kind: 'feature', x: 1515, z: -1932 },
-  'meet-percy': { id: 'meet-percy', label: 'Rendezvous', kind: 'feature', x: 1750, z: -1720 },
+  'meet-percy': { id: 'meet-percy', label: 'Rendezvous', kind: 'rocks', x: 1750, z: -1720 },
   sinter: { id: 'sinter', label: 'Sinter Terrace', kind: 'feature', x: 2230, z: -1800 },
-  'tone-1': { id: 'tone-1', label: 'Listening spot 1', kind: 'feature', x: 2175, z: -1695 },
-  'tone-2': { id: 'tone-2', label: 'Listening spot 2', kind: 'feature', x: 2320, z: -1660 },
-  'tone-3': { id: 'tone-3', label: 'Listening spot 3', kind: 'feature', x: 2420, z: -1760 },
+  'olivine-sand': { id: 'olivine-sand', label: 'Olivine sand', kind: 'stain', x: 2500, z: -1815 },
+  'tone-1': { id: 'tone-1', label: 'Listening spot 1', kind: 'rocks', x: 2175, z: -1695 },
+  'tone-2': { id: 'tone-2', label: 'Listening spot 2', kind: 'stain', x: 2320, z: -1660 },
+  'tone-3': { id: 'tone-3', label: 'Listening spot 3', kind: 'rocks', x: 2420, z: -1760 },
   'two-channels': { id: 'two-channels', label: 'Two channels', kind: 'feature', x: 2300, z: -1910 },
-  polygons: { id: 'polygons', label: 'Polygonal ground', kind: 'feature', x: 2800, z: -1300 },
+  polygons: { id: 'polygons', label: 'Polygonal ground', kind: 'stain', x: 2800, z: -1300 },
   'first-light': { id: 'first-light', label: 'First Light', kind: 'feature', x: 2400, z: -1450 },
   'middle-eye': { id: 'middle-eye', label: 'Middle Eye', kind: 'feature', x: 2650, z: -1500 },
   'dim-eye': { id: 'dim-eye', label: 'Dim Eye', kind: 'feature', x: 2900, z: -1560 },
@@ -110,11 +129,16 @@ export function siteById(id: string): Site | undefined {
  */
 const kindSizes: Record<SiteKind, number> = {
   landing: 6,
+  hill: 10,
   ventifacts: 8,
   tracks: 12,
   spherules: 7,
   crater: 30,
   'float-rock': 3,
+  stain: 10,
+  rocks: 8,
+  bench: 16,
+  vein: 6,
   feature: 20,
 }
 
@@ -124,7 +148,7 @@ const siteSizes: Partial<Record<SiteId, number>> = {
   'chain-2': 12,
   'pebble-flank-1': 10,
   'pebble-flank-2': 10,
-  'knoll-top': 6,
+  'knoll-top': 8,
   'fracture-1': 30,
   'boulder-track-1': 15,
   'boulder-track-2': 15,
@@ -161,19 +185,20 @@ export function siteSize(site: Site): number {
  * docs/missions.md), with the radius the mission allows (see missions.json) and
  * the rock-free circle kept around it, metres. The ground is level across each
  * radius (sites.test.ts). Sites past stop 1 use 4 m until their missions are built.
- * The landing mark (`first-hop`) is left off on purpose: rocks scatter there as
- * anywhere else, and picking a clear spot is part of the test.
+ * The west ridge (`first-hop`) keeps a clear top so the first accuracy landing
+ * is on the hill, not a hunt through scattered rocks.
  */
 export const landingSites: readonly { id: SiteId; radius: number; clear: number }[] = [
+  { id: 'first-hop', radius: 4, clear: 7 },
   { id: 'spherules', radius: 4, clear: 6 },
   { id: 'float-rock', radius: 6, clear: 9 },
   ...(
     [
-      'knoll-top', 'knoll-summit-1', 'knoll-summit-2', 'knoll-summit-3',
-      'quarry-floor', 'quarry-pit',
-      'bench-lower', 'bench-upper', 'inverted-channel', 'butte-top',
-      'sunbar', 'alcove', 'temple', 'temple-foot', 'plunge-pool', 'meet-percy',
-      'sinter', 'tone-1', 'tone-2', 'tone-3',
+      'basalt-sand', 'knoll-top', 'knoll-summit-1', 'knoll-summit-2', 'knoll-summit-3',
+      'quarry-floor', 'hematite-nodules', 'quarry-pit',
+      'bench-lower', 'bench-upper', 'carbonate-sample', 'inverted-channel', 'butte-top',
+      'gypsum-veins', 'sunbar', 'alcove', 'temple', 'temple-foot', 'plunge-pool', 'meet-percy',
+      'sinter', 'olivine-sand', 'tone-1', 'tone-2', 'tone-3',
       'first-light', 'middle-eye', 'dim-eye', 'the-choke',
       'lava-bench', 'spatter-rim', 'collapse-shelf', 'shoulder', 'summit-rim', 'summit-vent', 'side-cone',
     ] as const
@@ -251,10 +276,7 @@ export const spheruleStains: readonly SpheruleStain[] = [
 ]
 
 /**
- * Placeholder art for the Knolls feature sites, so there is something to find and
- * frame: rounded pale pebbles on the beds and the knoll top, and a line of stones
- * from each boulder track's boulder downslope. Visual only, no collision. Real
- * models can replace these later.
+ * Local stone beds and trails, visual only. The real collision rocks are in siteRocks.
  */
 export type SiteScatter = {
   site: SiteId
@@ -269,13 +291,66 @@ export type SiteScatter = {
   toward?: SiteId
   /** A boulder this big (radius, m) at `site`, where the track starts. */
   boulder?: number
+  /** Keep the cloud outside this radius, m, so a landing top stays clear. */
+  inner?: number
 }
 
 export const siteScatters: readonly SiteScatter[] = [
-  { site: 'pebble-flank-1', count: 260, radius: 5, minSize: 0.03, maxSize: 0.09, color: '#c9b59e' },
-  { site: 'pebble-flank-2', count: 260, radius: 5, minSize: 0.03, maxSize: 0.09, color: '#c9b59e' },
-  { site: 'knoll-top', count: 120, radius: 3, minSize: 0.03, maxSize: 0.08, color: '#c2ad95' },
+  // One rounded-pebble patch on the knoll top: large enough to see from 10 m, and the scoop site.
+  { site: 'knoll-top', count: 220, radius: 4.5, minSize: 0.12, maxSize: 0.28, color: '#d2bea6' },
   { site: 'boulder-track-1', toward: 'boulder-track-2', count: 90, radius: 0.6, minSize: 0.08, maxSize: 0.22, color: '#5a4436', boulder: 0.9 },
+  // West ridge: stones on the slope, clear of the landing top.
+  { site: 'first-hop', count: 28, radius: 11, inner: 7.2, minSize: 0.28, maxSize: 0.7, color: '#6a5344' },
+  { site: 'hematite-nodules', count: 80, radius: 3.2, minSize: 0.08, maxSize: 0.18, color: '#6a6560' },
+  { site: 'vein-1', toward: 'vein-3', count: 350, radius: 0.38, minSize: 0.1, maxSize: 0.23, color: '#e4d8c4' },
+  { site: 'vein-1', count: 42, radius: 2.2, minSize: 0.12, maxSize: 0.28, color: '#e4d8c4' },
+  { site: 'vein-2', count: 36, radius: 1.8, minSize: 0.12, maxSize: 0.28, color: '#e4d8c4' },
+  { site: 'meet-percy', count: 16, radius: 10, inner: 7.2, minSize: 0.25, maxSize: 0.55, color: '#5c4638' },
+  { site: 'tone-1', count: 14, radius: 10, inner: 7.2, minSize: 0.22, maxSize: 0.5, color: '#4a3428' },
+  { site: 'tone-3', count: 18, radius: 10.5, inner: 7.2, minSize: 0.18, maxSize: 0.42, color: '#3d4a38' },
+  { site: 'rim-track', toward: 'fracture-2', count: 40, radius: 0.7, minSize: 0.1, maxSize: 0.22, color: '#5a4436' },
+  { site: 'the-choke', count: 22, radius: 8, inner: 5, minSize: 0.25, maxSize: 0.65, color: '#48352b' },
+  { site: 'gypsum-veins', count: 36, radius: 3.4, minSize: 0.07, maxSize: 0.16, color: '#efe6d4' },
+  // Ejecta lobe: the 4 m swell is too broad to pick from cruise, so blocks mark the photo spot.
+  { site: 'ejecta-1', count: 42, radius: 14, minSize: 0.35, maxSize: 1.05, color: '#4a3c32' },
+  // A'a photo points sit on the graded track; jagged blocks make each spot readable from above.
+  { site: 'aa-1', count: 34, radius: 9, minSize: 0.28, maxSize: 0.8, color: '#2e241c' },
+  { site: 'aa-2', count: 34, radius: 9, minSize: 0.28, maxSize: 0.8, color: '#2e241c' },
+  { site: 'aa-3', count: 34, radius: 9, minSize: 0.28, maxSize: 0.8, color: '#2e241c' },
+]
+
+/**
+ * Mineral patches baked into the terrain colours in groundColor.ts.
+ */
+export type SiteStain = {
+  site: SiteId
+  radius: number
+  color: string
+  opacity: number
+  pattern?: 'ripples' | 'polygons' | 'veins'
+}
+
+export const siteStains: readonly SiteStain[] = [
+  { site: 'basalt-sand', radius: 5.5, color: '#2c2826', opacity: 0.62 },
+  { site: 'quarry-floor', radius: 12, color: '#807f77', opacity: 0.8 },
+  { site: 'hematite-nodules', radius: 4, color: '#534c4a', opacity: 0.62 },
+  { site: 'bench-lower', radius: 9, color: '#756346', opacity: 0.8 },
+  { site: 'bench-upper', radius: 9, color: '#d8cbb4', opacity: 0.72 },
+  { site: 'butte-top', radius: 8, color: '#8e8987', opacity: 0.8 },
+  { site: 'gypsum-veins', radius: 8, color: '#faefda', opacity: 0.94, pattern: 'veins' },
+  { site: 'sunbar', radius: 18, color: '#e7ba80', opacity: 0.6 },
+  { site: 'plunge-pool', radius: 12, color: '#625648', opacity: 0.8 },
+  { site: 'sinter', radius: 9, color: '#f4ead1', opacity: 0.9, pattern: 'ripples' },
+  { site: 'dim-eye', radius: 8, color: '#bfd2db', opacity: 0.82 },
+  { site: 'the-choke', radius: 9, color: '#3d2926', opacity: 0.95, pattern: 'ripples' },
+  { site: 'ripples-1', radius: 10, color: '#261c18', opacity: 0.95, pattern: 'ripples' },
+  { site: 'ripples-2', radius: 10, color: '#261c18', opacity: 0.95, pattern: 'ripples' },
+  { site: 'frost-floor', radius: 7, color: '#d5dde4', opacity: 0.38 },
+  { site: 'tone-2', radius: 5, color: '#c4b49a', opacity: 0.5 },
+  { site: 'polygons', radius: 27, color: '#b7c0b4', opacity: 0.76, pattern: 'polygons' },
+  { site: 'carbonate-sample', radius: 5, color: '#ddd2be', opacity: 0.55 },
+  { site: 'olivine-sand', radius: 6, color: '#2f3a28', opacity: 0.55 },
+  { site: 'ejecta-1', radius: 22, color: '#5a4638', opacity: 0.34 },
 ]
 
 /** Mesh height at scale 1, metres, measured from the GLBs. Sets how far each rock is sunk. */
@@ -364,9 +439,11 @@ export function siteRockRadius(rock: RockInstance): number {
 }
 
 /**
- * Dust-devil tracks west of the pad: dark lines where the surface dust was
- * lifted. Control points are joined by a smooth curve, so each passes through
- * its points. The main track runs through tracks-1..3.
+ * Dust-devil tracks by the pad: dark lines where the surface dust was lifted.
+ * Control points are joined by a smooth curve, so each passes through its points.
+ * The first (widest) track runs west of the pad through tracks-1 and tracks-3.
+ * The second track sits south-west of the pad through tracks-2, at least 50 m
+ * from the first. Fainter streaks nearby are scenery, not mission targets.
  */
 export const dustDevilTracks: readonly { points: readonly (readonly [number, number])[]; width: number; strength: number }[] = [
   {
@@ -374,16 +451,22 @@ export const dustDevilTracks: readonly { points: readonly (readonly [number, num
     strength: 0.55,
     points: [
       [-20, -2], [-28, -9], [-36, -8], [sites['tracks-1'].x, sites['tracks-1'].z], [-53, -21], [-60, -19],
-      [-68, -27], [-76, -35], [sites['tracks-2'].x, sites['tracks-2'].z], [-93, -41], [-101, -48], [-110, -52],
+      [-68, -27], [-76, -35], [-85, -40], [-93, -41], [-101, -48], [-110, -52],
       [-117, -50], [sites['tracks-3'].x, sites['tracks-3'].z], [-133, -61], [-141, -59], [-150, -65], [-158, -63],
+    ],
+  },
+  {
+    width: 2.8,
+    strength: 0.5,
+    points: [
+      [-52, 64], [-64, 58], [-76, 56], [-86, 52], [sites['tracks-2'].x, sites['tracks-2'].z],
+      [-108, 47], [-120, 44], [-132, 40], [-144, 36],
     ],
   },
   {
     width: 2.2,
     strength: 0.42,
-    points: [
-      [-28, -52], [-36, -46], [-41, -37], [-49, -33], [-55, -24], [-58, -12], [-66, -5], [-71, 6], [-80, 12],
-    ],
+    points: [[-28, -52], [-36, -58], [-44, -64], [-52, -70], [-60, -78], [-68, -84], [-76, -88]],
   },
   {
     width: 2.4,

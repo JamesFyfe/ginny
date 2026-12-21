@@ -36,7 +36,7 @@ describe("Percy's deck pad deploy", () => {
     expect(d.share).toBe(0)
   })
 
-  it('does not stop Percy on takeoff, only after she leaves 10 m and comes back within 5 m', () => {
+  it('does not stop Percy on takeoff, only after she leaves 10 m and comes back within 8 m', () => {
     const open = initialPadDeploy({ distance: 0, overPad: true })
     let hold: PadHold = initialPadHold(0, true)
     hold = stepPadHold(hold, { distance: 2, grounded: false, deploy: open })
@@ -46,7 +46,7 @@ describe("Percy's deck pad deploy", () => {
     hold = stepPadHold(hold, { distance: padDeployTuning.holdLeaveRadius + 1, grounded: false, deploy: open })
     expect(hold.away).toBe(true)
     expect(padHoldsRover(hold)).toBe(false)
-    hold = stepPadHold(hold, { distance: 6, grounded: false, deploy: open })
+    hold = stepPadHold(hold, { distance: 9, grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(false)
     hold = stepPadHold(hold, { distance: padDeployTuning.holdReturnRadius, grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(true)

@@ -17,8 +17,8 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['Left Shift', 'Power down'],
   ['C', 'Switch chase / onboard camera'],
   ['P', 'Take a photo with the onboard camera (saved to the gallery)'],
-  ['F', 'Take a sample with the side arm (landed or hovering low) · beside the rover, hand samples over'],
-  ['E', 'Parked beside the rover, rotors stopped: open the workshop'],
+  ['F', 'Scoop or drill while landed or hovering low. Percy takes samples automatically when you stop the rotors on its pad.'],
+  ['E', "Open the workshop on Percy's pad with the rotors stopped"],
   ['L', 'Landing light on / off (once fitted)'],
   ['R', "Resources: Percy's store and every material (the clock keeps running)"],
   ['X', 'Dismiss the oldest update (all of them are kept in Menu · Log)'],
@@ -30,6 +30,7 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['V', 'Sandbox: free fly camera on / off (WASD, Space/E up, Q down, Shift faster, wheel sets speed)'],
   ['Click the view', 'Capture the mouse and fly'],
   ['Mouse', 'Orbit the chase camera / tilt the onboard camera'],
+  ['↑ / ↓', 'Step the mission board up or down'],
   ['Backspace', 'Restart from before the last flight'],
   ['Esc', 'Free the mouse for the panels · again for the menu · closes windows'],
 ]
@@ -39,8 +40,9 @@ const gamepad: ReadonlyArray<[string, string]> = [
   ['Right stick', 'Yaw'],
   ['Triggers', 'Power up / down'],
   ['Y', 'Switch camera'],
-  ['X', 'Take a photo (onboard camera) · beside the rover, hand samples over or open the workshop'],
+  ['X', "Take a photo onboard. In chase view, sample the ground or open the workshop on Percy's pad with the rotors stopped."],
   ['A', 'Assisted / manual flight'],
+  ['D-pad up / down', 'Step the mission board up or down'],
   ['B', 'Restart from before the last flight'],
 ]
 
@@ -167,8 +169,8 @@ export function Menu() {
             {page === 'restart' ? (
               <div className="menu-list">
                 <p className="menu-text">
-                  This erases all progress: missions, Insight and the sol count. You start again at the
-                  rover on the first mission. Your photo gallery is kept.
+                  This erases all progress: missions, Insight and the sol count. You start again on the
+                  ground beside Percy, on the first mission. Your photo gallery is kept.
                 </p>
                 <button type="button" className="danger" onMouseDown={keepFlightKeys} onClick={restart}>
                   Erase progress and restart

@@ -8,6 +8,7 @@ import {
   Color,
   Fog,
   MathUtils,
+  Object3D,
   SphereGeometry,
   Vector3,
   type AmbientLight,
@@ -15,9 +16,12 @@ import {
   type Mesh,
   type MeshBasicMaterial,
 } from 'three'
+import { shadowTuning } from '../config/sky.ts'
 import { timeTuning } from '../config/time.ts'
+import { terrainTuning } from '../config/tuning.ts'
 import type { SkyGrade } from '../game/time.ts'
 import { skyAt, sunAt } from '../game/time.ts'
+import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { freeFlyTuning, useFreeFly } from './freeFly.ts'
 
@@ -155,16 +159,24 @@ function radialTexture(stops: readonly (readonly [number, number])[]): CanvasTex
   return new CanvasTexture(canvas)
 }
 
+const sunTarget = new Vector3()
+const sunDirection = new Vector3()
+
 export function SolLight({ dayHorizon }: SkyProps) {
   const sun = useRef<DirectionalLight>(null)
   const fill = useRef<DirectionalLight>(null)
   const ambient = useRef<AmbientLight>(null)
+  const target = useMemo(() => {
+    const node = new Object3D()
+    node.name = 'sun_target'
+    return node
+  }, [])
   const horizon = useMemo(() => new Color(), [])
   const sunColor = useMemo(() => new Color(), [])
   const ambientColor = useMemo(() => new Color(), [])
   const fillColor = useMemo(() => new Color(), [])
 
-  useFrame(({ scene }) => {
+  useFrame(({ scene, camera }) => {
     const grade = skyAt(useCampaign.getState().live.absSeconds, timeTuning, dayHorizon)
     horizon.set(grade.horizon)
     if (scene.background instanceof Color) scene.background.copy(horizon)
@@ -181,7 +193,8 @@ export function SolLight({ dayHorizon }: SkyProps) {
       sunColor.set(grade.sun)
       sunLight.color.copy(sunColor)
       sunLight.intensity = grade.sunIntensity
-      sunLight.position.set(grade.direction.x, grade.direction.y, grade.direction.z).multiplyScalar(80)
+      sunLight.castShadow = grade.sunIntensity > 0.02
+      followSunShadow(sunLight, target, camera.position, grade.direction)
     }
     const fillLight = fill.current
     if (fillLight) {
@@ -201,10 +214,49 @@ export function SolLight({ dayHorizon }: SkyProps) {
   return (
     <>
       <ambientLight ref={ambient} />
-      <directionalLight ref={sun} castShadow={false} />
+      <primitive object={target} />
+      <directionalLight ref={sun} castShadow target={target} />
       <directionalLight ref={fill} castShadow={false} />
     </>
   )
+}
+
+/** Keep the sun's direction, and slide its shadow frustum with the camera. */
+function followSunShadow(
+  sunLight: DirectionalLight,
+  target: Object3D,
+  camera: Vector3,
+  direction: { x: number; y: number; z: number },
+) {
+  sunDirection.set(direction.x, direction.y, direction.z).normalize()
+  const ground = terrainHeight(camera.x, camera.z, terrainTuning)
+  const altitude = Math.max(0, camera.y - ground)
+  const sunUp = Math.max(0.14, sunDirection.y)
+  const reach = altitude / sunUp
+  const extent = Math.min(shadowTuning.maxExtent, shadowTuning.extent + altitude * shadowTuning.extentPerMetre)
+  // Sit the frustum between the camera and where a high shadow lands.
+  sunTarget.set(camera.x, ground, camera.z)
+  sunTarget.addScaledVector(sunDirection, -reach * 0.35)
+  const texel = (extent * 2) / shadowTuning.mapSize
+  sunTarget.x = Math.round(sunTarget.x / texel) * texel
+  sunTarget.z = Math.round(sunTarget.z / texel) * texel
+  target.position.copy(sunTarget)
+  target.updateMatrixWorld()
+  sunLight.position.copy(sunTarget).addScaledVector(sunDirection, shadowTuning.lightDistance)
+  sunLight.updateMatrixWorld()
+  const shadow = sunLight.shadow
+  if (shadow.mapSize.x !== shadowTuning.mapSize) shadow.mapSize.set(shadowTuning.mapSize, shadowTuning.mapSize)
+  shadow.bias = shadowTuning.bias
+  shadow.normalBias = shadowTuning.normalBias
+  shadow.radius = shadowTuning.radius
+  const shadowCam = shadow.camera
+  shadowCam.left = -extent
+  shadowCam.right = extent
+  shadowCam.top = extent
+  shadowCam.bottom = -extent
+  shadowCam.near = shadowTuning.near
+  shadowCam.far = shadowTuning.far + altitude
+  shadowCam.updateProjectionMatrix()
 }
 
 class SkyPaint {

@@ -165,16 +165,17 @@ describe('stop 1 sites', () => {
     }
   })
 
-  it('sends the Secondary chain past radio range: the second crater beyond Antenna I', () => {
-    const antenna = upgradesJson.find((item: { id: string }) => item.id === 'antenna-1') as { effects: { radioRangeMetres: number } }
+  it('sends the Secondary chain past stock radio range from Silt Flats', () => {
+    const antenna = upgradesJson.find((item: { id: string }) => item.id === 'antenna-mast') as { effects: { radioRangeMetres: number } }
+    const mastRange = radioTuning.maxRangeMetres + antenna.effects.radioRangeMetres
     const chain = mapLayout.craters.slice(0, 5).map((crater) => plan(crater.at))
     for (const id of ['chain-1', 'chain-2'] as const) {
       expect(chain.some((at) => at.x === sites[id].x && at.z === sites[id].z), id).toBe(true)
     }
     expect(fromStop1(sites['chain-1'])).toBeGreaterThan(radioTuning.maxRangeMetres)
-    expect(fromStop1(sites['chain-1'])).toBeLessThan(antenna.effects.radioRangeMetres)
-    // Landing anywhere within 60 m of it is still out of range.
-    expect(fromStop1(sites['chain-2'])).toBeGreaterThan(antenna.effects.radioRangeMetres + 60)
+    expect(fromStop1(sites['chain-2'])).toBeGreaterThan(radioTuning.maxRangeMetres)
+    expect(fromStop1(sites['chain-1'])).toBeLessThan(mastRange)
+    expect(fromStop1(sites['chain-2'])).toBeLessThan(mastRange)
   })
 })
 

@@ -1,14 +1,15 @@
 /**
  * Samples and Percy's lab (docs/percy.md "Lab"). Ginny takes a sample on a
  * `sample` shot, or at a deposit (src/config/deposits.ts), and carries it (one at
- * a time, two with the Drill sampler); the arm takes it at the hand-over beside
- * Percy if its store has room; the analysis runs 5–60 Mars minutes; when it
+ * a time, two with the Drill sampler); the arm takes it automatically on
+ * Percy’s pad if its store has room; the analysis runs about 30 real seconds; when it
  * returns, a mission completes and pays, and the sample adds a unit of its
  * material to Percy's store. Upgrades use the units up.
  *
  * A mission's result text is kept in the science team's message log (id
  * `analysis-<sampleId>`), so the board can show it again.
  */
+import { missionTuning } from '../config/campaign.ts'
 import { depositById, storeTuning } from '../config/deposits.ts'
 import { timeTuning } from '../config/time.ts'
 import type { Campaign } from './campaign.ts'
@@ -30,8 +31,8 @@ export function materialSource(id: string): string {
  */
 export type CarriedSample = { sampleId: string; missionId: string; depositId?: string }
 
-/** A sample in Percy's lab. `readyAt` is campaign absSeconds. */
-export type Analysis = CarriedSample & { readyAt: number }
+/** A sample in Percy's lab. `readyAt` and `startedAt` are campaign absSeconds. */
+export type Analysis = CarriedSample & { readyAt: number; startedAt?: number }
 
 /** The material a carried or analysing sample adds to the store. */
 export function sampleMaterial(item: CarriedSample): string | undefined {
@@ -49,9 +50,14 @@ export function storeSlots(campaign: Pick<Campaign, 'owned'>): number {
   return storeSlotsFor(campaign.owned)
 }
 
-/** Units the store can still take: free slots less what the running analyses will add. */
+/** Occupied slots include the samples Percy is still analysing. */
+export function occupiedSlots(campaign: Pick<Campaign, 'store' | 'analyses'>): number {
+  return storeUnits(campaign) + campaign.analyses.length * storeTuning.unitsPerSample
+}
+
+/** Units the store can still take, after reserving room for running analyses. */
 export function storeRoom(campaign: Pick<Campaign, 'store' | 'owned' | 'analyses'>): number {
-  return storeSlots(campaign) - storeUnits(campaign) - campaign.analyses.length * storeTuning.unitsPerSample
+  return storeSlots(campaign) - occupiedSlots(campaign)
 }
 
 /** Adds `units` of `material` to a store. */
@@ -144,12 +150,16 @@ export function handOver(campaign: Campaign): Campaign {
       room -= storeTuning.unitsPerSample
     } else kept.push(item)
   }
-  const full = `Percy's store is full (${storeUnits(campaign)}/${storeSlots(campaign)}). Discard something in Resources (R) to make room.`
-  if (taken.length === 0) return { ...campaign, hint: full, hintId: campaign.hintId + 1 }
-  const started: Analysis[] = taken.map((item) => {
-    const minutes = item.depositId ? storeTuning.depositMinutes : (missionById(missions, item.missionId)?.sample?.minutes ?? 15)
-    return { ...item, readyAt: campaign.absSeconds + (minutes / 60) * marsHourSeconds(timeTuning) }
-  })
+  const slots = storeSlots(campaign)
+  const full = `Percy's store is full (${slots}/${slots}). Discard something in Resources (R) to make room.`
+  // Auto hand-over retries every tick: do not bump the hint while the same refusal is already showing.
+  if (taken.length === 0) return campaign.hint.endsWith(full) ? campaign : { ...campaign, hint: full, hintId: campaign.hintId + 1 }
+  const duration = analysisGameSeconds()
+  const started: Analysis[] = taken.map((item) => ({
+    ...item,
+    startedAt: campaign.absSeconds,
+    readyAt: campaign.absSeconds + duration,
+  }))
   const names = started.map((item) => sampleName(item.sampleId).toLowerCase())
   const longest = Math.max(...started.map((item) => item.readyAt)) - campaign.absSeconds
   const line = `Percy has the ${names.join(' and the ')}: analysis about ${formatLabTime(longest)}.`
@@ -157,7 +167,7 @@ export function handOver(campaign: Campaign): Campaign {
     ...campaign,
     carried: kept,
     analyses: [...campaign.analyses, ...started],
-    // The player handed it over themselves: a passing hint, not a logged update.
+    // The hand-over is a passing hint, not a logged update.
     hint: kept.length > 0 ? `${line} ${full}` : line,
     hintId: campaign.hintId + 1,
   }
@@ -255,8 +265,22 @@ export function analysisEtaSeconds(campaign: Pick<Campaign, 'analyses' | 'absSec
   return Math.max(0, Math.min(...campaign.analyses.map((item) => item.readyAt)) - campaign.absSeconds)
 }
 
-/** Lab time in Mars hours: "2 h", "1.5 h", "40 min". */
+/** Game seconds one analysis takes: `missionTuning.analysisRealSeconds` of real time. */
+export function analysisGameSeconds(): number {
+  return missionTuning.analysisRealSeconds * timeTuning.clockRate
+}
+
+/** How far along an analysis is, 0–1. */
+export function analysisProgress(item: Analysis, absSeconds: number): number {
+  const start = item.startedAt ?? item.readyAt - analysisGameSeconds()
+  const span = Math.max(1e-6, item.readyAt - start)
+  return Math.min(1, Math.max(0, (absSeconds - start) / span))
+}
+
+/** Lab time in Mars hours: "2 h", "1.5 h", "40 min". Short waits read in real seconds. */
 export function formatLabTime(seconds: number): string {
+  const real = Math.max(0, seconds) / timeTuning.clockRate
+  if (real < 90) return `${Math.max(1, Math.ceil(real))} s`
   const hours = Math.max(0, seconds) / marsHourSeconds(timeTuning)
   if (hours >= 0.95) {
     const halves = Math.round(hours * 2) / 2
@@ -265,10 +289,10 @@ export function formatLabTime(seconds: number): string {
   return `${Math.max(1, Math.round(hours * 60))} min`
 }
 
-/** Board lines for the lab: "Percy: analysing Spherule glass, 2 h", soonest first. */
+/** Board lines for the lab: "Percy: analysing Spherule glass, 30 s", soonest first. */
 export function analysisLines(campaign: Pick<Campaign, 'analyses' | 'absSeconds'>): string[] {
   return [...campaign.analyses]
-    .sort((a, b) => a.readyAt - b.readyAt)
+    .sort((a, b) => a.readyAt - b.readyAt || a.sampleId.localeCompare(b.sampleId))
     .map((item) => `Percy: analysing ${sampleName(item.sampleId)}, ${formatLabTime(item.readyAt - campaign.absSeconds)}`)
 }
 

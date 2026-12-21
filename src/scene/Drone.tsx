@@ -28,12 +28,13 @@ import { modelFiles, modelUrl, rotorNames } from '../config/models.ts'
 import { roverChargeArmTuning } from '../config/rover.ts'
 import { dustTuning } from '../config/campaign.ts'
 import { droneVisual, terrainTuning } from '../config/tuning.ts'
-import { partLevels, type UpgradePart } from '../game/upgrades.ts'
+import { type UpgradePart } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { makeDustTextures } from './dustTexture.ts'
 import { useFlightHud } from './hud.ts'
 import { cleaningRemoved, installing } from './roverRig.ts'
 import { sampleArmReach } from './sampleArm.ts'
+import { markCraftShadows } from './craftShadows.ts'
 import { terrainHeight } from '../game/terrain.ts'
 
 const ingenuityUrl = modelUrl(modelFiles.ingenuity)
@@ -73,11 +74,11 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
   const lowerBlur = useRef<MeshBasicMaterial>(null)
   const upperBlurMesh = useRef<Mesh | null>(null)
   const lowerBlurMesh = useRef<Mesh | null>(null)
-  const ownedKey = useCampaign((state) => levelsKey(partLevels(state.live.owned)))
+  const ownedKey = useCampaign((state) => idsKey(state.live.owned))
   // With the upgrade Percy is fitting right now: its hardware grows in as the install runs.
   const fittingKey = useCampaign((state) =>
     state.sleep?.goal === 'install' && state.sleep.upgradeId
-      ? levelsKey(partLevels(state.live.owned, state.sleep.upgradeId))
+      ? idsKey([...state.live.owned, state.sleep.upgradeId])
       : '',
   )
   const fitted = useRef<FittedUpgrades | null>(null)
@@ -120,8 +121,8 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
   }, [model, upper, lower])
 
   useLayoutEffect(() => {
-    const owned = parseLevels(ownedKey)
-    const withFitting = fittingKey ? parseLevels(fittingKey) : owned
+    const owned = parseIds(ownedKey)
+    const withFitting = fittingKey ? parseIds(fittingKey) : owned
     const fit = fitUpgrades(model, owned, withFitting, [upper, lower])
     fitted.current = fit
     return () => {
@@ -173,6 +174,10 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
     }
   }, [model])
 
+  useLayoutEffect(() => {
+    markCraftShadows(model)
+  }, [model, ownedKey, fittingKey, chargePort])
+
   useFrame((_, frameDt) => {
     // The menu freezes everything, rotors included.
     const dt = useFlightHud.getState().paused ? 0 : frameDt
@@ -201,17 +206,17 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
     const fit = fitted.current
     if (fit) {
       const job = installing()
-      const growth = (part: UpgradePart) =>
-        job && !job.repair && job.part === part ? smooth((job.progress - upgradeLook.growFrom) / (upgradeLook.growTo - upgradeLook.growFrom)) : 1
-      for (const [part, meshes] of fit.meshes) {
-        const g = part === fixedMeshes ? 1 : growth(part)
+      const growth = (id: string) =>
+        job && !job.repair && job.id === id ? smooth((job.progress - upgradeLook.growFrom) / (upgradeLook.growTo - upgradeLook.growFrom)) : 1
+      for (const [id, meshes] of fit.meshes) {
+        const g = id === fixedMeshes ? 1 : growth(id)
         for (const mesh of meshes) {
           mesh.visible = g > 0.01
           mesh.scale.setScalar(Math.max(g, 0.01))
         }
       }
-      const long = fit.longBlades ? 1 + (upgradeLook.longBlades.scale - 1) * growth('longBlades') : 1
-      const tips = fit.rotorTips ? 1 + (upgradeLook.rotors2.tipScale - 1) * growth('rotors') : 1
+      const long = fit.longBlades ? 1 + (upgradeLook.longBlades.scale - 1) * growth('rotors-long') : 1
+      const tips = fit.rotorTips ? 1 + (upgradeLook.rotors2.tipScale - 1) * growth('rotors-motors') : 1
       const blade = long * tips
       for (const [rotor, id] of [[upper, 'rotor_upper'], [lower, 'rotor_lower']] as const) {
         const rest = parts.current.get(id)
@@ -292,22 +297,23 @@ const upgradeLook = {
   antenna: { height: 0.17, radius: 0.004, tip: 0.016, color: '#d9d4cc' },
   /** Wider cell sheet just under the stock panel, so its rim shows all round. */
   solar: { size: [0.53, 0.006, 0.23], offset: [0.025, -0.019, 0], color: '#22314f' },
-  /** Battery II: a second flat pack under the first. Battery III: slim packs down each side, matched left and right. */
+  /** Dense cells: a second flat pack under the extra pack, or under the body if that pack is not fitted. */
   battery2: { size: [0.12, 0.02, 0.1], offset: [0, -0.125, 0.062] },
+  /** Deep-cycle pack: slim packs down each side, matched left and right. */
   battery3: { size: [0.035, 0.085, 0.08], offset: [0.1, -0.02, -0.002], color: '#d8d2c4' },
   /** Battery heater: a white insulating wrap over the packs, or a blanket on the body's back with none. */
   heater: { margin: 0.006, blanket: [0.15, 0.1, 0.004], blanketOffset: [0, -0.02, 0.09], color: '#f1ede4' },
-  /** Antenna II: a thinner extension above the Antenna I mast, with a crossbar near the top. */
-  antenna2: { height: 0.13, radius: 0.003, bar: 0.06, color: '#e6e2da' },
-  /** Solar II: a second, wider sheet under the Solar I one. */
+  /** Stronger transmitter: a small amplifier box at the mast foot, or a stub mast if the bigger mast is not fitted. */
+  antenna2: { height: 0.13, radius: 0.003, bar: 0.06, color: '#e6e2da', box: [0.028, 0.016, 0.02] },
+  /** Better cells: a darker sheet under the wider cells, or under the stock panel. */
   solar2: { size: [0.6, 0.006, 0.27], offset: [0.03, -0.024, 0], color: '#1b2a48' },
-  /** Charge link: a thicker contact ring round the belly socket Percy's pad charger plugs into. */
+  /** Charge lead: a thicker contact ring round the belly socket Percy's pad charger plugs into. */
   chargeLink: { radius: 0.02, length: 0.008, offset: [0, -0.1, 0], color: '#1c1c1e', plug: '#c9a24a' },
-  /** Charge link II: a second ring round the first. */
+  /** Charge converter: a second ring round the lead, or round the stock socket. */
   chargeLink2: { radius: 0.024, length: 0.006, offset: [0, -0.104, 0] },
-  /** Blade tint for the reshaped rotors. */
+  /** Blade tint for the efficient blades. */
   rotors: { color: '#e08a4c' },
-  /** Rotors II: a brighter tint and slightly longer tips. */
+  /** Stronger motors: a brighter tint and slightly longer tips. */
   rotors2: { color: '#f2c14e', tipScale: 1.05 },
   /** Camera II: a zoom barrel under the camera, pointing down and forward. */
   camera: { radius: 0.013, length: 0.035, offset: [0, -0.02, -0.004], tilt: 0.4, color: '#2a2a2e', ring: '#c9a24a' },
@@ -344,6 +350,8 @@ const upgradeLook = {
    * from hip to foot (measured off the leg mesh), and a flat pad under the foot. Metres.
    */
   legs: { sleeveFrom: 0.45, sleeveTo: 0.78, sleeveLength: 0.13, sleeveRadius: 0.011, pad: 0.04, padHeight: 0.008, color: '#d0643a' },
+  /** Thicker legs: a plain sleeve on each strut, without the wide pads. */
+  legsThick: { sleeveFrom: 0.38, sleeveTo: 0.7, sleeveLength: 0.11, sleeveRadius: 0.009, color: '#8a6a4a' },
   /** A violet sheen on the cells. */
   coating: { color: '#5a4f9a', amount: 0.35 },
   /** Reaction-wheel puck on the panel, beside the mast. */
@@ -367,6 +375,9 @@ const legs = upgradeLook.legs
 const sleeveGeometry = new CylinderGeometry(legs.sleeveRadius, legs.sleeveRadius, legs.sleeveLength, 10)
 const padGeometry = new CylinderGeometry(legs.pad, legs.pad * 1.1, legs.padHeight, 16)
 const legMaterial = new MeshStandardMaterial({ color: legs.color, metalness: 0.6, roughness: 0.4 })
+const thickLegs = upgradeLook.legsThick
+const thickSleeveGeometry = new CylinderGeometry(thickLegs.sleeveRadius, thickLegs.sleeveRadius, thickLegs.sleeveLength, 10)
+const thickLegMaterial = new MeshStandardMaterial({ color: thickLegs.color, metalness: 0.55, roughness: 0.45 })
 const gyroGeometry = new CylinderGeometry(upgradeLook.gyro.radius, upgradeLook.gyro.radius, upgradeLook.gyro.height, 20)
 const gyroHubGeometry = new BoxGeometry(upgradeLook.gyro.radius * 1.6, upgradeLook.gyro.height * 1.15, 0.008)
 const gyroMaterial = new MeshStandardMaterial({ color: upgradeLook.gyro.color, metalness: 0.8, roughness: 0.3 })
@@ -383,7 +394,7 @@ function wrapGeometry(pack: BoxGeometry, size: readonly number[]): BoxGeometry {
   let wrap = wrapGeometries.get(pack)
   if (!wrap) {
     const margin = upgradeLook.heater.margin
-    wrap = new BoxGeometry(size[0] + margin, size[1] - 0.02, size[2] + margin)
+    wrap = new BoxGeometry(size[0] + margin, size[1] - margin, size[2] + margin)
     wrapGeometries.set(pack, wrap)
   }
   return wrap
@@ -393,6 +404,8 @@ const mast2Geometry = new CylinderGeometry(antenna2.radius, antenna2.radius, ant
 mast2Geometry.translate(0, antenna2.height / 2, 0)
 const barGeometry = new BoxGeometry(antenna2.bar, 0.004, 0.004)
 const antenna2Material = new MeshStandardMaterial({ color: antenna2.color, metalness: 0.5, roughness: 0.4 })
+const transmitterGeometry = new BoxGeometry(...antenna2.box)
+const transmitterMaterial = new MeshStandardMaterial({ color: '#c9a24a', metalness: 0.65, roughness: 0.35 })
 const solar2Geometry = new BoxGeometry(...upgradeLook.solar2.size)
 const solar2Material = new MeshStandardMaterial({ color: upgradeLook.solar2.color, metalness: 0.45, roughness: 0.25 })
 const chargeLeadGeometry = new CylinderGeometry(upgradeLook.chargeLink.radius, upgradeLook.chargeLink.radius, upgradeLook.chargeLink.length, 16)
@@ -459,22 +472,15 @@ const tintColors: Partial<Record<UpgradePart, Color>> = {
 }
 const rotors2Color = new Color(upgradeLook.rotors2.color)
 
-/** Meshes keyed here never grow in: the lower tiers of a part already on the craft. */
+/** Meshes keyed here never grow in: hardware already on the craft. */
 const fixedMeshes = 'fixed'
 
-type Levels = Map<UpgradePart, number>
-
-function levelsKey(levels: Levels): string {
-  return [...levels].map(([part, level]) => `${part}:${level}`).sort().join(',')
+function idsKey(ids: readonly string[]): string {
+  return [...new Set(ids)].sort().join(',')
 }
 
-function parseLevels(key: string): Levels {
-  const levels: Levels = new Map()
-  for (const entry of key.split(',')) {
-    const [part, level] = entry.split(':')
-    if (part && level) levels.set(part as UpgradePart, Number(level))
-  }
-  return levels
+function parseIds(key: string): Set<string> {
+  return new Set(key.split(',').filter(Boolean))
 }
 const coatingColor = new Color(upgradeLook.coating.color)
 
@@ -485,11 +491,11 @@ function smooth(t: number): number {
 }
 
 type FittedUpgrades = {
-  /** Hardware meshes per part, so the one being fitted can grow in; the rest under `fixedMeshes`. */
-  meshes: Map<UpgradePart | typeof fixedMeshes, Mesh[]>
+  /** Hardware meshes per upgrade id, so the one being fitted can grow in; the rest under `fixedMeshes`. */
+  meshes: Map<string, Mesh[]>
   /** Long blades are on, or going on. */
   longBlades: boolean
-  /** Rotors II's longer tips are on, or going on. */
+  /** Stronger motors' longer tips are on, or going on. */
   rotorTips: boolean
   /** Spinning reaction wheels. */
   spinners: Object3D[]
@@ -594,106 +600,110 @@ function hang(leg: Object3D, mesh: Mesh, position: Vector3, quaternion: Quaterni
 }
 
 /**
- * Puts on the hardware for the `owned` part levels, and for `withFitting`, the
- * levels counting the upgrade Percy is fitting now (its new tier grows in).
+ * Puts on the hardware for the owned upgrade ids, and for `withFitting`, the
+ * ids counting the upgrade Percy is fitting now (its new hardware grows in).
  * Tints only change once a part is owned.
  */
 function fitUpgrades(
   model: Object3D,
-  owned: Levels,
-  withFitting: Levels,
+  owned: Set<string>,
+  withFitting: Set<string>,
   rotors: (Object3D | undefined)[],
 ): FittedUpgrades {
-  const level = (part: UpgradePart) => withFitting.get(part) ?? 0
-  const meshes = new Map<UpgradePart | typeof fixedMeshes, Mesh[]>()
+  const has = (id: string) => withFitting.has(id)
+  const meshes = new Map<string, Mesh[]>()
   const added: Mesh[] = []
   const spinners: Object3D[] = []
   const joints: Object3D[] = []
-  /** `tier` is the part tier the mesh belongs to: above the owned level, it is being fitted and grows in. */
-  const keep = (part: UpgradePart, mesh: Mesh, tier = 1) => {
+  /** Meshes for an upgrade already owned stay fixed; the one being fitted grows in. */
+  const keep = (id: string, mesh: Mesh) => {
     mesh.castShadow = true
     added.push(mesh)
-    const key = tier > (owned.get(part) ?? 0) ? part : fixedMeshes
+    const key = owned.has(id) ? fixedMeshes : id
     const list = meshes.get(key) ?? []
     list.push(mesh)
     meshes.set(key, list)
     return mesh
   }
-  const fit = (part: UpgradePart, point: string, mesh: Mesh, offset: readonly number[], tier = 1) => {
+  const fit = (id: string, point: string, mesh: Mesh, offset: readonly number[]) => {
     const anchor = model.getObjectByName(point)
     if (!anchor) return null
     mesh.position.set(offset[0] ?? 0, offset[1] ?? 0, offset[2] ?? 0)
     anchor.add(mesh)
-    return keep(part, mesh, tier)
+    return keep(id, mesh)
   }
   // Battery packs, one list so the heater can wrap each.
-  const packs: { geometry: BoxGeometry; size: readonly number[]; offset: readonly number[]; tier: number }[] = []
-  const batteryLevel = level('battery')
-  if (batteryLevel >= 1) packs.push({ geometry: batteryGeometry, size: upgradeLook.battery.size, offset: upgradeLook.battery.offset, tier: 1 })
-  if (batteryLevel >= 2) packs.push({ geometry: battery2Geometry, size: upgradeLook.battery2.size, offset: upgradeLook.battery2.offset, tier: 2 })
-  for (const pack of packs) {
-    fit('battery', 'attach_battery', new Mesh(pack.geometry, batteryMaterial), pack.offset, pack.tier)
-    fit('battery', 'attach_battery', new Mesh(pack.tier === 1 ? strapGeometry : strap2Geometry, strapMaterial), pack.offset, pack.tier)
+  const packs: { geometry: BoxGeometry; size: readonly number[]; offset: readonly number[]; id: string }[] = []
+  if (has('battery-pack')) packs.push({ geometry: batteryGeometry, size: upgradeLook.battery.size, offset: upgradeLook.battery.offset, id: 'battery-pack' })
+  if (has('battery-dense')) {
+    const offset = has('battery-pack') ? upgradeLook.battery2.offset : upgradeLook.battery.offset
+    packs.push({ geometry: battery2Geometry, size: upgradeLook.battery2.size, offset, id: 'battery-dense' })
   }
-  if (batteryLevel >= 3) {
+  for (const pack of packs) {
+    fit(pack.id, 'attach_battery', new Mesh(pack.geometry, pack.id === 'battery-dense' ? battery3Material : batteryMaterial), pack.offset)
+    fit(pack.id, 'attach_battery', new Mesh(pack.id === 'battery-pack' ? strapGeometry : strap2Geometry, strapMaterial), pack.offset)
+  }
+  if (has('battery-deep')) {
     const [x, y, z] = upgradeLook.battery3.offset
     for (const side of [1, -1]) {
       const offset = [x * side, y, z]
-      fit('battery', 'attach_battery', new Mesh(battery3Geometry, battery3Material), offset, 3)
-      packs.push({ geometry: battery3Geometry, size: upgradeLook.battery3.size, offset, tier: 3 })
+      fit('battery-deep', 'attach_battery', new Mesh(battery3Geometry, battery3Material), offset)
+      packs.push({ geometry: battery3Geometry, size: upgradeLook.battery3.size, offset, id: 'battery-deep' })
     }
   }
-  if (level('heater') >= 1) {
+  if (has('heater-1')) {
     const heater = upgradeLook.heater
     if (packs.length === 0) {
-      fit('heater', 'attach_battery', new Mesh(blanketGeometry, heaterMaterial), heater.blanketOffset)
+      fit('heater-1', 'attach_battery', new Mesh(blanketGeometry, heaterMaterial), heater.blanketOffset)
     }
     for (const pack of packs) {
-      fit('heater', 'attach_battery', new Mesh(wrapGeometry(pack.geometry, pack.size), heaterMaterial), pack.offset)
+      fit('heater-1', 'attach_battery', new Mesh(wrapGeometry(pack.geometry, pack.size), heaterMaterial), pack.offset)
     }
   }
-  const antennaLevel = level('antenna')
-  if (antennaLevel >= 1) {
-    fit('antenna', 'attach_solar', new Mesh(mastGeometry, antennaMaterial), [0, 0, 0])
-    fit('antenna', 'attach_solar', new Mesh(tipGeometry, antennaMaterial), [0, upgradeLook.antenna.height, 0])
+  if (has('antenna-mast')) {
+    fit('antenna-mast', 'attach_solar', new Mesh(mastGeometry, antennaMaterial), [0, 0, 0])
+    fit('antenna-mast', 'attach_solar', new Mesh(tipGeometry, antennaMaterial), [0, upgradeLook.antenna.height, 0])
   }
-  if (antennaLevel >= 2) {
-    const top = upgradeLook.antenna.height + antenna2.height
-    fit('antenna', 'attach_solar', new Mesh(mast2Geometry, antenna2Material), [0, upgradeLook.antenna.height, 0], 2)
-    fit('antenna', 'attach_solar', new Mesh(barGeometry, antenna2Material), [0, top - 0.03, 0], 2)
-    fit('antenna', 'attach_solar', new Mesh(tipGeometry, antenna2Material), [0, top, 0], 2)
+  if (has('antenna-power')) {
+    const mastTop = has('antenna-mast') ? upgradeLook.antenna.height : antenna2.height
+    if (!has('antenna-mast')) {
+      fit('antenna-power', 'attach_solar', new Mesh(mast2Geometry, antenna2Material), [0, 0, 0])
+    }
+    fit('antenna-power', 'attach_solar', new Mesh(transmitterGeometry, transmitterMaterial), [0.03, 0.01, 0])
+    fit('antenna-power', 'attach_solar', new Mesh(barGeometry, antenna2Material), [0, mastTop, 0])
   }
-  if (level('solar') >= 1) {
-    fit('solar', 'attach_solar', new Mesh(solarGeometry, solarMaterial), upgradeLook.solar.offset)
+  if (has('solar-wide')) {
+    fit('solar-wide', 'attach_solar', new Mesh(solarGeometry, solarMaterial), upgradeLook.solar.offset)
   }
-  if (level('solar') >= 2) {
-    fit('solar', 'attach_solar', new Mesh(solar2Geometry, solar2Material), upgradeLook.solar2.offset, 2)
+  if (has('solar-grade')) {
+    const offset = has('solar-wide') ? upgradeLook.solar2.offset : upgradeLook.solar.offset
+    fit('solar-grade', 'attach_solar', new Mesh(solar2Geometry, solar2Material), offset)
   }
-  if (level('chargeLink') >= 1) {
-    fit('chargeLink', 'attach_battery', new Mesh(chargeLeadGeometry, chargeLeadMaterial), upgradeLook.chargeLink.offset)
-    fit('chargeLink', 'attach_battery', new Mesh(chargePlugGeometry, chargePlugMaterial), upgradeLook.chargeLink.offset)
+  if (has('charge-lead')) {
+    fit('charge-lead', 'attach_battery', new Mesh(chargeLeadGeometry, chargeLeadMaterial), upgradeLook.chargeLink.offset)
+    fit('charge-lead', 'attach_battery', new Mesh(chargePlugGeometry, chargePlugMaterial), upgradeLook.chargeLink.offset)
   }
-  if (level('chargeLink') >= 2) {
-    fit('chargeLink', 'attach_battery', new Mesh(chargeLead2Geometry, chargeLeadMaterial), upgradeLook.chargeLink2.offset, 2)
-    fit('chargeLink', 'attach_battery', new Mesh(chargePlugGeometry, chargePlugMaterial), upgradeLook.chargeLink2.offset, 2)
+  if (has('charge-converter')) {
+    fit('charge-converter', 'attach_battery', new Mesh(chargeLead2Geometry, chargeLeadMaterial), upgradeLook.chargeLink2.offset)
+    fit('charge-converter', 'attach_battery', new Mesh(chargePlugGeometry, chargePlugMaterial), upgradeLook.chargeLink2.offset)
   }
-  if (level('gyro') >= 1) {
-    const wheel = fit('gyro', 'attach_solar', new Mesh(gyroGeometry, gyroMaterial), upgradeLook.gyro.offset)
+  if (has('gyro-1')) {
+    const wheel = fit('gyro-1', 'attach_solar', new Mesh(gyroGeometry, gyroMaterial), upgradeLook.gyro.offset)
     if (wheel) {
       const hub = new Mesh(gyroHubGeometry, gyroHubMaterial)
       wheel.add(hub)
       spinners.push(wheel)
     }
   }
-  if (level('camera') >= 1) {
-    const barrel = fit('camera', 'attach_camera', new Mesh(barrelGeometry, barrelMaterial), cam.offset)
+  if (has('camera-2')) {
+    const barrel = fit('camera-2', 'attach_camera', new Mesh(barrelGeometry, barrelMaterial), cam.offset)
     if (barrel) {
       barrel.rotation.x = cam.tilt
       barrel.add(new Mesh(ringGeometry, ringMaterial))
     }
   }
-  if (level('filter') >= 1) {
-    const wheel = fit('filter', 'attach_camera', new Mesh(filterWheelGeometry, filterWheelMaterial), filterLook.offset)
+  if (has('filter-1')) {
+    const wheel = fit('filter-1', 'attach_camera', new Mesh(filterWheelGeometry, filterWheelMaterial), filterLook.offset)
     if (wheel) {
       for (const angle of [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3]) {
         const glass = new Mesh(filterGlassGeometry, filterGlassMaterial)
@@ -703,46 +713,49 @@ function fitUpgrades(
       }
     }
   }
-  if (level('spectrometer') >= 1) {
+  if (has('spectrometer')) {
     const box = fit('spectrometer', 'attach_spectrometer', new Mesh(specGeometry, specMaterial), spec.offset)
     box?.add(new Mesh(specWindowGeometry, specWindowMaterial))
   }
-  if (level('flashlight') >= 1) {
-    const housing = fit('flashlight', 'attach_camera', new Mesh(lampGeometry, lampMaterial), lamp.offset)
+  if (has('light-1')) {
+    const housing = fit('light-1', 'attach_camera', new Mesh(lampGeometry, lampMaterial), lamp.offset)
     housing?.add(new Mesh(lensGeometry, lensMaterial))
   }
-  if (level('sampler') >= 1) {
-    const head = fit('sampler', 'attach_sampler', new Mesh(drillBodyGeometry, drillMaterial), drill.offset)
-    head?.add(new Mesh(drillBitGeometry, drillBitMaterial))
-  }
   let arm: SampleArmRig | null = null
-  const sampleAnchor = level('scoop') >= 1 ? model.getObjectByName('attach_sampler') : undefined
+  const sampleAnchor = has('scoop-1') || has('sampler-1') ? model.getObjectByName('attach_sampler') : undefined
   if (sampleAnchor) {
     // The knob always shows, so the scoop can be seen to be fitted; the rod hides inside until F.
-    const knob = keep('scoop', new Mesh(scoopKnobGeometry, scoopKnobMaterial))
+    const knob = keep('scoop-1', new Mesh(scoopKnobGeometry, scoopKnobMaterial))
     knob.position.set(...scoopLook.shoulder)
     sampleAnchor.add(knob)
     const pivot = new Group()
     pivot.position.set(...scoopLook.shoulder)
     const sections = scoopSectionGeometries.map((geometry) => {
-      const section = keep('scoop', new Mesh(geometry, scoopMaterial))
+      const section = keep('scoop-1', new Mesh(geometry, scoopMaterial))
       section.visible = false
       pivot.add(section)
       return section
     })
     const tip = new Group()
     tip.visible = false
-    tip.add(keep('scoop', new Mesh(scoopCupGeometry, scoopMaterial)))
+    if (has('sampler-1')) {
+      // Drill sampler: the coring bit sits on the scoop arm, not as a separate hanging tool.
+      const head = keep('sampler-1', new Mesh(drillBodyGeometry, drillMaterial))
+      tip.add(head)
+      head.add(keep('sampler-1', new Mesh(drillBitGeometry, drillBitMaterial)))
+    } else {
+      tip.add(keep('scoop-1', new Mesh(scoopCupGeometry, scoopMaterial)))
+    }
     pivot.add(tip)
     sampleAnchor.add(pivot)
     joints.push(knob, pivot)
     arm = { anchor: sampleAnchor, pivot, sections, tip }
   }
-  if (level('radar') >= 1) {
-    const plate = fit('radar', 'attach_radar', new Mesh(radarGeometry, radarMaterial), radarLook.offset)
+  if (has('radar-1')) {
+    const plate = fit('radar-1', 'attach_radar', new Mesh(radarGeometry, radarMaterial), radarLook.offset)
     plate?.add(new Mesh(radarEdgeGeometry, radarEdgeMaterial))
   }
-  if (level('legs') >= 1) {
+  if (has('legs-thick') || has('legs-1')) {
     model.updateMatrixWorld(true)
     const modelInverse = new Matrix4().copy(model.matrixWorld).invert()
     for (const id of legIds) {
@@ -755,22 +768,30 @@ function fitUpgrades(
       const along = legAxis.subVectors(strut.foot, strut.hip)
       const length = along.length()
       along.divideScalar(length)
-      const middle = (legs.sleeveFrom + legs.sleeveTo) / 2
-      legPoint.copy(strut.hip).addScaledVector(along, length * middle)
-      legQuat.setFromUnitVectors(yAxis, along)
-      hang(leg, keep('legs', new Mesh(sleeveGeometry, legMaterial)), legPoint, legQuat)
-      // The pad lies flat under the foot.
-      legPoint.set(strut.foot.x, strut.bottom + legs.padHeight / 2, strut.foot.z)
-      legQuat.identity()
-      hang(leg, keep('legs', new Mesh(padGeometry, legMaterial)), legPoint, legQuat)
+      if (has('legs-thick')) {
+        const middle = (thickLegs.sleeveFrom + thickLegs.sleeveTo) / 2
+        legPoint.copy(strut.hip).addScaledVector(along, length * middle)
+        legQuat.setFromUnitVectors(yAxis, along)
+        hang(leg, keep('legs-thick', new Mesh(thickSleeveGeometry, thickLegMaterial)), legPoint, legQuat)
+      }
+      if (has('legs-1')) {
+        const middle = (legs.sleeveFrom + legs.sleeveTo) / 2
+        legPoint.copy(strut.hip).addScaledVector(along, length * middle)
+        legQuat.setFromUnitVectors(yAxis, along)
+        hang(leg, keep('legs-1', new Mesh(sleeveGeometry, legMaterial)), legPoint, legQuat)
+        // The pad lies flat under the foot.
+        legPoint.set(strut.foot.x, strut.bottom + legs.padHeight / 2, strut.foot.z)
+        legQuat.identity()
+        hang(leg, keep('legs-1', new Mesh(padGeometry, legMaterial)), legPoint, legQuat)
+      }
     }
   }
 
   // Tints: swap in tinted copies and put the originals back on cleanup.
   const swapped: { mesh: Mesh; original: Material | Material[] }[] = []
-  const tints = (['rotors'] as const).filter((part) => owned.has(part))
-  const rotors2 = (owned.get('rotors') ?? 0) >= 2
-  if (tints.length > 0) {
+  const efficient = owned.has('rotors-1')
+  const motors = owned.has('rotors-motors')
+  if (efficient || motors) {
     for (const rotor of rotors) {
       rotor?.traverse((child) => {
         if (!(child instanceof Mesh)) return
@@ -779,8 +800,8 @@ function fitUpgrades(
           const copy = material.clone()
           const color = (copy as Partial<MeshStandardMaterial>).color
           if (color instanceof Color) {
-            for (const part of tints) color.lerp(tintColors[part]!, 0.6)
-            if (rotors2) color.lerp(rotors2Color, 0.45)
+            if (efficient) color.lerp(tintColors.rotors!, 0.6)
+            if (motors) color.lerp(rotors2Color, 0.45)
           }
           return copy
         }
@@ -789,7 +810,7 @@ function fitUpgrades(
       })
     }
   }
-  if (owned.has('coating')) {
+  if (owned.has('coating-1')) {
     model.getObjectByName('solar_panel')?.traverse((child) => {
       if (!(child instanceof Mesh) || Array.isArray(child.material)) return
       const original = child.material as Material
@@ -805,8 +826,8 @@ function fitUpgrades(
 
   return {
     meshes,
-    longBlades: level('longBlades') >= 1,
-    rotorTips: level('rotors') >= 2,
+    longBlades: has('rotors-long'),
+    rotorTips: has('rotors-motors'),
     spinners,
     arm,
     dispose() {

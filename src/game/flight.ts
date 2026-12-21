@@ -57,6 +57,13 @@ export type FlightConfig = SurfaceTuning &
   /** How fast collective tracks a vertical-speed target in assisted mode, per second. */
   hoverCollectiveRate: number
   /**
+   * Assisted hover (no power input): collective and rotor never go above this, so a
+   * fall is caught more slowly than full power would. Holding Space still opens to 1.
+   */
+  hoverRotorMax: number
+  /** Assisted, holding power down: collective and rotor never go above this. */
+  descentRotorMax: number
+  /**
    * Assisted, while pitching or rolling: share of the lift lost to tilt that
    * power makes up, 0..1. Below 1 the craft still sinks a little in a turn.
    */
@@ -527,9 +534,10 @@ export function stepFlight(
       const target = tilting && collectiveIn >= 0
         ? Math.max(tiltHoverCollective(s, agl, assist, config), sinkingFast ? hoverCollective(s, agl, floor, config) : 0)
         : hoverCollective(s, agl, s.assistedClimb, config)
+      const cap = assistedRotorCap(collectiveIn, s.velocity.y, config)
       const step = config.hoverCollectiveRate * dt
-      const delta = clamp(target - s.collective, -step, step)
-      s.collective = clamp(s.collective + delta, 0, 1)
+      const delta = clamp(Math.min(target, cap) - s.collective, -step, step)
+      s.collective = clamp(s.collective + delta, 0, cap)
     }
   } else {
     s.groundIdle = 0
@@ -725,9 +733,10 @@ function applyCollective(
   if (!tilting) {
     // With a foot down the assist only lowers power. A cut rotor stays cut until power up.
     const target = hoverCollective(state, agl, state.assistedClimb, config)
+    const cap = assistedRotorCap(0, state.velocity.y, config)
     const step = config.hoverCollectiveRate * dt
-    const delta = clamp(target - state.collective, -step, 0)
-    state.collective = clamp(state.collective + delta, 0, 1)
+    const delta = clamp(Math.min(target, cap) - state.collective, -step, 0)
+    state.collective = clamp(state.collective + delta, 0, cap)
   }
 }
 
@@ -770,6 +779,17 @@ export function simulateFlight(
     if (next.crashed) return next
   }
   return next
+}
+
+/**
+ * Assisted rotor ceiling: 80% while holding power down, 90% while hovering and
+ * falling, otherwise full. Holding Space still opens to 1, and a tilt can still
+ * ask for more than 90% to hold height.
+ */
+function assistedRotorCap(collectiveIn: number, verticalSpeed: number, config: FlightConfig): number {
+  if (collectiveIn < 0) return config.descentRotorMax
+  if (collectiveIn <= 0 && verticalSpeed < -1) return config.hoverRotorMax
+  return 1
 }
 
 function hoverCollective(state: FlightState, agl: number, climb: number, config: FlightConfig): number {

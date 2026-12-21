@@ -66,6 +66,7 @@ import {
   departureReady,
   initialRover,
   roverAtScience,
+  roverDrivePlan,
   roverPose,
   roverPoseAt,
   roverScienceEta,
@@ -80,7 +81,6 @@ import {
   type RoverState,
 } from './rover.ts'
 import { stepVisit } from './roverVisit.ts'
-import { finishRepair } from './legs.ts'
 import { roverVisitTuning } from '../config/rover.ts'
 import { addSeconds, clockAt, formatLocalTime, marsHourSeconds, secondsToSunrise, startSeconds, sunAt, sunFactor } from './time.ts'
 import {
@@ -96,6 +96,7 @@ import {
   hasLandingLight,
   instrumentsFor,
   newlyOffered,
+  normalizeOwned,
   percyChargeFor,
   powerConfigFor,
   powerFor,
@@ -141,9 +142,9 @@ export type Campaign = {
   owned: string[]
   /** 0 is a clean solar panel, 1 is fully coated. */
   panelDust: number
-  /** Landing leg damage, 0 sound … 1 the next hard landing breaks a leg (src/game/legs.ts). */
+  /** Kept so older saves still load. Landings no longer add damage. */
   legDamage: number
-  /** Null means the pad. */
+  /** Null means the landing pad on the ground beside Percy. */
   spawn: CraftSpawn | null
   /**
    * Real seconds Ginny has sat near Percy without using it (besideWaitSeconds).
@@ -212,6 +213,11 @@ export type Campaign = {
   hint: string
   /** Bumps whenever hint changes, so the HUD can time the line out. */
   hintId: number
+  /**
+   * Parked on the ground, not crashed. Not saved: a tick or a wait sets it.
+   * Fleeting urgent missions open only while this is true.
+   */
+  landed?: boolean
 }
 
 /** One update in the log. `at` is campaign seconds; dismissing it marks it read. */
@@ -294,6 +300,7 @@ export function createCampaign(): Campaign {
     log: [],
     hint: '',
     hintId: 0,
+    landed: true,
   }
 }
 
@@ -328,15 +335,22 @@ export function campaignFromSave(saved: {
   seen?: string[]
   log?: LogEntry[]
 }): Campaign {
-  return {
+  const owned = normalizeOwned(saved.owned ?? [])
+  const rover = saved.rover ?? initialRover()
+  // Pre-chain saves can be partway along a drive, beyond a newly required photo.
+  // Percy cannot reverse, so treat the area already left as passed on migration.
+  const underway = rover.distance > roverRoute.stopDistances[rover.stop]
+  const legacy = !saved.missions.some((state) => state.id === 'land-on-pad')
+  const restored = normalizeMissions(saved.missions, missions, rover.stop + (legacy && underway ? 1 : 0))
+  const campaign: Campaign = {
     absSeconds: saved.absSeconds,
     batteryWh: saved.batteryWh,
     insight: saved.insight,
     missions: refreshAvailability(
-      normalizeMissions(saved.missions, missions),
+      restored,
       missions,
-      saved.rover?.stop ?? initialRover().stop,
-      saved.owned ?? [],
+      rover.stop,
+      owned,
       saved.absSeconds,
       saved.finds ?? [],
     ).states,
@@ -345,8 +359,8 @@ export function campaignFromSave(saved: {
       ...item,
       transfer: { ...item.transfer },
     })),
-    rover: saved.rover ? { ...saved.rover } : initialRover(),
-    owned: saved.owned ? [...saved.owned] : [],
+    rover: { ...rover },
+    owned,
     panelDust: saved.panelDust ?? 0,
     legDamage: saved.legDamage ?? 0,
     spawn: saved.spawn ? { ...saved.spawn } : null,
@@ -373,7 +387,11 @@ export function campaignFromSave(saved: {
     log: (saved.log ?? []).map((item) => ({ ...item })),
     hint: '',
     hintId: 0,
+    landed: true,
   }
+  // Load is treated as landed: saves and resume points are written on the ground.
+  const loaded = { ...campaign, outbound: releaseReadyFiles(campaign) }
+  return announceFleeting(loaded, restored)
 }
 
 /** An older save's explored mask: the start, and round where Percy is now. */
@@ -476,10 +494,10 @@ export function isNewMission(campaign: Pick<Campaign, 'seen'>, id: string): bool
 /**
  * The shutter (P). Any picture can be taken at any time; the scene keeps every one
  * in the gallery. It counts for the focused mission first, then any other one on
- * the board, wherever it fits; a counted shot is stored and starts sending to the
- * rover. The board's checklist shows it, so nothing is said. A picture that fits
- * nothing says why only when Ginny was plainly lining up a shot: it explains the
- * shot nearest to her (samples are F, not P).
+ * the board, wherever it fits; a counted shot is stored. Files start sending only
+ * once every picture for that mission is in. The board's checklist shows it, so
+ * nothing is said. A picture that fits nothing says why only when Ginny was
+ * plainly lining up a shot: it explains the shot nearest to her (samples are F, not P).
  */
 export function takePhoto(campaign: Campaign, shutter: ShutterContext): Campaign {
   const ctx = equipContext(campaign, shutter)
@@ -497,20 +515,43 @@ export function takePhoto(campaign: Campaign, shutter: ShutterContext): Campaign
     bytes: shot.bytes,
     agl: ctx.agl,
   }
-  const outbound: Outbound = {
-    fileId: file.id,
-    missionId: def.id,
-    transfer: beginTransfer(shot.bytes),
-    baseInsight: def.insight,
-  }
-  return {
+  const next: Campaign = {
     ...campaign,
     focus: def.id,
     seen: campaign.seen.includes(def.id) ? campaign.seen : [...campaign.seen, def.id],
     missions: recordShot(campaign.missions, def, index),
     files: [...campaign.files, file],
-    outbound: [...campaign.outbound, outbound],
   }
+  return { ...next, outbound: releaseReadyFiles(next) }
+}
+
+/** True when every shot that makes a file is stored. Samples and arrivals make none. */
+function picturesTaken(def: MissionDef, state: MissionState | undefined): boolean {
+  if (!state) return false
+  return def.shots.every((shot, index) => shot.bytes <= 0 || state.taken.includes(index))
+}
+
+/**
+ * Queues stored files whose mission has every picture in. Files already sending
+ * stay as they are, so an older save mid-survey keeps its place.
+ */
+export function releaseReadyFiles(campaign: Campaign): Outbound[] {
+  const outbound = [...campaign.outbound]
+  const queued = new Set(outbound.map((item) => item.fileId))
+  for (const file of campaign.files) {
+    if (queued.has(file.id)) continue
+    const def = missionById(missions, file.missionId)
+    const state = campaign.missions.find((mission) => mission.id === file.missionId)
+    if (!def || !picturesTaken(def, state)) continue
+    outbound.push({
+      fileId: file.id,
+      missionId: file.missionId,
+      transfer: beginTransfer(file.bytes),
+      baseInsight: def.insight,
+    })
+    queued.add(file.id)
+  }
+  return outbound
 }
 
 /**
@@ -535,13 +576,20 @@ export function takeSampleNow(campaign: Campaign, shutter: ShutterContext): Camp
 export const landOnPadHint = "Land on Percy's pad."
 
 /**
- * F on Percy's pad: open the sample box for its arm. Every carried sample goes into
- * the lab. Ginny must be parked on the pad with the rotors stopped.
+ * Hand-over on Percy's pad: the arm takes every carried sample into the lab.
+ * Ginny must be parked on the pad with the rotors stopped. The live game calls
+ * this on its own once those are true; tests may still call it directly.
  */
 export function handOverNow(campaign: Campaign, onPad: boolean, rotorsStopped: boolean): Campaign {
   if (campaign.carried.length === 0) return campaign
   if (!onPad) return hint(campaign, landOnPadHint)
   if (!rotorsStopped) return hint(campaign, 'Stop the rotors first, so Percy\'s arm can reach the sample box.')
+  return handOver(campaign)
+}
+
+/** Parked on the pad with the rotors stopped: Percy takes any carried sample that fits. */
+export function autoHandOver(campaign: Campaign, onPad: boolean, rotorsStopped: boolean): Campaign {
+  if (!onPad || !rotorsStopped || campaign.carried.length === 0) return campaign
   return handOver(campaign)
 }
 
@@ -641,6 +689,7 @@ export function equipContext(campaign: Campaign, ctx: ShutterContext): ShutterCo
     freeSlots: freeSlots(campaign),
     // Zoomed in, pictures count from farther (src/game/zoom.ts), up to the camera's top zoom.
     radiusScale: zoomReachScale(clampZoom(ctx.view?.zoom ?? 1, maxZoomFor(campaign.owned))),
+    roverStop: campaign.rover.stop,
     roverWorkingHint: ctx.roverWorking ? undefined : roverWorkLine(campaign),
     // Percy's heading for pictures from one side of it, and the dust devil while it lasts.
     rover: { ...ctx.rover, yaw: ctx.rover.yaw ?? roverPose(campaign.rover).yaw },
@@ -656,6 +705,38 @@ export function urgentMissions(campaign: Pick<Campaign, 'missions'>): { def: Mis
   return openMissions(campaign.missions, missions)
     .filter((item) => item.def.urgent != null)
     .sort((a, b) => Number(b.def.urgent === 'rescue') - Number(a.def.urgent === 'rescue'))
+}
+
+/** True when Ginny is on the ground. Omitted (tests, sleeps, loads) counts as landed. */
+export function ginnyLanded(campaign: Pick<Campaign, 'landed'>): boolean {
+  return campaign.landed !== false
+}
+
+const fleetingFinds = new Set(missions.flatMap((def) => def.urgent === 'fleeting' ? def.finds : []))
+
+/** Announce a fleeting sighting when its timer actually starts, including on load. */
+function announceFleeting(campaign: Campaign, before: readonly MissionState[]): Campaign {
+  let messages = campaign.messages
+  for (const def of missions) {
+    if (def.urgent !== 'fleeting') continue
+    if (before.find((state) => state.id === def.id)?.status !== 'locked') continue
+    if (campaign.missions.find((state) => state.id === def.id)?.status !== 'available') continue
+    for (const find of def.finds) {
+      const id = `find-${find}`
+      const text = findById(find)?.text
+      if (text && !messages.some((message) => message.id === id)) {
+        messages = [...messages, { id, text, at: campaign.absSeconds, read: false }]
+      }
+    }
+  }
+  return messages === campaign.messages ? campaign : { ...campaign, messages }
+}
+
+/** Landed from this tick: grounded wins, airborne is not landed, otherwise keep the last value. */
+export function landedFromTick(campaign: Pick<Campaign, 'landed'>, tick: Pick<CampaignTick, 'airborne' | 'grounded'>): boolean {
+  if (tick.grounded === true) return true
+  if (tick.airborne === true || tick.grounded === false) return false
+  return ginnyLanded(campaign)
 }
 
 /**
@@ -674,8 +755,8 @@ export function freeRover(campaign: Campaign): Campaign {
 
 /** When Percy is next at work with its arm on a rock, for the board and the shutter. */
 export function roverWorkLine(campaign: Pick<Campaign, 'rover' | 'missions' | 'absSeconds'>): string {
-  const canDepart = departureReady(campaign.rover.stop, campaign.missions, campaign.absSeconds)
-  const eta = roverScienceEta(campaign.rover, campaign.absSeconds, canDepart)
+  const plan = roverDrivePlan(campaign.rover, campaign.missions, campaign.absSeconds)
+  const eta = roverScienceEta(campaign.rover, campaign.absSeconds, plan.canDepart, roverRoute, roverTuning, timeTuning, plan)
   if (!eta) return 'Percy has no science stop coming up: it works rocks on its drives between stops.'
   if (eta.seconds <= 0) return `Percy is at work now, about ${formatDuration(eta.workLeft)} left.`
   const at = formatLocalTime(clockAt(campaign.absSeconds + eta.seconds, timeTuning))
@@ -741,12 +822,13 @@ export function readMessages(campaign: Campaign): Campaign {
 }
 
 /**
- * Puts every mission that is ready on the board at once: a stop's whole plan when
- * Percy arrives, and follow-ups the moment what they need is done. No waiting on
- * Earth (docs/missions.md). `lead` is a notice to show first (an award), so the
- * news does not hide it.
+ * Opens the next chain mission when the current one completes, including after a
+ * sample analysis. Urgent events may sit beside it. No waiting on Earth
+ * (docs/missions.md). `lead` is a notice to show first (an award), so the news
+ * does not hide it.
  */
 export function refreshMissions(campaign: Campaign, lead = ''): Campaign {
+  const before = campaign.missions
   const refreshed = refreshAvailability(
     campaign.missions,
     missions,
@@ -754,10 +836,12 @@ export function refreshMissions(campaign: Campaign, lead = ''): Campaign {
     campaign.owned,
     campaign.absSeconds,
     campaign.finds,
+    Infinity,
+    ginnyLanded(campaign),
   )
-  // Optional missions left too long, or left behind by Percy, come off the board.
+  // A fleeting event whose short life is over comes off the board.
   const aged = expireMissions(refreshed.states, missions, campaign.rover.stop, campaign.absSeconds, timeTuning.solSeconds)
-  const next = aged.states !== campaign.missions ? { ...campaign, missions: aged.states } : campaign
+  const next = aged.states !== before ? announceFleeting({ ...campaign, missions: aged.states }, before) : campaign
   // New missions show on the board, tagged New; the notice only carries the lead (an award).
   const said = lead ? say(next, lead) : next
   // A finished rescue lets Percy go: its line follows the award.
@@ -784,7 +868,7 @@ export function departureNews(before: Campaign, after: Campaign): Campaign {
   if (after.rover.stop !== before.rover.stop) return after
   if (departureReady(before.rover.stop, before.missions, before.absSeconds)) return after
   if (!departureReady(after.rover.stop, after.missions, after.absSeconds)) return after
-  const where = roverStopName(after.rover.stop + 1)
+  const where = roverDrivePlan(after.rover, after.missions, after.absSeconds).area
   const hour = (((after.absSeconds % timeTuning.solSeconds) + timeTuning.solSeconds) % timeTuning.solSeconds) / marsHourSeconds(timeTuning)
   let line: string
   if (hour >= roverTuning.driveStartHour && hour < roverTuning.driveEndHour) line = `Percy sets off for ${where} now.`
@@ -808,7 +892,7 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   // Any rotor motion stops the panel charging and the radio sending: the power goes to the rotors.
   const spinning = tick.rotorSpeed != null && rotorsTurning(tick.rotorSpeed)
   const sun = spinning ? 0 : sunlight(campaign.absSeconds)
-  // Parked, the pack keeps itself warm at night; in flight the motors do.
+  // Parked overnight the pack stays warm with no drain; in flight the motors do.
   const heating = spinning ? 0 : heatingWatts(campaign.owned, campaign.absSeconds, tick.craft ?? null)
   const power = powerFor(campaign)
   // Parked on the pad and not full: Percy charges her, with no ask in the workshop.
@@ -839,13 +923,16 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
       ? campaign.panelDust
       : stepDust(campaign.panelDust, tick.dt, tick.agl, tick.rotorSpeed, dustConfigFor(campaign.owned))
   const peakAgl = tick.airborne && tick.agl != null ? Math.max(campaign.peakAgl, tick.agl) : campaign.peakAgl
-  const stepped = { ...called, batteryWh, absSeconds, panelDust, peakAgl, chargeLink, rover, visitLatch }
+  const landed = landedFromTick(campaign, tick)
+  const stepped = { ...called, batteryWh, absSeconds, panelDust, peakAgl, chargeLink, rover, visitLatch, landed }
   // The link only runs on the ground with the rotors stopped; otherwise the queue waits where it is.
   let next =
     tick.airborne || spinning ? refreshMissions(stepped) : advanceOutbound(stepped, gameDt, tick.roverDistance)
   // On the ground the climb so far is spent: the next arrive shot with a climb needs a new flight.
-  if (tick.grounded && tick.craft) next = { ...landAt(next, tick.craft.x, tick.craft.z), peakAgl: 0 }
+  if (tick.grounded && tick.craft) next = { ...landAt(next, tick.craft.x, tick.craft.z, tick.onPad === true), peakAgl: 0 }
   next = labStep(next)
+  // On the pad with the rotors stopped, Percy takes a carried sample with no key press.
+  next = autoHandOver(next, onPad, !spinning)
   // Off its route for Ginny, or about to go to her, it drives back to it before it drives on.
   const hold =
     tick.holdRover ||
@@ -919,8 +1006,8 @@ function labStep(campaign: Campaign): Campaign {
  * Landing inside an arrive shot's circle completes it on the spot. A mission
  * whose last shot that was, with nothing left to send, pays at once.
  */
-export function landAt(campaign: Campaign, x: number, z: number): Campaign {
-  const hits = arrivalsAt(campaign.missions, missions, x, z, roverPose(campaign.rover), campaign.peakAgl)
+export function landAt(campaign: Campaign, x: number, z: number, onPad = false): Campaign {
+  const hits = arrivalsAt(campaign.missions, missions, x, z, roverPose(campaign.rover), campaign.peakAgl, onPad)
   if (hits.length === 0) return campaign
   let states = campaign.missions
   let insight = campaign.insight
@@ -1165,7 +1252,6 @@ function sleepGoalMet(campaign: Campaign, run: SleepRun, roverDistance: number):
 
 /** The line on waking: an award stands on its own; otherwise how long, and anything that went wrong. */
 export function wakeFromSleep(campaign: Campaign, run: SleepRun, roverDistance: number): Campaign {
-  if (run.goal === 'install' && run.repair) return finishRepair(campaign)
   if (run.goal === 'install' && run.upgradeId) {
     return finishInstall(campaign, run.upgradeId)
   }
@@ -1186,6 +1272,8 @@ function advanceWait(
   holdRover = false,
   onPad = false,
 ): Campaign {
+  // Asleep on the pad, Percy takes a carried sample at once, then the analysis can run.
+  campaign = autoHandOver(campaign, onPad, true)
   const batteryWh = chargeAcross(
     campaign.batteryWh,
     seconds,
@@ -1204,7 +1292,7 @@ function advanceWait(
   const chargeLink = onPad && needsCharge ? campaignTuning.chargeLinkSeconds : 0
   // Step in two so an analysis that returns part way through can pay before the rest.
   const next = labStep(
-    advanceOutbound({ ...campaign, batteryWh, absSeconds, chargeLink }, seconds, roverDistance),
+    advanceOutbound({ ...campaign, batteryWh, absSeconds, chargeLink, landed: true }, seconds, roverDistance),
   )
   // Asleep and not held, Percy is back on its route at once: no drive back to see.
   const onRoute =
@@ -1216,9 +1304,10 @@ function advanceWait(
 }
 
 /**
- * Rolls Percy over [start, start + dt]. It leaves a stop once that stop's
- * departure missions are complete, and in real time stops short of Ginny on the track.
- * Reaching a stop re-checks the board, since missions are tied to stops.
+ * Rolls Percy over [start, start + dt]. It leaves when the current mission no
+ * longer needs it at this hold, paces by how far it is from that place, and in
+ * real time stops short of Ginny on the track. Reaching a stop re-checks the
+ * board, since missions are still tied to stops.
  */
 function advanceRover(
   campaign: Campaign,
@@ -1233,17 +1322,20 @@ function advanceRover(
   const opens = departureOpensAt(campaign.rover.stop)
   const from = opens != null && start < opens && start + dt > opens ? opens : start
   const span = start + dt - from
-  const canDepart = departureReady(campaign.rover.stop, campaign.missions, from)
+  const plan = roverDrivePlan(campaign.rover, campaign.missions, from)
+  const canDepart = plan.canDepart
   const limit = craft ? yieldLimit(campaign.rover, craft) : Number.POSITIVE_INFINITY
+  const scaled = pace < 1 ? { ...plan, speed: plan.speed * pace } : plan
   const tuning = pace < 1 ? { ...roverTuning, speed: roverTuning.speed * pace } : roverTuning
-  const { rover, events } = stepRover(campaign.rover, span, from, canDepart, limit, roverRoute, tuning)
+  const { rover, events } = stepRover(campaign.rover, span, from, canDepart, limit, roverRoute, tuning, undefined, scaled)
   if (rover === campaign.rover) return campaign
   const found = events.flatMap((event) => (event.kind === 'find' && !campaign.finds.includes(event.id) ? [event.id] : []))
   // A find is news worth reading: it waits on the message card, and stays in the log.
   const findMessages: TeamMessage[] = found.flatMap((id) => {
+    if (fleetingFinds.has(id)) return []
     const text = findById(id)?.text
     return text && !campaign.messages.some((item) => item.id === `find-${id}`)
-      ? [{ id: `find-${id}`, text, at: campaign.absSeconds + dt, read: false }]
+      ? [{ id: `find-${id}`, text, at: campaign.absSeconds, read: false }]
       : []
   })
   // Some finds are materials Percy keeps for the workshop: straight into its store, if it has room.

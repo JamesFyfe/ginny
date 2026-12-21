@@ -18,7 +18,9 @@ import upgrades from './upgrades.json'
 
 const defs = parseMissions(missions)
 const byId = new Map(defs.map((def) => [def.id, def]))
-const required = defs.filter((def) => def.required)
+/** Every remaining mission is on the path. */
+const chain = defs.filter((def) => def.urgent == null)
+const path = chain
 const upgradeDefs = parseUpgrades(upgrades)
 const lastStop = departures.length - 1
 
@@ -40,9 +42,10 @@ describe('content files', () => {
 
   it('loads every mission in docs/missions.md and keeps storms empty for now', () => {
     expect(storms).toEqual([])
-    expect(defs).toHaveLength(50)
-    expect(required).toHaveLength(27)
+    expect(defs).toHaveLength(55)
+    expect(chain).toHaveLength(53)
     for (const def of defs) {
+      expect(def.purpose.length, def.id).toBeGreaterThan(0)
       // Rescues pay nothing: Percy moving again is the reward.
       if (def.ending || def.urgent === 'rescue') expect(def.insight, def.id).toBe(0)
       else expect(def.insight, def.id).toBeGreaterThan(0)
@@ -50,10 +53,20 @@ describe('content files', () => {
     expect(defs.filter((def) => def.ending).map((def) => def.id)).toEqual(['the-source'])
   })
 
-  it('states required on every mission', () => {
+  it('states purpose on every mission and drops required', () => {
     for (const raw of missions as Record<string, unknown>[]) {
-      expect(typeof raw.required, String(raw.id)).toBe('boolean')
+      expect(raw.required, String(raw.id)).toBeUndefined()
+      expect(Array.isArray(raw.purpose) && (raw.purpose as unknown[]).length > 0, String(raw.id)).toBe(true)
     }
+  })
+
+  it('keeps the chain linear so only one non-urgent mission can open', () => {
+    expect(chain[0]?.id).toBe('test-flight')
+    expect(chain[0]?.requires).toEqual([])
+    for (let i = 1; i < chain.length; i += 1) {
+      expect(chain[i]?.requires, chain[i]?.id).toEqual([chain[i - 1]!.id])
+    }
+    for (const def of defs.filter((item) => item.urgent)) expect(def.requires, def.id).toEqual([])
   })
 
   it('points missions only at upgrades and finds that exist', () => {
@@ -78,27 +91,26 @@ describe('content files', () => {
 })
 
 describe('the main path', () => {
-  it('holds Percy at each stop only on real, required missions from that stop or earlier', () => {
+  it('holds Percy at each stop only on real chain missions from that stop or earlier', () => {
     expect(departures[lastStop]).toBeNull()
     departures.forEach((list, stop) => {
       if (stop < lastStop) expect(list, `stop ${stop}`).not.toBeNull()
       for (const id of list ?? []) {
         const def = byId.get(id)
         expect(def, `stop ${stop}: ${id}`).toBeDefined()
-        expect(def?.required, id).toBe(true)
-        expect(def?.stop, id).toBeLessThanOrEqual(stop)
+        expect(def?.urgent, id).toBeUndefined()
       }
     })
   })
 
-  it('never makes a required mission wait on an optional one', () => {
-    for (const def of required) {
-      for (const id of def.requires) expect(byId.get(id)?.required, `${def.id} requires ${id}`).toBe(true)
+  it('never makes a chain mission wait on an urgent one', () => {
+    for (const def of chain) {
+      for (const id of def.requires) expect(byId.get(id)?.urgent, `${def.id} requires ${id}`).toBeUndefined()
     }
   })
 
-  it('needs only upgrades on the required purchase list for required missions, offered in time', () => {
-    for (const def of required) {
+  it('needs only upgrades on the tool purchase list, offered in time', () => {
+    for (const def of path) {
       for (const id of def.upgrades) {
         expect(requiredPurchases, `${def.id} needs ${id}`).toContain(id)
         const offered = upgradeDefs.find((upgrade) => upgrade.id === id)?.stop
@@ -127,6 +139,16 @@ describe('the main path', () => {
     }
   })
 
+  it('teaches every material through the chain, including hematite before the first required drill', () => {
+    for (const id of materialIds) {
+      const teacher = chain.find((def) => def.sample?.material === id)
+      expect(teacher?.briefing, id).toMatch(/workshop/i)
+    }
+    expect(chain.findIndex((def) => def.id === 'hematite-nodules')).toBeLessThan(
+      chain.findIndex((def) => def.upgrades.includes('sampler-1')),
+    )
+  })
+
   it('keeps Percy\'s finds a bonus: every material Percy finds also has a deposit', () => {
     for (const find of parseFinds(finds)) {
       if (!find.material) continue
@@ -148,16 +170,16 @@ describe('the main path', () => {
 
   /**
    * Softlock guard: arriving at a stop with 0 Insight and an empty store, the player
-   * can still afford every upgrade that stop's required missions need, from the
+   * can still afford every upgrade that stop's missions need, from the
    * deposits in reach of it (their first analysis pays storeTuning.depositInsight;
-   * each gives `uses` units) plus that stop's required missions that do not need
+   * each gives `uses` units) plus that stop's missions that do not need
    * those upgrades. Upgrades needed at earlier stops count as owned. From the Knolls
    * on; the scoop at stops 0–1 is covered by the test above and the sampler test.
    */
-  it('never leaves a player unable to afford a required upgrade', () => {
+  it('never leaves a player unable to afford a tool upgrade', () => {
     for (let stop = 2; stop <= lastStop; stop += 1) {
-      const owned = new Set(required.filter((def) => def.stop < stop).flatMap((def) => def.upgrades))
-      const here = required.filter((def) => def.stop === stop)
+      const owned = new Set(path.filter((def) => def.stop < stop).flatMap((def) => def.upgrades))
+      const here = path.filter((def) => def.stop === stop)
       const needs = [...new Set(here.flatMap((def) => def.upgrades))].filter((id) => !owned.has(id))
       if (needs.length === 0) continue
       const tools = new Set<SampleTool>()
@@ -199,18 +221,17 @@ describe('the main path', () => {
   })
 
   /**
-   * Rule: Insight from required missions at stops 0..N pays for
-   * every required upgrade that a required mission at stops 0..N+1 needs. So the
-   * player can always buy the next area's required kit from the main path alone;
-   * optional missions pay for everything else.
+   * Rule: Insight from missions at stops 0..N pays for
+   * every tool upgrade that a mission at stops 0..N+1 needs. So the
+   * player can always buy the next area's kit from the path alone.
    */
-  it('pays for the required upgrades from required Insight one stop ahead', () => {
+  it('pays for the tool upgrades from path Insight one stop ahead', () => {
     const neededAt = new Map<string, number>()
-    for (const def of required) {
+    for (const def of path) {
       for (const id of def.upgrades) neededAt.set(id, Math.min(neededAt.get(id) ?? Infinity, def.stop))
     }
     for (let stop = 0; stop <= lastStop; stop += 1) {
-      const earned = sum(required.filter((def) => def.stop <= stop).map((def) => def.insight))
+      const earned = sum(path.filter((def) => def.stop <= stop).map((def) => def.insight))
       const spent = sum([...neededAt].filter(([, at]) => at <= stop + 1).map(([id]) => cost(id)))
       expect(earned, `through stop ${stop}`).toBeGreaterThanOrEqual(spent)
     }
@@ -219,17 +240,17 @@ describe('the main path', () => {
 
 describe('sample tools', () => {
   /**
-   * The scoop and the drill must always be affordable when the first required
+   * The scoop and the drill must always be affordable when the first
    * mission needs them, even for a player who bought every upgrade offered at
-   * earlier stops: required Insight from earlier stops, plus that stop's required
+   * earlier stops: path Insight from earlier stops, plus that stop's
    * missions that do not need the tool, covers the tool and whatever else that
    * mission needs.
    */
   it('leaves enough Insight for each sampler however the earlier stops were spent', () => {
     for (const tool of ['scoop-1', 'sampler-1']) {
-      const users = required.filter((def) => def.upgrades.includes(tool))
+      const users = path.filter((def) => def.upgrades.includes(tool))
       const at = Math.min(...users.map((def) => def.stop))
-      const earned = sum(required.filter((def) => def.stop < at || (def.stop === at && !def.upgrades.includes(tool))).map((def) => def.insight))
+      const earned = sum(chain.slice(0, chain.indexOf(users[0])).map((def) => def.insight))
       const spent = sum(upgradeDefs.filter((def) => def.stop < at && def.id !== tool).map((def) => def.cost))
       const firstUse = users.filter((def) => def.stop === at)
       const needed = sum([...new Set(firstUse.flatMap((def) => def.upgrades))].map(cost))
@@ -271,6 +292,18 @@ describe('urgent missions', () => {
 
   it('ties the dust devil to a fleeting mission', () => {
     expect(byId.get(dustDevilTuning.mission)?.urgent).toBe('fleeting')
+  })
+
+  it('keeps rescues at 0 Insight and fleeting events on a short life', () => {
+    for (const def of urgent) {
+      if (def.urgent === 'rescue') {
+        expect(def.insight, def.id).toBe(0)
+        expect(def.lifeSols, def.id).toBeUndefined()
+      }
+      if (def.urgent === 'fleeting') expect(def.lifeSols, def.id).toBeGreaterThan(0)
+    }
+    expect(byId.get('dust-devil')).toMatchObject({ urgent: 'fleeting', lifeSols: 0.1 })
+    expect(byId.get('stuck-stair')).toMatchObject({ urgent: 'rescue', insight: 0 })
   })
 })
 

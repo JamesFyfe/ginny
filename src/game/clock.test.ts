@@ -150,8 +150,8 @@ describe('charge times, in real minutes awake', () => {
   })
 
   it('quicker with the charge links and Solar', () => {
-    expect(fill(3, ['charge-1'])).toBeLessThan(fill(3))
-    expect(fill(3, ['charge-1', 'charge-2', 'solar-1', 'solar-2'])).toBeLessThan(fill(3, ['charge-1']))
+    expect(fill(3, ['charge-lead'])).toBeLessThan(fill(3))
+    expect(fill(3, ['charge-lead', 'charge-converter', 'solar-wide', 'solar-grade'])).toBeLessThan(fill(3, ['charge-lead']))
   })
 
   it('a few minutes on the panel alone', () => {

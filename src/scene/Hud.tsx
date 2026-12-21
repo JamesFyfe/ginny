@@ -2,8 +2,9 @@ import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { timeTuning } from '../config/time.ts'
 import { panelFactor } from '../game/dust.ts'
 import { batteryFraction, chargeRateWatts } from '../game/power.ts'
-import { focusedMission, missions, openShots, shotTarget } from '../game/mission.ts'
-import { departureReady, roverActivity, roverNextPark, roverPose } from '../game/rover.ts'
+import { focusedSearchArea, searchMark } from '../game/finding.ts'
+import { focusedMission, missions } from '../game/mission.ts'
+import { roverActivity, roverParkEtaSeconds, roverPose } from '../game/rover.ts'
 import { roverScienceText } from '../config/rover.ts'
 import { windAt } from '../game/wind.ts'
 import { bearingTo } from '../game/compass.ts'
@@ -27,7 +28,6 @@ import {
 } from './HudIcons.tsx'
 import { heatingWatts } from '../game/cold.ts'
 import { efficiencyTone } from '../game/efficiency.ts'
-import { legPercent, legSeverity } from '../game/legs.ts'
 import { useFlightHud } from './hud.ts'
 import { depositById } from '../config/deposits.ts'
 import { materialName } from '../game/materials.ts'
@@ -73,10 +73,14 @@ export function Hud() {
   const level = fraction < 0.15 ? 'critical' : fraction < 0.3 ? 'low' : 'ok'
   const totalSpeed = Math.hypot(hud.speed, hud.verticalSpeed)
   const percyAt = roverPose(live.rover)
-  const percy = {
-    bearing: bearingTo(hud.craftX, hud.craftZ, percyAt.x, percyAt.z),
-    metres: Math.hypot(percyAt.x - hud.craftX, percyAt.z - hud.craftZ),
-  }
+  const percyMetres = Math.hypot(percyAt.x - hud.craftX, percyAt.z - hud.craftZ)
+  const percy =
+    percyMetres > 5
+      ? {
+          bearing: bearingTo(hud.craftX, hud.craftZ, percyAt.x, percyAt.z),
+          metres: percyMetres,
+        }
+      : null
 
   return (
     <section className="hud panel" aria-label="Flight status">
@@ -134,10 +138,10 @@ export function Hud() {
           </span>
           <small className="stat-sub">{Math.round(hud.powerWatts)} W</small>
         </div>
-        <LegsStat damage={live.legDamage} />
       </div>
       <Compass
-        headingDeg={hud.headingDeg}
+        headingDeg={hud.cameraHeadingDeg}
+        craftHeadingDeg={hud.headingDeg}
         percy={percy}
         mission={missionMark(live, hud.craftX, hud.craftZ)}
         waypoints={waypointMarks(live, hud.craftX, hud.craftZ)}
@@ -166,30 +170,13 @@ function EnergyPerDistance({ value, best }: { value: number | null; best: number
   )
 }
 
-/** Landing leg damage, coloured by severity. Hard landings add to it; Percy's workshop repairs it. */
-function LegsStat({ damage }: { damage: number }) {
-  const severity = legSeverity(damage)
-  return (
-    <div className={`stat hud-legs ${severity}`} title="Landing leg damage: hard landings add to it, Percy's workshop repairs it">
-      <span className="label">Legs</span>
-      <span className="value">
-        {legPercent(damage)}
-        <small>%</small>
-      </span>
-    </div>
-  )
-}
-
 /**
  * What Percy is up to: working a rock, or (with roverVisitTuning.holdForGinny) waiting
  * for Ginny landed beside it, while she charges from it and then for campaignTuning.besideWaitSeconds.
  */
 function roverLine(live: Campaign, grounded: boolean, roverDistance: number, onPad: boolean) {
   const activity = roverActivity(live.rover)
-  const busy =
-    activity != null ||
-    roverNextPark(live.rover, live.absSeconds, departureReady(live.rover.stop, live.missions, live.absSeconds)) != null
-  if (busy && waitingForGinny(live, roverDistance, grounded)) {
+  if (waitingForGinny(live, roverDistance, grounded) && (activity || roverParkEtaSeconds(live) != null)) {
     const what = activity ? 'Percy has paused its work for you' : 'Percy is waiting for you'
     if (chargingFromPercy(live, onPad)) return <p className="hud-meta hud-rover">{what} while it charges you</p>
     const left = Math.max(1, Math.ceil(campaignTuning.besideWaitSeconds - (live.besideIdle ?? 0)))
@@ -220,15 +207,10 @@ function sampleLines(live: Campaign) {
   )
 }
 
-/** The next place the board's mission needs Ginny, or null when it has none. */
+/** The next place the board's mission needs Ginny, or null when it has none or she is already in the search area. */
 function missionMark(live: Campaign, x: number, z: number): CompassMark | null {
   const open = focusedMission(live.missions, missions, live.focus)
-  if (!open) return null
-  const index = openShots(open.def, open.state)[0]
-  if (index == null) return null
-  const target = shotTarget(open.def.shots[index], roverPose(live.rover))
-  if (!target) return null
-  return { bearing: bearingTo(x, z, target.x, target.z), metres: Math.hypot(target.x - x, target.z - z) }
+  return open ? searchMark(x, z, focusedSearchArea(open.def, open.state)) : null
 }
 
 /** Each waypoint on a tagged deposit, for the compass: its colour, its material and where it is. */

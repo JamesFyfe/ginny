@@ -17,6 +17,8 @@ export type TerrainHill = {
   /** Length divided by width. 1 is round. */
   stretch?: number
   seed?: number
+  /** Fraction of the radius that is a level top, 0–1. 0 is a dome. */
+  flat?: number
 }
 
 export type TerrainConfig = {
@@ -95,6 +97,18 @@ function mounds(x: number, z: number, config: TerrainConfig): number {
   for (const hill of config.hills ?? []) {
     const frame = hillFrame(x, z, hill)
     if (!frame) continue
+    const flat = Math.min(0.95, Math.max(0, hill.flat ?? 0))
+    // A level top so a hill can be a landing. The flanks stay a smooth dome from
+    // that top, so the crest does not drop in a cliff.
+    if (flat > 0) {
+      if (frame.t <= flat) {
+        height += hill.height
+        continue
+      }
+      const t = (frame.t - flat) / (1 - flat)
+      height += hill.height * 0.5 * (1 + Math.cos(Math.PI * t))
+      continue
+    }
     const dome = 0.5 * (1 + Math.cos(Math.PI * frame.t))
     const lump = fbm(x, z, Math.max(8, hill.radius * 0.45), 2, hill.seed ?? 1) * 0.5 + 0.5
     const flank = 0.82 + 0.28 * Math.max(-1, Math.min(1, frame.across / hill.radius))

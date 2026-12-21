@@ -17,8 +17,10 @@ export type MaterialDef = {
   where: string
   /** The hint shown on its silhouette before it is found. */
   hint: string
-  /** Swatch colour for the placeholder picture and the deposit's stones. */
+  /** Colour for the resource picture and deposit scatter. */
   colour: string
+  /** Appearance of the resource on the ground. */
+  look: string
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -44,6 +46,7 @@ export function parseMaterials(raw: unknown): MaterialDef[] {
       where: text('where'),
       hint: text('hint'),
       colour: text('colour'),
+      look: text('look'),
     }
     if (seen.has(def.id)) throw new Error(`materials: duplicate id "${def.id}"`)
     seen.add(def.id)

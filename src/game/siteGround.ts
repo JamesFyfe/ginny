@@ -1,10 +1,10 @@
 /**
  * Ground marks at mission sites, baked into the terrain's vertex colour: the
- * dust-devil tracks and the stain under the spherule patch. Pure maths; the
+ * dust-devil tracks, spherules and the other local mineral patches. Pure maths; the
  * colour is applied in groundColor.ts.
  */
-import { dustDevilTracks, spherulePatch, spheruleStains } from '../config/sites.ts'
-import { fbm } from './noise.ts'
+import { dustDevilTracks, spherulePatch, spheruleStains, sites, type SiteStain } from '../config/sites.ts'
+import { fbm, hash2 } from './noise.ts'
 
 type P = { x: number; z: number }
 type Track = {
@@ -119,4 +119,44 @@ export function spheruleShade(x: number, z: number): number {
     shade = Math.max(shade, (1 - smoothstep(edge * 0.45, edge, r)) * spherulePatch.stainStrength)
   }
   return shade
+}
+
+/** Distance from the cracks between frozen polygons, in cells. */
+function polygonInterior(x: number, z: number): number {
+  let first = Infinity
+  let second = Infinity
+  for (let i = Math.floor(x) - 1; i <= Math.floor(x) + 1; i += 1) {
+    for (let j = Math.floor(z) - 1; j <= Math.floor(z) + 1; j += 1) {
+      const r = Math.hypot(x - i - hash2(i, j, 408), z - j - hash2(i, j, 409))
+      if (r < first) {
+        second = first
+        first = r
+      } else if (r < second) second = r
+    }
+  }
+  return second - first
+}
+
+/** An irregular edge and natural patterns, following the terrain at every LOD. */
+export function mineralShade(stain: SiteStain, x: number, z: number): number {
+  const site = sites[stain.site]
+  const dx = x - site.x
+  const dz = z - site.z
+  const r = Math.hypot(dx, dz) / stain.radius
+  if (r >= 1) return 0
+  const noise = fbm(x, z, stain.radius * 0.6, 3, 912)
+  const edge = 0.8 + 0.2 * noise
+  const opacity = stain.opacity * (1 - smoothstep(edge * 0.65, edge, r))
+  switch (stain.pattern) {
+    case 'ripples':
+      return opacity * (0.62 + 0.38 * Math.cos(1.75 * dz + 0.25 * dx + noise))
+    case 'veins': {
+      const offset = Math.min(Math.abs(dz - dx * 0.4 + noise), Math.abs(dx + dz * 0.65 - noise))
+      return opacity * (1 - smoothstep(0.25, 1.15, offset))
+    }
+    case 'polygons':
+      return opacity * smoothstep(0.025, 0.18, polygonInterior(dx / 6, dz / 6))
+    default:
+      return opacity * (0.92 + 0.08 * noise)
+  }
 }

@@ -1,22 +1,23 @@
-import type { ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { UpgradePart } from '../game/upgrades.ts'
 
 /**
  * A small line drawing for each upgrade part, for the workshop cards. Drawn on a
  * 64 × 64 grid: light strokes for the hardware, the accent for what is new.
  */
-export function UpgradeArt({ part }: { part: UpgradePart }) {
+export function UpgradeArt({ id, part }: { id: string; part: UpgradePart }) {
+  const background = useId()
   return (
     <svg className="upgrade-art" viewBox="0 0 64 64" aria-hidden="true">
       <defs>
-        <radialGradient id="upgrade-art-bg" cx="50%" cy="35%" r="75%">
+        <radialGradient id={background} cx="50%" cy="35%" r="75%">
           <stop offset="0" stopColor="#3a2a22" />
           <stop offset="1" stopColor="#15100d" />
         </radialGradient>
       </defs>
-      <rect x="0" y="0" width="64" height="64" rx="10" fill="url(#upgrade-art-bg)" />
+      <rect x="0" y="0" width="64" height="64" rx="10" fill={`url(#${background})`} />
       <g fill="none" stroke="var(--art-line)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-        {drawings[part] ?? drawings.camera}
+        {variants[id] ?? drawings[part]}
       </g>
     </svg>
   )
@@ -25,7 +26,7 @@ export function UpgradeArt({ part }: { part: UpgradePart }) {
 const accent = 'var(--art-accent)'
 const dim = 'var(--art-dim)'
 
-const drawings: Partial<Record<UpgradePart, ReactNode>> = {
+const drawings: Record<UpgradePart, ReactNode> = {
   battery: (
     <>
       <rect x="14" y="20" width="32" height="26" rx="3" />
@@ -122,13 +123,14 @@ const drawings: Partial<Record<UpgradePart, ReactNode>> = {
       <path d="M44 52h12" stroke={dim} />
     </>
   ),
-  sampler: (
+  scoop: (
     <>
       <path d="M10 14h44" />
       <rect x="24" y="14" width="16" height="12" rx="2" />
+      <path d="M32 26v14" />
+      <path d="M24 40h16l-3 8h-10z" stroke={accent} />
       <path d="M32 26v16l-3 4 3 4 3-4-3-4" stroke={accent} />
       <path d="M8 54h48" stroke={dim} />
-      <path d="M26 50c2 2 10 2 12 0" stroke={dim} />
     </>
   ),
   radar: (
@@ -174,6 +176,67 @@ const drawings: Partial<Record<UpgradePart, ReactNode>> = {
       <circle cx="18" cy="34" r="4" stroke={dim} />
       <path d="M44 50a6 4 0 1 0 0.1 0M52 44l4-4M40 44l-3-4" stroke={accent} />
       <path d="M8 56h48" stroke={dim} />
+    </>
+  ),
+}
+
+/** Parts sharing an attachment point still have distinct workshop silhouettes. */
+const variants: Record<string, ReactNode> = {
+  'battery-dense': (
+    <>
+      <rect x="10" y="18" width="40" height="28" rx="4" />
+      <path d="M50 27h4v10h-4" />
+      <path d="M17 24v16M23 24v16M29 24v16M35 24v16M41 24v16" stroke={accent} strokeWidth="3" />
+    </>
+  ),
+  'battery-deep': (
+    <>
+      <path d="M10 18h14v30H10zM40 18h14v30H40zM14 18v-4h6v4M44 18v-4h6v4" />
+      <path d="M35 21l-9 13h6l-3 10 10-14h-7z" fill={accent} stroke={accent} />
+    </>
+  ),
+  'antenna-power': (
+    <>
+      <rect x="11" y="32" width="42" height="16" rx="3" />
+      <path d="M20 32V13M27 39h18M27 43h18" />
+      <path d="M26 14q6 4 0 8M32 10q12 8 0 16M39 6q18 12 0 24" stroke={accent} />
+      <circle cx="18" cy="40" r="2" fill={accent} stroke={accent} />
+    </>
+  ),
+  'legs-thick': (
+    <>
+      <path d="M24 10l16 42M32 53h16" />
+      <path d="M24 21l6-2 9 22-6 2z" fill={accent} stroke={accent} />
+      <path d="M14 58h36" stroke={dim} />
+    </>
+  ),
+  'solar-grade': (
+    <>
+      <rect x="13" y="14" width="38" height="36" rx="3" />
+      <path d="M25 14v36M39 14v36M13 26h38M13 38h38" stroke={dim} />
+      <path d="M30 21l-7 13h8l-3 9 12-15h-8l3-7z" fill={accent} stroke={accent} />
+    </>
+  ),
+  'charge-converter': (
+    <>
+      <rect x="14" y="18" width="36" height="28" rx="4" />
+      <path d="M8 27h6M8 37h6M50 27h6M50 37h6" />
+      <path d="M20 31q3-9 6 0t6 0M36 29h8M36 35h8" stroke={accent} />
+    </>
+  ),
+  'rotors-motors': (
+    <>
+      <ellipse cx="32" cy="21" rx="16" ry="6" />
+      <path d="M16 21v20a16 6 0 0 0 32 0V21M32 21V9M27 9h10" />
+      <path d="M22 30v11M29 32v11M36 32v11M43 30v11" stroke={accent} strokeWidth="3" />
+    </>
+  ),
+  'sampler-1': (
+    <>
+      <rect x="23" y="10" width="18" height="16" rx="2" />
+      <path d="M27 26v20l5 6 5-6V26" />
+      <path d="M27 36l10-6M27 42l10-6M29 47l8-5" stroke={accent} />
+      <path d="M12 55h40" stroke={dim} />
     </>
   ),
 }

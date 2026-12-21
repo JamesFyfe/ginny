@@ -6,6 +6,8 @@ import { timeTuning } from '../config/time.ts'
 import { buildHorizon } from '../game/horizon.ts'
 import { skyAt } from '../game/time.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { cameraDetached } from './freeFly.ts'
+import { roverLive } from './roverRig.ts'
 
 /** Drawn after the sky dome and before the ground, which covers the ring wherever it stands. */
 export const horizonRenderOrder = -1
@@ -31,7 +33,18 @@ export function Horizon({ dayHorizon }: { dayHorizon: string }) {
   useEffect(() => () => geometry.dispose(), [geometry])
 
   useFrame(({ camera }) => {
-    mesh.current?.position.copy(camera.position)
+    const meshNow = mesh.current
+    if (meshNow) {
+      if (cameraDetached()) {
+        // Free fly leaves Ginny behind: keep the ring on the camera so the map stays framed.
+        meshNow.position.copy(camera.position)
+      } else {
+        // Follow Ginny, not the chase camera, so orbiting the view does not slide the ranges.
+        // A little short of 1 lets them drift slightly as she crosses the map.
+        const follow = horizonTuning.follow
+        meshNow.position.set(roverLive.craft.x * follow, roverLive.craft.y, roverLive.craft.z * follow)
+      }
+    }
     paint.paint(geometry, built.haze, built.bearing, skyAt(useCampaign.getState().live.absSeconds, timeTuning, dayHorizon))
   })
 

@@ -4,10 +4,11 @@
  * baked hillshade everywhere else. They blend across the patch edge.
  */
 import { Color } from 'three'
+import { siteStains, sites, type SiteStain } from '../config/sites.ts'
 import type { MapLayout } from '../config/map.ts'
 import { compileMap, regionWeight } from './map.ts'
 import { fbm } from './noise.ts'
-import { spheruleShade, trackShade } from './siteGround.ts'
+import { mineralShade, spheruleShade, trackShade } from './siteGround.ts'
 import type { TerrainConfig } from './terrain.ts'
 import type { Vec3 } from './vec.ts'
 
@@ -67,6 +68,20 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
   return t * t * (3 - 2 * t)
 }
 
+// Most terrain vertices are far from a named patch. Restrict the per-vertex
+// work to patches in the same east-west strip.
+const stripWidth = 64
+const minerals = new Map<number, { stain: SiteStain; tint: Color }[]>()
+for (const stain of siteStains) {
+  const x = sites[stain.site].x
+  const tint = new Color(stain.color)
+  for (let i = Math.floor((x - stain.radius) / stripWidth); i <= Math.floor((x + stain.radius) / stripWidth); i += 1) {
+    const strip = minerals.get(i) ?? []
+    strip.push({ stain, tint })
+    minerals.set(i, strip)
+  }
+}
+
 const patchColor = new Color()
 const mapColor = new Color()
 
@@ -104,6 +119,13 @@ export function groundColor(
     if (track > 0) patchColor.lerp(tints.scoured, track)
     const stain = spheruleShade(x, z)
     if (stain > 0) patchColor.lerp(tints.spherules, stain)
+    const patches = minerals.get(Math.floor(x / stripWidth))
+    if (patches) {
+      for (const patch of patches) {
+        const strength = mineralShade(patch.stain, x, z)
+        if (strength > 0) patchColor.lerp(patch.tint, strength)
+      }
+    }
   }
   out[offset] = patchColor.r
   out[offset + 1] = patchColor.g

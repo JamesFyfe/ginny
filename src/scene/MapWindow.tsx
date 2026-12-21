@@ -4,7 +4,8 @@ import { exploreTuning, mapImageTuning } from '../config/exploration.ts'
 import { mapLabels, mapLayout, plan, routeStops, type PlanPoint } from '../config/map.ts'
 import { exploreGrid, exploredShare, isExplored } from '../game/explored.ts'
 import { materialName } from '../game/materials.ts'
-import { focusedMission, missions, openShots, shotRadius, shotTarget } from '../game/mission.ts'
+import { focusedSearchArea } from '../game/finding.ts'
+import { focusedMission, missions } from '../game/mission.ts'
 import { roverPose } from '../game/rover.ts'
 import { liveWaypoints, waypointColor } from '../game/waypoints.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -16,7 +17,7 @@ import { captureMouse } from './pointer.ts'
 import { keepFlightKeys } from './ui.ts'
 import { useWorkshop } from './workshop.ts'
 
-const colors = { percy: '#f0a46a', mission: '#5aa9ff', ginny: '#ffffff', stop: '#1a1a1a', label: 'rgba(255, 250, 240, 0.85)' }
+const colors = { percy: '#f0a46a', ginny: '#ffffff', stop: '#1a1a1a', label: 'rgba(255, 250, 240, 0.85)' }
 const bounds = exploreTuning.bounds
 /** Waypoints answer a click within this many pixels. */
 const hitPixels = 12
@@ -26,7 +27,7 @@ type View = { cx: number; cz: number; scale: number }
 /**
  * The pop-up map (M): the whole area from above, explored ground sharp and the rest
  * as blurred, muted imagery (docs/map.md, "The map"), with Ginny, Percy, the stops
- * it has reached, the board's mission and the waypoints. Drag to pan, wheel to zoom,
+ * it has reached, the board's search area and the waypoints. Drag to pan, wheel to zoom,
  * click a waypoint to remove it. Like Resources, the clock keeps running.
  */
 export function MapWindow() {
@@ -86,7 +87,7 @@ function WaypointList() {
   return (
     <footer className="map-foot">
       <span className="map-key">
-        <i className="map-dot map-dot-ginny" /> Ginny <i className="map-dot map-dot-percy" /> Percy <i className="map-dot map-dot-mission" /> Mission
+        <i className="map-dot map-dot-ginny" /> Ginny <i className="map-dot map-dot-percy" /> Percy <i className="map-dot map-dot-mission" /> Search
       </span>
       {list.length === 0 ? (
         <span className="map-hint">No waypoints. In the onboard camera, aim at a deposit and press T.</span>
@@ -234,28 +235,19 @@ function MapCanvas() {
         ctx.fillText(String(number), p.x, p.y + 0.5)
       }
 
-      // The board's mission: its circle, or its subject.
+      // The board's mission: a shaded search area, larger than the true target.
+      // No circle and no centre pip: the player still has to look.
       const open = focusedMission(live.missions, missions, live.focus)
-      const index = open ? openShots(open.def, open.state)[0] : undefined
       const percy = roverPose(live.rover)
-      if (open && index != null) {
-        const shot = open.def.shots[index]
-        const target = shotTarget(shot, percy)
-        if (target) {
-          const p = toScreen(target.x, target.z)
-          const radius = Math.max(7, (shotRadius(shot) ?? 0) * v.scale)
-          ctx.beginPath()
-          ctx.arc(p.x, p.y, radius, 0, Math.PI * 2)
-          ctx.setLineDash([4, 3])
-          ctx.strokeStyle = colors.mission
-          ctx.lineWidth = 2
-          ctx.stroke()
-          ctx.setLineDash([])
-          ctx.beginPath()
-          ctx.arc(p.x, p.y, 3, 0, Math.PI * 2)
-          ctx.fillStyle = colors.mission
-          ctx.fill()
-        }
+      const area = open ? focusedSearchArea(open.def, open.state) : null
+      if (area) {
+        const p = toScreen(area.x, area.z)
+        const radius = Math.max(12, area.radius * v.scale)
+        const shade = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius)
+        shade.addColorStop(0.76, 'rgba(90, 169, 255, 0.35)')
+        shade.addColorStop(1, 'rgba(90, 169, 255, 0)')
+        ctx.fillStyle = shade
+        ctx.fillRect(p.x - radius, p.y - radius, 2 * radius, 2 * radius)
       }
 
       // Waypoints: diamonds in their colours.

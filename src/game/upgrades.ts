@@ -1,7 +1,9 @@
 /**
  * Upgrades the rover's arm installs, and the configs they derive.
- * Effects in upgrades.json are either targets ("capacityWh": 24 — the highest
- * owned target wins), scales (multiplied together), or added mass (summed).
+ * Effects in upgrades.json are either added amounts (capacity, panel, charge,
+ * radio range: owned parts add together), scales (multiplied together), added
+ * mass (summed), or on/off flags and a few highest-owned targets (zoom, carry,
+ * store slots).
  */
 
 import upgradesJson from '../content/upgrades.json'
@@ -32,7 +34,6 @@ export const upgradeParts = [
   'gyro',
   'camera',
   'spectrometer',
-  'sampler',
   'scoop',
   'radar',
   'flashlight',
@@ -44,13 +45,13 @@ export const upgradeParts = [
 export type UpgradePart = (typeof upgradeParts)[number]
 
 export type UpgradeEffects = {
-  /** Pack size target, Wh. */
+  /** Added pack size, Wh. Owned packs add together. */
   capacityWh?: number
-  /** Panel peak target, W. */
+  /** Added panel peak, W. Owned cell parts add together. */
   panelPeakWatts?: number
-  /** Watts Percy feeds in when Ginny is parked on its pad. Highest owned target wins. */
+  /** Added watts Percy feeds in when Ginny is parked on its pad. Charge parts add together. */
   percyChargeWatts?: number
-  /** Radio range target, m. */
+  /** Added radio range from the mast, m. */
   radioRangeMetres?: number
   /** Multiplies the radio's rate at zero distance. */
   linkRateScale?: number
@@ -86,8 +87,6 @@ export type UpgradeEffects = {
   spectrometer?: number
   /** 1: the ground radar is fitted. */
   radar?: number
-  /** Multiplies the battery's night heating draw (Battery heater: 0.5). */
-  heaterScale?: number
   /** The onboard camera's top zoom, target (Camera II). Default cameraTuning.zoomStockMax. */
   maxZoom?: number
   /** 1: the mineral filter is fitted: the onboard camera outlines deposits in range, by material. */
@@ -154,7 +153,6 @@ const effectKeys = [
   'carryCapacity',
   'spectrometer',
   'radar',
-  'heaterScale',
   'maxZoom',
   'mineralFilter',
   'storeSlots',
@@ -169,7 +167,6 @@ const scaleKeys = [
   'legDamageScale',
   'dustRateScale',
   'windScale',
-  'heaterScale',
 ] as const satisfies readonly (keyof UpgradeEffects)[]
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -262,6 +259,24 @@ export function upgradeById(id: string, defs: readonly UpgradeDef[] = upgrades):
   return defs.find((def) => def.id === id)
 }
 
+/** Owned parts kept by saves from before the workshop split its numbered ladders. */
+const legacyParts = new Map([
+  ['battery-1', 'battery-pack'],
+  ['battery-2', 'battery-dense'],
+  ['battery-3', 'battery-deep'],
+  ['antenna-1', 'antenna-mast'],
+  ['antenna-2', 'antenna-power'],
+  ['solar-1', 'solar-wide'],
+  ['solar-2', 'solar-grade'],
+  ['charge-1', 'charge-lead'],
+  ['charge-2', 'charge-converter'],
+  ['rotors-2', 'rotors-motors'],
+])
+
+export function normalizeOwned(owned: readonly string[]): string[] {
+  return [...new Set(owned.map((id) => legacyParts.get(id) ?? id))]
+}
+
 /* Queries */
 
 export function isOwned(campaign: Pick<Campaign, 'owned'>, id: string): boolean {
@@ -284,12 +299,22 @@ export function offeredUpgrades(
   return defs.filter((def) => isOffered(campaign, def))
 }
 
+/** The drill fits on the scoop arm. Other parts install independently. */
+export function missingPrerequisite(
+  campaign: Pick<Campaign, 'owned'>,
+  def: UpgradeDef,
+  defs: readonly UpgradeDef[] = upgrades,
+): UpgradeDef | undefined {
+  if (!def.effects.drill) return undefined
+  return defs.find((other) => other.effects.scoop && !isOwned(campaign, other.id))
+}
+
 /** What the workshop shows: on offer here and not yet installed, in content order. */
 export function availableUpgrades(
   campaign: Pick<Campaign, 'rover' | 'owned'>,
   defs: readonly UpgradeDef[] = upgrades,
 ): UpgradeDef[] {
-  return defs.filter((def) => isOffered(campaign, def) && !isOwned(campaign, def.id))
+  return defs.filter((def) => isOffered(campaign, def) && !isOwned(campaign, def.id) && !missingPrerequisite(campaign, def, defs))
 }
 
 /** Upgrades first offered on arriving at a stop after `fromStop`, up to and including `toStop`. */
@@ -305,7 +330,7 @@ export function upcomingUpgrades(
   return defs.filter((def) => !isOffered(campaign, def))
 }
 
-export type BuyCheck = 'ok' | 'unknown' | 'owned' | 'not-offered' | 'insight' | 'material'
+export type BuyCheck = 'ok' | 'unknown' | 'owned' | 'not-offered' | 'prerequisite' | 'insight' | 'material'
 
 export function buyCheck(
   campaign: Pick<Campaign, 'owned' | 'rover' | 'insight'> & Partial<Pick<Campaign, 'store'>>,
@@ -316,6 +341,7 @@ export function buyCheck(
   if (!def) return 'unknown'
   if (isOwned(campaign, id)) return 'owned'
   if (!isOffered(campaign, def)) return 'not-offered'
+  if (missingPrerequisite(campaign, def, defs)) return 'prerequisite'
   if (!canAfford(campaign, def)) return 'insight'
   if (!hasMaterials(campaign, def)) return 'material'
   return 'ok'
@@ -372,6 +398,7 @@ function buyNotice(check: BuyCheck, def: UpgradeDef | undefined): string {
   if (!def || check === 'unknown') return 'That upgrade does not exist.'
   if (check === 'owned') return `${def.name} is already installed.`
   if (check === 'not-offered') return `${def.name} is not on offer at this stop.`
+  if (check === 'prerequisite') return `${def.name} needs the Sample scoop first.`
   if (check === 'material') return `${def.name} needs ${formatCounts(def.materials ?? {})} in Percy's store.`
   return `${def.name} needs ${def.cost} Insight.`
 }
@@ -390,15 +417,9 @@ export function ownedParts(owned: readonly string[], defs: readonly UpgradeDef[]
   return parts
 }
 
-/** An upgrade's tier within its part, in content order: Battery I is 1, Battery III is 3. */
-export function upgradeTier(def: UpgradeDef, defs: readonly UpgradeDef[] = upgrades): number {
-  const same = defs.filter((other) => other.part === def.part)
-  return same.findIndex((other) => other.id === def.id) + 1
-}
-
 /**
- * The highest tier installed for each part, for the model: Battery III alone
- * draws all three packs. An id in `extra` (the one being fitted) counts too.
+ * How many upgrades of each part are installed, for the model. Stacking parts
+ * each add one. An id in `extra` (the one being fitted) counts too.
  */
 export function partLevels(
   owned: readonly string[],
@@ -406,9 +427,9 @@ export function partLevels(
   defs: readonly UpgradeDef[] = upgrades,
 ): Map<UpgradePart, number> {
   const levels = new Map<UpgradePart, number>()
-  for (const id of extra ? [...owned, extra] : owned) {
+  for (const id of new Set(extra ? [...owned, extra] : owned)) {
     const def = upgradeById(id, defs)
-    if (def) levels.set(def.part, Math.max(levels.get(def.part) ?? 0, upgradeTier(def, defs)))
+    if (def) levels.set(def.part, (levels.get(def.part) ?? 0) + 1)
   }
   return levels
 }
@@ -447,15 +468,15 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     dustRateScale: 1,
     windScale: 1,
   }
-  const target = (current: number | undefined, value: number | undefined) =>
-    value == null ? current : Math.max(current ?? 0, value)
+  const add = (current: number | undefined, value: number | undefined) =>
+    value == null ? current : (current ?? 0) + value
   for (const id of new Set(owned)) {
     const effects = upgradeById(id, defs)?.effects
     if (!effects) continue
-    total.capacityWh = target(total.capacityWh, effects.capacityWh)
-    total.panelPeakWatts = target(total.panelPeakWatts, effects.panelPeakWatts)
-    total.percyChargeWatts = target(total.percyChargeWatts, effects.percyChargeWatts)
-    total.radioRangeMetres = target(total.radioRangeMetres, effects.radioRangeMetres)
+    total.capacityWh = add(total.capacityWh, effects.capacityWh)
+    total.panelPeakWatts = add(total.panelPeakWatts, effects.panelPeakWatts)
+    total.percyChargeWatts = add(total.percyChargeWatts, effects.percyChargeWatts)
+    total.radioRangeMetres = add(total.radioRangeMetres, effects.radioRangeMetres)
     total.linkRateScale *= effects.linkRateScale ?? 1
     total.linkFalloffScale *= effects.linkFalloffScale ?? 1
     total.massKg += effects.massKg ?? 0
@@ -479,8 +500,8 @@ export function powerConfigFor(
   const total = combine(owned, defs)
   return {
     ...base,
-    capacityWh: Math.max(base.capacityWh, total.capacityWh ?? 0),
-    panelPeakWatts: Math.max(base.panelPeakWatts, total.panelPeakWatts ?? 0),
+    capacityWh: base.capacityWh + (total.capacityWh ?? 0),
+    panelPeakWatts: base.panelPeakWatts + (total.panelPeakWatts ?? 0),
   }
 }
 
@@ -493,7 +514,7 @@ export function radioConfigFor(
   return {
     nearBytesPerSecond: base.nearBytesPerSecond * total.linkRateScale,
     falloffMetres: base.falloffMetres * total.linkFalloffScale,
-    maxRangeMetres: Math.max(base.maxRangeMetres, total.radioRangeMetres ?? 0),
+    maxRangeMetres: base.maxRangeMetres + (total.radioRangeMetres ?? 0),
   }
 }
 
@@ -533,6 +554,9 @@ export function flightConfigFor(
       ...config,
       mass,
       thrustToWeight,
+      // Keep the stock fall-recovery margin when the added mass would make
+      // the assisted rotor cap too low to lift the craft. Full power is unchanged.
+      hoverRotorMax: Math.min(1, base.hoverRotorMax * Math.sqrt(Math.max(1, ratio / total.thrustScale))),
       hoverPowerWatts: base.hoverPowerWatts * ratio ** 1.5 * total.hoverPowerScale,
       inertia: base.inertia * ratio,
       maxTilt: Math.min(base.maxTilt, tiltLimit),
@@ -558,9 +582,9 @@ export function powerFor(campaign: Pick<Campaign, 'owned'>): BatteryConfig {
   return powerConfigFor(campaign.owned)
 }
 
-/** Watts Percy's umbilical can feed, with the charge-link upgrades fitted. */
+/** Watts Percy's umbilical can feed, with the charge lead and converter fitted. */
 export function percyChargeFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
-  return Math.max(campaignTuning.percyChargeWatts, combine(owned, defs).percyChargeWatts ?? 0)
+  return campaignTuning.percyChargeWatts + (combine(owned, defs).percyChargeWatts ?? 0)
 }
 
 export function radioFor(campaign: Pick<Campaign, 'owned'>): RadioConfig {
@@ -624,8 +648,6 @@ export type CraftStats = {
   maxZoom: number
   /** 1 with the mineral filter fitted. */
   mineralFilter: number
-  /** Share of the stock night heating draw, 1 is stock. */
-  heaterDraw: number
   /** Units Percy's store holds. */
   storeSlots: number
 }
@@ -662,7 +684,6 @@ export function craftStats(
     landingLight: hasLandingLight(owned, defs) ? 1 : 0,
     maxZoom: maxZoomFor(owned, defs),
     mineralFilter: hasMineralFilter(owned, defs) ? 1 : 0,
-    heaterDraw: heaterScaleFor(owned, defs),
     storeSlots: storeSlotsFor(owned, defs),
   }
 }
@@ -714,7 +735,6 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   landingLight: { label: 'Landing light', better: 'higher', format: fitted, epsilon: 0.5 },
   maxZoom: { label: 'Camera zoom', better: 'higher', format: (v) => `${+v.toFixed(1)}×`, epsilon: 0.05 },
   mineralFilter: { label: 'Mineral filter', better: 'higher', format: fitted, epsilon: 0.5 },
-  heaterDraw: { label: 'Night heating draw', better: 'lower', format: percent, epsilon: 0.005 },
   storeSlots: { label: "Percy's store", better: 'higher', format: (v) => `${v} units`, epsilon: 0.5 },
 }
 
@@ -741,7 +761,6 @@ const changeOrder: readonly StatKey[] = [
   'landingLight',
   'mineralFilter',
   'maxZoom',
-  'heaterDraw',
   'storeSlots',
   'capacityWh',
   'peakUploadKbps',
@@ -799,12 +818,6 @@ function hasEffect(owned: readonly string[], key: keyof UpgradeEffects, defs: re
   return owned.some((id) => (upgradeById(id, defs)?.effects[key] ?? 0) > 0)
 }
 
-function product(owned: readonly string[], key: keyof UpgradeEffects, defs: readonly UpgradeDef[]): number {
-  let value = 1
-  for (const id of owned) value *= upgradeById(id, defs)?.effects[key] ?? 1
-  return value
-}
-
 export function hasLandingLight(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): boolean {
   return hasEffect(owned, 'landingLight', defs)
 }
@@ -837,10 +850,6 @@ export function carryCapacityFor(owned: readonly string[], defs: readonly Upgrad
   let capacity = 1
   for (const id of owned) capacity = Math.max(capacity, upgradeById(id, defs)?.effects.carryCapacity ?? 0)
   return capacity
-}
-
-export function heaterScaleFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
-  return product(owned, 'heaterScale', defs)
 }
 
 /** The onboard camera's top zoom: cameraTuning.zoomStockMax, or the highest owned target (Camera II). */

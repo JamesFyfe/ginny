@@ -193,7 +193,7 @@ function pose(arm: ChargeArm, shown: number, time: number, root?: Object3D) {
 
 /**
  * Plugged in with Percy's power flowing: bright pulses run up the pin to Ginny
- * and the plug throbs. Each Charge link runs them faster: the supercharge look.
+ * and the plug throbs. The charge lead and converter run them faster: the supercharge look.
  */
 function showPower(arm: ChargeArm, watts: number, length: number, time: number) {
   const on = watts > 0

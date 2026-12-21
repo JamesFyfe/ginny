@@ -1,6 +1,6 @@
 /**
- * The required path, from a new campaign to the ending, through the pure rules.
- * Ginny flies only required missions and buys only the required upgrades, in
+ * The whole path, from a new campaign to the ending, through the pure rules.
+ * Ginny flies every remaining mission and buys only the tool upgrades, in
  * order, as soon as they can be bought, sampling resource deposits for the
  * materials they use. Every shot is taken at its site, every sample handed over
  * and analysed, every file sent from beside Percy, and Percy drives on its own
@@ -17,7 +17,7 @@ import { terrainTuning } from '../config/tuning.ts'
 import { timeTuning } from '../config/time.ts'
 import {
   createCampaign,
-  handOverNow,
+  stepCampaign,
   isEnded,
   landAt,
   takePhoto,
@@ -28,7 +28,8 @@ import {
 } from './campaign.ts'
 import { missionTuning } from '../config/campaign.ts'
 import { lockReasons, missionById, missions, openShots, shotSubject, sideDirection, subjectSize, type MissionDef, type ShotDef, type ShutterContext } from './mission.ts'
-import { roverPose } from './rover.ts'
+import { dustDevilAt, dustDevilSubject } from './dustDevil.ts'
+import { currentHold, roverPose } from './rover.ts'
 import { terrainHeight } from './terrain.ts'
 import { clockAt, sunAt } from './time.ts'
 import { depositRemaining } from './deposits.ts'
@@ -42,7 +43,8 @@ const requiredUpgrades = ['scoop-1', 'sampler-1', 'spectrometer', 'light-1', 'ra
 /** Metres from Percy while waiting: inside the arm's reach and the radio link. */
 const beside = 4
 
-const required = missions.filter((def) => def.required)
+/** Every remaining mission is on the path, urgent events included. */
+const path = missions
 
 function state(campaign: Campaign, id: string) {
   return campaign.missions.find((mission) => mission.id === id)!
@@ -72,6 +74,30 @@ function untilNight(campaign: Campaign): Campaign {
   return next
 }
 
+/** Test deliberately late arrivals as well as opening a rescue during a chain job. */
+function waitForPercy(campaign: Campaign, def: MissionDef, shot: ShotDef): Campaign {
+  if (def.percyHold || def.urgent) return campaign
+  const hold = currentHold(campaign.missions)
+  expect(hold.missionId).toBe(def.id)
+  const next = waitSeconds(campaign, 3 * timeTuning.solSeconds, beside)
+  if (shot.arrivalStop != null) {
+    expect(next.rover.stop).toBe(shot.arrivalStop)
+  } else {
+    expect(next.rover.distance, def.id).toBeCloseTo(hold.waitAt!)
+    const site = siteById(shot.site!)!
+    const rover = roverPose(next.rover)
+    expect(Math.hypot(rover.x - site.x, rover.z - site.z), def.id).toBeLessThanOrEqual(shot.radius!)
+  }
+  if (def.id === 'percy-stair') expect(next.rover.stuck).toBe('stuck-stair')
+  return next
+}
+
+function park(campaign: Campaign): Campaign {
+  return stepCampaign(campaign, {
+    dt: 0.1, drawWatts: 0, roverDistance: beside, grounded: true, onPad: true, rotorSpeed: 0,
+  })
+}
+
 /** Takes every open shot of `def` in turn, then waits beside Percy until it completes. */
 function fly(campaign: Campaign, def: MissionDef): Campaign {
   let next = campaign
@@ -80,6 +106,7 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
     if (open.length === 0) break
     const index = open[0]
     const shot = def.shots[index]
+    next = waitForPercy(next, def, shot)
     const at = where(shot, next)
     const label = `${def.id} / ${shot.label}`
     if (shot.landed || shot.arrive || shot.sample) {
@@ -92,7 +119,9 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
     }
     if (shot.arrive) {
       if (shot.climb !== undefined) next = { ...next, peakAgl: shot.climb }
-      next = landAt(next, at.x + 0.5, at.z)
+      const rover = roverPose(next.rover)
+      const onPad = shot.fromPad === true || shot.site === 'rover'
+      next = landAt(next, onPad ? rover.x : at.x + 0.5, onPad ? rover.z : at.z, onPad)
     } else {
       const low = shot.minAgl ?? 0
       const high = shot.maxAgl ?? low + 20
@@ -102,11 +131,18 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
       const rover = roverPose(next.rover)
       const roverY = terrainHeight(rover.x, rover.z, terrainTuning) + 1
       const percy = { x: rover.x, z: rover.z, y: roverY }
+      const devil = dustDevilSubject(dustDevilAt(next.missions, next.absSeconds))
       // Framed pictures: stand off far enough to fit the subject in and aim at it; from
       // above, climb over it. Anything else is taken over the spot.
-      const subject = shotSubject(shot, { rover: percy })
+      const subject = shotSubject(shot, { rover: percy, dustDevil: devil })
       // Close up, unless the shot wants the whole thing: then back far enough to fit it in.
-      const back = shot.whole ? missionTuning.wholePerSize * subjectSize(shot) + 2 : 3
+      let back = shot.whole ? missionTuning.wholePerSize * subjectSize(shot) + 2 : 3
+      if (shot.standOff !== undefined) back = Math.max(back, shot.standOff + 5)
+      if (shot.reach !== undefined && !shot.whole) {
+        const stand = (shot.standOff ?? 0) + 1
+        back = Math.min(Math.max(back, stand), Math.max(stand, shot.reach * 0.55))
+        agl = Math.min(agl, Math.max(2, shot.reach * 0.35))
+      }
       let from = { x: at.x + 0.5, z: at.z }
       if (subject && shot.overhead) {
         agl = Math.max(agl, back)
@@ -132,19 +168,19 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
         crashed: false,
         rover: percy,
         view: { ...eye, dx: dx / length, dy: dy / length, dz: dz / length },
-        roverWorking: true,
+        dustDevil: devil,
       }
       // F for samples, P for pictures and readings.
       next = shot.sample ? takeSampleNow(next, ctx) : takePhoto(next, ctx)
     }
-    expect(state(next, def.id).taken, `${label}: ${next.notice}`).toContain(index)
+    expect(state(next, def.id).taken, `${label}: ${next.hint || next.notice}`).toContain(index)
   }
   if (next.lightOn) next = toggleLight(next)
-  // Home to Percy: F opens the sample box for the arm; files send, analyses come back.
-  next = handOverNow(next, true, true)
+  // Home to Percy: parked on the pad, the arm takes the sample; files send, analyses come back.
+  if (next.carried.length) next = park(next)
   // A full store refuses the sample: throw out what the main path no longer needs, and try again.
-  for (let guard = 0; guard < 6 && next.carried.length > 0; guard += 1) {
-    next = handOverNow(makeRoom(next), true, true)
+  for (let guard = 0; guard < 8 && next.carried.length > 0; guard += 1) {
+    next = park(makeRoom(next))
   }
   expect(next.carried, `${def.id}: sample not handed over: ${next.hint}`).toEqual([])
   for (let hour = 0; hour < 24 && state(next, def.id).status !== 'complete'; hour += 1) {
@@ -219,16 +255,20 @@ function progress(campaign: Campaign): string {
 }
 
 function stuck(campaign: Campaign): string {
-  const lines = required
+  const lines = path
     .filter((def) => state(campaign, def.id).status === 'locked')
     .map((def) => `${def.id}: ${JSON.stringify(lockReasons(def, campaign.missions, campaign.rover.stop, campaign.owned, campaign.finds))}`)
   const unbought = requiredUpgrades
     .filter((id) => !campaign.owned.includes(id))
     .map((id) => `${id}: ${buyCheck(campaign, id)}`)
-  return `Percy at stop ${campaign.rover.stop}, ${campaign.insight} Insight, finds [${campaign.finds}], store ${JSON.stringify(campaign.store)}\n${lines.join('\n')}\nupgrades: ${unbought.join(', ')}`
+  const hold = currentHold(campaign.missions)
+  const open = path
+    .filter((def) => !['locked', 'complete', 'expired'].includes(state(campaign, def.id).status))
+    .map((def) => `${def.id}:${state(campaign, def.id).status}`)
+  return `Percy at stop ${campaign.rover.stop} dist ${campaign.rover.distance.toFixed(1)}, hold ${hold.missionId} @${hold.stop}, open [${open}], ${campaign.insight} Insight, finds [${campaign.finds}], store ${JSON.stringify(campaign.store)}\n${lines.join('\n')}\nupgrades: ${unbought.join(', ')}`
 }
 
-describe('required path', () => {
+describe('the path', () => {
   it('plays from a new campaign to the ending', () => {
     let game = createCampaign()
     const bought: string[] = []
@@ -243,7 +283,11 @@ describe('required path', () => {
         game = gather(game, wanted)
         if (progress(game) !== before) continue
       }
-      const def = required.find((item) => ['available', 'active'].includes(state(game, item.id).status))
+      const open = path.filter((item) => ['available', 'active'].includes(state(game, item.id).status))
+      expect(open.filter((def) => !def.urgent).length).toBeLessThanOrEqual(1)
+      const started = open.find((item) => !item.urgent && state(game, item.id).status === 'active')
+      const urgent = open.find((item) => item.urgent)
+      const def = started ?? urgent ?? open.find((item) => !item.urgent) ?? open[0]
       if (def) {
         game = fly(game, def)
         flown.push(def.id)
@@ -259,26 +303,30 @@ describe('required path', () => {
     expect(isEnded(game), `Did not reach the ending:\n${stuck(game)}`).toBe(true)
     expect(bought).toEqual(requiredUpgrades)
     expect(game.rover.stop).toBe(routeStops.length)
-    // Every required mission done.
-    for (const def of required) expect(state(game, def.id).status, def.id).toBe('complete')
+    // Every remaining mission done. A fleeting event may expire if the run missed it.
+    for (const def of path) {
+      if (def.urgent === 'fleeting') expect(['complete', 'expired'], def.id).toContain(state(game, def.id).status)
+      else expect(state(game, def.id).status, def.id).toBe('complete')
+    }
     const sols = clockAt(game.absSeconds, timeTuning).sol - clockAt(createCampaign().absSeconds, timeTuning).sol
-    console.info(`Required path: ${flown.length} missions, ${sols} sols, ~${sleptHours} game hours waited; deposits sampled: ${gathered.join(', ')}.`)
+    console.info(`Path: ${flown.length} missions, ${sols} sols, ~${sleptHours} game hours waited; deposits sampled: ${gathered.join(', ')}.`)
   }, 120_000)
 
-  it('stops every departure list at its own stop with required missions', () => {
+  it('stops every departure list at its own stop with chain missions', () => {
     departures.forEach((list, stop) => {
       for (const id of list ?? []) {
         const def = missionById(missions, id)
         expect(def, `${id} at stop ${stop}`).toBeDefined()
-        expect(def!.required, id).toBe(true)
-        expect(def!.stop, id).toBeLessThanOrEqual(stop)
+        expect(def!.urgent, id).toBeUndefined()
+        expect(def!.stop, id).toBe(stop)
+        expect(def!.percyHold, id).toBe(true)
       }
     })
   })
 
-  it('earns enough required Insight to pay for the required upgrades in order', () => {
+  it('earns enough path Insight to pay for the tool upgrades in order', () => {
     // A mission depends on an upgrade when it lists it, or something it needs does:
-    // a required mission, or a departure mission of any stop before its own.
+    // a chain mission, or a departure mission of any stop before its own.
     const memo = new Map<string, Set<string>>()
     function needs(def: MissionDef): Set<string> {
       const known = memo.get(def.id)
@@ -296,10 +344,10 @@ describe('required path', () => {
     requiredUpgrades.forEach((id, index) => {
       const cost = upgradeById(id)!.cost
       spent += cost
-      // Insight from required missions that need none of this upgrade or the ones after it.
+      // Insight from missions that need none of this upgrade or the ones after it.
       const later = new Set(requiredUpgrades.slice(index))
-      const earnable = required
-        .filter((def) => ![...needs(def)].some((up) => later.has(up)))
+      const earnable = path
+        .filter((def) => !def.urgent && ![...needs(def)].some((up) => later.has(up)))
         .reduce((sum, def) => sum + def.insight, 0)
       expect(earnable, `before ${id}: ${earnable} earnable vs ${spent} spent`).toBeGreaterThanOrEqual(spent)
     })

@@ -2,7 +2,6 @@ import { create } from 'zustand'
 import { cleanTiming, roverTuning } from '../config/rover.ts'
 import { upgradeById, type UpgradePart } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { useWorkshop } from './workshop.ts'
 
 /**
  * What the rover model needs each frame that only FlightWorld knows. Written there,
@@ -33,8 +32,10 @@ export const roverLive = {
   chargeLink: 0,
   /** Watts flowing from Percy through the charge arm; 0 until it is plugged in. */
   percyWatts: 0,
-  /** Percy's deck pad, 0 folded away .. 1 open (src/game/padDeploy.ts). Starts open: the game starts on it. */
+  /** Percy's deck pad, 0 folded away .. 1 open (src/game/padDeploy.ts). Starts open: Ginny starts beside Percy. */
   padShare: 1,
+  /** Ginny is on the ground: the pad's green landing lights go out. */
+  ginnyLanded: true,
   /** How fast the pad's busiest joint is turning, rad/s, for the servo sound. Written by deckPad.ts. */
   padSpeed: 0,
   /** The arm model is folded away. For show only: drive permission never waits on it. */
@@ -138,11 +139,12 @@ export function markCleaningApplied() {
 let resumeAt = 0
 
 /**
- * Percy sets its own work aside while the workshop is open, an upgrade is being
- * fitted or the arm is cleaning Ginny, and for a few seconds after all of that is done.
+ * Percy sets its own work aside while an upgrade is being fitted or the arm is
+ * cleaning Ginny, and for a few seconds after that is done. The workshop window
+ * itself does not hold it.
  */
 export function roverTaskHeld(): boolean {
-  const busy = useWorkshop.getState().open || installing() != null || useRoverArm.getState().job != null
+  const busy = installing() != null || useRoverArm.getState().job != null
   const t = now()
   if (busy) resumeAt = t + roverTuning.resumeSeconds
   return busy || t < resumeAt

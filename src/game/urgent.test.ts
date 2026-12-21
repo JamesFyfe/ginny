@@ -7,7 +7,20 @@ import { dustDevilTuning, urgentEvents } from '../config/urgent.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { terrainHeight } from './terrain.ts'
 import { timeTuning } from '../config/time.ts'
-import { completeMissionNow, createCampaign, equipContext, shutterHit, sleepStep, urgentMissions, waitSeconds, type Campaign, type SleepRun } from './campaign.ts'
+import {
+  campaignFromSave,
+  completeMissionNow,
+  createCampaign,
+  equipContext,
+  refreshMissions,
+  shutterHit,
+  sleepStep,
+  stepCampaign,
+  urgentMissions,
+  waitSeconds,
+  type Campaign,
+  type SleepRun,
+} from './campaign.ts'
 import { dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from './dustDevil.ts'
 import type { FlightConfig } from './flight.ts'
 import {
@@ -38,19 +51,19 @@ import {
 const sol = timeTuning.solSeconds
 const hr = sol / 24
 const at = (solIndex: number, hour: number) => (solIndex - 1) * sol + hour * hr
-const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1, shots: [{ label: 'l', bytes: 1 }] }
+const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1, purpose: ['science'], shots: [{ label: 'l', bytes: 1 }] }
 
 describe('parsing urgent missions', () => {
-  it('needs a find, and a rescue is required and pays nothing', () => {
-    expect(() => parseMissions([{ ...base, urgent: 'rescue', required: true, insight: 0 }])).toThrow(/needs "finds"/)
-    expect(() => parseMissions([{ ...base, urgent: 'rescue', finds: ['f'], insight: 0 }])).toThrow(/is required/)
-    expect(() => parseMissions([{ ...base, urgent: 'rescue', finds: ['f'], required: true }])).toThrow(/no Insight/)
-    expect(parseMissions([{ ...base, urgent: 'rescue', finds: ['f'], required: true, insight: 0 }])[0].urgent).toBe('rescue')
+  it('needs a find, and a rescue pays nothing and never expires', () => {
+    expect(() => parseMissions([{ ...base, urgent: 'rescue', insight: 0 }])).toThrow(/needs "finds"/)
+    expect(() => parseMissions([{ ...base, urgent: 'rescue', finds: ['f'] }])).toThrow(/no Insight/)
+    expect(() => parseMissions([{ ...base, urgent: 'rescue', finds: ['f'], insight: 0, lifeSols: 0.1 }])).toThrow(/never expires/)
+    expect(parseMissions([{ ...base, urgent: 'rescue', finds: ['f'], insight: 0 }])[0].urgent).toBe('rescue')
   })
 
-  it('makes a fleeting event optional with a short life', () => {
+  it('makes a fleeting event a short life', () => {
     expect(() => parseMissions([{ ...base, urgent: 'fleeting', finds: ['f'] }])).toThrow(/"lifeSols"/)
-    expect(() => parseMissions([{ ...base, urgent: 'fleeting', finds: ['f'], required: true, lifeSols: 0.1 }])).toThrow(/optional/)
+    expect(parseMissions([{ ...base, urgent: 'fleeting', finds: ['f'], lifeSols: 0.1 }])[0].urgent).toBe('fleeting')
     expect(() => parseMissions([{ ...base, urgent: 'other', finds: ['f'] }])).toThrow(/"rescue" or "fleeting"/)
   })
 
@@ -177,20 +190,32 @@ describe('urgent events on the route', () => {
   })
 })
 
-/** The campaign with Percy just short of an urgent event's point, its find made by driving there. */
-function reachEvent(find: string): Campaign {
+/** Percy just short of an urgent event, earlier chain missions done, midday so Percy drives. */
+function shortOfEvent(find: string): Campaign {
   const event = urgentEvents.find((item) => item.find === find)!
   const site = roverRoute.urgent.find((item) => item.find === find)!
   const science = roverRoute.science.filter((item) => item.distance < site.distance).length
   const rover: RoverState = { distance: site.distance - 5, stop: event.leg, science }
   const start = createCampaign()
-  // Every earlier mission done, so nothing else is in the way; midday, so Percy drives.
   const missionsDone = start.missions.map((state) => {
     const def = missionById(missions, state.id)!
     return def.stop < event.leg ? { ...state, status: 'complete' as const } : state
   })
-  const campaign: Campaign = { ...start, rover, missions: missionsDone, absSeconds: at(3, 12) }
-  return waitSeconds(campaign, 600, 2000)
+  return refreshMissions({ ...start, rover, missions: missionsDone, absSeconds: at(3, 12), landed: true })
+}
+
+/** The campaign with Percy just short of an urgent event's point, its find made by driving there. */
+function reachEvent(find: string): Campaign {
+  return waitSeconds(shortOfEvent(find), 600, 2000)
+}
+
+function statusOf(campaign: Campaign, id: string) {
+  return campaign.missions.find((state) => state.id === id)?.status
+}
+
+function startChain(campaign: Campaign, id: string): Campaign {
+  const def = missionById(missions, id)!
+  return { ...campaign, missions: recordShot(campaign.missions, def, 0) }
 }
 
 describe('a rescue in the campaign', () => {
@@ -269,7 +294,7 @@ describe('a fleeting event', () => {
     expect(state.status).toBe('active')
     expect(expiresAt(def, state, sol)).toBeCloseTo(life)
     expect(expireMissions(started, missions, def.stop, life - 1, sol).expired).toEqual([])
-    expect(expireMissions(started, missions, def.stop, life + 1, sol).expired.map((item) => item.id)).toEqual(['dust-devil'])
+    expect(expireMissions(started, missions, def.stop, life, sol).expired.map((item) => item.id)).toEqual(['dust-devil'])
     const captured = recordShot(started, def, 1)
     expect(expireMissions(captured, missions, def.stop, life + 1, sol).expired).toEqual([])
   })
@@ -289,6 +314,127 @@ describe('a fleeting event', () => {
     const step = sleepStep(short, run, 3600, 2000)
     expect(step.done).toBe(true)
     expect(urgentMissions(step.campaign).length).toBe(1)
+  })
+
+  it('does not open in flight, and opens once Ginny is landed between missions', () => {
+    const short = shortOfEvent('dust-devil')
+    const flying = stepCampaign(short, {
+      dt: 30,
+      drawWatts: 0,
+      roverDistance: 2000,
+      airborne: true,
+      grounded: false,
+      clockRate: 20,
+    })
+    expect(flying.finds).toContain('dust-devil')
+    expect(statusOf(flying, 'dust-devil')).toBe('locked')
+    expect(dustDevilAt(flying.missions, flying.absSeconds)).toBeNull()
+    expect(flying.messages.some((item) => item.id === 'find-dust-devil')).toBe(false)
+    const landed = stepCampaign(flying, {
+      dt: 0.1,
+      drawWatts: 0,
+      roverDistance: 2000,
+      airborne: false,
+      grounded: true,
+    })
+    expect(statusOf(landed, 'dust-devil')).toBe('available')
+    const opened = landed.missions.find((state) => state.id === 'dust-devil')!
+    expect(opened.availableAt).toBe(landed.absSeconds)
+    expect(landed.messages.filter((item) => item.id === 'find-dust-devil')).toEqual([
+      expect.objectContaining({ at: landed.absSeconds, read: false }),
+    ])
+    const life = (def.lifeSols ?? 0) * sol
+    expect(dustDevilAt(landed.missions, opened.availableAt!)).not.toBeNull()
+    expect(dustDevilAt(landed.missions, opened.availableAt! + life + 1)).toBeNull()
+  })
+
+  it('does not open after the next chain mission has started, and opens when that mission is done', () => {
+    const started = startChain(shortOfEvent('dust-devil'), 'wall-strata')
+    expect(statusOf(started, 'wall-strata')).toBe('active')
+    const found = waitSeconds(started, 600, 2000)
+    expect(found.finds).toContain('dust-devil')
+    expect(statusOf(found, 'dust-devil')).toBe('locked')
+    const done = completeMissionNow(found, 'wall-strata')
+    expect(statusOf(done, 'dust-devil')).toBe('available')
+  })
+
+  it('keeps the find pending through a save while the last file is waiting to send', () => {
+    const start = shortOfEvent('dust-devil')
+    const captured = start.missions.map((state) => state.id === 'wall-strata'
+      ? { ...state, taken: [0, 1, 2], status: 'captured' as const }
+      : state)
+    const held = waitSeconds({ ...start, missions: captured }, 600, 2000)
+    const loaded = campaignFromSave({ ...held, explored: undefined })
+    expect(loaded.finds).toContain('dust-devil')
+    expect(statusOf(loaded, 'dust-devil')).toBe('locked')
+    expect(loaded.messages.some((item) => item.id === 'find-dust-devil')).toBe(false)
+    const done = completeMissionNow(loaded, 'wall-strata')
+    const reopened = campaignFromSave({ ...done, explored: undefined })
+    expect(statusOf(reopened, 'dust-devil')).toBe('available')
+    expect(reopened.messages.filter((item) => item.id === 'find-dust-devil')).toHaveLength(1)
+  })
+
+  it('stays open once it has opened, even if Ginny lifts off', () => {
+    const opened = reachEvent('dust-devil')
+    expect(statusOf(opened, 'dust-devil')).toBe('available')
+    const flying = stepCampaign(opened, {
+      dt: 1,
+      drawWatts: 300,
+      roverDistance: 2000,
+      airborne: true,
+      grounded: false,
+    })
+    expect(statusOf(flying, 'dust-devil')).toBe('available')
+  })
+
+  it('does not wake a sleep for a held dust devil while a chain mission is under way', () => {
+    const started = startChain(shortOfEvent('dust-devil'), 'wall-strata')
+    const run: SleepRun = {
+      goal: 'sunrise',
+      seconds: 3600,
+      elapsed: 0,
+      insight: started.insight,
+      noticeId: started.noticeId,
+      roverStop: started.rover.stop,
+    }
+    const step = sleepStep(started, run, 600, 2000)
+    expect(step.done).toBe(false)
+    expect(step.campaign.finds).toContain('dust-devil')
+    expect(statusOf(step.campaign, 'dust-devil')).toBe('locked')
+    expect(urgentMissions(step.campaign)).toEqual([])
+  })
+})
+
+describe('a rescue mid-mission', () => {
+  it('opens while another mission is active, and Percy stays stuck until the rescue is done', () => {
+    const started = startChain(shortOfEvent('stuck-stair'), 'the-gate')
+    expect(['active', 'captured']).toContain(statusOf(started, 'the-gate'))
+    const stuck = waitSeconds(started, 600, 2000)
+    expect(stuck.rover.stuck).toBe('stuck-stair')
+    expect(statusOf(stuck, 'stuck-stair')).toBe('available')
+    expect(['active', 'captured']).toContain(statusOf(stuck, 'the-gate'))
+    expect(urgentMissions(stuck).map((item) => item.def.id)).toEqual(['stuck-stair'])
+    const still = waitSeconds(stuck, 3600, 2000)
+    expect(still.rover.stuck).toBe('stuck-stair')
+    const afterChain = completeMissionNow(still, 'the-gate')
+    expect(afterChain.rover.stuck).toBe('stuck-stair')
+    const freed = completeMissionNow(afterChain, 'stuck-stair')
+    expect(freed.rover.stuck).toBeUndefined()
+    expect(freed.insight).toBe(afterChain.insight)
+  })
+
+  it('opens in flight, unlike the dust devil', () => {
+    const flying = stepCampaign(shortOfEvent('stuck-stair'), {
+      dt: 30,
+      drawWatts: 0,
+      roverDistance: 2000,
+      airborne: true,
+      grounded: false,
+      clockRate: 20,
+    })
+    expect(flying.finds).toContain('stuck-stair')
+    expect(statusOf(flying, 'stuck-stair')).toBe('available')
+    expect(flying.rover.stuck).toBe('stuck-stair')
   })
 })
 

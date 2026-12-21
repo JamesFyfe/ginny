@@ -73,6 +73,7 @@ const minimal = {
   title: 'M',
   briefing: 'b',
   objective: 'o',
+  purpose: ['science'],
   shots: [{ label: 's', bytes: 1 }],
   insight: 1,
 }
@@ -128,13 +129,27 @@ describe('parseMissions', () => {
     const percy = { ...rover, y: 1 }
     const at = ctx({ x: rover.x + 10, z: rover.z, agl: 6, rover: percy, view: lookAt(rover.x + 10, 7, rover.z, rover.x, 1, rover.z) })
     expect(judgeShot(shot, at)).toMatchObject({ ok: false, reason: 'rover-idle' })
+    expect(judgeShot(shot, { ...at, roverStop: 0 })).toMatchObject({ ok: false, reason: 'rover-idle' })
+    expect(judgeShot(shot, { ...at, roverStop: 1 })).toEqual({ ok: true })
     expect(judgeShot(shot, { ...at, roverDriving: true })).toEqual({ ok: true })
     expect(() => parseMissions([{ ...minimal, shots: [{ label: 's', bytes: 1, roverDriving: true }] }])).toThrow(/roverDriving/)
   })
 
+  it('requires both Ginny and Percy at the rendezvous, with Ginny on the ground', () => {
+    const shot = def('meet-percy').shots[0]
+    const { x, z } = sites['meet-percy']
+    const y = terrainHeight(x, z, terrainTuning)
+    const at = { ...landedCtx(x + 5, z), rover: { x, y: y + 1, z }, view: lookAt(x + 5, y + 0.4, z, x, y + 1, z) }
+    expect(judgeShot(shot, at)).toEqual({ ok: true })
+    expect(judgeShot(shot, { ...at, x: x + 12 })).toMatchObject({ reason: 'too-far' })
+    expect(judgeShot(shot, { ...at, onPad: true })).toMatchObject({ reason: 'land' })
+    expect(judgeShot(shot, { ...at, rover: { x: x + 12, z } })).toMatchObject({ reason: 'rover-idle' })
+  })
+
   it('ships every mission against real sites', () => {
-    expect(missions).toHaveLength(50)
+    expect(missions).toHaveLength(55)
     for (const mission of missions) {
+      expect(mission.purpose.length, mission.id).toBeGreaterThan(0)
       for (const shot of mission.shots) {
         if (shot.site && shot.site !== 'rover') expect(sites).toHaveProperty(shot.site)
         if (shot.arrive || shot.sample) {
@@ -145,13 +160,14 @@ describe('parseMissions', () => {
         expect(shot.bytes).toBeGreaterThan(0)
       }
     }
-    expect(def('dust-devil-tracks').shots.map((shot) => shot.site)).toEqual(['tracks-1', 'tracks-2', 'tracks-3'])
-    expect(def('secondary-chain')).toMatchObject({ stop: 1, requires: ['float-rock'], upgrades: [] })
+    expect(def('dust-devil-tracks').shots.map((shot) => shot.site)).toEqual(['tracks-1', 'tracks-2'])
+    expect(def('secondary-chain')).toMatchObject({ stop: 1, requires: ['pedestal-crater'], upgrades: [] })
     // The float rock is a picture only, from the ground or the air; the spherules are a sample only.
-    expect(def('float-rock')).toMatchObject({ upgrades: [], requires: ['spherule-patch'] })
+    expect(def('float-rock')).toMatchObject({ upgrades: [], requires: ['basalt-sand'] })
     expect(def('float-rock').shots).toEqual([expect.objectContaining({ orLanded: true, landed: false })])
     expect(def('spherule-patch').shots).toEqual([expect.objectContaining({ sample: 'scoop' })])
     expect(def('secondary-chain').briefing).toMatch(/Quarry/)
+    expect(def('land-on-pad').shots[0]).toMatchObject({ arrive: true, fromPad: true })
   })
 })
 
@@ -179,27 +195,62 @@ describe('availability', () => {
     const states = initialMissions(missions)
     expect(lockReasons(def('spherule-patch'), states, 0, [])).toEqual([
       { kind: 'stop', stop: 1 },
+      { kind: 'mission', id: 'percy-on-the-move' },
       { kind: 'upgrade', id: 'scoop-1' },
     ])
-    expect(lockReasons(def('spherule-patch'), states, 1, ['scoop-1'])).toEqual([])
-    expect(lockReasons(def('float-rock'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'spherule-patch' }])
+    expect(lockReasons(def('spherule-patch'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'percy-on-the-move' }])
+    expect(lockReasons(def('float-rock'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'basalt-sand' }])
     expect(lockReasons(def('secondary-chain'), states, 0, [])).toEqual([
       { kind: 'stop', stop: 1 },
-      { kind: 'mission', id: 'float-rock' },
+      { kind: 'mission', id: 'pedestal-crater' },
     ])
-    // A stop opens a little at a time: the spherules first.
+    // Only the current chain mission opens: Check on Percy, not the spherules.
     const atStop = refreshAvailability(states, missions, 1, ['scoop-1'], 0)
     const ids = atStop.unlocked.map((mission) => mission.id)
-    expect(ids).toContain('spherule-patch')
+    expect(ids).toEqual(['test-flight'])
+    expect(ids).not.toContain('spherule-patch')
     expect(ids).not.toContain('float-rock')
     expect(ids).not.toContain('pedestal-crater')
+  })
+
+  it('restores just the first chain offer while keeping an urgent event open', () => {
+    const saved = [
+      { id: 'test-flight', status: 'complete' },
+      { id: 'five-metre-hop', status: 'available' },
+      { id: 'percy-on-the-move', status: 'available' },
+      { id: 'dust-devil', status: 'available', availableAt: 42 },
+    ] as const
+    const restored = normalizeMissions(saved, missions)
+    expect(restored.filter((state) => state.status === 'available').map((state) => state.id))
+      .toEqual(['five-metre-hop', 'dust-devil'])
+    expect(restored.find((state) => state.id === 'dust-devil')?.availableAt).toBe(42)
+  })
+
+  it('does not send a returning player back to a missed driving photo', () => {
+    const restored = normalizeMissions([{ id: 'meet-percy', status: 'expired' }], missions, 8)
+    const { states } = refreshAvailability(restored, missions, 8, ['sampler-1'], 100, ['sinter-texture'])
+    expect(states.find((state) => state.id === 'meet-percy')?.status).toBe('complete')
+    expect(states.filter((state) => state.status === 'available').map((state) => state.id)).toEqual(['sinter-texture'])
+  })
+
+  it('surveys shortened in old saves never wait for a shot that no longer exists', () => {
+    const restored = (id: string, taken: number[]) =>
+      normalizeMissions([{ id, status: 'active', taken }], missions).find((state) => state.id === id)
+    expect(restored('dust-devil-tracks', [0, 1])).toMatchObject({ status: 'captured', taken: [0, 1] })
+    expect(restored('the-tone', [0, 1])).toMatchObject({ status: 'complete' })
+    expect(restored('island-tops', [0])).toMatchObject({ status: 'complete' })
+    for (const id of ['rounded-pebbles', 'ripples']) {
+      // The second of the old two pictures must not count as a scoop.
+      expect(restored(id, [0, 1])).toMatchObject({ status: 'active', taken: [0] })
+      expect(restored(id, [0, 1, 2])).toMatchObject({ status: 'captured', taken: [0, 1] })
+    }
   })
 
   it('stamps availableAt on an old save that never had it', () => {
     const states = normalizeMissions([{ id: 'first-hop', status: 'available' }], missions)
     expect(states).toHaveLength(missions.length)
     expect(states[2]).toEqual({ id: 'first-hop', status: 'available', taken: [], availableAt: null })
-    expect(states[3]).toMatchObject({ id: 'ventifacts', status: 'locked' })
+    expect(states[3]).toMatchObject({ id: 'land-on-pad', status: 'locked' })
     // A mission the save never had, which a later one it holds needs, counts as done:
     // an old save on the landing mark has the five-metre hop behind it.
     expect(states[0]).toMatchObject({ id: 'test-flight', status: 'complete' })
@@ -220,7 +271,7 @@ describe('judgeShot', () => {
     expect(judgeShot(chain, ctx({ x: at.x + 40, z: at.z, agl: 5 }))).toEqual({
       ok: false,
       reason: 'too-far',
-      message: 'Chain crater 1 is 40 m away, get within 20 m.',
+      message: 'Chain crater 1 is <50 m away, get within 20 m.',
     })
     expect(judgeShot(chain, ctx({ ...at, agl: 64.6 }))).toEqual({
       ok: false,
@@ -246,7 +297,7 @@ describe('judgeShot', () => {
   it('never takes a picture for an arrive shot: landing in the circle is the shot', () => {
     const hop = def('first-hop')
     const site = sites['first-hop']
-    expect(hop.shots).toEqual([{ label: 'Land on the mark', site: 'first-hop', radius: 3, landed: true, arrive: true, bytes: 0 }])
+    expect(hop.shots).toEqual([{ label: 'Land on the west ridge', site: 'first-hop', radius: 4, landed: true, arrive: true, bytes: 0 }])
     expect(judgeShot(hop.shots[0], landedCtx(site.x + 1, site.z))).toMatchObject({ reason: 'arrive' })
   })
 
@@ -262,7 +313,7 @@ describe('judgeShot', () => {
   })
 
   it('takes Check on Percy from Percy’s deck pad, with no flight', () => {
-    // Ginny starts on the pad; the first mission is only a picture from there (docs/missions.md, stop 0).
+    // Ginny starts on the ground beside Percy; the first mission is a picture from there, and also counts from the pad.
     const check = def('test-flight').shots[0]
     expect(def('test-flight').shots.every((shot) => shot.fromPad)).toBe(true)
     const percy = { ...rover, y: 1 }
@@ -314,9 +365,7 @@ describe('mission flow', () => {
       index: 1,
     })
     states = recordShot(states, tracks, 1)
-    expect(stateOf(states).status).toBe('active')
-    states = recordShot(states, tracks, 2)
-    expect(stateOf(states)).toMatchObject({ status: 'captured', taken: [0, 1, 2] })
+    expect(stateOf(states)).toMatchObject({ status: 'captured', taken: [0, 1] })
     expect(judgeMissionShot(tracks, stateOf(states), ctx())).toBeNull()
     expect(markComplete(states, tracks.id).find((s) => s.id === tracks.id)?.status).toBe('complete')
   })
@@ -324,10 +373,10 @@ describe('mission flow', () => {
   it('lets unordered missions take any open shot', () => {
     const loose = { ...tracks, ordered: false }
     const states = active()
-    expect(openShots(loose, stateOf(states))).toEqual([0, 1, 2])
-    expect(judgeMissionShot(loose, stateOf(states), facing('tracks-3', 8))).toEqual({
+    expect(openShots(loose, stateOf(states))).toEqual([0, 1])
+    expect(judgeMissionShot(loose, stateOf(states), facing('tracks-2', 8))).toEqual({
       ok: true,
-      index: 2,
+      index: 1,
     })
   })
 })
@@ -356,7 +405,7 @@ describe('framing', () => {
   })
 
   it('parses frame and overhead, and rejects overhead without a frame', () => {
-    const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1 }
+    const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1, purpose: ['science'] }
     const parsed = parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'rover', overhead: true }] }])
     expect(parsed[0]?.shots[0]).toMatchObject({ frame: 'rover', overhead: true })
     expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, overhead: true }] }])).toThrow(/needs a framed subject/)
@@ -414,7 +463,7 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
     expect(judgeShot(scoop, here)).toEqual({ ok: true })
     expect(judgeShot(drill, here)).toMatchObject({ reason: 'need-tool', message: expect.stringMatching(/Needs the drill/) })
     expect(judgeShot(drill, { ...here, tools: ['scoop', 'drill'] })).toEqual({ ok: true })
-    expect(judgeShot(scoop, { ...here, freeSlots: 0 })).toMatchObject({ reason: 'hands-full', message: expect.stringMatching(/Hands full: hand the sample to Percy first/) })
+    expect(judgeShot(scoop, { ...here, freeSlots: 0 })).toMatchObject({ reason: 'hands-full', message: expect.stringMatching(/Hands full: land on Percy's pad/) })
   })
 
   it('zoom relaxes only photos taken in the air', () => {
@@ -431,7 +480,7 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
   })
 
   it('parses the new conditions', () => {
-    const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1 }
+    const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1, purpose: ['science'] }
     const site = sites['first-hop'].id
     const parsed = parseMissions([
       {
@@ -476,11 +525,20 @@ describe('framing a site: in the picture, close up or whole', () => {
     expect(judgeShot(chain, away)).toMatchObject({ reason: 'not-in-frame' })
   })
 
+  it('counts a ventifact picture only from within 10 m in 3D', () => {
+    const ventifacts = def('ventifacts').shots[0]
+    expect(ventifacts.maxAgl).toBeUndefined()
+    expect(ventifacts.reach).toBe(10)
+    expect(judgeShot(ventifacts, facing('ventifacts', 4, 6))).toEqual({ ok: true })
+    expect(judgeShot(ventifacts, facing('ventifacts', 8, 20))).toMatchObject({ reason: 'too-far' })
+  })
+
   it('wants the whole subject when the shot says so', () => {
     expect(crater.whole).toBe(true)
     const above = (agl: number) => facing('pedestal-crater', agl, 0.5)
-    expect(judgeShot(crater, above(12))).toMatchObject({ reason: 'too-close' })
-    expect(judgeShot(crater, above(40))).toEqual({ ok: true })
+    expect(judgeShot(crater, above(12))).toMatchObject({ reason: 'too-low' })
+    expect(judgeShot(crater, above(40))).toMatchObject({ reason: 'too-low' })
+    expect(judgeShot(crater, above(60))).toEqual({ ok: true })
   })
 
   it('refuses a subject hidden behind the ground', () => {
@@ -500,33 +558,35 @@ describe('framing a site: in the picture, close up or whole', () => {
 
 describe('expiry', () => {
   const sol = 1000
-  const tracks = def('dust-devil-tracks')
-  const offered = (at: number, stop = 0): MissionState[] =>
+  const devil = def('dust-devil')
+  const offered = (at: number, stop = 3): MissionState[] =>
     initialMissions(missions).map((state) =>
-      state.id === tracks.id ? { ...state, status: 'available', availableAt: at, availableStop: stop } : state,
+      state.id === devil.id ? { ...state, status: 'available', availableAt: at, availableStop: stop } : state,
     )
 
-  it('takes an untouched optional mission off the board after its life in sols', () => {
+  it('takes a fleeting event off the board after its short life', () => {
     const states = offered(0)
-    const life = expiresAt(tracks, states.find((s) => s.id === tracks.id)!, sol)!
+    const life = expiresAt(devil, states.find((s) => s.id === devil.id)!, sol)!
     expect(life).toBeGreaterThan(0)
-    expect(expireMissions(states, missions, 0, life - 1, sol).expired).toEqual([])
-    const late = expireMissions(states, missions, 0, life + 1, sol)
-    expect(late.expired.map((d) => d.id)).toEqual([tracks.id])
-    expect(late.states.find((s) => s.id === tracks.id)?.status).toBe('expired')
+    expect(expireMissions(states, missions, 3, life - 1, sol).expired).toEqual([])
+    const late = expireMissions(states, missions, 3, life + 1, sol)
+    expect(late.expired.map((d) => d.id)).toEqual([devil.id])
+    expect(late.states.find((s) => s.id === devil.id)?.status).toBe('expired')
   })
 
-  it('keeps a started one until Percy moves on, then drops it', () => {
-    const started = recordShot(offered(0), tracks, 0)
-    expect(expireMissions(started, missions, 0, 1e9, sol).expired).toEqual([])
-    expect(expireMissions(started, missions, 1, 0, sol).expired.map((d) => d.id)).toEqual([tracks.id])
+  it('expires a started fleeting event unless every shot is in', () => {
+    const started = recordShot(offered(0), devil, 0)
+    expect(expireMissions(started, missions, 3, 1, sol).expired).toEqual([])
+    const life = expiresAt(devil, started.find((s) => s.id === devil.id)!, sol)!
+    expect(expireMissions(started, missions, 3, life + 1, sol).expired.map((d) => d.id)).toEqual([devil.id])
   })
 
-  it('never expires a required mission', () => {
+  it('never expires a chain mission', () => {
     const states = initialMissions(missions).map((state) =>
       state.id === 'ventifacts' ? { ...state, status: 'available' as const, availableAt: 0, availableStop: 0 } : state,
     )
     expect(expireMissions(states, missions, 5, 1e9, sol).expired).toEqual([])
-    expect(() => parseMissions([{ ...minimal, required: true, lifeSols: 1 }])).toThrow(/never expire/)
+    expect(() => parseMissions([{ ...minimal, required: true }])).toThrow(/purpose/)
+    expect(() => parseMissions([{ ...minimal, lifeSols: 1 }])).toThrow(/fleeting/)
   })
 })

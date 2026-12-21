@@ -4,8 +4,6 @@ import { timeTuning } from '../config/time.ts'
 import { batteryFraction, fullBattery } from '../game/power.ts'
 import { saveConfig } from '../config/tuning.ts'
 import { beginInstall, powerFor } from '../game/upgrades.ts'
-import { beginRepair, landOnLegs, planRepair } from '../game/legs.ts'
-import type { Touchdown } from '../game/flight.ts'
 import { sandboxOn } from './sandbox.ts'
 import {
   campaignFromSave,
@@ -35,7 +33,7 @@ import {
 import { discardMaterial } from '../game/lab.ts'
 import type { CameraView, ShutterContext } from '../game/mission.ts'
 import { dropWaypoint, tagDeposit } from '../game/waypoints.ts'
-import { spawnMoved, type CraftNearRover, type SpawnPose } from '../game/rover.ts'
+import { roverPose, spawnMoved, type CraftNearRover, type SpawnPose } from '../game/rover.ts'
 import { readResume, saveFromCampaign, subscribeSaveRehydrate, useSave, writeResume, type ResumePose } from './save.ts'
 
 type CampaignStore = {
@@ -52,7 +50,7 @@ type CampaignStore = {
   shutter: (context: ShutterContext) => void
   /** F, landed at a sample site: scoop or drill. */
   sample: (context: ShutterContext) => void
-  /** F on Percy's pad: open the sample box for its arm. True when samples went over. */
+  /** Hand-over on Percy's pad. The tick also does this on its own. True when samples went over. */
   handOver: (onPad: boolean, rotorsStopped: boolean) => boolean
   /** The message card was closed: mark message `id` read. */
   readMessage: (id: string) => void
@@ -75,10 +73,6 @@ type CampaignStore = {
    * plays like a short sleep and the upgrade goes on at its end, which commits the save.
    */
   buy: (id: string) => void
-  /** Workshop: pay for a leg repair and start Percy's arm on it, like an install. */
-  repairLegs: () => void
-  /** Ginny has just settled after a touchdown: add any leg damage, with a hint. */
-  noteTouchdown: (touchdown: Touchdown, invulnerable: boolean) => void
   /** Percy's arm has blown the dust off the panel. The scene plays the motion first. */
   clean: (onPad: boolean) => void
   /** Parked on Percy's deck pad: Ginny's spot becomes the restart point, and the save is refreshed. */
@@ -178,9 +172,11 @@ function storeResume(campaign: Campaign, craft: ResumePose) {
   resumeMark = { campaign, craft: { ...craft }, at: nowSeconds() }
 }
 
-/** Where the save point restarts Ginny: its parked spot, or the pad. */
+/** Where the save point restarts Ginny: its parked spot, or the landing pad beside Percy. */
 function spawnPose(campaign: Campaign): ResumePose {
-  return campaign.spawn ? { ...campaign.spawn } : { x: 0, z: 0, yaw: 0 }
+  if (campaign.spawn) return { ...campaign.spawn }
+  const percy = roverPose(campaign.rover)
+  return { x: 0, z: 0, yaw: Math.atan2(-percy.x, -percy.z) }
 }
 
 /** The line after a crash restart: it says the charge it restarted with when that is low. */
@@ -280,19 +276,6 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     const run = planInstall(started.campaign, id)
     set({ live: started.campaign, sleep: run, spoolDown: true })
   },
-  repairLegs: () => {
-    if (get().sleep) return
-    const started = beginRepair(get().live)
-    if (!started.ok) {
-      set({ live: started.campaign })
-      return
-    }
-    set({ live: started.campaign, sleep: planRepair(started.campaign), spoolDown: true })
-  },
-  noteTouchdown: (touchdown, invulnerable) => {
-    const live = landOnLegs(get().live, touchdown, invulnerable)
-    if (live !== get().live) set({ live })
-  },
   clean: (onPad) => {
     set({ live: cleanPanel(get().live) })
     if (onPad) get().commit()
@@ -327,12 +310,13 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
   },
   restore: () => {
     const noticeId = get().live.noticeId + 1
-    // Back to the last liftoff; before any flight, the save point. Ginny herself always
-    // goes back onto Percy's pad, wherever the rewound Percy is.
+    // Back to the last liftoff; before any flight, the save point. Ginny goes back
+    // to where she took off: on Percy's pad if that is where she left, even if Percy
+    // has moved since, otherwise the ground spot she was parked on.
     const start = get().flightStart
     const from = start ? start.campaign : get().savePoint
-    const craft = start ? start.craft : spawnPose(from)
-    const point = { ...from, spawn: { ...craft, padYaw: craft.padYaw ?? 0 } }
+    const craft = start ? start.craft : from.spawn
+    const point = { ...from, spawn: craft ? { ...craft } : null }
     // The log runs on through a crash: what happened still happened, and the restart joins it.
     const live = { ...cloneCampaign(point), log: get().live.log.map((item) => ({ ...item })), notice: restartNotice(point), noticeId }
     set({ live, spoolDown: true, sleep: null })

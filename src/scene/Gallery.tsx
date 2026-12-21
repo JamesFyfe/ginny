@@ -10,6 +10,7 @@ import { keepFlightKeys } from './ui.ts'
 export function Gallery() {
   const photos = useGallery((state) => state.photos)
   const [openId, setOpenId] = useState<string | null>(null)
+  const [confirmId, setConfirmId] = useState<string | null>(null)
 
   useEffect(() => {
     void useGallery.getState().load()
@@ -41,6 +42,29 @@ export function Gallery() {
                 {photo.mission ? <i className="gallery-mission" aria-label="Counted for a mission" /> : null}
               </span>
             </button>
+            {confirmId === photo.id ? (
+              <button
+                type="button"
+                className="gallery-thumb-delete confirm"
+                onMouseDown={keepFlightKeys}
+                onClick={() => {
+                  void useGallery.getState().remove(photo.id)
+                  setConfirmId(null)
+                }}
+              >
+                Delete?
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="gallery-thumb-delete"
+                aria-label={`Delete picture from sol ${photo.sol}, ${photo.localTime}`}
+                onMouseDown={keepFlightKeys}
+                onClick={() => setConfirmId(photo.id)}
+              >
+                Delete
+              </button>
+            )}
           </li>
         ))}
       </ul>

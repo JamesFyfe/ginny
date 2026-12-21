@@ -313,7 +313,7 @@ export const mapLayout: MapLayout = {
   ],
   craters: [
     // Secondary chain on the flats. The mission photographs the third (chain-1) and the
-    // fifth (chain-2), which is past Antenna I's range from stop 1.
+    // fifth (chain-2), which is past the bigger mast's range from stop 1.
     { at: [-800, 240], radius: 25.7, depth: 6, rim: 1.5 },
     { at: [-660.1, 161.2], radius: 16.1, depth: 4, rim: 1 },
     { at: [-500.9, 80.9], radius: 22.5, depth: 5, rim: 1.2 },
@@ -548,11 +548,24 @@ export const routeStops: readonly { name: string; at: PlanPoint }[] = [
   { name: '10 · Foothills camp', at: [3700, 1760] },
 ]
 
-/** Dashed off-route flights: into Quarry, and up Cinder Mons by its ledges. */
-export const offRouteFlights: readonly (readonly PlanPoint[])[] = [
-  [[-763.7, 678.5], [-1180, 640]],
-  [[3700, 1760], [3953, 1515], [4398, 1278], [4752, 1270], [4944, 1383], [5000, 1520]],
+/** Flight from Quarry's rim down to the floor. Full terrain follows it; it is not painted in the world. */
+export const quarryFlight: readonly PlanPoint[] = [
+  [-763.7, 678.5],
+  [-1180, 640],
 ]
+
+/** Dashed climb up Cinder Mons by its ledges. */
+export const cinderMonsFlight: readonly PlanPoint[] = [
+  [3700, 1760],
+  [3953, 1515],
+  [4398, 1278],
+  [4752, 1270],
+  [4944, 1383],
+  [5000, 1520],
+]
+
+/** Off-route flights that keep full terrain: into Quarry, and up Cinder Mons. */
+export const offRouteFlights: readonly (readonly PlanPoint[])[] = [quarryFlight, cinderMonsFlight]
 
 export const mapLabels: readonly { name: string; at: PlanPoint; minor?: boolean }[] = [
   { name: 'Silt Flats', at: [150, 250] },

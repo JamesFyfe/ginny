@@ -34,6 +34,8 @@ export type DeckPad = {
   lights: Mesh[]
   /** The share last drawn, and the joint angles then, for the servo sound. */
   shown: number
+  /** Whether Ginny was on the ground the last time the lights were set. */
+  landed: boolean
   angles: { turn: number; hinge: number; joint: number }
 }
 
@@ -111,7 +113,7 @@ export function fitDeckPad(root: Object3D, parts: Object3D): DeckPad {
   group.name = 'deck_pad'
   group.add(mount, turntable, fan)
   root.add(group)
-  const deck: DeckPad = { turntable, hinge, joint, slide, fan, cloth, ribs, lights, shown: -1, angles: { turn: 0, hinge: 0, joint: 0 } }
+  const deck: DeckPad = { turntable, hinge, joint, slide, fan, cloth, ribs, lights, shown: -1, landed: true, angles: { turn: 0, hinge: 0, joint: 0 } }
   poseDeckPad(deck, 1, 0)
   return deck
 }
@@ -122,11 +124,17 @@ export function animateDeckPad(deck: DeckPad, dt: number) {
 }
 
 function poseDeckPad(deck: DeckPad, share: number, dt: number) {
+  const landed = roverLive.ginnyLanded
   if (share === deck.shown) {
     roverLive.padSpeed = 0
+    if (landed !== deck.landed) {
+      deck.landed = landed
+      setPadLights(deck, share, landed)
+    }
     return
   }
   deck.shown = share
+  deck.landed = landed
   const { rise, swing, fan } = padDeployPhases(share)
   const turn = fan * Math.PI * 2
   // Folded, the arm lies forward along the deck (-z) and the tube back beside it.
@@ -155,8 +163,13 @@ function poseDeckPad(deck: DeckPad, share: number, dt: number) {
     })
     writeCloth(deck.cloth.geometry, turn)
   }
-  const open = share >= 1
-  for (const light of deck.lights) light.material = open ? lightOn : lightOff
+  setPadLights(deck, share, landed)
+}
+
+/** Green while the pad is fully open and Ginny is still flying; dark otherwise. */
+function setPadLights(deck: DeckPad, share: number, landed: boolean) {
+  const on = share >= 1 && !landed
+  for (const light of deck.lights) light.material = on ? lightOn : lightOff
 }
 
 function materialsByName(root: Object3D): Map<string, Material> {

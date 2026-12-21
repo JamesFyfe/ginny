@@ -55,6 +55,10 @@ export const flightTuning = {
   rotorCutClearance: 0.15,
   autoShutdownSeconds: 5,
   hoverCollectiveRate: 0.5,
+  /** Assisted hover (no Space or Shift): rotor stays at or under this, so a fall is caught gently. */
+  hoverRotorMax: 0.9,
+  /** Assisted, holding power down: rotor stays at or under this. */
+  descentRotorMax: 0.8,
   /** Assisted pitch/roll: share of the lift lost to tilt that power makes up. */
   tiltLiftAssist: 1,
   /**
@@ -143,11 +147,12 @@ export const terrainTuning = {
     { wavelength: 34, amplitude: 0.08, octaves: 2 },
   ],
   // Jezero's floor near the rover is a plain with 1–3 m hummocks. These stay
-  // in that range, with one lower irregular ridge far enough not to loom over the pad.
+  // in that range. The west ridge is the first landing hill: a level top, still
+  // far enough not to loom over the pad, with Percy in sight from the crest.
   hills: [
     { x: 10, z: -76, radius: 18, height: 3.2, yaw: 0.2, stretch: 2.5, seed: 3 },
     { x: 72, z: 28, radius: 16, height: 2.6, yaw: 1.15, stretch: 2.2, seed: 11 },
-    { x: -78, z: -34, radius: 26, height: 8.2, yaw: 2.0, stretch: 2.35, seed: 19 },
+    { x: -78, z: -34, radius: 26, height: 7.4, yaw: 2.0, stretch: 2.35, seed: 19, flat: 0.26 },
     { x: -36, z: 74, radius: 15, height: 2.8, yaw: 0.55, stretch: 2.4, seed: 27 },
   ],
   rockWavelength: 26,
@@ -192,6 +197,11 @@ export const cameraTuning = {
   /** How fast the chase camera swings back behind the craft, 1/s. Higher is snappier. */
   recenterRate: 2.5,
   /**
+   * Seconds after the last mouse orbit before the chase camera starts swinging
+   * back behind Ginny while a flight control is held. Long enough to look around.
+   */
+  recenterDelay: 2,
+  /**
    * Onboard camera zoom (src/game/zoom.ts): 1× is the 50° lens. Stock tops out at
    * zoomStockMax; Camera II's `maxZoom` effect raises it. Each wheel notch multiplies
    * or divides by zoomWheelStep; held = / - change it by zoomKeyRate times a second.
@@ -210,7 +220,7 @@ export const presentation = {
   crashHoldSeconds: 3.6,
   /** The pieces need a moment to hit the ground. */
   breakupHoldSeconds: 5.2,
-  /** A finished mission stays on the board this long before the next ones show, real ms. */
+  /** A finished mission stays marked complete on the board this long, real ms. The other missions stay listed. */
   completeHoldMs: 3500,
   /** The Insight chip leaves the finished card after this long, real ms. */
   insightFlyDelayMs: 500,
@@ -341,7 +351,7 @@ export const saveConfig = {
   /**
    * The resume point: the campaign as it was at Ginny's last safe landing, wherever
    * that was, so closing the tab never loses finished work. A crash still goes back
-   * to the save at Percy (`key`).
+   * to just before the last flight (`key` is the save at Percy).
    */
   resumeKey: 'ginny-resume',
   /** Least real seconds between resume writes while parked. */

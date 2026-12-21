@@ -1,6 +1,6 @@
 # Ginny: story
 
-Updated Dec 15, 2026. Mission details are in [missions.md](missions.md); places in [map.md](map.md).
+Updated Dec 20, 2026. Mission details are in [missions.md](missions.md); places in [map.md](map.md).
 
 ## The rule
 
@@ -10,7 +10,7 @@ The findings build one expectation: **this place could have held microbial life*
 
 ## How the story is told
 
-- **Briefings** on the board: where to go and why, in a scientist's voice.
+- **Briefings** on the board: why the job matters, and how to find the thing: what it looks like, rough direction and distance, and where it sits relative to nearby features or Percy. A scientist's voice.
 - **Percy's analysis results** on samples Ginny brings back, minutes later. These carry most of the discoveries. See [percy.md](percy.md#lab).
 - **Percy's own finds** at its science stops, which open missions.
 - **The science team** writes the briefings, in a plain scientist's voice, without saying where they come from: all missions come from them, so pointing it out would be odd.
@@ -21,19 +21,21 @@ The findings build one expectation: **this place could have held microbial life*
 
 Impacts and wind → a river → a lake → organics → hot water → a warm sealed cave → a sound in the rock → the volcano that fed it all.
 
-| Stop | Area | What the player learns | How |
-| --- | --- | --- | --- |
-| 0–1 | Silt Flats | Ordinary ground: wind and impacts. The dark beads are impact glass from the big crater to the west; the line of craters points back to it | Spherule sample analysis; secondary chain briefing |
-| 1 | Silt Flats | An iron meteorite lying on the surface. Percy uses it for the drill bit | Float rock sample |
-| 2 | Knolls | Rounded pebbles cemented in rock: a river flowed here | Percy finds the bed at a science stop; Ginny's pebble sample |
-| 3 | Quarry | Layered walls, unnamed. The floor is fine mud in thin layers that settle only in still water | Wall strata photos; floor sample analysis |
-| 4 | Stillwater | Clay below, carbonate above: two lake levels. The science team names it Lake Stillwater. You landed on its deep floor, and Quarry's layers are lake beds | Spectrometer on the benches; science team message |
-| 5 | Kite Butte | Delta beds. A weak organic signal in mudstone that could still have come from meteorites | Foresets photo; mudstone analysis |
-| 6–7 | Inlet Vallis | The river at full size: hundreds of beds in the walls, and the dry fall was a waterfall. Organics in the alcove were buried fast and are better kept, and more varied than meteorite material | Canyon section; plunge pool and alcove analyses |
-| 8 | Sinter Terrace | Hot-spring silica where lava met water. On Earth this layered texture is built by microbial mats. **Percy's microphone records a faint repeating tone** during a laser shot | Sinter analysis; Percy's find |
-| 9 | Umbra Tube | Skylights stay warm at night and breathe vapour: a warm, humid cave. Ice inside with salts and traces of organics, the best place yet for life. The tube is blocked at its far end under the foothills; its flow marks show it drained from the volcano | Night flight; Dim Eye ice sample; the choke |
-| 10 | Foothills | Rough lava. Percy's last drive. The tone is strongest toward the summit | Scout and relay ridge |
-| — | Cinder Mons | The longest, hardest climb, in stages, sleeping on ledges. Warm air rises from a vent in the summit crater. Following the tone down the vent ends the game | The climb; the source |
+| Area | What the player learns | How |
+| --- | --- | --- |
+| Pad and Silt Flats | Ordinary ground: wind and impacts. The dark beads are impact glass from the big crater to the west; the line of craters points back to it | Spherule sample analysis; secondary chain briefing |
+| Silt Flats | An iron meteorite lying on the surface. Percy uses it for the drill bit | Float rock picture; later the drill |
+| Knolls | Rounded pebbles cemented in rock: a river flowed here | Percy finds the bed at a science stop; Ginny's pebble sample |
+| Quarry | Layered walls, unnamed. The floor is fine mud in thin layers that settle only in still water | Wall strata photos; floor sample analysis |
+| Stillwater | Clay below, carbonate above: two lake levels. The science team names it Lake Stillwater. You landed on its deep floor, and Quarry's layers are lake beds | Spectrometer on the benches; science team message |
+| Kite Butte | Delta beds. A weak organic signal in mudstone that could still have come from meteorites | Foresets photo; mudstone analysis |
+| Inlet Vallis | The river at full size: hundreds of beds in the walls, and the dry fall was a waterfall. Organics in the alcove were buried fast and are better kept, and more varied than meteorite material | Canyon section; plunge pool and alcove analyses |
+| Sinter Terrace | Hot-spring silica where lava met water. On Earth this layered texture is built by microbial mats. **Percy's microphone records a faint repeating tone** during a laser shot | Sinter analysis; Percy's find |
+| Umbra Tube | Skylights stay warm at night and breathe vapour: a warm, humid cave. Ice inside with salts and traces of organics, the best place yet for life. The tube is blocked at its far end under the foothills; its flow marks show it drained from the volcano | Night flight; Dim Eye ice sample; the choke |
+| Foothills | Rough lava. Percy's last drive. The tone is strongest toward the summit | Scout and relay ridge |
+| Cinder Mons | The longest, hardest climb, in stages, sleeping on ledges. Warm air rises from a vent in the summit crater. Following the tone down the vent ends the game | The climb; the source |
+
+Dust-devil tracks on the flats are the first look at the process; the later dust devil is the same wind at work. Collection missions teach workshop materials; they do not add story beats unless the analysis already does ([resources.md](resources.md)).
 
 ## The tone
 

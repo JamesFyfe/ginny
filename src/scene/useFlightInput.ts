@@ -22,7 +22,7 @@ export type InputFrame = {
   resetEdge: boolean
   /** P: take a photo with the onboard camera. */
   photoEdge: boolean
-  /** F: take a sample, or on Percy's pad open the sample box for its arm. */
+  /** F: take a sample on the ground. Hand-over on Percy's pad needs no key. */
   sampleEdge: boolean
   /** E: parked on Percy's pad with the rotors stopped, open the workshop. (E also yaws in flight.) */
   workshopEdge: boolean
@@ -64,6 +64,8 @@ const blockedKeys = new Set([
   'NumpadAdd',
   'NumpadSubtract',
   'Backspace',
+  'ArrowUp',
+  'ArrowDown',
 ])
 
 const zoomInKeys = ['Equal', 'NumpadAdd'] as const

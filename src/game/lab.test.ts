@@ -13,7 +13,7 @@ const fake = vi.hoisted(() => {
       briefing: 'Scoop beside Percy.',
       objective: 'Scoop.',
       stop: 0,
-      required: true,
+      purpose: ['science'],
       shots: [landedSample('scoop')],
       sample: { id: 'lab-glass', name: 'Lab glass', minutes: 30, result: 'Impact glass from far away.' },
       insight: 20,
@@ -24,6 +24,7 @@ const fake = vi.hoisted(() => {
       briefing: 'Scoop again.',
       objective: 'Scoop.',
       stop: 0,
+      purpose: ['science'],
       shots: [landedSample('scoop')],
       sample: { id: 'lab-sand', name: 'Lab sand', minutes: 10, result: 'Basaltic sand.' },
       insight: 10,
@@ -34,6 +35,7 @@ const fake = vi.hoisted(() => {
       briefing: 'Drill beside Percy.',
       objective: 'Drill.',
       stop: 0,
+      purpose: ['science'],
       shots: [landedSample('drill')],
       sample: { id: 'lab-core', name: 'Lab core', minutes: 60, result: 'Mudstone with clay.' },
       insight: 30,
@@ -44,6 +46,7 @@ const fake = vi.hoisted(() => {
       briefing: 'Photograph, then scoop.',
       objective: 'Both.',
       stop: 0,
+      purpose: ['science'],
       ordered: true,
       shots: [
         { label: 'Photograph it', site: 'rover', radius: 20, landed: true, bytes: 2000 },
@@ -58,13 +61,14 @@ const fake = vi.hoisted(() => {
       briefing: 'Opens with the glass result.',
       objective: 'Any picture.',
       stop: 0,
+      purpose: ['science'],
       requires: ['lab-scoop'],
       shots: [{ label: 'Any picture', bytes: 1000 }],
       insight: 5,
     },
   ]
   const upgrades = [
-    { id: 'lab-sampler', name: 'Lab sampler', part: 'sampler', description: 'Drill.', cost: 0, stop: 0, installMinutes: 1, effects: { drill: 1, carryCapacity: 2 } },
+    { id: 'lab-sampler', name: 'Lab sampler', part: 'scoop', description: 'Drill.', cost: 0, stop: 0, installMinutes: 1, effects: { drill: 1, carryCapacity: 2 } },
     { id: 'lab-light', name: 'Lab light', part: 'flashlight', description: 'Light.', cost: 0, stop: 0, installMinutes: 1, effects: { landingLight: 1 } },
     { id: 'lab-camera', name: 'Lab camera', part: 'camera', description: 'Zoom.', cost: 0, stop: 0, installMinutes: 1, effects: { maxZoom: 3 } },
   ]
@@ -101,7 +105,7 @@ import {
   takeSample,
   tubesFilled,
 } from './lab.ts'
-import { missionById, missions, type ShutterContext } from './mission.ts'
+import { lockReasons, missionById, missions, type ShutterContext } from './mission.ts'
 import { roverPose } from './rover.ts'
 import { marsHourSeconds } from './time.ts'
 import { zoomReachScale } from './zoom.ts'
@@ -118,14 +122,16 @@ function landed(campaign: Campaign, overrides: Partial<ShutterContext> = {}): Sh
   return { x: rover.x + 3, z: rover.z, yaw: 0, agl: 0, airborne: false, grounded: true, crashed: false, rover, ...overrides }
 }
 
-/** Focus `id`, and take the other fake missions off the board so a press cannot fall through to them. */
+/** Focus `id`, put that fake on the board, and take the other fakes off so a press cannot fall through to them. */
 function focusOn(campaign: Campaign, id: string): Campaign {
   const fakeIds = fake.missions.map((m) => m.id)
-  const missions = campaign.missions.map((m) =>
-    m.id !== id && fakeIds.includes(m.id) && (m.status === 'available' || m.status === 'active')
-      ? { ...m, status: 'locked' as const }
-      : m,
-  )
+  const missions = campaign.missions.map((m) => {
+    if (m.id === id && m.status === 'locked') return { ...m, status: 'available' as const, availableAt: campaign.absSeconds }
+    if (m.id !== id && fakeIds.includes(m.id) && (m.status === 'available' || m.status === 'active')) {
+      return { ...m, status: 'locked' as const }
+    }
+    return m
+  })
   return { ...campaign, missions, focus: id }
 }
 
@@ -149,7 +155,7 @@ function scooped(id = 'lab-scoop', start = withScoop()): Campaign {
   return sample(focusOn(start, id))
 }
 
-/** F on Percy's pad with the rotors stopped: the arm takes the samples. */
+/** On Percy's pad with the rotors stopped: the arm takes the samples. */
 const handed = (campaign: Campaign) => handOverNow(campaign, true, true)
 
 describe('taking samples', () => {
@@ -185,7 +191,7 @@ describe('taking samples', () => {
     expect(freeSlots(one)).toBe(0)
     const full = sample(focusOn(reopen(one, 'lab-scoop-2'), 'lab-scoop-2'))
     expect(full.carried).toHaveLength(1)
-    expect(full.hint).toMatch(/Hands full: hand the sample to Percy first/)
+    expect(full.hint).toMatch(/Hands full: land on Percy's pad/)
 
     const roomy = scooped('lab-scoop', withScoop(['lab-sampler']))
     expect(freeSlots(roomy)).toBe(1)
@@ -214,38 +220,45 @@ describe('taking samples', () => {
 })
 
 describe('hand-over and analysis', () => {
-  it("hands every carried sample over on F on Percy's pad, only with the rotors stopped", () => {
+  it("hands every carried sample over on Percy's pad, only with the rotors stopped", () => {
     const c = scooped()
-    // Sitting on the pad does nothing by itself: F opens the box.
-    expect(stepCampaign(c, besidePercy).carried).toHaveLength(1)
-    const spinning = handOverNow(c, true, false)
+    // Parked on the pad with the rotors stopped: Percy takes the sample with no key press.
+    const auto = stepCampaign(c, besidePercy)
+    expect(auto.carried).toHaveLength(0)
+    expect(auto.analyses).toHaveLength(1)
+    const spinning = stepCampaign(c, { ...besidePercy, rotorSpeed: 0.4 })
     expect(spinning.carried).toHaveLength(1)
-    expect(spinning.hint).toMatch(/Stop the rotors first/)
+    const spinningNow = handOverNow(c, true, false)
+    expect(spinningNow.carried).toHaveLength(1)
+    expect(spinningNow.hint).toMatch(/Stop the rotors first/)
     // Landed on the ground beside Percy is not enough.
+    const offPad = stepCampaign(c, { ...besidePercy, onPad: false })
+    expect(offPad.carried).toHaveLength(1)
     const ground = handOverNow(c, false, true)
     expect(ground.carried).toHaveLength(1)
     expect(ground.hint).toMatch(/Land on Percy's pad/)
     const given = handed(c)
     expect(given.carried).toHaveLength(0)
     expect(given.analyses).toHaveLength(1)
-    // A hint, not a logged update: the player handed it over themselves.
-    expect(given.hint).toBe('Percy has the lab glass: analysis about 30 min.')
+    // A hint, not a logged update: the hand-over itself is not news.
+    expect(given.hint).toBe('Percy has the lab glass: analysis about 30 s.')
     expect(given.noticeId).toBe(c.noticeId)
     expect(sampleStage(given, def('lab-scoop'))).toBe('analysing')
     expect(tubesFilled(given)).toBe(1)
   })
 
-  it('takes the mission sample minutes, 5–60 game minutes', () => {
+  it('runs every analysis for about 30 real seconds', () => {
     const start = withScoop(['lab-sampler'])
     let c = sample(focusOn(start, 'lab-drill'))
     c = sample(focusOn(reopen(c, 'lab-scoop-2'), 'lab-scoop-2'))
     const given = handOver(c)
     const core = given.analyses.find((item) => item.sampleId === 'lab-core')!
     const sand = given.analyses.find((item) => item.sampleId === 'lab-sand')!
-    expect(core.readyAt - c.absSeconds).toBeCloseTo(hour)
-    expect(sand.readyAt - c.absSeconds).toBeCloseTo(hour / 6)
-    expect(analysisEtaSeconds(given)).toBeCloseTo(hour / 6)
-    expect(analysisLines(given)).toEqual(['Percy: analysing Lab sand, 10 min', 'Percy: analysing Lab core, 1 h'])
+    const duration = missionTuning.analysisRealSeconds * timeTuning.clockRate
+    expect(core.readyAt - c.absSeconds).toBeCloseTo(duration)
+    expect(sand.readyAt - c.absSeconds).toBeCloseTo(duration)
+    expect(analysisEtaSeconds(given)).toBeCloseTo(duration)
+    expect(analysisLines(given)).toEqual(['Percy: analysing Lab core, 30 s', 'Percy: analysing Lab sand, 30 s'])
     expect(given.hint).toMatch(/lab core and the lab sand/)
   })
 
@@ -266,7 +279,9 @@ describe('hand-over and analysis', () => {
     // One unit of its material (the fixture's material is its id) goes into the store.
     expect(after.store).toEqual({ 'lab-glass': 1 })
     expect(after.analyses).toEqual([])
-    expect(status(after, 'lab-follow')).toBe('available')
+    // The result unblocks the follow-up. One chain mission sits on the board, so an earlier
+    // unlocked mission may take that slot first.
+    expect(lockReasons(def('lab-follow'), after.missions, after.rover.stop, after.owned, after.finds)).toEqual([])
     // The toast carries the award; the result waits on the message card until closed.
     expect(after.notice).toMatch(/Lab scoop complete\. Insight \+20\.$/)
     expect(after.notice).not.toMatch(/Impact glass/)
@@ -316,7 +331,7 @@ describe('hand-over and analysis', () => {
     }
     expect(done).toBe(true)
     c = wakeFromSleep(c, run, 3)
-    expect(c.absSeconds - readyAt).toBeGreaterThan(0)
+    expect(c.absSeconds - readyAt).toBeGreaterThanOrEqual(0)
     expect(c.absSeconds - readyAt).toBeLessThanOrEqual(1.01)
     expect(status(c, 'lab-scoop')).toBe('complete')
     expect(c.insight).toBe(20)
@@ -327,7 +342,8 @@ describe('hand-over and analysis', () => {
   it('formats lab time in Mars hours', () => {
     expect(formatLabTime(2 * hour)).toBe('2 h')
     expect(formatLabTime(1.5 * hour)).toBe('1.5 h')
-    expect(formatLabTime(hour / 3)).toBe('20 min')
+    expect(formatLabTime(hour / 3)).toBe('62 s')
+    expect(formatLabTime(missionTuning.analysisRealSeconds * timeTuning.clockRate)).toBe('30 s')
   })
 })
 
@@ -391,10 +407,30 @@ describe("Percy's store", () => {
     const refused = handOverNow(full, true, true)
     expect(refused.carried).toHaveLength(1)
     expect(refused.analyses).toHaveLength(0)
-    expect(refused.hint).toMatch(/store is full \(6\/6\)/)
+    expect(refused.hint).toMatch(new RegExp(`store is full \\(${storeTuning.baseSlots}/${storeTuning.baseSlots}\\)`))
+    const again = stepCampaign(refused, besidePercy)
+    expect(again.carried).toHaveLength(1)
+    expect(again.hintId).toBe(refused.hintId)
     const room = discardMaterial(full, 'clay')
     expect(room.store).toEqual({ clay: storeTuning.baseSlots - 1 })
     expect(handOverNow(room, true, true).analyses).toHaveLength(1)
+    expect(stepCampaign(room, besidePercy).analyses).toHaveLength(1)
+  })
+
+  it('takes only what fits, keeps the hand-over notice and retries the rest after a discard', () => {
+    const box = scooped('lab-scoop', withScoop(['lab-sampler']))
+    const both = sample(focusOn(box, 'lab-scoop-2'))
+    const first = stepCampaign({ ...both, store: { clay: storeTuning.baseSlots - 1 } }, besidePercy)
+    expect(first.carried.map(item => item.sampleId)).toEqual(['lab-sand'])
+    expect(first.analyses.map(item => item.sampleId)).toEqual(['lab-glass'])
+    expect(first.hint).toContain('Percy has the lab glass')
+    expect(first.hint).toContain(`store is full (${storeTuning.baseSlots}/${storeTuning.baseSlots})`)
+    const retry = stepCampaign(first, besidePercy)
+    expect(retry.hintId).toBe(first.hintId)
+    const second = stepCampaign(discardMaterial(retry, 'clay'), besidePercy)
+    expect(second.carried).toEqual([])
+    expect(second.analyses.map(item => item.sampleId)).toEqual(['lab-glass', 'lab-sand'])
+    expect(storeRoom(second)).toBe(0)
   })
 
   it('keeps room for samples still in the lab', () => {

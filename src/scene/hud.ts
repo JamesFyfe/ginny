@@ -18,6 +18,8 @@ export type HudState = FlightReadout & {
   /** Craft position on the ground plane, world metres. Mission readouts use it. */
   craftX: number
   craftZ: number
+  /** Where the view camera is looking, degrees clockwise from north. The compass uses this. */
+  cameraHeadingDeg: number
   /** Onboard camera tilt below the nose, degrees. */
   cameraTiltDeg: number
   /** Onboard camera pan right of the nose, degrees. */
@@ -68,6 +70,7 @@ export const useFlightHud = create<HudState>(() => ({
   horizontalToRover: 4,
   craftX: 0,
   craftZ: 0,
+  cameraHeadingDeg: 0,
   cameraTiltDeg: 0,
   cameraPanDeg: 0,
   cameraZoom: 1,
@@ -98,6 +101,7 @@ export function hudShutterContext(
     agl: hud.agl,
     airborne: hud.airborne,
     grounded: hud.grounded,
+    onPad: hud.onPad,
     crashed: hud.crashed,
     rover: { ...rover, y: hud.roverY },
     view: hud.view ?? undefined,

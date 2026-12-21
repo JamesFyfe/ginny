@@ -71,37 +71,6 @@ export const campaignTuning = {
 } as const
 
 /**
- * The sleep time-lapse: while a sleep plays, the camera pulls out to a high
- * three-quarter view framing Percy (and Ginny when she is near it) and slowly
- * circles, so the sun crossing and Percy's drive can be seen; it eases back to
- * the normal view at wake. Metres, radians and real seconds.
- */
-export const timeLapseTuning = {
-  /** Sleeps that play shorter than this keep the normal view: too quick to cut away. */
-  minPlaySeconds: 2.5,
-  /** Real seconds to blend into and back out of the time-lapse view. */
-  easeInSeconds: 1.2,
-  easeOutSeconds: 1.4,
-  /** Camera distance from the framed point: base, plus this share of the Percy–Ginny span. */
-  baseDistance: 28,
-  spanDistance: 1.1,
-  maxDistance: 220,
-  /** Ginny is framed with Percy while within near metres of it, fading out by far. */
-  frameNear: 60,
-  frameFar: 160,
-  /** Height angle of the view above the framed point. */
-  elevation: 0.5,
-  /** Orbit speed around the framed point, rad per real second. */
-  orbitRate: 0.12,
-  /** How quickly the framing follows Percy, 1/s. */
-  follow: 2.5,
-  /** Look at this far above the ground under the framed point. */
-  lookHeight: 1.2,
-  /** Never below this height over the ground under the camera. */
-  clearance: 4,
-} as const
-
-/**
  * Rotor wash near the ground lifts dust onto the solar panel.
  * Rate per second = perSecond · rotorSpeed² · (1 − agl / height) · (1 − dust),
  * so it is strongest spooled up on the ground and saturates as the panel coats.
@@ -144,6 +113,8 @@ export const stopNames = [
 export const missionTuning = {
   /** An optional mission left untouched this many sols expires, so the board never piles up. */
   optionalLifeSols: 1.5,
+  /** Real seconds Percy's lab takes to analyse a sample. */
+  analysisRealSeconds: 30,
   /** Height above the ground of a site's subject for the frame check, m, unless the shot says otherwise. */
   subjectHeight: 0.5,
   /**

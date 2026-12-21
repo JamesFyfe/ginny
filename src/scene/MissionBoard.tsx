@@ -1,6 +1,8 @@
 import type { RadioConfig } from '../config/radio.ts'
 import { missionTuning } from '../config/campaign.ts'
-import { routeStops } from '../config/map.ts'
+import { areaName } from '../config/holds.ts'
+import { siteById } from '../config/sites.ts'
+import { formatCounts } from '../game/materials.ts'
 import {
   equipContext,
   formatDuration,
@@ -9,7 +11,7 @@ import {
   type Outbound,
 } from '../game/campaign.ts'
 import { timeTuning } from '../config/time.ts'
-import { analysisLines, formatLabTime, sampleStage } from '../game/lab.ts'
+import { analysisLines, analysisProgress, formatLabTime, sampleStage, storeRoom } from '../game/lab.ts'
 import {
   focusedMission,
   instrumentName,
@@ -26,16 +28,17 @@ import {
   openMissions,
   openShots,
   shotTarget,
-  type LockReason,
+  type MissionPurpose,
   type MissionDef,
   type MissionState,
   type ShotDef,
 } from '../game/mission.ts'
 import { roverActivity, roverPose } from '../game/rover.ts'
+import { formatCompassDist } from '../game/finding.ts'
 import { dustDevilAt, dustDevilSubject } from '../game/dustDevil.ts'
 import { useSandbox } from '../state/sandbox.ts'
 import { linkBytesPerSecond, signalBars, signalMaxBars, transferRemainingSeconds } from '../game/transfer.ts'
-import { maxZoomFor, radioFor, upgradeById } from '../game/upgrades.ts'
+import { maxZoomFor, missingMaterials, missingPrerequisite, radioFor, upgradeById } from '../game/upgrades.ts'
 import { clampZoom, zoomReachScale } from '../game/zoom.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { hudShutterContext, useFlightHud, type HudState } from './hud.ts'
@@ -54,14 +57,11 @@ type Step = {
   value?: { text: string; good: boolean }
   /** Shows the uplink bars under this step. */
   uplink?: boolean
+  /** Analysis progress 0–1, shown as a bar under this step. */
+  analysis?: { fraction: number; text: string }
 }
 
-/**
- * Mission card on the right. Finished missions fold to a single ticked line.
- * Every mission on offer is listed and can be switched to at any time, in the
- * air or on the ground; the one picked shows its checklist. There is no begin
- * step: a picture that fits any open mission counts for it.
- */
+/** One chain card. Only an urgent event adds a mission switcher. */
 export function MissionBoard() {
   const hud = useFlightHud()
   const live = useCampaign((state) => state.live)
@@ -70,7 +70,7 @@ export function MissionBoard() {
     .filter((state) => state.status === 'complete' || state.status === 'expired')
     .map((state) => ({ state, def: missionById(missions, state.id) }))
     .filter((item): item is { state: MissionState; def: MissionDef } => item.def != null)
-  // Urgent missions are pinned at the top (rescues first), then required ones; otherwise the order the content gives.
+  // Urgent missions sit beside the current chain mission (rescues first).
   const open = [...openMissions(live.missions, missions)].sort((a, b) => listRank(a.def) - listRank(b.def))
   const focused = focusedMission(live.missions, missions, live.focus)
   const lab = analysisLines(live)
@@ -79,6 +79,12 @@ export function MissionBoard() {
   const heldDefs = (held?.ids ?? [])
     .map((id) => missionById(missions, id))
     .filter((def): def is MissionDef => def != null)
+  // Keep an urgent event visible during the completion hold.
+  const completing = heldDefs.length > 0 && !heldDefs.some((def) => def.urgent) && !open.some(({ def }) => def.urgent)
+  useMissionStep(
+    open.map((item) => item.def.id),
+    focused?.def.id ?? null,
+  )
   return (
     <section className="mission panel" aria-label="Missions">
       {lab.length > 0 ? (
@@ -90,10 +96,9 @@ export function MissionBoard() {
           ))}
         </div>
       ) : null}
-      {held && heldDefs.length > 0 ? (
-        <CompletedCard defs={heldDefs} amount={held.amount} />
-      ) : open.length === 0 ? (
-        <EmptyBoard live={live} />
+      {held && heldDefs.length > 0 ? <CompletedCard defs={heldDefs} amount={held.amount} /> : null}
+      {completing ? null : open.length === 0 ? (
+        held && heldDefs.length > 0 ? null : <EmptyBoard live={live} />
       ) : (
         <div className="mission-card">
           {open.length > 1 ? (
@@ -101,7 +106,7 @@ export function MissionBoard() {
               {open.map(({ def, state }) => (
                 <li
                   key={def.id}
-                  className={[focused?.def.id === def.id ? 'chosen' : '', def.urgent ? 'urgent' : def.required ? 'required' : '']
+                  className={[focused?.def.id === def.id ? 'chosen' : '', def.urgent ? 'urgent' : '']
                     .filter(Boolean)
                     .join(' ') || undefined}
                 >
@@ -126,17 +131,86 @@ export function MissionBoard() {
   )
 }
 
-/** Board order: urgent rescues, urgent events, required, optional. */
+/** Arrow keys and the d-pad step the focused mission: down the list, or up. */
+function useMissionStep(ids: string[], focusedId: string | null) {
+  const idsKey = ids.join(',')
+  useEffect(() => {
+    const list = idsKey.length > 0 ? idsKey.split(',') : []
+    if (list.length < 2) return
+    const step = (delta: number) => {
+      const at = Math.max(0, list.indexOf(focusedId ?? ''))
+      const next = list[Math.min(list.length - 1, Math.max(0, at + delta))]
+      if (next && next !== focusedId) useCampaign.getState().focus(next)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
+      const target = event.target
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return
+      }
+      if (event.code === 'ArrowDown') {
+        event.preventDefault()
+        step(1)
+      } else if (event.code === 'ArrowUp') {
+        event.preventDefault()
+        step(-1)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    let frame = 0
+    let up = false
+    let down = false
+    const poll = () => {
+      const pad = firstPad()
+      const nowUp = padDown(pad, 12)
+      const nowDown = padDown(pad, 13)
+      if (nowDown && !down) step(1)
+      if (nowUp && !up) step(-1)
+      up = nowUp
+      down = nowDown
+      frame = requestAnimationFrame(poll)
+    }
+    frame = requestAnimationFrame(poll)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      cancelAnimationFrame(frame)
+    }
+  }, [idsKey, focusedId])
+}
+
+function firstPad(): Gamepad | null {
+  if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return null
+  for (const pad of navigator.getGamepads()) {
+    if (pad) return pad
+  }
+  return null
+}
+
+function padDown(pad: Gamepad | null, index: number): boolean {
+  return (pad?.buttons[index]?.value ?? 0) > 0.5
+}
+
+/** Board order: urgent rescues, urgent events, then the current chain mission. */
 function listRank(def: MissionDef): number {
   if (def.urgent === 'rescue') return 0
   if (def.urgent) return 1
-  return def.required ? 2 : 3
+  return 2
 }
 
-/** "Urgent · Required", "Mission · Optional": the card's label. */
+const purposeName: Record<MissionPurpose, string> = {
+  story: 'Story',
+  science: 'Science',
+  resource: 'Resource',
+  percy: 'Percy',
+  upgrade: 'Upgrade',
+  capability: 'Capability',
+}
+
+/** The reason for the job stays on the card. */
 function cardLabel(def: MissionDef): string {
-  if (def.urgent) return `Urgent · ${def.urgent === 'rescue' ? 'Percy needs help' : 'Fleeting event'}`
-  return `Mission · ${def.required ? 'Required' : 'Optional'}`
+  const purpose = def.purpose.map((item) => purposeName[item]).join(', ')
+  return `${def.urgent ? 'Urgent · ' : ''}Purpose · ${purpose}`
 }
 
 /** Spots missions completing (not ones a loaded save already had) and starts the hold and the Insight flight. */
@@ -304,14 +378,8 @@ function MissionCard({
   hud: HudState
   live: Campaign
 }) {
-  // Ticked by a flight since the mission opened, so landing for a shot keeps it,
-  // but the landing that finished the last mission does not count for this one.
-  const flew =
-    (hud.airborne && !hud.crashed) ||
-    state.taken.length > 0 ||
-    (state.availableAt != null && hud.lastAirborneAt > state.availableAt)
   const sending = live.outbound.filter((item) => item.missionId === def.id)
-  const steps = checklist(def, state, hud, live, flew, sending.length > 0)
+  const steps = checklist(def, state, hud, live, sending.length > 0)
   const next = steps.findIndex((step) => !step.done)
   const sandbox = useSandbox((value) => value.on)
   const ends = expiresAt(def, state, timeTuning.solSeconds)
@@ -323,14 +391,10 @@ function MissionCard({
         <span className="label">{cardLabel(def)}</span>
         <h2>{def.title}</h2>
       </header>
-      <p className="mission-brief">{state.taken.length === 0 ? def.briefing : def.objective}</p>
+      <p className="mission-brief">{def.briefing}</p>
       {def.urgent === 'rescue' ? <p className="mission-expiry">Percy has stopped and waits until this is done. No timer.</p> : null}
       {expiry != null ? (
-        <p className="mission-expiry">
-          {def.urgent === 'fleeting'
-            ? `Gone in ${formatDuration(expiry)}`
-            : `Optional · goes off the board in ${formatDuration(expiry)} if not started`}
-        </p>
+        <p className="mission-expiry">{`Gone in ${formatDuration(expiry)}`}</p>
       ) : null}
       <ol className="checklist">
         {steps.map((step, index) => (
@@ -339,7 +403,7 @@ function MissionCard({
             <span className="step-body">
               <span className="step-line">
                 <span>{step.label}</span>
-                {step.value && !step.done ? (
+                {step.value && index === next ? (
                   <span className={step.value.good ? 'step-value good' : 'step-value'}>{step.value.text}</span>
                 ) : null}
               </span>
@@ -359,6 +423,17 @@ function MissionCard({
                     />
                   ))}
                 </>
+              ) : null}
+              {step.analysis && index === next && !step.done ? (
+                <span className="uplink">
+                  <span className="uplink-bar" aria-hidden="true">
+                    <span style={{ width: `${step.analysis.fraction * 100}%` }} />
+                  </span>
+                  <span className="uplink-text">
+                    <span>{Math.floor(step.analysis.fraction * 100)}%</span>
+                    <span>{step.analysis.text}</span>
+                  </span>
+                </span>
               ) : null}
             </span>
           </li>
@@ -387,7 +462,9 @@ function Signal({ distance, radio }: { distance: number; radio: RadioConfig }) {
   const bars = signalBars(distance, radio)
   const rate = linkBytesPerSecond(distance, radio)
   const text =
-    bars === 0
+    !Number.isFinite(distance)
+      ? 'No signal · canyon shadow'
+      : bars === 0
       ? `No signal · ${Math.round(distance)} m, range ${radio.maxRangeMetres} m`
       : `${formatRate(rate)} · ${Math.round(distance)} of ${radio.maxRangeMetres} m`
   return (
@@ -437,7 +514,7 @@ function Uplink({
     : spinning
     ? 'Paused · rotors turning'
     : noLink
-    ? 'No link · fly closer to the rover'
+    ? Number.isFinite(distance) ? 'No link · fly closer to the rover' : 'Fly out of the canyon to send'
     : queued
       ? 'Queued'
       : remaining > 0
@@ -468,37 +545,42 @@ function checklist(
   state: MissionState,
   hud: HudState,
   live: Campaign,
-  flew: boolean,
   sending: boolean,
 ): Step[] {
   const open = new Set(openShots(def, state))
   const rover = roverPose(live.rover)
-  // A mission whose pictures all count from Percy's pad (Check on Percy) needs no flight:
-  // no take-off step, and its files send where she sits.
-  const noFlight = def.shots.every((shot) => shot.fromPad)
-  const steps: Step[] = noFlight ? [] : [{ key: 'takeoff', label: 'Take off (hold Space)', done: flew }]
+  const steps: Step[] = []
   def.shots.forEach((shot, index) => {
     const done = state.taken.includes(index)
     const band = bandText(shot)
+    const labelHasBand =
+      (shot.minAgl !== undefined && shot.label.includes(`${shot.minAgl} m`)) ||
+      (shot.maxAgl !== undefined && shot.label.includes(`${shot.maxAgl} m`))
     steps.push({
       key: `shot-${index}`,
       // The height band is the one rule the label does not already say.
-      label: band ? `${shot.label}, ${band}` : shot.label,
+      label: band && !labelHasBand ? `${shot.label}, ${band}` : shot.label,
       done,
-      ...(done || !open.has(index) ? {} : { value: shotReadout(shot, hud, rover, live) }),
     })
   })
   if (def.sample) steps.push(...sampleSteps(def, live))
   // Arrive shots and samples make no file, so a mission of only those has nothing to send.
-  if (def.shots.every((shot) => shot.arrive || shot.sample)) return steps
-  steps.push({
-    key: 'send',
-    label: noFlight
-      ? `Send ${def.shots.length > 1 ? 'them' : 'it'} to Percy`
-      : `Land in radio range, rotors stopped, to send ${def.shots.length > 1 ? 'them' : 'it'}`,
-    done: state.status === 'complete',
-    uplink: sending,
-  })
+  if (!def.shots.every((shot) => shot.arrive || shot.sample)) {
+    steps.push({
+      key: 'send',
+      label: 'Send to Percy',
+      done: state.status === 'complete',
+      uplink: sending,
+    })
+  }
+  const next = steps.findIndex((step) => !step.done)
+  const current = steps[next]
+  if (current && !current.done && current.key.startsWith('shot-')) {
+    const index = Number(current.key.slice(5))
+    if (open.has(index)) current.value = shotReadout(def.shots[index]!, hud, rover, live)
+  } else if (current?.key === 'hand-over') {
+    current.value = { text: storeRoom(live) <= 0 ? 'Make room (R)' : hud.onPad ? 'Stop rotors' : 'Land on pad', good: false }
+  }
   return steps
 }
 
@@ -510,16 +592,21 @@ function sampleSteps(def: MissionDef, live: Campaign): Step[] {
   return [
     {
       key: 'hand-over',
-      label: `Land on Percy's pad and press F to hand over the ${name.toLowerCase()}`,
+      label: `Deliver ${name.toLowerCase()} to Percy`,
       done: stage === 'analysing' || stage === 'analysed',
     },
     {
       key: 'analysis',
       label: "Percy's analysis",
       done: stage === 'analysed',
-      value: analysis
-        ? { text: formatLabTime(analysis.readyAt - live.absSeconds), good: true }
-        : { text: `About ${def.sample?.minutes ?? 15} min`, good: false },
+      ...(analysis
+        ? {
+            analysis: {
+              fraction: analysisProgress(analysis, live.absSeconds),
+              text: `${formatLabTime(analysis.readyAt - live.absSeconds)} left`,
+            },
+          }
+        : {}),
     },
   ]
 }
@@ -549,12 +636,15 @@ function shotReadout(
 ): Step['value'] {
   const devil = shot.frame === dustDevilFrame ? dustDevilSubject(dustDevilAt(live.missions, live.absSeconds)) : undefined
   if (shot.frame === dustDevilFrame && !devil) return { text: 'Broken up', good: false }
-  const target = shotTarget(shot, rover, devil)
+  const rendezvous = shot.frame === 'rover' && shot.site ? siteById(shot.site) : undefined
+  const target = rendezvous ?? shotTarget(shot, rover, devil)
   const scale = zoomReachScale(clampZoom(hud.view?.zoom ?? 1, maxZoomFor(live.owned)))
-  const radius = shotRadius(shot, scale)
+  const radius = rendezvous ? shot.radius : shotRadius(shot, scale)
   const distance = target ? Math.hypot(hud.craftX - target.x, hud.craftZ - target.z) : 0
-  if (target && radius !== undefined && distance > radius) {
-    return { text: `${Math.round(distance)} m away`, good: false }
+  const coarse = formatCompassDist(distance)
+  const away = coarse === '<50' ? '<50 m away' : `${coarse} away`
+  if (target && radius !== undefined && distance > radius && (!rendezvous || shot.landed)) {
+    return { text: away, good: false }
   }
   if (shot.arrive) {
     const climbing = shot.climb !== undefined && live.peakAgl < shot.climb
@@ -562,10 +652,17 @@ function shotReadout(
     return { text, good: !climbing }
   }
   // Equipment, darkness, the light and a full sample box: judged as the shutter will.
-  if (shot.sample || shot.instrument || shot.night || shot.light) {
+  if (shot.sample || shot.instrument || shot.night || shot.light || rendezvous || shot.roverDriving || shot.roverWorking) {
     const ctx = equipContext(live, hudShutterContext(hud, rover, roverActivity(live.rover) != null, roverDriving()))
     const verdict = judgeShot(shot, ctx)
     if (!verdict.ok) {
+      if (verdict.reason === 'rover-idle') return { text: rendezvous ? 'Wait for Percy' : 'Percy parked', good: false }
+      if (verdict.reason === 'land') return { text: hud.onPad ? 'Hop off pad' : 'Land', good: false }
+      if (verdict.reason === 'lift-off') return { text: 'Lift off', good: false }
+      if (verdict.reason === 'too-far' && rendezvous) {
+        const waiting = Math.hypot(rover.x - rendezvous.x, rover.z - rendezvous.z) > (radius ?? 0)
+        return { text: waiting ? 'Wait for Percy' : 'Fly closer', good: false }
+      }
       if (verdict.reason === 'need-instrument' && shot.instrument) {
         return { text: `Needs the ${instrumentName(shot.instrument)}`, good: false }
       }
@@ -579,19 +676,12 @@ function shotReadout(
   if (shot.sample) {
     const low = hud.airborne && hud.agl <= missionTuning.sampleReachAgl
     const ready = (hud.grounded || low) && !hud.crashed
-    const text = ready ? (hud.grounded ? 'Landed · F' : 'In reach · F') : hud.airborne ? `${hud.agl.toFixed(1)} m ↓` : 'Land'
+    const text = ready ? (hud.grounded ? 'F' : 'In reach · F') : hud.airborne ? `${hud.agl.toFixed(1)} m ↓` : away
     return { text, good: ready }
   }
   if (shot.landed) {
-    if (!hud.grounded || hud.crashed) return { text: 'Land', good: false }
+    if (!hud.grounded || hud.crashed) return { text: away, good: false }
     return groundShotValue(shot, hud, rover, live)
-  }
-  // Said before anything else in the air: no point lining up while Percy is idle.
-  if (shot.roverDriving && !roverDriving()) {
-    return { text: 'Percy parked', good: false }
-  }
-  if (shot.roverWorking && roverActivity(live.rover) == null) {
-    return { text: 'Percy not at work', good: false }
   }
   const agl = hud.agl
   const low = shot.minAgl !== undefined && agl < shot.minAgl
@@ -603,7 +693,11 @@ function shotReadout(
   const missed = good ? frameMiss(shot, hud, rover, live) : null
   if (onGround) return groundShotValue(shot, hud, rover, live)
   if (missed) return { text: missed, good: false }
-  const text = !inAir ? 'Take off' : `${agl.toFixed(1)} m${low ? ' ↑' : high ? ' ↓' : ' · P'}`
+  const text = !inAir
+    ? target
+      ? away
+      : 'P'
+    : `${agl.toFixed(1)} m${low ? ' ↑' : high ? ' ↓' : ' · P'}`
   return { text, good }
 }
 
@@ -615,43 +709,35 @@ function groundShotValue(shot: ShotDef, hud: HudState, rover: { x: number; z: nu
   return { text: 'P', good: true }
 }
 
-/** Nothing else holding it back means the board is full. */
-function lockText(reasons: LockReason[]): string {
-  if (reasons.length === 0) return 'When a mission on the board is finished'
-  return reasons.map(describeLock).join(' · ')
-}
-
-function describeLock(reason: LockReason): string {
-  if (reason.kind === 'stop') return `When the rover reaches ${stopName(reason.stop)}`
-  if (reason.kind === 'mission') return `After ${missionById(missions, reason.id)?.title ?? reason.id}`
-  if (reason.kind === 'find') return 'Opens with a find by Percy'
-  return `Needs ${upgradeById(reason.id)?.name ?? reason.id}`
-}
-
-function stopName(stop: number): string {
-  if (stop <= 0) return 'the pad'
-  const name = routeStops[stop - 1]?.name
-  return name ? name.replace(/^\d+\s*·\s*/, '') : `stop ${stop}`
-}
-
-/** The board with nothing on it: say what the next missions wait on, usually Percy's drive or an upgrade. */
+/** Point to the next chain gate. A dormant urgent event must never mask a tool purchase. */
 function EmptyBoard({ live }: { live: Campaign }) {
-  const waitingFor = live.missions
-    .filter((state) => state.status === 'locked')
-    .map((state) => missionById(missions, state.id))
-    .filter((def): def is MissionDef => def != null)
-    .map((def) => lockReasons(def, live.missions, live.rover.stop, live.owned, live.finds))
-    .find((reasons) => reasons.length > 0 && reasons.every((reason) => reason.kind !== 'mission'))
-  const body = waitingFor
-    ? `The next missions wait on this: ${lockText(waitingFor).toLowerCase()}. Fly for fun meanwhile: every picture is kept in the gallery.`
-    : 'All missions complete.'
+  const next = missions.find((def) => !def.urgent && live.missions.some((state) => state.id === def.id && state.status === 'locked'))
+  if (!next) return <p className="mission-brief">All missions complete.</p>
+  const locks = lockReasons(next, live.missions, live.rover.stop, live.owned, live.finds)
+  const lines: string[] = []
+  if (locks.some((lock) => lock.kind === 'stop')) {
+    lines.push(`Ride on Percy's pad to ${areaName(next.stop)}. Land and stop the rotors to sleep during the drive.`)
+  } else if (locks.some((lock) => lock.kind === 'find')) {
+    lines.push("Percy's science stop will open this mission.")
+  }
+  for (const lock of locks) {
+    if (lock.kind !== 'upgrade') continue
+    const required = upgradeById(lock.id)
+    if (!required) continue
+    const tool = missingPrerequisite(live, required) ?? required
+    const missing = formatCounts(missingMaterials(live, tool))
+    lines.push(`Fit the ${tool.name} for ${tool.cost} Insight in the workshop (E) on Percy's pad.`)
+    if (missing) lines.push(`Still needed · ${missing}. Check Resources (R) for where to look.`)
+    if (live.insight < tool.cost) lines.push('Bring back a sample from a new deposit to earn Insight.')
+    break
+  }
   return (
     <div className="mission-card">
       <header className="mission-head">
-        <span className="label">Mission</span>
-        <h2>No missions open</h2>
+        <span className="label">Next mission</span>
+        <h2>{next.title}</h2>
       </header>
-      <p className="mission-brief">{body}</p>
+      <p className="mission-brief">{lines.join(' ')}</p>
     </div>
   )
 }

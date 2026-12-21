@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { campaignTuning } from '../config/campaign.ts'
-import { roverStops, roverTuning } from '../config/rover.ts'
+import { roverTuning } from '../config/rover.ts'
 import { timeTuning } from '../config/time.ts'
-import { createCampaign, sunriseWakeSeconds, type Campaign } from './campaign.ts'
+import { createCampaign, planSleep, sleepStep, sunriseWakeSeconds, type Campaign } from './campaign.ts'
 import { roverRoute } from './rover.ts'
 import { nothingToFly, realWait, sleepOffers } from './sleep.ts'
 import { clockAt, marsHourSeconds, sunAt } from './time.ts'
@@ -69,15 +69,45 @@ describe('the sleep prompt', () => {
 
   it('offers to wait for Percy only when there is nothing to fly, even while it charges her on its pad', () => {
     const d = roverRoute.stopDistances
-    const driving = idle({ ...createCampaign(), absSeconds: at(10), rover: { distance: d[0] + 50, stop: 0 } })
+    const padClear = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'dust-devil-tracks', 'percy-on-the-move']
+    const driving = idle({
+      ...createCampaign(),
+      absSeconds: at(10),
+      rover: { distance: d[0] + 50, stop: 0 },
+      missions: createCampaign().missions.map((state) =>
+        padClear.includes(state.id) ? { ...state, status: 'complete' as const } : state,
+      ),
+    })
     const offers = sleepOffers(driving, far)
     expect(offers.map((offer) => offer.goal)).toEqual(['parked'])
-    expect(offers[0].action).toBe(`Sleep until Percy reaches ${roverStops[1].name}`)
+    expect(offers[0].action).toBe('Sleep until Percy reaches Silt Flats')
     // Percy drives on with her aboard, charging or not.
     expect(goals(driving, beside)).toEqual(['parked'])
     expect(goals({ ...driving, batteryWh: 2 }, onPad)).toContain('parked')
     // With a mission on the board, there is something to do instead.
     expect(goals({ ...driving, missions: createCampaign().missions }, far)).toEqual([])
+  })
+
+  it.each([['percy-stair', 6], ['meet-percy', 7], ['percy-aa', 9]] as const)('can ride to the photo site for %s', (id, stop) => {
+    const fresh = createCampaign()
+    const index = fresh.missions.findIndex((state) => state.id === id)
+    const campaign: Campaign = {
+      ...fresh,
+      absSeconds: at(7),
+      rover: { stop, distance: roverRoute.stopDistances[stop] },
+      missions: fresh.missions.map((state, i) => ({
+        ...state, status: i < index ? 'complete' : i === index ? 'available' : 'locked',
+      })),
+    }
+    const offer = sleepOffers(campaign, onPad).find((entry) => entry.goal === 'parked')
+    expect(offer?.action).toMatch(/Sleep until Percy reaches/)
+    const run = planSleep(campaign, 'parked', onPad.roverDistance, true)!
+    const wake = sleepStep(campaign, run, run.seconds, onPad.roverDistance, undefined, true)
+    expect(wake.done).toBe(true)
+    expect(wake.campaign.rover.distance).toBeGreaterThan(campaign.rover.distance)
+    expect(wake.campaign.rover.stop).toBe(stop)
+    expect(goals(wake.campaign, onPad)).not.toContain('parked')
+    if (id === 'percy-stair') expect(wake.campaign.rover.stuck).toBe('stuck-stair')
   })
 
   it('says waits in real time', () => {

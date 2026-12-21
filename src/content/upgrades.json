@@ -3,50 +3,60 @@
     "id": "scoop-1",
     "name": "Sample scoop",
     "part": "scoop",
-    "description": "A small telescoping arm tucked inside the body, with a scoop cup on the end. F slides it out to the ground, landed or from a low hover, and it bites up loose grains, pebbles and soft sediment. It cannot cut solid rock. Percy’s arm empties it at the hand-over.",
-    "cost": 15,
+    "description": "A small telescoping arm tucked inside the body, with a scoop cup on the end. F slides it out to the ground, landed or from a low hover, and it bites up loose grains, pebbles and soft sediment. It cannot cut solid rock. Percy’s arm empties it automatically when you stop the rotors on the pad.",
+    "cost": 10,
     "stop": 0,
     "effects": { "scoop": 1, "massKg": 0.01 }
   },
   {
-    "id": "battery-1",
-    "name": "Battery I",
-    "part": "battery",
-    "description": "A second, flat cell pack strapped under the body, centred to keep Ginny balanced, its electrodes made with iron Percy extracts from basalt sand. Longer flights, but a little more weight to lift.",
-    "cost": 30,
+    "id": "legs-thick",
+    "name": "Thicker legs",
+    "part": "legs",
+    "description": "Slightly thicker struts, packed with iron Percy draws from basalt sand. A firmer touchdown stays safe, for a little extra weight.",
+    "cost": 8,
     "stop": 1,
-    "effects": { "capacityWh": 13, "massKg": 0.08 },
+    "effects": { "safeTouchdownBonus": 0.25, "legStrengthScale": 1.08, "massKg": 0.03 },
     "materials": { "basalt-sand": 1 }
   },
   {
-    "id": "antenna-1",
-    "name": "Antenna I",
-    "part": "antenna",
-    "description": "A taller radio mast on the panel, its insulators fused from spherule glass. Images reach Percy faster, and from further away.",
-    "cost": 30,
-    "stop": 2,
-    "effects": { "radioRangeMetres": 450, "linkRateScale": 1.5, "linkFalloffScale": 1.4 },
-    "materials": { "spherule-glass": 1 }
-  },
-  {
-    "id": "legs-1",
-    "name": "Sturdy legs",
-    "part": "legs",
-    "description": "Shock-absorbing sleeves and wide foot pads, sprung with iron Percy refined from river pebbles. Firmer touchdowns do no harm, hard ones do half the damage and take more to snap a leg, and landings settle instead of bouncing, for almost no extra weight.",
-    "cost": 20,
-    "stop": 2,
-    "effects": { "safeTouchdownBonus": 0.6, "legDamageScale": 0.5, "legStrengthScale": 1.3, "legDamping": 14, "massKg": 0.01 },
-    "materials": { "river-pebbles": 1 }
+    "id": "battery-pack",
+    "name": "Extra battery pack",
+    "part": "battery",
+    "description": "A second, flat cell pack strapped under the body, centred to keep Ginny balanced, its electrodes made with iron Percy extracts from basalt sand. More watt-hours, and more weight to lift. Stacks with the other packs.",
+    "cost": 10,
+    "stop": 1,
+    "effects": { "capacityWh": 3, "massKg": 0.08 },
+    "materials": { "basalt-sand": 1 }
   },
   {
     "id": "rack-1",
     "name": "Sample rack",
     "part": "rack",
     "description": "A second rack of sample tubes bolted on Percy's deck, its frame cast from basalt sand fused into rods. Percy's store holds more before something has to be thrown out.",
-    "cost": 25,
+    "cost": 8,
     "stop": 2,
     "effects": { "storeSlots": 10 },
     "materials": { "basalt-sand": 2 }
+  },
+  {
+    "id": "antenna-mast",
+    "name": "Bigger mast",
+    "part": "antenna",
+    "description": "A taller radio mast on the panel, its insulators fused from spherule glass. Percy hears Ginny from much further away, including the summit from the relay ridge.",
+    "cost": 6,
+    "stop": 2,
+    "effects": { "radioRangeMetres": 1250, "linkFalloffScale": 6, "massKg": 0.01 },
+    "materials": { "spherule-glass": 1 }
+  },
+  {
+    "id": "legs-1",
+    "name": "Sturdy legs",
+    "part": "legs",
+    "description": "Shock-absorbing sleeves and wide foot pads, sprung with iron Percy refined from river pebbles. Firmer touchdowns stay safe, a leg takes more to snap, and landings settle instead of bouncing. Stronger than Thicker legs, and a separate part.",
+    "cost": 35,
+    "stop": 3,
+    "effects": { "safeTouchdownBonus": 0.6, "legDamageScale": 0.5, "legStrengthScale": 1.3, "legDamping": 14, "massKg": 0.01 },
+    "materials": { "river-pebbles": 1 }
   },
   {
     "id": "rotors-1",
@@ -69,43 +79,43 @@
     "materials": { "clay": 1 }
   },
   {
-    "id": "battery-2",
-    "name": "Battery II",
+    "id": "battery-dense",
+    "name": "Dense cells",
     "part": "battery",
-    "description": "A denser cell pack built with iron and manganese oxides Percy refined from river pebbles and hematite. A third more charge for a little more weight.",
-    "cost": 60,
+    "description": "A denser cell pack built with iron and manganese oxides Percy refined from hematite. More watt-hours for less weight than the extra pack. Stacks with the other packs.",
+    "cost": 50,
     "stop": 3,
-    "effects": { "capacityWh": 17, "massKg": 0.06 },
-    "materials": { "river-pebbles": 1, "hematite": 1 }
+    "effects": { "capacityWh": 4, "massKg": 0.04 },
+    "materials": { "hematite": 1 }
   },
   {
     "id": "sampler-1",
     "name": "Drill sampler",
-    "part": "sampler",
-    "description": "A coring drill on the end of the sample arm, its bit hardened with iron from hematite nodules. It cuts into solid rock and ice, and the sample box holds two.",
+    "part": "scoop",
+    "description": "A coring drill fitted to the sample scoop, its bit hardened with iron from hematite nodules. It cuts into solid rock and ice, and the sample box holds two.",
     "cost": 40,
     "stop": 3,
     "effects": { "drill": 1, "carryCapacity": 2, "massKg": 0.03 },
     "materials": { "hematite": 1 }
   },
   {
-    "id": "solar-1",
-    "name": "Solar I",
+    "id": "solar-wide",
+    "name": "Wider cells",
     "part": "solar",
-    "description": "Wider cells around the panel, their silicon and cover glass made from spherule glass. The battery fills faster.",
+    "description": "Wider cells around the panel, their silicon and cover glass made from spherule glass. The battery fills faster from the sun. Stacks with better cells.",
     "cost": 35,
     "stop": 4,
-    "effects": { "panelPeakWatts": 20 },
+    "effects": { "panelPeakWatts": 6 },
     "materials": { "spherule-glass": 2 }
   },
   {
-    "id": "charge-1",
-    "name": "Charge link I",
+    "id": "charge-lead",
+    "name": "Charge lead",
     "part": "chargeLink",
-    "description": "A heavier lead on Ginny's charge port, its transformer cores pressed from magnetite sand. Plugged into Percy, the pack fills faster.",
+    "description": "A heavier lead on Ginny's charge port, its transformer cores pressed from magnetite sand. Plugged into Percy, the pack fills faster. Stacks with the converter.",
     "cost": 35,
     "stop": 4,
-    "effects": { "percyChargeWatts": 20 },
+    "effects": { "percyChargeWatts": 8, "massKg": 0.01 },
     "materials": { "magnetite": 1 }
   },
   {
@@ -132,15 +142,15 @@
     "id": "camera-2",
     "name": "Camera II",
     "part": "camera",
-    "description": "A longer zoom lens on the colour camera, ground from spherule glass. The onboard camera zooms to 4× instead of 2×, so pictures and tags reach further.",
+    "description": "A longer zoom lens on the colour camera, ground from spherule glass and set in a magnesium mount refined from carbonate. The onboard camera zooms to 4× instead of 2×, so pictures and tags reach further.",
     "cost": 40,
     "stop": 5,
     "effects": { "maxZoom": 4, "massKg": 0.01 },
-    "materials": { "spherule-glass": 1 }
+    "materials": { "spherule-glass": 1, "carbonate": 1 }
   },
   {
-    "id": "rotors-2",
-    "name": "Rotors II",
+    "id": "rotors-motors",
+    "name": "Stronger motors",
     "part": "rotors",
     "description": "Stronger motor magnets, pressed from magnetite sand. Cheaper to hover and more lift on top of any blades.",
     "cost": 60,
@@ -149,13 +159,23 @@
     "materials": { "magnetite": 2 }
   },
   {
-    "id": "charge-2",
-    "name": "Charge link II",
+    "id": "antenna-power",
+    "name": "Stronger transmitter",
+    "part": "antenna",
+    "description": "A better amplifier on the radio, insulated with gypsum plaster from the canyon's white veins. Images reach Percy faster, and the link holds up further out. Stacks with the bigger mast.",
+    "cost": 70,
+    "stop": 6,
+    "effects": { "linkRateScale": 2, "linkFalloffScale": 2, "massKg": 0.01 },
+    "materials": { "gypsum": 1 }
+  },
+  {
+    "id": "charge-converter",
+    "name": "Charge converter",
     "part": "chargeLink",
-    "description": "A better converter for Percy's power, wound on magnetite cores. The pack fills faster still while Percy's charge arm is plugged in.",
+    "description": "A better converter for Percy's power, wound on magnetite cores. The pack fills faster still while Percy's charge arm is plugged in. Stacks with the lead.",
     "cost": 60,
     "stop": 6,
-    "effects": { "percyChargeWatts": 30 },
+    "effects": { "percyChargeWatts": 12 },
     "materials": { "magnetite": 2 }
   },
   {
@@ -189,33 +209,23 @@
     "materials": { "gypsum": 1 }
   },
   {
-    "id": "solar-2",
-    "name": "Solar II",
+    "id": "solar-grade",
+    "name": "Better cells",
     "part": "solar",
-    "description": "A wider, higher-grade cell sheet, its silicon refined from opal. The battery fills faster still.",
+    "description": "A higher-grade cell sheet, its silicon refined from opal. The battery fills faster still from the sun. Stacks with wider cells.",
     "cost": 60,
     "stop": 7,
-    "effects": { "panelPeakWatts": 28 },
+    "effects": { "panelPeakWatts": 8 },
     "materials": { "opal": 2 }
   },
   {
-    "id": "antenna-2",
-    "name": "Antenna II",
-    "part": "antenna",
-    "description": "A tall mast with a better amplifier, insulated with gypsum plaster from the canyon's white veins. Percy can hear Ginny well over a kilometre away.",
-    "cost": 70,
-    "stop": 7,
-    "effects": { "radioRangeMetres": 1500, "linkRateScale": 2, "linkFalloffScale": 4, "massKg": 0.01 },
-    "materials": { "gypsum": 2 }
-  },
-  {
-    "id": "battery-3",
-    "name": "Battery III",
+    "id": "battery-deep",
+    "name": "Deep-cycle pack",
     "part": "battery",
-    "description": "Cells with a separator made from opal silica and olivine-rich electrodes. The biggest pack Ginny can lift with ease.",
+    "description": "Deep-cycle cells with a separator made from opal silica and olivine-rich electrodes. They take Percy's charge faster, and hold a few more watt-hours. Stacks with the other packs.",
     "cost": 90,
     "stop": 8,
-    "effects": { "capacityWh": 23, "massKg": 0.08 },
+    "effects": { "capacityWh": 4, "percyChargeWatts": 8, "massKg": 0.06 },
     "materials": { "opal": 1, "olivine-sand": 1 }
   },
   {
@@ -232,10 +242,10 @@
     "id": "heater-1",
     "name": "Battery heater",
     "part": "heater",
-    "description": "An insulating wrap round the pack, made with salts left when Percy melts water ice. Halves the charge spent keeping the battery warm at night.",
+    "description": "An insulating wrap round the pack, made with salts left when Percy melts water ice. Keeping the cells warm in flight makes an extra watt-hour usable.",
     "cost": 60,
     "stop": 9,
-    "effects": { "heaterScale": 0.5, "massKg": 0.01 },
+    "effects": { "capacityWh": 1, "massKg": 0.01 },
     "materials": { "ice": 1 }
   }
 ]

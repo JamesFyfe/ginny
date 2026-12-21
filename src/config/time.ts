@@ -12,7 +12,7 @@ export const timeTuning = {
    * 38 real minutes. Flight and the rotors' power draw stay in real seconds; the
    * world (sun, Percy, charging, the radio, the lab) runs on this clock.
    */
-  clockRate: 20,
+  clockRate: 30,
   /** Jezero, radians. */
   latitude: (18.4 * Math.PI) / 180,
   /** Mild northern-hemisphere season, radians. Days a bit longer than nights. */

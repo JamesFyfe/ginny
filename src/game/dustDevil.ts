@@ -25,8 +25,8 @@ export type DustDevil = {
 type Tuning = typeof dustDevilTuning
 
 /**
- * The dust devil right now, or null before its event and after it breaks up. Its life
- * is its mission's: from when the find opened the mission, for the mission's lifeSols.
+ * The dust devil right now, or null before its mission opens and after it breaks up. Its life
+ * is its mission's: from when the mission opened, for the mission's lifeSols.
  */
 export function dustDevilAt(
   states: readonly MissionState[],

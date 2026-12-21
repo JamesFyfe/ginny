@@ -3,6 +3,7 @@ import { depositSubject } from '../game/deposits.ts'
 import { missions } from '../game/mission.ts'
 import { terrainHeight, terrainNormal } from '../game/terrain.ts'
 import { depositAt, depositById, deposits, depositsNear, depositsOf, depositSize } from './deposits.ts'
+import { materialIds } from '../game/materials.ts'
 import { mapLayout } from './map.ts'
 import { siteById } from './sites.ts'
 import { terrainTuning } from './tuning.ts'
@@ -50,6 +51,33 @@ describe('resource deposits', () => {
         }
       }
     }
+  })
+
+  it('teaches all workshop materials through a sample and keeps free deposits independent', () => {
+    for (const id of materialIds) {
+      const lesson = missions.find(def => def.sample?.material === id && def.briefing.toLowerCase().includes('workshop'))
+      expect(lesson, id).toBeDefined()
+      expect(lesson?.shots.some(shot => shot.sample), id).toBe(true)
+    }
+    for (const [i, a] of deposits.entries()) {
+      for (const b of deposits.slice(i + 1)) {
+        expect(Math.hypot(a.x - b.x, a.z - b.z), `${a.id} near ${b.id}`).toBeGreaterThan(a.radius + b.radius)
+      }
+    }
+  })
+
+  it('gives every material a second source, with carbonate and ice close enough to hop back', () => {
+    for (const id of materialIds) {
+      expect(depositsOf(id).length, id).toBeGreaterThanOrEqual(2)
+    }
+    const carbonate = depositsOf('carbonate')
+    const ice = depositsOf('ice')
+    expect(carbonate.length).toBeGreaterThanOrEqual(2)
+    expect(ice.length).toBeGreaterThanOrEqual(2)
+    const hop = (list: typeof carbonate) =>
+      Math.min(...list.flatMap((a, i) => list.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.z - b.z))))
+    expect(hop(carbonate), 'carbonate hop').toBeLessThan(250)
+    expect(hop(ice), 'ice hop').toBeLessThan(400)
   })
 
   it('puts the ice inside Umbra Tube, on its floor', () => {

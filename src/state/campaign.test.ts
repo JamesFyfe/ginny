@@ -62,11 +62,11 @@ describe('campaign save point', () => {
     const live = useCampaign.getState().live
     expect(live.files).toHaveLength(1)
     expect(live.insight).toBe(shot.insight)
-    // Ginny herself goes back onto Percy's pad (padYaw), wherever the rewound Percy is.
-    expect(live.spawn).toEqual({ x: 12, z: -7, yaw: 0.5, padYaw: 0 })
+    // Ginny goes back to where she took off, on the ground here.
+    expect(live.spawn).toEqual({ x: 12, z: -7, yaw: 0.5 })
     expect(live.notice).toMatch(/just before your last flight/)
     // A reload after the crash comes back to the same place.
-    expect(readResume()?.craft).toEqual({ x: 12, z: -7, yaw: 0.5, padYaw: 0 })
+    expect(readResume()?.craft).toEqual({ x: 12, z: -7, yaw: 0.5 })
   })
 
   it('a crash puts the explored map and the waypoints back as they were at liftoff', () => {
@@ -89,6 +89,14 @@ describe('campaign save point', () => {
     useCampaign.getState().restore()
     expect(useCampaign.getState().live.files).toHaveLength(1)
     expect(useCampaign.getState().live.spawn).toEqual({ x: 3, z: -2, yaw: 0.4, padYaw: 0.3 })
+  })
+
+  it('puts a crash after a pad takeoff back on the pad, even if Percy has moved', () => {
+    useCampaign.getState().noteLiftoff({ x: 3, z: -2, yaw: 0.4, padYaw: 0.3 })
+    useCampaign.setState({ live: { ...useCampaign.getState().live, rover: { distance: 80, stop: 0 } } })
+    useCampaign.getState().restore()
+    expect(useCampaign.getState().live.spawn).toEqual({ x: 3, z: -2, yaw: 0.4, padYaw: 0.3 })
+    expect(useCampaign.getState().live.rover.distance).toBe(0)
   })
 
   it('logs every update through the store, not hints, and keeps the log through a crash restart', () => {
@@ -145,17 +153,5 @@ describe('campaign save point', () => {
     const live = useCampaign.getState().live
     expect(live.files).toHaveLength(1)
     expect(live.missions[0]?.status).toBe('captured')
-  })
-  it('keeps leg damage from earlier landings, and a crash undoes the damage of its own flight', () => {
-    useCampaign.getState().noteTouchdown({ closing: 2, slide: 0, tilt: 0 }, false)
-    const earlier = useCampaign.getState().live.legDamage
-    expect(earlier).toBeGreaterThan(0)
-    expect(useCampaign.getState().live.hint).toMatch(/^Hard landing: legs \d+%$/)
-    useCampaign.getState().noteLiftoff({ x: 12, z: -7, yaw: 0.5 })
-    useCampaign.getState().noteTouchdown({ closing: 2.5, slide: 0, tilt: 0 }, false)
-    expect(useCampaign.getState().live.legDamage).toBeGreaterThan(earlier)
-    useCampaign.getState().restore()
-    expect(useCampaign.getState().live.legDamage).toBe(earlier)
-    expect(saveFromCampaign(useCampaign.getState().live).legDamage).toBe(earlier)
   })
 })

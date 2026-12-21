@@ -24,7 +24,7 @@ export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCa
       key={forceWebGL ? 'webgl' : 'auto'}
       flat
       dpr={[1, 2]}
-      shadows={{ enabled: false, type: PCFShadowMap }}
+      shadows={{ enabled: true, type: PCFShadowMap }}
       camera={{
         fov: cameraTuning.fov,
         near: cameraTuning.near,

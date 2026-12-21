@@ -6,6 +6,7 @@
 import type { RockKeepOut } from '../game/rocks.ts'
 import { plan, roverRoutePlan, routeStops, type PlanPoint } from './map.ts'
 import { departures } from './departures.ts'
+import { percyHolds } from './holds.ts'
 import { roverPlacement } from './tuning.ts'
 import { timeTuning } from './time.ts'
 
@@ -21,8 +22,10 @@ export type RoverStopDef = {
 
 export const roverTuning = {
   /**
-   * Game metres per game second: 0.75 m/s as seen on screen at timeTuning.clockRate.
-   * Not the real rover's pace; a steady crawl that is often seen moving.
+   * On-pace cruise, game metres per game second: 0.75 m/s as seen on screen at
+   * timeTuning.clockRate. Mission pace (roverPaceTuning) scales this; it is no
+   * longer the only speed. Not the real rover's pace; a steady crawl that is
+   * often seen moving.
    */
   speed: 0.75 / timeTuning.clockRate,
   /**
@@ -67,13 +70,28 @@ export const roverTuning = {
   startRampSeconds: 3,
   faceAheadMaxSeconds: 4,
   /** Slowing to a stop when the pad comes out for Ginny, real seconds. */
-  stopRampSeconds: 2.5,
+  stopRampSeconds: 0.8,
   /**
    * After a science stop's work, drive-window game seconds Percy stays parked while its
    * arm folds away: 25 real seconds. A rule of the game, not the animation: Percy drives
    * on when it is up, whatever the arm model is doing.
    */
   stowSeconds: 25 * timeTuning.clockRate,
+} as const
+
+/**
+ * Mission pace (docs/percy.md). Percy tracks how far it is from the active
+ * mission's hold. Ahead: slower, extra science. Behind: a bit faster, skip
+ * ordinary science (finds still happen). On pace: cruise and the usual stops.
+ * Daily limits stay as a night-and-sol backstop.
+ */
+export const roverPaceTuning = {
+  /** Metres from the hold that still count as on pace. */
+  onPaceMetres: 80,
+  /** Screen m/s when Percy is ahead of the hold and still driving on. */
+  aheadSpeed: 0.45,
+  /** Screen m/s when Percy is behind the hold. Waiting on Percy is the worst case. */
+  behindSpeed: 0.95,
 } as const
 
 /** What Percy does when it stops on a drive. Each kind has its own arm motion. */
@@ -110,18 +128,41 @@ export const scienceMinutes = (2 * 60 * timeTuning.clockRate) / 60
  */
 export const roverScienceStops: readonly RoverScienceDef[] = [
   { leg: 0, at: 0.48, kind: 'abrade', minutes: scienceMinutes },
-  { leg: 1, at: 0.3, kind: 'abrade', minutes: scienceMinutes, find: 'pebbles' },
-  { leg: 1, at: 0.72, kind: 'drill', minutes: scienceMinutes },
+  // Pebbles on the drive into the Knolls, so Rounded pebbles can open as Percy arrives.
+  { leg: percyHolds['rounded-pebbles'].stop - 1, at: 0.82, kind: 'abrade', minutes: scienceMinutes, find: 'pebbles' },
+  { leg: 1, at: 0.45, kind: 'drill', minutes: scienceMinutes },
   { leg: 2, at: 0.5, kind: 'abrade', minutes: scienceMinutes, find: 'olivine-sand' },
-  { leg: 3, at: 0.4, kind: 'drill', minutes: scienceMinutes, find: 'carbonate-vein' },
+  // Carbonate on the drive into Stillwater, so the vein find lands when that shore needs it.
+  { leg: percyHolds['carbonate-vein'].stop - 1, at: 0.78, kind: 'drill', minutes: scienceMinutes, find: 'carbonate-vein' },
   { leg: 4, at: 0.55, kind: 'proximity', minutes: scienceMinutes },
   { leg: 5, at: 0.5, kind: 'abrade', minutes: scienceMinutes, find: 'hematite' },
   { leg: 6, at: 0.45, kind: 'drill', minutes: scienceMinutes, find: 'opal' },
-  { leg: 7, at: 0.5, kind: 'proximity', minutes: scienceMinutes, find: 'sinter-texture' },
+  // Sinter texture on the drive into the terrace, before that mission.
+  { leg: percyHolds['sinter-texture'].stop - 1, at: 0.72, kind: 'proximity', minutes: scienceMinutes, find: 'sinter-texture' },
   // At Sinter (stop 8): a close look at the terrace while SuperCam zaps it; the microphone picks up the tone.
-  { leg: 8, at: 0, kind: 'proximity', minutes: scienceMinutes, find: 'the-tone', onArrival: true },
+  { leg: percyHolds['the-tone'].stop, at: 0, kind: 'proximity', minutes: scienceMinutes, find: 'the-tone', onArrival: true },
   { leg: 8, at: 0.5, kind: 'abrade', minutes: scienceMinutes },
-  { leg: 9, at: 0.45, kind: 'drill', minutes: scienceMinutes, find: 'tone-summit' },
+  // Tone toward the summit on the foothills drive, before The climb.
+  { leg: percyHolds['the-climb'].stop - 1, at: 0.55, kind: 'drill', minutes: scienceMinutes, find: 'tone-summit' },
+]
+
+/**
+ * Extra science stops taken only when Percy is ahead of the mission hold, so it
+ * lingers instead of getting further ahead. No finds: those stay on the usual stops.
+ */
+export const roverExtraScienceStops: readonly RoverScienceDef[] = [
+  { leg: 0, at: 0.22, kind: 'proximity', minutes: scienceMinutes },
+  { leg: 0, at: 0.74, kind: 'abrade', minutes: scienceMinutes },
+  { leg: 1, at: 0.2, kind: 'proximity', minutes: scienceMinutes },
+  { leg: 2, at: 0.28, kind: 'drill', minutes: scienceMinutes },
+  { leg: 3, at: 0.35, kind: 'abrade', minutes: scienceMinutes },
+  { leg: 4, at: 0.3, kind: 'proximity', minutes: scienceMinutes },
+  { leg: 5, at: 0.25, kind: 'drill', minutes: scienceMinutes },
+  { leg: 6, at: 0.22, kind: 'abrade', minutes: scienceMinutes },
+  { leg: 6, at: 0.7, kind: 'proximity', minutes: scienceMinutes },
+  { leg: 7, at: 0.3, kind: 'abrade', minutes: scienceMinutes },
+  { leg: 8, at: 0.25, kind: 'proximity', minutes: scienceMinutes },
+  { leg: 9, at: 0.25, kind: 'abrade', minutes: scienceMinutes },
 ]
 
 /**
@@ -129,6 +170,7 @@ export const roverScienceStops: readonly RoverScienceDef[] = [
  * set distance each sol, then parks for the sol and goes on at the next drive
  * window. Metres count driving only; science stops are extra. Leaving a stop
  * starts a fresh plan, so a departure inside the window always rolls at once.
+ * Mission pace is the main control; these limits are the night-and-sol backstop.
  */
 export const roverDailyDrive = {
   /** Open ground, metres a sol. Above any open leg: Percy drives each one through in a sol. */
@@ -145,14 +187,14 @@ export const roverDailyDrive = {
 export type RoverLegKind = 'open' | 'rough'
 
 /** Rough legs, by leg index (leg 2 is stop 2 to stop 3): Knolls → Quarry rim, canyon mouth → canyon head, Umbra → foothills. */
-export const roverRoughLegs: readonly number[] = [2, 6, 9]
+export const roverRoughLegs = ['route-bend', 'stair-scout', 'foothills-scout'].map((id) => percyHolds[id].stop)
 
 /**
  * Legs planned as a number of sols instead of metres a sol: the day's limit is the
  * leg's length over this. The canyon leg is 3 km, more than one drive window holds,
  * so it is two sols on the graded track: Percy reaches the canyon head while Ginny flies the canyon.
  */
-export const roverLegSols: Readonly<Record<number, number>> = { 6: 2 }
+export const roverLegSols: Readonly<Record<number, number>> = { [percyHolds['stair-scout'].stop]: 2 }
 
 export function roverLegKind(leg: number): RoverLegKind {
   return roverRoughLegs.includes(leg) ? 'rough' : 'open'
@@ -180,7 +222,7 @@ export const roverScienceText: Record<RoverScienceKind, { start: string; doing: 
  */
 export const padExit: readonly { x: number; z: number }[] = [{ x: -6, z: 5 }]
 
-/** Stop 0 is the pad; then the nine route stops from docs/map.md. */
+/** Stop 0 is the pad; then the route stops from docs/map.md. */
 export const roverStops: readonly RoverStopDef[] = [
   // Percy sets off from the pad once the required pad missions are done (docs/missions.md).
   { name: 'Landing pad', at: null, departAfter: departures[0] ?? null },
@@ -221,7 +263,7 @@ export const roverArmTuning = {
    * Ready pose for jobs on Ginny on the deck pad: the arm stays up, over the deck,
    * pointing back toward her, instead of dropping in front of the rover.
    */
-  rearReady: { x: -0.12, y: 1.72, z: 0.05 },
+  rearReady: { x: -0.18, y: 2.28, z: -0.42 },
   /**
    * Joint groups, by index into armJoints (shoulder turn, shoulder lift, elbow, wrist,
    * turret), moved one group at a time between the stow and the ready pose. Folding
@@ -258,6 +300,24 @@ export const roverArmTuning = {
   jetStandoff: 0.45,
   /** Joint speed while fitting an upgrade, rad/s: brisk, since the install is short. */
   installSpeed: 1.4,
+  /** Capsule radii for keeping the arm out of itself, the mast, the head and the pad, metres. */
+  clearance: {
+    shoulder: 0.1,
+    upper: 0.09,
+    forearm: 0.08,
+    turret: 0.16,
+    mast: 0.12,
+    head: 0.34,
+    padPad: 0.06,
+  },
+  /**
+   * Body volumes in the rover's frame, used once the arm is unfolding. The front
+   * of the lab is left open so science can still reach the ground ahead.
+   */
+  bodyBoxes: [
+    { min: { x: -0.74, y: 0.72, z: -0.42 }, max: { x: 0.74, y: 1.5, z: 1.16 } },
+    { min: { x: -0.54, y: 0.78, z: 0.82 }, max: { x: 0.54, y: 1.62, z: 1.72 } },
+  ],
 } as const
 
 /**
@@ -364,7 +424,7 @@ export const roverPadTuning = {
   tubeClearance: 0.042,
   /** Fan ribs fixed in the cloth, the first at the seam behind the arm; the tube is the leading edge. */
   ribs: 12,
-  /** Ribs with a light at the tip: green once the pad is open, dark while it moves. */
+  /** Ribs with a light at the tip: green while the pad is open and Ginny is still in the air, dark once she has landed. */
   lightRibs: [2, 5, 8, 11],
   lightOn: '#3dff7f',
   lightOff: '#18241c',
@@ -389,8 +449,8 @@ export const padDeployTuning = {
   stowRadius: 20,
   /** Percy keeps driving after takeoff until she has gone this far, metres, 3D. */
   holdLeaveRadius: 10,
-  /** After leaving, Percy stops once she comes back within this many metres. */
-  holdReturnRadius: 5,
+  /** After leaving, Percy starts stopping once she comes back within this many metres. */
+  holdReturnRadius: 8,
   deploySeconds: 3.6,
   stowSeconds: 3,
   /** Shares of the move: arm and tube rise to vertical, the tube swings up level, then the fan. */
@@ -425,7 +485,7 @@ export const roverChargeArmTuning = {
   retractSeconds: 1.1,
   /**
    * Power pulses running up the pin while Percy charges her: count, and speed in
-   * metres a second at the stock charge; faster and brighter with each Charge link.
+   * metres a second at the stock charge; faster and brighter with the charge lead and converter.
    */
   pulseCount: 3,
   pulseSpeed: 0.18,

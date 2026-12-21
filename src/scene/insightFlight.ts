@@ -2,10 +2,10 @@ import { create } from 'zustand'
 import { presentation } from '../config/tuning.ts'
 
 /**
- * The moment after a mission completes: the board holds the finished card for a
- * few seconds before showing what opened, and the Insight it paid flies from the
- * card to the counter at the top left. The counter holds back `pending` until the
- * chip lands, then pulses (`bump`).
+ * The moment after a mission completes: the board keeps the finished card for a
+ * few seconds beside the missions still open, and the Insight it paid flies from
+ * the card to the counter at the top left. The counter holds back `pending` until
+ * the chip lands, then pulses (`bump`).
  */
 type Held = { ids: string[]; amount: number; until: number }
 type Flight = { key: number; amount: number }

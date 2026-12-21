@@ -8,7 +8,8 @@
  *   {dist:a>b}       metres from site a to site b ("pad" and "stop" also work as a)
  *   {dir:a>b}        direction from a to b
  *
- * Distances read "65 metres"; under 200 m they round to 5 m, above to 10 m.
+ * Distances match the compass: nearest 100 m above 300 m, nearest 50 m from
+ * 50–300 m, and `<50 metres` inside 50 m. Direction is an eight-point compass word.
  */
 import { plan, routeStops } from '../config/map.ts'
 import { siteById } from '../config/sites.ts'
@@ -34,9 +35,20 @@ export function compass(a: P, b: P): Compass {
   return points[Math.round(bearing / (Math.PI / 4)) % 8]
 }
 
-export function roundMetres(metres: number): number {
-  const step = metres < 200 ? 5 : 10
-  return Math.max(step, Math.round(metres / step) * step)
+/**
+ * Coarse mission distance: nearest 100 m above 300 m, nearest 50 m from 50–300 m,
+ * or null inside 50 m (shown as `<50`).
+ */
+export function roundMissionMetres(metres: number): number | null {
+  if (metres < 50) return null
+  if (metres <= 300) return Math.max(50, Math.round(metres / 50) * 50)
+  return Math.round(metres / 100) * 100
+}
+
+/** Briefing `{dist}` text: `<50 metres`, `50 metres`, `400 metres`. */
+export function formatBriefingDist(metres: number): string {
+  const rounded = roundMissionMetres(metres)
+  return rounded == null ? '<50 metres' : `${rounded} metres`
 }
 
 function where(name: string, stop: number, label: string): P {
@@ -53,6 +65,6 @@ export function resolveBriefing(text: string, stop: number, label = 'briefing'):
     const from = second ? where(first, stop, label) : stopPoint(stop)
     const to = where(second ?? first, stop, label)
     if (kind === 'dir') return compass(from, to)
-    return `${roundMetres(Math.hypot(to.x - from.x, to.z - from.z))} metres`
+    return formatBriefingDist(Math.hypot(to.x - from.x, to.z - from.z))
   })
 }

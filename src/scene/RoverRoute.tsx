@@ -1,16 +1,15 @@
 import { useEffect, useMemo } from 'react'
 import { BufferAttribute, BufferGeometry } from 'three'
-import { markerTuning } from '../config/markers.ts'
-import { offRouteFlights, plan, roverRoutePlan, routeStops, type PlanPoint } from '../config/map.ts'
+import { cinderMonsFlight, plan, roverRoutePlan, routeStops, type PlanPoint } from '../config/map.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { resamplePolyline } from '../game/map.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useSandbox } from '../state/sandbox.ts'
-import { SleepTimeLapse } from './Sleep.tsx'
 
-/** Same blue as the mission circles, kept thin and faint so it guides without covering the ground. */
-const routeStyle = { width: 0.35, step: 3, color: markerTuning.color, opacity: 0.5 } as const
-const flightStyle = { width: 1.2, step: 3, dash: 14, gap: 10, color: markerTuning.color } as const
+/** Thin route lines leave the ground visible. */
+const routeColor = '#5aa9ff'
+const routeStyle = { width: 0.35, step: 3, color: routeColor, opacity: 0.5 } as const
+const flightStyle = { width: 1.2, step: 3, dash: 14, gap: 10, color: routeColor } as const
 const poleHeight = 9
 
 type P = { x: number; z: number }
@@ -19,17 +18,20 @@ type P = { x: number; z: number }
  * The rover's route from docs/map.md, painted on the ground, with a pole at each
  * stop. The blue path and the flags are a sandbox guide; Percy still drives this
  * line either way (src/game/rover.ts). Near the pad its wheels leave the painted
- * start to skirt the helicopter's pad (padExit in config/rover.ts).
- * It also hosts the sleep time-lapse camera.
+ * start to skirt the helicopter's pad (padExit in config/rover.ts). The dashed
+ * climb up Cinder Mons is painted on the ground.
  */
 export function RoverRoute() {
   const sandbox = useSandbox((state) => state.on)
   const route = useMemo(() => ribbon(roverRoutePlan, routeStyle.width, routeStyle.step), [])
-  const flights = useMemo(
-    () => offRouteFlights.map((line) => ribbon(line, flightStyle.width, flightStyle.step, flightStyle)),
+  const climb = useMemo(
+    () => ribbon(cinderMonsFlight, flightStyle.width, flightStyle.step, flightStyle),
     [],
   )
-  useEffect(() => () => [route, ...flights].forEach((geometry) => geometry.dispose()), [route, flights])
+  useEffect(() => () => {
+    route.dispose()
+    climb.dispose()
+  }, [route, climb])
 
   return (
     <group>
@@ -46,22 +48,18 @@ export function RoverRoute() {
           />
         </mesh>
       ) : null}
-      {flights.map((geometry, index) => (
-        <mesh key={index} geometry={geometry} renderOrder={1}>
-          <meshBasicMaterial
-            color={flightStyle.color}
-            toneMapped={false}
-            polygonOffset
-            polygonOffsetFactor={-4}
-            polygonOffsetUnits={-4}
-          />
-        </mesh>
-      ))}
+      <mesh geometry={climb} renderOrder={1}>
+        <meshBasicMaterial
+          color={flightStyle.color}
+          toneMapped={false}
+          polygonOffset
+          polygonOffsetFactor={-4}
+          polygonOffsetUnits={-4}
+        />
+      </mesh>
       {routeStops.map((stop) => (
         <StopPole key={stop.name} at={stop.at} flag={sandbox} />
       ))}
-      {/* The sleep time-lapse camera lives in the flight scene; see Sleep.tsx. */}
-      <SleepTimeLapse />
     </group>
   )
 }
