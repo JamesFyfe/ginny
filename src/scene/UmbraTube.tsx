@@ -1,6 +1,11 @@
 import { useEffect, useMemo } from 'react'
-import type { Texture } from 'three'
+import { Layers, type Texture } from 'three'
 import { buildBasalt } from './basalt.ts'
+import { shadowLayers } from '../config/graphics.ts'
+
+/** The tube's roof shades the ground in both sun shadow maps: the near one (layer 0) and the terrain's. */
+const tubeLayers = new Layers()
+tubeLayers.enable(shadowLayers.terrain)
 
 export function UmbraTube({ grain }: { grain: Texture }) {
   const rock = useMemo(() => buildBasalt(grain), [grain])
@@ -8,7 +13,7 @@ export function UmbraTube({ grain }: { grain: Texture }) {
   return (
     <group>
       {rock.pieces.map((geometry, i) =>
-        <mesh key={i} geometry={geometry} material={rock.material} castShadow receiveShadow />)}
+        <mesh key={i} geometry={geometry} material={rock.material} layers={tubeLayers} castShadow receiveShadow />)}
     </group>
   )
 }

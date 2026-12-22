@@ -1,4 +1,5 @@
 import { PerspectiveCamera, type Camera, type Object3D, type Scene } from 'three'
+import { shadowLayers } from '../config/graphics.ts'
 import { cameraTuning } from '../config/tuning.ts'
 import { timeTuning } from '../config/time.ts'
 import { lightShining } from '../game/campaign.ts'
@@ -55,7 +56,10 @@ export function currentExposure(): PhotoExposure {
 
 /** Ginny's onboard camera, posed every frame whichever view is on screen. Photos and the frame check use it. */
 export function createOnboardCamera(): PerspectiveCamera {
-  return new PerspectiveCamera(cameraTuning.fov, 16 / 9, cameraTuning.near, cameraTuning.far)
+  const camera = new PerspectiveCamera(cameraTuning.fov, 16 / 9, cameraTuning.near, cameraTuning.far)
+  // The terrain's own layer (see src/scene/sunShadowNode.ts).
+  camera.layers.enable(shadowLayers.terrain)
+  return camera
 }
 
 /**

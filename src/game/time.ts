@@ -2,6 +2,7 @@
  * Martian sol clock, sun direction, and sky grades blended on solar elevation.
  */
 
+import { skyPalette, sunlightTuning, type SkyKeyframe } from '../config/skyPalette.ts'
 import { timeTuning } from '../config/time.ts'
 import { clamp, length, type Vec3 } from './vec.ts'
 
@@ -25,80 +26,12 @@ export type SunPosition = {
   direction: Vec3
 }
 
-export type SkyGrade = {
-  horizon: string
-  zenithLift: number
+/** The sky and its light at one moment. Colours are sRGB hex. */
+export type SkyGrade = SkyKeyframe & {
+  /** Direct sunlight colour and intensity after the dust (`sunlightAt`). */
   sun: string
-  ambient: string
-  fill: string
-  ambientIntensity: number
   sunIntensity: number
-  fillIntensity: number
-  fogNear: number
-  fogFar: number
-  belowDarken: number
-  sunGlow: number
   direction: Vec3
-}
-
-const DAY_SKY = {
-  horizon: '#d3a078',
-  zenithLift: 0.38,
-  sun: '#ffe4c8',
-  ambient: '#f4c4a0',
-  fill: '#e8b48c',
-  ambientIntensity: 0.55,
-  sunIntensity: 2.05,
-  fillIntensity: 0.4,
-  fogNear: 300,
-  fogFar: 1250,
-  belowDarken: 0.18,
-  sunGlow: 0.16,
-} as const
-
-const TWILIGHT_SKY = {
-  horizon: '#c45a32',
-  zenithLift: 0.12,
-  sun: '#ffb070',
-  ambient: '#c47858',
-  fill: '#8a4030',
-  ambientIntensity: 0.32,
-  sunIntensity: 0.7,
-  fillIntensity: 0.18,
-  fogNear: 220,
-  fogFar: 900,
-  belowDarken: 0.28,
-  sunGlow: 0.28,
-} as const
-
-const NIGHT_SKY = {
-  horizon: '#241610',
-  zenithLift: 0.08,
-  sun: '#ffd0a8',
-  ambient: '#6e5348',
-  fill: '#3a2a28',
-  ambientIntensity: 0.22,
-  sunIntensity: 0,
-  fillIntensity: 0.08,
-  fogNear: 90,
-  fogFar: 420,
-  belowDarken: 0.45,
-  sunGlow: 0,
-} as const
-
-type SkyKeyframe = {
-  horizon: string
-  zenithLift: number
-  sun: string
-  ambient: string
-  fill: string
-  ambientIntensity: number
-  sunIntensity: number
-  fillIntensity: number
-  fogNear: number
-  fogFar: number
-  belowDarken: number
-  sunGlow: number
 }
 
 function positiveMod(x: number, m: number): number {
@@ -147,29 +80,68 @@ function lerpHex(a: string, b: string, t: number): string {
 function lerpSky(a: SkyKeyframe, b: SkyKeyframe, t: number): SkyKeyframe {
   return {
     horizon: lerpHex(a.horizon, b.horizon, t),
-    zenithLift: lerp(a.zenithLift, b.zenithLift, t),
-    sun: lerpHex(a.sun, b.sun, t),
+    zenith: lerpHex(a.zenith, b.zenith, t),
+    aureole: lerpHex(a.aureole, b.aureole, t),
+    aureoleStrength: lerp(a.aureoleStrength, b.aureoleStrength, t),
+    aureoleTight: lerp(a.aureoleTight, b.aureoleTight, t),
+    horizonGlow: lerp(a.horizonGlow, b.horizonGlow, t),
+    antiSun: lerp(a.antiSun, b.antiSun, t),
+    skyLight: lerp(a.skyLight, b.skyLight, t),
     ambient: lerpHex(a.ambient, b.ambient, t),
-    fill: lerpHex(a.fill, b.fill, t),
     ambientIntensity: lerp(a.ambientIntensity, b.ambientIntensity, t),
-    sunIntensity: lerp(a.sunIntensity, b.sunIntensity, t),
-    fillIntensity: lerp(a.fillIntensity, b.fillIntensity, t),
     fogNear: lerp(a.fogNear, b.fogNear, t),
     fogFar: lerp(a.fogFar, b.fogFar, t),
     belowDarken: lerp(a.belowDarken, b.belowDarken, t),
-    sunGlow: lerp(a.sunGlow, b.sunGlow, t),
+    stars: lerp(a.stars, b.stars, t),
   }
 }
 
-function skyPaletteForElevation(elevation: number, day: SkyKeyframe): SkyKeyframe {
-  if (elevation <= -0.2) return { ...NIGHT_SKY }
-  if (elevation >= 0.45) return { ...day }
-  if (elevation < 0.08) {
-    const t = smoothstep(-0.2, 0.08, elevation)
-    return lerpSky(NIGHT_SKY, TWILIGHT_SKY, t)
+function skyPaletteForElevation(elevation: number, palette: readonly { elevation: number; sky: SkyKeyframe }[]): SkyKeyframe {
+  const first = palette[0]!
+  const last = palette[palette.length - 1]!
+  if (elevation <= first.elevation) return { ...first.sky }
+  if (elevation >= last.elevation) return { ...last.sky }
+  for (let index = 1; index < palette.length; index += 1) {
+    const high = palette[index]!
+    if (elevation > high.elevation) continue
+    const low = palette[index - 1]!
+    return lerpSky(low.sky, high.sky, smoothstep(low.elevation, high.elevation, elevation))
   }
-  const t = smoothstep(0.08, 0.45, elevation)
-  return lerpSky(TWILIGHT_SKY, day, t)
+  return { ...last.sky }
+}
+
+/** Kasten–Young relative air mass; finite at and a little below the horizon. */
+export function airMass(elevation: number): number {
+  const degrees = Math.max(-0.5, (elevation * 180) / Math.PI)
+  return 1 / (Math.sin(Math.max(0, elevation)) + 0.50572 * Math.pow(degrees + 6.07995, -1.6364))
+}
+
+/**
+ * The sun's own light at `elevation`: its colour (sRGB hex) and intensity after
+ * the dust between it and the ground. Zero once the disc has set.
+ */
+export function sunlightAt(elevation: number, tuning: typeof sunlightTuning = sunlightTuning): { color: string; intensity: number } {
+  const base = parseHex(tuning.color) ?? { r: 255, g: 255, b: 255 }
+  const extra = airMass(elevation) - airMass(tuning.referenceElevation)
+  const channel = (value: number, depth: number) => srgbToLinear(value / 255) * Math.exp(-depth * extra)
+  const r = channel(base.r, tuning.depth[0])
+  const g = channel(base.g, tuning.depth[1])
+  const b = channel(base.b, tuning.depth[2])
+  // Brightness goes into the intensity, hue into the colour.
+  const peak = Math.max(r, g, b, 1e-6)
+  const set = smoothstep(-tuning.setBy, tuning.setBy * 0.25, elevation)
+  return {
+    color: formatHex(linearToSrgb(r / peak) * 255, linearToSrgb(g / peak) * 255, linearToSrgb(b / peak) * 255),
+    intensity: tuning.intensity * peak * set,
+  }
+}
+
+function srgbToLinear(c: number): number {
+  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4)
+}
+
+function linearToSrgb(c: number): number {
+  return c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055
 }
 
 /**
@@ -267,25 +239,21 @@ export function sunFactor(elevation: number): number {
   return Math.sin(elevation)
 }
 
-function dayKeyframe(dayHorizon?: string): SkyKeyframe {
-  const day: SkyKeyframe = { ...DAY_SKY }
-  if (dayHorizon && parseHex(dayHorizon)) {
-    day.horizon = dayHorizon.toLowerCase()
-    if (/^#[0-9a-f]{3}$/.test(day.horizon)) {
-      const p = parseHex(day.horizon)!
-      day.horizon = formatHex(p.r, p.g, p.b)
-    }
-  }
-  return day
-}
-
 export function skyAt(
   absSeconds: number,
   config: TimeConfig,
   dayHorizon?: string,
 ): SkyGrade {
   const { elevation, direction } = sunAt(absSeconds, config)
-  const day = dayKeyframe(dayHorizon)
-  const palette = skyPaletteForElevation(elevation, day)
-  return { ...palette, direction }
+  const palette = skyPaletteForElevation(elevation, skyPalette)
+  const top = skyPalette[skyPalette.length - 1]!
+  if (dayHorizon && parseHex(dayHorizon)) {
+    // The Leva horizon tints the day keyframe only, fading out toward sunset.
+    const p = parseHex(dayHorizon)!
+    const day = formatHex(p.r, p.g, p.b)
+    const t = smoothstep(skyPalette[skyPalette.length - 2]!.elevation, top.elevation, elevation)
+    palette.horizon = t >= 1 ? day : lerpHex(palette.horizon, day, t)
+  }
+  const sun = sunlightAt(elevation)
+  return { ...palette, sun: sun.color, sunIntensity: sun.intensity, direction }
 }

@@ -1,13 +1,16 @@
 import { Canvas } from '@react-three/fiber'
 import { PCFShadowMap } from 'three'
 import { WebGPURenderer } from 'three/webgpu'
+import { qualityPresets, shadowLayers } from '../config/graphics.ts'
 import { skyTuning, skyZenith } from '../config/sky.ts'
+import { useGraphics } from '../state/graphics.ts'
 import { cameraTuning, type FlightViewConfig } from '../config/tuning.ts'
 import { rendererBackendName } from './backend.ts'
 import { FlightWorld } from './FlightWorld.tsx'
 import { Horizon } from './Horizon.tsx'
 import { useFlightHud } from './hud.ts'
-import { MarsSky, SolLight, SunDisc } from './MarsSky.tsx'
+import { MarsSky, SkyEnvironment, SolLight } from './MarsSky.tsx'
+import { PostEffects } from './PostEffects.tsx'
 
 type GameCanvasProps = {
   background: string
@@ -18,12 +21,14 @@ type GameCanvasProps = {
 
 export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCanvasProps) {
   const zenith = skyZenith(background)
+  const quality = useGraphics((state) => state.quality)
+  const preset = qualityPresets[quality]
 
   return (
     <Canvas
       key={forceWebGL ? 'webgl' : 'auto'}
       flat
-      dpr={[1, 2]}
+      dpr={[1, preset.maxDpr]}
       shadows={{ enabled: true, type: PCFShadowMap }}
       camera={{
         fov: cameraTuning.fov,
@@ -42,7 +47,9 @@ export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCa
         await renderer.init()
         return renderer
       }}
-      onCreated={({ gl }) => {
+      onCreated={({ gl, camera }) => {
+        // The terrain sits on its own layer so only the far shadow map draws it (sunShadowNode.ts).
+        camera.layers.enable(shadowLayers.terrain)
         useFlightHud.setState({ backend: rendererBackendName(gl) })
       }}
     >
@@ -53,10 +60,11 @@ export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCa
         args={[background, skyTuning.fogNear, skyTuning.fogFar]}
       />
       <SolLight dayHorizon={background} />
-      <MarsSky dayHorizon={background} />
+      <MarsSky />
+      <SkyEnvironment />
       <Horizon dayHorizon={background} />
-      <SunDisc />
       <FlightWorld groundColor={groundColor} view={view} />
+      <PostEffects key={quality} preset={preset} />
     </Canvas>
   )
 }

@@ -1,212 +1,199 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import {
-  AdditiveBlending,
   BackSide,
-  BufferAttribute,
-  CanvasTexture,
   Color,
   Fog,
-  MathUtils,
+  Mesh,
   Object3D,
+  Scene,
   SphereGeometry,
   Vector3,
   type AmbientLight,
   type DirectionalLight,
-  type Mesh,
-  type MeshBasicMaterial,
+  type Material,
 } from 'three'
+import { fog, normalize, positionLocal } from 'three/tsl'
+import { MeshBasicNodeMaterial, PMREMGenerator, type CubeRenderTarget, type WebGPURenderer } from 'three/webgpu'
+import { exposureTuning, qualityPresets, shadowLayers, terrainShadowTuning } from '../config/graphics.ts'
 import { shadowTuning } from '../config/sky.ts'
 import { timeTuning } from '../config/time.ts'
 import { terrainTuning } from '../config/tuning.ts'
-import type { SkyGrade } from '../game/time.ts'
-import { skyAt, sunAt } from '../game/time.ts'
+import { skyAt } from '../game/time.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { useGraphics } from '../state/graphics.ts'
 import { freeFlyTuning, useFreeFly } from './freeFly.ts'
+import { paintSky, skyDome, skyEnvironment, skyFog } from './skyNodes.ts'
+import { SunShadowNode } from './sunShadowNode.ts'
 
 const skyRadius = 1800
 const skyWidthSegments = 48
 const skyHeightSegments = 32
-const paleRadians = 0.4
-const sunGlowStart = 0.5
-
-/**
- * The visible sun: a small bright disc and a wide soft halo, set inside the sky
- * dome in the light's direction. From Mars the sun is about two thirds the size
- * it looks from Earth; the disc is drawn a little larger so it reads on screen.
- */
-const sunLook = {
-  distance: 1500,
-  /** Angular radius of the disc, radians (about 0.5°). */
-  discRadius: 0.0087,
-  /** Angular radius of the halo, radians (about 9°). */
-  haloRadius: 0.16,
-  haloOpacity: 0.55,
-  /** Near the horizon the halo turns blue, as Martian sunsets do. */
-  lowHalo: '#9cbbe6',
-  highHalo: '#fff1dc',
-} as const
 
 type SkyProps = {
   dayHorizon: string
 }
 
-export function MarsSky({ dayHorizon }: SkyProps) {
+/** The sky dome round the camera. The colour is worked out per pixel in src/scene/skyNodes.ts. */
+export function MarsSky() {
   const mesh = useRef<Mesh>(null)
-  const geometry = useMemo(() => {
-    const built = new SphereGeometry(skyRadius, skyWidthSegments, skyHeightSegments)
-    const position = built.attributes.position
-    built.setAttribute('color', new BufferAttribute(new Float32Array(position.count * 3), 3))
-    return built
+  const geometry = useMemo(() => new SphereGeometry(skyRadius, skyWidthSegments, skyHeightSegments), [])
+  const material = useMemo(() => {
+    const next = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false })
+    next.colorNode = skyDome(normalize(positionLocal))
+    return next
   }, [])
-  const scratch = useMemo(() => new SkyPaint(), [])
-
-  useEffect(() => {
-    return () => geometry.dispose()
-  }, [geometry])
-
-  useFrame(({ camera }) => {
-    mesh.current?.position.copy(camera.position)
-    const grade = skyAt(useCampaign.getState().live.absSeconds, timeTuning, dayHorizon)
-    scratch.paint(geometry, grade)
-  })
-
-  return (
-    <mesh ref={mesh} geometry={geometry} frustumCulled={false} renderOrder={-2}>
-      <meshBasicMaterial vertexColors side={BackSide} depthWrite={false} fog={false} />
-    </mesh>
-  )
-}
-
-/** The sun disc and halo, always facing the camera. Hidden below the horizon. */
-export function SunDisc() {
-  const disc = useRef<Mesh>(null)
-  const halo = useRef<Mesh>(null)
-  const haloMaterial = useRef<MeshBasicMaterial>(null)
-  const discMaterial = useRef<MeshBasicMaterial>(null)
-  const discMap = useMemo(() => radialTexture([[0, 1], [0.62, 1], [0.8, 0.55], [1, 0]]), [])
-  const haloMap = useMemo(() => radialTexture([[0, 0.9], [0.08, 0.5], [0.3, 0.16], [0.65, 0.04], [1, 0]]), [])
-  const low = useMemo(() => new Color(sunLook.lowHalo), [])
-  const high = useMemo(() => new Color(sunLook.highHalo), [])
 
   useEffect(
     () => () => {
-      discMap?.dispose()
-      haloMap?.dispose()
+      geometry.dispose()
+      material.dispose()
     },
-    [discMap, haloMap],
+    [geometry, material],
   )
 
   useFrame(({ camera }) => {
-    const sun = sunAt(useCampaign.getState().live.absSeconds, timeTuning)
-    const show = MathUtils.smoothstep(sun.elevation, -0.035, 0.015)
-    const blue = 1 - MathUtils.smoothstep(sun.elevation, 0.03, 0.3)
-    for (const node of [disc.current, halo.current]) {
-      if (!node) continue
-      node.visible = show > 0
-      node.position.set(
-        camera.position.x + sun.direction.x * sunLook.distance,
-        camera.position.y + sun.direction.y * sunLook.distance,
-        camera.position.z + sun.direction.z * sunLook.distance,
-      )
-      node.quaternion.copy(camera.quaternion)
-    }
-    if (discMaterial.current) discMaterial.current.opacity = show
-    if (haloMaterial.current) {
-      haloMaterial.current.opacity = show * sunLook.haloOpacity
-      haloMaterial.current.color.copy(high).lerp(low, blue)
-    }
+    mesh.current?.position.copy(camera.position)
   })
 
-  const discSize = 2 * sunLook.distance * Math.tan(sunLook.discRadius) * 1.25
-  const haloSize = 2 * sunLook.distance * Math.tan(sunLook.haloRadius)
-  return (
-    <>
-      <mesh ref={halo} frustumCulled={false} renderOrder={1}>
-        <planeGeometry args={[haloSize, haloSize]} />
-        <meshBasicMaterial
-          ref={haloMaterial}
-          map={haloMap}
-          transparent
-          blending={AdditiveBlending}
-          depthWrite={false}
-          fog={false}
-          toneMapped={false}
-        />
-      </mesh>
-      <mesh ref={disc} frustumCulled={false} renderOrder={2}>
-        <planeGeometry args={[discSize, discSize]} />
-        <meshBasicMaterial ref={discMaterial} map={discMap} color="#fffaf2" transparent depthWrite={false} fog={false} toneMapped={false} />
-      </mesh>
-    </>
-  )
+  return <mesh ref={mesh} geometry={geometry} material={material} frustumCulled={false} renderOrder={-2} />
 }
 
-/** White with alpha falling off from the middle, through [radius 0..1, alpha] stops. */
-function radialTexture(stops: readonly (readonly [number, number])[]): CanvasTexture | null {
-  if (typeof document === 'undefined') return null
-  const size = 128
-  const canvas = document.createElement('canvas')
-  canvas.width = size
-  canvas.height = size
-  const context = canvas.getContext('2d')
-  if (!context) return null
-  const gradient = context.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2)
-  for (const [at, alpha] of stops) gradient.addColorStop(at, `rgba(255,255,255,${alpha})`)
-  context.fillStyle = gradient
-  context.fillRect(0, 0, size, size)
-  return new CanvasTexture(canvas)
+/**
+ * The sky's light on everything: a small cube of the sky (no stars, no disc) and
+ * the lit ground below it, filtered for image-based lighting. Rebuilt every few
+ * seconds as the sun moves; the Graphics setting picks the size and pace.
+ */
+export function SkyEnvironment() {
+  const gl = useThree((state) => state.gl) as unknown as WebGPURenderer
+  const scene = useThree((state) => state.scene)
+  const quality = useGraphics((state) => state.quality)
+  const preset = qualityPresets[quality]
+  const bag = useMemo(() => {
+    const envScene = new Scene()
+    const material = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false })
+    material.colorNode = skyEnvironment(normalize(positionLocal))
+    const geometry = new SphereGeometry(10, 32, 16)
+    envScene.add(new Mesh(geometry, material))
+    return { envScene, material, geometry, generator: null as PMREMGenerator | null, target: null as CubeRenderTarget | null, wait: 0 }
+  }, [])
+
+  useEffect(() => {
+    // A new size needs a new target.
+    bag.target?.dispose()
+    bag.target = null
+    bag.wait = 0
+  }, [bag, preset.environmentSize])
+
+  useEffect(
+    () => () => {
+      if (scene.environment === bag.target?.texture) scene.environment = null
+      bag.target?.dispose()
+      bag.generator?.dispose()
+      bag.material.dispose()
+      bag.geometry.dispose()
+    },
+    [bag, scene],
+  )
+
+  useFrame((_, dt) => {
+    bag.wait -= dt
+    if (bag.wait > 0) return
+    bag.wait = preset.environmentEvery
+    if (!gl.hasInitialized?.()) return
+    bag.generator ??= new PMREMGenerator(gl)
+    const target = bag.generator.fromScene(bag.envScene, 0, 0.1, 100, {
+      size: preset.environmentSize,
+      renderTarget: bag.target,
+    })
+    bag.target = target
+    if (scene.environment !== target.texture) scene.environment = target.texture
+  })
+
+  return null
 }
 
 const sunTarget = new Vector3()
 const sunDirection = new Vector3()
+const groundUnder = new Vector3()
 
+/** The sun, the night floor of light, the haze and the sky uniforms, all from the clock. */
 export function SolLight({ dayHorizon }: SkyProps) {
   const sun = useRef<DirectionalLight>(null)
-  const fill = useRef<DirectionalLight>(null)
   const ambient = useRef<AmbientLight>(null)
+  const scene = useThree((state) => state.scene)
+  const quality = useGraphics((state) => state.quality)
+  const preset = qualityPresets[quality]
   const target = useMemo(() => {
     const node = new Object3D()
     node.name = 'sun_target'
     return node
   }, [])
-  const horizon = useMemo(() => new Color(), [])
-  const sunColor = useMemo(() => new Color(), [])
-  const ambientColor = useMemo(() => new Color(), [])
-  const fillColor = useMemo(() => new Color(), [])
+  const color = useMemo(() => new Color(), [])
+
+  // The haze takes the sky's colour in each direction.
+  useEffect(() => {
+    const haze = skyFog()
+    scene.fogNode = fog(haze.color, haze.factor)
+    return () => {
+      scene.fogNode = undefined
+    }
+  }, [scene])
+
+  // Balanced and Quality: a far map of the terrain alone, so ridges and canyon walls cast long shadows.
+  const terrainShadows = useRef<SunShadowNode | null>(null)
+  useEffect(() => {
+    const light = sun.current
+    if (!light || !preset.terrainShadowMapSize) return
+    const node = new SunShadowNode(light, {
+      ...terrainShadowTuning,
+      mapSize: preset.terrainShadowMapSize,
+      layer: shadowLayers.terrain,
+      nearLayer: shadowLayers.near,
+    })
+    light.shadow.shadowNode = node
+    terrainShadows.current = node
+    rebuildMaterials(scene)
+    return () => {
+      terrainShadows.current = null
+      node.dispose()
+      rebuildMaterials(scene)
+    }
+  }, [preset.terrainShadowMapSize, scene])
 
   useFrame(({ scene, camera }) => {
     const grade = skyAt(useCampaign.getState().live.absSeconds, timeTuning, dayHorizon)
-    horizon.set(grade.horizon)
-    if (scene.background instanceof Color) scene.background.copy(horizon)
+    const freeFly = useFreeFly.getState().on
+    const fogNear = freeFly ? freeFlyTuning.fogNear : grade.fogNear
+    const fogFar = freeFly ? freeFlyTuning.fogFar : grade.fogFar
+    paintSky(grade, fogNear, fogFar)
+    color.set(grade.zenith)
+    if (scene.background instanceof Color) scene.background.copy(color)
+    // Kept for the terrain streamer, which hides chunks past the haze.
     if (scene.fog instanceof Fog) {
-      scene.fog.color.copy(horizon)
-      const freeFly = useFreeFly.getState().on
-      scene.fog.near = freeFly ? freeFlyTuning.fogNear : grade.fogNear
-      scene.fog.far = freeFly ? freeFlyTuning.fogFar : grade.fogFar
+      scene.fog.color.set(grade.horizon)
+      scene.fog.near = fogNear
+      scene.fog.far = fogFar
     }
+    scene.environmentIntensity = grade.skyLight * exposureTuning.environmentIntensity
     if (typeof document !== 'undefined') document.body.style.background = grade.horizon
 
     const sunLight = sun.current
     if (sunLight) {
-      sunColor.set(grade.sun)
-      sunLight.color.copy(sunColor)
+      sunLight.color.set(grade.sun)
       sunLight.intensity = grade.sunIntensity
-      sunLight.castShadow = grade.sunIntensity > 0.02
-      followSunShadow(sunLight, target, camera.position, grade.direction)
-    }
-    const fillLight = fill.current
-    if (fillLight) {
-      fillColor.set(grade.fill)
-      fillLight.color.copy(fillColor)
-      fillLight.intensity = grade.fillIntensity
-      fillLight.position.set(-grade.direction.x, Math.abs(grade.direction.y) + 0.35, -grade.direction.z)
+      // Left on at night: switching it would rebuild every material at dusk and dawn.
+      followSunShadow(sunLight, target, camera.position, grade.direction, preset.shadowMapSize)
+      const far = terrainShadows.current
+      if (far) {
+        groundUnder.set(camera.position.x, terrainHeight(camera.position.x, camera.position.z, terrainTuning), camera.position.z)
+        far.follow(groundUnder, sunDirection, terrainShadowTuning.moveBy, terrainShadowTuning.turnBy)
+      }
     }
     const ambientLight = ambient.current
     if (ambientLight) {
-      ambientColor.set(grade.ambient)
-      ambientLight.color.copy(ambientColor)
+      ambientLight.color.set(grade.ambient)
       ambientLight.intensity = grade.ambientIntensity
     }
   })
@@ -215,18 +202,33 @@ export function SolLight({ dayHorizon }: SkyProps) {
     <>
       <ambientLight ref={ambient} />
       <primitive object={target} />
-      <directionalLight ref={sun} castShadow target={target} />
-      <directionalLight ref={fill} castShadow={false} />
+      {/* Three builds a light's shadow once: a new kind of shadow needs a new light. */}
+      <directionalLight
+        key={preset.terrainShadowMapSize ? `terrain-${preset.terrainShadowMapSize}` : 'near'}
+        ref={sun}
+        castShadow
+        target={target}
+      />
     </>
   )
 }
 
-/** Keep the sun's direction, and slide its shadow frustum with the camera. */
+/** Shadow setup changed: every material has to be built again with or without it. */
+function rebuildMaterials(scene: Scene) {
+  scene.traverse((node) => {
+    const material = (node as Mesh).material as Material | Material[] | undefined
+    if (!material) return
+    for (const each of Array.isArray(material) ? material : [material]) each.needsUpdate = true
+  })
+}
+
+/** Keep the sun's direction, and slide its near shadow frustum with the camera. */
 function followSunShadow(
   sunLight: DirectionalLight,
   target: Object3D,
   camera: Vector3,
   direction: { x: number; y: number; z: number },
+  mapSize: number,
 ) {
   sunDirection.set(direction.x, direction.y, direction.z).normalize()
   const ground = terrainHeight(camera.x, camera.z, terrainTuning)
@@ -237,7 +239,7 @@ function followSunShadow(
   // Sit the frustum between the camera and where a high shadow lands.
   sunTarget.set(camera.x, ground, camera.z)
   sunTarget.addScaledVector(sunDirection, -reach * 0.35)
-  const texel = (extent * 2) / shadowTuning.mapSize
+  const texel = (extent * 2) / mapSize
   sunTarget.x = Math.round(sunTarget.x / texel) * texel
   sunTarget.z = Math.round(sunTarget.z / texel) * texel
   target.position.copy(sunTarget)
@@ -245,7 +247,7 @@ function followSunShadow(
   sunLight.position.copy(sunTarget).addScaledVector(sunDirection, shadowTuning.lightDistance)
   sunLight.updateMatrixWorld()
   const shadow = sunLight.shadow
-  if (shadow.mapSize.x !== shadowTuning.mapSize) shadow.mapSize.set(shadowTuning.mapSize, shadowTuning.mapSize)
+  if (shadow.mapSize.x !== mapSize) shadow.mapSize.set(mapSize, mapSize)
   shadow.bias = shadowTuning.bias
   shadow.normalBias = shadowTuning.normalBias
   shadow.radius = shadowTuning.radius
@@ -257,39 +259,4 @@ function followSunShadow(
   shadowCam.near = shadowTuning.near
   shadowCam.far = shadowTuning.far + altitude
   shadowCam.updateProjectionMatrix()
-}
-
-class SkyPaint {
-  private readonly horizon = new Color()
-  private readonly sun = new Color()
-  private readonly white = new Color('#ffffff')
-  private readonly black = new Color('#000000')
-  private readonly color = new Color()
-  private readonly direction = new Vector3()
-  private readonly sunDirection = new Vector3()
-
-  paint(geometry: SphereGeometry, grade: SkyGrade) {
-    const position = geometry.attributes.position
-    const colors = geometry.attributes.color
-    if (!colors) return
-    this.horizon.set(grade.horizon)
-    this.sun.set(grade.sun)
-    this.sunDirection.set(grade.direction.x, grade.direction.y, grade.direction.z).normalize()
-    for (let index = 0; index < position.count; index += 1) {
-      this.direction.fromBufferAttribute(position, index).normalize()
-      const elevation = Math.asin(MathUtils.clamp(this.direction.y, -1, 1))
-      this.color.copy(this.horizon)
-      if (elevation > 0) {
-        const lift = MathUtils.smoothstep(elevation, 0, paleRadians)
-        this.color.lerp(this.white, grade.zenithLift * lift)
-        const glow =
-          MathUtils.smoothstep(this.direction.dot(this.sunDirection), sunGlowStart, 1) * grade.sunGlow
-        this.color.lerp(this.sun, glow)
-      } else if (elevation < 0) {
-        this.color.lerp(this.black, grade.belowDarken)
-      }
-      colors.setXYZ(index, this.color.r, this.color.g, this.color.b)
-    }
-    colors.needsUpdate = true
-  }
 }

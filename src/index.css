@@ -1988,6 +1988,43 @@ kbd {
   margin-top: 8px;
 }
 
+.graphics-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 0;
+  font-size: 12px;
+}
+
+.graphics-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.graphics-note {
+  color: var(--ui-dim);
+  text-align: right;
+}
+
+.graphics-options {
+  display: flex;
+  gap: 4px;
+}
+
+.menu-list .graphics-options button {
+  flex: 1;
+  padding: 5px 6px;
+  font-size: 12px;
+}
+
+.menu-list .graphics-options button[aria-pressed='true'] {
+  font-weight: 600;
+  color: #1c120c;
+  background: var(--ui-accent);
+  box-shadow: none;
+}
+
 .menu-text {
   margin: 0 0 4px;
   color: var(--ui-dim);

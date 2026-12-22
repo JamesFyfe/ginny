@@ -1,4 +1,6 @@
 import { setVolume, toggleMute, useSoundSettings } from '../audio/settings.ts'
+import { graphicsQualities, qualityPresets } from '../config/graphics.ts'
+import { setGraphicsQuality, useGraphics } from '../state/graphics.ts'
 import { eraseSave } from '../state/save.ts'
 import { toggleSandbox, useSandbox } from '../state/sandbox.ts'
 import { useEscapeLayer } from './escape.ts'
@@ -147,6 +149,7 @@ export function Menu() {
                   Controls
                 </button>
                 <SoundControls />
+                <GraphicsControls />
                 <SandboxToggle />
                 <FreeFlyToggle onPick={resume} />
                 <button type="button" className="secondary danger" onMouseDown={keepFlightKeys} onClick={() => setPage('restart')}>
@@ -236,6 +239,33 @@ function FreeFlyToggle({ onPick }: { onPick: () => void }) {
       {on ? 'Free fly camera: on' : 'Free fly camera: off'}
       <small className="menu-sub"> · move the camera anywhere, no fog (V)</small>
     </button>
+  )
+}
+
+/** Lighting and image quality against frame rate. Kept in the browser like the sound. */
+function GraphicsControls() {
+  const quality = useGraphics((state) => state.quality)
+  return (
+    <div className="graphics-controls" role="group" aria-label="Graphics quality">
+      <span className="graphics-head">
+        <span>Graphics</span>
+        <span className="graphics-note">{qualityPresets[quality].summary}</span>
+      </span>
+      <span className="graphics-options">
+        {graphicsQualities.map((each) => (
+          <button
+            key={each}
+            type="button"
+            className="secondary"
+            aria-pressed={quality === each}
+            onMouseDown={keepFlightKeys}
+            onClick={() => setGraphicsQuality(each)}
+          >
+            {qualityPresets[each].label}
+          </button>
+        ))}
+      </span>
+    </div>
   )
 }
 
