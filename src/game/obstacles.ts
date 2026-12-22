@@ -81,7 +81,7 @@ export async function createWorldObstacles(
       assets,
       rover,
       library,
-      config.map ? tubeRoofObstacles(config.map) : [],
+      tubeRoofObstacles(config),
     ),
   }
 }

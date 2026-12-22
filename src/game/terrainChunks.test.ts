@@ -4,7 +4,7 @@ import { mapLayout } from '../config/map.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { heightTile, sampleTile, tileSize, tileSurfaceHeight } from './heightTiles.ts'
 import { initRapier } from './physics.ts'
-import { createTerrain, terrainHeight } from './terrain.ts'
+import { createTerrain, surfaceHeight, terrainHeight } from './terrain.ts'
 import { buildChunk, chunkDistance, chunkGrid, chunkLods, chunkSize, pickLod } from './terrainChunks.ts'
 
 const terrain = createTerrain(terrainTuning)
@@ -39,6 +39,18 @@ describe('terrain chunks', () => {
     const chunk = { ix: 0, iz: 0, minX: 0, minZ: 0 }
     expect(chunkDistance(chunk, { x: 10, y: 0, z: 10 })).toBe(0)
     expect(chunkDistance(chunk, { x: 10, y: 2000, z: 10 }, 0, 5)).toBe(1995)
+  })
+
+  it('draws the plateau above Umbra while caching the floor for physics', () => {
+    const x = 2785, z = -1074
+    const ix = Math.floor(x / chunkSize), iz = Math.floor(z / chunkSize)
+    const chunk = buildChunk(terrainTuning, ix, iz, 0)
+    const vertex = (x - ix * chunkSize) * (chunkSize + 1) + z - iz * chunkSize
+    expect(chunk.positions[vertex * 3 + 1]).toBeCloseTo(surfaceHeight(x, z, terrainTuning), 4)
+    expect(chunk.positions[vertex * 3 + 1]).toBeGreaterThan(mapLayout.tube.ceiling)
+    for (const tile of chunk.tiles ?? []) {
+      expect(tile.heights).toEqual(sampleTile(terrain, tile.tx, tile.tz).heights)
+    }
   })
 
   it('draws level 0 on the same samples and diagonal as the physics tile', () => {

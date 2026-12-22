@@ -38,6 +38,8 @@ export const playArea: PlayAreaLayout = {
     ...offRouteFlights.map((points) => ({ points, radius: 220 })),
     // Inlet Vallis, both rims: the north rim is the far wall in every canyon picture.
     { points: canyon, radius: 360 },
+    // Keep the outlet and both banks on the detailed collision grid.
+    { points: mapLayout.tube.points, radius: 150 },
     // Inlet Wash to the canyon head.
     { points: mapLayout.troughs[0].points, radius: 200 },
   ],
@@ -53,7 +55,7 @@ export const playArea: PlayAreaLayout = {
     // Sinter, Umbra and the tube.
     { at: [2700, 1550], radius: 550 },
     // The foothills and the whole of Cinder Mons.
-    { at: [3500, 1700], radius: 500 },
+    { at: [3500, 1700], radius: 760 },
     { at: mapLayout.volcano.at, radius: mapLayout.volcano.baseRadius + 400 },
   ],
   feather: 140,

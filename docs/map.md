@@ -16,7 +16,7 @@ One dried lake, a scarp, and a plateau rising east to a volcano. Percy drives ab
 
 1. **Lake floor** (south-west): Silt Flats, Knolls, Quarry, Slipface Hollow. Low relief.
 2. **Shore** (north-west): Stillwater's two benches, Kite Butte, the Fin Yard, an inverted channel.
-3. **Scarp and canyon**: an 80 m scarp along the north of the shore. Inlet Vallis cuts east into the plateau from the scarp.
+3. **Scarp and canyon**: a rolling slope rises from the shore to the South Rim. It widens eastward as the plateau climbs. Inlet Vallis opens west onto the lake bed.
 4. **Plateau**: rises east from +95 m at the scarp (x = 100) to +290 m at x = 1250, then stays level. Inlet Wash runs on it.
 5. **Ember Table**: volcanic plateau at about +300–310 m. Sinter Terrace on its west edge, Umbra Tube under it.
 6. **Foothills**: about 1 km of rough lava ground climbing from +320 m to +400 m toward the volcano.
@@ -37,42 +37,49 @@ The route is Percy's drive. Named places below are geography. Each mission gives
 | 6 | Inlet Vallis mouth | [−250, 1505], below the scarp | 16 | Open |
 | 7 | Canyon head | [1540, 1770], South Rim overlook 40 m from the edge | 290 | Rough: along the scarp foot, up the Stair, round the side canyon, along the South Rim (scouted) |
 | 8 | Sinter Terrace | [2200, 1750] | ~305 | Open plateau, south of Inlet Wash |
-| 9 | Umbra | Middle Eye's south rim, [2650, 1460] | ~305 | Open |
+| 9 | Umbra | Ember Table north of First Light, [2650, 1460] | ~305 | Open |
 | 10 | Foothills camp | [3700, 1760], at the volcano's west foot, line of sight up the climb | ~352 | Rough a'a, on a graded track (scouted) |
 
-Percy leaves the pad by swinging out west, away from the helicopter, then heads straight for stop 1; the first leg already points at the Knolls. Every turn on the route is under 100° except the Stair's switchback (`map.test.ts`). Between Sinter and Umbra the route goes round the west end of Umbra Tube, south of First Light, so Percy never crosses the trench.
+Percy leaves the pad by swinging out west, away from the helicopter, then heads straight for stop 1; the first leg already points at the Knolls. Every turn on the route is under 100° except the Stair's switchback (`map.test.ts`). Percy parks on Ember Table north of both skylights.
 
-**The Stair**: a talus ramp about 470 m long running back west up the scarp face at about 10°, from +10 m to the rim at +90 m, 25 m from the canyon edge, then a graded road along the South Rim to the overlook. The rover's only way onto the plateau. The foothills leg is also a graded track (`ramps` in `map.ts`) so Percy can cross the a'a.
+**The Stair**: Percy gains much of the height on the approach from the lake. The 470 m switchback climbs west from +54 m to +80 m at about 3°. A graded road then follows the South Rim to the overlook. The rover's only way onto the plateau. The foothills leg is also a graded track (`ramps` in `map.ts`) so Percy can cross the a'a.
 
 ## Inlet Vallis
 
-The set piece, a Grand Canyon in miniature: layered walls stepping down in cliffs and terraces, a free-standing butte, a side canyon, an inner gorge and a box head where the river fell in. The floor is about **2 km**, winding, from the mouth at about [−160, 1600] to the head at about [1500, 1950]. Stacked packs and rotor parts can make the floor about one flight; the section landings are what split the trip. No mission needs those upgrades: a stock pack (about 1.15 km) flies mouth → Temple foot → Sunbar, charging at each. Percy cannot sit on the floor; floor missions use Percy at the mouth or on the rim as the landmark.
+Water once ran west from Inlet Wash through a staircase of dry falls, past the Temple and out into the lake. The outlet fans across the shore toward the inverted channel. Dark gravel traces the former riverbed between sand bars.
 
-| Part | From the mouth | Floor width | Rim to rim | Depth | Notes |
+The main flight follows about **2 km** of winding floor from the mouth at [−160, 1600] to the plunge basin near [1500, 1950]. Stacked packs and rotor parts can make the floor about one flight; the section landings are what split the trip. No mission needs those upgrades: a stock pack (about 1.15 km) flies mouth → Temple foot → Sunbar, charging at each. Percy cannot sit on the floor; floor missions use Percy at the mouth or on the rim as the landmark.
+
+| Part | From the mouth | Width including scree | Rim to rim | Depth | Notes |
 | --- | --- | --- | --- | --- | --- |
-| The Gate | 0–500 m | 120–140 m | 320–380 m | 75–105 m | Cuts the scarp. Pale beds over dark rock, the same stack as Quarry's wall |
-| The Temple | ~700 m | splits the floor | 500 m | ~125 m | Butte about 130 m across at [480, 1840], cap +144 m, 15 m under the rim |
-| Amphitheater | 900–1100 m | 280–300 m | 600–640 m | 160–185 m | Widest bowl, stepped terraces. Side canyon from the south. The Sunbar |
-| The Narrows | 1280–1750 m | 20–28 m | 130–150 m | 205–235 m | Inner gorge, overhangs on the north side, gusts and downdrafts. Alcove at the entrance |
-| The head | 1750–2000 m | 120–150 m | 260–300 m | ~205 m | Box head. A 25 m dry fall pours off Inlet Wash into a plunge pool 70 m across |
+| The Gate | 0–500 m | 120–140 m | 320–380 m | 75–105 m | Opens into a 220 m wide fan at +14 m |
+| The Temple | ~700 m | 220 m | 500 m | ~125 m | North-bank butte about 130 m across at [480, 1910], cap +144 m, 15 m under the rim |
+| Amphitheater | 900–1100 m | 280–310 m | 600–640 m | 160–185 m | Widest bowl, stepped terraces. Side canyon from the south. The Sunbar |
+| The Narrows | 1280–1750 m | 24–28 m | 188–216 m | 205–235 m | Inner gorge, stepped north wall, gusts and downdrafts. Alcove at the entrance |
+| The head | 1750–2000 m | 96–150 m | 288–300 m | ~205 m | A 25 m dry fall and a plunge pool 70 m across. A tributary cuts the north wall |
 
-Floor heights: +16 m at the mouth, about +40 m in the Amphitheater, +60 m at the foot of the dry fall, +85 m at the head. Exact stations are in `map.ts`. The walls are talus, two wandering cliffs and a bench, cut by gullies. A few station joins still crease the floor.
+The floor rises from +16 m at the mouth through +40 m in the Amphitheater to +60 m below the dry fall and +85 m in the basin. Beyond the basin, the channel narrows over another 260 m eastward and meets Inlet Wash at [1900, 1880], about +285 m.
 
-- **Sunbar**: sand terrace against the Amphitheater's north wall at [835, 1880], about 150 × 50 m. The only floor with direct sun, about 10:00–14:00. Land, charge and sleep here between the halves. A second, smaller sunlit ledge near the Temple allows a three-flight run.
+In the wide reaches, a nearly level strip about 20–35 m across follows the channel. Floor missions and deposits use gentle stretches of the existing channel without cutting circular pads into the banks. Fallen blocks and slabs collect on both sides, building rough slopes that steepen toward the cliffs. The Temple has a tilted, fractured summit with a small level landing patch at its highest point.
+
+Three resistant beds form cliffs separated by sloping terraces. The dusty terraces are lighter than the exposed faces and darker than the plateau. Thin beds use world elevation in `src/scene/terrainMaterial.ts` so they stay visible on steep walls. Short tributaries cut into both rims, leaving spurs between them. Dark basal rock, iron-red strata and pale sulfate seams follow the same gentle dip across the walls and the Temple. In `map.ts`, each channel's stations must advance along its east or north axis. The banks curve between stations and meet the local ground at the rim.
+
+- **Sunbar**: pale sand bar in the Amphitheater channel at [835, 1743], about +41 m. Land, charge and sleep here between the halves. A second charging stop at the Temple’s southern foot [480, 1845] allows a three-flight run.
 - **Alcove**: dark notch in the north wall at the Narrows entrance, a level shelf 3 m above the floor with a sheer wall behind (a `pads` entry in `map.ts`; a height field cannot overhang). Organics. Needs the landing light.
 - **Light**: the Narrows are shaded all day; the rest of the floor gets sun only near midday.
 - **Radio**: the walls block it. Percy is out of sight of almost the whole floor, so files wait until Ginny lands where Percy can see her.
-- **Flights**: mouth → Sunbar about 1.1 km, or on a stock pack mouth → Temple foot (about 750 m) and Temple foot → Sunbar (about 370 m). Sunbar → plunge pool about 0.9 km, then about 205 m up the head wall to Percy at stop 7.
+- **Flights**: mouth → Sunbar about 1.1 km, or on a stock pack mouth → Temple foot (about 800 m) and Temple foot → Sunbar (about 370 m). Sunbar → plunge pool about 0.9 km, then about 205 m up the head wall to Percy at stop 7.
 
 ## Ember Table and Umbra Tube
 
 - **Sinter Terrace**: a pale silica mound on Ember Table's west edge where the last lava met the wet inlet. Rootless cones cluster nearby.
-- **Umbra Tube**: a drained lava tube about 1 km long running east-north-east from First Light toward the foothills, about 18 m wide and 12 m tall, its floor at +285 m, 20 m under the table. Perennial ice inside. Skylights, west to east:
-  - **First Light** [2400, 1450]: the scout skylight and the tube's west end.
-  - **Middle Eye** [2650, 1500]: the door; Percy parks on its south rim.
-  - **Dim Eye** [2900, 1560]: the ice.
-  - **The choke** [3300, 1650]: the tube is blocked by collapse under the foothills edge; the floor rises over the last 40 m into the roof. The landing spot is on the level floor 55 m before it. Flow marks show it drained from Cinder Mons.
-- **How the tube is built**: a height field cannot hold a cave, so the tube is a roofed trench. `mapHeight` cuts the ground to +285 m within 9 m of the centreline (2 m walls); `game/tube.ts` lays flat roof slabs from the ceiling (+297 m) up to the ground beside, 24 m wide, open over the skylights. The same slabs are drawn (`scene/UmbraTube.tsx`, from `SiteFeatures`) and added to the collision world as fixed rock boxes, so the craft cannot fly out through the roof; a blade strike on the ceiling is a crash. Inside is dark because the roof shades it.
+- **Umbra Tube** winds southwest from the foothills under Ember Table. The passage pinches and widens around a roughly 18 m span. Its floor descends from +285 m at First Light to +237 m where lava once poured toward the lake.
+  - **Lake outlet** [2540, 770] opens south into a flared channel on the slope.
+  - **First Light** [2705, 1020] is the lower skylight and overhead photo target, about 16 m across.
+  - **Middle Eye** [3000, 1155] is the upstream skylight, about 14 m across. Descend here to reach the ice.
+  - **Dim Eye** [3075, 1175] is a shaded ice patch under intact rock.
+  - **The choke** [3155, 1232] blocks the upstream passage beneath the foothills. The floor rises over the last 40 m. The photo site is on level ground 55 m before the collapse.
+- **Construction** — The streamed plateau spans the tube except at the two broken skylights and the outlet. The banks slope into a fan of debris at the mouth, and both skylights have slumped rims. The height field follows the floor. `game/tube.ts` builds a variable arch and the skylight walls on the same metre grid as the terrain. Rapier uses the arch for ceiling strikes and the plateau surface for landings above. `scene/basalt.ts` shades the pitted rock, low flow marks and ice. Sun and sky light fall off under cover. The landing lamp still lights the rock at night.
 - Skylights stay warmer than the ground at night and breathe vapour (the night mission).
 - Also on Ember Table: patterned polygonal ground (shallow ice, the radar lesson), a lava channel from the foothills toward Inlet Wash beside the river channel, dark olivine sand between flows.
 
@@ -82,7 +89,7 @@ About 1 km of rough ground between Ember Table and the volcano, climbing from +3
 
 - jagged a'a flow fields with few flat spots, and rocks that clip blades;
 - small side cones, 30–80 m high, with landable rims;
-- pressure ridges and collapsed lava channels;
+- 16 rocky outcrops, 34–96 m high, in groups north and south of the track. Broken caps and steep shoulders give way to gentler rubble slopes. Overlapping spurs share a base.
 - Percy's slowest drive. Stop 10 is a ridge with line of sight to the summit, so Percy can relay.
 
 ## Cinder Mons
@@ -91,7 +98,7 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 
 - Centre [5000, 1700]. Base radius 1.3 km; its west foot merges into the foothills, and it rises from an apron at +400 m.
 - Summit rim **+1000 m**, about 700 m above Ember Table. Summit crater 320 m across and 60 m deep, with a **vent** 30 m wide and 80 m deep in its floor: the way in for the ending.
-- Flanks: concave (gentle at the foot, steep near the top), roughened, cut by 14 gullies. Average slope about 30° on the climb, steeper near the top. Side cones stand in the foothills.
+- Flanks: concave (gentle at the foot, steep near the top), roughened, cut by 14 gullies. Average slope about 30° on the climb, steeper near the top. Steep faces expose dark basalt. Gentler slopes retain more red dust. The same rock and dust cover the western foothills.
 - **Ledges** for landing and sleeping, about every 150 m of height on the climb route (west and south flanks), plus a spot on the south rim. Each shelf follows the slope; only the landing point is level:
 
 | Ledge | Height | Sun |
@@ -115,7 +122,7 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 
 ## Resource deposits
 
-Deposits sit where the geology fits and the ground is level enough to land on. The list, sampling rules and store are in [resources.md](resources.md). Positions are in `src/config/deposits.ts`.
+Deposits sit where the geology fits and the ground is level enough to land on. Each mineral piece follows the local slope. The list, sampling rules and store are in [resources.md](resources.md). Positions are in `src/config/deposits.ts`.
 
 ## The map (M)
 
@@ -145,7 +152,7 @@ Deposits sit where the geology fits and the ground is level enough to land on. T
 | +16 to +85 m | Canyon floor, mouth to head |
 | +95 to +290 m | Plateau rim, scarp to canyon head |
 | +305 m | Ember Table; Sinter Terrace a few metres above |
-| +285 m | Umbra Tube floor |
+| +237–285 m | Umbra Tube floor |
 | +320 to +400 m | Foothills; side cones 35–75 m high |
 | +400 m | Volcano apron |
 | +1000 m | Cinder Mons summit rim; crater floor +940 m, vent floor +860 m |

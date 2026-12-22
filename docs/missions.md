@@ -223,7 +223,7 @@ Flying inside the tube between skylights, charging in their light. The night mis
 | --- | --- | --- | --- | --- | --- |
 | Warm skylights | `warm-skylights` | Story, science | After dark, light on, photograph First Light and Middle Eye: they stay warm and breathe vapour | Polygonal ground, Landing light | 50 |
 | First Light | `first-light` | Science | The first skylight from its rim, overhead | Warm skylights | 18 |
-| Dim Eye | `dim-eye` | Story, resource | Fly the tube to Dim Eye, radar pass, land in the skylight, drill the ice. Analysis: ice with salts and traces of organics | First Light, Ground radar, Drill sampler | 60 |
+| Dim Eye | `dim-eye` | Story, resource | Descend through Middle Eye, take a radar reading and drill the ice under intact rock at Dim Eye. Analysis: ice with salts and traces of organics | First Light, Ground radar, Drill sampler | 60 |
 | The choke | `the-choke` | Story | Photograph the collapse and the flow marks. The tone carries on beyond; the tube drained from Cinder Mons | Dim Eye | 45 |
 | Foothills scout | `foothills-scout` | Percy | **Scout.** Two shots of the a'a track. Briefing locates the first; the second relative to the first | The choke | 28 |
 | Percy in the a'a | `percy-aa` | Percy | Percy crossing the flow field | Foothills scout | 18 |

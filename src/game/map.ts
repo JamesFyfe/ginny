@@ -13,7 +13,7 @@ type Poly = { points: P[]; minX: number; maxX: number; minZ: number; maxZ: numbe
 type Line = { points: P[]; halfWidth: number; height: number; flat: number; reach: Box }
 type Box = { minX: number; maxX: number; minZ: number; maxZ: number }
 type Rise = { from: P; dirX: number; dirZ: number; length: number; toLevel: number }
-type CanyonStation = { p: P; floor: number; halfWidth: number; rimHalfWidth: number; rim: number }
+type CanyonStation = { p: P; along: number; across: number; floor: number; halfWidth: number; rimHalfWidth: number; rim: number }
 
 type Spot = { x: number; z: number; inner: number; outer: number }
 type Feat =
@@ -39,15 +39,15 @@ type Compiled = {
     rough?: { amplitude: number; wavelength: number }
     scarp?: boolean
   }[]
-  mounds: { p: P; rx: number; ry: number; cos: number; sin: number; height: number; flat: number; tint?: string }[]
-  mesas: { p: P; radius: number; top: number }[]
+  mounds: { p: P; rx: number; ry: number; cos: number; sin: number; height: number; flat: number; rocky?: boolean; tint?: string }[]
+  mesas: { p: P; radius: number; top: number; terraced?: boolean }[]
   craters: { p: P; radius: number; depth: number; rim: number; pedestal: number; floorRadius: number }[]
   dunes: { p: P; radius: number; height: number }[]
   ridges: Line[]
   troughs: Line[]
   quarry: { p: P; radius: number; floorRadius: number; rim: number; floor: number }
   fracture: { poly: Poly; spacing: number; depth: number; acrossX: number; acrossZ: number }
-  canyons: { stations: CanyonStation[]; reach: Box }[]
+  canyons: { east: boolean; stations: CanyonStation[]; reach: Box }[]
   ramps: { points: P[]; levels: number[]; halfWidth: number; feather: number; reach: Box }[]
   volcano: {
     p: P
@@ -81,6 +81,8 @@ export type CompiledTube = {
   floor: number
   ceiling: number
   chokeLength: number
+  outletDrop: number
+  levelZ: number
   reach: Box
 }
 
@@ -135,7 +137,7 @@ function lineProfile(d: number, line: Line): number {
   return 0.5 * (1 + Math.cos((Math.PI * (d - line.flat)) / (line.halfWidth - line.flat)))
 }
 
-function compileTube(tube: MapLayout['tube']): CompiledTube {
+function compileTube(tube: MapLayout['tube'], levelZ: number): CompiledTube {
   const points = tube.points.map((point) => toWorld(point))
   const cumulative = [0]
   for (let i = 1; i < points.length; i += 1) {
@@ -150,23 +152,56 @@ function compileTube(tube: MapLayout['tube']): CompiledTube {
     floor: tube.floor,
     ceiling: tube.ceiling,
     chokeLength: tube.chokeLength,
-    reach: box(points, tube.halfWidth + tube.wall + 1),
+    outletDrop: tube.outletDrop,
+    levelZ,
+    reach: box(points, tube.halfWidth + tube.wall + 7),
   }
 }
 
-/**
- * Floor of the tube trench at a point, or null outside it. The floor is level
- * except the last `chokeLength` metres, which rise past the ceiling: the choke.
- */
-export function tubeFloorAt(x: number, z: number, tube: CompiledTube): { floor: number; distance: number } | null {
+/** The lakeward end is an open spillway. Its banks spread downhill and
+ * the rounded head cuts into the scarp at the mouth of the covered tube. */
+function outletEdge(x: number, z: number, tube: CompiledTube) {
+  const lip = tube.points[1]
+  const down = z - lip.z
+  const dx = x - lip.x
+  if (Math.abs(dx) > 80 || down < -65 || down > 130) return Infinity
+  const rim = Math.hypot(dx, Math.min(0, down)) - tube.halfWidth
+  return Math.max(rim + fbm(x, z, 9, 3, 675) * 2.4, down - 4)
+}
+
+/** Signed metres to sky, shared by the terrain cut, vault and rock scatter. */
+export function openingEdge(x: number, z: number, map: Compiled): number {
+  let edge = outletEdge(x, z, map.tube)
+  for (const { p, radius } of map.skylights) {
+    const dx = x - p.x
+    const dz = z - p.z
+    if (Math.abs(dx) > radius + 60 || Math.abs(dz) > radius + 60) continue
+    const r = Math.hypot(dx + 0.24 * dz, dz * 1.12)
+    const fracture = fbm(x, z, 5, 4, 671) * 2.8 + fbm(x, z, 1.8, 2, 679) * 0.75
+    edge = Math.min(edge, r - radius + fracture)
+  }
+  return edge
+}
+
+/** Follow the falling scarp below First Light and keep level ground at the ice. */
+export function tubeDatum(z: number, tube: CompiledTube) {
+  const lip = tube.points[1].z
+  return tube.floor - tube.outletDrop * smoothstep(tube.levelZ, lip, z) - 0.054 * Math.max(0, z - lip)
+}
+
+export function tubeFloorAt(x: number, z: number, tube: CompiledTube, margin = 0) {
   if (!inBox(x, z, tube.reach)) return null
   const hit = polylineDistance(x, z, tube.points)
-  if (hit.distance >= tube.halfWidth + tube.wall) return null
+  if (hit.distance >= tube.halfWidth + tube.wall + 4 + margin) return null
   const a = tube.cumulative[hit.segment]
   const b = tube.cumulative[hit.segment + 1]
-  const remaining = tube.length - (a + (b - a) * hit.t)
+  const remaining = tube.length - lerp(a, b, hit.t)
   const rise = 1 - smoothstep(0, tube.chokeLength, remaining)
-  return { floor: lerp(tube.floor, tube.ceiling + 3, rise), distance: hit.distance }
+  // Long constrictions and wider reaches, with independent broken edges.
+  const width = tube.halfWidth + 4.2 * fbm(x, z, 34, 2, 690) + 1.1 * fbm(x, z, 7, 3, 693)
+  const distance = Math.max(0, hit.distance + fbm(x, z, 2.3, 2, 699) * 0.48)
+  const floor = tubeDatum(z, tube) + (tube.ceiling - tube.floor + 3) * rise
+  return { floor, distance, width: Math.max(6.6, Math.min(tube.halfWidth + 3.5, width)) }
 }
 
 export function compileMap(layout: MapLayout): Compiled {
@@ -194,10 +229,11 @@ export function compileMap(layout: MapLayout): Compiled {
       cos: Math.cos(mound.yaw ?? 0),
       sin: Math.sin(mound.yaw ?? 0),
       height: mound.height,
+      rocky: mound.rocky,
       flat: mound.flat ?? 0,
       tint: mound.tint,
     })),
-    mesas: layout.mesas.map((mesa) => ({ p: toWorld(mesa.at), radius: mesa.radius, top: mesa.top })),
+    mesas: layout.mesas.map((mesa) => ({ ...mesa, p: toWorld(mesa.at) })),
     craters: layout.craters.map((crater) => ({
       p: toWorld(crater.at),
       radius: crater.radius,
@@ -224,9 +260,15 @@ export function compileMap(layout: MapLayout): Compiled {
       acrossZ: across.z / acrossLength,
     },
     canyons: layout.canyons.map((canyon) => {
-      const stations = canyon.stations.map((station) => ({ ...station, p: toWorld(station.at) }))
+      const east = canyon.axis === 'east'
+      const stations = canyon.stations.map((station) => ({
+        ...station,
+        p: toWorld(station.at),
+        along: station.at[east ? 0 : 1],
+        across: station.at[east ? 1 : 0],
+      }))
       const widest = Math.max(...stations.map((station) => station.rimHalfWidth))
-      return { stations, reach: box(stations.map((station) => station.p), widest * 1.5) }
+      return { east, stations, reach: box(stations.map((station) => station.p), widest * 1.5) }
     }),
     ramps: layout.ramps.map((ramp) => {
       const points = ramp.points.map((point) => toWorld(point))
@@ -246,7 +288,7 @@ export function compileMap(layout: MapLayout): Compiled {
     pads: layout.pads.map((pad) => ({ p: toWorld(pad.at), radius: pad.radius, top: pad.top })),
     skylights: layout.skylights.map((light) => ({ p: toWorld(light.at), radius: light.radius })),
     tubeFloor: layout.tubeFloor,
-    tube: compileTube(layout.tube),
+    tube: compileTube(layout.tube, -layout.skylights[0].at[1]),
     quietRadius: layout.quietRadius,
     swell: layout.swell,
     field: buildField(layout),
@@ -274,106 +316,105 @@ function ridged(x: number, z: number, wavelength: number, seed: number): number 
   return (1 - Math.abs(fbm(x, z, wavelength, 3, seed))) ** 3 - 0.35
 }
 
-/**
- * Height fraction of a canyon wall. Talus, then two cliffs and a bench whose
- * edges wander, so the wall is not one stack of contour lines.
- * `t` is 0 at the floor edge and 1 at the rim.
- */
-function wallProfile(t: number, x: number, z: number): number {
-  if (t <= 0) return 0
-  if (t >= 1.15) return 1 + (t - 1) * 0.4
-  const talus = smoothstep(0.02, 0.16, t) * 0.16
-  const beds = [0.22, 0.58, 0.84]
-  const gains = [0.3, 0.28, 0.26]
-  let frac = talus
-  for (let i = 0; i < beds.length; i += 1) {
-    const shift = fbm(x, z, 120, 2, 940 + i) * 0.1
-    const edge = beds[i] + shift
-    frac += gains[i] * smoothstep(edge, edge + 0.055, t)
+// Interpolate each bank along a single axis. Nearest-segment projections can
+// jump across an entire bend on the inside wall of a wide canyon.
+function canyonFrame(x: number, z: number, { stations, east }: Compiled['canyons'][number]) {
+  const along = east ? x : -z
+  const across = east ? -z : x
+  let i = 0
+  while (i + 2 < stations.length && along > stations[i + 1].along) i++
+  const a = stations[i]
+  const b = stations[i + 1]
+  const span = b.along - a.along
+  const t = Math.min(1, Math.max(0, (along - a.along) / span))
+  // Monotone Hermite slopes keep tight bends and narrowing throats from overshooting.
+  function curve(key: 'across' | 'halfWidth' | 'rimHalfWidth') {
+    const slope = (b[key] - a[key]) / span
+    function tangent(p: CanyonStation, q: CanyonStation) {
+      const d = (q[key] - p[key]) / (q.along - p.along)
+      return d * slope > 0 ? 2 * d * slope / (d + slope) : 0
+    }
+    const left = i > 0 ? tangent(stations[i - 1], a) : 0
+    const right = i + 2 < stations.length ? tangent(b, stations[i + 2]) : 0
+    return lerp(a[key], b[key], t * t * (3 - 2 * t)) + span * t * (1 - t) * ((1 - t) * left - t * right)
   }
-  return frac
-}
-
-type CanyonFrame = {
-  distance: number
-  floor: number
-  halfWidth: number
-  rimHalfWidth: number
-  rim: number
-  along: number
-}
-
-/** Cross-section at one segment. */
-function canyonSection(stations: readonly CanyonStation[], segment: number, t: number) {
-  const a = stations[segment]
-  const b = stations[segment + 1]
+  const offset = across - curve('across')
   return {
+    offset,
+    distance: Math.hypot(offset, along - lerp(a.along, b.along, t)),
+    halfWidth: curve('halfWidth'),
+    rimHalfWidth: curve('rimHalfWidth'),
     floor: lerp(a.floor, b.floor, t),
-    halfWidth: lerp(a.halfWidth, b.halfWidth, t),
-    rimHalfWidth: lerp(a.rimHalfWidth, b.rimHalfWidth, t),
     rim: lerp(a.rim, b.rim, t),
   }
 }
 
-/**
- * Nearest cross-section. Where two segments are about equally near, their
- * sections blend, so a joint does not leave a slit in the floor.
- */
-function canyonFrame(x: number, z: number, stations: readonly CanyonStation[]): CanyonFrame {
-  const points = stations.map((station) => station.p)
-  let best = { distance: Infinity, segment: 0, t: 0 }
-  let second = { distance: Infinity, segment: 0, t: 0 }
-  for (let i = 1; i < points.length; i += 1) {
-    const hit = segmentDistance(x, z, points[i - 1], points[i])
-    const rec = { distance: hit.distance, segment: i - 1, t: hit.t }
-    if (rec.distance < best.distance) {
-      second = best
-      best = rec
-    } else if (rec.distance < second.distance) second = rec
-  }
-  const primary = canyonSection(stations, best.segment, best.t)
-  let along = 0
-  for (let i = 0; i < best.segment; i += 1) {
-    along += Math.hypot(points[i + 1].x - points[i].x, points[i + 1].z - points[i].z)
-  }
-  along += best.t * Math.hypot(points[best.segment + 1].x - points[best.segment].x, points[best.segment + 1].z - points[best.segment].z)
-  const gap = second.distance - best.distance
-  const nearJoint = best.t < 0.15 || best.t > 0.85
-  if (!nearJoint || gap > 36 || second.distance === Infinity) return { distance: best.distance, ...primary, along }
-  const mix = smoothstep(0, 36, gap)
-  const other = canyonSection(stations, second.segment, second.t)
-  // The floor stays with the nearest segment. Blending it tips the landings
-  // that sit on a joint. The walls still meet.
-  return {
-    distance: best.distance,
-    floor: primary.floor,
-    halfWidth: lerp(other.halfWidth, primary.halfWidth, mix),
-    rimHalfWidth: lerp(other.rimHalfWidth, primary.rimHalfWidth, mix),
-    rim: lerp(other.rim, primary.rim, mix),
-    along,
-  }
+// The Narrows and the dry falls have little room for a debris apron.
+// At the outlet it grades away into the lake, keeping the fan open.
+function talusExtent(x: number, halfWidth: number) {
+  return smoothstep(-180, 90, x) * smoothstep(15, 45, halfWidth) * (1 - smoothstep(1580, 1670, x))
 }
 
-/** Canyon surface height at a point: the floor, then walls rising past the rim. */
-function canyonSurface(x: number, z: number, stations: readonly CanyonStation[]): number {
-  const frame = canyonFrame(x, z, stations)
-  const { floor, halfWidth, rimHalfWidth, rim } = frame
-  // The floor, including every station, stays put. The walls wander.
-  if (frame.distance <= halfWidth * 0.9) return floor
-  const n = fbm(x, z, 88, 3, 920)
-  const n2 = fbm(x, z, 170, 2, 921)
-  const dist = frame.distance + n * 18 + n2 * 12
-  let t = (dist - halfWidth) / Math.max(1, rimHalfWidth - halfWidth)
-  // A gully every hundred metres or so, running down the face. Close spacing reads as contours.
-  const gully = Math.max(0, Math.sin(frame.along / 48 + n * 2)) ** 16
-  if (t > 0.14 && t < 0.94) t += gully * 0.2
-  let height = floor + (rim - floor) * wallProfile(t, x, z)
-  if (t > 0.05 && t < 0.95) {
-    const face = Math.sin(Math.PI * Math.min(1, Math.max(0, t)))
-    height += fbm(x, z, 70, 2, 923) * Math.min(5, (rim - floor) * 0.028) * face
-    height -= gully * Math.min(18, (rim - floor) * 0.1) * face
-  }
-  return height
+/** Scatter under broken cliffs, sparse in the old river bed. */
+export function canyonRubble(x: number, z: number, layout: MapLayout): number {
+  const trunk = compileMap(layout).canyons[0]
+  if (!trunk || !inBox(x, z, trunk.reach)) return 0
+  const { distance, halfWidth, rimHalfWidth } = canyonFrame(x, z, trunk)
+  const edge = halfWidth + (rimHalfWidth - halfWidth) * 0.18
+  return talusExtent(x, halfWidth) * smoothstep(8, 32, distance) * (1 - smoothstep(halfWidth, edge, distance))
+}
+
+/** Wind-scoured gravel between pale sand bars along the old trunk channel. */
+export function channelGravel(x: number, z: number, height: number, map: Compiled): number {
+  const trunk = map.canyons[0]
+  if (!trunk || !inBox(x, z, trunk.reach)) return 0
+  const { distance, halfWidth, offset, floor } = canyonFrame(x, z, trunk)
+  if (distance >= halfWidth || height > floor + 4) return 0
+  const bank = 1 - smoothstep(0.72, 1, distance / halfWidth)
+  const bend = fbm(x, z * 0.35, 185, 3, 959) * 0.58
+  const bar = fbm(x, z * 3, 85, 3, 961)
+  const course = Math.abs(offset / halfWidth - bend + 0.15 * bar)
+  return bank * (1 - smoothstep(0.06, 0.39, course)) * (0.72 + 0.28 * bar)
+}
+
+/** Scree slopes between resistant beds. Erosion pushes the rim back
+ * farther than the foot, leaving projecting spurs between drainage cuts. */
+function canyonSurface(x: number, z: number, frame: ReturnType<typeof canyonFrame>, ground: number) {
+  const { distance, halfWidth, rimHalfWidth, floor } = frame
+  const width = rimHalfWidth - halfWidth
+  // Small fans of rubble project onto the wide flats. Leave narrow
+  // channels clear and keep the foot well inside the matching rim.
+  if (distance > rimHalfWidth + width * 0.5 + 16) return ground
+  const fan = Math.min(32, width * 0.4, Math.max(0, halfWidth - 24) * 0.32)
+  const debris = fan > 0 ? fan * fbm(x, z, 82, 3, 955) : 0
+  const foot = halfWidth - debris
+  const t = (distance - foot) / (rimHalfWidth - foot)
+  if (ground <= floor || t >= 1.5) return ground
+
+  // A concave runout from a gently rounded toe to the base of the cliff.
+  // Limit the fill to a share of the available relief on the low banks.
+  const extent = talusExtent(x, halfWidth)
+  const channel = Math.min(halfWidth * 0.42, 13 + 5 * fbm(x, z, 105, 2, 957))
+  const run = Math.max(1, foot - channel)
+  const v = Math.min(1, Math.max(0, (distance - channel) / run))
+  const scree = extent * Math.min(run * 0.36, (ground - floor) * 0.28)
+  const rough = fbm(x, z, 30, 3, 956) * 0.09 + fbm(x, z, 8, 2, 962) * 0.035
+  const base = floor + scree * v * (0.53 + 0.47 * v + rough)
+  if (t <= 0) return base
+  const spur = fbm(x, z, 158, 3, 920)
+  const joints = fbm(x, z, 61, 3, 927)
+  const ravine = Math.max(0, 1 - Math.abs(spur + joints * 0.32) * 4)
+  const retreat = 0.36 * spur + 0.16 * joints + 0.30 * smoothstep(0, 1, ravine)
+  const u = t / (1 + Math.min(0.49, retreat))
+  if (u >= 1) return ground
+  const lower = 0.24 + 0.08 * fbm(x, z, 86, 2, 940)
+  const middle = 0.53 + 0.09 * fbm(x, z, 116, 3, 941)
+  const cap = 0.84 + 0.07 * fbm(x, z, 74, 2, 942)
+  const rise = 0.49 * u + 0.05 * smoothstep(0, 0.24, u)
+    + 0.16 * smoothstep(lower, lower + 0.07, u)
+    + 0.17 * smoothstep(middle, middle + 0.085, u)
+    + 0.13 * smoothstep(cap, cap + 0.065, u)
+  return lerp(base, ground, rise)
 }
 
 /** Signed distance to a polygon outline: negative inside. */
@@ -546,6 +587,8 @@ function buildField(layout: MapLayout): Field {
   const accept = (feat: Feat) => {
     if (blocked(feat.x, feat.z, featReach(feat))) return
     if (feat.k === 'w') {
+      // Long thrust ridges cut straight across the volcanic flows and gullies.
+      if (feat.x + feat.length / 2 > 3000) return
       const c = Math.cos(feat.yaw)
       const s = Math.sin(feat.yaw)
       for (let t = -0.5; t <= 0.5; t += 0.25) {
@@ -555,6 +598,13 @@ function buildField(layout: MapLayout): Field {
     coverFeat(feats, feat, featReach(feat))
   }
 
+  // Give each broken spur its own concentration of loose rock.
+  for (const mound of layout.mounds) {
+    if (!mound.rocky) continue
+    const radius = Math.max(mound.rx, mound.ry)
+    coverFeat(feats, { k: 'p', ...toWorld(mound.at), radius, amp: 1.6, seed: 827 }, radius)
+  }
+
   const lowLand = (x: number, z: number) => Math.hypot(x, z) < 1050
   accept({ k: 'c', x: 1680, z: 220, radius: 88, depth: 16, rim: 3.5, seed: 3 })
   accept({ k: 'c', x: 480, z: -2520, radius: 110, depth: 20, rim: 4.5, seed: 4 })
@@ -562,7 +612,6 @@ function buildField(layout: MapLayout): Field {
   accept({ k: 'h', x: 860, z: -2460, rx: 150, ry: 64, yaw: 0.45, height: 26, seed: 6 })
   accept({ k: 'h', x: 720, z: 40, rx: 64, ry: 30, yaw: 0.15, height: 5, seed: 7 })
   accept({ k: 'w', x: 260, z: -2360, yaw: 0.55, length: 640, half: 26, height: 12, seed: 8 })
-  accept({ k: 'w', x: 3480, z: -2280, yaw: -0.35, length: 380, half: 18, height: 8, seed: 9 })
 
   const { minX, maxX, minZ, maxZ } = layout.bounds
   const step = 250
@@ -725,27 +774,22 @@ export function mapRockiness(x: number, z: number, layout: MapLayout): number {
   return rock
 }
 
-/**
- * Plateau edge: talus, a cliff and spurs, instead of one smooth blend.
- * A long `reach` (the sand margin) relaxes it into a slope.
- */
+/** The higher eastern table sheds a much wider apron onto the lake bed.
+ * Keep the western shoulder compact where the Stair climbs to the Gate. */
 function scarpWeight(x: number, z: number, distance: number, reach: number): number {
-  const gentle = reach > 320
-  const n = fbm(x, z, 150, 3, 640)
-  const n2 = fbm(x, z, 62, 2, 641)
-  // The rim wanders. The toe stays north of the scarp-foot road, about 100 m out.
-  const wander = n * (gentle ? 16 : 14) + n2 * 6
-  const warped = distance - wander * smoothstep(-20, 28, distance)
-  if (gentle) return 1 - smoothstep(-reach * 0.22, reach, warped)
-  if (warped < -18) return 1
-  if (warped > reach) return 0
-  // A cliff at the rim, then a short talus apron that dies out before the road.
-  const cliff = smoothstep(-6, 34, warped)
-  const talus = smoothstep(28, 74, warped)
-  return 1 - Math.min(1, cliff * 0.8 + talus * 0.2)
+  const shoulder = smoothstep(0, 720, x)
+  const east = smoothstep(530, 1500, x)
+  const west = 1 - smoothstep(-390, 40, x)
+  const toe = reach * (0.16 + 0.35 * shoulder + 0.39 * east + 0.24 * west)
+  const crest = 64 + 172 * shoulder + 60 * west
+  if (distance <= -crest) return 1
+  if (distance >= toe) return 0
+  const u = (distance + crest) / (toe + crest)
+  const folds = fbm(x, z, 310, 3, 640) + 0.32 * fbm(x, z, 105, 2, 641)
+  return 1 - smoothstep(0, 1, u + 0.32 * folds * u * (1 - u))
 }
 
-/** 1 well inside, 0 beyond the feather outside. `scarp` breaks the border into cliff and talus. */
+/** 1 well inside, 0 beyond the feather outside. `scarp` spreads the plateau rise across the shore. */
 export function regionWeight(x: number, z: number, poly: Poly, feather: number, scarp = false): number {
   if (x < poly.minX - feather || x > poly.maxX + feather || z < poly.minZ - feather || z > poly.maxZ + feather) {
     return 0
@@ -802,26 +846,11 @@ function ledgeShelf(
 
 /** Between the walls below the surrounding rim, where the radio path can be blocked. */
 export function inCanyon({ x, y, z }: P & { y: number }, layout: MapLayout): boolean {
-  return compileMap(layout).canyons.some(({ stations, reach }) => {
-    if (!inBox(x, z, reach)) return false
-    const frame = canyonFrame(x, z, stations)
+  return compileMap(layout).canyons.some((canyon) => {
+    if (!inBox(x, z, canyon.reach)) return false
+    const frame = canyonFrame(x, z, canyon)
     return frame.distance < frame.rimHalfWidth && y < frame.rim
   })
-}
-
-/** True on a canyon floor, inside the flat, so later grain does not move the stations. */
-function onCanyonFloor(x: number, z: number, map: Compiled): boolean {
-  for (const canyon of map.canyons) {
-    if (!inBox(x, z, canyon.reach)) continue
-    const hit = polylineDistance(
-      x,
-      z,
-      canyon.stations.map((station) => station.p),
-    )
-    const half = lerp(canyon.stations[hit.segment].halfWidth, canyon.stations[hit.segment + 1].halfWidth, hit.t)
-    if (hit.distance <= half * 0.92) return true
-  }
-  return false
 }
 
 /**
@@ -834,6 +863,9 @@ export function mapBroadHeight(x: number, z: number, layout: MapLayout, soften =
   const map = compileMap(layout)
   const fromPad = Math.hypot(x, z)
   if (fromPad < map.quietRadius) return 0
+  // The eastern plateau and apron already have long slopes. Widening them
+  // again in the sand fade would lift the ground into a ring around the foot.
+  soften *= 1 - smoothstep(2250, 3050, x)
   let h = skirtLevel(x, z, map)
   for (const region of map.regions) {
     // `soften` widens each border, so a scarp out on the plain sand is a long gentle slope.
@@ -843,11 +875,27 @@ export function mapBroadHeight(x: number, z: number, layout: MapLayout, soften =
   return h * smoothstep(map.quietRadius, map.quietRadius + 60, fromPad)
 }
 
+/** Angular blocks above a sloping rubble skirt. Warp the two scarps
+ * independently so their edges break up into buttresses and recesses. */
+function rockySpur(x: number, z: number, u: number, v: number): number {
+  const r = Math.hypot(u, v)
+  if (r >= 1) return 0
+  const block = Math.max(Math.abs(u), Math.abs(v), Math.abs(u + v) * 0.74, Math.abs(u - v) * 0.83)
+  const joints = fbm(x, z, 44, 4, 821)
+  const chips = ridged(x, z, 17, 822)
+  const shoulder = block + 0.18 * joints + 0.055 * chips
+  const cap = shoulder + 0.12 * fbm(x, z, 29, 3, 826) + 0.13 * u
+  const relief = 0.5 * (1 - smoothstep(0.12, 1, r))
+    + 0.25 * (1 - smoothstep(0.39, 0.55, shoulder))
+    + 0.25 * (1 - smoothstep(0.17, 0.29, cap))
+  return (relief + 0.09 * joints + 0.065 * chips) * (1 - smoothstep(0.68, 1, r))
+}
+
 /**
  * Height in metres above the Silt Flats datum. Zero near the pad, where the
  * detailed patch in terrain.ts owns the ground.
  */
-export function mapHeight(x: number, z: number, layout: MapLayout): number {
+export function mapHeight(x: number, z: number, layout: MapLayout, surface = false): number {
   const map = compileMap(layout)
   const fromPad = Math.hypot(x, z)
   if (fromPad < map.quietRadius) return 0
@@ -888,12 +936,19 @@ export function mapHeight(x: number, z: number, layout: MapLayout): number {
     }
   }
 
+  let outcrop = 0
   let moundCover = 0
   for (const mound of map.mounds) {
     const dx = x - mound.p.x
     const dz = z - mound.p.z
+    const reach = Math.max(mound.rx, mound.ry)
+    if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue
     const lx = dx * mound.cos + dz * mound.sin
     const lz = -dx * mound.sin + dz * mound.cos
+    if (mound.rocky) {
+      outcrop = Math.max(outcrop, mound.height * rockySpur(x, z, lx / mound.rx, lz / mound.ry))
+      continue
+    }
     const radial = Math.hypot(lx / mound.rx, lz / mound.ry)
     if (radial < 1) {
       const flat = mound.flat
@@ -909,6 +964,8 @@ export function mapHeight(x: number, z: number, layout: MapLayout): number {
       moundCover = Math.max(moundCover, dome)
     }
   }
+
+  h += outcrop
 
   // Fracture pavement: parallel grooves across the raised slab, fading up a knoll's sides.
   const fracture = map.fracture
@@ -932,26 +989,42 @@ export function mapHeight(x: number, z: number, layout: MapLayout): number {
     h += ridge.height * lineProfile(polylineDistance(x, z, ridge.points).distance, ridge)
   }
 
-  // Canyons: carve the floor and walls out of whatever stands there.
-  // Past the rim the cut eases back to the ground over a short, uneven apron,
-  // so the plateau beside the canyon is not a long linear ramp.
+  // Cut the wash first so it meets the last dry fall without double excavation.
+  for (const trough of map.troughs) {
+    if (!inBox(x, z, trough.reach)) continue
+    h -= trough.height * lineProfile(polylineDistance(x, z, trough.points).distance, trough)
+  }
+
+  // Cut into the actual hillside so neither rim forms a lip across the outlet.
+  let grain = 1
   for (const canyon of map.canyons) {
     if (!inBox(x, z, canyon.reach)) continue
-    const frame = canyonFrame(x, z, canyon.stations)
-    const warp = fbm(x, z, 88, 3, 920) * 16 + fbm(x, z, 170, 2, 921) * 10
-    const rimDist = frame.rimHalfWidth - warp
-    const apron = 26 + 18 * (0.5 + 0.5 * fbm(x, z, 64, 2, 930))
-    if (frame.distance > rimDist + apron) continue
-    const surface = canyonSurface(x, z, canyon.stations)
-    if (surface >= h) continue
-    if (frame.distance <= rimDist) h = surface
-    else h = lerp(surface, h, smoothstep(rimDist, rimDist + apron, frame.distance))
+    const frame = canyonFrame(x, z, canyon)
+    h = canyonSurface(x, z, frame, h)
+    grain = Math.min(grain, smoothstep(frame.halfWidth, frame.halfWidth + 18, frame.distance))
   }
 
   for (const mesa of map.mesas) {
     const dx = x - mesa.p.x
     const dz = z - mesa.p.z
     const r = Math.hypot(dx, dz)
+    if (r > mesa.radius * 1.2) continue
+    if (mesa.terraced) {
+      // Joint planes cut an elongated, tilted fin with a broken shoulder.
+      // Keep just the landing patch at the surveyed summit.
+      const along = dx * 0.91 + dz * 0.41
+      const across = dz * 0.91 - dx * 0.41
+      const block = Math.max(Math.abs(along) * 0.92, Math.abs(across) * 1.4,
+        Math.abs(along + across * 0.82) * 0.83, Math.abs(across - along * 0.64) * 1.08)
+      const fracture = fbm(x, z, 21, 3, 952)
+      const u = (block + fracture * 5) / mesa.radius
+      const shoulder = 0.38 + 0.09 * Math.sin(along * 0.14) + fracture * 0.07
+      const cap = mesa.top - smoothstep(6, 21, r) * (11 + across * 0.32 + 7 * fracture)
+      const w = 1 - 0.38 * smoothstep(shoulder, shoulder + 0.09, u)
+        - 0.31 * smoothstep(0.53, 0.68, u) - 0.31 * smoothstep(0.61, 1, u)
+      h = lerp(h, cap, w * (1 - smoothstep(0.96, 1.2, r / mesa.radius)))
+      continue
+    }
     const ang = Math.atan2(dz, dx)
     const ragged = mesa.radius * (0.9 + 0.05 * Math.sin(ang * 2 + 0.7) + 0.035 * Math.sin(ang * 3 + 2.1))
     const w = 1 - smoothstep(ragged * 0.78, ragged, r)
@@ -970,11 +1043,6 @@ export function mapHeight(x: number, z: number, layout: MapLayout): number {
     if (r < crater.radius * 2.4) {
       h += craterShape(r, crater.radius, crater.depth, crater.rim, crater.floorRadius, ang, crater.radius)
     }
-  }
-
-  for (const trough of map.troughs) {
-    if (!inBox(x, z, trough.reach)) continue
-    h -= trough.height * lineProfile(polylineDistance(x, z, trough.points).distance, trough)
   }
 
   // Cinder Mons: a concave, broken cone with gullies, landing ledges, a summit crater and its vent.
@@ -1009,8 +1077,8 @@ export function mapHeight(x: number, z: number, layout: MapLayout): number {
 
   // Scattered craters, hummocks and ridges, then a sheltered grain of rock and rolls.
   // The canyon floors stay as surveyed: grain there would shift the stations and the alcove step.
-  if (!onCanyonFloor(x, z, map)) {
-    const shelter = shelterAt(x, z, map.field)
+  if (grain > 0) {
+    const shelter = grain * shelterAt(x, z, map.field)
     if (shelter > 0) {
       h += fieldHeight(x, z, map.field) * shelter
       const detailAmp = lerp(3.6, 1.05, silt) * shelter
@@ -1033,16 +1101,49 @@ export function mapHeight(x: number, z: number, layout: MapLayout): number {
     if (w > 0) h = lerp(h, pad.top, w)
   }
 
-  for (const light of map.skylights) {
-    const r = Math.hypot(x - light.p.x, z - light.p.z)
-    if (r < light.radius) h = lerp(h, map.tubeFloor, 1 - smoothstep(light.radius * 0.75, light.radius, r))
+  // The streambed and its banks are ordinary terrain all the way to the
+  // entrance. Only the overhanging lip needs a second surface here.
+  const [toe, lip] = map.tube.points
+  const down = z - lip.z
+  const edge = openingEdge(x, z, map)
+  let channel = h
+  const outlet = down > -32 && z < toe.z && Math.abs(x - lip.x) < 64
+  if (outlet) {
+    const base = tubeDatum(z, map.tube)
+    const slump = fbm(x, z, 11, 3, 645)
+    const across = Math.abs(x - lip.x + slump * 3 + 2 * Math.sin(down * 0.1))
+    const width = 5 + Math.max(0, down) * 0.13
+    const bank = smoothstep(width - 1, width + 18 + slump * 7, across)
+    const debris = fbm(x, z, 4, 3, 649) * 2.4 + fbm(x, z, 1.6, 2, 652) * 0.72
+    const scree = Math.sin(bank * Math.PI)
+    const slide = fbm(x + z * 0.34, z, 7, 3, 653)
+    const bed = base + 0.32 + bank * (h - base) + debris * (0.14 + scree) + slide * scree * 2.6
+    channel = Math.min(h, bed)
+    // Leave an arch over the passage, with the flanks fallen farther
+    // inward than the crown. Below the mouth both fields join the fan.
+    const crown = 13.6 * (1 - smoothstep(1, 11, across))
+    const arch = Math.max(0, crown + slump * 1.8) * (1 - smoothstep(-8, 1, down))
+    const cut = smoothstep(-26, -7, down - 0.33 * across + 3 * slump) * (1 - smoothstep(toe.z - 28, toe.z, z))
+    h = lerp(h, Math.min(h, bed + arch), cut)
+  } else if (edge < 13) {
+    // Broken skylight rims slump toward the vault over several metres.
+    const slump = fbm(x, z, 7, 3, 683)
+    const depth = 7.2 + 2.4 * slump + fbm(x, z, 2.4, 2, 685) * 0.8
+    h -= depth * (1 - smoothstep(-2, 10 + 3 * slump, edge))
   }
 
-  // Umbra Tube: a trench cut to the tube floor, roofed in game/tube.ts.
-  const tube = tubeFloorAt(x, z, map.tube)
-  if (tube) {
-    const cut = lerp(tube.floor, h, smoothstep(map.tube.halfWidth, map.tube.halfWidth + map.tube.wall, tube.distance))
-    h = Math.min(h, cut)
+  if (!surface && down < 2) {
+    const tube = tubeFloorAt(x, z, map.tube)
+    if (tube || edge < 5) {
+      const d = Math.min(tube ? tube.distance - tube.width : Infinity, edge - 1.5)
+      const rubble = fbm(x, z, 2.5, 3, 688) * 0.32 + fbm(x, z, 0.9, 1, 689) * 0.09
+      const bank = smoothstep(-2, 1, d)
+      const talus = smoothstep(-5, 1, edge) * (1 - smoothstep(2, 6, edge)) * smoothstep(-5, 0, d)
+      const floor = (tube?.floor ?? tubeDatum(z, map.tube)) + bank * 1.35 + talus * 2.5 +
+        rubble * (shelterAt(x, z, map.field) + bank * 2 + talus * 3)
+      const cut = lerp(Math.min(h, floor), h, smoothstep(0, map.tube.wall, d))
+      h = lerp(cut, channel, smoothstep(-7, 1, down))
+    }
   }
 
   // Ease in from the detailed patch so its edge meets the map without a step.

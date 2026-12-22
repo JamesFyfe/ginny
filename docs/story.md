@@ -13,7 +13,7 @@ The findings build one expectation: **this place could have held microbial life*
 - **Briefings** on the board: why the job matters, and how to find the thing: what it looks like, rough direction and distance, and where it sits relative to nearby features or Percy. A scientist's voice.
 - **Percy's analysis results** on samples Ginny brings back, minutes later. These carry most of the discoveries. See [percy.md](percy.md#lab).
 - **Percy's own finds** at its science stops, which open missions.
-- **The science team** writes the briefings, in a plain scientist's voice, without saying where they come from: all missions come from them, so pointing it out would be odd.
+- **The science team** writes the briefings.
 - **Messages from the science team** (`src/content/messages.json`, ten of them) are rare and only for story: a name for something, the meaning of a result, the next big question (the lake named at Stillwater, the tone explained as wind in a cavity). They arrive with a completion notice, never as a wait.
 - NASA and JPL may be named in factual places: the intro, credits (NASA/JPL-Caltech), a not-affiliated notice, facts about the real missions. They are never a speaking character: in-game messages come from an unnamed science team, so nothing puts fictional words, or the ending, in NASA's mouth or implies endorsement. No NASA or JPL logos anywhere.
 

@@ -27,6 +27,7 @@ import {
 } from './craft.ts'
 import { meshesFromGlb, readModel, type MeshCloud } from './glbMesh.ts'
 import { heightTile, tileKey, tilesAround, tileSize } from './heightTiles.ts'
+import type { RockMesh } from './tube.ts'
 import type { Obstacle } from './obstacles.ts'
 import { eulerToQuat, localToWorld, quatToEuler, type Quat } from './quat.ts'
 import { rockOrientation } from './rocks.ts'
@@ -145,7 +146,9 @@ export function loadCollisionLibrary(): Promise<CollisionLibrary> {
   return libraryPromise
 }
 
-export function createPrimitiveSolids(obstacles: readonly Obstacle[]): SolidWorld {
+type FixedShape = Obstacle | (RockMesh & { kind: 'mesh'; surface: SurfaceId })
+
+export function createPrimitiveSolids(obstacles: readonly FixedShape[]): SolidWorld {
   return new Simulation(obstacles, null)
 }
 
@@ -174,8 +177,8 @@ export function createMeshSolids(
   assets: readonly { role: string; file?: string; radius?: number }[],
   rover: { x: number; z: number; yaw: number },
   library: CollisionLibrary,
-  /** Fixed boxes beside the ground and rocks, such as Umbra Tube's roof. */
-  fixed: readonly Obstacle[] = [],
+  /** Fixed surfaces beside the ground and rocks, such as Umbra Tube's roof. */
+  fixed: readonly FixedShape[] = [],
 ): SolidWorld {
   return new Simulation(fixed, { terrain, rocks, assets, rover, library })
 }
@@ -207,7 +210,7 @@ class Simulation {
   private legFriction = -1
 
   constructor(
-    primitives: readonly Obstacle[],
+    primitives: readonly FixedShape[],
     meshes: {
       terrain: TerrainSampler
       rocks: readonly RockPlacement[] | RockSource
@@ -391,8 +394,12 @@ class Simulation {
     this.world.free()
   }
 
-  private addObstacles(obstacles: readonly Obstacle[]) {
+  private addObstacles(obstacles: readonly FixedShape[]) {
     for (const obstacle of obstacles) {
+      if (obstacle.kind === 'mesh') {
+        this.track(RAPIER.ColliderDesc.trimesh(obstacle.positions, obstacle.indices), obstacle.surface)
+        continue
+      }
       const desc =
         obstacle.kind === 'sphere'
           ? RAPIER.ColliderDesc.ball(obstacle.radius).setTranslation(obstacle.x, obstacle.y, obstacle.z)
@@ -459,11 +466,12 @@ class Simulation {
     const scaled = scaleHull(hull, rock.scale)
     const desc = RAPIER.ColliderDesc.convexMesh(scaled.vertices, scaled.indices)
     if (!desc) return null
-    const ground = terrain.height(rock.x, rock.z)
+    const height = terrain.surfaceHeight ?? terrain.height
+    const ground = height(rock.x, rock.z)
     const footprint = (asset.radius ?? 0.5) * rock.scale
     desc
       .setTranslation(rock.x, ground - rock.sink, rock.z)
-      .setRotation(rockOrientation(rock, (x, z) => terrain.height(x, z), footprint, ground))
+      .setRotation(rockOrientation(rock, height, footprint, ground))
     return this.world.createCollider(surfaceDesc(desc), this.fixed)
   }
 

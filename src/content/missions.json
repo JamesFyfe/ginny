@@ -720,7 +720,7 @@
   {
     "id": "canyon-section",
     "title": "Canyon section",
-    "briefing": "The Amphitheater's north wall holds the river's whole history. Land on the Sunbar, the pale sand terrace {dist:sunbar} {dir:sunbar} of the canyon mouth, then photograph the wall {dist:sunbar>north-wall} {dir:sunbar>north-wall} of the terrace at four heights, low to high. On a stock pack, land at the Temple's foot on the way and charge in the sun. Files send once Percy can see you.",
+    "briefing": "The Amphitheater's north wall holds the river's whole history. Land on the Sunbar, the pale sand bar {dist:sunbar} {dir:sunbar} of the canyon mouth, then photograph the wall {dist:sunbar>north-wall} {dir:sunbar>north-wall} of the bar at four heights, low to high. On a stock pack, land at the Temple's foot on the way and charge in the sun. Files send once Percy can see you.",
     "objective": "Land on the Sunbar, then photograph the north wall at four heights, low to high.",
     "stop": 6,
     "purpose": ["story", "science"],
@@ -800,7 +800,7 @@
   {
     "id": "the-temple",
     "title": "The Temple",
-    "briefing": "The Temple is a lone butte splitting the canyon floor, {dist:temple} {dir:temple} of Percy. Photograph its cap from above, then its foot {dist:temple>temple-foot} {dir:temple>temple-foot} of the cap from 3 to 15 metres up.",
+    "briefing": "The Temple is a lone butte on the north bank of the old riverbed, {dist:temple} {dir:temple} of Percy. Photograph its cap from above, then its foot {dist:temple>temple-foot} {dir:temple>temple-foot} of the cap from 3 to 15 metres up.",
     "objective": "Photograph the Temple's cap from above, then its foot from under 15 m up.",
     "stop": 6,
     "purpose": ["science"],
@@ -902,7 +902,7 @@
   {
     "id": "night-frost",
     "title": "Night frost",
-    "briefing": "After dark, switch on the light. Photograph the blue-white frost {dist:frost-floor} {dir:frost-floor} of Percy on the shaded canyon floor from under 10 metres. Land on the Sunbar, the pale terrace {dist:frost-floor>sunbar} {dir:frost-floor>sunbar} of the frost. Start with a full pack.",
+    "briefing": "After dark, switch on the light. Photograph the blue-white frost {dist:frost-floor} {dir:frost-floor} of Percy on the shaded canyon floor from under 10 metres. Land on the Sunbar, the pale sand bar {dist:frost-floor>sunbar} {dir:frost-floor>sunbar} of the frost. Start with a full pack.",
     "objective": "After dark, light on, photograph the frost from under 10 m up, then land on the Sunbar.",
     "stop": 7,
     "purpose": ["science", "capability"],
@@ -1189,7 +1189,7 @@
   {
     "id": "first-light",
     "title": "First Light",
-    "briefing": "First Light, {dist:first-light} {dir:first-light} of Percy, is where the tube's roof fell in. Photograph it from straight above.",
+    "briefing": "First Light, {dist:first-light} {dir:first-light} of Percy, opens into a lava tube that once drained southwest into the lake. Photograph the opening from straight above.",
     "objective": "Photograph First Light from above.",
     "stop": 9,
     "purpose": ["science"],
@@ -1209,8 +1209,8 @@
   {
     "id": "dim-eye",
     "title": "Dim Eye",
-    "briefing": "Ice lies under Dim Eye, {dist:dim-eye} {dir:dim-eye} of Percy, deep in the tube and always in shade. Fly the tube slowly, take a radar reading near it, then land under the skylight and drill the ice. The ice is also workshop stock.",
-    "objective": "Radar reading in the tube at Dim Eye, then land under the skylight and drill the ice.",
+    "briefing": "Descend through Middle Eye, {dist:middle-eye} {dir:middle-eye} of Percy. Follow the tube {dir:middle-eye>dim-eye} for {dist:middle-eye>dim-eye} to Dim Eye, a shaded patch of ice. Take a radar reading, land and drill. The ice is also workshop stock.",
+    "objective": "Take a radar reading beyond Middle Eye, then land and drill the ice at Dim Eye.",
     "stop": 9,
     "purpose": ["story", "resource"],
     "requires": ["first-light"],
@@ -1242,7 +1242,7 @@
   {
     "id": "the-choke",
     "title": "The choke",
-    "briefing": "Past Dim Eye the tube ends in a collapse, {dist:the-choke} {dir:the-choke} of Percy. Photograph the rockfall and the flow marks beside it.",
+    "briefing": "Follow the tube upstream from Dim Eye, {dist:dim-eye>the-choke} {dir:dim-eye>the-choke}, to where the roof collapsed. Photograph the rockfall and the flow marks beside it.",
     "objective": "Photograph the collapse at the end of the tube.",
     "stop": 9,
     "purpose": ["story"],

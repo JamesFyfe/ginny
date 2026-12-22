@@ -27,6 +27,12 @@ function overlapsKeepOut(x: number, z: number, radius: number, zone: RockKeepOut
 describe('rock scatter', () => {
   const rocks = scatterRocks(terrainTuning, rockAssets, undefined, spawnKeepOuts)
 
+  it('concentrates fallen blocks on the Amphitheater banks', () => {
+    const blocks = scatterRocks(terrainTuning, rockAssets,
+      { minX: 665, maxX: 745, minZ: -1930, maxZ: -1850 }, [], new Set(['slab', 'boulder']))
+    expect(blocks.length).toBeGreaterThan(40)
+  })
+
   it('keeps big rocks off the pad and stays inside the map', () => {
     const half = terrainTuning.size / 2
     const pad = terrainTuning.padRadius + 0.6

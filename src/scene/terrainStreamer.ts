@@ -7,6 +7,7 @@ import {
   buildChunk,
   chunkDistance,
   chunkGrid,
+  hasOpening,
   pickLod,
   sandLod,
   type ChunkArrays,
@@ -18,6 +19,7 @@ type Slot = {
   spec: ChunkSpec
   /** Plain sand: only ever built at the coarsest level. */
   sand: boolean
+  opening: boolean
   mesh: Mesh | null
   /** Level the mesh was built at, or -1 with no mesh. */
   lod: number
@@ -60,6 +62,7 @@ export class TerrainStreamer {
     for (const spec of chunkGrid(playArea.bounds)) {
       this.slots.set(`${spec.ix},${spec.iz}`, {
         spec,
+        opening: hasOpening(terrainTuning, spec.minX, spec.minZ),
         sand: isSandChunk(terrainTuning, spec.ix, spec.iz),
         mesh: null,
         lod: -1,
@@ -117,6 +120,7 @@ export class TerrainStreamer {
         continue
       }
       slot.wanted = slot.sand ? sandLod : pickLod(slot.distance, slot.lod)
+      if (slot.opening && slot.distance < 450) slot.wanted = 0
       if (slot.mesh) slot.mesh.visible = true
     }
   }

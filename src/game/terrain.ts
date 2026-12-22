@@ -1,6 +1,6 @@
 import type { MapLayout } from '../config/map.ts'
 import type { PlayAreaLayout } from '../config/playArea.ts'
-import { mapBroadHeight, mapHeight, mapRockiness } from './map.ts'
+import { compileMap, openingEdge, mapBroadHeight, mapHeight, mapRockiness } from './map.ts'
 import { sandTileSpacing, tileSize, tileSpacing } from './heightTiles.ts'
 import { fbm } from './noise.ts'
 import { playCoverage, playDetail } from './playArea.ts'
@@ -41,6 +41,7 @@ export type TerrainConfig = {
 
 export type TerrainSampler = {
   height(x: number, z: number): number
+  surfaceHeight?(x: number, z: number): number
   normal(x: number, z: number): Vec3
   /** Metres between collider samples for the height tile at (tx, tz). Plain sand is sampled coarsely. */
   tileSpacing?(tx: number, tz: number): number
@@ -123,20 +124,26 @@ export function terrainDetail(x: number, z: number, config: TerrainConfig): numb
   return config.playArea ? playDetail(x, z, config.playArea) : 1
 }
 
-function fullHeight(x: number, z: number, config: TerrainConfig): number {
+function fullHeight(x: number, z: number, config: TerrainConfig, surface: boolean): number {
   const fade = padFade(x, z, config)
   if (fade === 0) return 0
-  const map = config.map ? mapHeight(x, z, config.map) : 0
+  const map = config.map ? mapHeight(x, z, config.map, surface) : 0
   return (relief(x, z, config) + mounds(x, z, config)) * fade + map
 }
 
-export function terrainHeight(x: number, z: number, config: TerrainConfig): number {
+export function terrainHeight(x: number, z: number, config: TerrainConfig, surface = false): number {
   const detail = terrainDetail(x, z, config)
-  if (detail >= 1) return fullHeight(x, z, config)
+  if (detail >= 1) return fullHeight(x, z, config, surface)
   const soften = config.playArea ? (1 - detail) * config.playArea.sandSoften : 0
   const broad = config.map ? mapBroadHeight(x, z, config.map, soften) : 0
   if (detail <= 0) return broad
-  return broad + (fullHeight(x, z, config) - broad) * detail
+  return broad + (fullHeight(x, z, config, surface) - broad) * detail
+}
+
+/** Height visible from orbit, including the floor through open skylights. */
+export function surfaceHeight(x: number, z: number, config: TerrainConfig): number {
+  const open = config.map && openingEdge(x, z, compileMap(config.map)) < 0
+  return terrainHeight(x, z, config, !open)
 }
 
 /**
@@ -151,10 +158,10 @@ export function terrainLocalHeight(x: number, z: number, config: TerrainConfig):
   return (relief(x, z, config) + mounds(x, z, config)) * fade * detail
 }
 
-export function terrainNormal(x: number, z: number, config: TerrainConfig): Vec3 {
+export function terrainNormal(x: number, z: number, config: TerrainConfig, height = terrainHeight): Vec3 {
   const step = 0.5
-  const dhdx = (terrainHeight(x + step, z, config) - terrainHeight(x - step, z, config)) / (2 * step)
-  const dhdz = (terrainHeight(x, z + step, config) - terrainHeight(x, z - step, config)) / (2 * step)
+  const dhdx = (height(x + step, z, config) - height(x - step, z, config)) / (2 * step)
+  const dhdz = (height(x, z + step, config) - height(x, z - step, config)) / (2 * step)
   return normalize({ x: -dhdx, y: 1, z: -dhdz })
 }
 
@@ -230,6 +237,7 @@ export function createTerrain(config: TerrainConfig): TerrainSampler {
     height(x, z) {
       return terrainHeight(x, z, config)
     },
+    surfaceHeight: (x, z) => surfaceHeight(x, z, config),
     normal(x, z) {
       return terrainNormal(x, z, config)
     },

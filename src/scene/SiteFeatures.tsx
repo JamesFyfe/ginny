@@ -30,9 +30,9 @@ import { hash2 } from '../game/noise.ts'
 import { rockOrientation, type RockInstance } from '../game/rocks.ts'
 import { heightTile, tileIndex, tileSurfaceHeight } from '../game/heightTiles.ts'
 import { createTerrain, terrainHeight } from '../game/terrain.ts'
+import { caveMaterial } from './basalt.ts'
 import { Deposits } from './Deposits.tsx'
 import { rockFullGeometry } from './rockLodGeometry.ts'
-import { UmbraTube } from './UmbraTube.tsx'
 import { ventifactGeometry } from './ventifactGeometry.ts'
 
 const dummy = new Object3D()
@@ -48,8 +48,8 @@ function drawnHeight(x: number, z: number): number {
  * float rock, and local stone beds and trails. The dust-devil tracks, sand
  * drifts, mineral patches and stain under the spherules are in the ground colour
  * (game/siteGround.ts). The ventifacts and the float rock are also in the
- * collision world, from the same placements (config/sites.ts siteRocks). Umbra
- * Tube's roof and the resource deposits' placeholder stones (config/deposits.ts)
+ * collision world, from the same placements (config/sites.ts siteRocks). The
+ * resource deposits' placeholder stones (config/deposits.ts)
  * are here too.
  */
 export function SiteFeatures() {
@@ -60,7 +60,6 @@ export function SiteFeatures() {
         <Scatter key={`${scatter.site}:${scatter.toward ?? ''}`} scatter={scatter} />
       ))}
       <Deposits />
-      <UmbraTube />
       <Suspense fallback={null}>
         <SiteRocks />
       </Suspense>
@@ -118,7 +117,12 @@ function Spherules() {
 function Scatter({ scatter }: { scatter: SiteScatter }) {
   const mesh = useRef<InstancedMesh>(null)
   const geometry = useMemo(() => new IcosahedronGeometry(1, 1), [])
-  const material = useMemo(() => new MeshStandardMaterial({ color: scatter.color, roughness: 0.85 }), [scatter.color])
+  const material = useMemo(() => {
+    const stone = scatter.site === 'the-choke' ? caveMaterial() : new MeshStandardMaterial()
+    stone.color.set(scatter.color)
+    stone.roughness = 0.85
+    return stone
+  }, [scatter])
   useEffect(
     () => () => {
       geometry.dispose()

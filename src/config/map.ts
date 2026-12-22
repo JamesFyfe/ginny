@@ -19,7 +19,7 @@ export type MapRegion = {
   /** Metres either side of the border over which the level blends in. */
   feather: number
   /**
-   * A scarp instead of a smooth blend: talus, a wandering cliff and spurs.
+   * A rolling slope with an uneven toe and crest.
    * Used for the plateau edge above the lake.
    */
   scarp?: boolean
@@ -34,9 +34,9 @@ export type MapRegion = {
  * Round or oval mound added on top of the ground. `flat` is the fraction of the
  * radius that is a level top (0 is a dome), so a knoll has somewhere to land.
  */
-export type MapMound = { at: PlanPoint; rx: number; ry: number; yaw?: number; height: number; tint?: string; flat?: number }
+export type MapMound = { at: PlanPoint; rx: number; ry: number; yaw?: number; height: number; tint?: string; flat?: number; rocky?: boolean }
 /** Flat-topped hill at an absolute height. Applied after the canyons, so a butte can stand inside one. */
-export type MapMesa = { at: PlanPoint; radius: number; top: number }
+export type MapMesa = { at: PlanPoint; radius: number; top: number; terraced?: boolean }
 /**
  * Bowl crater with a raised rim. Applied after the canyons, so a pool can sit on a canyon floor.
  * `floorRadius` gives it a flat floor that wide, with the walls steepened to keep the depth.
@@ -50,10 +50,8 @@ export type MapLine = { points: readonly PlanPoint[]; halfWidth: number; height:
 export type MapPad = { name: string; at: PlanPoint; radius: number; top: number }
 
 /**
- * Umbra Tube, as a roofed trench: the ground is cut to `floor` within `halfWidth`
- * of the centreline (walls `wall` metres wide), and a roof (game/tube.ts) spans it
- * at `ceiling` except over the skylights. The last `chokeLength` metres rise to
- * above the ceiling: the collapse that blocks the east end.
+ * From the lake outlet up to the collapse. The first segment runs south
+ * from the lip when followed downhill. The floor levels off at First Light.
  */
 export type MapTube = {
   points: readonly PlanPoint[]
@@ -61,22 +59,17 @@ export type MapTube = {
   wall: number
   floor: number
   ceiling: number
-  /** Roof half-width: wider than the trench, so it rests on the walls. */
-  roofHalfWidth: number
-  /** Roof pieces are at most this long, each topped at the ground beside it. */
-  roofPiece: number
+  outletDrop: number
   chokeLength: number
-  /** Colour of the roof slabs: the table's dark basalt. */
-  roofColor: string
 }
 
 /**
- * A cross-section of a canyon. The floor is flat out to `halfWidth`; the walls
- * climb from there to `rim` at `rimHalfWidth` in cliffs and terraces, then keep
- * climbing until they meet the ground around. The wall line wanders.
+ * A cross-section of a canyon. Scree fills the margins inside `halfWidth`. The walls
+ * meet the local ground near `rimHalfWidth`. The nominal rim sets the radio
+ * shadow. Stations advance east or north along the indicated axis.
  */
 export type MapCanyonStation = { at: PlanPoint; floor: number; halfWidth: number; rimHalfWidth: number; rim: number }
-export type MapCanyon = { name: string; stations: readonly MapCanyonStation[] }
+export type MapCanyon = { name: string; axis: 'east' | 'north'; stations: readonly MapCanyonStation[] }
 
 /**
  * Cinder Mons. A concave cone (`profile` > 1 steepens it toward the top) rising
@@ -126,11 +119,6 @@ export type MapLayout = {
   quarry: { at: PlanPoint; radius: number; floorRadius: number; rim: number; floor: number }
   fracture: { outline: readonly PlanPoint[]; spacing: number; depth: number; along: PlanPoint }
   canyons: readonly MapCanyon[]
-  /**
-   * Design sketch of the wall, floor edge (0) to rim (1). The height field builds
-   * its own wandering cliffs from this idea; it does not trace this polyline.
-   */
-  canyonWall: readonly PlanPoint[]
   volcano: MapVolcano
   /** Level landing spots, applied after the volcano: notches, rim spots. */
   pads: readonly MapPad[]
@@ -230,11 +218,11 @@ export const mapLayout: MapLayout = {
       name: 'Plateau',
       outline: [
         [-330, 3700], [6600, 3700], [6600, 720], [1500, 760], [900, 1060], [450, 1300],
-        [150, 1390], [-60, 1490], [-200, 1560], [-280, 1760], [-320, 2050],
+        [150, 1390], [-60, 1540], [-200, 1700], [-280, 1830], [-320, 2050],
       ],
       level: 95,
       rise: { from: [100, 0], to: [1250, 0], toLevel: 290 },
-      feather: 240,
+      feather: 760,
       scarp: true,
       tint: '#9a7556',
       tintStrength: 0.35,
@@ -289,8 +277,6 @@ export const mapLayout: MapLayout = {
     // Quarry's lobate ejecta to the southeast.
     { at: [-960, 140], rx: 240, ry: 105, yaw: -0.2, height: 4 },
     { at: [-1200, 40], rx: 160, ry: 90, height: 3 },
-    // The Sunbar: a sand terrace against the Amphitheater's north wall.
-    { at: [835, 1880], rx: 75, ry: 25, height: 2, tint: '#c9a27a' },
     // Sinter Terrace, a pale mound on Ember Table's west edge.
     { at: [2230, 1800], rx: 75, ry: 40, height: 4, tint: '#d9c8ae' },
     // Rootless cones where the last flows crossed the wet inlet.
@@ -304,12 +290,29 @@ export const mapLayout: MapLayout = {
     { at: [3620, 2000], rx: 140, ry: 140, height: 75 },
     { at: [3950, 1980], rx: 100, ry: 100, height: 45 },
     { at: [3330, 1960], rx: 90, ry: 90, height: 35 },
+    // Broken outcrops on either side of the drive. Overlapping spurs share a foot.
+    { at: [3190, 1280], rx: 122, ry: 78, yaw: 0.54, height: 43, rocky: true },
+    { at: [3310, 1190], rx: 170, ry: 116, yaw: 0.35, height: 79, rocky: true },
+    { at: [3470, 1105], rx: 158, ry: 86, yaw: 0.65, height: 56, rocky: true },
+    { at: [3610, 1220], rx: 172, ry: 144, yaw: -0.52, height: 93, rocky: true },
+    { at: [3690, 1375], rx: 128, ry: 86, yaw: -0.85, height: 60, rocky: true },
+    { at: [3800, 1160], rx: 132, ry: 104, yaw: 0.36, height: 68, rocky: true },
+    { at: [3950, 1250], rx: 168, ry: 108, yaw: -0.58, height: 79, rocky: true },
+    { at: [3585, 1500], rx: 85, ry: 61, yaw: 0.23, height: 34, rocky: true },
+    { at: [3230, 1800], rx: 114, ry: 74, yaw: -0.18, height: 48, rocky: true },
+    { at: [3400, 1825], rx: 118, ry: 92, yaw: 0.72, height: 66, rocky: true },
+    { at: [3170, 2035], rx: 125, ry: 87, yaw: 0.87, height: 52, rocky: true },
+    { at: [3350, 2160], rx: 171, ry: 131, yaw: -0.44, height: 87, rocky: true },
+    { at: [3510, 2220], rx: 125, ry: 98, yaw: 0.28, height: 57, rocky: true },
+    { at: [3740, 2180], rx: 190, ry: 138, yaw: 0.42, height: 96, rocky: true },
+    { at: [3840, 2040], rx: 112, ry: 76, yaw: 0.96, height: 53, rocky: true },
+    { at: [3980, 2220], rx: 166, ry: 95, yaw: -0.35, height: 72, rocky: true },
   ],
   mesas: [
     // Kite Butte, the delta front.
     { at: [-643.1, 1562.7], radius: 45, top: 30 },
-    // The Temple, standing free in Inlet Vallis, its cap below the rim.
-    { at: [480, 1840], radius: 65, top: 144 },
+    // The Temple, on the north bank of Inlet Vallis, its cap below the rim.
+    { at: [480, 1910], radius: 65, top: 144, terraced: true },
   ],
   craters: [
     // Secondary chain on the flats. The mission photographs the third (chain-1) and the
@@ -356,21 +359,17 @@ export const mapLayout: MapLayout = {
         height: 5,
       }),
     ),
-    // Pressure ridges in the foothills flows, clear of the track.
-    { points: [[3350, 1780], [3550, 1860]], halfWidth: 10, height: 6 },
-    { points: [[3550, 1500], [3750, 1560]], halfWidth: 9, height: 5 },
-    { points: [[3150, 1720], [3300, 1800]], halfWidth: 8, height: 4 },
   ],
   troughs: [
     // Inlet Wash: the river on the plateau, from Sinter down to the canyon head. Kept first: playArea uses it.
-    { points: [[2150, 1800], [1900, 1880], [1700, 1990]], halfWidth: 15, height: 4 },
+    { points: [[2150, 1800], [1900, 1880]], halfWidth: 15, height: 4 },
     // Lava channel from the foothills toward the wash, beside it.
     { points: [[3300, 1900], [2950, 1960], [2600, 1960], [2300, 1940]], halfWidth: 12, height: 4 },
   ],
   ramps: [
-    // The Stair: a talus ramp that climbs west along the scarp face to the South Rim, about 10°,
-    // then the graded start of the rim road east.
-    { points: [[420, 1200], [40, 1475], [300, 1465], [560, 1420], [740, 1220], [920, 1230], [1150, 1420], [1350, 1640], [1540, 1770]], levels: [10, 90, 129, 173, 201, 232, 274, 290, 287], halfWidth: 7, feather: 25 },
+    // The Stair climbs west from the broad shoulder to the South Rim,
+    // then the graded road follows the rim east.
+    { points: [[420, 1200], [40, 1475], [300, 1465], [560, 1420], [740, 1220], [920, 1230], [1150, 1420], [1350, 1640], [1540, 1770]], levels: [54, 80, 128, 170, 187, 228, 274, 290, 287], halfWidth: 7, feather: 48 },
     // Percy's scouted track through the foothills a'a, graded smooth.
     {
       points: [[2800, 1430], [3050, 1480], [3300, 1560], [3500, 1650], [3700, 1760]],
@@ -393,50 +392,89 @@ export const mapLayout: MapLayout = {
       // Mouth to head, about 2 km of floor: the Gate, the Temple, the Amphitheater, the Narrows,
       // the dry fall, the head. Rims follow the plateau's rise.
       name: 'Inlet Vallis',
+      axis: 'east',
       stations: [
+        { at: [-360, 1560], floor: 14, halfWidth: 110, rimHalfWidth: 235, rim: 27 },
         { at: [-160, 1600], floor: 16, halfWidth: 65, rimHalfWidth: 160, rim: 95 },
         { at: [100, 1660], floor: 20, halfWidth: 60, rimHalfWidth: 160, rim: 95 },
         { at: [300, 1770], floor: 26, halfWidth: 70, rimHalfWidth: 190, rim: 129 },
-        // The Temple stands here and splits the floor.
+        // The channel passes south of the Temple.
         { at: [480, 1840], floor: 32, halfWidth: 110, rimHalfWidth: 250, rim: 159 },
         // The Amphitheater.
         { at: [700, 1800], floor: 38, halfWidth: 150, rimHalfWidth: 320, rim: 197 },
-        { at: [880, 1730], floor: 42, halfWidth: 140, rimHalfWidth: 300, rim: 227 },
+        { at: [880, 1730], floor: 42, halfWidth: 154, rimHalfWidth: 296, rim: 227 },
         // The Narrows.
-        { at: [1030, 1830], floor: 48, halfWidth: 14, rimHalfWidth: 75, rim: 253 },
-        { at: [1200, 1930], floor: 53, halfWidth: 10, rimHalfWidth: 65, rim: 282 },
-        { at: [1380, 1890], floor: 57, halfWidth: 11, rimHalfWidth: 70, rim: 290 },
-        { at: [1460, 1900], floor: 60, halfWidth: 11, rimHalfWidth: 72, rim: 290 },
-        // The 25 m dry fall, then the box head.
-        { at: [1475, 1903], floor: 85, halfWidth: 12, rimHalfWidth: 75, rim: 290 },
+        { at: [1030, 1830], floor: 48, halfWidth: 14, rimHalfWidth: 106, rim: 253 },
+        { at: [1200, 1930], floor: 53, halfWidth: 12, rimHalfWidth: 94, rim: 282 },
+        { at: [1380, 1890], floor: 57, halfWidth: 12, rimHalfWidth: 102, rim: 290 },
+        { at: [1460, 1900], floor: 60, halfWidth: 12, rimHalfWidth: 108, rim: 290 },
+        // The 25 m dry fall and the plunge basin.
+        { at: [1475, 1903], floor: 85, halfWidth: 18, rimHalfWidth: 112, rim: 290 },
         { at: [1560, 1960], floor: 85, halfWidth: 75, rimHalfWidth: 150, rim: 290 },
-        { at: [1640, 1990], floor: 86, halfWidth: 60, rimHalfWidth: 130, rim: 290 },
+        // A retreating series of dry falls up to Inlet Wash.
+        { at: [1640, 1990], floor: 90, halfWidth: 48, rimHalfWidth: 144, rim: 290 },
+        { at: [1685, 1982], floor: 120, halfWidth: 26, rimHalfWidth: 120, rim: 290 },
+        { at: [1710, 1960], floor: 176, halfWidth: 19, rimHalfWidth: 111, rim: 290 },
+        { at: [1760, 1920], floor: 190, halfWidth: 23, rimHalfWidth: 88, rim: 290 },
+        { at: [1790, 1924], floor: 241, halfWidth: 11, rimHalfWidth: 68, rim: 290 },
+        { at: [1850, 1900], floor: 270, halfWidth: 9, rimHalfWidth: 47, rim: 290 },
+        { at: [1900, 1880], floor: 285, halfWidth: 6, rimHalfWidth: 23, rim: 290 },
       ],
     },
     {
       // Side canyon from the South Rim into the Amphitheater. The rover drives round its head.
       name: 'Side canyon',
+      axis: 'north',
       stations: [
         { at: [830, 1300], floor: 210, halfWidth: 4, rimHalfWidth: 18, rim: 219 },
         { at: [815, 1450], floor: 140, halfWidth: 10, rimHalfWidth: 40, rim: 216 },
-        { at: [800, 1600], floor: 42, halfWidth: 18, rimHalfWidth: 60, rim: 214 },
+        { at: [800, 1600], floor: 62, halfWidth: 18, rimHalfWidth: 60, rim: 214 },
+        { at: [776, 1740], floor: 40, halfWidth: 9, rimHalfWidth: 49, rim: 210 },
       ],
     },
-  ],
-  // Cliffs and benches, like a small Grand Canyon: talus, then alternating
-  // walls and terraces up to a broken rim. The height field wanders this line.
-  canyonWall: [
-    [0, 0],
-    [0.05, 0.03],
-    [0.13, 0.24],
-    [0.21, 0.3],
-    [0.3, 0.48],
-    [0.4, 0.54],
-    [0.52, 0.72],
-    [0.62, 0.77],
-    [0.76, 0.93],
-    [0.88, 0.97],
-    [1, 1],
+    {
+      // Tributaries bite through the north benches, leaving promontories between them.
+      name: 'North fork',
+      axis: 'north',
+      stations: [
+        { at: [652, 1815], floor: 37, halfWidth: 8, rimHalfWidth: 52, rim: 189 },
+        { at: [625, 1950], floor: 55, halfWidth: 17, rimHalfWidth: 98, rim: 184 },
+        { at: [606, 2045], floor: 72, halfWidth: 13, rimHalfWidth: 105, rim: 181 },
+        { at: [550, 2150], floor: 121, halfWidth: 6, rimHalfWidth: 71, rim: 171 },
+        { at: [574, 2250], floor: 171, halfWidth: 3, rimHalfWidth: 29, rim: 175 },
+      ],
+    },
+    {
+      name: 'Hanging valley',
+      axis: 'north',
+      stations: [
+        { at: [902, 1820], floor: 60, halfWidth: 7, rimHalfWidth: 48, rim: 230 },
+        { at: [925, 1915], floor: 103, halfWidth: 11, rimHalfWidth: 88, rim: 235 },
+        { at: [948, 2010], floor: 167, halfWidth: 9, rimHalfWidth: 72, rim: 239 },
+        { at: [932, 2110], floor: 228, halfWidth: 3, rimHalfWidth: 34, rim: 236 },
+      ],
+    },
+    {
+      name: 'South cleft',
+      axis: 'north',
+      stations: [
+        { at: [1065, 1490], floor: 250, halfWidth: 3, rimHalfWidth: 24, rim: 259 },
+        { at: [1030, 1550], floor: 196, halfWidth: 8, rimHalfWidth: 59, rim: 253 },
+        { at: [1020, 1620], floor: 137, halfWidth: 12, rimHalfWidth: 76, rim: 251 },
+        { at: [956, 1690], floor: 57, halfWidth: 10, rimHalfWidth: 65, rim: 240 },
+        { at: [927, 1750], floor: 44, halfWidth: 6, rimHalfWidth: 38, rim: 235 },
+      ],
+    },
+    {
+      name: 'Head fork',
+      axis: 'north',
+      stations: [
+        { at: [1610, 2040], floor: 88, halfWidth: 12, rimHalfWidth: 70, rim: 290 },
+        { at: [1615, 2090], floor: 153, halfWidth: 9, rimHalfWidth: 79, rim: 290 },
+        { at: [1665, 2165], floor: 232, halfWidth: 7, rimHalfWidth: 56, rim: 290 },
+        { at: [1672, 2220], floor: 282, halfWidth: 3, rimHalfWidth: 24, rim: 290 },
+      ],
+    },
   ],
   // About 2.6 km across and 600 m above its apron; summit rim +1000 m. Ledges sit where the
   // cone reaches their height, on the west and south flanks, about every 150 m of climb.
@@ -469,27 +507,28 @@ export const mapLayout: MapLayout = {
     { name: 'Side cone rim', at: [3450, 1447], radius: 14, top: 372 },
   ],
   skylights: [
-    { name: 'First Light', at: [2400, 1450], radius: 20 },
-    { name: 'Middle Eye', at: [2650, 1500], radius: 28 },
-    { name: 'Dim Eye', at: [2900, 1560], radius: 18 },
+    { name: 'First Light', at: [2705, 1020], radius: 8 },
+    { name: 'Middle Eye', at: [3000, 1155], radius: 7 },
   ],
   tubeFloor: 285,
-  // West to east: First Light is the west end, the choke the east end. Percy drives round the west end.
   tube: {
-    points: [[2400, 1450], [2650, 1500], [2900, 1560], [3300, 1650]],
+    points: [
+      [2540, 625], [2540, 770], [2548, 808], [2568, 844], [2606, 879],
+      [2640, 900], [2668, 928], [2684, 967], [2705, 1020], [2742, 1055],
+      [2785, 1074], [2835, 1080], [2875, 1090], [2920, 1118], [2960, 1142],
+      [3000, 1155], [3040, 1161], [3075, 1175], [3110, 1200], [3155, 1232],
+    ],
     halfWidth: 9,
     wall: 2,
     floor: 285,
     ceiling: 297,
-    roofHalfWidth: 12,
-    roofPiece: 25,
+    outletDrop: 48,
     chokeLength: 40,
-    roofColor: '#4a3428',
   },
   swell: { wavelength: 560, amplitude: 5.5 },
 }
 
-/** Rover route, docs/map.png's dark line, from the pad to Middle Eye. */
+/** Rover route, docs/map.png's dark line, from the pad to Foothills camp. */
 export const roverRoutePlan: readonly PlanPoint[] = [
   [0, 0],
   // Stop 1, already on the way to the Knolls.
@@ -520,11 +559,11 @@ export const roverRoutePlan: readonly PlanPoint[] = [
   [1540, 1770],
   [1750, 1720],
   [1980, 1740],
-  // Sinter Terrace, then round the west end of Umbra Tube, clear of First Light.
+  // Sinter Terrace, then across Ember Table north of the tube.
   [2200, 1750],
   [2340, 1410],
   [2500, 1390],
-  // On the south rim of Middle Eye, the door into the tube.
+  // Umbra camp, overlooking the approaches to the two skylights.
   [2650, 1460],
   // Through the foothills to the relay ridge.
   [2800, 1430],
@@ -579,18 +618,19 @@ export const mapLabels: readonly { name: string; at: PlanPoint; minor?: boolean 
   { name: 'Fin Yard', at: [-300, 1430], minor: true },
   { name: 'The Stair', at: [230, 1340], minor: true },
   { name: 'Inlet Vallis', at: [300, 1770] },
-  { name: 'Temple', at: [480, 1840], minor: true },
-  { name: 'Amphitheater', at: [790, 1765], minor: true },
-  { name: 'Sunbar', at: [835, 1880], minor: true },
+  { name: 'Temple', at: [480, 1910], minor: true },
+  { name: 'Amphitheater', at: [790, 1850], minor: true },
+  { name: 'Sunbar', at: [835, 1743], minor: true },
   { name: 'Narrows', at: [1200, 1930], minor: true },
   { name: 'Plunge pool', at: [1515, 1932], minor: true },
   { name: 'Inlet Wash', at: [1900, 1880], minor: true },
   { name: 'Sinter Terrace', at: [2230, 1800], minor: true },
   { name: 'Ember Table', at: [2700, 2100] },
-  { name: 'First Light', at: [2400, 1450], minor: true },
-  { name: 'Middle Eye', at: [2650, 1500], minor: true },
-  { name: 'Dim Eye', at: [2900, 1560], minor: true },
-  { name: 'The choke', at: [3300, 1650], minor: true },
+  { name: 'First Light', at: [2705, 1020], minor: true },
+  { name: 'Middle Eye', at: [3000, 1155], minor: true },
+  { name: 'Dim Eye', at: [3075, 1175], minor: true },
+  { name: 'Lake outlet', at: [2540, 770], minor: true },
+  { name: 'The choke', at: [3155, 1232], minor: true },
   { name: 'Foothills', at: [3500, 2250] },
   { name: 'Cinder Mons', at: [5000, 1700] },
   { name: 'Pedestal crater', at: [-570, 330], minor: true },

@@ -1,7 +1,9 @@
 import { useFrame } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
-import { Fog, MeshStandardMaterial, Vector3, type Group } from 'three'
+import { Fog, Vector3, type Group } from 'three'
+import { terrainMaterial } from './terrainMaterial.ts'
 import { createGrainTexture } from './grainTexture.ts'
+import { UmbraTube } from './UmbraTube.tsx'
 import { Rocks } from './Rocks.tsx'
 import { TerrainStreamer } from './terrainStreamer.ts'
 
@@ -15,10 +17,7 @@ const cameraAt = new Vector3()
 export function Terrain({ color }: { color: string }) {
   const group = useRef<Group>(null)
   const grain = useMemo(() => createGrainTexture(), [])
-  const material = useMemo(
-    () => new MeshStandardMaterial({ map: grain, vertexColors: true, roughness: 0.98, metalness: 0 }),
-    [grain],
-  )
+  const material = useMemo(() => terrainMaterial(grain), [grain])
   const [streamer, setStreamer] = useState<TerrainStreamer | null>(null)
 
   useEffect(() => {
@@ -50,6 +49,7 @@ export function Terrain({ color }: { color: string }) {
   return (
     <>
       <group ref={group} />
+      <UmbraTube grain={grain} />
       <Suspense fallback={null}>
         <Rocks shadows={false} dustMap={grain} />
       </Suspense>

@@ -7,6 +7,8 @@
  * levels halve the grid each step. A skirt hangs from every chunk edge so
  * neighbours at different levels never show a crack.
  */
+import { compileMap, openingEdge, tubeFloorAt } from './map.ts'
+import { openingRim } from './rim.ts'
 import { groundColor } from './groundColor.ts'
 import { tileCells, tileSize, tileSpacing, type HeightTile } from './heightTiles.ts'
 import { terrainChunkSize, terrainHeight, type TerrainConfig } from './terrain.ts'
@@ -109,6 +111,16 @@ export function skirtDepth(spacing: number): number {
   return Math.max(2, spacing * 3)
 }
 
+/** Keep both sides of each lip on the metre grid when viewed from nearby. */
+export function hasOpening(config: TerrainConfig, minX: number, minZ: number): boolean {
+  if (!config.map) return false
+  const map = compileMap(config.map)
+  const touches = (p: { x: number; z: number }, reach: number) =>
+    p.x + reach >= minX && p.x - reach <= minX + chunkSize &&
+    p.z + reach >= minZ && p.z - reach <= minZ + chunkSize
+  return touches(map.tube.points[1], 18) || map.skylights.some(({ p, radius }) => touches(p, radius + 10))
+}
+
 /**
  * Positions, normals, colours and indices for one chunk. Pure: runs in a
  * worker or in tests. Normals come from a ring of samples one cell outside the
@@ -122,12 +134,15 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
   const points = cells + 1
   const ring = points + 2
 
+  const map = config.map && compileMap(config.map)
+  const edge = hasOpening(config, minX, minZ) ? new Float32Array(points * points) : null
+
   // Heights with a one-cell border. Index (i + 1, j + 1) is grid point (i, j).
   const field = new Float32Array(ring * ring)
   for (let i = -1; i <= cells + 1; i += 1) {
     const x = minX + i * spacing
     for (let j = -1; j <= cells + 1; j += 1) {
-      field[(i + 1) * ring + (j + 1)] = terrainHeight(x, minZ + j * spacing, config)
+      field[(i + 1) * ring + (j + 1)] = terrainHeight(x, minZ + j * spacing, config, true)
     }
   }
   const at = (i: number, j: number) => field[(i + 1) * ring + (j + 1)]
@@ -149,6 +164,7 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
       const z = minZ + j * spacing
       const y = at(i, j)
       const v = i * points + j
+      if (edge && map) edge[v] = openingEdge(x, z, map)
       positions[v * 3] = x
       positions[v * 3 + 1] = y
       positions[v * 3 + 2] = z
@@ -191,15 +207,21 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
     uvs[v * 2 + 1] = uvs[top * 2 + 1]
   })
 
+  const clip = edge && openingRim(edge, vertexCount)
   const indices = new Uint32Array(cells * cells * 6 + edgeCount * 6)
   let n = 0
-  for (let i = 0; i < cells; i += 1) {
-    for (let j = 0; j < cells; j += 1) {
-      const a = i * points + j // (x0, z0)
-      const b = i * points + j + 1 // (x0, z1)
-      const c = (i + 1) * points + j // (x1, z0)
-      const d = (i + 1) * points + j + 1 // (x1, z1)
-      // Split along (x0, z1)–(x1, z0), as Rapier does. Both face +y.
+  for (let i = 0; i < cells; i++) {
+    for (let j = 0; j < cells; j++) {
+      const a = i * points + j
+      const b = a + 1
+      const c = a + points
+      const d = c + 1
+      // Split along (x0, z1)–(x1, z0), as Rapier does.
+      if (clip && edge && (edge[a] < 0 || edge[b] < 0 || edge[c] < 0 || edge[d] < 0)) {
+        clip.triangle(a, b, c)
+        clip.triangle(b, d, c)
+        continue
+      }
       indices[n++] = a
       indices[n++] = b
       indices[n++] = c
@@ -211,6 +233,7 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
   for (let k = 0; k < edgeCount; k += 1) {
     const top0 = rim[k]
     const top1 = rim[(k + 1) % edgeCount]
+    if (edge && (edge[top0] < 0 || edge[top1] < 0)) continue
     const low0 = skirtStart + k
     const low1 = skirtStart + ((k + 1) % edgeCount)
     // Wound to face out of the chunk, toward the neighbour whose crack it fills.
@@ -222,8 +245,27 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
     indices[n++] = low0
   }
 
-  const result: ChunkArrays = { ix, iz, lod, positions, normals, colors, uvs, indices, minY, maxY }
-  if (spacing === tileSpacing) result.tiles = sliceTiles(at, ix, iz)
+  const result: ChunkArrays = { ix, iz, lod, positions, normals, colors, uvs, indices: indices.subarray(0, n), minY, maxY }
+  if (clip && clip.indices.length) {
+    result.positions = clip.extend(positions, 3)
+    result.normals = clip.extend(normals, 3)
+    result.colors = clip.extend(colors, 3)
+    result.uvs = clip.extend(uvs, 2)
+    result.indices = new Uint32Array(n + clip.indices.length)
+    result.indices.set(indices.subarray(0, n))
+    result.indices.set(clip.indices, n)
+  }
+  if (spacing === tileSpacing) {
+    // Keep the buried floor in the height cache, even under the intact plateau.
+    result.tiles = sliceTiles((i, j) => {
+      const x = minX + i * spacing
+      const z = minZ + j * spacing
+      if (map && (tubeFloorAt(x, z, map.tube) || (edge && openingEdge(x, z, map) < 5))) {
+        return terrainHeight(x, z, config)
+      }
+      return at(i, j)
+    }, ix, iz)
+  }
   return result
 }
 

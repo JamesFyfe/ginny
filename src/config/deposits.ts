@@ -115,14 +115,14 @@ export const deposits: readonly Deposit[] = [
   { id: 'butte-nodules', material: 'hematite', label: 'Lake floor nodules, west', x: -720, z: -1420, radius: 4, tool: scoop, uses: 2, stop: 5 },
   // Stop 6, canyon mouth: silica and gypsum veins at the Gate, sand in the Fin Yard, dark ripples by the Sunbar.
   { id: 'gate-opal', material: 'opal', label: 'Gate floor opal', x: 60, z: -1640, radius: 4, tool: drill, uses: 2, stop: 6 },
-  { id: 'gate-gypsum', material: 'gypsum', label: 'Gate wall veins', x: 130, z: -1690, radius: 4, tool: drill, uses: 2, stop: 6 },
+  { id: 'gate-gypsum', material: 'gypsum', label: 'Gate wall veins', x: 133, z: -1683, radius: 4, tool: drill, uses: 2, stop: 6 },
   { id: 'fin-yard-drift', material: 'basalt-sand', label: 'Fin Yard drift', x: -300, z: -1380, radius: 4, tool: scoop, uses: 3, stop: 6 },
-  { id: 'amphitheater-magnetite', material: 'magnetite', label: 'Amphitheater ripples', x: 760, z: -1860, radius: 4, tool: scoop, uses: 2, stop: 6 },
-  { id: 'amphitheater-gypsum', material: 'gypsum', label: 'Amphitheater wall veins', x: 600, z: -1840, radius: 4, tool: drill, uses: 2, stop: 6 },
+  { id: 'amphitheater-magnetite', material: 'magnetite', label: 'Amphitheater ripples', x: 760, z: -1780, radius: 4, tool: scoop, uses: 2, stop: 6 },
+  { id: 'amphitheater-gypsum', material: 'gypsum', label: 'Amphitheater wall veins', x: 599, z: -1832, radius: 4, tool: drill, uses: 2, stop: 6 },
   // Stop 7, canyon head.
   { id: 'narrows-gypsum', material: 'gypsum', label: 'Narrows foot veins', x: 1435, z: -1900, radius: 4, tool: drill, uses: 2, stop: 7 },
-  { id: 'head-opal', material: 'opal', label: 'Canyon head opal', x: 1555, z: -1990, radius: 4, tool: drill, uses: 2, stop: 7 },
-  { id: 'head-pebbles', material: 'river-pebbles', label: 'Canyon head gravel', x: 1555, z: -1970, radius: 4, tool: scoop, uses: 2, stop: 7 },
+  { id: 'head-opal', material: 'opal', label: 'Canyon head opal', x: 1568, z: -1969, radius: 4, tool: drill, uses: 2, stop: 7 },
+  { id: 'head-pebbles', material: 'river-pebbles', label: 'Canyon head gravel', x: 1556, z: -1963, radius: 4, tool: scoop, uses: 2, stop: 7 },
   { id: 'rim-opal', material: 'opal', label: 'South Rim opal', x: 1460, z: -1720, radius: 4, tool: drill, uses: 2, stop: 7 },
   { id: 'rim-drift', material: 'basalt-sand', label: 'South Rim drift', x: 1600, z: -1720, radius: 4, tool: scoop, uses: 3, stop: 7 },
   // Stop 8, Sinter Terrace and Ember Table.
@@ -130,10 +130,10 @@ export const deposits: readonly Deposit[] = [
   { id: 'sinter-olivine', material: 'olivine-sand', label: 'Sinter olivine sand', x: 2375, z: -1800, radius: 4, tool: scoop, uses: 2, stop: 8 },
   { id: 'table-olivine', material: 'olivine-sand', label: 'Ember Table olivine sand', x: 2520, z: -1795, radius: 4, tool: scoop, uses: 2, stop: 8 },
   { id: 'table-drift', material: 'basalt-sand', label: 'Ember Table drift', x: 2216, z: -1724, radius: 4, tool: scoop, uses: 3, stop: 8 },
-  // Stop 9, Umbra: silica crust by First Light, ice in the tube's shade (under the roof east of Middle Eye).
-  { id: 'skylight-opal', material: 'opal', label: 'First Light silica', x: 2370, z: -1440, radius: 4, tool: drill, uses: 2, stop: 9 },
-  { id: 'tube-ice', material: 'ice', label: 'Umbra Tube ice', x: 2700, z: -1512, radius: 4, tool: drill, uses: 2, stop: 9 },
-  { id: 'tube-ice-east', material: 'ice', label: 'Umbra Tube ice, east', x: 3000, z: -1580, radius: 4, tool: drill, uses: 2, stop: 9 },
+  // Stop 9, Umbra: silica crust by First Light, ice in the tube's shade.
+  { id: 'skylight-opal', material: 'opal', label: 'First Light silica', x: 2700, z: -1045, radius: 4, tool: drill, uses: 2, stop: 9 },
+  { id: 'tube-ice', material: 'ice', label: 'Umbra Tube ice', x: 2785, z: -1074, radius: 4, tool: drill, uses: 2, stop: 9 },
+  { id: 'tube-ice-east', material: 'ice', label: 'Umbra Tube ice, east', x: 3040, z: -1161, radius: 4, tool: drill, uses: 2, stop: 9 },
   { id: 'table-olivine-south', material: 'olivine-sand', label: 'Ember Table olivine sand, south', x: 2660, z: -1810, radius: 4, tool: scoop, uses: 2, stop: 9 },
   // Stop 10, foothills.
   { id: 'foothills-olivine', material: 'olivine-sand', label: 'Foothills olivine sand', x: 3650, z: -1680, radius: 4, tool: scoop, uses: 2, stop: 10 },

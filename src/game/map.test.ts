@@ -4,9 +4,10 @@ import { sites } from '../config/sites.ts'
 import { roverPlacement, terrainTuning } from '../config/tuning.ts'
 import upgradesJson from '../content/upgrades.json'
 import { radioTuning } from '../config/radio.ts'
-import { mapHeight, polygonDistance, resamplePolyline } from './map.ts'
-import { terrainHeight } from './terrain.ts'
-import { tubeRoof, tubeRoofObstacles, underTubeRoof } from './tube.ts'
+import { groundColor } from './groundColor.ts'
+import { compileMap, openingEdge, tubeDatum, mapHeight, polygonDistance, resamplePolyline } from './map.ts'
+import { surfaceHeight, terrainHeight } from './terrain.ts'
+import { tubeSections } from './tube.ts'
 
 /** Degrees the heading swings at b, going a → b → c. */
 function turn(a: PlanPoint, b: PlanPoint, c: PlanPoint): number {
@@ -56,6 +57,28 @@ describe('map layout', () => {
     }
   })
 
+  it('descends into the southern sand without a raised edge around Cinder Mons', () => {
+    for (const x of [3800, 4100, 4400, 5000, 5600]) {
+      let lowest = Infinity
+      for (let z = -500; z <= 200; z += 10) {
+        const height = terrainHeight(x, z, terrainTuning)
+        lowest = Math.min(lowest, height)
+        expect(height - lowest, `at ${x}, ${z}`).toBeLessThan(6)
+      }
+    }
+  })
+
+  it('keeps volcanic rock colour continuous across the cliff bedding elevations', () => {
+    const rgb = new Float32Array(3)
+    const normal = { x: -0.8, y: 0.6, z: 0 }
+    let previous = 0
+    for (let height = 550; height <= 580; height++) {
+      groundColor(4400, -1500, normal, terrainTuning, rgb, 0, height)
+      if (previous) expect(Math.abs(rgb[0] - previous)).toBeLessThan(0.002)
+      previous = rgb[0]
+    }
+  })
+
   // Each feature is checked against its own numbers in the layout, so the layout can be retuned.
   it('builds each feature at the height the layout gives it', () => {
     const quarry = mapLayout.quarry
@@ -78,14 +101,62 @@ describe('map layout', () => {
     }
   })
 
+  it('keeps the lake approach gradual below the South Rim', () => {
+    // Ten-metre rises along representative transects below the road.
+    for (const x of [300, 600, 900, 1200, 1500]) {
+      for (let north = 250; north < 1400 - x * 0.27; north += 10) {
+        const rise = heightAt([x, north + 10]) - heightAt([x, north])
+        expect(Math.abs(rise), `shore at ${x}, ${north}`).toBeLessThan(10)
+      }
+    }
+  })
+
+  it('drains through the Gate onto the lake bed and joins the wash above the falls', () => {
+    for (let x = -360; x <= 100; x += 5) {
+      expect(heightAt([x, 1560 + 0.21 * (x + 360)])).toBeLessThan(21)
+    }
+    const { stations } = mapLayout.canyons[0]
+    expect(stations.at(-1)!.at).toEqual(mapLayout.troughs[0].points.at(-1))
+    let previous = heightAt([1640, 1990])
+    for (const station of stations.filter((s) => s.at[0] > 1640)) {
+      const height = heightAt(station.at)
+      expect(height).toBeGreaterThan(previous)
+      expect(height - previous).toBeLessThan(65)
+      previous = height
+    }
+  })
+
+  it('leaves a narrow low channel between rising rubble banks', () => {
+    for (const [east, north] of [[300, 1770], [480, 1840], [700, 1800]]) {
+      const bed = heightAt([east, north])
+      for (const side of [-1, 1]) {
+        expect(heightAt([east, north + side * 8])).toBeCloseTo(bed, 0)
+        const toe = heightAt([east, north + side * 35])
+        expect(toe).toBeGreaterThan(bed + 3)
+        expect(heightAt([east, north + side * 65])).toBeGreaterThan(toe + 4)
+      }
+    }
+  })
+
+  it('preserves the slope across former canyon landing and sampling pads', () => {
+    const banks = [
+      [150, 1710], [130, 1690], [480, 1765], [835, 1880],
+      [600, 1840], [760, 1860], [1555, 1990], [1555, 1970],
+    ]
+    for (const [x, north] of banks) {
+      const heights = [heightAt([x, north - 4]), heightAt([x, north]), heightAt([x, north + 4])]
+      expect(Math.max(...heights) - Math.min(...heights), `${x}, ${north}`).toBeGreaterThan(0.1)
+    }
+  })
+
   it('carves each canyon floor to its stations, below its rims', () => {
     for (const canyon of mapLayout.canyons) {
+      const axis = canyon.axis === 'east' ? 0 : 1
+      let previous = -Infinity
       for (const station of canyon.stations) {
-        // The Temple stands on the centreline, so stations under a butte are skipped.
-        const underButte = mapLayout.mesas.some(
-          (mesa) => Math.hypot(mesa.at[0] - station.at[0], mesa.at[1] - station.at[1]) < mesa.radius,
-        )
-        if (underButte) continue
+        expect(station.at[axis]).toBeGreaterThan(previous)
+        expect(station.rimHalfWidth).toBeGreaterThan(station.halfWidth)
+        previous = station.at[axis]
         // Troughs such as Inlet Wash may dip a little into the floor where they meet it.
         expect(Math.abs(heightAt(station.at) - station.floor), `${canyon.name} at ${station.at}`).toBeLessThan(1)
         expect(station.rim).toBeGreaterThan(station.floor)
@@ -183,52 +254,61 @@ describe('Umbra Tube', () => {
   const tube = mapLayout.tube
   const along = (a: PlanPoint, b: PlanPoint, t: number) => plan([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
 
-  it('cuts its floor to the tube floor, under a roof, between the skylights', () => {
+  it('keeps a flyable floor and an intact plateau between the skylights', () => {
     expect(tube.floor).toBe(mapLayout.tubeFloor)
-    for (let i = 1; i < tube.points.length - 1; i += 1) {
+    for (let i = 2; i < tube.points.length - 1; i++) {
       const mid = along(tube.points[i - 1], tube.points[i], 0.5)
-      expect(terrainHeight(mid.x, mid.z, terrainTuning)).toBeCloseTo(tube.floor, 0)
-      expect(underTubeRoof(mid.x, mid.z, mapLayout)).toBe(true)
-    }
-    for (const piece of tubeRoof(mapLayout)) {
-      expect(piece.y - piece.halfHeight).toBeCloseTo(tube.ceiling, 6)
-      expect(piece.halfWidth).toBeGreaterThan(tube.halfWidth + tube.wall)
-    }
-    expect(tubeRoofObstacles(mapLayout).length).toBe(tubeRoof(mapLayout).length)
-  })
-
-  it('leaves each skylight open to the sky', () => {
-    for (const light of mapLayout.skylights) {
-      const at = plan(light.at)
-      expect(underTubeRoof(at.x, at.z, mapLayout), light.name).toBe(false)
+      const base = tubeDatum(mid.z, compileMap(mapLayout).tube)
+      expect(Math.abs(terrainHeight(mid.x, mid.z, terrainTuning) - base)).toBeLessThan(0.75)
+      expect(terrainHeight(mid.x, mid.z, terrainTuning, true)).toBeGreaterThan(base + 10)
     }
   })
 
-  it('roofs the trench all along, so nothing between skylights is open', () => {
-    for (let i = 1; i < tube.points.length; i += 1) {
-      for (let t = 0; t <= 1; t += 0.02) {
-        const at = along(tube.points[i - 1], tube.points[i], t)
-        const open = mapLayout.skylights.some((light) => {
-          const c = plan(light.at)
-          return Math.hypot(at.x - c.x, at.z - c.z) < light.radius
-        })
-        if (open) continue
-        for (const side of [-1, 0, 1]) {
-          const a = tube.points[i - 1]
-          const b = tube.points[i]
-          const length = Math.hypot(b[0] - a[0], b[1] - a[1])
-          const nx = ((b[1] - a[1]) / length) * (tube.halfWidth + tube.wall) * side
-          const nz = ((b[0] - a[0]) / length) * (tube.halfWidth + tube.wall) * side
-          expect(underTubeRoof(at.x + nx, at.z + nz, mapLayout), `${at.x},${at.z}`).toBe(true)
-        }
+  it('has two small skylights, a covered ice site and an open downhill outlet', () => {
+    const map = compileMap(mapLayout)
+    expect(map.skylights).toHaveLength(2)
+    for (const { p, radius } of map.skylights) {
+      expect(radius).toBeLessThan(tube.halfWidth)
+      expect(openingEdge(p.x, p.z, map)).toBeLessThan(-4)
+    }
+    const ice = sites['dim-eye']
+    expect(surfaceHeight(ice.x, ice.z, terrainTuning)).toBeGreaterThan(tube.ceiling)
+    const lip = map.tube.points[1]
+    for (let down = 0; down < 65; down += 2) {
+      const ground = terrainHeight(lip.x, lip.z + down, terrainTuning)
+      expect(surfaceHeight(lip.x, lip.z + down, terrainTuning)).toBeCloseTo(ground, 4)
+      expect(surfaceHeight(lip.x, lip.z + down, terrainTuning)).toBeLessThan(tube.floor - 40)
+    }
+  })
+
+  it('seals the arch to the surface along the interpolated edges of all three openings', () => {
+    const map = compileMap(mapLayout)
+    const openings = [map.tube.points[1], ...map.skylights.map(s => s.p)]
+    const crossings = openings.map(() => 0)
+    for (const { surface, ceiling, floor } of tubeSections(terrainTuning)) {
+      expect(ceiling.positions.every(Number.isFinite)).toBe(true)
+      expect(ceiling.indices).toEqual(surface.indices.slice().reverse())
+      const grid = floor.positions.length / 3
+      for (let i = grid; i < surface.positions.length / 3; i++) {
+        const [x, y, z] = surface.positions.slice(i * 3, i * 3 + 3)
+        expect(ceiling.positions.slice(i * 3, i * 3 + 3)).toEqual(new Float32Array([x, y, z]))
+        const at = openings.findIndex(p => Math.hypot(x - p.x, z - p.z) < 16)
+        expect(at).toBeGreaterThanOrEqual(0)
+        crossings[at]++
       }
+      const interior = new Set<number>()
+      for (let i = 0; i < grid; i++) {
+        if (openingEdge(surface.positions[i * 3], surface.positions[i * 3 + 2], map) < 0) interior.add(i)
+      }
+      expect(surface.indices.some(v => interior.has(v))).toBe(false)
     }
+    for (const count of crossings) expect(count).toBeGreaterThan(20)
   })
 
   it('ends at the choke: the floor rises to the roof', () => {
     const end = plan(tube.points[tube.points.length - 1])
     expect(terrainHeight(end.x, end.z, terrainTuning)).toBeGreaterThan(tube.ceiling)
-    expect(underTubeRoof(end.x, end.z, mapLayout)).toBe(true)
+    expect(openingEdge(end.x, end.z, compileMap(mapLayout))).toBeGreaterThan(0)
   })
 
   it('keeps Percy off the trench', () => {
@@ -244,7 +324,7 @@ describe('Umbra Tube', () => {
         const dx = b.x - a.x
         const dz = b.z - a.z
         const t = Math.min(1, Math.max(0, ((point.x - a.x) * dx + (point.z - a.z) * dz) / (dx * dx + dz * dz)))
-        expect(Math.hypot(point.x - a.x - dx * t, point.z - a.z - dz * t)).toBeGreaterThan(tube.roofHalfWidth + 15)
+        expect(Math.hypot(point.x - a.x - dx * t, point.z - a.z - dz * t)).toBeGreaterThan(tube.halfWidth + tube.wall + 15)
       }
     }
   })

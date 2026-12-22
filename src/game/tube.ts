@@ -1,107 +1,108 @@
-/**
- * Umbra Tube's roof. A heightfield cannot hold a cave, so the tube is a trench
- * cut to the tube floor (game/map.ts) under a roof of flat slabs from the
- * ceiling up to the ground beside it, open over the skylights. The same slabs
- * are drawn (scene/UmbraTube.tsx) and collided with (physics, as fixed boxes),
- * so the craft cannot fly out through the roof. World metres.
- */
-import type { MapLayout } from '../config/map.ts'
-import { compileMap, mapHeight } from './map.ts'
-import type { Obstacle } from './obstacles.ts'
+import { compileMap, openingEdge, tubeDatum, tubeFloorAt, type CompiledTube } from './map.ts'
+import { openingRim } from './rim.ts'
+import { fbm } from './noise.ts'
+import { terrainHeight, type TerrainConfig } from './terrain.ts'
 
-/** One roof slab: a box centred at (x, y, z), half-sizes, turned `yaw` about +y. Its long axis is local x. */
-export type RoofPiece = { x: number; y: number; z: number; halfLength: number; halfWidth: number; halfHeight: number; yaw: number }
-
-const cache = new WeakMap<MapLayout, RoofPiece[]>()
-
-/** Ground beside the trench along a piece, so the slab top meets it. */
-function groundBeside(layout: MapLayout, ax: number, az: number, bx: number, bz: number, reach: number): number {
-  const length = Math.hypot(bx - ax, bz - az)
-  const nx = -(bz - az) / length
-  const nz = (bx - ax) / length
-  let top = -Infinity
-  for (let k = 0; k <= 4; k += 1) {
-    const x = ax + ((bx - ax) * k) / 4
-    const z = az + ((bz - az) * k) / 4
-    for (const side of [-1, 1]) top = Math.max(top, mapHeight(x + nx * reach * side, z + nz * reach * side, layout))
-  }
-  return top
+export type RockMesh = { positions: Float32Array; indices: Uint32Array }
+export type TubeSection = {
+  ceiling: RockMesh
+  surface: RockMesh
+  floor: RockMesh
 }
 
-export function tubeRoof(layout: MapLayout): readonly RoofPiece[] {
-  const hit = cache.get(layout)
-  if (hit) return hit
-  const map = compileMap(layout)
-  const tube = map.tube
-  const roof = layout.tube.roofHalfWidth
-  // How far the roof stops short of a skylight centre: its corners just reach the rim.
-  const gapAt = (p: { x: number; z: number }) => {
-    const light = map.skylights.find((s) => Math.hypot(s.p.x - p.x, s.p.z - p.z) < 1)
-    return light ? Math.sqrt(Math.max(0, light.radius ** 2 - roof ** 2)) : 0
-  }
-  const pieces: RoofPiece[] = []
-  for (let i = 1; i < tube.points.length; i += 1) {
-    const a = tube.points[i - 1]
-    const b = tube.points[i]
-    const length = Math.hypot(b.x - a.x, b.z - a.z)
-    const dx = (b.x - a.x) / length
-    const dz = (b.z - a.z) / length
-    const last = i === tube.points.length - 1
-    const start = gapAt(a)
-    // Past the east end, far enough to cover the trench's rounded end.
-    const end = last ? length + tube.halfWidth + tube.wall + 1 : length - gapAt(b)
-    const count = Math.max(1, Math.ceil((end - start) / layout.tube.roofPiece))
-    const step = (end - start) / count
-    for (let k = 0; k < count; k += 1) {
-      const s0 = start + step * k
-      const s1 = s0 + step
-      const ax = a.x + dx * s0
-      const az = a.z + dz * s0
-      const bx = a.x + dx * s1
-      const bz = a.z + dz * s1
-      const top = Math.max(tube.ceiling + 1, groundBeside(layout, ax, az, bx, bz, roof + 1) + 0.3)
-      pieces.push({
-        x: (ax + bx) / 2,
-        y: (tube.ceiling + top) / 2,
-        z: (az + bz) / 2,
-        // A little overlap so neighbouring slabs leave no slit.
-        halfLength: step / 2 + 0.3,
-        halfWidth: roof,
-        halfHeight: (top - tube.ceiling) / 2,
-        yaw: Math.atan2(-dz, dx),
-      })
+function smooth(t: number) {
+  const u = Math.max(0, Math.min(1, t))
+  return u * u * (3 - 2 * u)
+}
+
+/** Vary the crown height, steepness and overhang independently. In
+ * pinched sections the upper wall starts curving in just above the floor. */
+function vault(x: number, z: number, ratio: number, edge: number, top: number, tube: CompiledTube) {
+  const base = tubeDatum(z, tube)
+  const height = tube.ceiling - tube.floor + 3.8 * fbm(x, z, 29, 3, 761)
+  const exponent = 2.8 + 2 * fbm(x, z, 17, 2, 780)
+  const shoulder = Math.min(1, ratio) ** exponent
+  const ribs = fbm(x, z, 5, 4, 783) * 2.4 + fbm(x, z, 1.6, 2, 789) * 0.95
+  const arch = base + Math.max(0, height * (1 - shoulder) + ribs)
+  return top + (Math.min(top - 0.5, arch) - top) * smooth(edge / 2.1)
+}
+
+const cache = new WeakMap<TerrainConfig, TubeSection[]>()
+
+/** Same metre grid and diagonal as the streamed ground. Only the lower
+ * faces are drawn here. The upper faces fill the gap in the physics field. */
+export function tubeSections(config: TerrainConfig): TubeSection[] {
+  const known = cache.get(config)
+  if (known) return known
+  if (!config.map) return []
+  const map = compileMap(config.map)
+  const { tube } = map
+  const sections: TubeSection[] = []
+  const margin = Math.max(tube.halfWidth, ...map.skylights.map(s => s.radius)) + 28
+  const start = Math.floor(tube.reach.minX - margin)
+  const end = Math.ceil(tube.reach.maxX + margin)
+  for (let left = start; left < end; left += 96) {
+    const top: number[] = [], roof: number[] = [], floor: number[] = []
+    const lower: number[] = []
+    const edgeDistances: number[] = []
+    // Restrict grid work to the segments crossing this section.
+    const zs: number[] = []
+    for (let i = 1; i < tube.points.length; i++) {
+      const a = tube.points[i - 1]
+      const b = tube.points[i]
+      if (Math.max(a.x, b.x) < left - margin || Math.min(a.x, b.x) > left + 96 + margin) continue
+      zs.push(a.z, b.z)
     }
+    const z0 = Math.floor(Math.min(...zs) - margin)
+    const z1 = Math.ceil(Math.max(...zs) + margin)
+    let previous = new Map<number, number>()
+    for (let x = left; x <= left + 96; x++) {
+      const column = new Map<number, number>()
+      for (let z = z0; z <= z1; z++) {
+        const edge = openingEdge(x, z, map)
+        const hit = tubeFloorAt(x, z, tube, 3)
+        if (!hit && edge > 10) continue
+        if (z > tube.points[1].z + 4) continue
+        const y = terrainHeight(x, z, config, true)
+        const bottom = hit || edge < 5 ? terrainHeight(x, z, config) : y
+        const d = hit ? hit.distance / hit.width : 1
+        const ceiling = vault(x, z, d, edge, y, tube)
+        const v = edgeDistances.length
+        column.set(z, v)
+        edgeDistances.push(edge)
+        top.push(x, y, z)
+        roof.push(x, ceiling, z)
+        // Bury the ends of the lower wall in the arch, never in the surface.
+        const cap = tubeDatum(z, tube) + tube.ceiling - tube.floor + 4
+        // Rejoin the hillside exactly at the fan. Elsewhere keep the lower
+        // mesh below the plateau to avoid flicker when terrain LOD changes.
+        floor.push(x, edge <= 0 ? bottom : Math.min(bottom, cap, y - 0.3), z)
+        const a = previous.get(z - 1), b = previous.get(z), c = column.get(z - 1)
+        if (b === undefined || c === undefined) continue
+        if (a !== undefined) lower.push(a, b, c)
+        lower.push(b, v, c)
+      }
+      previous = column
+    }
+    if (!lower.length) continue
+    const clip = openingRim(edgeDistances, edgeDistances.length)
+    for (let i = 0; i < lower.length; i += 3) {
+      clip.triangle(lower[i], lower[i + 1], lower[i + 2])
+    }
+    const plateau = new Float32Array(top)
+    sections.push({
+      surface: { positions: clip.extend(plateau, 3), indices: new Uint32Array(clip.indices) },
+      ceiling: { positions: clip.extend(new Float32Array(roof), 3, plateau), indices: new Uint32Array(clip.indices.reverse()) },
+      floor: { positions: new Float32Array(floor), indices: new Uint32Array(lower) },
+    })
   }
-  cache.set(layout, pieces)
-  return pieces
+  cache.set(config, sections)
+  return sections
 }
 
-/** The roof as fixed boxes for the collision world. Rock, so a blade strike from below is a crash. */
-export function tubeRoofObstacles(layout: MapLayout): Obstacle[] {
-  return tubeRoof(layout).map((piece) => ({
-    kind: 'box',
-    surface: 'rock',
-    solid: true,
-    cx: piece.x,
-    cy: piece.y,
-    cz: piece.z,
-    hx: piece.halfLength,
-    hy: piece.halfHeight,
-    hz: piece.halfWidth,
-    yaw: piece.yaw,
-  }))
-}
-
-/** True when (x, z) is under a roof slab: inside the tube, out of the sky. */
-export function underTubeRoof(x: number, z: number, layout: MapLayout): boolean {
-  return tubeRoof(layout).some((piece) => {
-    const c = Math.cos(piece.yaw)
-    const s = Math.sin(piece.yaw)
-    const dx = x - piece.x
-    const dz = z - piece.z
-    // Inverse of the yaw rotation: local x along the piece, local z across it.
-    const along = dx * c - dz * s
-    const across = dx * s + dz * c
-    return Math.abs(along) <= piece.halfLength && Math.abs(across) <= piece.halfWidth
-  })
+export function tubeRoofObstacles(config: TerrainConfig) {
+  return tubeSections(config).flatMap(({ surface, ceiling }) => [
+    { ...surface, kind: 'mesh' as const, surface: 'ground' as const },
+    { ...ceiling, kind: 'mesh' as const, surface: 'rock' as const },
+  ])
 }

@@ -1,7 +1,8 @@
+import { canyonRubble } from './map.ts'
 import { fbm, hash2 } from './noise.ts'
 import { playCoverage, playDetail } from './playArea.ts'
 import { eulerXYZToQuat, quatMul, quatNormalize, type Quat } from './quat.ts'
-import { terrainBounds, terrainLocalHeight, terrainNormal, terrainRockiness, type TerrainConfig } from './terrain.ts'
+import { surfaceHeight, terrainBounds, terrainLocalHeight, terrainNormal, terrainRockiness, type TerrainConfig } from './terrain.ts'
 import { clamp } from './vec.ts'
 
 export type ScatterRole = 'pebble' | 'cobble' | 'stone' | 'slab' | 'boulder' | 'paver' | 'flag'
@@ -61,6 +62,11 @@ const layers: readonly ScatterLayer[] = [
   { role: 'cobble', spacing: 2.05, salt: 29, pack: 0.9, jitter: 1.08, tilt: 0.1 },
   { role: 'pebble', spacing: 0.6, salt: 11, pack: 0.92, jitter: 0.98, tilt: 0.16 },
 ]
+
+// Extra fallen blocks share the usual collision, spacing and landing exclusions.
+const talusChance: Partial<Record<ScatterRole, number>> = {
+  boulder: 0.52, slab: 0.68, stone: 0.89, cobble: 0.66,
+}
 
 const roundBoulders = new Set(['models/rocks/boulder_b.glb', 'models/rocks/boulder_pale.glb'])
 
@@ -169,7 +175,7 @@ function sampleNext(site: Site): void {
   else if (site.known === 2) site.rockiness = terrainRockiness(x, z, config)
   else if (site.known === 3) site.rise = groundBias(terrainLocalHeight(x, z, config), 0).rise
   else {
-    const normal = terrainNormal(x, z, config)
+    const normal = terrainNormal(x, z, config, surfaceHeight)
     site.steep = groundBias(0, Math.acos(clamp(normal.y, -1, 1))).steep
   }
   site.known += 1
@@ -359,6 +365,7 @@ export function scatterRocks(
 
   for (let layerIndex = 0; layerIndex <= lastLayer; layerIndex += 1) {
     const layer = layers[layerIndex]
+    const rubble = talusChance[layer.role] ?? 0
     const keep = !roles || roles.has(layer.role)
     const choices = byRole.get(layer.role)
     if (!choices || choices.length === 0) continue
@@ -380,7 +387,9 @@ export function scatterRocks(
         site.x = x
         site.z = z
         site.known = 0
-        if (!rollPasses(layer.role, roll, site)) continue
+        if (!rollPasses(layer.role, roll, site)) {
+          if (!config.map || roll >= rubble || roll >= rubble * canyonRubble(x, z, config.map)) continue
+        }
 
         const asset = choices[Math.floor(hash2(ix, iz, layer.salt + 9) * choices.length)]
         const spec = asset === undefined ? undefined : assets[asset]

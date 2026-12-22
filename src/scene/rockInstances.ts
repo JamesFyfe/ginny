@@ -3,7 +3,7 @@ import { rockAssets, rockLodSettings } from '../config/rocks.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { buildLodGrid, type LodGrid } from '../game/rockLod.ts'
 import { rockOrientation, type RockInstance } from '../game/rocks.ts'
-import { terrainHeight } from '../game/terrain.ts'
+import { surfaceHeight } from '../game/terrain.ts'
 
 /** Every placement of one rock asset, ready to copy into an instance buffer. */
 export type RockVariantData = {
@@ -16,7 +16,7 @@ export type RockVariantData = {
 }
 
 const dummy = new Object3D()
-const groundAt = (x: number, z: number) => terrainHeight(x, z, terrainTuning)
+const groundAt = (x: number, z: number) => surfaceHeight(x, z, terrainTuning)
 const tint = new Color()
 const lightDust = new Color('#e6d4c0')
 const darkDust = new Color('#b89a80')
@@ -34,7 +34,7 @@ export function buildVariants(rocks: readonly RockInstance[]): RockVariantData[]
     const zs = new Float32Array(count)
     for (let index = 0; index < count; index += 1) {
       const rock = group[index]
-      const ground = terrainHeight(rock.x, rock.z, terrainTuning)
+      const ground = surfaceHeight(rock.x, rock.z, terrainTuning)
       const y = ground - rock.sink
       const turn = rockOrientation(rock, groundAt, rockAssets[rock.asset].radius * rock.scale, ground)
       dummy.position.set(rock.x, y, rock.z)

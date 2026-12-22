@@ -5,7 +5,7 @@
  * Row 0 is the north edge (smallest z).
  */
 import { groundColor } from './groundColor.ts'
-import { terrainHeight, type TerrainConfig } from './terrain.ts'
+import { surfaceHeight, type TerrainConfig } from './terrain.ts'
 
 export type MapImage = { width: number; height: number; rgba: Uint8ClampedArray }
 
@@ -32,7 +32,7 @@ export function buildMapImage(config: TerrainConfig, bounds: MapImageBounds, met
   for (let row = 0; row < height; row += 1) {
     const z = bounds.minZ + (row + 0.5) * metresPerPixel
     for (let col = 0; col < width; col += 1) {
-      heights[row * width + col] = terrainHeight(bounds.minX + (col + 0.5) * metresPerPixel, z, config)
+      heights[row * width + col] = surfaceHeight(bounds.minX + (col + 0.5) * metresPerPixel, z, config)
     }
   }
   const at = (row: number, col: number) =>
