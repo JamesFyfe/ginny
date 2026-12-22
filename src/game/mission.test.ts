@@ -306,7 +306,7 @@ describe('judgeShot', () => {
   it('never takes a picture for an arrive shot: landing in the circle is the shot', () => {
     const hop = def('first-hop')
     const site = sites['first-hop']
-    expect(hop.shots).toEqual([{ label: 'Land on the west ridge', site: 'first-hop', radius: 4, landed: true, arrive: true, bytes: 0 }])
+    expect(hop.shots).toEqual([{ label: 'Land on the west ridge', site: 'first-hop', radius: 9, landed: true, arrive: true, bytes: 0 }])
     expect(judgeShot(hop.shots[0], landedCtx(site.x + 1, site.z))).toMatchObject({ reason: 'arrive' })
   })
 

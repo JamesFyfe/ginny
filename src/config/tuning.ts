@@ -152,7 +152,8 @@ export const terrainTuning = {
   hills: [
     { x: 10, z: -76, radius: 18, height: 3.2, yaw: 0.2, stretch: 2.5, seed: 3 },
     { x: 72, z: 28, radius: 16, height: 2.6, yaw: 1.15, stretch: 2.2, seed: 11 },
-    { x: -78, z: -34, radius: 26, height: 7.4, yaw: 2.0, stretch: 2.35, seed: 19, flat: 0.26 },
+    // A broad level top (about 21 × 31 m) so a landing anywhere inside its ring of stones counts.
+    { x: -78, z: -34, radius: 30, height: 7.4, yaw: 2.0, stretch: 1.5, seed: 19, flat: 0.35 },
     { x: -36, z: 74, radius: 15, height: 2.8, yaw: 0.55, stretch: 2.4, seed: 27 },
   ],
   rockWavelength: 26,

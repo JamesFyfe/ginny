@@ -584,9 +584,16 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
   if (raw.percyHold !== undefined && typeof raw.percyHold !== 'boolean') {
     throw new Error(`${where}: "percyHold" must be true or false`)
   }
-  const briefing = resolveBriefing(requireString(raw, 'briefing', where), stop, where)
+  // Percy's place along the next leg while this mission is up, and how long it should take (config/holds.ts).
+  const holdAt = raw.holdAt
+  if (holdAt !== undefined && typeof holdAt !== 'string' && !(typeof holdAt === 'number' && holdAt >= 0 && holdAt <= 1)) {
+    throw new Error(`${where}: "holdAt" must be a fraction 0–1 of the next leg, or a site id`)
+  }
+  const minutes = optionalNumber(raw, 'minutes', where)
+  if (minutes !== undefined && !(minutes > 0)) throw new Error(`${where}: "minutes" must be positive`)
+  const briefing = resolveBriefing(requireString(raw, 'briefing', where), stop, where, holdAt)
   const objective =
-    raw.objective === undefined ? briefing : resolveBriefing(requireString(raw, 'objective', where), stop, where)
+    raw.objective === undefined ? briefing : resolveBriefing(requireString(raw, 'objective', where), stop, where, holdAt)
   return {
     id,
     title: requireString(raw, 'title', where),

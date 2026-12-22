@@ -50,7 +50,7 @@ export const playArea: PlayAreaLayout = {
     { at: mapLayout.quarry.at, radius: mapLayout.quarry.radius + 200 },
     // Side trips off the drive.
     { at: [-402, 1170], radius: 260 }, // Slipface Hollow
-    { at: [16, 756], radius: 280 }, // Fracture pavement
+    { at: [-655, 625], radius: 220 }, // Fracture pavement
     { at: [-1158, 1402], radius: 320 }, // Stillwater
     // Sinter, Umbra and the tube.
     { at: [2700, 1550], radius: 550 },

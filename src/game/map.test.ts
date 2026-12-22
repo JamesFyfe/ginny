@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { mapLayout, plan, roverRoutePlan, routeStops, type PlanPoint } from '../config/map.ts'
 import { sites } from '../config/sites.ts'
+import { holdPoint, percyHolds } from '../config/holds.ts'
+import missionsJson from '../content/missions.json'
 import { roverPlacement, terrainTuning } from '../config/tuning.ts'
 import upgradesJson from '../content/upgrades.json'
 import { radioTuning } from '../config/radio.ts'
@@ -192,26 +194,48 @@ describe('route shape', () => {
     }
   })
 
-  it('puts stop 1 on the way to the Knolls, about 530 m north-west of the pad and 285 m short of them', () => {
+  it('puts stop 1 on the way to the Knolls, about 360 m north-west of the pad and 375 m short of them', () => {
     expect(roverRoutePlan[1]).toEqual(routeStops[0].at)
     const [east, north] = routeStops[0].at
-    expect(Math.hypot(east, north)).toBeGreaterThan(480)
-    expect(Math.hypot(east, north)).toBeLessThan(580)
+    expect(Math.hypot(east, north)).toBeGreaterThan(300)
+    expect(Math.hypot(east, north)).toBeLessThan(380)
     expect(east).toBeLessThan(0)
     expect(north).toBeGreaterThan(0)
     const knolls = roverRoutePlan.findIndex((point) => point[0] === routeStops[1].at[0] && point[1] === routeStops[1].at[1])
     let drive = 0
     for (let i = 2; i <= knolls; i += 1) drive += Math.hypot(roverRoutePlan[i][0] - roverRoutePlan[i - 1][0], roverRoutePlan[i][1] - roverRoutePlan[i - 1][1])
-    expect(drive).toBeGreaterThan(250)
-    expect(drive).toBeLessThan(320)
+    expect(drive).toBeGreaterThan(340)
+    expect(drive).toBeLessThan(420)
+  })
+
+  it('sends Percy north round Fork Butte, with the fracture pavement on the south side', () => {
+    const butte = mapLayout.mesas.find((mesa) => mesa.at[0] === -605)!
+    // Tall enough to hide the way west from Percy at its foot.
+    expect(heightAt(butte.at) - heightAt([butte.at[0], butte.at[1] + butte.radius * 1.4])).toBeGreaterThan(25)
+    const knolls = roverRoutePlan.findIndex((point) => point[0] === routeStops[1].at[0] && point[1] === routeStops[1].at[1])
+    const rim = roverRoutePlan.findIndex((point) => point[0] === routeStops[2].at[0] && point[1] === routeStops[2].at[1])
+    const around = roverRoutePlan.slice(knolls + 1, rim)
+    // Every point between the Knolls and the rim passes the butte on its north side, clear of it.
+    for (const point of around.filter((p) => Math.abs(p[0] - butte.at[0]) < butte.radius * 1.5)) {
+      expect(point[1], `${point}`).toBeGreaterThan(butte.at[1] + butte.radius)
+    }
+    // The pavement lies south of the butte, across the straight way to the rim.
+    const pavement = compileMap(mapLayout).fracture.poly
+    const south = plan([butte.at[0], butte.at[1] - butte.radius - 40])
+    expect(polygonDistance(south.x, south.z, pavement.points)).toBeLessThan(0)
   })
 })
 
 describe('stop 1 sites', () => {
-  it('keeps each one its distance from the stop', () => {
-    expect(fromStop1(sites.spherules)).toBeCloseTo(65, -1)
-    expect(fromStop1(sites['pedestal-crater'])).toBeCloseTo(150, -1)
-    expect(fromStop1(sites['float-rock'])).toBeCloseTo(190, -1)
+  it('sits near where Percy waits for its mission', () => {
+    for (const id of ['spherule-patch', 'float-rock', 'pedestal-crater', 'ventifacts', 'dust-devil-tracks', 'basalt-sand'] as const) {
+      const hold = percyHolds[id]
+      const at = holdPoint(hold.stop, hold.at)
+      for (const shot of missionsJson.find((mission) => mission.id === id)!.shots) {
+        const site = sites[(shot as { site: keyof typeof sites }).site]
+        expect(Math.hypot(site.x - at.x, site.z - at.z), `${id}: ${site.id}`).toBeLessThan(130)
+      }
+    }
   })
 
   // The float rock and the grains are drawn from the sites themselves (SiteFeatures).
@@ -224,7 +248,7 @@ describe('stop 1 sites', () => {
   })
 
   it('stays clear of the pad missions and the crater chain', () => {
-    const pad = ['first-hop', 'ventifacts', 'tracks-1', 'tracks-2', 'tracks-3'] as const
+    const pad = ['first-hop', 'ventifacts', 'tracks-1', 'tracks-2'] as const
     const chain = mapLayout.craters.slice(0, 5)
     for (const id of ['spherules', 'pedestal-crater', 'float-rock'] as const) {
       const site = sites[id]

@@ -87,16 +87,16 @@ const drill = 'drill' as const
 
 export const deposits: readonly Deposit[] = [
   // Stop 1, Silt Flats: three of the dark spherule stains, and a sand drift.
-  { id: 'flats-glass-west', material: 'spherule-glass', label: 'Spherule stain, west', x: -350, z: -390, radius: 4, tool: scoop, uses: 2, stop: 1 },
-  { id: 'flats-glass-east', material: 'spherule-glass', label: 'Spherule stain, east', x: -195, z: -460, radius: 4, tool: scoop, uses: 2, stop: 1 },
-  { id: 'flats-glass-south', material: 'spherule-glass', label: 'Spherule stain, south', x: -400, z: -440, radius: 4, tool: scoop, uses: 2, stop: 1 },
-  { id: 'flats-drift', material: 'basalt-sand', label: 'Silt Flats drift', x: -275, z: -505, radius: 4, tool: scoop, uses: 3, stop: 1 },
+  { id: 'flats-glass-west', material: 'spherule-glass', label: 'Spherule stain, west', x: -260, z: -250, radius: 4, tool: scoop, uses: 2, stop: 1 },
+  { id: 'flats-glass-east', material: 'spherule-glass', label: 'Spherule stain, east', x: -105, z: -320, radius: 4, tool: scoop, uses: 2, stop: 1 },
+  { id: 'flats-glass-south', material: 'spherule-glass', label: 'Spherule stain, south', x: -310, z: -300, radius: 4, tool: scoop, uses: 2, stop: 1 },
+  { id: 'flats-drift', material: 'basalt-sand', label: 'Silt Flats drift', x: -185, z: -365, radius: 4, tool: scoop, uses: 3, stop: 1 },
   // Stop 2, Knolls: river gravel on the knoll tops.
   { id: 'east-knoll-pebbles', material: 'river-pebbles', label: 'East knoll gravel', x: -103, z: -640, radius: 4, tool: scoop, uses: 2, stop: 2 },
   { id: 'north-knoll-pebbles', material: 'river-pebbles', label: 'North knoll gravel', x: -482.3, z: -916, radius: 4, tool: scoop, uses: 2, stop: 2 },
   { id: 'knolls-drift', material: 'basalt-sand', label: 'Knolls drift', x: -380, z: -640, radius: 4, tool: scoop, uses: 3, stop: 2 },
   // Stop 3, Quarry rim: gravel on the south-west knoll, nodules and sand on the crater floor.
-  { id: 'west-knoll-pebbles', material: 'river-pebbles', label: 'South-west knoll gravel', x: -555, z: -582, radius: 4, tool: scoop, uses: 2, stop: 3 },
+  { id: 'west-knoll-pebbles', material: 'river-pebbles', label: 'South-west knoll gravel', x: -555, z: -522, radius: 4, tool: scoop, uses: 2, stop: 3 },
   { id: 'quarry-nodules', material: 'hematite', label: 'Quarry floor nodules', x: -1130, z: -600, radius: 4, tool: scoop, uses: 2, stop: 3 },
   { id: 'quarry-clay', material: 'clay', label: 'Quarry floor clay', x: -1280, z: -700, radius: 4, tool: scoop, uses: 2, stop: 3 },
   { id: 'quarry-sand', material: 'basalt-sand', label: 'Quarry floor sand', x: -1200, z: -480, radius: 4, tool: scoop, uses: 3, stop: 3 },

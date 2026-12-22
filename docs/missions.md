@@ -16,7 +16,7 @@ The board shows one chain mission at a time. Purpose replaces Required/Optional.
 - **Saved photos.** Every picture keeps a small record of how it was taken: camera pose and zoom, height, air, ground or pad, sun, and light. The save holds the latest 200 (`savedPhotoTuning`). Matching is in `src/game/savedPhoto.ts`. When an open shot can be taken now (only the next one if `ordered`) and a saved photo passes the shutter's own judge for it, the step reads "Saved photo fits" and offers **Use saved photo**, with the gallery thumbnail. Using it counts exactly like a fresh picture, and the file queues as usual. A photo counts once per mission. Only shots of a fixed site can match. A shot that needs Percy, the dust devil, a sample, a reading, an arrival, or any condition the matcher does not know never matches.
 - Each picture becomes a file for Percy. Files start sending only once every picture for that mission is in. The link runs only on the ground with the rotors stopped, in radio range. The panel does not charge while the rotors turn either.
 - A mission completes when all its files reach Percy, or, for sample missions, when Percy's **analysis** returns as well. Insight is paid then, the same however long it took: there is no reward for speed. Insight follows how much science or information the mission gained. Test pictures and hops pay about 2–10. A sample whose analysis names a finding pays more.
-- **Available** when the previous mission in the chain is complete, any needed find has happened, and its upgrades are owned. Percy holds near the mission area while a chain mission with `percyHold` is active, so the player can use Percy as a landmark ([percy.md](percy.md)). Missions that need Percy driving set `percyHold` false.
+- **Available** when the previous mission in the chain is complete, any needed find has happened, and its upgrades are owned. Percy holds near the mission area while a chain mission with `percyHold` is active, so the player can use Percy as a landmark ([percy.md](percy.md)). Missions that need Percy driving set `percyHold` false. A mission with `holdAt` (a fraction of the leg toward the next stop, or a site id) and `minutes` (expected play time) has Percy drive on to that point, timed to arrive about when the mission should be done; an area's last mission holds at the next stop ([percy.md](percy.md#driving)). Briefing distances and directions measure from where Percy waits.
 - Nothing waits on Earth. In the fiction, the team plans ahead, contingencies included, and uplinks while Percy drives. The light-time delay is never shown. The only planned waits are Percy's analyses, which the player sleeps through while charging.
 
 ### Finding the target
@@ -114,7 +114,7 @@ Percy is parked beside the landing pad, and Ginny starts on the ground next to i
 | --- | --- | --- | --- | --- | --- |
 | Check on Percy | `test-flight` | Capability | Percy in the picture from where Ginny sits (`fromPad` also allows the deck pad). **No flight.** The file sends where she sits | | 3 |
 | First hop | `five-metre-hop` | Capability | Two steps: climb to 5 m (`reach`), then land on the ground (`ground`: Percy's pad does not count) | Check on Percy | 2 |
-| Land on the hill | `first-hop` | Capability | Land on a nearby hill the briefing names, using Percy as a landmark | First hop | 4 |
+| Land on the hill | `first-hop` | Capability | Land anywhere inside the stone ring on a nearby hill's flat top (9 m radius), using Percy as a landmark | First hop | 4 |
 | Land on Percy and charge | `land-on-pad` | Capability | Land on Percy's deck pad, then charge to 90% (`charge`). Percy sets off for Silt Flats after it | Land on the hill | 5 |
 | Ventifacts | `ventifacts` | Science | The biggest cluster of wind-cut rocks near Percy's drive, in the picture from within 10 m and at least 5 m from the rocks | Land on Percy and charge | 8 |
 | Dust-devil tracks | `dust-devil-tracks` | Science | Two tracks at least 50 m apart. The briefing locates the first; the second is described relative to the first. Leads into the later dust devil | Ventifacts | 10 |
@@ -125,7 +125,7 @@ The pad pays for the Backup cell and the Sample scoop ([upgrades.md](upgrades.md
 
 ## Silt Flats (stop 1)
 
-About 530 m north-west of the pad, between a hummock and the pedestal crater. Teaches finding a stain from the briefing, the first sample, and the first workshop material.
+About 370 m north-west of the pad, beside a hummock. The float rock and pedestal crater lie along the drive on toward the Knolls. Teaches finding a stain from the briefing, the first sample, and the first workshop material.
 
 | Mission | id | Purpose | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
@@ -141,8 +141,8 @@ Teaches landing on high ground. First water evidence.
 | Mission | id | Purpose | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
 | Rounded pebbles | `rounded-pebbles` | Story, resource | Opened by Percy's find. Photograph the pebble patch on the knoll top, then scoop. Analysis: river-rounded | Secondary chain, find `pebbles` | 30 |
-| Why the route bends | `route-bend` | Percy, science | **Scout.** Fracture pavement, its edge, then the rim track, in order. Three different places along the next drive | Rounded pebbles | 22 |
-| Island tops | `island-tops` | Capability | Land on one knoll summit | Why the route bends | 14 |
+| Scout Percy's path | `route-bend` | Percy, science | **Scout.** Percy waits east of Fork Butte and cannot see round it. Photograph the south side (the fracture pavement), then the north side (clear), each from at least 50 m up. Percy then goes north | Rounded pebbles | 22 |
+| Island tops | `island-tops` | Capability | Land on one knoll summit | Scout Percy's path | 14 |
 | Boulder tracks | `boulder-tracks` | Science | One picture of the boulder track on a knoll slope | Island tops | 12 |
 
 The pebble patch and the boulder track have placeholder stones (`siteScatters` in `src/config/sites.ts`) until they get models.
