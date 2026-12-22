@@ -250,6 +250,8 @@ export const routeKeepOuts: readonly RockKeepOut[] = roverDriveLine.slice(1).map
 export const roverArmTuning = {
   /** Joint speed while doing science, rad/s: slow and deliberate. */
   scienceSpeed: 0.35,
+  /** Slowest joint speed while folding or unfolding, rad/s: the elbow's long way round is most of a turn. */
+  foldSpeed: 0.7,
   /** Joint speed while cleaning Ginny, rad/s, so the whole job takes seconds. */
   cleanSpeed: 1.1,
   /** Joints slow down over their last this-many radians, so moves settle rather than stop dead. */
@@ -260,10 +262,21 @@ export const roverArmTuning = {
    */
   ready: { x: -0.45, y: 0.85, z: -2.3 },
   /**
-   * Ready pose for jobs on Ginny on the deck pad: the arm stays up, over the deck,
-   * pointing back toward her, instead of dropping in front of the rover.
+   * Jobs on Ginny on the deck pad unfold to this pose instead (and fold from it): the
+   * tool up on the left side, ahead of the deck, well clear of the mast on the right.
+   * The arm swings between the front and the pad only through here, round the left.
+   */
+  sideReady: { x: -1.1, y: 1.75, z: -1.45 },
+  /**
+   * Last waypoint before a job on Ginny: the tool up over the deck, left of the mast
+   * head, pointing back toward her.
    */
   rearReady: { x: -0.18, y: 2.28, z: -0.42 },
+  /**
+   * A solve keeps last frame's elbow bend unless the other bend clips this much less
+   * (summed penetration, metres): swapping bends mid-move swings the whole arm.
+   */
+  keepBendSlack: 0.03,
   /**
    * Joint groups, by index into armJoints (shoulder turn, shoulder lift, elbow, wrist,
    * turret), moved one group at a time between the stow and the ready pose. Folding
@@ -273,16 +286,9 @@ export const roverArmTuning = {
    * drags the turret or forearm through the shoulder.
    */
   unfoldOrder: [[0], [1, 2], [3, 4]] as readonly (readonly number[])[],
-  /**
-   * Unfold toward Ginny on the pad: lift and open the elbow first so the arm stays
-   * up, then yaw the shoulder back toward her, then the wrist.
-   */
-  rearUnfoldOrder: [[1, 2], [0], [3, 4]] as readonly (readonly number[])[],
   /** Seconds a fold or unfold stage may run before its joints are set to the goal, so it can never hang. */
   stageTimeout: 8,
   foldOrder: [[3, 4], [1, 2], [0]] as readonly (readonly number[])[],
-  /** Fold after a pad job: wrist, then yaw back to the stow heading while still up, then lower. */
-  rearFoldOrder: [[3, 4], [0], [1, 2]] as readonly (readonly number[])[],
   /** Where the tool works the ground, in the rover's frame: x right, z back (nose is -z). */
   workSpot: { x: -0.5, z: -2.05 },
   /** Close-up spots WATSON visits in turn, metres from workSpot, and seconds at each. */
@@ -307,7 +313,7 @@ export const roverArmTuning = {
     forearm: 0.08,
     turret: 0.16,
     mast: 0.12,
-    head: 0.34,
+    head: 0.26,
     padPad: 0.06,
   },
   /**
@@ -379,7 +385,7 @@ export const roverVisitTuning = {
  * (charge, hand-over, workshop, cleaning, the save). The model is
  * public/models/deck_pad.glb from scripts/generate-pad.py; its sizes match these.
  * Rover frame (x right, y up from the wheels' contact, z back), metres. Her feet span
- * 0.58 m and her rotors 1.2 m; the mast head is about 1 m from the pad's centre.
+ * 0.58 m and her rotors 1.2 m; the mast head is about 1.1 m from the pad's centre.
  */
 export const roverPadTuning = {
   /**
@@ -387,12 +393,17 @@ export const roverPadTuning = {
    * Off restores the old rule: landed on the ground within campaignTuning.armRadius.
    */
   useFromPad: true,
-  /** Centre of the pad's top: the joint at the top of the arm. The tallest antenna under it (UHF) reaches 1.85 m. */
-  x: 0,
+  /**
+   * Centre of the pad's top: the joint at the top of the arm. The tallest antenna under
+   * it (UHF) reaches 1.85 m. Set back and a little left, so her rotors (0.6 m) keep
+   * about half a metre from the mast head; the folded arm misses the bump on the deck
+   * at x 0, and the folded tube ends short of the RTG (z 0.93).
+   */
+  x: -0.08,
   y: 1.9,
-  z: 0.5,
+  z: 0.65,
   /** The open pad's radius: the tube's length plus a little. Room for her 0.58 m feet with a good margin. */
-  radius: 0.81,
+  radius: 0.94,
   /** The collision disc under the pad's top reaches down to here, clear of the RTG (1.62 m). */
   baseY: 1.66,
   /** Counts as on the pad: feet within this far past its edge, origin within this height of its top. */
@@ -414,7 +425,7 @@ export const roverPadTuning = {
   /** Hinge axle to the joint at the top: the pad's height less the axle's. */
   armLength: 0.67,
   /** The tube, from the joint to its cap: the cloth reaches its end. */
-  tubeLength: 0.8,
+  tubeLength: 0.93,
   /** The tube is centred on the arm and the pad hub. */
   tubeOffset: 0,
   /**
@@ -607,7 +618,7 @@ export const cleanTiming = {
   blowEnd: 6,
   done: 6.4,
   /** Real seconds the reach may take before the puff starts from wherever the tool is. */
-  reachTimeout: 12,
+  reachTimeout: 16,
   /** The tool counts as at Ginny within this many metres, or once the arm has stopped moving. */
   reachDistance: 0.6,
 } as const
