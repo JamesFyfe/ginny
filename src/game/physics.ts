@@ -119,6 +119,15 @@ type ProbeHit = {
 const groundReach = 24
 /** Loaded tiles farther than this from the craft are dropped. Wider than the reach so edges do not churn. */
 const groundKeep = tileSize * 1.5
+/**
+ * Rock colliders stream in cells much smaller than the ground tiles. A tile holds over a
+ * thousand rocks, and building their hulls together dropped several frames at each crossing.
+ */
+export const rockCellSize = 8
+/** Rock cells within this many metres of the craft are always loaded. */
+const rockReach = 16
+/** Rock cells whose centre is farther than this are dropped. Wider than the reach so edges do not churn. */
+const rockKeep = rockReach + rockCellSize * 1.5
 const rotorNames = new Set(['rotor_upper', 'rotor_lower'])
 const legNames = new Set<string>(['leg_01', 'leg_02', 'leg_03', 'leg_04'])
 const identityRotation = { x: 0, y: 0, z: 0, w: 1 }
@@ -164,12 +173,12 @@ export type RockPlacement = {
   sink: number
 }
 
-/** Rocks inside a rectangle, max edges exclusive. Called as tiles stream in around the craft. */
+/** Rocks inside a rectangle, max edges exclusive. Called as cells stream in around the craft. */
 export type RockSource = (bounds: { minX: number; maxX: number; minZ: number; maxZ: number }) => readonly RockPlacement[]
 
 /**
  * `rocks` is either a fixed list, all built now, or a source the world reads one
- * height tile at a time as the craft moves.
+ * small cell at a time as the craft moves.
  */
 export function createMeshSolids(
   terrain: TerrainSampler,
@@ -177,7 +186,7 @@ export function createMeshSolids(
   assets: readonly { role: string; file?: string; radius?: number }[],
   rover: { x: number; z: number; yaw: number },
   library: CollisionLibrary,
-  /** Fixed surfaces beside the ground and rocks, such as Umbra Tube's roof. */
+  /** Fixed surfaces beside the ground and rocks, such as the lava tube's roof. */
   fixed: readonly FixedShape[] = [],
 ): SolidWorld {
   return new Simulation(fixed, { terrain, rocks, assets, rover, library })
@@ -195,8 +204,8 @@ class Simulation {
   private roverCarried: RoverBody | null = null
   private readonly surfaces = new Map<number, SurfaceId>()
   private readonly ground = new Map<string, RAPIER.Collider>()
-  /** Rock colliders per height tile, streamed with the ground when the rocks come from a source. */
-  private readonly rockTiles = new Map<string, { tx: number; tz: number; colliders: RAPIER.Collider[] }>()
+  /** Rock colliders per rock cell, streamed around the craft when the rocks come from a source. */
+  private readonly rockCells = new Map<string, { tx: number; tz: number; colliders: RAPIER.Collider[] }>()
   private rockSource: {
     read: RockSource
     terrain: TerrainSampler
@@ -592,53 +601,53 @@ class Simulation {
   }
 
   /**
-   * Rock colliders follow the ground tiles: built for every tile within reach,
-   * dropped past the same keep distance. They sit on the sampler the world was
+   * Rock colliders follow the craft: built for every cell within reach, dropped
+   * past the keep distance. They sit on the sampler the world was
    * created with, as the scene places them.
    */
   private ensureRocks(at: Vec3): boolean {
     const source = this.rockSource
     if (!source) return false
     let changed = false
-    for (const [key, tile] of this.rockTiles) {
-      const cx = (tile.tx + 0.5) * tileSize
-      const cz = (tile.tz + 0.5) * tileSize
-      if (Math.abs(cx - at.x) > groundKeep || Math.abs(cz - at.z) > groundKeep) {
-        this.dropRockTile(key)
+    for (const [key, cell] of this.rockCells) {
+      const cx = (cell.tx + 0.5) * rockCellSize
+      const cz = (cell.tz + 0.5) * rockCellSize
+      if (Math.abs(cx - at.x) > rockKeep || Math.abs(cz - at.z) > rockKeep) {
+        this.dropRockCell(key)
         changed = true
       }
     }
-    for (const { tx, tz } of tilesAround(at.x, at.z, groundReach)) {
+    for (const { tx, tz } of tilesAround(at.x, at.z, rockReach, rockCellSize)) {
       const key = tileKey(tx, tz)
-      if (this.rockTiles.has(key)) continue
-      const minX = tx * tileSize
-      const minZ = tz * tileSize
+      if (this.rockCells.has(key)) continue
+      const minX = tx * rockCellSize
+      const minZ = tz * rockCellSize
       const colliders: RAPIER.Collider[] = []
-      for (const rock of source.read({ minX, maxX: minX + tileSize, minZ, maxZ: minZ + tileSize })) {
+      for (const rock of source.read({ minX, maxX: minX + rockCellSize, minZ, maxZ: minZ + rockCellSize })) {
         const collider = this.addRock(rock, source.terrain, source.assets, source.library)
         if (!collider) continue
         this.surfaces.set(collider.handle, 'rock')
         colliders.push(collider)
       }
-      this.rockTiles.set(key, { tx, tz, colliders })
+      this.rockCells.set(key, { tx, tz, colliders })
       changed = true
     }
     return changed
   }
 
-  private dropRockTile(key: string) {
-    const tile = this.rockTiles.get(key)
-    if (!tile) return
-    for (const collider of tile.colliders) {
+  private dropRockCell(key: string) {
+    const cell = this.rockCells.get(key)
+    if (!cell) return
+    for (const collider of cell.colliders) {
       this.surfaces.delete(collider.handle)
       this.world.removeCollider(collider, false)
     }
-    this.rockTiles.delete(key)
+    this.rockCells.delete(key)
   }
 
-  /** Height tiles whose rocks are loaded now. For tests and debugging. */
-  rockTileKeys(): string[] {
-    return [...this.rockTiles.keys()]
+  /** Cells whose rocks are loaded now. For tests and debugging. */
+  rockCellKeys(): string[] {
+    return [...this.rockCells.keys()]
   }
 
   /** Ground tiles loaded now. For tests and debugging. */

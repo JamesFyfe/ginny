@@ -126,7 +126,7 @@ for (const flight of offRouteFlights) {
   parts.push(`<polyline points="${points(flight)}" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-dasharray="6 5"/>`)
 }
 parts.push(`<polyline points="${points(roverRoutePlan)}" fill="none" stroke="#1a1a1a" stroke-width="3" stroke-linejoin="round"/>`)
-// Umbra Tube under its roof, between the skylights.
+// The lava tube under its roof, between the skylights.
 parts.push(`<polyline points="${points(mapLayout.tube.points)}" fill="none" stroke="#111" stroke-width="2" stroke-dasharray="2 3"/>`)
 for (const light of mapLayout.skylights) {
   const [x, y] = toPixel(light.at)

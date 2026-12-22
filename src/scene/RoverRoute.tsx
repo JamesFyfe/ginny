@@ -19,7 +19,7 @@ type P = { x: number; z: number }
  * stop. The blue path and the flags are a sandbox guide; Percy still drives this
  * line either way (src/game/rover.ts). Near the pad its wheels leave the painted
  * start to skirt the helicopter's pad (padExit in config/rover.ts). The dashed
- * climb up Cinder Mons is painted on the ground.
+ * climb up the volcano is painted on the ground.
  */
 export function RoverRoute() {
   const sandbox = useSandbox((state) => state.on)

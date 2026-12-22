@@ -177,7 +177,7 @@ describe('urgent events on the route', () => {
     expect(on.events.some((event) => event.kind === 'find')).toBe(false)
   })
 
-  it('places the shipped events on their legs, the rescue on the Stair', () => {
+  it('places the shipped events on their legs, the rescue on the ramp', () => {
     const d = roverRoute.stopDistances
     for (const def of urgentEvents) {
       const site = roverRoute.urgent.find((item) => item.find === def.find)!
@@ -238,7 +238,7 @@ describe('a rescue in the campaign', () => {
 
   it('counts a picture that fits a rescue and another mission for the rescue', () => {
     const reached = reachEvent('stuck-stair')
-    // Percy on the Stair is open too, and a picture of Percy there fits it as well.
+    // Percy on the ramp is open too, and a picture of Percy there fits it as well.
     const stuck: Campaign = {
       ...reached,
       focus: null,
@@ -288,8 +288,8 @@ describe('a fleeting event', () => {
     ).states
     const started = recordShot(opened, def, 0)
     const life = (def.lifeSols ?? 0) * sol
-    expect(life / timeTuning.clockRate / 60).toBeGreaterThan(5)
-    expect(life / timeTuning.clockRate / 60).toBeLessThan(10)
+    // About 5 real minutes at 30× (docs/missions.md): 0.1 sol is 4.93.
+    expect(Math.abs(life / timeTuning.clockRate / 60 - 5)).toBeLessThan(0.25)
     const state = started.find((item) => item.id === def.id)!
     expect(state.status).toBe('active')
     expect(expiresAt(def, state, sol)).toBeCloseTo(life)
@@ -438,7 +438,7 @@ describe('a rescue mid-mission', () => {
   })
 })
 
-describe('the dust devil', () => {
+describe('The dust devil', () => {
   it('forms when its mission opens, drifts, and breaks up when its life is over', () => {
     const campaign = reachEvent('dust-devil')
     const opened = campaign.missions.find((state) => state.id === 'dust-devil')!

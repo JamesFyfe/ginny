@@ -1,8 +1,9 @@
 /**
- * Energy per distance, Wh/km: rotor power over ground speed, the unit EVs and drones
- * use. The HUD shows it under the speed, smoothed, and colours it against the best
- * steady cruise the power model allows for the fitted upgrades. Tuning in
- * src/config/efficiency.ts.
+ * Energy per distance, Wh/km: what level flight at the current horizontal speed takes,
+ * over that speed. Only horizontal movement counts: climbing or descending changes the
+ * rotors' real draw but never this figure, so it answers "is this a good speed?". The
+ * HUD shows it under the speed, smoothed, and colours it against the best steady cruise
+ * the power model allows for the fitted upgrades. Tuning in src/config/efficiency.ts.
  */
 import { efficiencyTuning } from '../config/efficiency.ts'
 import { flightPowerWatts, rotorPowerWatts, type FlightConfig } from './flight.ts'
@@ -36,6 +37,14 @@ export function cruiseWatts(speed: number, config: FlightConfig): number | null 
   return flightPowerWatts(rotorSpeed, { x: speed, y: 0, z: 0 }, config)
 }
 
+/**
+ * The draw level flight at horizontal `speed` takes. Faster than the rotors can hold level
+ * (a dive, a tail wind), it is flat out at that speed, so the figure carries on without a gap.
+ */
+export function levelFlightWatts(speed: number, config: FlightConfig): number {
+  return cruiseWatts(speed, config) ?? flightPowerWatts(1, { x: speed, y: 0, z: 0 }, config)
+}
+
 export type BestCruise = { whPerKm: number; speed: number }
 
 const bestCache = new WeakMap<FlightConfig, BestCruise>()
@@ -55,28 +64,27 @@ export function bestCruise(config: FlightConfig, tuning: EfficiencyTuning = effi
   return best
 }
 
-/** Smoothed power and ground speed. Dividing the smoothed values keeps the readout steady. */
-export type EfficiencyMeter = { watts: number; speed: number }
+/** Smoothed horizontal speed, m/s: smoothing it keeps the readout steady. */
+export type EfficiencyMeter = { speed: number }
 
 export function createEfficiencyMeter(): EfficiencyMeter {
-  return { watts: 0, speed: 0 }
+  return { speed: 0 }
 }
 
-/** One frame of smoothing, `dt` real seconds. */
+/** One frame of smoothing, `dt` real seconds. `velocity` is world m/s; its vertical part is ignored. */
 export function stepEfficiencyMeter(
   meter: EfficiencyMeter,
-  watts: number,
-  speed: number,
+  velocity: { x: number; z: number },
   dt: number,
   tuning: EfficiencyTuning = efficiencyTuning,
 ): EfficiencyMeter {
   const k = dt <= 0 ? 0 : 1 - Math.exp(-dt / Math.max(1e-3, tuning.smoothSeconds))
-  return { watts: meter.watts + (watts - meter.watts) * k, speed: meter.speed + (speed - meter.speed) * k }
+  return { speed: meter.speed + (Math.hypot(velocity.x, velocity.z) - meter.speed) * k }
 }
 
-/** The smoothed Wh/km, or null (a dash) while hovering. */
-export function meterWhPerKm(meter: EfficiencyMeter, tuning: EfficiencyTuning = efficiencyTuning): number | null {
-  return whPerKm(meter.watts, meter.speed, tuning.minSpeed)
+/** The smoothed Wh/km for this craft, or null (a dash) while hovering. */
+export function meterWhPerKm(meter: EfficiencyMeter, config: FlightConfig, tuning: EfficiencyTuning = efficiencyTuning): number | null {
+  return whPerKm(levelFlightWatts(meter.speed, config), meter.speed, tuning.minSpeed)
 }
 
 export type EfficiencyTone = 'good' | 'neutral' | 'bad'

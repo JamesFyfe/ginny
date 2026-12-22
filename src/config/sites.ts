@@ -35,37 +35,37 @@ export type Site = {
 }
 
 export const sites = {
-  'first-hop': { id: 'first-hop', label: 'The west ridge', kind: 'hill', x: -78, z: -34 },
+  'first-hop': { id: 'first-hop', label: 'The first hill', kind: 'hill', x: -78, z: -34 },
   // Beside Percy's first drive, so each pad-leg mission sits ahead of where Percy is heading.
-  ventifacts: { id: 'ventifacts', label: 'Ventifacts', kind: 'ventifacts', x: -42, z: -86 },
+  ventifacts: { id: 'ventifacts', label: 'Ventifacts', kind: 'ventifacts', x: -15, z: -118 },
   // Two dust-devil tracks either side of the drive, at least 50 m apart.
   'tracks-1': { id: 'tracks-1', label: 'Tracks 1', kind: 'tracks', x: -104, z: -78 },
   'tracks-2': { id: 'tracks-2', label: 'Tracks 2', kind: 'tracks', x: -92.5, z: -167 },
   'basalt-sand': { id: 'basalt-sand', label: 'Basalt sand drift', kind: 'stain', x: -202, z: -211 },
   spherules: { id: 'spherules', label: 'Spherule patch', kind: 'spherules', x: -150, z: -285 },
-  'pedestal-crater': { id: 'pedestal-crater', label: 'Pedestal crater', kind: 'crater', x: -405, z: -455 },
-  'float-rock': { id: 'float-rock', label: 'Float rock', kind: 'float-rock', x: -270, z: -505 },
+  'pedestal-crater': { id: 'pedestal-crater', label: 'Pedestal crater', kind: 'crater', x: -95, z: -510 },
+  'float-rock': { id: 'float-rock', label: 'Float rock', kind: 'float-rock', x: -130, z: -400 },
   'chain-1': { id: 'chain-1', label: 'Chain crater 1', kind: 'crater', x: -500.9, z: -80.9 },
   'chain-2': { id: 'chain-2', label: 'Chain crater 2', kind: 'crater', x: -800, z: -240 },
-  // Knolls through Cinder Mons. Terrain features use the relief from config/map.ts.
+  // The hills through the volcano. Terrain features use the relief from config/map.ts.
   'pebble-flank-1': { id: 'pebble-flank-1', label: 'Pebble bed, west flank', kind: 'feature', x: -420, z: -740 },
   'pebble-flank-2': { id: 'pebble-flank-2', label: 'Pebble bed, east flank', kind: 'feature', x: -275, z: -725 },
-  'knoll-top': { id: 'knoll-top', label: 'Knoll top', kind: 'feature', x: -342.4, z: -758.8 },
-  // Scout Percy's path (route-bend): Percy waits east of Fork Butte; the two ways round it.
-  'butte-east': { id: 'butte-east', label: 'East of Fork Butte', kind: 'feature', x: -510, z: -690 },
-  'route-south': { id: 'route-south', label: 'South way round: fracture pavement', kind: 'feature', x: -655, z: -628 },
-  'route-north': { id: 'route-north', label: 'North way round', kind: 'feature', x: -605, z: -768 },
-  'pavement-east': { id: 'pavement-east', label: 'Fracture pavement, east', kind: 'feature', x: -548, z: -630 },
-  'pavement-west': { id: 'pavement-west', label: 'Fracture pavement, west', kind: 'feature', x: -760, z: -625 },
-  'knoll-summit-1': { id: 'knoll-summit-1', label: 'North knoll', kind: 'feature', x: -482.3, z: -918 },
-  'knoll-summit-2': { id: 'knoll-summit-2', label: 'South-west knoll', kind: 'feature', x: -561.1, z: -518.8 },
-  'knoll-summit-3': { id: 'knoll-summit-3', label: 'East knoll', kind: 'feature', x: -102.9, z: -638.3 },
-  'boulder-track-1': { id: 'boulder-track-1', label: 'Boulder track', kind: 'feature', x: -575, z: -550 },
-  'boulder-track-2': { id: 'boulder-track-2', label: 'Boulder track, lower', kind: 'feature', x: -545, z: -540 },
-  'quarry-east-wall': { id: 'quarry-east-wall', label: 'Quarry east wall', kind: 'feature', x: -1000, z: -590 },
-  'quarry-floor': { id: 'quarry-floor', label: 'Quarry floor', kind: 'feature', x: -1180, z: -640 },
+  // At the foot of the hill, 27 m east of Percy's track, so the pale patch shows from the drive.
+  'knoll-top': { id: 'knoll-top', label: 'Pebble patch', kind: 'feature', x: -430, z: -720 },
+  // Scout Percy's path (route-bend): Percy stops short of the butte, on the drive from stop 1,
+  // where it can still go either way; the two ways round it.
+  'butte-east': { id: 'butte-east', label: 'Where the route splits', kind: 'feature', x: -254, z: -354 },
+  'route-south': { id: 'route-south', label: 'South way round', kind: 'feature', x: -574, z: -366 },
+  'route-north': { id: 'route-north', label: 'North way round', kind: 'feature', x: -540, z: -930 },
+  'knoll-summit-1': { id: 'knoll-summit-1', label: 'North hill', kind: 'feature', x: -457, z: -978 },
+  'knoll-summit-2': { id: 'knoll-summit-2', label: 'South-west hill', kind: 'feature', x: -724, z: -603 },
+  'knoll-summit-3': { id: 'knoll-summit-3', label: 'East hill', kind: 'feature', x: -102.9, z: -638.3 },
+  'boulder-track-1': { id: 'boulder-track-1', label: 'Boulder track', kind: 'feature', x: -738, z: -634 },
+  'boulder-track-2': { id: 'boulder-track-2', label: 'Boulder track, lower', kind: 'feature', x: -708, z: -624 },
+  // The wall straight below Percy on the lip: stock radio reaches Percy from here.
+  'quarry-east-wall': { id: 'quarry-east-wall', label: 'Crater wall', kind: 'feature', x: -975, z: -793 },
+  'quarry-floor': { id: 'quarry-floor', label: 'Crater floor', kind: 'feature', x: -1180, z: -640 },
   'hematite-nodules': { id: 'hematite-nodules', label: 'Hematite nodules', kind: 'rocks', x: -1155, z: -620 },
-  'quarry-pit': { id: 'quarry-pit', label: 'The pit', kind: 'feature', x: -1415, z: -515 },
   'ejecta-1': { id: 'ejecta-1', label: 'Ejecta lobe', kind: 'feature', x: -960, z: -140 },
   'ejecta-2': { id: 'ejecta-2', label: 'Outer ejecta lobe', kind: 'feature', x: -1200, z: -40 },
   'bench-lower': { id: 'bench-lower', label: 'Lower bench', kind: 'bench', x: -850, z: -1490 },
@@ -78,42 +78,42 @@ export const sites = {
   'ripples-2': { id: 'ripples-2', label: 'Ripples, east', kind: 'stain', x: -385, z: -1160 },
   'inverted-channel': { id: 'inverted-channel', label: 'Inverted channel', kind: 'feature', x: -546.6, z: -1463 },
   foresets: { id: 'foresets', label: 'Foresets viewpoint', kind: 'feature', x: -643, z: -1495 },
-  'butte-top': { id: 'butte-top', label: 'Kite Butte top', kind: 'feature', x: -643.1, z: -1562.7 },
-  'the-gate': { id: 'the-gate', label: 'The Gate', kind: 'feature', x: 100, z: -1660 },
-  'gypsum-veins': { id: 'gypsum-veins', label: 'Gate gypsum veins', kind: 'vein', x: 157, z: -1696 },
-  'stair-1': { id: 'stair-1', label: 'Stair foot', kind: 'feature', x: 330, z: -1265 },
-  'stair-2': { id: 'stair-2', label: 'Stair middle', kind: 'feature', x: 180, z: -1375 },
-  'stair-3': { id: 'stair-3', label: 'Stair top', kind: 'feature', x: 60, z: -1460 },
-  sunbar: { id: 'sunbar', label: 'The Sunbar', kind: 'feature', x: 835, z: -1743 },
-  'north-wall': { id: 'north-wall', label: 'Amphitheater north wall', kind: 'feature', x: 835, z: -1915 },
+  'butte-top': { id: 'butte-top', label: 'Mesa top', kind: 'feature', x: -643.1, z: -1562.7 },
+  'the-gate': { id: 'the-gate', label: 'Canyon entrance', kind: 'feature', x: 100, z: -1660 },
+  'gypsum-veins': { id: 'gypsum-veins', label: 'Gypsum veins', kind: 'vein', x: 157, z: -1696 },
+  'stair-1': { id: 'stair-1', label: 'Ramp foot', kind: 'feature', x: 330, z: -1265 },
+  'stair-2': { id: 'stair-2', label: 'Ramp middle', kind: 'feature', x: 180, z: -1375 },
+  'stair-3': { id: 'stair-3', label: 'Ramp top', kind: 'feature', x: 60, z: -1460 },
+  sunbar: { id: 'sunbar', label: 'Sand bar', kind: 'feature', x: 835, z: -1743 },
+  'north-wall': { id: 'north-wall', label: 'North wall of the wide bend', kind: 'feature', x: 835, z: -1915 },
   alcove: { id: 'alcove', label: 'The alcove', kind: 'feature', x: 1044.9, z: -1863.1 },
-  temple: { id: 'temple', label: 'The Temple', kind: 'feature', x: 480, z: -1910 },
-  'temple-foot': { id: 'temple-foot', label: 'Temple foot', kind: 'feature', x: 480, z: -1845 },
-  'fin-yard-1': { id: 'fin-yard-1', label: 'Fin Yard', kind: 'feature', x: -370, z: -1440 },
-  'fin-yard-2': { id: 'fin-yard-2', label: 'Fin Yard, east', kind: 'feature', x: -260, z: -1440 },
+  temple: { id: 'temple', label: 'Rock tower', kind: 'feature', x: 480, z: -1910 },
+  'temple-foot': { id: 'temple-foot', label: 'Rock tower foot', kind: 'feature', x: 480, z: -1845 },
+  'fin-yard-1': { id: 'fin-yard-1', label: 'Wind ridges', kind: 'feature', x: -370, z: -1440 },
+  'fin-yard-2': { id: 'fin-yard-2', label: 'Wind ridges, east', kind: 'feature', x: -260, z: -1440 },
   'frost-floor': { id: 'frost-floor', label: 'Shaded floor', kind: 'stain', x: 700, z: -1810 },
   'narrows-entrance': { id: 'narrows-entrance', label: 'Narrows entrance', kind: 'feature', x: 1220, z: -1930 },
   'dry-fall': { id: 'dry-fall', label: 'Dry fall', kind: 'feature', x: 1480, z: -1940 },
   'plunge-pool': { id: 'plunge-pool', label: 'Plunge pool', kind: 'feature', x: 1515, z: -1932 },
   'meet-percy': { id: 'meet-percy', label: 'Rendezvous', kind: 'rocks', x: 1750, z: -1720 },
-  sinter: { id: 'sinter', label: 'Sinter Terrace', kind: 'feature', x: 2230, z: -1800 },
+  sinter: { id: 'sinter', label: 'Hot springs', kind: 'feature', x: 2230, z: -1800 },
   'olivine-sand': { id: 'olivine-sand', label: 'Olivine sand', kind: 'stain', x: 2500, z: -1815 },
   'tone-1': { id: 'tone-1', label: 'Listening spot 1', kind: 'rocks', x: 2175, z: -1695 },
   'tone-2': { id: 'tone-2', label: 'Listening spot 2', kind: 'stain', x: 2320, z: -1660 },
   'tone-3': { id: 'tone-3', label: 'Listening spot 3', kind: 'rocks', x: 2420, z: -1760 },
   'two-channels': { id: 'two-channels', label: 'Two channels', kind: 'feature', x: 2300, z: -1910 },
   polygons: { id: 'polygons', label: 'Polygonal ground', kind: 'stain', x: 2800, z: -1300 },
-  'first-light': { id: 'first-light', label: 'First Light', kind: 'feature', x: 2705, z: -1020 },
-  'middle-eye': { id: 'middle-eye', label: 'Middle Eye', kind: 'feature', x: 3000, z: -1155 },
-  'dim-eye': { id: 'dim-eye', label: 'Dim Eye', kind: 'feature', x: 3075, z: -1175 },
-  'the-choke': { id: 'the-choke', label: 'The choke', kind: 'feature', x: 3110, z: -1200 },
+  'first-light': { id: 'first-light', label: 'First skylight', kind: 'feature', x: 2705, z: -1020 },
+  'middle-eye': { id: 'middle-eye', label: 'Second skylight', kind: 'feature', x: 3000, z: -1155 },
+  'dim-eye': { id: 'dim-eye', label: 'Ice patch', kind: 'feature', x: 3075, z: -1175 },
+  'the-choke': { id: 'the-choke', label: 'Cave-in', kind: 'feature', x: 3110, z: -1200 },
   'aa-1': { id: 'aa-1', label: 'A\'a track 1', kind: 'feature', x: 2900, z: -1450 },
   'aa-2': { id: 'aa-2', label: 'A\'a track 2', kind: 'feature', x: 3150, z: -1520 },
   'aa-3': { id: 'aa-3', label: 'A\'a track 3', kind: 'feature', x: 3400, z: -1600 },
-  'lava-bench': { id: 'lava-bench', label: 'Lava Bench', kind: 'feature', x: 3953, z: -1515 },
-  'spatter-rim': { id: 'spatter-rim', label: 'Spatter Cone rim', kind: 'feature', x: 4398, z: -1278 },
-  'collapse-shelf': { id: 'collapse-shelf', label: 'Collapse Shelf', kind: 'feature', x: 4752, z: -1270 },
-  shoulder: { id: 'shoulder', label: 'Shoulder', kind: 'feature', x: 4944, z: -1383 },
+  'lava-bench': { id: 'lava-bench', label: 'First ledge', kind: 'feature', x: 3953, z: -1515 },
+  'spatter-rim': { id: 'spatter-rim', label: 'Second ledge', kind: 'feature', x: 4398, z: -1278 },
+  'collapse-shelf': { id: 'collapse-shelf', label: 'Third ledge', kind: 'feature', x: 4752, z: -1270 },
+  shoulder: { id: 'shoulder', label: 'Fourth ledge', kind: 'feature', x: 4944, z: -1383 },
   'summit-rim': { id: 'summit-rim', label: 'Summit rim', kind: 'feature', x: 5000, z: -1545 },
   'summit-vent': { id: 'summit-vent', label: 'Summit vent', kind: 'feature', x: 5000, z: -1700 },
   'side-cone': { id: 'side-cone', label: 'Side cone rim', kind: 'feature', x: 3450, z: -1446 },
@@ -151,14 +151,13 @@ const siteSizes: Partial<Record<SiteId, number>> = {
   'chain-2': 12,
   'pebble-flank-1': 10,
   'pebble-flank-2': 10,
-  'knoll-top': 8,
+  'knoll-top': 14,
   'route-south': 60,
   'route-north': 50,
   'boulder-track-1': 15,
   'boulder-track-2': 15,
   'ejecta-1': 80,
   'ejecta-2': 80,
-  'quarry-pit': 30,
   'vein-1': 6,
   'vein-2': 6,
   'vein-3': 6,
@@ -189,9 +188,8 @@ export function siteSize(site: Site): number {
  * docs/missions.md), with the radius the mission allows (see missions.json) and
  * the rock-free circle kept around it, metres. The ground is level across each
  * radius (sites.test.ts). Sites past stop 1 use 4 m until their missions are built.
- * The west ridge (`first-hop`) keeps a clear top so the first accuracy landing
- * is on the hill, not a hunt through scattered rocks: anywhere inside its ring of
- * stones counts (the ring starts just past `clear`).
+ * The first hill (`first-hop`) keeps a clear top, so the first accuracy landing
+ * is on the hill and not a hunt through scattered rocks.
  */
 export const landingSites: readonly { id: SiteId; radius: number; clear: number }[] = [
   { id: 'first-hop', radius: 9, clear: 10.5 },
@@ -200,7 +198,7 @@ export const landingSites: readonly { id: SiteId; radius: number; clear: number 
   ...(
     [
       'basalt-sand', 'knoll-top', 'knoll-summit-1', 'knoll-summit-2', 'knoll-summit-3',
-      'quarry-floor', 'hematite-nodules', 'quarry-pit',
+      'quarry-floor', 'hematite-nodules',
       'bench-lower', 'bench-upper', 'carbonate-sample', 'inverted-channel', 'butte-top',
       'gypsum-veins', 'sunbar', 'alcove', 'temple', 'temple-foot', 'plunge-pool', 'meet-percy',
       'sinter', 'olivine-sand', 'tone-1', 'tone-2', 'tone-3',
@@ -264,7 +262,7 @@ export const spherulePatch = {
 
 /**
  * Impact spherules rain down over a wide area, so the mission's patch is one of
- * several dark stains on the Silt Flats; it is the biggest. Grains and stains are
+ * several dark stains on the flats; it is the biggest. Grains and stains are
  * visual only.
  */
 export type SpheruleStain = { x: number; z: number; radius: number; stainRadius: number; count: number }
@@ -301,11 +299,9 @@ export type SiteScatter = {
 }
 
 export const siteScatters: readonly SiteScatter[] = [
-  // One rounded-pebble patch on the knoll top: large enough to see from 10 m, and the scoop site.
-  { site: 'knoll-top', count: 220, radius: 4.5, minSize: 0.12, maxSize: 0.28, color: '#d2bea6' },
+  // Rounded pebbles at the foot of the hill, on a pale stain (siteStains): big and light enough to see from Percy.
+  { site: 'knoll-top', count: 340, radius: 7.5, minSize: 0.12, maxSize: 0.36, color: '#e6d6c0' },
   { site: 'boulder-track-1', toward: 'boulder-track-2', count: 90, radius: 0.6, minSize: 0.08, maxSize: 0.22, color: '#5a4436', boulder: 0.9 },
-  // West ridge: a ring of stones round the landing top. Inside the ring counts.
-  { site: 'first-hop', count: 40, radius: 14.5, inner: 10.8, minSize: 0.28, maxSize: 0.7, color: '#6a5344' },
   { site: 'hematite-nodules', count: 80, radius: 3.2, minSize: 0.08, maxSize: 0.18, color: '#6a6560' },
   { site: 'vein-1', toward: 'vein-3', count: 350, radius: 0.38, minSize: 0.1, maxSize: 0.23, color: '#e4d8c4' },
   { site: 'vein-1', count: 42, radius: 2.2, minSize: 0.12, maxSize: 0.28, color: '#e4d8c4' },
@@ -313,9 +309,6 @@ export const siteScatters: readonly SiteScatter[] = [
   { site: 'meet-percy', count: 16, radius: 10, inner: 7.2, minSize: 0.25, maxSize: 0.55, color: '#5c4638' },
   { site: 'tone-1', count: 14, radius: 10, inner: 7.2, minSize: 0.22, maxSize: 0.5, color: '#4a3428' },
   { site: 'tone-3', count: 18, radius: 10.5, inner: 7.2, minSize: 0.18, maxSize: 0.42, color: '#3d4a38' },
-  // Fracture pavement: broken blocks all across it, big enough to read from 50 m up.
-  { site: 'pavement-east', toward: 'pavement-west', count: 900, radius: 36, minSize: 0.4, maxSize: 1.5, color: '#4b3b31' },
-  { site: 'route-south', count: 260, radius: 30, minSize: 0.6, maxSize: 1.9, color: '#3f322a' },
   { site: 'the-choke', count: 22, radius: 8, inner: 5, minSize: 0.25, maxSize: 0.65, color: '#48352b' },
   { site: 'gypsum-veins', count: 36, radius: 3.4, minSize: 0.07, maxSize: 0.16, color: '#efe6d4' },
   // Ejecta lobe: the 4 m swell is too broad to pick from cruise, so blocks mark the photo spot.
@@ -338,6 +331,7 @@ export type SiteStain = {
 }
 
 export const siteStains: readonly SiteStain[] = [
+  { site: 'knoll-top', radius: 10, color: '#d9c6ac', opacity: 0.8 },
   { site: 'basalt-sand', radius: 5.5, color: '#2c2826', opacity: 0.62 },
   { site: 'quarry-floor', radius: 12, color: '#807f77', opacity: 0.8 },
   { site: 'hematite-nodules', radius: 4, color: '#534c4a', opacity: 0.62 },
@@ -475,7 +469,7 @@ export type DustDevilTrack = { points: readonly (readonly [number, number])[]; w
 
 /**
  * Flat, dusty plains (plan [east, north]) where older tracks lie: the lake floor
- * round the Silt Flats and the Knoll Grounds. Each is 400 m or more from the
+ * round the flats and the hills. Each is 400 m or more from the
  * mission's tracks (sites.test.ts).
  */
 export const plainTrackAnchors: readonly { at: readonly [number, number]; seed: number }[] = [

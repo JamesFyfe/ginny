@@ -5,7 +5,7 @@ import { createPrimitiveSolids, initRapier } from './physics.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { tubeRoofObstacles, tubeSections } from './tube.ts'
 
-describe('Umbra Tube roof collision', () => {
+describe('The lava tube roof collision', () => {
   beforeAll(async () => {
     await initRapier()
   })

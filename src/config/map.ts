@@ -4,10 +4,18 @@
  * Every coordinate here is world metres from the pad as [east, north].
  * `plan()` turns a point into world x/z (north is -z). `node scripts/map-preview.ts`
  * renders this layout to docs/map.svg.
- * Heights are metres above the Silt Flats datum. Radii and widths are metres.
+ * Heights are metres above the flats datum. Radii and widths are metres.
  */
 
 export type PlanPoint = readonly [number, number]
+
+/** The canyon beds climb with the plateau and level off at either end. */
+export const plateauProfile = {
+  level: 95,
+  rise: { from: [100, 0], to: [1250, 0], toLevel: 290 },
+} as const
+export const plateauGrade = (plateauProfile.rise.toLevel - plateauProfile.level)
+  / (plateauProfile.rise.to[0] - plateauProfile.rise.from[0])
 
 export type MapRegion = {
   name: string
@@ -35,8 +43,8 @@ export type MapRegion = {
  * radius that is a level top (0 is a dome), so a knoll has somewhere to land.
  */
 export type MapMound = { at: PlanPoint; rx: number; ry: number; yaw?: number; height: number; tint?: string; flat?: number; rocky?: boolean }
-/** Flat-topped hill at an absolute height. Applied after the canyons, so a butte can stand inside one. */
-export type MapMesa = { at: PlanPoint; radius: number; top: number; terraced?: boolean }
+/** Hill at an absolute height. For an elongated massif, radius runs north to south and eastRadius sets the half-width. */
+export type MapMesa = { at: PlanPoint; radius: number; top: number; terraced?: boolean; eastRadius?: number }
 /**
  * Bowl crater with a raised rim. Applied after the canyons, so a pool can sit on a canyon floor.
  * `floorRadius` gives it a flat floor that wide, with the walls steepened to keep the depth.
@@ -51,7 +59,7 @@ export type MapPad = { name: string; at: PlanPoint; radius: number; top: number 
 
 /**
  * From the lake outlet up to the collapse. The first segment runs south
- * from the lip when followed downhill. The floor levels off at First Light.
+ * from the lip when followed downhill. The floor levels off at the first skylight.
  */
 export type MapTube = {
   points: readonly PlanPoint[]
@@ -72,27 +80,35 @@ export type MapCanyonStation = { at: PlanPoint; floor: number; halfWidth: number
 export type MapCanyon = { name: string; axis: 'east' | 'north'; stations: readonly MapCanyonStation[] }
 
 /**
- * Cinder Mons. A concave cone (`profile` > 1 steepens it toward the top) rising
- * from the local ground to `top` at the crater rim, roughened and cut by gullies,
+ * The volcano. A concave cone (`profile` > 1 steepens it toward the top) rising
+ * from the local ground to `top` at the south rim, cut by branching gullies (game/volcano.ts),
  * with contour shelves to land on, a summit crater and a vent in its floor.
  * The shelves follow the slope; they are not circular pads.
  */
 export type MapVolcano = {
   at: PlanPoint
+  /** Foot of the west side, toward the foothills and the ledges. */
   baseRadius: number
+  /** Extra reach of the foot round the north and east. */
+  spread: number
   top: number
   profile: number
-  /** Metres of relief noise on the flanks; gullies cut about this deep. */
+  /** Half the height, metres, between the widest gullies and the ridges beside them. */
   roughness: number
-  /** Gullies round the cone. */
+  /** Main gullies round the cone. Finer ones branch off them. */
   gullies: number
+  /** Distance from the vent to the south rim. The bowl widens to the north. */
   craterRadius: number
   craterDepth: number
+  /** Metres the rim drops on the west side, where the crater opens toward the approach. */
+  breach: number
   /** The way in for the ending: a shaft in the crater floor. */
   ventRadius: number
   ventDepth: number
   /** Landing shelves on the climb, in climbing order. `top` is the height at `at`. */
   ledges: readonly { name: string; at: PlanPoint; radius: number; top: number }[]
+  /** Frozen lava flows (game/lava.ts), each from its source down. Metres to the edge at each point. */
+  lava: readonly { name: string; points: readonly PlanPoint[]; halfWidths: readonly number[]; thickness: number }[]
 }
 
 /** A graded track: the ground is set to a straight grade between the levels at each point. */
@@ -113,7 +129,7 @@ export type MapLayout = {
   dunes: readonly MapDune[]
   /** Raised lines: the inverted channel, yardang fins. */
   ridges: readonly MapLine[]
-  /** Shallow troughs: Inlet Wash, the lava channel. Height is depth. */
+  /** Shallow troughs: the dry river, the lava channel. Height is depth. */
   troughs: readonly MapLine[]
   ramps: readonly MapRamp[]
   quarry: { at: PlanPoint; radius: number; floorRadius: number; rim: number; floor: number }
@@ -122,7 +138,7 @@ export type MapLayout = {
   volcano: MapVolcano
   /** Level landing spots, applied after the volcano: notches, rim spots. */
   pads: readonly MapPad[]
-  /** Skylights into Umbra Tube, cut down to the tube floor. */
+  /** Skylights into the lava tube, cut down to the tube floor. */
   skylights: readonly { name: string; at: PlanPoint; radius: number }[]
   tubeFloor: number
   tube: MapTube
@@ -130,9 +146,10 @@ export type MapLayout = {
   swell: { wavelength: number; amplitude: number }
 }
 
-/** The fracture pavement's outline, south of Fork Butte (region and grooves share it). */
+/** The fracture pavement's outline, south of the butte (region and joints share it). */
 const fracturePavement: readonly PlanPoint[] = [
-  [-780, 668], [-650, 664], [-560, 672], [-525, 655], [-530, 600], [-600, 585], [-700, 580], [-785, 600],
+  [-763, 398], [-720, 449], [-655, 430], [-624, 461], [-552, 436], [-509, 421],
+  [-490, 366], [-542, 332], [-598, 322], [-679, 287], [-740, 334],
 ]
 
 export const mapLayout: MapLayout = {
@@ -162,14 +179,14 @@ export const mapLayout: MapLayout = {
   ],
   regions: [
     {
-      name: 'Silt Flats',
-      // Reaches north-west to stop 1, a short drive from the Knolls.
+      name: 'Flats',
+      // Reaches north-west to stop 1, a short drive from the hills.
       outline: [[-560, 520], [-150, 530], [337.6, 418], [458.2, 19.3], [225.1, -237.9], [-643.1, -181.7], [-680, 300]],
       level: 0,
       feather: 90,
     },
     {
-      name: 'Knoll Grounds',
+      name: 'Hills',
       outline: [
         [-458.2, 1112.5], [276.5, 1056.3], [337.6, 498.4], [96.5, 520],
         [-150, 530], [-560, 520], [-680, 300], [-839.2, 279.7], [-819.9, 774.9],
@@ -178,7 +195,7 @@ export const mapLayout: MapLayout = {
       feather: 80,
     },
     {
-      name: 'Stillwater shore',
+      name: 'Lake shore',
       outline: [
         [-1519.3, 1276.5], [-1339.2, 1517.7], [-839.2, 1696.1], [-257.2, 1678.5], [-40.2, 1482.3],
         [-180.1, 1217], [-562.7, 1075.6], [-1000, 1019.3], [-1438.9, 1117.4],
@@ -189,7 +206,7 @@ export const mapLayout: MapLayout = {
       tintStrength: 0.5,
     },
     {
-      name: 'Stillwater upper bench',
+      name: 'Upper bench',
       outline: [
         [-1519.3, 1276.5], [-1339.2, 1517.7], [-839.2, 1696.1], [-321.5, 1681.7], [-450.2, 1578.8],
         [-868.2, 1543.4], [-1221.9, 1385.9], [-1334.4, 1209], [-1438.9, 1117.4],
@@ -200,7 +217,7 @@ export const mapLayout: MapLayout = {
       tintStrength: 0.5,
     },
     {
-      name: 'Slipface Hollow',
+      name: 'Dunes',
       outline: [[-659.2, 1233.1], [-176.8, 1249.2], [-225.1, 1144.7], [-450.2, 1056.3], [-659.2, 1064.3]],
       level: 7,
       feather: 50,
@@ -209,14 +226,13 @@ export const mapLayout: MapLayout = {
     },
     {
       name: 'Fracture pavement',
-      // South of Fork Butte, on the left-hand way round to Quarry's rim: grooved, broken
+      // South of the butte, on the left-hand way round to the crater's rim: jointed
       // slabs that Percy cannot cross, so the route bends north round the butte.
       outline: fracturePavement,
-      level: 9,
-      feather: 30,
-      tint: '#7d5f4b',
-      tintStrength: 0.6,
-      rough: { amplitude: 2.4, wavelength: 13 },
+      level: 5,
+      feather: 28,
+      tint: '#5c4036',
+      tintStrength: 0.78,
     },
     {
       // +95 m at the scarp above the canyon mouth, rising east to +290 m at the canyon head.
@@ -226,15 +242,14 @@ export const mapLayout: MapLayout = {
         [-330, 3700], [6600, 3700], [6600, 720], [1500, 760], [900, 1060], [450, 1300],
         [150, 1390], [-60, 1540], [-200, 1700], [-280, 1830], [-320, 2050],
       ],
-      level: 95,
-      rise: { from: [100, 0], to: [1250, 0], toLevel: 290 },
+      ...plateauProfile,
       feather: 760,
       scarp: true,
       tint: '#9a7556',
       tintStrength: 0.35,
     },
     {
-      name: 'Ember Table',
+      name: 'Plateau',
       outline: [[2150, 2300], [3250, 2400], [3250, 950], [2150, 1050], [2100, 1500]],
       level: 305,
       feather: 60,
@@ -270,21 +285,46 @@ export const mapLayout: MapLayout = {
     },
   ],
   mounds: [
-    // Silt Flats hummocks.
+    // Hummocks on the flats.
     { at: [57.9, 159.2], rx: 35.4, ry: 19.3, height: 5 },
     { at: [-262.1, 80.4], rx: 49.8, ry: 25.7, yaw: -0.15, height: 7 },
     // Just east of stop 1. Its south foot is the spherule patch (sites.ts).
     { at: [-150, 310], rx: 40.2, ry: 19.3, height: 4 },
-    // Knolls: tops 18–35 m, each with a small level top to land on.
-    { at: [-482.3, 918], rx: 70.7, ry: 35.4, height: 17, flat: 0.25 },
+    // Hills: tops 18–35 m, each with a small level top to land on.
+    { at: [-457, 978], rx: 70.7, ry: 35.4, height: 17, flat: 0.25 },
     { at: [-342.4, 758.8], rx: 109.3, ry: 54.7, yaw: 0.05, height: 30, flat: 0.2 },
-    // South-west knoll, south of the fracture pavement.
-    { at: [-561.1, 518.8], rx: 90, ry: 48.2, height: 20, flat: 0.2 },
+    // South-west hill, west of the butte.
+    { at: [-724, 603], rx: 65, ry: 48.2, height: 20, flat: 0.2 },
     { at: [-102.9, 638.3], rx: 80.4, ry: 40.2, height: 14, flat: 0.25 },
-    // Quarry's lobate ejecta to the southeast.
+    // Low remnants around the lake margin. Gaps leave long views over the silt.
+    { at: [173, 89], rx: 64, ry: 28, yaw: 0.58, height: 8, rocky: true },
+    { at: [209, 56], rx: 43, ry: 21, yaw: 0.3, height: 4 },
+    { at: [78, 211], rx: 56, ry: 29, yaw: -0.68, height: 7, rocky: true },
+    { at: [-188, 106], rx: 40, ry: 20, yaw: 0.45, height: 5, rocky: true },
+    { at: [-293, 94], rx: 42, ry: 29, yaw: 1.1, height: 9, rocky: true },
+    { at: [-193, -76], rx: 79, ry: 34, yaw: -0.35, height: 8, rocky: true },
+    { at: [-132, -98], rx: 36, ry: 18, yaw: 0.2, height: 4 },
+    { at: [55, -184], rx: 89, ry: 28, yaw: -0.38, height: 7 },
+    // Broken chains of caprock flanking the approach and north pass.
+    { at: [-405, 263], rx: 89, ry: 46, yaw: -0.54, height: 17, rocky: true },
+    { at: [-487, 294], rx: 60, ry: 30, yaw: -1.1, height: 11, rocky: true },
+    { at: [-622, 241], rx: 94, ry: 45, yaw: 0.4, height: 24, rocky: true },
+    { at: [-708, 227], rx: 75, ry: 36, yaw: -0.2, height: 12 },
+    { at: [-791, 433], rx: 58, ry: 25, yaw: -0.8, height: 16, rocky: true },
+    { at: [-227, 565], rx: 71, ry: 32, yaw: 0.53, height: 16, rocky: true },
+    { at: [-188, 535], rx: 43, ry: 23, yaw: 0.36, height: 8, rocky: true },
+    { at: [-301, 603], rx: 38, ry: 24, yaw: -0.8, height: 6 },
+    { at: [-236, 777], rx: 76, ry: 47, yaw: -0.54, height: 25, rocky: true },
+    { at: [-273, 837], rx: 83, ry: 38, yaw: 0.25, height: 16, rocky: true },
+    { at: [-387, 857], rx: 59, ry: 29, yaw: -0.74, height: 12 },
+    { at: [-559, 1039], rx: 88, ry: 49, yaw: 0.22, height: 31, rocky: true },
+    { at: [-638, 1050], rx: 67, ry: 33, yaw: -0.21, height: 19, rocky: true },
+    { at: [-748, 999], rx: 64, ry: 47, yaw: 1.04, height: 22, rocky: true },
+    { at: [-816, 768], rx: 43, ry: 24, yaw: 0.83, height: 13, rocky: true },
+    // The crater's lobate ejecta to the southeast.
     { at: [-960, 140], rx: 240, ry: 105, yaw: -0.2, height: 4 },
     { at: [-1200, 40], rx: 160, ry: 90, height: 3 },
-    // Sinter Terrace, a pale mound on Ember Table's west edge.
+    // The hot springs, a pale mound on the plateau's west edge.
     { at: [2230, 1800], rx: 75, ry: 40, height: 4, tint: '#d9c8ae' },
     // Rootless cones where the last flows crossed the wet inlet.
     { at: [2300, 1860], rx: 11, ry: 11, height: 5 },
@@ -316,11 +356,11 @@ export const mapLayout: MapLayout = {
     { at: [3980, 2220], rx: 166, ry: 95, yaw: -0.35, height: 72, rocky: true },
   ],
   mesas: [
-    // Kite Butte, the delta front.
+    // The mesa, the delta front.
     { at: [-643.1, 1562.7], radius: 45, top: 30 },
-    // Fork Butte, between the Knolls and Quarry's rim: Percy cannot see past it to choose a way round.
-    { at: [-605, 705], radius: 38, top: 38 },
-    // The Temple, on the north bank of Inlet Vallis, its cap below the rim.
+    // The butte, between the hills and the crater's rim: Percy cannot see past it to choose a way round.
+    { at: [-605, 644], radius: 276, eastRadius: 109, top: 112 },
+    // The rock tower, on the north bank of the canyon, its cap below the rim.
     { at: [480, 1910], radius: 65, top: 144, terraced: true },
   ],
   craters: [
@@ -331,33 +371,31 @@ export const mapLayout: MapLayout = {
     { at: [-500.9, 80.9], radius: 22.5, depth: 5, rim: 1.2 },
     { at: [-361, -18.8], radius: 14.5, depth: 3, rim: 1.1 },
     { at: [-221.2, -99.2], radius: 19.3, depth: 4, rim: 1 },
-    // Pedestal crater west of the drive from stop 1 to the Knolls, standing about 3 m above the plain.
-    { at: [-405, 455], radius: 22.5, depth: 4, rim: 1, pedestal: 3 },
-    // The 30 m pit on Quarry's floor, with a small flat floor.
-    { at: [-1415, 515], radius: 26, depth: 30, rim: 0, floorRadius: 9 },
+    // Pedestal crater, well east of the drive from stop 1 to the hills, standing about 3 m above the plain.
+    { at: [-95, 510], radius: 22.5, depth: 4, rim: 1, pedestal: 3 },
+    // A small impact on the crater’s eastern floor, clear of the central uplift.
+    { at: [-1185, 550], radius: 20, depth: 5, rim: 1.2, floorRadius: 3 },
     // The plunge pool under the dry fall at the canyon head.
     { at: [1515, 1932], radius: 35, depth: 8, rim: 0 },
     // Side-cone summit craters in the foothills.
     { at: [3450, 1420], radius: 25, depth: 12, rim: 2 },
     { at: [3620, 2000], radius: 32, depth: 15, rim: 2 },
     { at: [3950, 1980], radius: 22, depth: 10, rim: 2 },
-    // Cinder Mons' summit crater and vent are in `volcano`.
+    // The volcano's summit crater and vent are in `volcano`.
   ],
   dunes: [
-    // Slipface barchans.
+    // Barchan dunes.
     { at: [-562.7, 1184.9], radius: 32.2, height: 7 },
     { at: [-422.8, 1209], radius: 35.4, height: 8 },
     { at: [-262.1, 1192.9], radius: 28.9, height: 6 },
     { at: [-602.9, 1080.4], radius: 32.2, height: 6 },
     { at: [-342.4, 1125.4], radius: 38.6, height: 8 },
     { at: [-463, 1048.2], radius: 25.7, height: 5 },
-    // Quarry floor dune.
-    { at: [-1235, 445], radius: 26, height: 7 },
   ],
   ridges: [
-    // Inverted channel: the river's skeleton across Stillwater, from the canyon mouth.
+    // Inverted channel: the river's skeleton across the lake shore, from the canyon mouth.
     { points: [[-150, 1640], [-450.2, 1527.3], [-643.1, 1398.7], [-803.9, 1292.6]], halfWidth: 9, height: 3 },
-    // Fin Yard yardangs at the scarp foot, running north–south.
+    // Wind ridge yardangs at the scarp foot, running north–south.
     ...[0, 1, 2, 3, 4, 5, 6, 7].map(
       (index): MapLine => ({
         points: [
@@ -370,15 +408,17 @@ export const mapLayout: MapLayout = {
     ),
   ],
   troughs: [
-    // Inlet Wash: the river on the plateau, from Sinter down to the canyon head. Kept first: playArea uses it.
+    // The dry river: the river on the plateau, from Sinter down to the canyon head. Kept first: playArea uses it.
     { points: [[2150, 1800], [1900, 1880]], halfWidth: 15, height: 4 },
     // Lava channel from the foothills toward the wash, beside it.
     { points: [[3300, 1900], [2950, 1960], [2600, 1960], [2300, 1940]], halfWidth: 12, height: 4 },
   ],
   ramps: [
-    // The Stair climbs west from the broad shoulder to the South Rim,
-    // then the graded road follows the rim east.
-    { points: [[420, 1200], [40, 1475], [300, 1465], [560, 1420], [740, 1220], [920, 1230], [1150, 1420], [1350, 1640], [1540, 1770]], levels: [54, 80, 128, 170, 187, 228, 274, 290, 287], halfWidth: 7, feather: 48 },
+    // A graded bench along the scarp foot, then the ramp climbs west from the broad
+    // shoulder to the South Rim and the road follows the rim east.
+    { points: [[-150, 1410], [-60, 1374], [120, 1262], [290, 1200], [391, 1198], [420, 1200], [395.7, 1217.6], [40, 1475], [56, 1474.4], [300, 1465], [560, 1420], [740, 1220], [920, 1230], [1150, 1420], [1350, 1640], [1540, 1770]], levels: [16, 13, 16, 33, 54, 54, 54, 80, 80, 128, 170, 187, 228, 274, 290, 287], halfWidth: 7, feather: 48 },
+    // From the canyon mouth to that bench, between the canyon's lip and the wind ridges.
+    { points: [[-250, 1505], [-150, 1410]], levels: [15, 16], halfWidth: 4, feather: 10 },
     // Percy's scouted track through the foothills a'a, graded smooth.
     {
       points: [[2800, 1430], [3050, 1480], [3300, 1560], [3500, 1650], [3700, 1760]],
@@ -386,30 +426,36 @@ export const mapLayout: MapLayout = {
       halfWidth: 6,
       feather: 20,
     },
+    // Percy's way up to the crater's lip and back down its outer slope.
+    {
+      points: [[-790, 881], [-846, 862], [-893, 844.5], [-912, 837], [-917, 859], [-926, 900], [-922, 960]],
+      levels: [21, 32, 41, 41, 41, 33, 25],
+      halfWidth: 5,
+      feather: 14,
+    },
   ],
   quarry: { at: [-1320, 560], radius: 480, floorRadius: 210, rim: 34, floor: -34 },
   fracture: {
-    // South of Fork Butte: the reason Percy's route bends north round it. Close, deep
-    // grooves across the way west, on rough broken ground (the region's `rough`).
+    // Joint spacing and exposed relief on the bedrock south of the butte.
     outline: fracturePavement,
-    spacing: 14,
-    depth: 4.5,
+    spacing: 12,
+    depth: 3.2,
     along: [-85, -255],
   },
   canyons: [
     {
-      // Mouth to head, about 2 km of floor: the Gate, the Temple, the Amphitheater, the Narrows,
+      // Mouth to head, about 2 km of floor: the canyon entrance, the rock tower, the wide bend, the Narrows,
       // the dry fall, the head. Rims follow the plateau's rise.
-      name: 'Inlet Vallis',
+      name: 'Canyon',
       axis: 'east',
       stations: [
         { at: [-360, 1560], floor: 14, halfWidth: 110, rimHalfWidth: 235, rim: 27 },
         { at: [-160, 1600], floor: 16, halfWidth: 65, rimHalfWidth: 160, rim: 95 },
         { at: [100, 1660], floor: 20, halfWidth: 60, rimHalfWidth: 160, rim: 95 },
         { at: [300, 1770], floor: 26, halfWidth: 70, rimHalfWidth: 190, rim: 129 },
-        // The channel passes south of the Temple.
+        // The channel passes south of the rock tower.
         { at: [480, 1840], floor: 32, halfWidth: 110, rimHalfWidth: 250, rim: 159 },
-        // The Amphitheater.
+        // The wide bend.
         { at: [700, 1800], floor: 38, halfWidth: 150, rimHalfWidth: 320, rim: 197 },
         { at: [880, 1730], floor: 42, halfWidth: 154, rimHalfWidth: 296, rim: 227 },
         // The Narrows.
@@ -420,7 +466,7 @@ export const mapLayout: MapLayout = {
         // The 25 m dry fall and the plunge basin.
         { at: [1475, 1903], floor: 85, halfWidth: 18, rimHalfWidth: 112, rim: 290 },
         { at: [1560, 1960], floor: 85, halfWidth: 75, rimHalfWidth: 150, rim: 290 },
-        // A retreating series of dry falls up to Inlet Wash.
+        // A retreating series of dry falls up to the dry river.
         { at: [1640, 1990], floor: 90, halfWidth: 48, rimHalfWidth: 144, rim: 290 },
         { at: [1685, 1982], floor: 120, halfWidth: 26, rimHalfWidth: 120, rim: 290 },
         { at: [1710, 1960], floor: 176, halfWidth: 19, rimHalfWidth: 111, rim: 290 },
@@ -431,7 +477,7 @@ export const mapLayout: MapLayout = {
       ],
     },
     {
-      // Side canyon from the South Rim into the Amphitheater. The rover drives round its head.
+      // Side canyon from the South Rim into the wide bend. The rover drives round its head.
       name: 'Side canyon',
       axis: 'north',
       stations: [
@@ -485,29 +531,80 @@ export const mapLayout: MapLayout = {
       ],
     },
   ],
-  // About 2.6 km across and 600 m above its apron; summit rim +1000 m. Ledges sit where the
+  // About 3 km across and 600 m above its apron; summit rim +1000 m. Ledges sit where the
   // cone reaches their height, on the west and south flanks, about every 150 m of climb.
   volcano: {
     at: [5000, 1700],
     baseRadius: 1300,
+    spread: 420,
     top: 1000,
     profile: 1.6,
-    roughness: 25,
-    gullies: 14,
+    roughness: 27,
+    gullies: 17,
     craterRadius: 160,
-    craterDepth: 60,
+    craterDepth: 105,
+    breach: 98,
     ventRadius: 15,
-    ventDepth: 80,
+    ventDepth: 35,
     ledges: [
-      { name: 'Lava Bench', at: [3953, 1515], radius: 45, top: 450 },
-      { name: 'Spatter Cone rim', at: [4398, 1278], radius: 40, top: 600 },
-      { name: 'Collapse Shelf', at: [4752, 1270], radius: 35, top: 750 },
-      { name: 'Shoulder', at: [4944, 1383], radius: 30, top: 880 },
+      { name: 'First ledge', at: [3953, 1515], radius: 45, top: 450 },
+      { name: 'Second ledge', at: [4398, 1278], radius: 40, top: 600 },
+      { name: 'Third ledge', at: [4752, 1270], radius: 35, top: 750 },
+      { name: 'Fourth ledge', at: [4944, 1383], radius: 30, top: 880 },
       // A level spot on the crater's south rim, where the climb ends.
       { name: 'Summit rim', at: [5000, 1545], radius: 24, top: 1000 },
     ],
+    lava: [
+      {
+        // Down the north-west gully, round two bends and out across the plain.
+        name: 'Main flow',
+        points: [[4560, 2200], [4450, 2320], [4410, 2430], [4300, 2470], [4220, 2550], [4100, 2560], [3960, 2610], [3800, 2650]],
+        halfWidths: [22, 32, 38, 48, 66, 84, 92, 66],
+        thickness: 11,
+      },
+      {
+        // Where the ground levels out it broke through its own margins and spread in lobes.
+        name: 'Main flow, north lobe',
+        points: [[4215, 2550], [4110, 2650], [4000, 2760], [3905, 2850]],
+        halfWidths: [34, 56, 72, 58],
+        thickness: 9,
+      },
+      {
+        name: 'Main flow, south lobe',
+        points: [[4260, 2500], [4140, 2475], [4030, 2440], [3900, 2455], [3790, 2430]],
+        halfWidths: [30, 48, 58, 62, 40],
+        thickness: 9,
+      },
+      {
+        name: 'North flow',
+        points: [[4700, 2330], [4640, 2480], [4555, 2580], [4530, 2710], [4420, 2790], [4350, 2930], [4210, 3010], [4090, 3090]],
+        halfWidths: [18, 27, 34, 40, 54, 74, 84, 62],
+        thickness: 11,
+      },
+      {
+        name: 'North flow, west lobe',
+        points: [[4410, 2800], [4300, 2830], [4190, 2890], [4080, 2920]],
+        halfWidths: [30, 46, 56, 42],
+        thickness: 8,
+      },
+      {
+        // Two short tongues on the west face, clear of the camp and the first ledge.
+        name: 'West tongue',
+        points: [[4440, 1790], [4330, 1760], [4230, 1795], [4110, 1765], [3990, 1805], [3890, 1795], [3840, 1800]],
+        halfWidths: [12, 16, 20, 25, 34, 44, 38],
+        thickness: 8,
+      },
+      {
+        name: 'South tongue',
+        points: [[4480, 1560], [4380, 1600], [4280, 1585], [4180, 1620], [4110, 1615]],
+        halfWidths: [11, 15, 19, 27, 30],
+        thickness: 7,
+      },
+    ],
   },
   pads: [
+    // The crater's lip where Percy parks, cut level with the crest so its mast sees the floor.
+    { name: 'Crater lip', at: [-907, 840], radius: 20, top: 41 },
     // The alcove: a notch in the Narrows' north wall at the entrance, 3 m above the floor.
     { name: 'Alcove', at: [1045.4, 1862.2], radius: 9, top: 51.9 },
     // A level spot on the inverted channel's crest, off Percy's track beside it.
@@ -516,8 +613,8 @@ export const mapLayout: MapLayout = {
     { name: 'Side cone rim', at: [3450, 1447], radius: 14, top: 372 },
   ],
   skylights: [
-    { name: 'First Light', at: [2705, 1020], radius: 8 },
-    { name: 'Middle Eye', at: [3000, 1155], radius: 7 },
+    { name: 'First skylight', at: [2705, 1020], radius: 8 },
+    { name: 'Second skylight', at: [3000, 1155], radius: 7 },
   ],
   tubeFloor: 285,
   tube: {
@@ -540,23 +637,36 @@ export const mapLayout: MapLayout = {
 /** Rover route, docs/map.png's dark line, from the pad to Foothills camp. */
 export const roverRoutePlan: readonly PlanPoint[] = [
   [0, 0],
-  // Stop 1, already on the way to the Knolls.
+  // West of the first hill (mission "Land on the hill"), clear of its side slope.
+  [-30, 42],
+  [-50, 82],
+  // Stop 1, already on the way to the hills.
   [-215, 290],
   [-410, 610],
-  // East of Fork Butte, where Percy waits for the scout (route-bend), then north round it.
-  [-510, 690],
-  [-555, 760],
-  [-650, 770],
-  [-775, 715],
+  // East of the butte, where Percy waits for the scout (route-bend), then north round it.
+  [-476, 759],
+  [-496, 870],
+  [-546, 939],
+  [-675, 941],
+  [-738, 887],
+  // Up the graded track to the crater's lip, then down its outer slope to the shore.
+  [-790, 881],
+  [-846, 862],
+  [-912, 837],
+  [-926, 900],
+  [-922, 960],
   [-924.4, 1080.4],
   [-943.7, 1217],
-  [-744.4, 1318.3],
+  // Past the end of the inverted channel, not over it.
+  [-780, 1290],
   [-522.5, 1458.2],
   [-302.3, 1506.4],
   [-250, 1505],
-  // Along the scarp foot to the bottom of the Stair, then up it to the South Rim.
+  // Along the scarp foot to the bottom of the ramp, then up it to the South Rim.
   [-150, 1410],
-  [150, 1290],
+  [-60, 1374],
+  [120, 1262],
+  [290, 1200],
   [420, 1200],
   [40, 1475],
   [300, 1465],
@@ -570,11 +680,11 @@ export const roverRoutePlan: readonly PlanPoint[] = [
   [1540, 1770],
   [1750, 1720],
   [1980, 1740],
-  // Sinter Terrace, then across Ember Table north of the tube.
+  // The hot springs, then across the plateau north of the tube.
   [2200, 1750],
   [2340, 1410],
   [2500, 1390],
-  // Umbra camp, overlooking the approaches to the two skylights.
+  // Lava tube camp, overlooking the approaches to the two skylights.
   [2650, 1460],
   // Through the foothills to the relay ridge.
   [2800, 1430],
@@ -586,25 +696,25 @@ export const roverRoutePlan: readonly PlanPoint[] = [
 
 /** Where the rover pauses, in drive order from docs/map.md. */
 export const routeStops: readonly { name: string; at: PlanPoint }[] = [
-  { name: '1 · Silt Flats', at: [-215, 290] },
-  { name: '2 · Knolls', at: [-410, 610] },
-  { name: '3 · Quarry rim', at: [-775, 715] },
-  { name: '4 · Stillwater shore', at: [-943.7, 1217] },
-  { name: '5 · Kite Butte', at: [-522.5, 1458.2] },
-  { name: '6 · Inlet Vallis mouth', at: [-250, 1505] },
+  { name: '1 · Flats', at: [-215, 290] },
+  { name: '2 · Hills', at: [-410, 610] },
+  { name: '3 · Crater rim', at: [-912, 837] },
+  { name: '4 · Lake shore', at: [-943.7, 1217] },
+  { name: '5 · Mesa', at: [-522.5, 1458.2] },
+  { name: '6 · Canyon mouth', at: [-250, 1505] },
   { name: '7 · Canyon head', at: [1540, 1770] },
-  { name: '8 · Sinter Terrace', at: [2200, 1750] },
-  { name: '9 · Umbra', at: [2650, 1460] },
+  { name: '8 · Hot springs', at: [2200, 1750] },
+  { name: '9 · Lava tube', at: [2650, 1460] },
   { name: '10 · Foothills camp', at: [3700, 1760] },
 ]
 
-/** Flight from Quarry's rim down to the floor. Full terrain follows it; it is not painted in the world. */
+/** Flight from the crater's rim down to the floor. Full terrain follows it; it is not painted in the world. */
 export const quarryFlight: readonly PlanPoint[] = [
-  [-775, 715],
+  [-912, 837],
   [-1180, 640],
 ]
 
-/** Dashed climb up Cinder Mons by its ledges. */
+/** Dashed climb up the volcano by its ledges. */
 export const cinderMonsFlight: readonly PlanPoint[] = [
   [3700, 1760],
   [3953, 1515],
@@ -614,38 +724,38 @@ export const cinderMonsFlight: readonly PlanPoint[] = [
   [5000, 1520],
 ]
 
-/** Off-route flights that keep full terrain: into Quarry, and up Cinder Mons. */
+/** Off-route flights that keep full terrain: into the crater, and up the volcano. */
 export const offRouteFlights: readonly (readonly PlanPoint[])[] = [quarryFlight, cinderMonsFlight]
 
 export const mapLabels: readonly { name: string; at: PlanPoint; minor?: boolean }[] = [
-  { name: 'Silt Flats', at: [150, 250] },
-  { name: 'Knoll Grounds', at: [-338, 887] },
-  { name: 'Fracture pavement', at: [-655, 625], minor: true },
-  { name: 'Fork Butte', at: [-605, 735], minor: true },
-  { name: 'Quarry Crater', at: [-1320, 560] },
-  { name: 'Slipface Hollow', at: [-402, 1170] },
-  { name: 'Stillwater', at: [-1158, 1402] },
-  { name: 'Kite Butte', at: [-643, 1563], minor: true },
+  { name: 'Flats', at: [150, 250] },
+  { name: 'Hills', at: [-338, 887] },
+  { name: 'Fracture pavement', at: [-623, 365], minor: true },
+  { name: 'Butte', at: [-605, 644], minor: true },
+  { name: 'Crater', at: [-1320, 560] },
+  { name: 'Dunes', at: [-402, 1170] },
+  { name: 'Lake shore', at: [-1158, 1402] },
+  { name: 'Mesa', at: [-643, 1563], minor: true },
   { name: 'Inverted channel', at: [-450, 1527], minor: true },
-  { name: 'Fin Yard', at: [-300, 1430], minor: true },
-  { name: 'The Stair', at: [230, 1340], minor: true },
-  { name: 'Inlet Vallis', at: [300, 1770] },
-  { name: 'Temple', at: [480, 1910], minor: true },
-  { name: 'Amphitheater', at: [790, 1850], minor: true },
-  { name: 'Sunbar', at: [835, 1743], minor: true },
+  { name: 'Wind ridges', at: [-300, 1430], minor: true },
+  { name: 'Ramp', at: [230, 1340], minor: true },
+  { name: 'Canyon', at: [300, 1770] },
+  { name: 'Rock tower', at: [480, 1910], minor: true },
+  { name: 'Wide bend', at: [790, 1850], minor: true },
+  { name: 'Sand bar', at: [835, 1743], minor: true },
   { name: 'Narrows', at: [1200, 1930], minor: true },
   { name: 'Plunge pool', at: [1515, 1932], minor: true },
-  { name: 'Inlet Wash', at: [1900, 1880], minor: true },
-  { name: 'Sinter Terrace', at: [2230, 1800], minor: true },
-  { name: 'Ember Table', at: [2700, 2100] },
-  { name: 'First Light', at: [2705, 1020], minor: true },
-  { name: 'Middle Eye', at: [3000, 1155], minor: true },
-  { name: 'Dim Eye', at: [3075, 1175], minor: true },
+  { name: 'Dry river', at: [1900, 1880], minor: true },
+  { name: 'Hot springs', at: [2230, 1800], minor: true },
+  { name: 'Plateau', at: [2700, 2100] },
+  { name: 'First skylight', at: [2705, 1020], minor: true },
+  { name: 'Second skylight', at: [3000, 1155], minor: true },
+  { name: 'Ice patch', at: [3075, 1175], minor: true },
   { name: 'Lake outlet', at: [2540, 770], minor: true },
-  { name: 'The choke', at: [3155, 1232], minor: true },
+  { name: 'Cave-in', at: [3155, 1232], minor: true },
   { name: 'Foothills', at: [3500, 2250] },
-  { name: 'Cinder Mons', at: [5000, 1700] },
-  { name: 'Pedestal crater', at: [-570, 330], minor: true },
+  { name: 'Volcano', at: [5000, 1700] },
+  { name: 'Pedestal crater', at: [-95, 510], minor: true },
 ]
 
 /** Plan point [east, north] to world metres (north is -z). */

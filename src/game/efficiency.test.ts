@@ -7,6 +7,7 @@ import {
   createEfficiencyMeter,
   cruiseWatts,
   efficiencyTone,
+  levelFlightWatts,
   meterWhPerKm,
   stepEfficiencyMeter,
   whPerKm,
@@ -50,18 +51,50 @@ describe('energy per distance', () => {
   it('colours green near the best, orange well off it, gray between', () => {
     expect(efficiencyTone(10, 10)).toBe('good')
     expect(efficiencyTone(10 * (1 + efficiencyTuning.goodWithin) - 0.01, 10)).toBe('good')
-    expect(efficiencyTone(12.5, 10)).toBe('neutral')
+    expect(efficiencyTone(10 * (1 + (efficiencyTuning.goodWithin + efficiencyTuning.badBeyond) / 2), 10)).toBe('neutral')
     expect(efficiencyTone(10 * (1 + efficiencyTuning.badBeyond) + 0.01, 10)).toBe('bad')
     expect(efficiencyTone(10, 0)).toBe('neutral')
   })
 
-  it('smooths power and speed so the readout settles instead of flickering', () => {
+  it('is green at an ordinary cruise on the stock craft and with upgrades, orange only when slow', () => {
+    for (const owned of [[], ['rotors-1', 'rotors-motors', 'battery-pack']]) {
+      const config = flightConfigFor(flightTuning, owned)
+      const best = bestCruise(config).whPerKm
+      const tone = (speed: number) => efficiencyTone(whPerKm(levelFlightWatts(speed, config), speed)!, best)
+      for (const speed of [9.5, 11, 13, 16, 19]) expect(tone(speed), `${speed} m/s`).toBe('good')
+      for (const speed of [6.5, 7, 8]) expect(tone(speed), `${speed} m/s`).toBe('neutral')
+      expect(tone(4)).toBe('bad')
+    }
+  })
+
+  it('counts only horizontal speed: climbing, level and descending read the same', () => {
+    const read = (y: number) => {
+      let meter = createEfficiencyMeter()
+      for (let i = 0; i < 600; i += 1) meter = stepEfficiencyMeter(meter, { x: 6, y, z: 8 } as { x: number; z: number }, 1 / 60)
+      return meterWhPerKm(meter, flightTuning)!
+    }
+    const level = read(0)
+    expect(level).toBeCloseTo(whPerKm(cruiseWatts(10, flightTuning)!, 10)!, 2)
+    expect(read(3)).toBe(level)
+    expect(read(-4)).toBe(level)
+  })
+
+  it('carries on past the fastest level flight without a gap', () => {
+    const { scanStep } = efficiencyTuning
+    let top = 10
+    while (cruiseWatts(top + scanStep, flightTuning) != null) top += scanStep
+    const over = levelFlightWatts(top + scanStep, flightTuning)
+    expect(over).toBeGreaterThan(levelFlightWatts(top, flightTuning))
+    expect(over).toBeLessThan(levelFlightWatts(top, flightTuning) * 1.05)
+  })
+
+  it('smooths speed so the readout settles instead of flickering', () => {
     let meter = createEfficiencyMeter()
-    expect(meterWhPerKm(meter)).toBeNull()
-    meter = stepEfficiencyMeter(meter, 360, 10, 0.1)
+    expect(meterWhPerKm(meter, flightTuning)).toBeNull()
+    meter = stepEfficiencyMeter(meter, { x: 10, z: 0 }, 0.1)
     expect(meter.speed).toBeGreaterThan(0)
     expect(meter.speed).toBeLessThan(10)
-    for (let i = 0; i < 200; i += 1) meter = stepEfficiencyMeter(meter, 360, 10, 1 / 60)
-    expect(meterWhPerKm(meter)).toBeCloseTo(10, 1)
+    for (let i = 0; i < 600; i += 1) meter = stepEfficiencyMeter(meter, { x: 10, z: 0 }, 1 / 60)
+    expect(meterWhPerKm(meter, flightTuning)).toBeCloseTo(whPerKm(levelFlightWatts(10, flightTuning), 10)!, 1)
   })
 })

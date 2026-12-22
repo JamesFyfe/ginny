@@ -2,10 +2,12 @@ import { useGLTF } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
+  DirectionalLight,
   InstancedBufferAttribute,
   InstancedMesh,
   Mesh,
   Object3D,
+  PerspectiveCamera,
   Vector3,
   type BufferGeometry,
   type Group,
@@ -13,12 +15,15 @@ import {
 } from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { float, mix, normalWorld, positionWorld, smoothstep, texture, vec3, vertexColor } from 'three/tsl'
+import { qualityPresets, type GraphicsQuality } from '../config/graphics.ts'
+import { cameraTuning } from '../config/tuning.ts'
 import { modelUrl } from '../config/models.ts'
 import { rockAssets, rockLod, rockLodSettings } from '../config/rocks.ts'
 import { bucketByDistance } from '../game/rockLod.ts'
 import { rockChunkDistance } from '../game/rockChunks.ts'
 import type { RockVariantData } from './rockInstances.ts'
 import { rockFullGeometry, rockLodGeometries } from './rockLodGeometry.ts'
+import { RockVisibility } from './rockVisibility.ts'
 import { RockStreamer, type LoadedRockChunk } from './rockStreamer.ts'
 
 const urls = rockAssets.map((asset) => modelUrl(asset.file))
@@ -31,8 +36,7 @@ const repickStep = 8
 const eye = new Vector3()
 
 type RocksProps = {
-  /** Cast into the sun shadow map. Receiving stays on so craft shadows land on the stones. */
-  shadows?: boolean
+  quality: GraphicsQuality
   /** Tiling sand and pebble detail. Settles on the upper faces. */
   dustMap?: Texture
 }
@@ -42,14 +46,16 @@ type RocksProps = {
  * drawn at three detail levels. Must sit under an untransformed parent: the
  * camera is compared in world space.
  */
-export function Rocks({ shadows = false, dustMap }: RocksProps) {
+export function Rocks({ quality, dustMap }: RocksProps) {
+  const shadows = qualityPresets[quality].rockShadows
   const gltfs = useGLTF(urls)
   const sources = useMemo(() => gltfs.map((gltf) => findMesh(gltf.scene)), [gltfs])
   const fulls = useMemo(() => sources.map((source) => rockFullGeometry(source)), [sources])
   const [levels, setLevels] = useState<BufferGeometry[][] | null>(null)
   const group = useRef<Group>(null)
   const streamer = useRef<RockStreamer | null>(null)
-  const lastLod = useRef(new Vector3(NaN, NaN, NaN))
+  const visibility = useMemo(() => new RockVisibility(), [])
+  const dirty = useRef(true)
   const lastPick = useRef(new Vector3(NaN, NaN, NaN))
 
   useEffect(() => {
@@ -111,8 +117,8 @@ export function Rocks({ shadows = false, dustMap }: RocksProps) {
         mesh.receiveShadow = true
       })
     })
-    lastLod.current.set(NaN, NaN, NaN)
-  }, [batches, material, levels, fulls, shadows])
+    dirty.current = true
+  }, [batches, material, levels, fulls, shadows, quality])
 
   useEffect(() => {
     return () => {
@@ -144,17 +150,23 @@ export function Rocks({ shadows = false, dustMap }: RocksProps) {
       stream.repick(eye)
     }
     const changed = stream.update()
-    if (!changed && eye.distanceTo(lastLod.current) < rockLodSettings.refresh) return
-    lastLod.current.copy(eye)
+    const sun = shadows ? state.scene.getObjectByName('sun') : null
+    if (!visibility.update(state.camera, sun instanceof DirectionalLight ? sun : null, changed || dirty.current)) return
+    dirty.current = false
     const chunks = stream.loaded()
+    // Restore distant silhouettes as the onboard camera magnifies them.
+    const zoom = state.camera instanceof PerspectiveCamera
+      ? Math.tan(cameraTuning.fov * Math.PI / 360) / Math.tan(state.camera.fov * Math.PI / 360)
+      : 1
     for (let asset = 0; asset < rockAssets.length; asset += 1) {
       const range = rockLod[rockAssets[asset].role]
+      const reach = quality === 'performance' ? Math.min(range.max, range.performanceMax * zoom) : range.max
       // Until the simplified meshes exist, everything in range uses full detail.
-      const limits = levels ? [range.full, range.mid, range.max] : [range.max]
+      const limits = levels ? [range.full, range.mid, reach] : [reach]
       const geometries = levels?.[asset] ?? [fulls[asset]]
-      fillBatch(batches[asset].meshes, root, chunks, asset, limits, geometries, material, shadows)
+      fillBatch(batches[asset].meshes, root, chunks, asset, limits, geometries, material, shadows, visibility)
     }
-  })
+  }, 0.5) // After the flight camera moves, before PostEffects renders.
 
   return <group ref={group} />
 }
@@ -172,8 +184,11 @@ function fillBatch(
   geometries: readonly BufferGeometry[],
   material: MeshStandardNodeMaterial,
   shadows: boolean,
+  visibility: RockVisibility,
 ) {
   const totals = new Array<number>(levelCount).fill(0)
+  const bounds = geometries[0].boundingSphere!
+  const radius = bounds.radius + bounds.center.length()
   const reach = limits[limits.length - 1]
   for (const chunk of chunks) {
     const data = chunk.variants[asset]
@@ -184,7 +199,13 @@ function fillBatch(
     }
     bucketByDistance(data.grid, eye.x, eye.y, eye.z, limits, scratch, counts)
     for (let level = 0; level < limits.length; level += 1) {
-      const count = counts[level]
+      const { xs, ys, zs } = data.grid
+      const ids = scratch[level]
+      let count = 0
+      for (let i = 0; i < counts[level]; i++) {
+        const id = ids[i]
+        if (visibility.includes(xs[id], ys[id], zs[id], radius * data.maxScale)) ids[count++] = id
+      }
       if (count === 0) continue
       const geometry = geometries[Math.min(level, geometries.length - 1)]
       const mesh = ensureCapacity(meshes, level, totals[level] + count, root, geometry, material, shadows)

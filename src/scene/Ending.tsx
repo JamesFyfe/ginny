@@ -24,6 +24,8 @@ import {
 import { WebGPURenderer } from 'three/webgpu'
 import { endingTuning } from '../config/ending.ts'
 import { canSkip, endingAt, phaseStart, type EndingMoment } from '../game/ending.ts'
+import { setMusicScene } from '../audio/engine.ts'
+import type { MusicScene } from '../audio/music.ts'
 import { startEndingSound } from './endingSound.ts'
 
 /**
@@ -58,6 +60,12 @@ function rng(seed: number): () => number {
     s = (s * 1664525 + 1013904223) >>> 0
     return s / 4294967296
   }
+}
+
+/** Only the tone on the way down, nothing in the dark, one held chord in the light, then the whole theme. */
+function musicFor(phase: EndingMoment['phase']): MusicScene {
+  const mood = phase === 'pickup' ? 'carried' : phase === 'city' || phase === 'card' ? 'city' : null
+  return { mood, motion: mood === 'city' ? 1 : 0, level: mood ? 1 : 0, muffled: false }
 }
 
 /** How black the screen is over the 3D view, 0..1, by moment. */
@@ -109,6 +117,7 @@ export function Ending({ forceWebGL, onDone }: { forceWebGL: boolean; onDone: ()
       const now = elapsed(clock.current)
       const moment = endingAt(now)
       sound.update(moment.phase, moment.progress)
+      setMusicScene(musicFor(moment.phase))
       setT(now)
       frame = requestAnimationFrame(tick)
     }
@@ -116,6 +125,7 @@ export function Ending({ forceWebGL, onDone }: { forceWebGL: boolean; onDone: ()
     return () => {
       cancelAnimationFrame(frame)
       sound.stop()
+      setMusicScene({ mood: null, motion: 0, level: 0, muffled: false })
     }
   }, [])
 
@@ -166,8 +176,8 @@ function Readout({ moment, t }: { moment: EndingMoment; t: number }) {
 }
 
 const captions: readonly { phase: EndingMoment['phase']; from: number; to: number; text: string }[] = [
-  { phase: 'descent', from: 2, to: 7.5, text: 'Down the vent, after the tone.' },
-  { phase: 'descent', from: 11, to: 16.5, text: 'The sun is gone.' },
+  { phase: 'descent', from: 2, to: 7.5, text: 'Following the tone.' },
+  { phase: 'descent', from: 11, to: 16.5, text: 'No sunlight.' },
   { phase: 'power', from: 6.5, to: 10, text: 'Signal lost.' },
 ]
 
@@ -185,7 +195,7 @@ function EndCard({ local, onDone }: { local: number; onDone: () => void }) {
       <div style={styles.cardInner}>
         <p style={{ ...styles.cardLine, ...show(0.5) }}>The tone was never the wind.</p>
         <p style={{ ...styles.silence, ...show(2.5) }}>
-          Last message from the science team:
+          Last transmission from the science team
           <br />
           <span style={styles.mono}>· · ·</span>
         </p>

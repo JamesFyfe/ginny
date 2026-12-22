@@ -52,9 +52,27 @@ describe('search area', () => {
     const shot: ShotDef = { label: 'Meet', site: 'meet-percy', frame: 'rover', radius: 10, landed: true, bytes: 1 }
     const area = searchAreaFor(shot)!
     const { x, z } = sites['meet-percy']
-    expect(searchMark(x - 100, z + 20, area)?.bearing).toBe(90)
+    expect(searchMark(x - 100, z, area)?.bearing).toBeCloseTo(90)
     expect(searchMark(x, z + area.radius, area)).toBeNull()
-    expect(searchMark(x, z + area.radius + 1, area)?.bearing).toBe(0)
+    expect(searchMark(x, z + area.radius + 1, area)?.bearing).toBeCloseTo(0)
+  })
+
+  it('points truly at the target and turns smoothly on a pass close by', () => {
+    // Flying past just outside each mission's search area, a metre at a time: the tick
+    // follows the real bearing and never jumps.
+    for (const site of ['ventifacts', 'route-south', 'meet-percy'] as const) {
+      const area = searchAreaFor({ label: 'Pass', site, bytes: 1 } as ShotDef)!
+      let last: number | null = null
+      for (let along = -300; along <= 300; along += 1) {
+        const x = area.x + along
+        const z = area.z + area.radius + 5
+        const { bearing } = searchMark(x, z, area)!
+        const real = (Math.atan2(area.x - x, z - area.z) * 180) / Math.PI
+        expect(Math.abs(((bearing - real + 540) % 360) - 180)).toBeLessThan(1e-6)
+        if (last != null) expect(Math.abs(((bearing - last + 540) % 360) - 180)).toBeLessThan(2)
+        last = bearing
+      }
+    }
   })
 
   it('honours an optional searchRadius override', () => {

@@ -15,7 +15,7 @@ export const campaignTuning = {
    * Parked on Percy's deck pad with the rotors stopped, Percy shares its RTG's power
    * through the umbilical, day or night, W. The real Ingenuity charged from
    * Perseverance the same way before it was set down. With the panel, an empty
-   * 10 Wh pack fills in about 35 game minutes (under 2 real minutes) at midday.
+   * 10 Wh pack fills in about 35 game minutes (a little over a real minute) at midday.
    */
   percyChargeWatts: 10,
   /**
@@ -38,14 +38,16 @@ export const campaignTuning = {
   maxWaitSeconds: timeTuning.solSeconds * 2,
   /** Sleep-until-charged runs until the pack is full; this only guards a panel that can never fill it. */
   maxChargeSeconds: timeTuning.solSeconds * 5,
-  /** Sleep-until-sunrise wakes this long after the sun is up, so the panel is already charging. Game seconds (30 Mars minutes). */
-  sunriseExtraSeconds: timeTuning.solSeconds / 48,
   /**
-   * Mars hours before Percy's drive window closes that the sleep prompt offers
-   * "until morning" (it always does with the sun down). A bit before sunset, while
-   * Percy is still finishing the day's drive.
+   * Sleep-until-morning wakes this many Mars hours before Percy's drive window opens
+   * (3 Mars minutes, about 6 real seconds): the sun is up and Percy is about to set off.
    */
-  eveningLeadHours: 0.5,
+  morningLeadHours: 0.05,
+  /**
+   * "Until morning" is offered this many Mars hours after Percy's drive window closes
+   * (about 6 real seconds): Percy has visibly stopped for the day first.
+   */
+  eveningDelayHours: 0.05,
   /**
    * The sleep prompt offers to skip a charge or a send only when it would take at
    * least this many real seconds awake; anything shorter is quicker to wait out.
@@ -57,17 +59,28 @@ export const campaignTuning = {
    * The sleep fast-forward, in real seconds: a short sleep (shortGameSeconds of
    * game time) plays over shortSeconds, a full sol or more over maxSeconds, on a
    * square-root curve between, so Percy and the sun can be seen moving.
-   * Never faster than minSeconds.
+   * Never faster than minSeconds. It eases in from the normal clock over
+   * easeInSeconds and back down over easeOutSeconds (each at most easeMaxShare of the whole).
    */
   sleepAnimShortGameSeconds: 15 * 60,
   sleepAnimShortSeconds: 3,
   sleepAnimMaxSeconds: 12,
   sleepAnimMinSeconds: 1.5,
+  sleepAnimEaseInSeconds: 1.6,
+  sleepAnimEaseOutSeconds: 1,
+  sleepAnimEaseMaxShare: 0.4,
   /**
-   * Real seconds Percy's arm takes to fit any upgrade. No fast-forward: the
-   * game clock runs at its usual rate meanwhile.
+   * Real seconds Percy's arm works on Ginny to fit any upgrade, counted from when its
+   * tool reaches her. No fast-forward: the game clock runs at its usual rate meanwhile.
    */
-  installSeconds: 6,
+  installSeconds: 12,
+  /** Real seconds the arm may take to reach her before the fitting starts anyway. */
+  installReachSeconds: 14,
+  /**
+   * Real seconds Percy may take over collecting a sample (reach, grab, draw back) before
+   * it goes into the store anyway. Longer than the arm ever needs: only a safety net.
+   */
+  collectTimeoutSeconds: 20,
 } as const
 
 /**
@@ -93,28 +106,12 @@ export const dustTuning = {
   levels: [0.05, 0.2, 0.4, 0.65],
 } as const
 
-/** Names for rover stops, for "offered at …" lines. Index is the stop number. */
-export const stopNames = [
-  'the pad',
-  'Silt Flats',
-  'the Knolls',
-  'Quarry rim',
-  'the Stillwater shore',
-  'Kite Butte',
-  'the canyon mouth',
-  'the canyon head',
-  'Sinter Terrace',
-  'Umbra',
-  'the foothills',
-] as const
-
-
 /** Mission rules that are numbers (docs/missions.md). */
 export const missionTuning = {
   /** An optional mission left untouched this many sols expires, so the board never piles up. */
   optionalLifeSols: 1.5,
   /** Real seconds Percy's lab takes to analyse a sample. */
-  analysisRealSeconds: 30,
+  analysisRealSeconds: 25,
   /** Height above the ground of a site's subject for the frame check, m, unless the shot says otherwise. */
   subjectHeight: 0.5,
   /**
@@ -131,7 +128,7 @@ export const missionTuning = {
   reachMetres: { base: 25, perSize: 5 },
   /**
    * Reach and air-photo radii grow with the onboard camera's zoom to this power
-   * (src/game/zoom.ts): 2× (stock) about 1.19×, 4× (Camera II) about 1.41×.
+   * (src/game/zoom.ts): 4× (Telephoto element) about 1.41×, 8× (Camera II) about 1.68×.
    */
   zoomReachExponent: 0.25,
   /** A close-up: within base + perSize × size of the subject, m. */
@@ -154,8 +151,7 @@ export const missionTuning = {
 
 /**
  * Bottom-left toasts: each fades after its reading time on screen (it stays in Menu · Log),
- * about `charsPerSecond` plus `baseSeconds`, kept between the bounds. A find that opens a
- * mission waits until dismissed.
+ * about `charsPerSecond` plus `baseSeconds`, kept between the bounds.
  */
 export const updateTuning = {
   baseSeconds: 3,
@@ -163,5 +159,5 @@ export const updateTuning = {
   minSeconds: 6,
   maxSeconds: 40,
   /** Toasts on screen at once; the rest wait behind "+N more". */
-  visible: 4,
+  visible: 1,
 } as const

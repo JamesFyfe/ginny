@@ -26,7 +26,7 @@ export type HeightTile = {
   /** World position of sample (0, 0). */
   originX: number
   originZ: number
-  /** Samples per edge: tileCells + 1, or fewer on plain sand. Neighbours share their edge samples. */
+  /** Samples per edge: denser at the crater lip and coarser on plain sand. Neighbours share their edge samples. */
   points: number
   /** Column-major like Rapier: the sample at x index i, z index j is heights[i * points + j]. */
   heights: Float32Array
@@ -90,17 +90,17 @@ export function sampleTile(terrain: TerrainSampler, tx: number, tz: number): Hei
   return { tx, tz, originX, originZ, points, heights }
 }
 
-/** Tiles whose square overlaps the box around (x, z), nearest first. */
-export function tilesAround(x: number, z: number, reach: number): { tx: number; tz: number }[] {
+/** Tiles whose square overlaps the box around (x, z), nearest first. `size` is for grids of another tile edge. */
+export function tilesAround(x: number, z: number, reach: number, size = tileSize): { tx: number; tz: number }[] {
   const out: { tx: number; tz: number; d: number }[] = []
-  const x0 = tileIndex(x - reach)
-  const x1 = tileIndex(x + reach)
-  const z0 = tileIndex(z - reach)
-  const z1 = tileIndex(z + reach)
+  const x0 = Math.floor((x - reach) / size)
+  const x1 = Math.floor((x + reach) / size)
+  const z0 = Math.floor((z - reach) / size)
+  const z1 = Math.floor((z + reach) / size)
   for (let tx = x0; tx <= x1; tx += 1) {
     for (let tz = z0; tz <= z1; tz += 1) {
-      const cx = (tx + 0.5) * tileSize
-      const cz = (tz + 0.5) * tileSize
+      const cx = (tx + 0.5) * size
+      const cz = (tz + 0.5) * size
       out.push({ tx, tz, d: (cx - x) ** 2 + (cz - z) ** 2 })
     }
   }

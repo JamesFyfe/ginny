@@ -4,7 +4,7 @@ import { roverTuning } from '../config/rover.ts'
 import { timeTuning } from '../config/time.ts'
 import { createCampaign, planSleep, sleepStep, sunriseWakeSeconds, type Campaign } from './campaign.ts'
 import { roverRoute } from './rover.ts'
-import { nothingToFly, realWait, sleepOffers } from './sleep.ts'
+import { nothingToFly, realWait, shortestOffer, sleepOffers } from './sleep.ts'
 import { clockAt, marsHourSeconds, sunAt } from './time.ts'
 
 const hr = marsHourSeconds(timeTuning)
@@ -27,29 +27,50 @@ function idle(campaign: Campaign): Campaign {
 const goals = (campaign: Campaign, context: { roverDistance: number; onPad?: boolean }) => sleepOffers(campaign, context).map((offer) => offer.goal)
 
 describe('the sleep prompt', () => {
+  it('in the sandbox offers a sleep at any hour', () => {
+    const day = { ...createCampaign(), absSeconds: at(11) }
+    expect(goals(day, far)).toEqual([])
+    const offers = sleepOffers(day, { ...far, anytime: true })
+    expect(offers.map((offer) => offer.goal)).toContain('sunrise')
+    expect(offers.find((offer) => offer.goal === 'sunrise')?.reason).toBe('')
+  })
+
+  it('shows only the shortest sleep', () => {
+    const offer = (goal: 'sunrise' | 'charge', gameSeconds: number) => ({ goal, reason: '', action: goal, gameSeconds })
+    expect(shortestOffer([offer('sunrise', 900), offer('charge', 300)])?.goal).toBe('charge')
+    expect(shortestOffer([])).toBeNull()
+  })
+
   it('stays away by day with a full pack and missions to fly', () => {
     const day = { ...createCampaign(), absSeconds: at(11) }
     expect(nothingToFly(day)).toBe(false)
     expect(goals(day, far)).toEqual([])
   })
 
-  it('offers the morning a bit before sunset, and at night', () => {
-    const lead = roverTuning.driveEndHour - campaignTuning.eveningLeadHours
-    expect(goals({ ...createCampaign(), absSeconds: at(lead - 0.1) }, far)).toEqual([])
-    expect(goals({ ...createCampaign(), absSeconds: at(lead + 0.1) }, far)).toEqual(['sunrise'])
-    expect(sunAt(at(lead + 0.1), timeTuning).elevation).toBeGreaterThan(0)
-    expect(goals({ ...createCampaign(), absSeconds: at(18.1) }, far)).toEqual(['sunrise'])
+  it('offers the morning just after Percy stops for the day, before sunset, and at night', () => {
+    const close = roverTuning.driveEndHour
+    const offered = close + campaignTuning.eveningDelayHours
+    // Never while Percy may still be driving, and within a few real seconds of it stopping.
+    expect(offered).toBeGreaterThan(close)
+    expect(((offered - close) * hr) / timeTuning.clockRate).toBeLessThan(10)
+    for (const hour of [close - 0.5, close - 0.01, offered - 0.01]) {
+      expect(goals({ ...createCampaign(), absSeconds: at(hour) }, far)).toEqual([])
+    }
+    const evening = { ...createCampaign(), absSeconds: at(offered + 0.01) }
+    expect(goals(evening, far)).toEqual(['sunrise'])
+    expect(sleepOffers(evening, far)[0].reason).toBe('Evening · Percy has stopped driving for the day')
+    expect(sunAt(evening.absSeconds, timeTuning).elevation).toBeGreaterThan(0)
     expect(goals({ ...createCampaign(), absSeconds: at(23) }, far)).toEqual(['sunrise'])
   })
 
-  it('wakes from the night before Percy starts driving, and Percy rolls shortly after', () => {
-    const evening = at(18.1)
-    const wakeAfter = sunriseWakeSeconds(evening)
-    expect(wakeAfter).not.toBeNull()
-    const wakeHour = clockAt(evening + wakeAfter!, timeTuning).hour
-    expect(sunAt(evening + wakeAfter!, timeTuning).elevation).toBeGreaterThan(0)
+  it.each([18.1, 23, 24 + 3])('sleeping from %s:00 wakes just before Percy starts driving, with the sun up', (from) => {
+    const wake = at(from) + sunriseWakeSeconds(at(from))
+    const wakeHour = clockAt(wake, timeTuning).hour
+    expect(clockAt(wake, timeTuning).sol).toBe(2)
+    expect(sunAt(wake, timeTuning).elevation).toBeGreaterThan(0)
     expect(wakeHour).toBeLessThan(roverTuning.driveStartHour)
-    expect(roverTuning.driveStartHour - wakeHour).toBeLessThan(0.5)
+    // A few real seconds later Percy rolls.
+    expect(((roverTuning.driveStartHour - wakeHour) * hr) / timeTuning.clockRate).toBeLessThan(10)
   })
 
   it('offers a charge only when it would take a while awake', () => {
@@ -80,7 +101,7 @@ describe('the sleep prompt', () => {
     })
     const offers = sleepOffers(driving, far)
     expect(offers.map((offer) => offer.goal)).toEqual(['parked'])
-    expect(offers[0].action).toBe('Sleep until Percy reaches Silt Flats')
+    expect(offers[0].action).toBe('Sleep until Percy reaches the flats')
     // Percy drives on with her aboard, charging or not.
     expect(goals(driving, beside)).toEqual(['parked'])
     expect(goals({ ...driving, batteryWh: 2 }, onPad)).toContain('parked')

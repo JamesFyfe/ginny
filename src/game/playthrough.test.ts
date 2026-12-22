@@ -148,6 +148,8 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
         back = Math.min(Math.max(back, stand), Math.max(stand, shot.reach * 0.55))
         agl = Math.min(agl, Math.max(2, shot.reach * 0.35))
       }
+      if (shot.minAgl !== undefined) agl = Math.max(agl, shot.minAgl + 1)
+      if (shot.minAltitude !== undefined) agl = Math.max(agl, shot.minAltitude + 5)
       let from = { x: at.x + 0.5, z: at.z }
       if (subject && shot.overhead) {
         agl = Math.max(agl, back)
@@ -273,7 +275,7 @@ function stuck(campaign: Campaign): string {
   return `Percy at stop ${campaign.rover.stop} dist ${campaign.rover.distance.toFixed(1)}, hold ${hold.missionId} @${hold.stop}, open [${open}], ${campaign.insight} Insight, finds [${campaign.finds}], store ${JSON.stringify(campaign.store)}\n${lines.join('\n')}\nupgrades: ${unbought.join(', ')}`
 }
 
-describe('the path', () => {
+describe('The path', () => {
   it('plays from a new campaign to the ending', () => {
     let game = createCampaign()
     const bought: string[] = []
@@ -367,7 +369,7 @@ describe('the path', () => {
       const turn = (Math.acos(Math.max(-1, Math.min(1, cos))) * 180) / Math.PI
       expect(turn, `turn at stop ${i}`).toBeLessThanOrEqual(120)
     }
-    // The first leg off the pad already heads toward the Knolls (stop 2).
+    // The first leg off the pad already heads toward the hills (stop 2).
     const first = points[1]
     const knolls = points[2]
     const cos = (first.x * knolls.x + first.z * knolls.z) / (Math.hypot(first.x, first.z) * Math.hypot(knolls.x, knolls.z))

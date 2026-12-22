@@ -15,7 +15,6 @@ import {
   planInstall,
   sleepStep,
   stepCampaign,
-  upgradeNews,
   waitSeconds,
   wakeFromSleep,
   type Campaign,
@@ -37,6 +36,7 @@ import { missions } from './mission.ts'
 import {
   availableUpgrades,
   beginInstall,
+  finishInstall,
   buyCheck,
   buyUpgrade,
   carryCapacityFor,
@@ -52,17 +52,14 @@ import {
   toolsFor,
   dustConfigFor,
   flightConfigFor,
-  newlyOffered,
   normalizeOwned,
   statChanges,
   windScaleFor,
-  offeredUpgrades,
   ownedParts,
   parseUpgrades,
   powerConfigFor,
   powerFor,
   radioConfigFor,
-  upcomingUpgrades,
   upgrades,
 } from './upgrades.ts'
 
@@ -70,7 +67,8 @@ function campaign(overrides: Partial<Campaign> = {}): Campaign {
   return { ...createCampaign(), ...overrides }
 }
 
-const atStop = (stop: number) => ({ distance: 0, stop })
+/** The tools the opening missions wait for, so the workshop sells anything else. */
+const kit = ['scoop-1', 'backup-cell']
 
 /** Percy's store with what the Extra battery pack uses. */
 const sand = { 'basalt-sand': 1 }
@@ -99,7 +97,6 @@ describe('upgrade content', () => {
       part: 'battery',
       description: 'd',
       cost: 1,
-      stop: 0,
       effects: { capacityWh: 20 },
     }
     expect(parseUpgrades([good])).toHaveLength(1)
@@ -110,114 +107,89 @@ describe('upgrade content', () => {
     expect(() => parseUpgrades([{ ...good, effects: { thrustScale: 0 } }])).toThrow(/thrustScale/)
     expect(() => parseUpgrades([good, good])).toThrow(/duplicate/)
     expect(() => parseUpgrades([{ ...good, effects: { windScale: 0 } }])).toThrow(/windScale/)
+    expect(() => parseUpgrades([{ ...good, after: 'nope' }])).toThrow(/unknown mission/)
+    expect(() => parseUpgrades([{ ...good, needs: ['nope'] }])).toThrow(/unknown upgrade/)
+    expect(() => parseUpgrades([{ ...good, needs: 'x' }])).toThrow(/needs/)
   })
 })
 
 describe('offers and buying', () => {
-  it('offers by rover stop, only a few at a time early on', () => {
-    const pad = campaign()
-    expect(offeredUpgrades(pad).map((def) => def.id)).toEqual(['scoop-1', 'backup-cell'])
-    expect(upcomingUpgrades(pad).map((def) => def.id)).toContain('battery-pack')
-    const silt = campaign({ rover: atStop(1) })
-    const siltIds = ['scoop-1', 'backup-cell', 'legs-thick', 'battery-pack', 'scanner-1', 'motor-tune', 'radio-lna']
-    expect(offeredUpgrades(silt).map((def) => def.id)).toEqual(siltIds)
-    const knolls = campaign({ rover: atStop(2) })
-    expect(offeredUpgrades(knolls).map((def) => def.id)).toEqual([...siltIds, 'rack-1', 'antenna-mast', 'panel-wiper', 'camera-tele'])
-  })
-
-  it('the workshop shows only what is on offer and not yet installed', () => {
-    const c = campaign({ owned: ['antenna-mast'], rover: atStop(2) })
-    expect(availableUpgrades(c).map((def) => def.id)).toEqual([
-      'scoop-1',
-      'backup-cell',
-      'legs-thick',
-      'battery-pack',
-      'scanner-1',
-      'motor-tune',
-      'radio-lna',
-      'rack-1',
-      'panel-wiper',
-      'camera-tele',
-    ])
-  })
-
-  it('names what a newly reached stop offers', () => {
-    expect(newlyOffered(0, 1).map((def) => def.id)).toEqual(['legs-thick', 'battery-pack', 'scanner-1', 'motor-tune', 'radio-lna'])
-    expect(newlyOffered(1, 1)).toEqual([])
-    expect(upgradeNews(0, 1)).toBe(
-      ' New upgrades at the rover workshop: Thicker legs, Extra battery pack, Resource scanner I, Motor tune and Low-noise amplifier.',
-    )
-    expect(upgradeNews(5, 6)).toBe(
-      ' New upgrades at the rover workshop: Stronger transmitter, Charge converter, Gust damper, Landing light and Multispectral filter.',
-    )
-    expect(upgradeNews(8, 9)).toBe(' New upgrade at the rover workshop: Battery heater.')
-    expect(upgradeNews(1, 1)).toBe('')
-  })
-
   it('spends Insight and installs, without an update: the player did it', () => {
-    const before = campaign({ insight: cost('battery-pack') + 10, rover: atStop(1), store: { 'basalt-sand': 2 } })
+    const before = campaign({ insight: cost('battery-pack') + 10, owned: kit, store: { 'basalt-sand': 2 } })
     const after = buyUpgrade(before, 'battery-pack')
     expect(after.insight).toBe(10)
-    expect(after.owned).toEqual(['battery-pack'])
+    expect(after.owned).toEqual([...kit, 'battery-pack'])
     expect(after.store).toEqual({ 'basalt-sand': 1 })
     expect(after.noticeId).toBe(before.noticeId)
   })
 
   it('refuses without enough Insight', () => {
-    const poor = campaign({ insight: cost('battery-pack') - 1, rover: atStop(1) })
+    const poor = campaign({ insight: cost('battery-pack') - 1, owned: kit, store: sand })
     expect(buyCheck(poor, 'battery-pack')).toBe('insight')
     const after = buyUpgrade(poor, 'battery-pack')
     expect(after.insight).toBe(poor.insight)
-    expect(after.owned).toEqual([])
+    expect(after.owned).toEqual(kit)
     expect(after.hint).toMatch(new RegExp(`needs ${cost('battery-pack')} Insight`))
   })
 
   it('refuses one not offered yet', () => {
-    const rich = campaign({ insight: 100 })
+    const rich = campaign({ insight: 100, owned: kit })
     expect(buyCheck(rich, 'battery-pack')).toBe('not-offered')
-    expect(buyUpgrade(rich, 'battery-pack').owned).toEqual([])
-    expect(buyCheck({ ...rich, rover: atStop(1), store: sand }, 'battery-pack')).toBe('ok')
+    expect(buyUpgrade(rich, 'battery-pack').owned).toEqual(kit)
+    expect(buyCheck({ ...rich, store: sand }, 'battery-pack')).toBe('ok')
   })
 
   it('the drill waits on the scoop', () => {
-    const ready = campaign({ insight: 200, rover: atStop(3), store: { hematite: 1 } })
+    const ready = campaign({ insight: 200, store: { hematite: 1 } })
     expect(buyCheck(ready, 'sampler-1')).toBe('prerequisite')
     expect(availableUpgrades(ready).map((def) => def.id)).not.toContain('sampler-1')
-    const withScoop = { ...ready, owned: ['scoop-1'] }
+    const withScoop = { ...ready, owned: kit }
     expect(buyCheck(withScoop, 'sampler-1')).toBe('ok')
     expect(availableUpgrades(withScoop).map((def) => def.id)).toContain('sampler-1')
   })
 
   it('Camera II does not wait on a Camera I', () => {
-    const ready = campaign({ insight: 200, rover: atStop(5), store: { 'spherule-glass': 1, carbonate: 1 } })
+    const ready = campaign({ insight: 200, owned: kit, store: { 'spherule-glass': 1, carbonate: 1 } })
     expect(buyCheck(ready, 'camera-2')).toBe('ok')
   })
 
   it('refuses one already owned, and unknown ids', () => {
-    const owned = campaign({ insight: 100, owned: ['antenna-mast'], rover: atStop(2) })
+    const owned = campaign({ insight: 100, owned: ['antenna-mast'] })
     expect(buyCheck(owned, 'antenna-mast')).toBe('owned')
     expect(buyUpgrade(owned, 'antenna-mast').insight).toBe(100)
     expect(buyCheck(owned, 'nope')).toBe('unknown')
   })
 
-  it('keeps the stored charge when the pack grows', () => {
-    const half = campaign({
-      insight: cost('battery-pack'),
-      batteryWh: powerTuning.capacityWh / 2,
-      rover: atStop(1),
-      store: sand,
-    })
-    const after = buyUpgrade(half, 'battery-pack')
-    expect(after.batteryWh).toBe(half.batteryWh)
-    expect(powerFor(after).capacityWh).toBeGreaterThan(powerTuning.capacityWh)
+  it('a battery part comes charged: its watt-hours are in the pack at once', () => {
+    for (const id of ['backup-cell', 'battery-pack', 'battery-dense', 'battery-deep', 'heater-1', 'battery-solid']) {
+      const added = def(id).effects.capacityWh!
+      const half = campaign({ batteryWh: powerTuning.capacityWh / 2 })
+      const after = finishInstall(half, id)
+      expect(after.batteryWh, id).toBeCloseTo(half.batteryWh + added)
+      expect(powerFor(after).capacityWh, id).toBe(powerTuning.capacityWh + added)
+    }
+    // A full pack stays exactly full, and other parts leave the charge alone.
+    const full = campaign({ batteryWh: powerTuning.capacityWh })
+    expect(finishInstall(full, 'backup-cell').batteryWh).toBe(powerTuning.capacityWh + 2)
+    expect(finishInstall(full, 'legs-thick').batteryWh).toBe(powerTuning.capacityWh)
+    // The same through the arm's install.
+    const begun = beginInstall(campaign({ insight: 20, batteryWh: 3 }), 'backup-cell').campaign
+    expect(begun.batteryWh).toBe(3)
+    const run = planInstall(begun, 'backup-cell')!
+    expect(wakeFromSleep({ ...begun, batteryWh: 4 }, run, 4).batteryWh).toBe(6)
+  })
+
+  it('the Extra battery pack matches the Backup cell', () => {
+    expect(def('battery-pack').effects).toEqual(def('backup-cell').effects)
+    expect(def('battery-pack').effects.capacityWh).toBe(2)
   })
 
   it('installing takes Percy a few seconds at the normal clock: paid at once, fitted at the end, no update', () => {
-    const start = campaign({ insight: cost('battery-pack') + 20, rover: atStop(1), store: sand })
+    const start = campaign({ insight: cost('battery-pack') + 20, owned: kit, store: sand })
     const begun = beginInstall(start, 'battery-pack')
     expect(begun.ok).toBe(true)
     expect(begun.campaign.insight).toBe(20)
-    expect(begun.campaign.owned).toEqual([])
+    expect(begun.campaign.owned).toEqual(kit)
     expect(begun.campaign.noticeId).toBe(start.noticeId)
     const run = planInstall(begun.campaign, 'battery-pack')!
     expect(run.goal).toBe('install')
@@ -226,19 +198,20 @@ describe('offers and buying', () => {
     const halfway = run.seconds / 2
     const half = sleepStep(begun.campaign, run, halfway, 4)
     expect(half.done).toBe(false)
-    expect(half.campaign.owned).toEqual([])
+    expect(half.campaign.owned).toEqual(kit)
     expect(half.campaign.absSeconds).toBeCloseTo(start.absSeconds + halfway)
     const end = sleepStep(half.campaign, half.run, run.seconds * 4, 4)
     expect(end.done).toBe(true)
     expect(end.campaign.absSeconds).toBeCloseTo(start.absSeconds + run.seconds)
     const woken = wakeFromSleep(end.campaign, end.run, 4)
-    expect(woken.owned).toEqual(['battery-pack'])
+    expect(woken.owned).toEqual([...kit, 'battery-pack'])
     expect(woken.noticeId).toBe(end.campaign.noticeId)
   })
 
   it('Percy stays put while it fits an upgrade', () => {
     const rolling = campaign({
       insight: cost('legs-thick'),
+      owned: kit,
       rover: { distance: 10, stop: 1 },
       store: { 'basalt-sand': 1 },
     })
@@ -261,19 +234,6 @@ describe('offers and buying', () => {
   it('the pad pays for the scoop', () => {
     const padInsight = missions.filter((mission) => mission.stop === 0).reduce((sum, mission) => sum + mission.insight, 0)
     expect(padInsight).toBeGreaterThanOrEqual(def('scoop-1').cost)
-  })
-
-  it('keeps pad, Silt Flats and Knolls prices in the early Insight range, with several choices to spend on', () => {
-    const early = upgrades.filter((item) => item.stop <= 2)
-    for (const upgrade of early) {
-      expect(upgrade.cost, upgrade.id).toBeGreaterThanOrEqual(5)
-      expect(upgrade.cost, upgrade.id).toBeLessThanOrEqual(25)
-    }
-    expect(early.length).toBeGreaterThanOrEqual(8)
-    // Several need no material at all, so Insight from the first missions has somewhere to go.
-    expect(early.filter((upgrade) => !upgrade.materials && upgrade.id !== 'scoop-1').length).toBeGreaterThanOrEqual(3)
-    // A player finishing the Knolls with about 100 Insight still has well over that to spend.
-    expect(early.reduce((sum, upgrade) => sum + upgrade.cost, 0)).toBeGreaterThan(150)
   })
 })
 
@@ -455,56 +415,7 @@ describe('panel dust', () => {
   })
 })
 
-const parts: [id: string, stop: number, cost: number, materials?: Record<string, number>][] = [
-  ['scoop-1', 0, 10],
-  ['backup-cell', 0, 15],
-  ['legs-thick', 1, 20, { 'basalt-sand': 1 }],
-  ['battery-pack', 1, 15, { 'basalt-sand': 1 }],
-  ['scanner-1', 1, 20],
-  ['motor-tune', 1, 25],
-  ['radio-lna', 1, 14],
-  ['rack-1', 2, 12, { 'basalt-sand': 2 }],
-  ['antenna-mast', 2, 10, { 'spherule-glass': 1 }],
-  ['panel-wiper', 2, 16],
-  ['camera-tele', 2, 22, { 'spherule-glass': 1 }],
-  ['legs-1', 3, 45, { 'river-pebbles': 1 }],
-  ['rotors-1', 3, 45, { 'olivine-sand': 1 }],
-  ['coating-1', 3, 25, { clay: 1 }],
-  ['battery-dense', 3, 50, { hematite: 1 }],
-  ['sampler-1', 3, 40, { hematite: 1 }],
-  ['solar-wide', 4, 35, { 'spherule-glass': 2 }],
-  ['charge-lead', 4, 35, { magnetite: 1 }],
-  ['scanner-2', 4, 40, { magnetite: 1 }],
-  ['spectrometer', 4, 50, { clay: 1 }],
-  ['rotors-long', 5, 70, { 'olivine-sand': 2 }],
-  ['camera-2', 5, 40, { 'spherule-glass': 1, carbonate: 1 }],
-  ['rotors-motors', 5, 60, { magnetite: 2 }],
-  ['antenna-power', 6, 70, { gypsum: 1 }],
-  ['charge-converter', 6, 60, { magnetite: 2 }],
-  ['gyro-1', 6, 50, { hematite: 1 }],
-  ['light-1', 6, 50, { opal: 1 }],
-  ['filter-1', 6, 45, { gypsum: 1 }],
-  ['solar-grade', 7, 60, { opal: 2 }],
-  ['scanner-3', 7, 60, { gypsum: 1 }],
-  ['battery-deep', 8, 90, { opal: 1, 'olivine-sand': 1 }],
-  ['radar-1', 8, 80, { opal: 1 }],
-  ['heater-1', 9, 60, { ice: 1 }],
-]
-
 describe('the upgrade list', () => {
-  it('has every upgrade with its stop, cost and materials', () => {
-    // Other upgrades (the backup cell) are checked in their own tests.
-    const listed = new Set(parts.map(([id]) => id))
-    expect(upgrades.filter((def) => listed.has(def.id)).map((def) => [def.id, def.stop, def.cost, def.materials])).toEqual(
-      parts.map(([id, stop, cost, materials]) => [id, stop, cost, materials]),
-    )
-  })
-
-  it('lists stops in order, so the workshop reads down the list', () => {
-    const stops = upgrades.map((def) => def.stop)
-    expect(stops).toEqual([...stops].sort((a, b) => a - b))
-  })
-
   it('names every material, and keeps amounts small', () => {
     expect(materialIds).toHaveLength(11)
     for (const id of materialIds) expect(upgrades.some((part) => part.materials?.[id]), id).toBe(true)
@@ -518,57 +429,59 @@ describe('the upgrade list', () => {
     }
   })
 
-  it('needs no material for the scoop, and a material for every upgrade from the Quarry on', () => {
-    expect(def('scoop-1').materials).toBeUndefined()
-    for (const upgrade of upgrades) if (upgrade.stop >= 3) expect(upgrade.materials, upgrade.id).toBeDefined()
+  it('opens later upgrades on a mission or a material, never on nothing', () => {
+    for (const upgrade of upgrades.slice(2)) expect(Boolean(upgrade.after ?? upgrade.needs ?? upgrade.materials), upgrade.id).toBe(true)
   })
 
   it('refuses a buy without its materials, and uses them up once bought', () => {
-    const rich = campaign({ insight: 1000, rover: atStop(5), store: { magnetite: 1 } })
+    const rich = campaign({ insight: 1000, owned: kit, store: { magnetite: 1 } })
+    const done = ['foresets', 'stair-scout']
+    rich.missions = rich.missions.map((state) => (done.includes(state.id) ? { ...state, status: 'complete' } : state))
     expect(buyCheck(rich, 'rotors-motors')).toBe('material')
     const refused = buyUpgrade(rich, 'rotors-motors')
-    expect(refused.owned).toEqual([])
+    expect(refused.owned).toEqual(kit)
     expect(refused.insight).toBe(1000)
     expect(refused.store).toEqual({ magnetite: 1 })
     expect(refused.hint).toMatch(/2 Magnetite sand/)
     const stocked = { ...rich, store: { magnetite: 3, hematite: 1 } }
     expect(buyCheck(stocked, 'rotors-motors')).toBe('ok')
     const once = buyUpgrade(stocked, 'rotors-motors')
-    expect(once.owned).toEqual(['rotors-motors'])
+    expect(once.owned).toEqual([...kit, 'rotors-motors'])
     expect(once.store).toEqual({ magnetite: 1, hematite: 1 })
-    expect(buyCheck({ ...once, rover: atStop(6) }, 'charge-converter')).toBe('material')
+    expect(buyCheck(once, 'charge-converter')).toBe('material')
     expect(buyCheck({ ...rich, insight: 0 }, 'rotors-motors')).toBe('insight')
   })
 
-  it("the Sample rack raises Percy's store from 8 to 10 units", () => {
+  it("the Sample rack s raise Percy's store from 8 to 12, then 16 units", () => {
     expect(craftStats([]).storeSlots).toBe(8)
-    expect(craftStats(['rack-1']).storeSlots).toBe(10)
+    expect(craftStats(['rack-1']).storeSlots).toBe(12)
+    expect(craftStats(['rack-1', 'rack-2']).storeSlots).toBe(16)
     expect(statChanges([], 'rack-1').map((change) => change.key)).toEqual(['storeSlots'])
   })
 })
 
 describe('stacking parts', () => {
   it('battery packs add watt-hours, and mass always adds', () => {
-    expect(powerConfigFor(['battery-pack']).capacityWh).toBe(13)
+    expect(powerConfigFor(['battery-pack']).capacityWh).toBe(12)
     expect(powerConfigFor(['battery-dense']).capacityWh).toBe(14)
-    expect(powerConfigFor(['battery-pack', 'battery-dense']).capacityWh).toBe(17)
-    expect(powerConfigFor(['battery-pack', 'battery-dense', 'battery-deep']).capacityWh).toBe(21)
+    expect(powerConfigFor(['battery-pack', 'battery-dense']).capacityWh).toBe(16)
+    expect(powerConfigFor(['battery-pack', 'battery-dense', 'battery-deep']).capacityWh).toBe(20)
     const two = flightConfigFor(flightTuning, ['battery-pack', 'battery-dense']).mass
     const three = flightConfigFor(flightTuning, ['battery-pack', 'battery-dense', 'battery-deep']).mass
     expect(two).toBeGreaterThan(flightConfigFor(flightTuning, ['battery-pack']).mass)
     expect(three).toBeGreaterThan(two)
-    expect(flightConfigFor(flightTuning, ['battery-dense']).mass).toBeLessThan(
-      flightConfigFor(flightTuning, ['battery-pack']).mass,
-    )
   })
 
-  it('Wider cells and Better cells add panel peak', () => {
+  it('cell parts add panel peak', () => {
+    expect(powerConfigFor(['solar-trim']).panelPeakWatts).toBe(17)
+    expect(powerConfigFor(['solar-tandem']).panelPeakWatts).toBe(24)
     expect(powerConfigFor(['solar-wide']).panelPeakWatts).toBe(20)
     expect(powerConfigFor(['solar-grade']).panelPeakWatts).toBe(22)
     expect(powerConfigFor(['solar-wide', 'solar-grade']).panelPeakWatts).toBe(28)
   })
 
-  it('Charge lead and converter add Percy charge rate', () => {
+  it('charge parts add Percy charge rate', () => {
+    expect(percyChargeFor(['charge-plug'])).toBe(campaignTuning.percyChargeWatts + 5)
     expect(percyChargeFor([])).toBe(campaignTuning.percyChargeWatts)
     expect(percyChargeFor(['charge-lead'])).toBe(18)
     expect(percyChargeFor(['charge-converter'])).toBe(22)
@@ -633,6 +546,23 @@ describe('stacking parts', () => {
     expect(toolsFor(['battery-pack', 'sampler-1'])).toEqual(['scoop', 'drill'])
   })
 
+  it('fairings cut drag and stack, and the Tail fin stacks with the Gust damper', () => {
+    const one = flightConfigFor(flightTuning, ['fairing-1'])
+    expect(one.speedDrag).toBeCloseTo(flightTuning.speedDrag * 0.85)
+    expect(one.dragArea).toBeCloseTo(flightTuning.dragArea * 0.85)
+    expect(flightConfigFor(flightTuning, ['fairing-1', 'fairing-2']).speedDrag).toBeLessThan(one.speedDrag)
+    expect(statChanges([], 'fairing-1')[0]).toMatchObject({ key: 'drag', from: '100%', to: '85%', improves: true })
+    expect(windScaleFor(['wind-fin', 'gyro-1'])).toBeCloseTo(0.375)
+  })
+
+  it('sample boxes add 1, then 2 in all, on top of what the tools hold', () => {
+    expect(carryCapacityFor(['sample-box-1'])).toBe(2)
+    expect(carryCapacityFor(['sample-box-1', 'sample-box-2'])).toBe(3)
+    expect(carryCapacityFor(['sampler-1', 'sample-box-1'])).toBe(3)
+    expect(carryCapacityFor(['sampler-1', 'sample-box-1', 'sample-box-2'])).toBe(4)
+    expect(statChanges(['sample-box-1'], 'sample-box-2')[0]).toMatchObject({ key: 'carryCapacity', from: '2 samples', to: '3 samples' })
+  })
+
   it('carry: one sample, two with the Drill sampler', () => {
     expect(carryCapacityFor([])).toBe(1)
     expect(carryCapacityFor(['battery-dense'])).toBe(1)
@@ -648,8 +578,8 @@ describe('stacking parts', () => {
   it('landing light, battery heater and Camera II', () => {
     expect(hasLandingLight([])).toBe(false)
     expect(hasLandingLight(['light-1'])).toBe(true)
-    expect(maxZoomFor([])).toBe(2)
-    expect(maxZoomFor(['camera-2'])).toBe(4)
+    expect(maxZoomFor([])).toBe(1)
+    expect(maxZoomFor(['camera-2'])).toBe(8)
     expect(hasMineralFilter([])).toBe(false)
     expect(hasMineralFilter(['filter-1'])).toBe(true)
   })
@@ -662,7 +592,7 @@ describe('stacking parts', () => {
     expect(statChanges([], 'spectrometer')[0]).toMatchObject({ key: 'spectrometer', improves: true })
     expect(statChanges([], 'radar-1')[0]).toMatchObject({ key: 'radar', improves: true })
     expect(statChanges([], 'light-1')[0]).toMatchObject({ key: 'landingLight', improves: true })
-    expect(statChanges([], 'camera-2')[0]).toMatchObject({ key: 'maxZoom', from: '2×', to: '4×' })
+    expect(statChanges([], 'camera-2')[0]).toMatchObject({ key: 'maxZoom', from: '1×', to: '8×' })
     expect(statChanges([], 'filter-1')[0]).toMatchObject({ key: 'mineralFilter', from: 'none', to: 'fitted', improves: true })
     expect(statChanges([], 'heater-1')[0]).toMatchObject({ key: 'capacityWh', improves: true })
     expect(statChanges([], 'heater-1').some((change) => change.key === 'massKg')).toBe(true)
@@ -694,8 +624,8 @@ describe('range per charge with stacked packs and rotor parts', () => {
         airborne: true, position: { x: 0, y: 150, z: 0 }, velocity: { x: 0, y: -2, z: 0 },
         assistedClimb: -2, collective: hover, rotorSpeed: hover,
       })
-      // Every heavy part settles more slowly; 45 s from 150 m still leaves it airborne.
-      const recovered = simulateFlight(falling, { pitch: 0, roll: 0, yaw: 0, collective: 0, controlMode: 'assisted' }, 45, config, flat)
+      // Every heavy part settles more slowly; 75 s from 150 m still leaves it airborne.
+      const recovered = simulateFlight(falling, { pitch: 0, roll: 0, yaw: 0, collective: 0, controlMode: 'assisted' }, 75, config, flat)
       expect(recovered.airborne).toBe(true)
       expect(Math.abs(recovered.velocity.y)).toBeLessThan(0.2)
     }

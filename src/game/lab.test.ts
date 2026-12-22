@@ -241,13 +241,13 @@ describe('hand-over and analysis', () => {
     expect(given.carried).toHaveLength(0)
     expect(given.analyses).toHaveLength(1)
     // A hint, not a logged update: the hand-over itself is not news.
-    expect(given.hint).toBe('Percy has the lab glass: analysis about 30 s.')
+    expect(given.hint).toBe('Percy has the lab glass: analysis about 25 s.')
     expect(given.noticeId).toBe(c.noticeId)
     expect(sampleStage(given, def('lab-scoop'))).toBe('analysing')
     expect(tubesFilled(given)).toBe(1)
   })
 
-  it('runs every analysis for about 30 real seconds', () => {
+  it('runs every analysis for 25 real seconds', () => {
     const start = withScoop(['lab-sampler'])
     let c = sample(focusOn(start, 'lab-drill'))
     c = sample(focusOn(reopen(c, 'lab-scoop-2'), 'lab-scoop-2'))
@@ -258,7 +258,7 @@ describe('hand-over and analysis', () => {
     expect(core.readyAt - c.absSeconds).toBeCloseTo(duration)
     expect(sand.readyAt - c.absSeconds).toBeCloseTo(duration)
     expect(analysisEtaSeconds(given)).toBeCloseTo(duration)
-    expect(analysisLines(given)).toEqual(['Percy: analysing Lab core, 30 s', 'Percy: analysing Lab sand, 30 s'])
+    expect(analysisLines(given)).toEqual(['Percy: analysing Lab core, 25 s', 'Percy: analysing Lab sand, 25 s'])
     expect(given.hint).toMatch(/lab core and the lab sand/)
   })
 
@@ -308,7 +308,7 @@ describe('hand-over and analysis', () => {
     expect(c.outbound).toHaveLength(1)
     c = handOver(c)
     // Out of radio range while the lab works.
-    c = waitSeconds(c, hour / 6 + 60, 1e6)
+    c = waitSeconds(c, analysisEtaSeconds(c)! + 60, 1e6)
     expect(c.analysed).toEqual(['lab-mud'])
     expect(status(c, 'lab-photo-sample')).toBe('captured')
     expect(c.insight).toBe(0)
@@ -342,8 +342,9 @@ describe('hand-over and analysis', () => {
   it('formats lab time in Mars hours', () => {
     expect(formatLabTime(2 * hour)).toBe('2 h')
     expect(formatLabTime(1.5 * hour)).toBe('1.5 h')
-    expect(formatLabTime(hour / 3)).toBe('62 s')
-    expect(formatLabTime(missionTuning.analysisRealSeconds * timeTuning.clockRate)).toBe('30 s')
+    // Under 90 real seconds it reads in real seconds.
+    expect(formatLabTime(62 * timeTuning.clockRate)).toBe('62 s')
+    expect(formatLabTime(missionTuning.analysisRealSeconds * timeTuning.clockRate)).toBe('25 s')
   })
 })
 
@@ -366,9 +367,9 @@ describe('equipment', () => {
     expect(ctx.radiusScale).toBe(1)
     expect(ctx.sunElevation).toBeGreaterThan(0)
     const view = { x: 0, y: 0, z: 0, dx: 0, dy: 0, dz: -1, zoom: 8 }
-    // The lab camera tops out at 3×; stock at 2×.
+    // The lab camera tops out at 3×; the stock one does not zoom.
     expect(equipContext(c, landed(c, { view })).radiusScale).toBeCloseTo(zoomReachScale(3))
-    expect(equipContext(createCampaign(), landed(c, { view })).radiusScale).toBeCloseTo(zoomReachScale(2))
+    expect(equipContext(createCampaign(), landed(c, { view })).radiusScale).toBe(1)
   })
 })
 
@@ -457,7 +458,7 @@ describe('deposits', () => {
 
   it('samples a deposit with F, with no mission, and says why not when it cannot', () => {
     const bare = createCampaign()
-    expect(takeSampleNow(bare, atDeposit(bare)).hint).toMatch(/Quarry floor nodules: Needs the Sample scoop/)
+    expect(takeSampleNow(bare, atDeposit(bare)).hint).toMatch(/Crater floor nodules: Needs the Sample scoop/)
     const c = withScoop()
     expect(takeSampleNow(c, atDeposit(c, { grounded: false, airborne: true, agl: 3 })).hint).toMatch(/Too high/)
     expect(takeSampleNow(c, atDeposit(c, { x: nodules.x + 8 })).hint).toMatch(/get within 4 m/)
@@ -483,7 +484,7 @@ describe('deposits', () => {
     expect(c.store).toEqual({ hematite: 1 })
     expect(c.insight).toBe(storeTuning.depositInsight)
     expect(c.depositsAnalysed).toEqual(['quarry-nodules'])
-    expect(c.notice).toMatch(/Hematite nodules from Quarry floor nodules\. Insight \+10/)
+    expect(c.notice).toMatch(/Hematite nodules from Crater floor nodules\. Insight \+10/)
     expect(materialFound(c, 'hematite')).toBe(true)
     expect(materialFound(c, 'ice')).toBe(false)
     c = takeSampleNow(c, atDeposit(c))

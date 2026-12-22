@@ -4,16 +4,21 @@ import { storeSlots, storeUnits, tubesFilled } from '../game/lab.ts'
 import { materialName } from '../game/materials.ts'
 import {
   availableUpgrades,
-  canAfford,
+  buyCheck,
+  buyRefusal,
   craftStats,
+  finishInstall,
   hasLandingLight,
-  hasMaterials,
   instrumentsFor,
+  neededTool,
+  scanRangeFor,
+  toolFirstLine,
   toolsFor,
   shownStats,
   statChanges,
   statSpecs,
   upgradeById,
+  type BuyCheck,
   type UpgradeDef,
 } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -21,7 +26,7 @@ import { useEscapeLayer } from './escape.ts'
 import { useFlightHud } from './hud.ts'
 import { captureMouse } from './pointer.ts'
 import { useEffect } from 'react'
-import { cancelCleaning, installing, queueUpgrade, startCleaning, useRoverArm } from './roverRig.ts'
+import { installing, queueUpgrade, startCleaning, useRoverArm } from './roverRig.ts'
 import { keepFlightKeys } from './ui.ts'
 import { UpgradeArt } from './UpgradeArt.tsx'
 import { ResourcesPanel, StoreCount } from './Resources.tsx'
@@ -30,7 +35,8 @@ import { setWorkshopOpen, setWorkshopTab, useWorkshop } from './workshop.ts'
 /**
  * The rover's arm, offered only while Ginny is parked on Percy's pad:
  * spend Insight on upgrades and blow dust off the solar panel. E opens it as a
- * window in the middle of the screen; its ×, Esc, or taking off closes it.
+ * window in the middle of the screen; its ×, Esc, or taking off closes it. Buying
+ * leaves it open: it shows the arm's progress, and one more part can wait its turn.
  * Charging starts on its own once she is on the pad.
  */
 export function RoverWorkshop() {
@@ -46,7 +52,7 @@ export function RoverWorkshop() {
         : undefined,
   )
   const queued = useRoverArm((state) => state.queued)
-  // An upgrade bought while the arm was cleaning: fit it once the arm is free, or forget it if she leaves.
+  // An upgrade bought while the arm was busy: fit it once the arm is free, or forget it if she leaves.
   useEffect(() => {
     if (!queued) return
     if (!parked) queueUpgrade(null)
@@ -56,14 +62,14 @@ export function RoverWorkshop() {
     }
   }, [queued, parked, job, fitting])
   if (!parked) return null
-  if (fitting) return null
   if (!open) {
+    if (fitting) return null
     const busyLine = queued
       ? ` · ${upgradeById(queued)?.name ?? 'Upgrade'} waits for the arm`
       : job === 'clean'
         ? ' · Percy is cleaning the panel…'
         : job === 'handover'
-          ? ' · Percy is taking the samples…'
+          ? ' · Percy is collecting the sample…'
           : ''
     return (
       <p className="interact-prompt panel">
@@ -78,6 +84,7 @@ export function RoverWorkshop() {
 function WorkshopWindow() {
   const live = useCampaign((state) => state.live)
   const busy = useCampaign((state) => state.sleep != null)
+  const fittingId = useCampaign((state) => (state.sleep?.goal === 'install' ? state.sleep.upgradeId : undefined))
   const tab = useWorkshop((state) => state.tab)
   const close = () => setWorkshopOpen(false)
   // The × button goes straight back to flying; Escape steps back to the cursor first.
@@ -87,7 +94,11 @@ function WorkshopWindow() {
   }
   useEscapeLayer(true, close)
 
-  const available = availableUpgrades(live)
+  // A part waiting its turn goes on after the one being fitted, so judge it as if that one were on.
+  const next = fittingId ? finishInstall(live, fittingId) : live
+  const available = availableUpgrades(next)
+  const needed = neededTool(next)
+  const scanRange = scanRangeFor(live.owned)
   const stats = craftStats(live.owned)
   const installed = live.owned.flatMap((id) => upgradeById(id) ?? [])
   const tools = toolsFor(live.owned)
@@ -102,16 +113,12 @@ function WorkshopWindow() {
   const job = useRoverArm((state) => state.job?.kind ?? null)
   const queued = useRoverArm((state) => state.queued)
   const buy = (def: UpgradeDef) => {
-    if (installing()) return
-    // Close the window so the arm's work can be watched.
-    setWorkshopOpen(false)
-    // Cleaning finishes first and the part goes on straight after. The hand-over has
-    // already taken the samples, so the arm just turns to the install.
-    if (job === 'clean') {
+    // What the arm is doing (fitting a part, cleaning, collecting a sample) finishes first
+    // and this one goes on straight after.
+    if (installing() || job) {
       queueUpgrade(def.id)
       return
     }
-    if (job === 'handover') cancelCleaning()
     useCampaign.getState().buy(def.id)
   }
   const clean = () => {
@@ -182,6 +189,10 @@ function WorkshopWindow() {
                 <dt>Landing light</dt>
                 <dd>{hasLandingLight(live.owned) ? 'Fitted (L)' : 'None'}</dd>
               </div>
+              <div>
+                <dt>Resource scanner</dt>
+                <dd>{scanRange > 0 ? `${statSpecs.scanRange.format(scanRange)} (G)` : 'None'}</dd>
+              </div>
             </dl>
 
             <h3 className="label workshop-subhead">
@@ -208,7 +219,7 @@ function WorkshopWindow() {
                 ))}
               </ul>
             ) : (
-              <p className="workshop-note">Stock, as she landed.</p>
+              <p className="workshop-note">No upgrades fitted.</p>
             )}
 
             <div className={dirty ? 'workshop-clean dirty' : 'workshop-clean'}>
@@ -216,15 +227,15 @@ function WorkshopWindow() {
                 <span className="workshop-name">Solar panel</span>
                 <small>
                   {dusty ? `Dust ${dustPct}% · solar at ${Math.round(panelFactor(live.panelDust) * 100)}%` : 'Clean'}
-                  {dirty ? ' · charging slowly, clean it now' : ''}
+                  {dirty ? ' · clean to charge faster' : ''}
                   {dusty && spinning ? ' · stop the rotors first' : ''}
                 </small>
               </span>
               <button
                 type="button"
                 className="workshop-secondary"
-                disabled={!dusty || spinning || busy || job === 'clean' || queued != null}
-                title={spinning && dusty ? 'Stop the rotors first: hold Left Shift' : undefined}
+                disabled={!dusty || spinning || busy || job != null || queued != null}
+                title={spinning && dusty ? 'Hold Left Shift to stop the rotors' : undefined}
                 onMouseDown={keepFlightKeys}
                 onClick={clean}
               >
@@ -235,10 +246,12 @@ function WorkshopWindow() {
 
           <div className="workshop-shop">
             <h3 className="label">Upgrades</h3>
+            <InstallProgress />
+            {needed ? <p className="workshop-note workshop-needed">{toolFirstLine(needed)}</p> : null}
             {queued ? (
-              <p className="workshop-note">{upgradeById(queued)?.name ?? 'Upgrade'}: waiting for the arm, fitted once it is free.</p>
+              <p className="workshop-note">{upgradeById(queued)?.name ?? 'Upgrade'} goes on next, once the arm is free.</p>
             ) : job === 'clean' ? (
-              <p className="workshop-note">Percy's arm is cleaning the panel. A part bought now goes on straight after.</p>
+              <p className="workshop-note">Percy is cleaning the panel. Upgrades install after cleaning.</p>
             ) : null}
             {available.length > 0 ? (
               <ul className="upgrade-cards">
@@ -246,19 +259,19 @@ function WorkshopWindow() {
                   <UpgradeCard
                     key={def.id}
                     def={def}
-                    owned={live.owned}
-                    affordable={canAfford(live, def)}
-                    stocked={hasMaterials(live, def)}
+                    owned={next.owned}
+                    check={buyCheck(next, def.id)}
+                    refusal={buyRefusal(next, def.id)}
                     store={live.store}
                     short={def.cost - live.insight}
-                    disabled={busy || queued != null}
-                    onBuy={() => buy(def)}
+                    queue={queued === def.id ? 'queued' : queued != null ? 'full' : busy || job != null ? 'open' : null}
+                    onBuy={() => (queued === def.id ? queueUpgrade(null) : buy(def))}
                   />
                 ))}
               </ul>
             ) : (
               <p className="workshop-note workshop-empty">
-                Every part Percy carries is fitted. More will turn up as Percy drives on.
+                All available upgrades fitted.
               </p>
             )}
           </div>
@@ -270,24 +283,51 @@ function WorkshopWindow() {
   )
 }
 
+/** What the arm is fitting now and how far along it is. Its own component, as it changes every frame. */
+function InstallProgress() {
+  const run = useCampaign((state) => state.sleep)
+  if (run?.goal !== 'install' || !run.upgradeId) return null
+  const fitting = installing()
+  const progress = fitting?.progress ?? 0
+  const name = upgradeById(run.upgradeId)?.name ?? 'the upgrade'
+  return (
+    <div className="workshop-fitting" role="status">
+      <p className="workshop-note">{fitting && !fitting.waiting ? `Fitting ${name}` : `${name}: Percy's arm is reaching over`}</p>
+      <span className="install-bar" aria-hidden="true">
+        <span style={{ width: `${Math.round(progress * 100)}%` }} />
+      </span>
+    </div>
+  )
+}
+
+/** What the button says for each answer from the game rules. */
+function buyLabel(check: BuyCheck, short: number, queue: 'queued' | 'full' | 'open' | null): string {
+  if (queue === 'queued') return 'Cancel'
+  if (check === 'ok') return queue ? 'Install next' : 'Install'
+  if (check === 'insight') return `${short} more`
+  if (check === 'material') return 'Needs materials'
+  return 'Not yet'
+}
+
 function UpgradeCard({
   def,
   owned,
-  affordable,
-  stocked,
+  check,
+  refusal,
   store,
   short,
-  disabled,
+  queue,
   onBuy,
 }: {
   def: UpgradeDef
   owned: readonly string[]
-  affordable: boolean
-  /** Percy holds the materials it needs, or it needs none. */
-  stocked: boolean
+  /** What the game rules say to buying it now, and the line saying why not. */
+  check: BuyCheck
+  refusal: string | null
   store: Readonly<Record<string, number>>
   short: number
-  disabled: boolean
+  /** The arm is busy: this one is waiting its turn, another is, or there is room for it to. Null when the arm is free. */
+  queue: 'queued' | 'full' | 'open' | null
   onBuy: () => void
 }) {
   const changes = statChanges(owned, def.id)
@@ -299,6 +339,7 @@ function UpgradeCard({
           <span className="upgrade-name">{def.name}</span>
         </div>
         <p className="upgrade-description">{def.description}</p>
+        {check === 'reserved' && refusal ? <p className="upgrade-description upgrade-reserved">{refusal}</p> : null}
         {changes.length > 0 ? (
           <ul className="upgrade-stats">
             {changes.map((change) => (
@@ -326,11 +367,12 @@ function UpgradeCard({
         <button
           type="button"
           className="workshop-buy"
-          disabled={!affordable || !stocked || disabled}
+          disabled={queue !== 'queued' && (check !== 'ok' || queue === 'full')}
+          title={queue === 'queued' ? undefined : (refusal ?? undefined)}
           onMouseDown={keepFlightKeys}
           onClick={onBuy}
         >
-          {!affordable ? `${short} more` : stocked ? 'Install' : 'Needs materials'}
+          {buyLabel(check, short, queue)}
         </button>
       </div>
     </li>

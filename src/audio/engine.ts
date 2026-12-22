@@ -1,9 +1,11 @@
 import { soundTuning } from '../config/sound.ts'
 import type { ArmMix, RotorMix, WindMix } from './mix.ts'
+import { createMusic, type MusicPlayer, type MusicScene } from './music.ts'
+import { loadPiano } from './piano.ts'
 import { toggleMute, useSoundSettings } from './settings.ts'
 
 /**
- * Synthesized game audio. Browsers only allow sound after a click or key press,
+ * Synthesized game audio; only the music's piano is recorded. Browsers only allow sound after a click or key press,
  * so nothing is built until the first one. Continuous voices (rotor, wind, rover)
  * run all the time at zero level and Soundscape sets their levels each frame;
  * one-shots are short envelopes built when played.
@@ -18,6 +20,8 @@ export type WorldMix = {
   arm: ArmMix
   /** Cleaning puff level. */
   puff: number
+  /** Welder crackle while an upgrade is fitted. */
+  weld: number
   /** Rover mast head servos. */
   mast: ArmMix
 }
@@ -37,6 +41,8 @@ export type OneShot =
   | 'warning'
   | 'sleep'
   | 'toggle'
+  | 'waypoint'
+  | 'waypointOff'
   | 'roverTick'
   | 'roverChirp'
 
@@ -46,20 +52,21 @@ type Voices = {
   world: GainNode
   ui: GainNode
   noise: AudioBuffer
+  music: MusicPlayer
   rotor: {
     hum1: OscillatorNode
     hum2: OscillatorNode
     hum: GainNode
     lfo: OscillatorNode
-    chopFilter: BiquadFilterNode
     chop: GainNode
     whineOsc: OscillatorNode
     whine: GainNode
   }
   wind: { filter: BiquadFilterNode; gain: GainNode }
   drive: GainNode
-  arm: { gain: GainNode; ripple: OscillatorNode; hiss: BiquadFilterNode }
+  arm: { gain: GainNode; motor: OscillatorNode; grit: BiquadFilterNode }
   puff: GainNode
+  weld: GainNode
   mast: { gain: GainNode; gears: BiquadFilterNode; tone: OscillatorNode }
 }
 
@@ -68,6 +75,8 @@ const glide = 0.06
 
 let voices: Voices | null = null
 let lastShotAt = 0
+/** Kept here too, so a scene set before the first click is not lost. */
+let musicScene: MusicScene = { mood: null, motion: 0, level: 0, muffled: false }
 
 function audioContextClass(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null
@@ -81,10 +90,51 @@ function noiseBuffer(ctx: AudioContext, seconds: number): AudioBuffer {
   return buffer
 }
 
-function loopNoise(ctx: AudioContext, buffer: AudioBuffer): AudioBufferSourceNode {
+/**
+ * Crackle: silence scattered with tiny decaying grains of noise at random strengths, most
+ * faint and a few loud. Sand crunching under a wheel, or a welding arc, depending on density.
+ */
+function crackleBuffer(ctx: AudioContext, seconds: number, grainsPerSecond: number, grainSeconds: number): AudioBuffer {
+  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  const grainLength = Math.max(8, Math.floor(ctx.sampleRate * grainSeconds))
+  const count = Math.floor(seconds * grainsPerSecond)
+  let peak = 0
+  for (let g = 0; g < count; g++) {
+    const at = Math.floor(Math.random() * data.length)
+    const size = Math.random() ** 2.5
+    const length = Math.floor(grainLength * (0.5 + Math.random()))
+    for (let i = 0; i < length; i++) {
+      const j = (at + i) % data.length
+      data[j] += (Math.random() * 2 - 1) * size * Math.exp((-5 * i) / length)
+      peak = Math.max(peak, Math.abs(data[j]))
+    }
+  }
+  if (peak > 0) for (let i = 0; i < data.length; i++) data[i] /= peak
+  return buffer
+}
+
+/** A slow random wander, -1..1, a few new values a second, smoothly joined. Loops cleanly. */
+function wanderBuffer(ctx: AudioContext, seconds: number, pointsPerSecond: number): AudioBuffer {
+  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  const points = Math.max(2, Math.round(seconds * pointsPerSecond))
+  const values = Array.from({ length: points }, () => Math.random() * 2 - 1)
+  for (let i = 0; i < data.length; i++) {
+    const p = (i / data.length) * points
+    const k = Math.floor(p)
+    const f = p - k
+    const smooth = f * f * (3 - 2 * f)
+    data[i] = values[k % points] * (1 - smooth) + values[(k + 1) % points] * smooth
+  }
+  return buffer
+}
+
+function loopNoise(ctx: AudioContext, buffer: AudioBuffer, rate = 1): AudioBufferSourceNode {
   const source = ctx.createBufferSource()
   source.buffer = buffer
   source.loop = true
+  source.playbackRate.value = rate
   // Different start points so the loops do not share a pattern.
   source.start(0, Math.random() * buffer.duration)
   return source
@@ -127,56 +177,79 @@ function build(): Voices | null {
   ui.connect(master)
   const noise = noiseBuffer(ctx, 2)
 
-  // Rotor: a soft low body for the coaxial pair, blade chop on top, and a little motor whine.
-  // Rounded waves under a low filter, so the body is felt more than heard and does not drone.
-  const humFilter = filter(ctx, 'lowpass', soundTuning.rotor.humLowpassHz)
+  const sand = crackleBuffer(ctx, 5, 420, 0.004)
+  const arc = crackleBuffer(ctx, 3, 1400, 0.0015)
+  const wander = wanderBuffer(ctx, 9, 5)
+
+  // Rotor: a tonal buzz at the blade-pass rate and its harmonics, one voice per rotor of the
+  // coaxial pair, slightly apart so they beat. Each rotor's pitch wanders a touch, as a flight
+  // controller trims the motors. Blade air and motor whine sit quietly on top.
+  const rt = soundTuning.rotor
+  const real = new Float32Array(rt.harmonics.length + 1)
+  const imag = new Float32Array([0, ...rt.harmonics])
+  const bladeWave = ctx.createPeriodicWave(real, imag)
+  const humFilter = filter(ctx, 'lowpass', rt.humLowpassHz)
   const hum = gain(ctx)
   humFilter.connect(hum).connect(world)
-  const hum1 = osc(ctx, 'triangle', soundTuning.rotor.bladeHz)
-  const hum2 = osc(ctx, 'sine', soundTuning.rotor.bladeHz * soundTuning.rotor.detune)
-  hum1.connect(humFilter)
-  hum2.connect(humFilter)
+  const hum1 = osc(ctx, 'sine', rt.bladeHz)
+  const hum2 = osc(ctx, 'sine', rt.bladeHz * rt.detune)
+  for (const [voice, level] of [
+    [hum1, 0.55],
+    [hum2, 0.45],
+  ] as const) {
+    voice.setPeriodicWave(bladeWave)
+    voice.connect(gain(ctx, level)).connect(humFilter)
+    loopNoise(ctx, wander).connect(gain(ctx, rt.jitterCents)).connect(voice.detune)
+  }
 
-  const chopFilter = filter(ctx, 'bandpass', soundTuning.rotor.chopCenterHz, 1.1)
-  const pulse = gain(ctx, 0.5)
+  const chopFilter = filter(ctx, 'bandpass', rt.chopCenterHz, 0.9)
+  const pulse = gain(ctx, 0.6)
   const chop = gain(ctx)
-  loopNoise(ctx, noise).connect(chopFilter).connect(pulse).connect(chop).connect(world)
-  const lfo = osc(ctx, 'sine', soundTuning.rotor.bladeHz)
-  const lfoDepth = gain(ctx, 0.5)
-  lfo.connect(lfoDepth).connect(pulse.gain)
+  loopNoise(ctx, noise).connect(filter(ctx, 'lowpass', 900)).connect(chopFilter).connect(pulse).connect(chop).connect(world)
+  const lfo = osc(ctx, 'sine', rt.bladeHz)
+  lfo.connect(gain(ctx, 0.4)).connect(pulse.gain)
 
   const whine = gain(ctx)
-  const whineOsc = osc(ctx, 'sine', soundTuning.rotor.whineHz)
+  const whineOsc = osc(ctx, 'sine', rt.whineHz)
   whineOsc.connect(whine).connect(world)
+  loopNoise(ctx, wander).connect(gain(ctx, rt.jitterCents)).connect(whineOsc.detune)
 
-  // Wind: low rumbling noise; the filter opens as it picks up.
+  // Wind: low rumbling noise, heard only in gusts; the filter opens as a gust swells.
   const windLow = filter(ctx, 'lowpass', soundTuning.wind.calmHz, 0.9)
   const windHigh = filter(ctx, 'highpass', 45)
   const windGain = gain(ctx)
   const windSway = gain(ctx, 1)
   loopNoise(ctx, noise).connect(windHigh).connect(windLow).connect(windSway).connect(windGain).connect(world)
-  // A slow swell so even steady wind moves a little.
-  const sway = osc(ctx, 'sine', 0.13)
-  const swayDepth = gain(ctx, 0.25)
-  sway.connect(swayDepth).connect(windSway.gain)
+  // A slow swirl inside each gust.
+  const sway = osc(ctx, 'sine', 0.7)
+  sway.connect(gain(ctx, 0.2)).connect(windSway.gain)
 
-  // Rover drive: gravel crunching under the wheels, bumping as they turn. No motor tone.
+  // Rover drive: a soft low rumble of wheels rolling, with sand grains crunching under them.
+  // Two crunch loops at different speeds, so the grains never fall into an audible pattern.
+  const rv = soundTuning.rover
   const drive = gain(ctx)
-  const gravel = gain(ctx, 1 - soundTuning.rover.driveBumpDepth)
-  loopNoise(ctx, noise).connect(filter(ctx, 'bandpass', 650, 0.7)).connect(filter(ctx, 'lowpass', 1400)).connect(gravel).connect(drive)
-  const bump = osc(ctx, 'sine', soundTuning.rover.driveBumpHz)
-  bump.connect(gain(ctx, soundTuning.rover.driveBumpDepth)).connect(gravel.gain)
+  loopNoise(ctx, noise).connect(filter(ctx, 'lowpass', 180)).connect(gain(ctx, rv.driveRumble * 2.2)).connect(drive)
+  const crunch = gain(ctx, 1 - rv.driveRumble)
+  crunch.connect(filter(ctx, 'highpass', 450)).connect(filter(ctx, 'lowpass', 2200)).connect(drive)
+  loopNoise(ctx, sand, 1).connect(crunch)
+  loopNoise(ctx, sand, 0.77).connect(gain(ctx, 0.7)).connect(crunch)
   drive.connect(world)
 
-  // Arm servos: a gear whirr of band-passed noise pulsed by the gear teeth. No oscillator
-  // voice, so it reads as a mechanism moving, not a hum. Band and level follow joint speed.
+  // Arm servos: a soft geared motor tone with a little gear-tooth grit above it.
+  // Pitch and level follow joint speed, so it is only heard while the arm really moves.
   const armGain = gain(ctx)
-  const armTexture = gain(ctx, 0.7)
-  const hiss = filter(ctx, 'bandpass', soundTuning.rover.armLowHz, 3)
-  loopNoise(ctx, noise).connect(hiss).connect(armTexture)
-  const ripple = osc(ctx, 'square', soundTuning.rover.armLowHz / 20)
-  ripple.connect(gain(ctx, 0.3)).connect(armTexture.gain)
-  armTexture.connect(armGain).connect(world)
+  const motor = osc(ctx, 'sawtooth', rv.armLowHz)
+  motor.connect(filter(ctx, 'lowpass', 700)).connect(gain(ctx, 0.6)).connect(armGain)
+  loopNoise(ctx, wander).connect(gain(ctx, 20)).connect(motor.detune)
+  const grit = filter(ctx, 'bandpass', rv.armLowHz * 3, 4)
+  loopNoise(ctx, noise).connect(grit).connect(gain(ctx, 0.5)).connect(armGain)
+  armGain.connect(world)
+
+  // Welding while an upgrade is fitted: arc crackle with a faint electric buzz under it.
+  const weld = gain(ctx)
+  loopNoise(ctx, arc).connect(filter(ctx, 'bandpass', 1700, 0.8)).connect(weld)
+  osc(ctx, 'sawtooth', 100).connect(filter(ctx, 'bandpass', 400, 3)).connect(gain(ctx, 0.12)).connect(weld)
+  weld.connect(world)
 
   // Cleaning puff: a hiss of air.
   const puff = gain(ctx)
@@ -201,11 +274,14 @@ function build(): Voices | null {
     world,
     ui,
     noise,
-    rotor: { hum1, hum2, hum, lfo, chopFilter, chop, whineOsc, whine },
+    // Straight to the master: the score is not in Mars' air.
+    music: createMusic(ctx, master, useSoundSettings.getState().music),
+    rotor: { hum1, hum2, hum, lfo, chop, whineOsc, whine },
     wind: { filter: windLow, gain: windGain },
     drive,
-    arm: { gain: armGain, ripple, hiss },
+    arm: { gain: armGain, motor, grit },
     puff,
+    weld,
     mast: { gain: mastGain, gears: mastGears, tone: mastTone },
   }
 }
@@ -220,12 +296,17 @@ function ready(): Voices | null {
 }
 
 function unlock() {
-  if (!voices) voices = build()
+  if (!voices) {
+    const built = build()
+    voices = built
+    built?.music.setScene(musicScene)
+    if (built) void loadPiano(built.ctx).then(built.music.setPiano)
+  }
   if (voices && voices.ctx.state === 'suspended' && document.visibilityState === 'visible') void voices.ctx.resume()
 }
 
-function set(param: AudioParam, value: number, ctx: AudioContext) {
-  param.setTargetAtTime(Number.isFinite(value) ? value : 0, ctx.currentTime, glide)
+function set(param: AudioParam, value: number, ctx: AudioContext, seconds = glide) {
+  param.setTargetAtTime(Number.isFinite(value) ? value : 0, ctx.currentTime, seconds)
 }
 
 /** Continuous voices for this frame. Cheap to call every frame. */
@@ -242,21 +323,29 @@ export function setWorldMix(mix: WorldMix) {
   set(rotor.whine.gain, mix.rotor.whine, ctx)
   set(v.wind.gain.gain, mix.wind.gain, ctx)
   set(v.wind.filter.frequency, mix.wind.hz, ctx)
-  set(v.drive.gain, mix.drive, ctx)
+  // Eased in and out over driveEase, so starting and stopping is a roll, not a whoosh.
+  set(v.drive.gain, mix.drive, ctx, soundTuning.rover.driveEase / 3)
   set(v.arm.gain.gain, mix.arm.level, ctx)
-  set(v.arm.ripple.frequency, mix.arm.hz / 20, ctx)
-  set(v.arm.hiss.frequency, mix.arm.hz, ctx)
+  set(v.arm.motor.frequency, mix.arm.hz, ctx)
+  set(v.arm.grit.frequency, mix.arm.hz * 3, ctx)
   set(v.puff.gain, mix.puff, ctx)
+  set(v.weld.gain, mix.weld, ctx, 0.02)
   set(v.mast.gain.gain, mix.mast.level, ctx)
   set(v.mast.gears.frequency, mix.mast.hz, ctx)
   set(v.mast.tone.frequency, mix.mast.hz / 5, ctx)
+}
+
+/** Where the music is. Cheap to call every frame. */
+export function setMusicScene(scene: MusicScene) {
+  musicScene = scene
+  voices?.music.setScene(scene)
 }
 
 /** Fade the world out, for when the flight scene is not running. */
 export function silenceWorld() {
   const v = ready()
   if (!v) return
-  for (const param of [v.rotor.hum.gain, v.rotor.chop.gain, v.rotor.whine.gain, v.wind.gain.gain, v.drive.gain, v.arm.gain.gain, v.puff.gain, v.mast.gain.gain]) {
+  for (const param of [v.rotor.hum.gain, v.rotor.chop.gain, v.rotor.whine.gain, v.wind.gain.gain, v.drive.gain, v.arm.gain.gain, v.puff.gain, v.weld.gain, v.mast.gain.gain]) {
     set(param, 0, v.ctx)
   }
 }
@@ -339,6 +428,17 @@ export function play(name: OneShot, strength = 1) {
     case 'toggle':
       tone(v, ui, { hz: 660, seconds: 0.06, level: s.toggle, type: 'triangle' })
       tone(v, ui, { hz: 990, seconds: 0.08, level: s.toggle, type: 'triangle', delay: 0.055 })
+      return
+    case 'waypoint':
+      // A pin dropped on the map: a short tap, then a clear rising fifth.
+      burst(v, ui, { seconds: 0.02, level: s.waypoint * 0.6, type: 'bandpass', hz: 1800, q: 2 })
+      tone(v, ui, { hz: 988, seconds: 0.1, level: s.waypoint, type: 'triangle' })
+      tone(v, ui, { hz: 1480, seconds: 0.2, level: s.waypoint * 0.9, type: 'triangle', delay: 0.07 })
+      return
+    case 'waypointOff':
+      // The same two notes falling, softer.
+      tone(v, ui, { hz: 1480, seconds: 0.07, level: s.waypointOff, type: 'triangle' })
+      tone(v, ui, { hz: 988, to: 880, seconds: 0.14, level: s.waypointOff, type: 'triangle', delay: 0.06 })
       return
     case 'notice':
       tone(v, ui, { hz: 784, seconds: 0.16, level: s.notice })
@@ -449,8 +549,12 @@ export function installSound(): () => void {
     else void voices.ctx.resume()
   }
   const unsubscribe = useSoundSettings.subscribe(() => {
-    if (voices) voices.master.gain.setTargetAtTime(masterLevel(), voices.ctx.currentTime, 0.03)
+    if (!voices) return
+    voices.master.gain.setTargetAtTime(masterLevel(), voices.ctx.currentTime, 0.03)
+    voices.music.setVolume(useSoundSettings.getState().music)
   })
+  // Its own timer, not the frame loop: the ending has no flight scene.
+  const musicTimer = window.setInterval(() => ready()?.music.pump(), 100)
   window.addEventListener('pointerdown', onGesture, true)
   window.addEventListener('keydown', onGesture, true)
   window.addEventListener('keydown', onKey)
@@ -459,6 +563,7 @@ export function installSound(): () => void {
   document.addEventListener('visibilitychange', onVisibility)
   return () => {
     unsubscribe()
+    window.clearInterval(musicTimer)
     window.removeEventListener('pointerdown', onGesture, true)
     window.removeEventListener('keydown', onGesture, true)
     window.removeEventListener('keydown', onKey)

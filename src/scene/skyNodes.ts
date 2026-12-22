@@ -2,31 +2,27 @@ import { Color, Vector3 } from 'three'
 import {
   Fn,
   cameraPosition,
-  clamp,
   dot,
   exp,
   float,
-  floor,
-  fract,
   interleavedGradientNoise,
   length,
   max,
+  min,
   mix,
   normalize,
   positionWorld,
   screenCoordinate,
-  sin,
   smoothstep,
-  step,
   uniform,
   vec3,
 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { skyLook } from '../config/graphics.ts'
 import type { SkyGrade } from '../game/time.ts'
+import { cloudOpacity } from './clouds.ts'
 
 type Vec3Node = Node<'vec3'>
-type FloatNode = Node<'float'>
 
 /**
  * The sky as shader code, shared by the dome, the haze on distant ground, the
@@ -106,7 +102,7 @@ export const skyBase = Fn(([dir]: [Vec3Node]) => {
   const glow = tight.mul(u.aureoleTight).add(along.mul(band).mul(u.horizonGlow)).mul(u.aureoleStrength)
   const color = base.add(u.aureole.mul(glow)).toVar()
   // Below the horizon only the haze is seen; darken it so the lower dome is not a bright disc.
-  color.mulAssign(mix(float(1), float(1).sub(u.belowDarken), smoothstep(0, -0.08, dir.y)))
+  color.mulAssign(mix(float(1), float(1).sub(u.belowDarken), smoothstep(0, 0.08, dir.y.negate())))
   return color
 })
 
@@ -116,41 +112,26 @@ const dither = Fn(([color]: [Vec3Node]) => {
   return color.mul(noise.mul(skyLook.dither).add(1))
 })
 
-function hash(cell: Vec3Node, salt: [number, number, number]): FloatNode {
-  return fract(sin(dot(cell, vec3(salt[0], salt[1], salt[2]))).mul(43758.5453))
-}
-
-/** Stars: one at a random spot in a few of the cells of a grid the dome passes through. */
-const starField = Fn(([dir]: [Vec3Node]) => {
-  const p = dir.mul(skyLook.starGrid)
-  const cell = floor(p)
-  const spot = cell.add(vec3(hash(cell, [12.99, 78.23, 37.72]), hash(cell, [39.35, 11.13, 83.15]), hash(cell, [73.15, 52.23, 9.15])).mul(0.7).add(0.15))
-  const pick = hash(cell, [26.65, 91.37, 45.41])
-  const present = step(skyLook.starRarity, pick)
-  const brightness = hash(cell, [63.71, 17.29, 57.97]).pow(6).mul(skyLook.starBright).add(skyLook.starFaint)
-  const disc = smoothstep(skyLook.starSize, 0, length(p.sub(spot)))
-  const tint = mix(vec3(1, 0.82, 0.66), vec3(0.78, 0.86, 1), hash(cell, [5.13, 3.71, 7.77]))
-  // Dust near the horizon hides them.
-  const clear = smoothstep(0.02, 0.3, dir.y)
-  return tint.mul(present.mul(brightness).mul(disc).mul(clear).mul(u.stars))
-})
-
-/** What the dome shows: the sky, the stars and the sun's disc. */
+/** The sky and the sun’s disc. */
 export const skyDome = Fn(([dir]: [Vec3Node]) => {
   const radius = skyLook.sunDiscRadius
   const mu = dot(dir, u.sunDirection)
   const disc = smoothstep(float(1 - (radius * 1.2) ** 2 / 2), float(1 - (radius * 0.8) ** 2 / 2), mu)
-  const color = skyBase(dir).add(starField(dir)).add(u.sunColor.mul(disc.mul(u.sunDisc)))
-  return dither(color)
+  const color = skyBase(dir).add(u.sunColor.mul(disc.mul(u.sunDisc)))
+  // High ice still catches sunlight briefly after sunset, especially toward the sun.
+  const lit = smoothstep(-0.17, 0.04, u.sunDirection.y)
+  const forward = smoothstep(0.3, 1, mu)
+  const ice = mix(vec3(0.98, 0.9, 0.85), u.aureole, forward.mul(0.55))
+  const light = lit.mul(forward.mul(0.7).add(0.72)).add(0.009)
+  return dither(mix(color, ice.mul(light), cloudOpacity(dir)))
 })
 
 /**
- * The haze colour toward `dir`: the sky just above the horizon in that bearing,
- * so distant ground fades into the sky behind it, blue toward a setting sun and
- * brown away from it.
+ * Limit how high haze samples the sky. Below the horizon, keep the actual
+ * direction so fully fogged chunks match the darker dome behind their edges.
  */
 export const hazeColor = Fn(([dir]: [Vec3Node]) => {
-  const level = normalize(vec3(dir.x, clamp(dir.y, 0, skyLook.hazeLift), dir.z))
+  const level = normalize(vec3(dir.x, min(dir.y, skyLook.hazeLift), dir.z))
   return skyBase(level)
 })
 

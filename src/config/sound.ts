@@ -1,6 +1,6 @@
 /**
- * Sound levels and voicing. Everything is synthesized with Web Audio, so there
- * are no sound files. Gains are linear, 0..1, before the master volume.
+ * Sound levels and voicing. Everything here is synthesized with Web Audio, so
+ * there are no sound files; only the music's piano is recorded (config/music.ts). Gains are linear, 0..1, before the master volume.
  *
  * Mars air is about 1% as dense as Earth's and carries high frequencies poorly,
  * so the whole mix goes through a low-pass and stays quiet. Ingenuity's real
@@ -15,53 +15,81 @@ export const soundTuning = {
   rotor: {
     /** Blade-pass frequency at full rotor speed, Hz: two blades at about 2,540 rpm. */
     bladeHz: 84,
-    /** The lower rotor runs this much faster. Kept small: a wide beat throbs and grates. */
-    detune: 1.006,
-    /** Hum level at full rotor speed. Level grows with rotor speed squared. Kept low so it does not drone. */
-    hum: 0.1,
-    /** The hum's low-pass, Hz. Low, so only the soft body comes through. */
-    humLowpassHz: 200,
-    /** Blade chop: filtered noise pulsed at the blade rate. Grows with power drawn. The main rotor voice. */
-    chop: 0.26,
-    chopCenterHz: 420,
+    /**
+     * The lower rotor runs this much faster. The two tones beat slowly against each other,
+     * the soft wobble of a real multirotor. Kept small: a wide beat throbs and grates.
+     */
+    detune: 1.02,
+    /**
+     * Blade-pass harmonics, fundamental first, for the tonal buzz that is the main rotor voice.
+     * The 2nd to 4th lead, so it reads as a drone's buzz rather than a bass drone or a hiss.
+     */
+    harmonics: [0.55, 1, 0.8, 0.6, 0.42, 0.3, 0.2, 0.14, 0.1, 0.07, 0.05, 0.035] as readonly number[],
+    /** Buzz level at full rotor speed. Grows with rotor speed squared, a little with load. */
+    hum: 0.085,
+    /** The buzz's low-pass, Hz: keeps the upper harmonics soft so it does not rasp. */
+    humLowpassHz: 1300,
+    /** Flight controllers trim motor speed constantly: how far each rotor's pitch wanders, cents. */
+    jitterCents: 14,
+    /**
+     * Blade air: a little filtered noise pulsed at the blade rate, rising with power drawn.
+     * Kept well under the buzz; a loud broad hiss sounded like a leaf blower.
+     */
+    chop: 0.2,
+    chopCenterHz: 300,
     /** Motor whine at full speed, Hz, and its level. Only heard up close. */
     whineHz: 1180,
-    whine: 0.004,
+    whine: 0.006,
     /** Metres at which the rotor is at full level. The chase camera sits a little past this. */
     refDistance: 3,
   },
 
+  /**
+   * No steady wind bed (it read as constant noise): wind comes as occasional gusts that
+   * swell and fade. Stronger wind brings them more often and louder.
+   */
   wind: {
-    /** Level at the strongest expected wind. */
-    gain: 0.16,
+    /** A gust's peak level at the strongest expected wind. */
+    gain: 0.14,
     /** Wind speed that counts as strong, m/s. */
     strongSpeed: 7,
-    /** Noise filter centre, calm to strong, Hz. */
-    calmHz: 260,
-    strongHz: 820,
+    /** Noise filter centre, calm to strong, Hz. The gust's swell opens it further. */
+    calmHz: 240,
+    strongHz: 700,
+    /** Seconds between gusts: calm air, strong wind. Randomised around these. */
+    gapSeconds: { calm: 38, strong: 14 },
+    /** Gust length, seconds. */
+    gustSeconds: { min: 3, max: 6.5 },
   },
 
   rover: {
     /**
-     * Wheels on gravel while Percy is moving: crunching noise that bumps with the
-     * wheels' turn. No motor tone, which droned over the long drives.
+     * Wheels on sand while Percy is moving: a soft rolling rumble with sand grains crunching
+     * under it. Steady while it drives, easing in and out, with no rhythmic swell (that whooshed).
      */
-    drive: 0.06,
-    /** Wheel bumps a second, and how deep they modulate the crunch, 0..1. */
-    driveBumpHz: 1.4,
-    driveBumpDepth: 0.45,
+    drive: 0.05,
+    /** Share of the drive level that is the low rolling rumble; the rest is crunch. */
+    driveRumble: 0.35,
+    /** Seconds the drive sound eases in and out, and how long it holds between the campaign's steps. */
+    driveEase: 0.45,
+    driveHold: 1.6,
     /**
-     * Arm servos at full joint speed: a short-lived gear whirr of pulsed, filtered noise,
-     * no steady tone. Follows the arm's real motion, so it is silent while it holds still,
+     * Arm servos at full joint speed: a soft geared motor tone with a little gear-tooth grit,
+     * short-lived. Follows the arm's real motion, so it is silent while it holds still,
      * and slow creeping under armQuietBelow rad/s (a science stop's fine moves) is silent too.
      */
-    arm: 0.05,
+    arm: 0.04,
     armQuietBelow: 0.12,
-    /** Joint speed that counts as full, rad/s: the cleaning pace. */
+    /** Joint speed that counts as full, rad/s. Jobs on Ginny run past it, at full tone. */
     armFullSpeed: 1.1,
-    /** Centre of the whirr's noise band, slow to full speed, Hz. Its gear-tooth pulse runs at a twentieth of it. */
-    armLowHz: 650,
-    armHighHz: 1000,
+    /** Motor tone, slow to full speed, Hz. The gear grit sits three times higher. */
+    armLowHz: 190,
+    armHighHz: 290,
+    /** Fitting an upgrade: welder crackle in irregular bursts, with a faint electric buzz. */
+    weld: 0.07,
+    /** Seconds a weld burst lasts, and the gaps between them. */
+    weldOn: { min: 0.35, max: 1.5 },
+    weldOff: { min: 0.25, max: 1.1 },
     /** The cleaning puff of air. */
     puff: 0.2,
     refDistance: 4,
@@ -92,6 +120,8 @@ export const soundTuning = {
     warning: 0.07,
     sleep: 0.2,
     toggle: 0.09,
+    waypoint: 0.13,
+    waypointOff: 0.07,
     roverTick: 0.09,
     roverChirp: 0.07,
   },

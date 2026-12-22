@@ -55,7 +55,8 @@ describe('resource deposits', () => {
 
   it('teaches all workshop materials through a sample and keeps free deposits independent', () => {
     for (const id of materialIds) {
-      const lesson = missions.find(def => def.sample?.material === id && def.briefing.toLowerCase().includes('workshop'))
+      // content.test.ts checks the workshop explanation across the mission and its debrief.
+      const lesson = missions.find(def => def.sample?.material === id)
       expect(lesson, id).toBeDefined()
       expect(lesson?.shots.some(shot => shot.sample), id).toBe(true)
     }
@@ -80,7 +81,7 @@ describe('resource deposits', () => {
     expect(hop(ice), 'ice hop').toBeLessThan(400)
   })
 
-  it('puts the ice inside Umbra Tube, on its floor', () => {
+  it('puts the ice inside the lava tube, on its floor', () => {
     for (const deposit of depositsOf('ice')) {
       expect(terrainHeight(deposit.x, deposit.z, terrainTuning), deposit.id).toBeCloseTo(mapLayout.tube.floor, 0)
     }

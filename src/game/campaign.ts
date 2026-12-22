@@ -14,16 +14,16 @@ import { dustDevilAt, dustDevilSubject } from './dustDevil.ts'
 import { findById } from './finds.ts'
 import { completionText } from './insight.ts'
 import { depositInView, judgeDeposit, takeDepositSample } from './deposits.ts'
-import { depositById } from '../config/deposits.ts'
 import { exploreTuning } from '../config/exploration.ts'
 import { decodeMask, revealAround, revealCircle, startMask } from './explored.ts'
-import { liveWaypoints, type Waypoint } from './waypoints.ts'
+import { liveWaypoints, validWaypoint, type Waypoint } from './waypoints.ts'
 import { clampZoom, zoomReachScale } from './zoom.ts'
 import { keepPhoto, markPhotoUsed, photoRecord, savedPhotoFor, type PhotoRecord } from './savedPhoto.ts'
 import {
   addUnits,
   analysisBack,
   analysisEtaSeconds,
+  canCollect,
   freeSlots,
   handOver,
   stepLab,
@@ -84,8 +84,9 @@ import {
   type RoverState,
 } from './rover.ts'
 import { stepVisit } from './roverVisit.ts'
+import { stepCollect, type ArmReport } from './collect.ts'
 import { roverVisitTuning } from '../config/rover.ts'
-import { addSeconds, clockAt, formatLocalTime, marsHourSeconds, secondsToSunrise, startSeconds, sunAt, sunFactor } from './time.ts'
+import { addSeconds, clockAt, formatLocalTime, marsHourSeconds, startSeconds, sunAt, sunFactor } from './time.ts'
 import {
   beginTransfer,
   stepTransfer,
@@ -98,8 +99,9 @@ import {
   finishInstall,
   hasLandingLight,
   instrumentsFor,
-  newlyOffered,
+  howToUse,
   normalizeOwned,
+  offerNews,
   percyChargeFor,
   powerConfigFor,
   powerFor,
@@ -168,6 +170,11 @@ export type Campaign = {
    * Back to 0 when she lifts off, moves out of reach or is full. Not saved.
    */
   chargeLink?: number
+  /**
+   * Real seconds Percy's arm has been collecting the carried sample (collect.ts), 0 when it
+   * is not. Not saved: a reload starts the reach again.
+   */
+  collecting?: number
   /** Samples in Ginny's sample box, waiting for the hand-over at Percy's arm. */
   carried: CarriedSample[]
   /** Samples in Percy's lab. */
@@ -185,7 +192,7 @@ export type Campaign = {
    * (src/game/explored.ts). Never mutated: revealing makes a new array.
    */
   explored: Uint8Array
-  /** Waypoints on tagged deposits (T in the onboard camera), at most waypointTuning.max. */
+  /** Waypoints on the ground or on tagged deposits (T in the onboard camera), at most waypointTuning.max. */
   waypoints: Waypoint[]
   /** Materials identified by tagging a deposit: Resources names them before one is found. */
   identified: string[]
@@ -205,9 +212,11 @@ export type Campaign = {
   peakAgl: number
   /**
    * The latest update (an award, Percy's news, a result). Every new one goes into
-   * the log; it shows as a toast unless a debrief carries it (debrief.ts).
+   * the log. Routine news stays there without interrupting flight.
    */
   notice: string
+  /** Routine notice already covered by the board or HUD. */
+  logOnly?: boolean
   /** Bumps whenever notice changes, so the log can tell a new update from an old one. */
   noticeId: number
   /** Every update so far, oldest first; the unread ones show as toasts. Saved. */
@@ -263,6 +272,11 @@ export type CampaignTick = {
    * her, takes samples, opens the workshop and cleans the panel. Default off.
    */
   onPad?: boolean
+  /**
+   * The live game: what Percy's arm is doing for the hand-over (collect.ts). The sample
+   * changes hands only once the arm has it. Left out (no scene), it does at once.
+   */
+  arm?: ArmReport
   /** Keep the rover where it is: the workshop is open or its arm is busy with Ginny. */
   holdRover?: boolean
   /** Ginny is using Percy (workshop, arm job, the moments after): its wait for her starts over. */
@@ -355,7 +369,8 @@ export function campaignFromSave(saved: {
   debriefs?: Debrief[]
 }): Campaign {
   const owned = normalizeOwned(saved.owned ?? [])
-  const rover = saved.rover ?? initialRover()
+  const rover = onRoute(saved.rover ?? initialRover())
+  const finds = [...new Set([...(saved.finds ?? []), ...passedFinds(rover)])]
   // Pre-chain saves can be partway along a drive, beyond a newly required photo.
   // Percy cannot reverse, so treat the area already left as passed on migration.
   const underway = rover.distance > roverRoute.stopDistances[rover.stop]
@@ -371,7 +386,7 @@ export function campaignFromSave(saved: {
       rover.stop,
       owned,
       saved.absSeconds,
-      saved.finds ?? [],
+      finds,
     ).states,
     files: saved.files.map((file) => ({ ...file })),
     outbound: saved.outbound.map((item) => ({
@@ -392,10 +407,10 @@ export function campaignFromSave(saved: {
     depositsAnalysed: [...(saved.depositsAnalysed ?? [])],
     // Older saves (or a grid that changed size): the start, plus round wherever Percy is now.
     explored: decodeMask(saved.explored) ?? olderSaveMask(saved.rover ?? initialRover()),
-    waypoints: (saved.waypoints ?? []).filter((item) => depositById(item.deposit) != null).map((item) => ({ ...item })),
+    waypoints: (saved.waypoints ?? []).filter(validWaypoint).map((item) => ({ ...item })),
     identified: [...(saved.identified ?? [])],
     photos: (saved.photos ?? []).map((item) => ({ ...item })),
-    finds: [...(saved.finds ?? [])],
+    finds,
     messages: (saved.messages ?? []).map((item) => ({ ...item })),
     lightOn: saved.lightOn ?? false,
     // Older saves have no list: count every mission already on the board as seen.
@@ -414,6 +429,24 @@ export function campaignFromSave(saved: {
   // Load is treated as landed: saves and resume points are written on the ground.
   const loaded = { ...campaign, outbound: releaseReadyFiles(campaign) }
   return announceFleeting(loaded, restored)
+}
+
+/** An older save's Percy, kept on its own leg: the route's length changes when the map does. */
+function onRoute(rover: RoverState): RoverState {
+  const from = roverRoute.stopDistances[rover.stop]
+  const to = roverRoute.stopDistances[rover.stop + 1] ?? from
+  if (from === undefined) return rover
+  return { ...rover, distance: Math.min(to, Math.max(from, rover.distance)) }
+}
+
+/**
+ * Finds a main-chain mission waits for at a point on the route Percy has already
+ * driven past, in a save from before that point made one. Percy cannot go back.
+ */
+function passedFinds(rover: RoverState): string[] {
+  return roverRoute.urgent
+    .filter((item) => item.distance <= rover.distance && missions.some((def) => !def.urgent && def.finds.includes(item.find)))
+    .map((item) => item.find)
 }
 
 /** An older save's explored mask: the start, and round where Percy is now. */
@@ -637,7 +670,7 @@ export const landOnPadHint = "Land on Percy's pad."
 export function handOverNow(campaign: Campaign, onPad: boolean, rotorsStopped: boolean): Campaign {
   if (campaign.carried.length === 0) return campaign
   if (!onPad) return hint(campaign, landOnPadHint)
-  if (!rotorsStopped) return hint(campaign, 'Stop the rotors first, so Percy\'s arm can reach the sample box.')
+  if (!rotorsStopped) return hint(campaign, 'Stop the rotors first to unload samples.')
   return handOver(campaign)
 }
 
@@ -645,6 +678,20 @@ export function handOverNow(campaign: Campaign, onPad: boolean, rotorsStopped: b
 export function autoHandOver(campaign: Campaign, onPad: boolean, rotorsStopped: boolean): Campaign {
   if (!onPad || !rotorsStopped || campaign.carried.length === 0) return campaign
   return handOver(campaign)
+}
+
+/** autoHandOver at the pace of Percy's arm: the sample is Percy's once the gripper has it (collect.ts). */
+function collectStep(campaign: Campaign, onPad: boolean, rotorsStopped: boolean, arm: ArmReport, dt: number): Campaign {
+  // A store with no room refuses at once, with the hint to make some.
+  if (!canCollect(campaign)) return autoHandOver({ ...campaign, collecting: 0 }, onPad, rotorsStopped)
+  const step = stepCollect(campaign.collecting ?? 0, { ready: onPad && rotorsStopped, arm, dt })
+  const next = { ...campaign, collecting: step.seconds }
+  return step.due ? handOver(next) : next
+}
+
+/** Percy's arm is on its way to Ginny's sample, or grabbing it. */
+export function collecting(campaign: Pick<Campaign, 'collecting'>): boolean {
+  return (campaign.collecting ?? 0) > 0
 }
 
 /** The focused mission's next shots are all samples: F takes them, not P. */
@@ -804,17 +851,17 @@ export function freeRover(campaign: Campaign): Campaign {
   const done = rescues.every((def) => campaign.missions.find((state) => state.id === def.id)?.status === 'complete')
   if (!done) return campaign
   const { stuck: _free, ...rover } = campaign.rover
-  return say({ ...campaign, rover }, 'Percy is free. It drives on.')
+  return say({ ...campaign, rover }, 'Percy is free and moving again.', 'log')
 }
 
 /** When Percy is next at work with its arm on a rock, for the board and the shutter. */
 export function roverWorkLine(campaign: Pick<Campaign, 'rover' | 'missions' | 'absSeconds'>): string {
   const plan = roverDrivePlan(campaign.rover, campaign.missions, campaign.absSeconds)
   const eta = roverScienceEta(campaign.rover, campaign.absSeconds, plan.canDepart, roverRoute, roverTuning, timeTuning, plan)
-  if (!eta) return 'Percy has no science stop coming up: it works rocks on its drives between stops.'
-  if (eta.seconds <= 0) return `Percy is at work now, about ${formatDuration(eta.workLeft)} left.`
+  if (!eta) return 'No science stops scheduled.'
+  if (eta.seconds <= 0) return `Percy is working. About ${formatDuration(eta.workLeft)} left.`
   const at = formatLocalTime(clockAt(campaign.absSeconds + eta.seconds, timeTuning))
-  return `Percy is not at work yet: its next science stop is in about ${formatDuration(eta.seconds)} (${at}).`
+  return `Percy's next science stop is in about ${formatDuration(eta.seconds)} (${at}).`
 }
 
 /** The landing light is fitted and switched on. */
@@ -824,7 +871,7 @@ export function lightShining(campaign: Pick<Campaign, 'owned' | 'lightOn'>): boo
 
 /** L: switches the landing light, when one is fitted. */
 export function toggleLight(campaign: Campaign): Campaign {
-  if (!hasLandingLight(campaign.owned)) return hint(campaign, 'No landing light fitted yet. Percy can fit one at the canyon mouth.')
+  if (!hasLandingLight(campaign.owned)) return hint(campaign, 'No landing light fitted. The rover workshop offers one once you have found opal.')
   return { ...campaign, lightOn: !campaign.lightOn }
 }
 
@@ -900,7 +947,7 @@ export function refreshMissions(campaign: Campaign, lead = ''): Campaign {
   const said = lead ? say(next, lead) : next
   // A finished rescue lets Percy go: its line follows the award.
   const freed = freeRover(said)
-  return freed !== said && lead ? say(freed, `${lead} ${freed.notice}`) : freed
+  return freed !== said && lead ? say(freed, `${lead} ${freed.notice}`, 'log') : freed
 }
 
 /** "New mission: First hop." or "New missions: A, B and C." */
@@ -932,7 +979,7 @@ export function departureNews(before: Campaign, after: Campaign): Campaign {
     line = `Percy sets off for ${where} at ${formatHour(roverTuning.driveStartHour)} ${sol === today ? 'this morning' : `on sol ${sol}`}.`
   }
   const lead = after.noticeId !== before.noticeId && after.notice ? `${after.notice} ` : ''
-  return say(after, `${lead}${line}`)
+  return say(after, `${lead}${line}`, 'log')
 }
 
 function formatHour(hour: number): string {
@@ -987,7 +1034,7 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   next = meetChecks(next, tick.airborne === true, tick.agl ?? 0)
   next = labStep(next)
   // On the pad with the rotors stopped, Percy takes a carried sample with no key press.
-  next = autoHandOver(next, onPad, !spinning)
+  next = tick.arm ? collectStep(next, onPad, !spinning, tick.arm, tick.dt) : autoHandOver(next, onPad, !spinning)
   // Off its route for Ginny, or about to go to her, it drives back to it before it drives on.
   const hold =
     tick.holdRover ||
@@ -1001,7 +1048,7 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
   if (emptied && next.notice === campaign.notice) {
     const dark = sunAt(campaign.absSeconds, timeTuning).elevation <= 0
-    next = say(next, dark ? 'The battery is empty. Land; it will charge after sunrise.' : 'The battery is empty. Land and wait for the sun.')
+    next = say(next, dark ? 'The battery is empty. Land and recharge at sunrise.' : 'The battery is empty. Land in sunlight.')
   } else if (batteryWh > 0.05 && next.notice.startsWith('The battery is empty')) {
     next = { ...next, notice: '' }
   }
@@ -1194,6 +1241,8 @@ export type SleepRun = {
   seconds: number
   /** Game seconds slept so far. */
   elapsed: number
+  /** Real seconds played so far, for the ease in and out (state/campaign.ts). */
+  played?: number
   /** Taken before the sleep, to tell what it changed. */
   insight: number
   noticeId: number
@@ -1204,6 +1253,12 @@ export type SleepRun = {
   rover?: RoverState
   /** For an install: the upgrade being fitted. */
   upgradeId?: string
+  /**
+   * For an install: game seconds the arm has been on its way to Ginny. The fitting
+   * (`elapsed`) only starts once the scene says it is there and drops this, or after
+   * campaignTuning.installReachSeconds. Left out, the fitting starts at once.
+   */
+  reaching?: number
   /** For an install: the arm is repairing the legs instead. */
   repair?: boolean
 }
@@ -1239,14 +1294,12 @@ export function sendRemainingSeconds(campaign: Campaign, distance: number): numb
   return total
 }
 
-/** Game seconds from `now` to the sleep-until-sunrise wake-up: sunrise, plus a little. Null with no sunrise. */
-export function sunriseWakeSeconds(now: number): number | null {
-  const sunrise = secondsToSunrise(now, timeTuning)
-  if (sunrise == null) return null
-  // Already in the half hour after sunrise: wait for the next one.
-  const sinceLast = timeTuning.solSeconds - sunrise
-  if (sinceLast < campaignTuning.sunriseExtraSeconds) return campaignTuning.sunriseExtraSeconds - sinceLast
-  return sunrise + campaignTuning.sunriseExtraSeconds
+/** Game seconds from `now` to the sleep-until-morning wake-up: just before Percy's drive window opens. */
+export function sunriseWakeSeconds(now: number): number {
+  const wake = (roverTuning.driveStartHour - campaignTuning.morningLeadHours) * marsHourSeconds(timeTuning)
+  const sol = timeTuning.solSeconds
+  const wait = (((wake - now) % sol) + sol) % sol
+  return wait > 1 ? wait : wait + sol
 }
 
 /**
@@ -1258,7 +1311,8 @@ export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: nu
   let length: number | null = null
   if (goal === 'charge') {
     if (batteryFraction(campaign.batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction) {
-      length = waitUntilCharged(campaign, roverDistance, onPad).absSeconds - campaign.absSeconds
+      // A little over, so frame-sized steps do not run out of time a hair short of full.
+      length = waitUntilCharged(campaign, roverDistance, onPad).absSeconds - campaign.absSeconds + 120
     }
   } else if (goal === 'sunrise') {
     length = sunriseWakeSeconds(campaign.absSeconds)
@@ -1299,14 +1353,23 @@ export function sleepStep(
   craft?: CraftNearRover,
   onPad = false,
 ): { campaign: Campaign; run: SleepRun; done: boolean } {
+  if (run.reaching != null) {
+    // The arm is still on its way: the clock runs on, the fitting has not begun.
+    const reach = Math.max(0, slice)
+    const reaching = run.reaching + reach
+    const late = reaching >= campaignTuning.installReachSeconds * timeTuning.clockRate
+    const moved = reach > 0 ? advanceWait(campaign, reach, roverDistance, craft, true, onPad, false) : campaign
+    return { campaign: moved, run: { ...run, reaching: late ? undefined : reaching }, done: false }
+  }
   const step = Math.max(0, Math.min(slice, run.seconds - run.elapsed))
   // Percy's arm is busy with Ginny during an install. With holdForGinny it also waits while
   // she charges from it; on the pad it drives on with her aboard.
   const hold = run.goal === 'install' || (roverVisitTuning.holdForGinny && chargingFromPercy(campaign, onPad))
-  const next = step > 0 ? advanceWait(campaign, step, roverDistance, craft, hold, onPad) : campaign
+  // Fitting a part, the arm has no hand free for a sample.
+  const next = step > 0 ? advanceWait(campaign, step, roverDistance, craft, hold, onPad, run.goal !== 'install') : campaign
   const elapsed = run.elapsed + step
   // An urgent mission wakes Ginny: a fleeting event would be over by the morning.
-  const woken = urgentMissions(next).length > urgentMissions(campaign).length
+  const woken = run.goal !== 'install' && urgentMissions(next).length > urgentMissions(campaign).length
   const done = elapsed >= run.seconds - 1e-6 || sleepGoalMet(next, run, roverDistance) || woken
   return { campaign: next, run: { ...run, elapsed }, done }
 }
@@ -1332,12 +1395,14 @@ function sleepGoalMet(campaign: Campaign, run: SleepRun, roverDistance: number):
 /** The line on waking: an award stands on its own; otherwise how long, and anything that went wrong. */
 export function wakeFromSleep(campaign: Campaign, run: SleepRun, roverDistance: number): Campaign {
   if (run.goal === 'install' && run.upgradeId) {
-    return finishInstall(campaign, run.upgradeId)
+    const fitted = finishInstall(campaign, run.upgradeId)
+    const lesson = howToUse(run.upgradeId)
+    return lesson ? say(fitted, lesson) : fitted
   }
   if (campaign.insight !== run.insight) return campaign
   // The clock already shows how long it was. Only say what needs doing or what happened.
   if (campaign.outbound.length > 0 && sendRemainingSeconds(campaign, roverDistance) == null) {
-    return say(campaign, 'No link to the rover from here: fly closer to finish sending.')
+    return say(campaign, 'No link to the rover from here. Fly closer to send.')
   }
   if (campaign.noticeId !== run.noticeId && campaign.notice) return campaign
   return { ...campaign, notice: '' }
@@ -1350,9 +1415,11 @@ function advanceWait(
   craft?: CraftNearRover,
   holdRover = false,
   onPad = false,
+  collect = true,
 ): Campaign {
-  // Asleep on the pad, Percy takes a carried sample at once, then the analysis can run.
-  campaign = autoHandOver(campaign, onPad, true)
+  // Waiting on the pad, Percy takes a carried sample at once, then the analysis can run. The live
+  // game offers no sleep until the arm has collected it (sleep.ts), so nobody sees this one skipped.
+  if (collect) campaign = autoHandOver(campaign, onPad, true)
   const batteryWh = chargeAcross(
     campaign.batteryWh,
     seconds,
@@ -1409,7 +1476,7 @@ function advanceRover(
   const { rover, events } = stepRover(campaign.rover, span, from, canDepart, limit, roverRoute, tuning, undefined, scaled)
   if (rover === campaign.rover) return campaign
   const found = events.flatMap((event) => (event.kind === 'find' && !campaign.finds.includes(event.id) ? [event.id] : []))
-  // A find is news worth reading: it waits on the message card, and stays in the log.
+  // Keep every find in the log. Urgent finds also appear in flight.
   const findMessages: TeamMessage[] = found.flatMap((id) => {
     if (fleetingFinds.has(id)) return []
     const text = findById(id)?.text
@@ -1435,23 +1502,15 @@ function advanceRover(
           store,
         }
       : campaign
-  const base = left.length > 0 ? hint(found0, `Percy's store is full, so it left the ${left.join(' and the ')} behind.`) : found0
+  const base = left.length > 0 ? hint(found0, `Store full. Percy left ${left.join(' and ')} behind.`) : found0
   // Where Percy is and what it is doing shows on the board and the HUD; only being in its way is said.
   const yielded = events.some((event) => event.kind === 'yield')
   const moved = yielded ? say({ ...base, rover }, roverEventNotice({ kind: 'yield' })) : { ...base, rover }
   if (rover.stop === campaign.rover.stop && found.length === 0) return moved
   const refreshed = refreshMissions(moved)
   if (rover.stop === campaign.rover.stop) return refreshed
-  // Reaching a stop opens its missions: say where Percy is, and any new upgrades at the workshop.
-  return say(refreshed, `Percy has reached ${roverStopName(rover.stop)}.${upgradeNews(campaign.rover.stop, rover.stop)}`)
-}
-
-/** " New at the rover workshop: …" for upgrades a newly reached stop offers, or "". */
-export function upgradeNews(fromStop: number, toStop: number): string {
-  const names = newlyOffered(fromStop, toStop).map((def) => def.name)
-  if (names.length === 0) return ''
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-  return ` New ${names.length === 1 ? 'upgrade' : 'upgrades'} at the rover workshop: ${list}.`
+  // Reaching a stop opens its missions: say where Percy is.
+  return say(refreshed, `Percy has reached ${roverStopName(rover.stop)}.`, 'log')
 }
 
 /**
@@ -1558,8 +1617,8 @@ function sunlight(absSeconds: number): number {
   return sunFactor(sunAt(absSeconds, timeTuning).elevation)
 }
 
-function say(campaign: Campaign, notice: string): Campaign {
-  return { ...campaign, notice, noticeId: campaign.noticeId + 1 }
+function say(campaign: Campaign, notice: string, delivery: 'alert' | 'log' = 'alert'): Campaign {
+  return { ...campaign, notice, noticeId: campaign.noticeId + 1, logOnly: delivery === 'log' }
 }
 
 /** A short answer to a key press: shown for a moment, never logged. */
@@ -1578,8 +1637,18 @@ export function logNotice(before: Campaign, after: Campaign): Campaign {
   // The same line again (a second press, a repeated warning) is one update, not two.
   if (last && !last.read && last.text === after.notice) return after
   const id = (last?.id ?? 0) + 1
-  const log = [...after.log, { id, text: after.notice, at: after.absSeconds, read: false }]
+  const log = [...after.log, { id, text: after.notice, at: after.absSeconds, read: after.logOnly === true }]
   return { ...after, log: log.length > logLimit ? log.slice(log.length - logLimit) : log }
+}
+
+/**
+ * Files an update naming the upgrades the workshop offers since `before`, whatever
+ * opened them: a new material, a finished mission or a fitted part. The store calls it
+ * after logNotice, so it follows the news of what happened.
+ */
+export function logOffers(before: Campaign, after: Campaign): Campaign {
+  const news = offerNews(before, after)
+  return news ? logNotice(after, say(after, news)) : after
 }
 
 /** Dismisses update `id`, or every unread one when id is 'all'. */

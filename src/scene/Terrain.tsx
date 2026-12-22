@@ -6,7 +6,7 @@ import { createGrainTexture } from './grainTexture.ts'
 import { UmbraTube } from './UmbraTube.tsx'
 import { Rocks } from './Rocks.tsx'
 import { TerrainStreamer } from './terrainStreamer.ts'
-import { qualityPresets, shadowLayers } from '../config/graphics.ts'
+import { qualityPresets } from '../config/graphics.ts'
 import { useGraphics } from '../state/graphics.ts'
 
 const cameraAt = new Vector3()
@@ -21,8 +21,9 @@ export function Terrain({ color }: { color: string }) {
   const grain = useMemo(() => createGrainTexture(), [])
   const material = useMemo(() => terrainMaterial(grain), [grain])
   const [streamer, setStreamer] = useState<TerrainStreamer | null>(null)
-  const preset = qualityPresets[useGraphics((state) => state.quality)]
-  // The far shadow map (Balanced and Quality) lets ridges and canyon walls shade the ground beyond them.
+  const quality = useGraphics((state) => state.quality)
+  const preset = qualityPresets[quality]
+  // The far shadow map (Quality) lets ridges and canyon walls shade the ground beyond them.
   const castShadow = preset.terrainShadowMapSize > 0
 
   useEffect(() => {
@@ -48,15 +49,7 @@ export function Terrain({ color }: { color: string }) {
     if (!streamer) return
     camera.getWorldPosition(cameraAt)
     const hideBeyond = scene.fog instanceof Fog ? scene.fog.far : Number.POSITIVE_INFINITY
-    streamer.update(cameraAt, hideBeyond)
-    const chunks = group.current?.children
-    if (chunks) {
-      for (const chunk of chunks) {
-        chunk.castShadow = castShadow
-        // Terrain draws into the far shadow map only; the cameras enable its layer to see it.
-        if (!chunk.layers.isEnabled(shadowLayers.terrain)) chunk.layers.set(shadowLayers.terrain)
-      }
-    }
+    streamer.update(cameraAt, hideBeyond, castShadow)
   })
 
   return (
@@ -64,7 +57,7 @@ export function Terrain({ color }: { color: string }) {
       <group ref={group} />
       <UmbraTube grain={grain} />
       <Suspense fallback={null}>
-        <Rocks shadows={preset.rockShadows} dustMap={grain} />
+        <Rocks quality={quality} dustMap={grain} />
       </Suspense>
     </>
   )

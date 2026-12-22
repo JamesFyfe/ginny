@@ -9,7 +9,8 @@ import { roverScienceText } from '../config/rover.ts'
 import { windAt } from '../game/wind.ts'
 import { bearingTo } from '../game/compass.ts'
 import { Compass, type CompassMark } from './Compass.tsx'
-import { scanColor, shownScanHits, useScanner, type ScanPulse } from './scanner.ts'
+import { scannerStatus } from '../game/scanner.ts'
+import { realSeconds, scanColor, shownScanHits, useScanner, type ScanPulse } from './scanner.ts'
 import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
@@ -30,9 +31,8 @@ import {
 import { heatingWatts } from '../game/cold.ts'
 import { efficiencyTone } from '../game/efficiency.ts'
 import { useFlightHud } from './hud.ts'
-import { depositById } from '../config/deposits.ts'
 import { materialName } from '../game/materials.ts'
-import { liveWaypoints, waypointColor } from '../game/waypoints.ts'
+import { liveWaypoints, waypointColor, waypointLabel, waypointPoint } from '../game/waypoints.ts'
 import { useInsightFlight } from './insightFlight.ts'
 
 /** Top-left flight readout: sol, local time and Insight, battery, altitude, speed and rotor, then the compass. */
@@ -150,6 +150,7 @@ export function Hud() {
         scans={scanMarks(scan, hud.craftX, hud.craftZ)}
         wind={windAt(live.absSeconds)}
       />
+      {hud.crashed ? null : scannerLine(live, scan)}
       {hud.crashed ? null : roverLine(live, hud.grounded, hud.roverDistance, hud.onPad)}
       {sampleLines(live)}
     </section>
@@ -157,15 +158,15 @@ export function Hud() {
 }
 
 /**
- * Energy per distance under the speed, Wh/km: green near the best cruise for the fitted
+ * Energy per distance under the speed, Wh/km, for the horizontal speed alone: green near the best cruise for the fitted
  * upgrades, gray in between, orange well off it; a dash while hovering.
  */
 function EnergyPerDistance({ value, best }: { value: number | null; best: number }) {
   const tone = value == null ? 'neutral' : efficiencyTone(value, best)
   const title =
     best > 0 && Number.isFinite(best)
-      ? `Energy per distance. Best steady cruise with this kit: ${best.toFixed(1)} Wh/km`
-      : 'Energy per distance'
+      ? `Energy per distance at this horizontal speed. Best steady cruise with this kit: ${best.toFixed(1)} Wh/km`
+      : 'Energy per distance at this horizontal speed'
   return (
     <small className={`stat-sub hud-efficiency ${tone}`} title={title}>
       {value == null ? '—' : value >= 100 ? Math.round(value) : value.toFixed(1)} Wh/km
@@ -216,6 +217,17 @@ function missionMark(live: Campaign, x: number, z: number): CompassMark | null {
   return open ? searchMark(x, z, focusedSearchArea(open.def, open.state)) : null
 }
 
+/** G and what it does: ready or recharging, and what the last pulse found. Nothing without a scanner. */
+function scannerLine(live: Campaign, pulse: ScanPulse) {
+  const status = scannerStatus(live.owned, realSeconds(), pulse)
+  if (!status) return null
+  return (
+    <p className={status.ready ? 'hud-meta hud-scanner ready' : 'hud-meta hud-scanner'}>
+      <kbd>G</kbd> {status.text}
+    </p>
+  )
+}
+
 /** Deposits the last scanner pulse found and still shows, nearest to Ginny first, for the compass. */
 function scanMarks(pulse: ScanPulse, x: number, z: number) {
   return shownScanHits(pulse)
@@ -228,17 +240,17 @@ function scanMarks(pulse: ScanPulse, x: number, z: number) {
     .sort((a, b) => a.metres - b.metres)
 }
 
-/** Each waypoint on a tagged deposit, for the compass: its colour, its material and where it is. */
+/** Each waypoint for the compass: its colour, its name (a deposit's material) and where it is. */
 function waypointMarks(live: Campaign, x: number, z: number) {
   return liveWaypoints(live).flatMap((item) => {
-    const deposit = depositById(item.deposit)
-    if (!deposit) return []
+    const at = waypointPoint(item)
+    if (!at) return []
     return [
       {
-        bearing: bearingTo(x, z, deposit.x, deposit.z),
-        metres: Math.hypot(deposit.x - x, deposit.z - z),
+        bearing: bearingTo(x, z, at.x, at.z),
+        metres: Math.hypot(at.x - x, at.z - z),
         color: waypointColor(item.color),
-        label: materialName(deposit.material),
+        label: waypointLabel(item),
       },
     ]
   })

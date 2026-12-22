@@ -5,6 +5,7 @@ import { timeTuning } from '../config/time.ts'
 import { powerTuning } from '../config/power.ts'
 import { radioTuning } from '../config/radio.ts'
 import {
+  campaignFromSave,
   logNotice,
   readLog,
   toggleLight,
@@ -32,7 +33,7 @@ import {
 import { campaignTuning } from '../config/campaign.ts'
 import { missions as missionDefs, type MissionState, type ShutterContext } from './mission.ts'
 import { batteryFraction } from './power.ts'
-import { roverPose } from './rover.ts'
+import { roverPose, roverRoute } from './rover.ts'
 import { clockAt, marsHourSeconds } from './time.ts'
 import { roverStops, roverVisitTuning } from '../config/rover.ts'
 import { terrainHeight } from './terrain.ts'
@@ -48,7 +49,7 @@ const base = (id: string) => mission(id).insight
 const testShot = mission('test-flight').shots[0]!
 const trackShot = mission('dust-devil-tracks').shots[0]!
 const padToTracks = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts']
-const trackAgl = 8
+const trackAgl = 22
 /** Seconds to send one file of the given size beside the rover, plus a margin. */
 const sendSeconds = (bytes: number) => Math.ceil(bytes / linkBytesPerSecond(0, radioTuning)) + 1
 
@@ -226,10 +227,10 @@ describe('missions in general', () => {
   it('pays a survey only when the last of its files reaches the rover', () => {
     let campaign = tracksReady()
     expect(status(campaign, 'dust-devil-tracks')).toBe('available')
-    // Out of order, or too high: just pictures, counted for nothing.
+    // Out of order: just a picture, counted for nothing.
     expect(takePhoto(campaign, over('tracks-2')).files).toEqual([])
     // Beyond the reach for a subject that size: the hint says why, for the mission it was lined up for.
-    const far = takePhoto(campaign, over('tracks-1', 120))
+    const far = takePhoto(campaign, over('tracks-1', 70))
     expect(far.files).toEqual([])
     expect(far.hint).toMatch(/^Dust-devil tracks: Tracks 1 is \d+ m away/)
     campaign = takePhoto(campaign, over('tracks-1'))
@@ -287,15 +288,39 @@ describe('missions in general', () => {
     const scoop = stepCampaign({ ...fitted, owned: ['backup-cell', 'scoop-1'] }, tick(1))
     expect(status(scoop, 'basalt-sand')).toBe('available')
     const sanded = withComplete(scoop, ['basalt-sand'])
-    // Everything at Silt Flats waits for Percy there, then follows the spherules, one at a time.
+    // Everything on the flats waits for Percy there, then follows the spherules, one at a time.
     expect(status(sanded, 'spherule-patch')).toBe('locked')
     const atStop = stepCampaign({ ...sanded, rover: { ...sanded.rover, stop: 1 } }, tick(1))
     expect(status(atStop, 'spherule-patch')).toBe('available')
     expect(status(atStop, 'float-rock')).toBe('locked')
     const sampled = withComplete(atStop, ['spherule-patch'])
-    expect(status(sampled, 'float-rock')).toBe('available')
+    // Scout Percy's path also waits for Percy to stop where the route splits.
+    expect(status(sampled, 'route-bend')).toBe('locked')
+    const stopped = stepCampaign({ ...sampled, finds: [...sampled.finds, 'route-split'] }, tick(1))
+    expect(status(stopped, 'route-bend')).toBe('available')
+    expect(status(withComplete(stopped, ['route-bend']), 'float-rock')).toBe('available')
     expect(status(sampled, 'pedestal-crater')).toBe('locked')
     expect(status(sampled, 'secondary-chain')).toBe('locked')
+  })
+})
+
+describe('a save from an older route', () => {
+  const d = roverRoute.stopDistances
+  const load = (rover: Campaign['rover'], done: string[]) =>
+    campaignFromSave({ ...withComplete(createCampaign(), done), rover, finds: [], explored: undefined })
+
+  it('keeps Percy on its own leg when the route has changed length', () => {
+    expect(load({ distance: d[3] - 90, stop: 3 }, []).rover.distance).toBe(d[3])
+    expect(load({ distance: d[2] + 40, stop: 1 }, []).rover.distance).toBe(d[2])
+  })
+
+  it('opens Scout Percy\'s path when Percy is already past the split', () => {
+    const done = missionDefs.slice(0, missionDefs.findIndex((def) => def.id === 'route-bend')).map((def) => def.id)
+    const past = load({ distance: d[2] - 60, stop: 1 }, done)
+    expect(past.finds).toContain('route-split')
+    expect(status(load({ distance: d[1], stop: 1 }, done), 'route-bend')).toBe('locked')
+    const next = stepCampaign({ ...past, owned: ['backup-cell', 'scoop-1'] }, tick(1))
+    expect(status(next, 'route-bend')).toBe('available')
   })
 })
 
@@ -563,10 +588,11 @@ describe('departure news', () => {
     const last = padIds[padIds.length - 1]!
     const rest = padIds.slice(0, -1)
     const midday = departureNews(padState(13 * hour, rest), padState(13 * hour, padIds))
-    expect(midday.notice).toBe('Percy sets off for Silt Flats now.')
+    expect(midday.notice).toBe('Percy sets off for the flats now.')
+    expect(logNotice(padState(13 * hour, rest), midday).log.at(-1)).toMatchObject({ text: midday.notice, read: true })
     // Finishing after the drive window: it waits for the next morning, and says so.
     const evening = departureNews(padState(20 * hour, rest), padState(20 * hour, padIds))
-    expect(evening.notice).toMatch(/^Percy sets off for Silt Flats at \d\d:\d\d on sol 2\.$/)
+    expect(evening.notice).toMatch(/^Percy sets off for the flats at \d\d:\d\d on sol 2\.$/)
     // Nothing changed: nothing said.
     const done = padState(13 * hour, padIds)
     expect(departureNews(done, done)).toBe(done)
@@ -578,7 +604,7 @@ describe('a picture that does not count', () => {
   it('names the mission whose shot Ginny was lining up, not the one on the board', () => {
     // Dust-devil tracks on the board; Ginny is lining up the first track, too far off.
     const campaign = focusMission(withComplete(createCampaign(), ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts']), 'dust-devil-tracks')
-    const far = takePhoto(campaign, trackView('tracks-1', 120))
+    const far = takePhoto(campaign, trackView('tracks-1', 70))
     expect(far.hint).toMatch(/^Dust-devil tracks: /)
     // A casual picture far from any shot says nothing.
     const casual = takePhoto(campaign, shotAt(20, { x: 400, z: 400 }))
@@ -590,9 +616,9 @@ describe('a picture that does not count', () => {
 describe('the update log', () => {
   it('files each new notice once, keeps it unread until dismissed, and never logs hints', () => {
     const start = createCampaign()
-    const said = { ...start, notice: 'Percy has reached Silt Flats.', noticeId: start.noticeId + 1 }
+    const said = { ...start, notice: 'Percy has reached the flats.', noticeId: start.noticeId + 1 }
     const logged = logNotice(start, said)
-    expect(logged.log).toEqual([{ id: 1, text: 'Percy has reached Silt Flats.', at: start.absSeconds, read: false }])
+    expect(logged.log).toEqual([{ id: 1, text: 'Percy has reached the flats.', at: start.absSeconds, read: false }])
     // Nothing new: nothing filed. The same line again while unread: still one entry.
     expect(logNotice(logged, logged).log).toHaveLength(1)
     expect(logNotice(logged, { ...logged, noticeId: logged.noticeId + 1 }).log).toHaveLength(1)

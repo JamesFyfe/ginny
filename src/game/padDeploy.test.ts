@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { padDeployTuning } from '../config/rover.ts'
-import { initialPadDeploy, initialPadHold, padDeployPhases, padHoldsRover, padOpen, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from './padDeploy.ts'
+import { createCampaign } from './campaign.ts'
+import { initialPadDeploy, initialPadHold, padDeployPhases, padHoldsRover, padOpen, padUnlocked, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from './padDeploy.ts'
 
 function run(deploy: PadDeploy, distance: number, seconds: number, overPad = false): PadDeploy {
   let d = deploy
@@ -63,6 +64,33 @@ describe("Percy's deck pad deploy", () => {
   it('is open at once whenever she is over it, as after a restart', () => {
     const far = initialPadDeploy({ distance: 500, overPad: false })
     expect(padOpen(stepPadDeploy(far, { distance: 0, overPad: true, dt: 1 / 60 }))).toBe(true)
+  })
+
+  it('stays folded until the mission to land on it has opened', () => {
+    const fresh = createCampaign().missions
+    expect(padUnlocked(fresh)).toBe(false)
+    for (const status of ['available', 'active', 'complete'] as const) {
+      expect(padUnlocked(fresh.map((state) => (state.id === 'land-on-pad' ? { ...state, status } : state)))).toBe(true)
+    }
+    // Near, over it, any time: folded, not landable, and Percy does not hold for it.
+    let d = initialPadDeploy({ distance: 2, overPad: false, locked: true })
+    let hold: PadHold = { away: true, holding: false }
+    for (let t = 0; t < 10; t += 0.1) {
+      d = stepPadDeploy(d, { distance: 1, overPad: t > 5, locked: true, dt: 0.1 })
+      hold = stepPadHold(hold, { distance: 1, grounded: false, deploy: d })
+      expect(d).toEqual({ share: 0, opening: false })
+      expect(padHoldsRover(hold)).toBe(false)
+    }
+    // The mission opens with her near: it fans out.
+    expect(padOpen(run(d, 5, padDeployTuning.deploySeconds + 0.1))).toBe(true)
+  })
+
+  it('does not drop her when an old save has her parked on it already', () => {
+    let d = initialPadDeploy({ distance: 0, overPad: true, locked: true })
+    d = stepPadDeploy(d, { distance: 0, overPad: true, locked: true, dt: 1 })
+    expect(padOpen(d)).toBe(true)
+    d = stepPadDeploy(d, { distance: 3, overPad: false, locked: true, dt: 60 })
+    expect(d.share).toBe(0)
   })
 
   it('rises, swings the tube up, then fans, in that order', () => {

@@ -5,6 +5,7 @@
  */
 
 import { padDeployTuning } from '../config/rover.ts'
+import type { MissionState } from './mission.ts'
 
 export type PadDeploy = {
   /** 0 folded away .. 1 open. */
@@ -18,8 +19,18 @@ export type PadDeployInput = {
   distance: number
   /** Ginny over the pad (a restart or a load puts her there): open at once. */
   overPad: boolean
+  /** The pad is still locked away (padUnlocked): it stays folded however near she is, unless she loaded sitting on it. */
+  locked?: boolean
   /** Real seconds since the last step. */
   dt: number
+}
+
+/** The mission that brings the pad into use. */
+export const padMission = 'land-on-pad'
+
+/** Percy keeps its pad folded until the mission to land on it has opened. */
+export function padUnlocked(missions: readonly Pick<MissionState, 'id' | 'status'>[]): boolean {
+  return missions.some((mission) => mission.id === padMission && mission.status !== 'locked')
 }
 
 type DeployTuning = Pick<typeof padDeployTuning, 'deployRadius' | 'stowRadius' | 'deploySeconds' | 'stowSeconds'>
@@ -36,15 +47,16 @@ export type PadHold = {
 
 /** Where a session starts: open with Ginny near or on it, folded away otherwise. No animation. */
 export function initialPadDeploy(input: Omit<PadDeployInput, 'dt'>, tuning: DeployTuning = padDeployTuning): PadDeploy {
-  const opening = input.overPad || input.distance <= tuning.deployRadius
+  // An old save may have her parked on it already: then it stays out for her, locked or not.
+  const opening = input.overPad || (!input.locked && input.distance <= tuning.deployRadius)
   return { share: opening ? 1 : 0, opening }
 }
 
 /** One step: opens as she comes within deployRadius, folds away past stowRadius, keeps going between. */
 export function stepPadDeploy(deploy: PadDeploy, input: PadDeployInput, tuning: DeployTuning = padDeployTuning): PadDeploy {
-  if (input.overPad) return { share: 1, opening: true }
+  if (input.overPad && (!input.locked || deploy.share >= 1)) return { share: 1, opening: true }
   const opening =
-    input.distance <= tuning.deployRadius ? true : input.distance >= tuning.stowRadius ? false : deploy.opening
+    input.locked ? false : input.distance <= tuning.deployRadius ? true : input.distance >= tuning.stowRadius ? false : deploy.opening
   const dt = Math.max(0, input.dt)
   const share = opening
     ? Math.min(1, deploy.share + dt / tuning.deploySeconds)

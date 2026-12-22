@@ -1,9 +1,7 @@
 import { useEffect } from 'react'
 import { updateTuning } from '../config/campaign.ts'
 import { timeTuning } from '../config/time.ts'
-import type { Campaign } from '../game/campaign.ts'
-import { waitsForDebrief } from '../game/debrief.ts'
-import { missions } from '../game/mission.ts'
+import { urgentMissions, type Campaign } from '../game/campaign.ts'
 import { clockAt, formatLocalTime } from '../game/time.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useMenu } from './menu.ts'
@@ -24,13 +22,10 @@ function toastSeconds(text: string): number {
   return Math.max(minSeconds, Math.min(maxSeconds, baseSeconds + text.length / charsPerSecond))
 }
 
-/** Finds that open a mission: their toast waits until dismissed. */
-const missionFinds = new Set(missions.flatMap((def) => def.finds))
-
 type LineKind = 'update' | 'team' | 'find' | 'lab'
 
 /** One line of the log: an update, or a message from the science team or Percy. */
-type LogLine = { key: string; text: string; at: number; read: boolean; kind: LineKind; sticky: boolean; dismiss: () => void }
+type LogLine = { key: string; text: string; at: number; read: boolean; kind: LineKind; dismiss: () => void }
 
 /** Updates and messages together, oldest first. */
 function logLines(live: Campaign): LogLine[] {
@@ -41,7 +36,6 @@ function logLines(live: Campaign): LogLine[] {
     at: item.at,
     read: item.read,
     kind: 'update' as const,
-    sticky: false,
     dismiss: () => dismiss(item.id),
   }))
   const team = live.messages.map((item) => {
@@ -52,7 +46,6 @@ function logLines(live: Campaign): LogLine[] {
       at: item.at,
       read: item.read,
       kind: (find ? 'find' : item.id.startsWith('analysis-') ? 'lab' : 'team') as LineKind,
-      sticky: find != null && missionFinds.has(find),
       dismiss: () => readMessage(item.id),
     }
   })
@@ -60,9 +53,14 @@ function logLines(live: Campaign): LogLine[] {
   return [...updates, ...team].sort((a, b) => a.at - b.at)
 }
 
-/** Unread lines for the corner. A mission's analysis and story messages wait for its debrief window instead. */
+// The mission board covers routine finds. Only interrupt for a live urgent mission or an alert.
 function toastLines(live: Campaign): LogLine[] {
-  return logLines(live).filter((line) => !line.read && !(line.key.startsWith('m') && waitsForDebrief(line.key.slice(1))))
+  const urgent = urgentMissions(live).flatMap(({ def, state }) =>
+    state.status === 'captured' ? [] : def.finds.map((id) => `mfind-${id}`),
+  )
+  const unread = logLines(live).filter((line) => !line.read)
+  // A timed sighting can expire while other updates wait.
+  return [...unread.filter((line) => urgent.includes(line.key)), ...unread.filter((line) => line.kind === 'update')]
 }
 
 /** "Sol 3 · 14:20". */
@@ -73,13 +71,7 @@ function stamp(absSeconds: number): string {
 
 const labels: Record<LineKind, string> = { update: '', team: 'Science team', find: "Percy's find", lab: "Percy's lab" }
 
-/**
- * Toasts, bottom left: Percy's news, finds, deposit results, new upgrades on offer
- * and the science team's messages between missions. Each fades after its reading
- * time on screen; a find that opens a mission waits until dismissed (× or X).
- * Mission completions go to the debrief window instead. Every line stays in
- * Menu · Log.
- */
+/** Show one temporary alert at a time. Menu · Log retains the full history. */
 export function Updates() {
   const live = useCampaign((state) => state.live)
   const menuOpen = useMenu((state) => state.page != null)
@@ -101,7 +93,6 @@ export function Updates() {
       if (useMenu.getState().page != null) return
       const shown = toastLines(useCampaign.getState().live).slice(0, updateTuning.visible)
       for (const line of shown) {
-        if (line.sticky) continue
         const seconds = (onScreen.get(line.key) ?? 0) + expiryTick
         onScreen.set(line.key, seconds)
         if (seconds >= toastSeconds(line.text)) {
@@ -121,23 +112,13 @@ export function Updates() {
       {shown.map((line) => (
         <article
           key={line.key}
-          className={['update', line.kind, line.sticky ? 'sticky' : ''].filter(Boolean).join(' ')}
-          style={line.sticky ? undefined : { animationDuration: `0.2s, ${toastSeconds(line.text)}s` }}
+          className={`update ${line.kind}`}
+          style={{ animationDuration: `0.2s, ${toastSeconds(line.text)}s` }}
           onMouseDown={keepFlightKeys}
-          onClick={line.sticky ? undefined : line.dismiss}
+          onClick={line.dismiss}
         >
-          {labels[line.kind] || line.sticky ? (
-            <header>
-              <span className="label">{labels[line.kind]}</span>
-              {line.sticky ? (
-                <button type="button" className="update-close quiet" aria-label="Dismiss" onMouseDown={keepFlightKeys} onClick={line.dismiss}>
-                  ×
-                </button>
-              ) : null}
-            </header>
-          ) : null}
+          {line.kind === 'find' ? <header className="label">Urgent mission</header> : null}
           <p>{line.text}</p>
-          {line.sticky ? <span className="update-key">New mission on the board · X to dismiss</span> : null}
         </article>
       ))}
       {more > 0 ? (
@@ -175,7 +156,7 @@ export function Hint() {
 export function UpdateLog() {
   const live = useCampaign((state) => state.live)
   const lines = logLines(live).reverse()
-  if (lines.length === 0) return <p className="menu-text">Nothing yet. Updates land here as they happen.</p>
+  if (lines.length === 0) return <p className="menu-text">No updates yet.</p>
   return (
     <ul className="update-log">
       {lines.map((line) => (

@@ -358,6 +358,26 @@ const upgradeLook = {
   gyro: { radius: 0.032, height: 0.024, offset: [0.085, 0.032, 0], color: '#b9bec6', hub: '#e08a4c' },
   /** Resource scanner: a placeholder puck on the panel opposite the gyro, wider with each tier, with a glowing sensor dome. */
   scanner: { radii: [0.016, 0.021, 0.026], height: 0.012, offset: [-0.085, 0.022, 0.03], color: '#4a5560', dome: '#7fe3ff' },
+  /** Steeper blades: a bright cuff on the mast under each rotor. */
+  bladePitch: { radius: 0.03, height: 0.01, offset: [0, 0.016, 0], color: '#e08a4c' },
+  /** Sample boxes: a small lidded box on the body's back; the double box adds a second beside it. */
+  sampleBox: { size: [0.05, 0.05, 0.024], offset: [0.052, -0.02, 0.102], color: '#d8d2c4', lid: '#e08a4c' },
+  /** Smooth fairing: a sloped hood over the body's top. */
+  fairing: { top: 0.045, bottom: 0.128, height: 0.04, offset: [0, 0.072, 0], color: '#c9cdd2' },
+  /** Leg fairings: a tapered cover over the top of each leg. */
+  legFairing: { from: 0.08, to: 0.36, length: 0.1, top: 0.02, bottom: 0.01 },
+  /** Tail fin: a thin upright blade behind the body. */
+  windFin: { size: [0.004, 0.07, 0.07], offset: [0, 0.008, 0.127], color: '#e08a4c' },
+  /** Edge cells: a strip at each end of the solar panel. */
+  solarTrim: { size: [0.024, 0.005, 0.15], offset: [0.226, -0.012, 0], color: '#2f4a80' },
+  /** Layered cells: the widest sheet, under all the others. */
+  solarTandem: { size: [0.66, 0.006, 0.3], offset: [0.025, -0.03, 0], color: '#3a2b5c' },
+  /** Wider charge contacts: a gold disc round the belly socket. */
+  chargePlug: { radius: 0.03, length: 0.004, offset: [0, -0.095, 0] },
+  /** Solid-state pack: a flat pack across the body's front. */
+  battery4: { size: [0.13, 0.08, 0.02], offset: [0, 0, -0.102], color: '#5f8f8a' },
+  /** Carbon blades: nearly black. */
+  rotorsCarbon: { color: '#1d1f23' },
   /** The install's growth runs over this share of its progress. */
   growFrom: 0.3,
   growTo: 0.85,
@@ -380,6 +400,31 @@ const legMaterial = new MeshStandardMaterial({ color: legs.color, metalness: 0.6
 const thickLegs = upgradeLook.legsThick
 const thickSleeveGeometry = new CylinderGeometry(thickLegs.sleeveRadius, thickLegs.sleeveRadius, thickLegs.sleeveLength, 10)
 const thickLegMaterial = new MeshStandardMaterial({ color: thickLegs.color, metalness: 0.55, roughness: 0.45 })
+const cuff = upgradeLook.bladePitch
+const cuffGeometry = new CylinderGeometry(cuff.radius, cuff.radius, cuff.height, 20)
+const cuffMaterial = new MeshStandardMaterial({ color: cuff.color, metalness: 0.5, roughness: 0.4 })
+const sampleBox = upgradeLook.sampleBox
+const sampleBoxGeometry = new BoxGeometry(...sampleBox.size)
+const sampleLidGeometry = new BoxGeometry(sampleBox.size[0] + 0.004, 0.006, sampleBox.size[2] + 0.004)
+sampleLidGeometry.translate(0, sampleBox.size[1] / 2, 0)
+const sampleBoxMaterial = new MeshStandardMaterial({ color: sampleBox.color, metalness: 0.4, roughness: 0.5 })
+const sampleLidMaterial = new MeshStandardMaterial({ color: sampleBox.lid, metalness: 0.4, roughness: 0.5 })
+const hood = upgradeLook.fairing
+/** Four-sided, turned so its flats line up with the body. */
+const hoodGeometry = new CylinderGeometry(hood.top, hood.bottom, hood.height, 4, 1, true)
+hoodGeometry.rotateY(Math.PI / 4)
+const hoodMaterial = new MeshStandardMaterial({ color: hood.color, metalness: 0.4, roughness: 0.35, side: DoubleSide })
+const legHood = upgradeLook.legFairing
+const legHoodGeometry = new CylinderGeometry(legHood.bottom, legHood.top, legHood.length, 12)
+const finGeometry = new BoxGeometry(...upgradeLook.windFin.size)
+const finMaterial = new MeshStandardMaterial({ color: upgradeLook.windFin.color, metalness: 0.3, roughness: 0.5 })
+const solarTrimGeometry = new BoxGeometry(...upgradeLook.solarTrim.size)
+const solarTrimMaterial = new MeshStandardMaterial({ color: upgradeLook.solarTrim.color, metalness: 0.4, roughness: 0.25 })
+const solarTandemGeometry = new BoxGeometry(...upgradeLook.solarTandem.size)
+const solarTandemMaterial = new MeshStandardMaterial({ color: upgradeLook.solarTandem.color, metalness: 0.45, roughness: 0.25 })
+const chargePlugRingGeometry = new CylinderGeometry(upgradeLook.chargePlug.radius, upgradeLook.chargePlug.radius, upgradeLook.chargePlug.length, 20)
+const battery4Geometry = new BoxGeometry(...upgradeLook.battery4.size)
+const battery4Material = new MeshStandardMaterial({ color: upgradeLook.battery4.color, metalness: 0.6, roughness: 0.35 })
 const scannerGeometries = upgradeLook.scanner.radii.map((radius) => new CylinderGeometry(radius, radius * 1.1, upgradeLook.scanner.height, 18))
 const scannerDomeGeometries = upgradeLook.scanner.radii.map((radius) => new SphereGeometry(radius * 0.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2))
 const scannerMaterial = new MeshStandardMaterial({ color: upgradeLook.scanner.color, metalness: 0.6, roughness: 0.4 })
@@ -477,6 +522,7 @@ const tintColors: Partial<Record<UpgradePart, Color>> = {
   rotors: new Color(upgradeLook.rotors.color),
 }
 const rotors2Color = new Color(upgradeLook.rotors2.color)
+const carbonColor = new Color(upgradeLook.rotorsCarbon.color)
 
 /** Meshes keyed here never grow in: hardware already on the craft. */
 const fixedMeshes = 'fixed'
@@ -657,6 +703,11 @@ function fitUpgrades(
       packs.push({ geometry: battery3Geometry, size: upgradeLook.battery3.size, offset, id: 'battery-deep' })
     }
   }
+  if (has('battery-solid')) {
+    const { size, offset } = upgradeLook.battery4
+    fit('battery-solid', 'attach_battery', new Mesh(battery4Geometry, battery4Material), offset)
+    packs.push({ geometry: battery4Geometry, size, offset, id: 'battery-solid' })
+  }
   if (has('heater-1')) {
     const heater = upgradeLook.heater
     if (packs.length === 0) {
@@ -685,6 +736,35 @@ function fitUpgrades(
     const offset = has('solar-wide') ? upgradeLook.solar2.offset : upgradeLook.solar.offset
     fit('solar-grade', 'attach_solar', new Mesh(solar2Geometry, solar2Material), offset)
   }
+  if (has('solar-trim')) {
+    const [x, y, z] = upgradeLook.solarTrim.offset
+    // The panel is centred on the body, 25 mm from its anchor.
+    for (const side of [1, -1]) {
+      fit('solar-trim', 'attach_solar', new Mesh(solarTrimGeometry, solarTrimMaterial), [upgradeLook.solar.offset[0] + x * side, y, z])
+    }
+  }
+  if (has('solar-tandem')) {
+    fit('solar-tandem', 'attach_solar', new Mesh(solarTandemGeometry, solarTandemMaterial), upgradeLook.solarTandem.offset)
+  }
+  if (has('charge-plug')) {
+    fit('charge-plug', 'attach_battery', new Mesh(chargePlugRingGeometry, chargePlugMaterial), upgradeLook.chargePlug.offset)
+  }
+  if (has('blade-pitch')) {
+    for (const point of ['attach_rotor_lower', 'attach_rotor_upper']) {
+      fit('blade-pitch', point, new Mesh(cuffGeometry, cuffMaterial), upgradeLook.bladePitch.offset)
+    }
+  }
+  if (has('sample-box-1') || has('sample-box-2')) {
+    const [x, y, z] = sampleBox.offset
+    const boxes: [id: string, side: number][] = [['sample-box-1', 1]]
+    if (has('sample-box-2')) boxes.push(['sample-box-2', -1])
+    for (const [id, side] of boxes) {
+      fit(id, 'attach_battery', new Mesh(sampleBoxGeometry, sampleBoxMaterial), [x * side, y, z])
+      fit(id, 'attach_battery', new Mesh(sampleLidGeometry, sampleLidMaterial), [x * side, y, z])
+    }
+  }
+  if (has('fairing-1')) fit('fairing-1', 'attach_battery', new Mesh(hoodGeometry, hoodMaterial), hood.offset)
+  if (has('wind-fin')) fit('wind-fin', 'attach_battery', new Mesh(finGeometry, finMaterial), upgradeLook.windFin.offset)
   if (has('charge-lead')) {
     fit('charge-lead', 'attach_battery', new Mesh(chargeLeadGeometry, chargeLeadMaterial), upgradeLook.chargeLink.offset)
     fit('charge-lead', 'attach_battery', new Mesh(chargePlugGeometry, chargePlugMaterial), upgradeLook.chargeLink.offset)
@@ -772,7 +852,7 @@ function fitUpgrades(
     const plate = fit('radar-1', 'attach_radar', new Mesh(radarGeometry, radarMaterial), radarLook.offset)
     plate?.add(new Mesh(radarEdgeGeometry, radarEdgeMaterial))
   }
-  if (has('legs-thick') || has('legs-1')) {
+  if (has('legs-thick') || has('legs-1') || has('fairing-2')) {
     model.updateMatrixWorld(true)
     const modelInverse = new Matrix4().copy(model.matrixWorld).invert()
     for (const id of legIds) {
@@ -791,6 +871,11 @@ function fitUpgrades(
         legQuat.setFromUnitVectors(yAxis, along)
         hang(leg, keep('legs-thick', new Mesh(thickSleeveGeometry, thickLegMaterial)), legPoint, legQuat)
       }
+      if (has('fairing-2')) {
+        legPoint.copy(strut.hip).addScaledVector(along, (length * (legHood.from + legHood.to)) / 2)
+        legQuat.setFromUnitVectors(yAxis, along)
+        hang(leg, keep('fairing-2', new Mesh(legHoodGeometry, hoodMaterial)), legPoint, legQuat)
+      }
       if (has('legs-1')) {
         const middle = (legs.sleeveFrom + legs.sleeveTo) / 2
         legPoint.copy(strut.hip).addScaledVector(along, length * middle)
@@ -808,7 +893,8 @@ function fitUpgrades(
   const swapped: { mesh: Mesh; original: Material | Material[] }[] = []
   const efficient = owned.has('rotors-1')
   const motors = owned.has('rotors-motors')
-  if (efficient || motors) {
+  const carbon = owned.has('rotors-carbon')
+  if (efficient || motors || carbon) {
     for (const rotor of rotors) {
       rotor?.traverse((child) => {
         if (!(child instanceof Mesh)) return
@@ -819,6 +905,7 @@ function fitUpgrades(
           if (color instanceof Color) {
             if (efficient) color.lerp(tintColors.rotors!, 0.6)
             if (motors) color.lerp(rotors2Color, 0.45)
+            if (carbon) color.lerp(carbonColor, 0.75)
           }
           return copy
         }

@@ -116,6 +116,36 @@ describe('parseMissions', () => {
     expect(parseMissions([{ ...minimal, shots: [{ label: 's', bytes: 1, roverWorking: true }] }])[0].shots[0].roverWorking).toBe(true)
   })
 
+  it('counts minAltitude from the landing site, not from the ground below', () => {
+    const [parsed] = parseMissions([{ ...minimal, shots: [{ label: 's', bytes: 1, minAltitude: 50 }] }])
+    const shot = parsed.shots[0]
+    expect(shot.minAltitude).toBe(50)
+    const at = (agl: number, y: number) => ctx({ agl, view: { x: 0, y, z: 0, dx: 0, dy: -1, dz: 0 } })
+    // Low over a high hilltop counts; the same height above a hollow does not.
+    expect(judgeShot(shot, at(5, 60))).toEqual({ ok: true })
+    expect(judgeShot(shot, at(60, 32))).toEqual({
+      ok: false,
+      reason: 'too-low',
+      message: 'Altitude 32 m. Climb to an altitude of at least 50 m.',
+    })
+    // With no camera view it falls back to the height above the ground.
+    expect(judgeShot(shot, ctx({ agl: 20 }))).toMatchObject({ reason: 'too-low' })
+    expect(() => parseMissions([{ ...minimal, shots: [{ label: 's', bytes: 1, landed: true, minAltitude: 50 }] }])).toThrow(/minAltitude/)
+    expect(() => parseMissions([{ ...minimal, shots: [{ label: 's', bytes: 1, minAltitude: 0 }] }])).toThrow(/positive/)
+  })
+
+  it('can photograph both ways round the butte from its east side, from 50 m up', () => {
+    const [south, north] = def('route-bend').shots
+    const from = (id: 'route-south' | 'route-north', x: number, z: number, altitude: number) => {
+      const site = sites[id]
+      const ground = terrainHeight(site.x, site.z, terrainTuning)
+      return ctx({ x, z, agl: altitude - terrainHeight(x, z, terrainTuning), view: lookAt(x, altitude, z, site.x, ground, site.z) })
+    }
+    expect(judgeShot(south, from('route-south', -400, -430, 60))).toEqual({ ok: true })
+    expect(judgeShot(north, from('route-north', -455, -690, 60))).toEqual({ ok: true })
+    expect(judgeShot(south, from('route-south', -400, -430, 40))).toMatchObject({ reason: 'too-low' })
+  })
+
   it('takes an orLanded picture from the ground or the air', () => {
     const [def] = parseMissions([{ ...minimal, shots: [{ label: 's', bytes: 1, orLanded: true }] }])
     const shot = def.shots[0]
@@ -166,10 +196,11 @@ describe('parseMissions', () => {
     expect(def('dust-devil-tracks').shots.map((shot) => shot.site)).toEqual(['tracks-1', 'tracks-2'])
     expect(def('secondary-chain')).toMatchObject({ stop: 1, requires: ['pedestal-crater'], upgrades: [] })
     // The float rock is a picture only, from the ground or the air; the spherules are a sample only.
-    expect(def('float-rock')).toMatchObject({ upgrades: [], requires: ['spherule-patch'] })
-    expect(def('float-rock').shots).toEqual([expect.objectContaining({ orLanded: true, landed: false })])
+    expect(def('float-rock')).toMatchObject({ upgrades: [], requires: ['route-bend'] })
+    expect(def('float-rock').shots).toEqual([expect.objectContaining({ orLanded: true, landed: false, reach: 10 })])
+    for (const shot of def('dust-devil-tracks').shots) expect(shot).toMatchObject({ minAgl: 20, reach: 35 })
     expect(def('spherule-patch').shots).toEqual([expect.objectContaining({ sample: 'scoop' })])
-    expect(def('secondary-chain').briefing).toMatch(/Quarry/)
+    expect(def('secondary-chain').briefing).toMatch(/big crater/)
     expect(def('land-on-pad').shots[0]).toMatchObject({ arrive: true, fromPad: true })
     expect(def('land-on-pad').shots[1]).toMatchObject({ check: 'charge', chargeFraction: 0.9 })
     expect(def('five-metre-hop').shots).toEqual([
@@ -208,7 +239,7 @@ describe('availability', () => {
       { kind: 'upgrade', id: 'scoop-1' },
     ])
     expect(lockReasons(def('spherule-patch'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'basalt-sand' }])
-    expect(lockReasons(def('float-rock'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'spherule-patch' }])
+    expect(lockReasons(def('float-rock'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'route-bend' }])
     expect(lockReasons(def('secondary-chain'), states, 0, [])).toEqual([
       { kind: 'stop', stop: 1 },
       { kind: 'mission', id: 'pedestal-crater' },
@@ -285,12 +316,12 @@ describe('judgeShot', () => {
     expect(judgeShot(chain, ctx({ ...at, agl: 64.6 }))).toEqual({
       ok: false,
       reason: 'too-high',
-      message: 'Too high: 65 m, stay under 60 m.',
+      message: 'At 65 m. Descend to 60 m or lower.',
     })
     expect(judgeShot(chain, ctx({ ...at, agl: 8.2 }))).toEqual({
       ok: false,
       reason: 'too-low',
-      message: 'Too low: 8.2 m, climb to 25 m.',
+      message: 'At 8.2 m. Climb to at least 25 m.',
     })
     expect(judgeShot(chain, ctx({ x: at.x + 19, z: at.z, agl: 25 }))).toEqual({ ok: true })
   })
@@ -306,7 +337,7 @@ describe('judgeShot', () => {
   it('never takes a picture for an arrive shot: landing in the circle is the shot', () => {
     const hop = def('first-hop')
     const site = sites['first-hop']
-    expect(hop.shots).toEqual([{ label: 'Land on the west ridge', site: 'first-hop', radius: 9, landed: true, arrive: true, bytes: 0 }])
+    expect(hop.shots).toEqual([{ label: 'Land on the hill', site: 'first-hop', radius: 9, landed: true, arrive: true, bytes: 0 }])
     expect(judgeShot(hop.shots[0], landedCtx(site.x + 1, site.z))).toMatchObject({ reason: 'arrive' })
   })
 
@@ -366,10 +397,10 @@ describe('mission flow', () => {
   it('takes ordered shots in order and captures after the last', () => {
     let states = active()
     expect(openShots(tracks, stateOf(states))).toEqual([0])
-    const early = judgeMissionShot(tracks, stateOf(states), facing('tracks-2', 8))
+    const early = judgeMissionShot(tracks, stateOf(states), facing('tracks-2', 22))
     expect(early).toMatchObject({ ok: false, message: expect.stringMatching(/^Tracks 1 is/) })
     states = recordShot(states, tracks, 0)
-    expect(judgeMissionShot(tracks, stateOf(states), facing('tracks-2', 8))).toEqual({
+    expect(judgeMissionShot(tracks, stateOf(states), facing('tracks-2', 22))).toEqual({
       ok: true,
       index: 1,
     })
@@ -383,7 +414,7 @@ describe('mission flow', () => {
     const loose = { ...tracks, ordered: false }
     const states = active()
     expect(openShots(loose, stateOf(states))).toEqual([0, 1])
-    expect(judgeMissionShot(loose, stateOf(states), facing('tracks-2', 8))).toEqual({
+    expect(judgeMissionShot(loose, stateOf(states), facing('tracks-2', 22))).toEqual({
       ok: true,
       index: 1,
     })

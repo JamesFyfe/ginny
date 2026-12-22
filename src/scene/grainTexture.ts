@@ -1,4 +1,4 @@
-import { DataTexture, LinearFilter, LinearSRGBColorSpace, RepeatWrapping } from 'three'
+import { DataTexture, LinearFilter, LinearMipmapLinearFilter, LinearSRGBColorSpace, RepeatWrapping } from 'three'
 import { hash2 } from '../game/noise.ts'
 
 const pebbleResolution = 256
@@ -15,7 +15,7 @@ function wrapIndex(index: number, period: number): number {
   return wrapped < 0 ? wrapped + period : wrapped
 }
 
-function periodicValue(x: number, z: number, period: number, seed: number): number {
+export function periodicValue(x: number, z: number, period: number, seed: number): number {
   const x0 = Math.floor(x)
   const z0 = Math.floor(z)
   const tx = fade01(x - x0)
@@ -217,7 +217,8 @@ export function createGrainTexture(): DataTexture {
   texture.wrapS = RepeatWrapping
   texture.wrapT = RepeatWrapping
   texture.magFilter = LinearFilter
-  texture.minFilter = LinearFilter
+  texture.generateMipmaps = true
+  texture.minFilter = LinearMipmapLinearFilter
   texture.colorSpace = LinearSRGBColorSpace
   texture.needsUpdate = true
   return texture

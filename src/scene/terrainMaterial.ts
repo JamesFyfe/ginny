@@ -1,12 +1,15 @@
 import type { Texture } from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
-import { float, materialColor, normalWorld, positionWorld, sin, smoothstep, texture, vec2, vec3 } from 'three/tsl'
+import { cameraViewMatrix, float, materialColor, max, mix, normalView, normalWorld, positionWorld, sin, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl'
+import { mapLayout, plan, plateauGrade, plateauProfile } from '../config/map.ts'
+import { cliffTexture } from './cliffTexture.ts'
+import { lavaMap, lavaTexture } from './lavaTexture.ts'
+import { driftTexture, lakeTexture, sandTexture } from './lakeTexture.ts'
 
 /** Fine bedding follows world elevation even on near-vertical triangles.
  * The broad beds and the map view share the vertex colours in groundColor. */
 export function terrainMaterial(grain: Texture) {
   const material = new MeshStandardNodeMaterial()
-  material.map = grain
   material.vertexColors = true
   material.roughness = 0.98
   const p = positionWorld
@@ -15,15 +18,190 @@ export function terrainMaterial(grain: Texture) {
   const face = float(1).sub(smoothstep(0.32, 0.78, normalWorld.y))
   const slope = float(1).sub(smoothstep(0.89, 0.99, normalWorld.y))
   // Sample coarser grit obliquely so it also breaks up vertical exposures.
-  const grit = texture(grain, vec2(p.x.add(p.z.mul(0.41)), p.z.sub(p.y)).mul(0.081)).r
-  const level = p.y.sub(p.x.mul(0.028)).add(sin(p.x.mul(0.033).add(p.z.mul(0.021))).mul(0.8))
-  const beds = sin(level.mul(0.66)).mul(0.19).add(sin(level.mul(1.83)).mul(0.105))
-  const seam = smoothstep(0.73, 0.98, sin(level.mul(0.94).add(sin(level.mul(0.19)))))
-  const relief = grit.sub(0.69).mul(1.7).mul(slope).add(beds.add(seam.mul(0.42)).mul(face))
-  // Pale sulfate beds vary in thickness and follow the same dip across the gorge.
-  const deposit = sin(level.mul(0.161)).add(sin(level.mul(0.29).add(1.6)).mul(0.45))
-  const sulfate = smoothstep(0.62, 1.25, deposit).mul(face).mul(canyon)
-  const tint = vec3(0.64, 1.03, 1.18).mul(sulfate).add(1)
-  material.colorNode = materialColor.mul(tint).mul(relief.mul(canyon).add(1).clamp(0.48, 1.75))
+  const gritUv = vec2(p.x.add(p.z.mul(0.41)), p.z.sub(p.y))
+  const grit = texture(grain, gritUv.mul(0.081)).r
+  const { from, to } = plateauProfile.rise
+  const uplift = p.x.clamp(from[0], to[0]).sub(from[0]).mul(plateauGrade)
+  const level = p.y.sub(uplift).add(sin(p.x.mul(0.033).add(p.z.mul(0.021))).mul(0.8))
+
+  const lake = smoothstep(-1100, -950, p.x).mul(float(1).sub(smoothstep(350, 500, p.x)))
+    .mul(smoothstep(-1150, -1000, p.z)).mul(float(1).sub(smoothstep(300, 450, p.z)))
+  const quarry = mapLayout.quarry
+  const centre = plan(quarry.at)
+  const radius = p.xz.sub(vec2(centre.x, centre.z)).length()
+  const bowl = float(1).sub(smoothstep(quarry.radius - 60, quarry.radius + 110, radius))
+  const wall = bowl.mul(smoothstep(quarry.floorRadius, quarry.floorRadius + 95, radius))
+  const outcrop = max(lake, bowl)
+  // The volcano is bare rubble and broken lava from its rim to the apron.
+  const cinder = mapLayout.volcano
+  const vent = plan(cinder.at)
+  const away = p.xz.sub(vec2(vent.x, vent.z))
+  const east = away.x.div(away.length().max(1))
+  const south = away.y.div(away.length().max(1))
+  // The same outline as volcanoFoot in game/volcano.ts.
+  const foot = mix(smoothstep(-0.92, -0.15, east), smoothstep(-0.15, 0.55, east), smoothstep(-0.4, 0.4, south))
+    .mul(cinder.spread).add(cinder.baseRadius)
+  const mons = float(1).sub(smoothstep(0.86, 1.04, away.length().div(foot)))
+  // The lava hills west of it carry a thinner cover of the same rubble.
+  const rubble = max(mons, smoothstep(3080, 3420, p.x).mul(float(1).sub(smoothstep(1900, 2300, away.length()))).mul(0.6))
+  const drifts = driftTexture()
+  const soil = sandTexture()
+  const detail = lakeTexture()
+  const cliff = cliffTexture()
+  const ropes = lavaTexture()
+  const flows = lavaMap()
+  material.addEventListener('dispose', () => {
+    drifts.dispose()
+    soil.dispose()
+    detail.dispose()
+    cliff.dispose()
+    ropes.dispose()
+    flows.texture.dispose()
+  })
+  // At grazing angles one pixel can span metres of ground. Blend repeating
+  // detail towards its mean before individual repeats become a screen pattern.
+  // Use the projected footprint so zooming in restores the fine texture.
+  const footprint = max(p.dFdx().length(), p.dFdy().length())
+  // Overlap rotated noise fields at unrelated scales. The broad fields
+  // displace the shorter ones, so individual tiles never line up in rows.
+  const field = (uv: typeof p.xz) => texture(drifts, uv).a.sub(0.5)
+  const rotated = vec2(p.x.mul(0.8).add(p.z.mul(0.6)), p.z.mul(0.8).sub(p.x.mul(0.6)))
+  const basin = field(rotated.div(vec2(983, 1463)))
+  const ridge = field(p.xz.div(613).add(basin.mul(0.13)))
+  const sweep = p.xz.add(vec2(basin, ridge).mul(63))
+  const sheet = field(sweep.div(vec2(247, 373)))
+  const patch = field(vec2(sweep.y.negate(), sweep.x).div(103).add(sheet.mul(0.09)))
+  const uv = sweep.add(vec2(sheet, patch).mul(vec2(13, 5)))
+  const gravel = mix(texture(soil, uv.div(4)), vec4(128 / 255), smoothstep(0.12, 0.65, footprint))
+  // A second, rotated pass keeps individual sand grains visible near the camera.
+  const fineUv = vec2(p.x.add(p.z.mul(0.6)), p.z.sub(p.x.mul(0.6)))
+  const fine = mix(texture(soil, fineUv).a, 0.5, smoothstep(0.03, 0.15, footprint))
+  const weights = normalWorld.mul(normalWorld)
+  const bedX = texture(detail, p.zy.div(13))
+  const bedY = texture(detail, uv.div(13))
+  const bedZ = texture(detail, p.xy.div(13))
+  const bed = bedX.mul(weights.x).add(bedY.mul(weights.y)).add(bedZ.mul(weights.z))
+  const bedDetail = float(1).sub(smoothstep(0.5, 2.2, footprint))
+  const crust = mix(vec4(0.5, 0.5, 0.52, 0.5), bed, bedDetail)
+  const drift = texture(detail, uv.div(71)).a.sub(0.5)
+  // Dust pools on gentler slopes, broken up by tongues of exposed rock.
+  const bare = smoothstep(0.026, 0.16, float(1).sub(normalWorld.y).add(crust.a.sub(0.5).mul(0.19)).add(drift.mul(0.11)))
+  const dust = drift.mul(0.65).add(crust.a.sub(0.5).mul(0.6))
+  // Combine long wind streaks with local dust pockets. Scoured areas
+  // retain the orange gravel, while smoother dark sand buries the chips.
+  const loose = float(1).sub(smoothstep(0.018, 0.1, float(1).sub(normalWorld.y)))
+  const sediment = basin.mul(1.18).add(sheet.mul(0.58)).add(patch.mul(0.3)).add(dust.mul(0.36))
+  // Fractured rock breaks through on the high lip and central peaks.
+  // Vary exposure across the slopes to leave pockets of sand in the gaps.
+  const lip = wall.mul(smoothstep(quarry.rim - 36, quarry.rim - 12, p.y))
+  const peaks = float(1).sub(smoothstep(78, 125, radius)).mul(smoothstep(quarry.floor + 2, quarry.floor + 9, p.y))
+  const blocks = max(lip, peaks).mul(smoothstep(-0.28, 0.16, patch.add(drift).add(slope.mul(0.34))))
+  const flats = smoothstep(0.1, 0.34, ridge.sub(sheet.mul(0.43)).add(patch.mul(0.54))
+    .add(crust.a.sub(0.5).mul(0.42))).mul(loose)
+  const pavement = max(flats, blocks)
+  const dark = smoothstep(-0.12, 0.18, sediment.add(bowl.mul(0.08))).mul(loose).mul(float(1).sub(pavement))
+  const ripples = texture(drifts, uv.div(12))
+  const rippleWeight = dark.mul(bedDetail).mul(0.74)
+  const cover = float(1).sub(max(bare, pavement)).mul(mix(0.65, 1, outcrop)).mul(float(1).sub(dark.mul(0.78)))
+  const chips = float(0.82).sub(dust.mul(1.4)).clamp(0.24, 1.1).mul(cover)
+  const sand = gravel.a.sub(128 / 255).mul(1.3).add(fine.sub(0.5).mul(1.12))
+    .add(dust.mul(0.48)).mul(float(1).sub(face))
+    .add(gravel.b.sub(128 / 255).mul(chips))
+  const stone = crust.b.sub(0.52)
+  // Only short, steep exposures retain a trace of bedding.
+  const strata = p.y.add(sheet.mul(3)).add(drift.mul(0.86)).add(stone.mul(0.42))
+  const layers = sin(strata.mul(0.73)).mul(0.085).mul(wall).mul(bare)
+    .mul(smoothstep(-0.18, 0.14, ridge.add(patch)))
+  const rock = stone.mul(1.27).add(crust.a.sub(0.5).mul(0.24)).add(drift.mul(0.17))
+  // Project the wider joints across vertical faces as well as benches.
+  // Use different scales along each axis to break up the finer 13 m tile.
+  const q = p.div(vec3(43, 32, 37))
+  const sideX = texture(cliff, q.zy)
+  const sideY = texture(cliff, uv.div(vec2(43, 37)))
+  const sideZ = texture(cliff, q.xy)
+  const fault = sideX.ba.mul(weights.x).add(sideY.ba.mul(weights.y)).add(sideZ.ba.mul(weights.z))
+  // Tall joints cut across the beds. Pale exposed blocks and small iron
+  // stains vary across the face as well as with depth.
+  const jointUv = vec2(p.x.add(p.z.mul(0.83)).add(drift.mul(2)), level)
+  const joints = texture(cliff, jointUv.div(vec2(31, 84)))
+  const mineral = joints.b.sub(0.5).add(fault.x.sub(0.5).mul(0.55)).add(patch.mul(0.65))
+  const pale = smoothstep(0.03, 0.36, mineral)
+  const rust = float(1).sub(smoothstep(-0.36, -0.12, mineral))
+  const tint = vec3(0.54, 0.58, 0.53).mul(pale).add(vec3(0.28, -0.04, -0.12).mul(rust))
+    .mul(face).mul(canyon).add(1)
+  // Vary bed thickness with depth. Fractures interrupt each seam, and
+  // the upper edge catches light where the softer layer has worn away.
+  const bedding = level.add(drift.mul(0.65)).add(fault.x.sub(0.5).mul(0.6)).add(stone.mul(0.24))
+  const phase = bedding.mul(0.94).add(sin(bedding.mul(0.41)).mul(1.45))
+  const cut = smoothstep(0.43, 0.98, sin(phase))
+  const lipLight = smoothstep(0.55, 1, sin(phase.sub(1.32)))
+  const ledge = face.mul(float(1).sub(smoothstep(0.8, 3.5, bedding.fwidth())))
+    .mul(smoothstep(-0.28, 0.11, fault.x.sub(0.5).add(drift)))
+  const beds = lipLight.mul(0.12).sub(cut.mul(0.21)).mul(ledge)
+  // A coarser pass keeps fragments visible from the opposite bank.
+  // Warp it with the dust fields and thin it out on the sandy floor.
+  const fragments = texture(grain, gritUv.add(vec2(sheet, patch).mul(9)).div(53)).r
+  const scatter = slope.mul(0.65).add(0.35).mul(drift.add(0.85))
+  const relief = grit.sub(0.69).mul(2.1).mul(slope).add(beds)
+    .add(fragments.sub(0.70).mul(3.6).mul(scatter))
+    .sub(joints.a.mul(0.76).add(fault.y.mul(0.24)).mul(face))
+  // Blocks and rubble at several sizes, so the slope stays rough from across the
+  // foothills. The tiles are stretched and turned apart to hide their repeats.
+  const heap = rotated.add(vec2(p.y.mul(0.6), p.y.mul(-0.8))).add(vec2(sheet, patch).mul(37))
+  const blocksWide = texture(detail, heap.div(vec2(131, 173)))
+  const nearX = texture(detail, p.zy.div(vec2(47, 41)))
+  const nearY = texture(detail, p.xz.add(vec2(patch, sheet).mul(19)).div(vec2(47, 41)))
+  const nearZ = texture(detail, p.xy.div(vec2(47, 41)))
+  const near = nearX.b.mul(weights.x).add(nearY.b.mul(weights.y)).add(nearZ.b.mul(weights.z)).sub(0.53)
+  // Sheets seen from above smear down a cliff, so leave those faces to the projected rock.
+  const clinker = blocksWide.b.sub(0.53).mul(0.95).add(fragments.sub(0.7).mul(1.5)).add(grit.sub(0.69).mul(0.9))
+    .mul(float(1).sub(face.mul(0.85))).add(near.mul(face.mul(0.5).add(0.85))).sub(fault.y.mul(0.35).mul(slope))
+  // Ropes follow each flow round its bends. Two sizes keep them in sight from near and far.
+  const flow = texture(flows.texture, p.xz.sub(vec2(flows.minX, flows.minZ)).div(vec2(flows.sizeX, flows.sizeZ)))
+  const melt = smoothstep(0.35, 0.8, flow.ba.length())
+  const ropeFar = texture(ropes, flow.rg.mul(0.37))
+  const rope = texture(ropes, flow.rg)
+  const lava = rope.b.sub(0.5).mul(1.35).add(ropeFar.b.sub(0.5).mul(1.25)).sub(rope.a.mul(0.3)).add(clinker.mul(0.45))
+  const exposedRock = max(max(pavement, outcrop.mul(bare)), mons.mul(slope).mul(0.6)).mul(float(1).sub(melt))
+  const exposure = exposedRock.add(canyon.mul(slope)).add(mons.mul(slope.mul(0.6).add(0.3))).clamp(0, 1)
+  const weathering = fault.x.sub(0.5).mul(0.69).sub(fault.y.mul(0.54))
+  // Exposed blocks and deep joints continue from the lip into the darker talus.
+  const scarp = lip.mul(face)
+  const talus = blocks.mul(lip).mul(slope)
+  const fractures = fault.x.sub(0.5).mul(0.75).sub(fault.y.mul(0.65)).add(stone.mul(0.5))
+  const brightness = mix(sand, rock, exposedRock).add(relief.mul(canyon)).sub(talus.mul(0.14))
+    .add(fractures.mul(max(scarp, blocks.mul(wall).mul(0.45))))
+    .add(mix(clinker.mul(rubble), lava, melt))
+    .add(layers).add(ripples.b.sub(128 / 255).mul(rippleWeight))
+    .add(weathering.mul(exposure)).add(stone.mul(canyon).mul(slope).mul(0.93)).add(1)
+  // Match the mean colour of the shared grain map. Pale dust softens the
+  // red of the underlying soil, leaving warmer patches where it blows away.
+  const powder = vec3(-0.16, 0.2, 0.58).mul(dust).mul(cover).add(1)
+  const sandTint = mix(mix(vec3(1), vec3(0.63, 0.71, 0.79), pavement), vec3(0.42, 0.53, 0.65), dark)
+  material.colorNode = materialColor.mul(mix(sandTint, vec3(1), max(canyon.mul(0.64), mons))).mul(vec3(0.71, 0.69, 0.68)).mul(tint).mul(powder).mul(brightness.clamp(0.35, 1.75))
+
+  // Combine slopes in world space before projecting onto the terrain.
+  const gx = sideX.rg.mul(2).sub(1).mul(1.35).add(bedX.rg.sub(128 / 255).mul(2).mul(bedDetail))
+  const gy = sideY.rg.mul(2).sub(1).mul(1.35).add(bedY.rg.sub(128 / 255).mul(2).mul(bedDetail))
+  const gz = sideZ.rg.mul(2).sub(1).mul(1.35).add(bedZ.rg.sub(128 / 255).mul(2).mul(bedDetail))
+  const stoneSlope = vec3(0, gx.y, gx.x).mul(weights.x)
+    .add(vec3(gy.x, 0, gy.y).mul(weights.y))
+    .add(vec3(gz.x, gz.y, 0).mul(weights.z))
+  const heapSlope = blocksWide.rg.add(nearY.rg).sub(256 / 255).mul(0.9).mul(weights.y)
+  const sandSlope = gravel.rg.sub(128 / 255).mul(2).mul(chips)
+    .add(ripples.rg.sub(128 / 255).mul(2).mul(rippleWeight))
+  const stepSlope = lipLight.sub(cut).mul(ledge).mul(canyon).mul(0.26)
+  const upliftSlope = smoothstep(from[0], from[0] + 5, p.x).sub(smoothstep(to[0] - 5, to[0], p.x)).mul(plateauGrade)
+  const perturb = stoneSlope.mul(exposure).add(vec3(upliftSlope.negate(), 1, 0).mul(stepSlope)).add(vec3(sandSlope.x, 0, sandSlope.y))
+    .add(vec3(heapSlope.x, 0, heapSlope.y)
+      .add(vec3(0, nearX.g, nearX.r).sub(vec3(0, 128 / 255, 128 / 255)).mul(weights.x.mul(0.9)))
+      .add(vec3(nearZ.r, nearZ.g, 0).sub(vec3(128 / 255, 128 / 255, 0)).mul(weights.z.mul(0.9))).mul(rubble))
+  const outward = flow.ba.div(flow.ba.length().max(0.001))
+  const ropeSlope = rope.rg.add(ropeFar.rg).sub(1).mul(2.1).mul(melt)
+  const wrinkled = perturb.mul(float(1).sub(melt.mul(0.8)))
+    .add(vec3(outward.x.mul(ropeSlope.x).sub(outward.y.mul(ropeSlope.y)), 0, outward.y.mul(ropeSlope.x).add(outward.x.mul(ropeSlope.y))))
+  const tangent = wrinkled.sub(normalWorld.mul(wrinkled.dot(normalWorld)))
+  const viewSlope = cameraViewMatrix.mul(vec4(tangent, 0)).xyz
+  material.normalNode = normalView.add(viewSlope).normalize()
   return material
 }

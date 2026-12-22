@@ -2,7 +2,7 @@
  * Finding the target: coarse distances for the compass and briefings, and the
  * search area drawn on the map. Internal shot radii stay exact.
  */
-import { bearingTo, wrapDegrees } from './compass.ts'
+import { bearingTo } from './compass.ts'
 import { findingTuning } from '../config/finding.ts'
 import { siteById, siteSize } from '../config/sites.ts'
 import { formatBriefingDist, roundMissionMetres } from './briefing.ts'
@@ -52,9 +52,13 @@ export function focusedSearchArea(def: MissionDef, state: MissionState): SearchA
   return index == null ? null : searchAreaFor(def.shots[index], def.searchRadius)
 }
 
-/** Match the briefing's eight rough headings. The dial stays precise for Percy. */
+/**
+ * The compass's mission tick: the true bearing to the middle of the search area, so it
+ * turns as smoothly as Percy's. (It used to snap to eight headings, which swung it 45° at
+ * once when flying past.) The distance stays coarse in the legend, and the tick hides
+ * inside the area: finding the target there is the player's job.
+ */
 export function searchMark(x: number, z: number, area: SearchArea | null) {
   if (!area || insideSearchArea(x, z, area)) return null
-  const bearing = wrapDegrees(Math.round(bearingTo(x, z, area.x, area.z) / 45) * 45)
-  return { bearing, metres: Math.hypot(area.x - x, area.z - z) }
+  return { bearing: bearingTo(x, z, area.x, area.z), metres: Math.hypot(area.x - x, area.z - z) }
 }

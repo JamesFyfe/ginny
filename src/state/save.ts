@@ -47,7 +47,7 @@ export type SaveState = {
   depositsAnalysed?: string[]
   /** The map's explored mask, base64 (src/game/explored.ts). Older saves leave it out. */
   explored?: string
-  /** Waypoints on tagged deposits. Older saves leave it out. */
+  /** Waypoints, on deposits or spots of ground. Older saves hold only deposits, or leave it out. */
   waypoints?: Waypoint[]
   /** Materials identified by tagging. Older saves leave it out. */
   identified?: string[]

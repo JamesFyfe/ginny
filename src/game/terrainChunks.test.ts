@@ -5,7 +5,7 @@ import { terrainTuning } from '../config/tuning.ts'
 import { heightTile, sampleTile, tileSize, tileSurfaceHeight } from './heightTiles.ts'
 import { initRapier } from './physics.ts'
 import { createTerrain, surfaceHeight, terrainHeight } from './terrain.ts'
-import { buildChunk, chunkDistance, chunkGrid, chunkLods, chunkSize, pickLod } from './terrainChunks.ts'
+import { buildChunk, chunkDistance, chunkGrid, chunkLods, chunkSize, lodsFor, pickLod } from './terrainChunks.ts'
 
 const terrain = createTerrain(terrainTuning)
 
@@ -41,7 +41,46 @@ describe('terrain chunks', () => {
     expect(chunkDistance(chunk, { x: 10, y: 2000, z: 10 }, 0, 5)).toBe(1995)
   })
 
-  it('draws the plateau above Umbra while caching the floor for physics', () => {
+  it('holds finer levels further out on steep ground', () => {
+    const at = (x: number, z: number, lod: number) =>
+      buildChunk(terrainTuning, Math.floor(x / chunkSize), Math.floor(z / chunkSize), lod)
+    const butte = at(-605, -644, 3)
+    const flats = at(300, 200, 3)
+    expect(butte.error).toBeGreaterThan(4)
+    expect(flats.error).toBeLessThan(1)
+    // The same whichever level is built, so a chunk never flips between two.
+    for (const lod of [0, 1, 2]) expect(at(-605, -644, lod).error).toBeCloseTo(butte.error, 4)
+    expect(pickLod(1000, -1, lodsFor(flats.error))).toBe(3)
+    expect(pickLod(1000, -1, lodsFor(butte.error))).toBeLessThan(3)
+    // The collider's level stays near the craft, and ranges still grow with the level.
+    const lods = lodsFor(butte.error)
+    expect(lods[0]).toEqual(chunkLods[0])
+    for (let i = 1; i < lods.length; i += 1) expect(lods[i].until).toBeGreaterThan(lods[i - 1].until)
+    // Plain sand is collided with at its own coarse level.
+    expect(lodsFor(0)).toBe(chunkLods)
+  })
+
+  it('cuts coarse cells along the contour, facing up', () => {
+    const chunk = buildChunk(terrainTuning, Math.floor(-605 / chunkSize), Math.floor(-644 / chunkSize), 3)
+    const cells = chunkLods[3].cells
+    const y = (v: number) => chunk.positions[v * 3 + 1]
+    let across = 0
+    for (let cell = 0; cell < cells * cells; cell += 1) {
+      const a = Math.floor(cell / cells) * (cells + 1) + (cell % cells)
+      const [b, c, d] = [a + 1, a + cells + 1, a + cells + 2]
+      const corners = [...chunk.indices.slice(cell * 6, cell * 6 + 6)]
+      const shared = corners.filter((v, i) => corners.indexOf(v) !== i).sort((p, q) => p - q)
+      const flip = Math.abs(y(a) - y(d)) < Math.abs(y(c) - y(b))
+      expect(shared).toEqual(flip ? [a, d] : [b, c])
+      if (flip) across += 1
+      expect(triangleNormal(chunk.positions, corners[0], corners[1], corners[2]).y).toBeGreaterThan(0)
+      expect(triangleNormal(chunk.positions, corners[3], corners[4], corners[5]).y).toBeGreaterThan(0)
+    }
+    expect(across).toBeGreaterThan(0)
+    expect(across).toBeLessThan(cells * cells)
+  })
+
+  it('draws the plateau above the lava tube while caching the floor for physics', () => {
     const x = 2785, z = -1074
     const ix = Math.floor(x / chunkSize), iz = Math.floor(z / chunkSize)
     const chunk = buildChunk(terrainTuning, ix, iz, 0)
@@ -77,6 +116,28 @@ describe('terrain chunks', () => {
     const h10 = p[v(11, 20)]
     const drawn = h11 + (h01 - h11) * (1 - 0.7) + (h10 - h11) * (1 - 0.6)
     expect(tileSurfaceHeight(tile, at.x, at.z)).toBeCloseTo(drawn, 5)
+  })
+
+  it('resolves broad 60–70 degree faces at the crater lip on the collision grid', () => {
+    const { at, radius } = mapLayout.quarry
+    const ix = Math.floor((at[0] + radius) / chunkSize)
+    const iz = Math.floor(-at[1] / chunkSize)
+    const chunk = buildChunk(terrainTuning, ix, iz, 0)
+    const cells = chunkSize * 2
+    let steep = 0
+    for (let i = 0; i < cells * cells * 6; i += 3) {
+      const a = chunk.indices[i], b = chunk.indices[i + 1], c = chunk.indices[i + 2]
+      const n = triangleNormal(chunk.positions, a, b, c)
+      const angle = Math.atan2(Math.hypot(n.x, n.z), n.y) * 180 / Math.PI
+      if (angle < 60 || angle > 70) continue
+      const x = (chunk.positions[a * 3] + chunk.positions[b * 3] + chunk.positions[c * 3]) / 3
+      const z = (chunk.positions[a * 3 + 2] + chunk.positions[b * 3 + 2] + chunk.positions[c * 3 + 2]) / 3
+      const y = (chunk.positions[a * 3 + 1] + chunk.positions[b * 3 + 1] + chunk.positions[c * 3 + 1]) / 3
+      const tile = heightTile(terrain, Math.floor(x / tileSize), Math.floor(z / tileSize))
+      expect(tileSurfaceHeight(tile, x, z)).toBeCloseTo(y, 4)
+      steep++
+    }
+    expect(steep).toBeGreaterThan(500)
   })
 
   it('matches Rapier on the heightfield tile', async () => {

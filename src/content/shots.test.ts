@@ -87,7 +87,7 @@ describe('multi-shot missions', () => {
     }
   })
 
-  it('keeps the route, the two views of the Temple and both named skylights', () => {
+  it('keeps the route, the two views of the rock tower and both named skylights', () => {
     expect(targets('stair-scout').map((site) => site.id)).toEqual(['stair-1', 'stair-2', 'stair-3'])
     expect(byId.get('the-temple')!.shots).toMatchObject([
       { site: 'temple', overhead: true, whole: true },

@@ -2,7 +2,6 @@ import { rockArea, rockAssets, rockStream } from '../config/rocks.ts'
 import { rockKeepOuts } from '../config/keepOuts.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import {
-  peekRockChunk,
   rockChunkDistance,
   rockChunkKey,
   rockChunksAround,
@@ -15,7 +14,7 @@ import {
   type RockTier,
 } from '../game/rockChunks.ts'
 import type { RockBounds } from '../game/rocks.ts'
-import { buildVariants, type RockVariantData } from './rockInstances.ts'
+import { buildVariants, keepRoles, type RockVariantData } from './rockInstances.ts'
 import type { RockChunkReply, RockChunkRequest } from './rockWorker.ts'
 
 /** A chunk ready to draw: one entry per rock asset. */
@@ -74,6 +73,7 @@ export class RockStreamer {
   private readonly slots = new Map<string, Slot>()
   private readonly workers: { worker: Worker; busy: Slot | null }[] = []
   private changed = false
+  private needsDispatch = false
   private disposed = false
 
   /** `area` is for tests without workers; the workers always scatter the whole rock area. */
@@ -86,8 +86,8 @@ export class RockStreamer {
       const entry = { worker, busy: null as Slot | null }
       worker.onmessage = (event: MessageEvent<RockChunkReply>) => {
         entry.busy = null
-        const { ix, iz, tier, rocks } = event.data
-        this.receive({ ix, iz, tier, rocks: unpackRocks(rocks) })
+        const { ix, iz, tier, rocks, variants } = event.data
+        this.receive({ ix, iz, tier, rocks: unpackRocks(rocks) }, variants)
         this.dispatch()
       }
       this.workers.push(entry)
@@ -97,6 +97,7 @@ export class RockStreamer {
   /** Re-picks chunks and tiers around the camera. Cheap enough to call every few metres. */
   repick(camera: Point): void {
     if (this.disposed) return
+    this.needsDispatch = true
     for (const { ix, iz } of rockChunksAround(this.field, camera.x, camera.z, tiers[lastTier].reach)) {
       const key = rockChunkKey(ix, iz)
       if (!this.slots.has(key)) this.slots.set(key, { ix, iz, distance: 0, wanted: lastTier, pending: -1, loaded: null })
@@ -111,18 +112,16 @@ export class RockStreamer {
       }
       slot.wanted = tier
       if (slot.loaded && slot.loaded.tier < tier) this.downgrade(slot)
-      // Chunks the cache already holds, such as ones the physics scattered, need no worker.
-      if (!this.satisfied(slot)) {
-        const cached = peekRockChunk(this.field, slot.ix, slot.iz, slot.wanted)
-        if (cached) this.load(slot, cached)
-      }
     }
   }
 
   /** Sends work to idle workers, or scatters inline without them. True when the loaded set changed since the last call. */
   update(): boolean {
-    if (this.workers.length > 0) this.dispatch()
-    else this.buildInline()
+    if (this.needsDispatch) {
+      this.needsDispatch = false
+      if (this.workers.length > 0) this.dispatch()
+      else this.buildInline()
+    }
     const changed = this.changed
     this.changed = false
     return changed
@@ -183,12 +182,16 @@ export class RockStreamer {
   private buildInline() {
     const start = performance.now()
     for (const slot of this.queue()) {
-      this.receive(scatterRockChunk(this.field, slot.ix, slot.iz, slot.wanted, tiers[slot.wanted].roles))
-      if (performance.now() - start > syncBudget) break
+      const chunk = scatterRockChunk(this.field, slot.ix, slot.iz, slot.wanted, tiers[slot.wanted].roles)
+      this.receive(chunk, buildVariants(chunk.rocks))
+      if (performance.now() - start > syncBudget) {
+        this.needsDispatch = true
+        break
+      }
     }
   }
 
-  private receive(chunk: RockChunk) {
+  private receive(chunk: RockChunk, variants: RockVariantData[]) {
     if (this.disposed) return
     storeRockChunk(this.field, chunk)
     // Stale replies still fill the cache. They are drawn only if the chunk is still wanted.
@@ -198,30 +201,19 @@ export class RockStreamer {
     if (this.satisfied(slot)) return
     // A less complete chunk than wanted still beats an empty one, but not a loaded one.
     if (chunk.tier > slot.wanted && slot.loaded && slot.loaded.tier <= chunk.tier) return
-    this.load(slot, chunk)
+    this.load(slot, chunk.tier, variants)
   }
 
   /** Draws the chunk, keeping only the roles the wanted tier draws when it holds more. */
-  private load(slot: Slot, chunk: RockChunk) {
-    let { rocks, tier } = chunk
-    const roles = tiers[slot.wanted].roles
-    if (tier < slot.wanted) {
-      tier = slot.wanted
-      if (roles) rocks = rocks.filter((rock) => roles.includes(rockAssets[rock.asset].role))
-    }
-    slot.loaded = { ix: chunk.ix, iz: chunk.iz, tier, variants: buildVariants(rocks) }
+  private load(slot: Slot, tier: RockTier, variants: RockVariantData[]) {
+    const held = tier < slot.wanted ? keepRoles(variants, tiers[slot.wanted].roles) : variants
+    slot.loaded = { ix: slot.ix, iz: slot.iz, tier: Math.max(tier, slot.wanted), variants: held }
     this.changed = true
   }
 
   /** A chunk left behind keeps only the roles its new tier draws. */
   private downgrade(slot: Slot) {
     const loaded = slot.loaded
-    if (!loaded || loaded.tier >= slot.wanted) return
-    const source = peekRockChunk(this.field, slot.ix, slot.iz, loaded.tier)
-    if (source) this.load(slot, source)
-    else {
-      slot.loaded = null
-      this.changed = true
-    }
+    if (loaded && loaded.tier < slot.wanted) this.load(slot, loaded.tier, loaded.variants)
   }
 }

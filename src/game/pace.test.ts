@@ -18,8 +18,8 @@ const d = roverRoute.stopDistances
 
 const legs: readonly (readonly string[])[] = [
   ['ventifacts', 'dust-devil-tracks', 'backup-cell', 'basalt-sand'],
-  ['spherule-patch', 'float-rock', 'pedestal-crater', 'secondary-chain'],
-  ['rounded-pebbles', 'route-bend', 'island-tops', 'boulder-tracks'],
+  ['spherule-patch', 'route-bend', 'float-rock', 'pedestal-crater', 'secondary-chain'],
+  ['rounded-pebbles', 'island-tops', 'boulder-tracks'],
 ]
 
 /**

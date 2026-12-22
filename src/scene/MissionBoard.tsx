@@ -4,6 +4,7 @@ import { areaName } from '../config/holds.ts'
 import { siteById } from '../config/sites.ts'
 import { formatCounts } from '../game/materials.ts'
 import {
+  collecting,
   equipContext,
   formatDuration,
   isNewMission,
@@ -11,7 +12,7 @@ import {
   type Outbound,
 } from '../game/campaign.ts'
 import { timeTuning } from '../config/time.ts'
-import { analysisLines, analysisProgress, formatLabTime, sampleStage, storeRoom } from '../game/lab.ts'
+import { analysisLines, analysisProgress, canCollect, formatLabTime, sampleStage } from '../game/lab.ts'
 import {
   focusedMission,
   instrumentName,
@@ -28,6 +29,7 @@ import {
   openMissions,
   openShots,
   shotTarget,
+  shutterAltitude,
   type MissionPurpose,
   type MissionDef,
   type MissionState,
@@ -413,7 +415,7 @@ function MissionCard({
       </header>
       <MissionWhy id={def.id} />
       <p className="mission-brief">{def.briefing}</p>
-      {def.urgent === 'rescue' ? <p className="mission-expiry">Percy has stopped and waits until this is done. No timer.</p> : null}
+      {def.urgent === 'rescue' ? <p className="mission-expiry">Percy will wait. No time limit.</p> : null}
       {expiry != null ? (
         <p className="mission-expiry">{`Gone in ${formatDuration(expiry)}`}</p>
       ) : null}
@@ -462,7 +464,7 @@ function MissionCard({
         ))}
       </ol>
       <div className="reward">
-        <span>{def.insight > 0 ? `+${def.insight} Insight` : 'No Insight: Percy moving again is the reward'}</span>
+        <span>{def.insight > 0 ? `+${def.insight} Insight` : 'Reward · Percy can drive again'}</span>
         {sandbox ? (
           <button
             type="button"
@@ -601,7 +603,8 @@ function checklist(
     const index = Number(current.key.slice(5))
     if (open.has(index)) current.value = shotReadout(def.shots[index]!, hud, rover, live)
   } else if (current?.key === 'hand-over') {
-    current.value = { text: storeRoom(live) <= 0 ? 'Make room (R)' : hud.onPad ? 'Stop rotors' : 'Land on pad', good: false }
+    const text = !canCollect(live) ? 'Make room (R)' : !hud.onPad ? 'Land on pad' : hud.rotor > 0 ? 'Stop rotors' : 'Arm is busy'
+    current.value = collecting(live) ? { text: 'Hold still', good: true } : { text, good: false }
   }
   // A picture taken earlier that meets an open shot: offer it instead of flying back.
   for (const step of steps) {
@@ -644,7 +647,7 @@ function sampleSteps(def: MissionDef, live: Campaign): Step[] {
   return [
     {
       key: 'hand-over',
-      label: `Deliver ${name.toLowerCase()} to Percy`,
+      label: stage === 'carried' && collecting(live) ? 'Percy is collecting the sample' : `Deliver ${name.toLowerCase()} to Percy`,
       done: stage === 'analysing' || stage === 'analysed',
     },
     {
@@ -675,7 +678,8 @@ const conditionText: Partial<Record<string, string>> = {
 function bandText(shot: ShotDef): string {
   if (shot.minAgl !== undefined && shot.maxAgl !== undefined) return `${shot.minAgl}–${shot.maxAgl} m up`
   if (shot.minAgl !== undefined) return `${shot.minAgl} m up or higher`
-  if (shot.maxAgl !== undefined) return `under ${shot.maxAgl} m up`
+  if (shot.maxAgl !== undefined) return `up to ${shot.maxAgl} m`
+  if (shot.minAltitude !== undefined) return `altitude ${shot.minAltitude} m or higher`
   return ''
 }
 
@@ -749,7 +753,12 @@ function shotReadout(
   const agl = hud.agl
   const low = shot.minAgl !== undefined && agl < shot.minAgl
   const high = shot.maxAgl !== undefined && agl > shot.maxAgl
+  const altitude = shutterAltitude({ agl, view: hud.view ?? undefined })
   const inAir = hud.airborne && !hud.crashed
+  // Counted from the landing site, not the ground below, so it needs its own number.
+  if (inAir && shot.minAltitude !== undefined && altitude < shot.minAltitude) {
+    return { text: `Altitude ${altitude.toFixed(0)} / ${shot.minAltitude} m ↑`, good: false }
+  }
   // The float rock counts from the ground too.
   const onGround = shot.orLanded === true && hud.grounded && !hud.crashed
   const good = (inAir && !low && !high) || onGround
@@ -779,9 +788,9 @@ function EmptyBoard({ live }: { live: Campaign }) {
   const locks = lockReasons(next, live.missions, live.rover.stop, live.owned, live.finds)
   const lines: string[] = []
   if (locks.some((lock) => lock.kind === 'stop')) {
-    lines.push(`Ride on Percy's pad to ${areaName(next.stop)}. Land and stop the rotors to sleep during the drive.`)
+    lines.push(`Ride on Percy's pad to ${areaName(next.stop)}. Stop the rotors to sleep.`)
   } else if (locks.some((lock) => lock.kind === 'find')) {
-    lines.push("Percy's science stop will open this mission.")
+    lines.push("Wait for Percy to get further along its drive.")
   }
   for (const lock of locks) {
     if (lock.kind !== 'upgrade') continue
@@ -790,7 +799,7 @@ function EmptyBoard({ live }: { live: Campaign }) {
     const tool = missingPrerequisite(live, required) ?? required
     const missing = formatCounts(missingMaterials(live, tool))
     lines.push(`Fit the ${tool.name} for ${tool.cost} Insight in the workshop (E) on Percy's pad.`)
-    if (missing) lines.push(`Still needed · ${missing}. Check Resources (R) for where to look.`)
+    if (missing) lines.push(`Need ${missing}. Press R for locations.`)
     if (live.insight < tool.cost) lines.push('Bring back a sample from a new deposit to earn Insight.')
     break
   }

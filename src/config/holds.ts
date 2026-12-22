@@ -30,14 +30,20 @@ export function missionMinutes(shots: number, sample: boolean): number {
   return t.base + t.perShot * shots + (sample ? t.sample : 0)
 }
 
-export const holdAreas = [
+/** Each stop's area as it reads in a sentence, by stop number. */
+export const holdAreas: readonly string[] = [
   'the landing pad',
-  ...routeStops.map(({ name }) => name.replace(/^\d+\s*·\s*/, '')),
+  'the flats',
+  'the hills',
+  'the crater rim',
+  'the lake shore',
+  'the mesa',
+  'the canyon mouth',
+  'the canyon rim',
+  'the hot springs',
+  'the lava tube',
+  'the foothills',
 ]
-holdAreas[2] = 'the Knolls'
-holdAreas[6] = 'the canyon mouth'
-holdAreas[7] = 'the canyon rim'
-holdAreas[10] = 'the foothills'
 
 export function areaName(stop: number): string {
   return holdAreas[stop] ?? ''

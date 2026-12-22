@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { soundTuning } from '../config/sound.ts'
-import { armMix, batteryAlert, distanceGain, landingStrength, mastMix, rotorMix, windMix } from './mix.ts'
+import { armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, windMix, windStrength } from './mix.ts'
 
 describe('distanceGain', () => {
   it('is full inside the reference distance and falls off past it', () => {
@@ -30,15 +30,29 @@ describe('rotorMix', () => {
   })
 })
 
-describe('windMix', () => {
-  it('never goes fully silent and rises with wind', () => {
-    expect(windMix(0, 1).gain).toBeGreaterThan(0)
-    expect(windMix(6, 1).gain).toBeGreaterThan(windMix(2, 1).gain)
-    expect(windMix(6, 1).hz).toBeGreaterThan(windMix(2, 1).hz)
+describe('wind gusts', () => {
+  it('is silent between gusts and rises with the gust and the wind', () => {
+    expect(windMix(0.8, 0).gain).toBe(0)
+    expect(windMix(0.8, 1).gain).toBeGreaterThan(windMix(0.8, 0.3).gain)
+    expect(windMix(0.9, 1).gain).toBeGreaterThan(windMix(0.2, 1).gain)
+    expect(windMix(0.9, 1).hz).toBeGreaterThan(windMix(0.2, 1).hz)
   })
 
-  it('is quieter where less of the wind reaches the craft', () => {
-    expect(windMix(6, 0.45).gain).toBeLessThan(windMix(6, 1).gain)
+  it('swells and fades smoothly over a gust', () => {
+    expect(gustEnvelope(0, 4)).toBe(0)
+    expect(gustEnvelope(4, 4)).toBe(0)
+    expect(gustEnvelope(4 / 3, 4)).toBeCloseTo(1)
+    expect(gustEnvelope(0.4, 4)).toBeLessThan(gustEnvelope(1, 4))
+    expect(gustEnvelope(3.5, 4)).toBeLessThan(gustEnvelope(2.5, 4))
+  })
+
+  it('comes more often in strong wind', () => {
+    expect(gustGap(1, 0.5)).toBeLessThan(gustGap(0, 0.5))
+  })
+
+  it('feels weaker where less of the wind reaches the craft', () => {
+    expect(windStrength(6, 0.45)).toBeLessThan(windStrength(6, 1))
+    expect(windStrength(100, 1)).toBe(1)
   })
 })
 

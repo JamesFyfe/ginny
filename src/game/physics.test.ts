@@ -5,7 +5,7 @@ import { rockAssets, rockPatch } from '../config/rocks.ts'
 import { flightTuning, roverPlacement, spawnKeepOuts, terrainTuning } from '../config/tuning.ts'
 import { createFlightState, flightFixedDt, simulateFlight, stepFlight, zeroFlightInput } from './flight.ts'
 import { createWorldObstacles, indexObstacles } from './obstacles.ts'
-import { createMeshSolids, createPrimitiveSolids, loadCollisionLibrary, type SolidWorld } from './physics.ts'
+import { createMeshSolids, createPrimitiveSolids, loadCollisionLibrary, rockCellSize, type SolidWorld } from './physics.ts'
 import { rockField, rocksInRect } from './rockChunks.ts'
 import { eulerXYZToQuat } from './quat.ts'
 import { rockHeightRatio } from './rocks.ts'
@@ -254,13 +254,13 @@ describe('streamed rock colliders', () => {
     const ground = terrainHeight(rock.x, rock.z, terrainTuning)
     const index = await createWorldObstacles(terrainTuning, rockAssets, roverPlacement, spawnKeepOuts, wideArea)
     const solids = index.solids!
-    const streamed = solids as unknown as { rockTileKeys(): string[] }
-    expect(streamed.rockTileKeys()).toEqual([])
+    const streamed = solids as unknown as { rockCellKeys(): string[] }
+    expect(streamed.rockCellKeys()).toEqual([])
 
     const state = createFlightState({ position: { x: rock.x, y: ground + 3, z: rock.z } })
     solids.footGaps(state, terrain)
-    const key = `${Math.floor(rock.x / 64)},${Math.floor(rock.z / 64)}`
-    expect(streamed.rockTileKeys()).toContain(key)
+    const key = `${Math.floor(rock.x / rockCellSize)},${Math.floor(rock.z / rockCellSize)}`
+    expect(streamed.rockCellKeys()).toContain(key)
     expect(surfaceAbove(solids, rock.x, rock.z, ground + 2)).toBeGreaterThan(ground + top * 0.5)
 
     // The same spot with rocks kept to the pad patch is bare ground.
@@ -271,7 +271,26 @@ describe('streamed rock colliders', () => {
 
     const away = createFlightState({ position: { x: rock.x + 300, y: ground + 3, z: rock.z } })
     solids.footGaps(away, terrain)
-    expect(streamed.rockTileKeys()).not.toContain(key)
+    expect(streamed.rockCellKeys()).not.toContain(key)
+    solids.free()
+  })
+
+  it('streams rocks a few at a time, so no single step builds a whole tile of hulls', async () => {
+    const index = await createWorldObstacles(terrainTuning, rockAssets, roverPlacement, spawnKeepOuts, wideArea)
+    const solids = index.solids!
+    const streamed = solids as unknown as { rockCellKeys(): string[] }
+    const at = (x: number) => createFlightState({ position: { x, y: terrainHeight(x, site.z, terrainTuning) + 3, z: site.z } })
+    solids.footGaps(at(site.x), terrain)
+    let known = new Set(streamed.rockCellKeys())
+    for (let x = site.x; x < site.x + 70; x += 0.5) {
+      solids.footGaps(at(x), terrain)
+      const now = streamed.rockCellKeys()
+      const added = now.filter((key) => !known.has(key)).length
+      expect(added * rockCellSize ** 2).toBeLessThan(64 * 64 / 8)
+      // The rocks under the craft are always there.
+      expect(now).toContain(`${Math.floor(x / rockCellSize)},${Math.floor(site.z / rockCellSize)}`)
+      known = new Set(now)
+    }
     solids.free()
   })
 

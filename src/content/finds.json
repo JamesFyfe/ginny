@@ -1,12 +1,13 @@
 [
-  { "id": "pebbles", "text": "Percy's abrasion patch shows rounded pebbles cemented in the rock: gravel, not sand. The same bed seems to run into the knolls." },
-  { "id": "carbonate-vein", "text": "Percy's drill core cuts a pale vein of carbonate running out along the lower bench." },
-  { "id": "sinter-texture", "text": "Percy's close-up shows fine, crinkled layers in a pale rock, like the sinter hot springs leave." },
-  { "id": "the-tone", "text": "Percy's microphone recorded a faint tone, repeating every few seconds, under the laser clicks." },
-  { "id": "tone-summit", "text": "Percy's microphone hears the tone again, strongest toward the summit of Cinder Mons." },
-  { "id": "olivine-sand", "text": "Percy's abrasion patch is packed with green olivine crystals, settled out of a cooling lava long before the lake. It kept the cuttings: olivine sand is in its store for the workshop.", "material": "olivine-sand" },
-  { "id": "hematite", "text": "Percy's abrasion patch is studded with small grey hematite nodules, grown where iron-rich water seeped through the rock. It kept a handful: hematite is in its store for the workshop.", "material": "hematite" },
-  { "id": "opal", "text": "Percy's drill core holds bands of opal, silica that groundwater left behind in the canyon floor. It kept the core: opal is in its store for the workshop.", "material": "opal" },
-  { "id": "stuck-stair", "text": "Percy calling for help: its front-left wheel has sunk into loose talus half way up the Stair, and it has stopped. The team needs pictures of it from set sides to plan the way out." },
-  { "id": "dust-devil", "text": "Percy's cameras see a big dust devil spinning up on the plain beside it. It won't last long: photograph it before it breaks up, and keep clear of the column." }
+  { "id": "route-split", "text": "Percy has stopped short of the butte. The drivers can't see which side is safe." },
+  { "id": "pebbles", "text": "Percy's abrasion shows rounded pebbles cemented in the rock." },
+  { "id": "carbonate-vein", "text": "Percy's core cuts a pale carbonate vein on the lower bench." },
+  { "id": "sinter-texture", "text": "Percy's close-up shows fine, wrinkled layers in the pale rock." },
+  { "id": "the-tone", "text": "Percy's microphone picked up a faint tone every few seconds between laser clicks." },
+  { "id": "tone-summit", "text": "The tone is strongest towards the summit of the volcano." },
+  { "id": "olivine-sand", "text": "Percy found green olivine crystals in the rock.", "material": "olivine-sand" },
+  { "id": "hematite", "text": "Percy uncovered grey hematite nodules.", "material": "hematite" },
+  { "id": "opal", "text": "Percy's core contains bands of opal.", "material": "opal" },
+  { "id": "stuck-stair", "text": "Percy is stuck on the ramp. Photograph the front-left wheel and both ends of the rover." },
+  { "id": "dust-devil", "text": "Dust devil near Percy. Photograph it before it fades. Keep clear of the column." }
 ]

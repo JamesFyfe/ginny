@@ -8,8 +8,8 @@ export const timeTuning = {
   startSol: 1,
   startHour: 10,
   /**
-   * Game seconds per real second while awake: a Mars minute is 3 s, daylight about
-   * 38 real minutes. Flight and the rotors' power draw stay in real seconds; the
+   * Game seconds per real second while awake: a Mars minute is 2 s, daylight about
+   * 25 real minutes. Flight and the rotors' power draw stay in real seconds; the
    * world (sun, Percy, charging, the radio, the lab) runs on this clock.
    */
   clockRate: 30,

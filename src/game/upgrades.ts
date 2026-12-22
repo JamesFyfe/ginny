@@ -4,6 +4,10 @@
  * radio range: owned parts add together), scales (multiplied together), added
  * mass (summed), or on/off flags and a few highest-owned targets (zoom, carry,
  * store slots).
+ *
+ * What the workshop offers follows what the player has done, not where Percy is:
+ * every material in the recipe has been found, and the `after` mission is complete.
+ * docs/upgrades.md has the order.
  */
 
 import upgradesJson from '../content/upgrades.json'
@@ -12,12 +16,14 @@ import { powerTuning } from '../config/power.ts'
 import { storeTuning } from '../config/deposits.ts'
 import { radioTuning, type RadioConfig } from '../config/radio.ts'
 import { cameraTuning, flightTuning } from '../config/tuning.ts'
+import { workshopTuning } from '../config/workshop.ts'
 import type { Campaign } from './campaign.ts'
 import type { DustConfig } from './dust.ts'
 import type { FlightConfig } from './flight.ts'
 import type { BatteryConfig } from './power.ts'
 import { formatCounts, materialById, type MaterialCounts } from './materials.ts'
-import type { InstrumentKind, SampleTool } from './mission.ts'
+import { materialFound, sampleMaterial } from './lab.ts'
+import { missions, type InstrumentKind, type MissionDef, type SampleTool } from './mission.ts'
 
 export { materialIds, materialName } from './materials.ts'
 
@@ -44,6 +50,10 @@ export const upgradeParts = [
   'wiper',
   'amplifier',
   'lens',
+  'bladePitch',
+  'sampleBox',
+  'fairing',
+  'windFin',
 ] as const
 
 export type UpgradePart = (typeof upgradeParts)[number]
@@ -75,6 +85,8 @@ export type UpgradeEffects = {
   legDamping?: number
   /** Share of horizontal speed the feet bleed off on the first touch, 0–1, target: the highest owned wins. */
   touchdownBrake?: number
+  /** Multiplies the craft's drag in the air: lower is faster at the same tilt. */
+  dragScale?: number
   /** Multiplies how fast rotor wash coats the solar panel. */
   dustRateScale?: number
   /** Multiplies how much of the wind pushes the craft. */
@@ -87,11 +99,13 @@ export type UpgradeEffects = {
   scoop?: number
   /** Samples Ginny can carry at once, target. Default 1. */
   carryCapacity?: number
+  /** Samples Ginny can carry on top of carryCapacity, target: the highest owned box wins. */
+  extraSamples?: number
   /** 1: the spectrometer is fitted. */
   spectrometer?: number
   /** 1: the ground radar is fitted. */
   radar?: number
-  /** The onboard camera's top zoom, target (Camera II). Default cameraTuning.zoomStockMax. */
+  /** The onboard camera's top zoom, target (Telephoto element, Camera II). Default cameraTuning.zoomStockMax. */
   maxZoom?: number
   /** 1: the mineral filter is fitted: the onboard camera outlines deposits in range, by material. */
   mineralFilter?: number
@@ -107,10 +121,17 @@ export type UpgradeDef = {
   part: UpgradePart
   description: string
   cost: number
-  /** Offered once the rover has reached this stop. */
-  stop: number
+  /** Mission that has to be complete before the workshop offers it. Absent: no mission. */
+  after?: string
+  /** Upgrades that have to be fitted first. */
+  needs?: readonly string[]
+  /** An update sent when it is fitted, saying how to use it. "{range}" is its scan range. */
+  howTo?: string
   effects: UpgradeEffects
-  /** Units of each material (materials.json ids) the install uses up from Percy's store. */
+  /**
+   * Units of each material (materials.json ids) the install uses up from Percy's store.
+   * It is offered once every one of them has been found.
+   */
   materials?: MaterialCounts
 }
 
@@ -151,12 +172,14 @@ const effectKeys = [
   'landingSpeed',
   'legDamping',
   'touchdownBrake',
+  'dragScale',
   'dustRateScale',
   'windScale',
   'landingLight',
   'drill',
   'scoop',
   'carryCapacity',
+  'extraSamples',
   'spectrometer',
   'radar',
   'maxZoom',
@@ -171,6 +194,7 @@ const scaleKeys = [
   'hoverPowerScale',
   'thrustScale',
   'legStrengthScale',
+  'dragScale',
   'dustRateScale',
   'windScale',
 ] as const satisfies readonly (keyof UpgradeEffects)[]
@@ -221,15 +245,23 @@ function parseUpgradeDef(raw: unknown, index: number): UpgradeDef {
   if (!(upgradeParts as readonly string[]).includes(part)) {
     throw new Error(`${label}: unknown part "${part}"`)
   }
-  const stop = requireNumber(raw, 'stop', label)
-  if (!Number.isInteger(stop)) throw new Error(`${label}: "stop" must be a whole number`)
+  const after = raw.after === undefined ? undefined : requireString(raw, 'after', label)
+  if (after !== undefined && !missions.some((mission) => mission.id === after)) {
+    throw new Error(`${label}: unknown mission "${after}"`)
+  }
+  const needs = raw.needs
+  if (needs !== undefined && !(Array.isArray(needs) && needs.every((id) => typeof id === 'string'))) {
+    throw new Error(`${label}: "needs" must be a list of upgrade ids`)
+  }
   return {
     id: requireString(raw, 'id', label),
     name: requireString(raw, 'name', label),
     part: part as UpgradePart,
     description: requireString(raw, 'description', label),
     cost: requireNumber(raw, 'cost', label),
-    stop,
+    ...(after === undefined ? {} : { after }),
+    ...(needs === undefined ? {} : { needs }),
+    ...(raw.howTo === undefined ? {} : { howTo: requireString(raw, 'howTo', label) }),
     effects: parseEffects(raw.effects, label),
     ...(raw.materials === undefined ? {} : { materials: parseMaterialCounts(raw.materials, label) }),
   }
@@ -255,6 +287,11 @@ export function parseUpgrades(raw: unknown): UpgradeDef[] {
   for (const def of defs) {
     if (seen.has(def.id)) throw new Error(`upgrades: duplicate id "${def.id}"`)
     seen.add(def.id)
+  }
+  for (const def of defs) {
+    for (const id of def.needs ?? []) {
+      if (!seen.has(id)) throw new Error(`upgrades: "${def.id}" needs unknown upgrade "${id}"`)
+    }
   }
   return defs
 }
@@ -289,64 +326,167 @@ export function isOwned(campaign: Pick<Campaign, 'owned'>, id: string): boolean 
   return campaign.owned.includes(id)
 }
 
-export function isOffered(campaign: Pick<Campaign, 'rover'>, def: UpgradeDef): boolean {
-  return campaign.rover.stop >= def.stop
+/** What the offers depend on: what has been found, which missions are done, what is fitted. */
+export type OfferState = Pick<
+  Campaign,
+  'missions' | 'owned' | 'store' | 'analysed' | 'depositsAnalysed' | 'finds' | 'carried' | 'analyses'
+>
+
+const offerKeys = [
+  'missions',
+  'owned',
+  'store',
+  'analysed',
+  'depositsAnalysed',
+  'finds',
+  'carried',
+  'analyses',
+] as const satisfies readonly (keyof OfferState)[]
+
+/** Whether the player has come across a material: found, or a sample of it is in the box or the lab. */
+export function materialMet(campaign: OfferState, id: string): boolean {
+  return (
+    materialFound(campaign, id) ||
+    campaign.carried.some((item) => sampleMaterial(item) === id) ||
+    campaign.analyses.some((item) => sampleMaterial(item) === id)
+  )
+}
+
+function missionDone(campaign: Pick<Campaign, 'missions'>, id: string): boolean {
+  return campaign.missions.some((state) => state.id === id && state.status === 'complete')
+}
+
+/** The upgrades a mission cannot be done without: its gates, and any it asks to have fitted. */
+function missionTools(mission: MissionDef): string[] {
+  return [...mission.upgrades, ...mission.shots.flatMap((shot) => shot.installId ?? [])]
+}
+
+/** Missions on the path still to do, the current one first. Urgent events are not on the path. */
+function pathAhead(campaign: Pick<Campaign, 'missions'>): MissionDef[] {
+  const known = pathCache.get(campaign.missions)
+  if (known) return known
+  const done = new Set(campaign.missions.filter((state) => state.status === 'complete').map((state) => state.id))
+  const path = missions.filter((mission) => mission.urgent == null && !done.has(mission.id))
+  pathCache.set(campaign.missions, path)
+  return path
+}
+
+/** Every offer asks for the path, and mission states are never mutated, so keep it per list. */
+const pathCache = new WeakMap<Campaign['missions'], MissionDef[]>()
+
+/**
+ * On offer: every material in the recipe has been found and its `after` mission is
+ * complete. A tool that the current mission or one of the next few needs is on offer
+ * whatever its recipe, so the card can say what to bring and save up.
+ */
+export function isOffered(campaign: OfferState, def: UpgradeDef): boolean {
+  if (isOwned(campaign, def.id)) return true
+  const soon = pathAhead(campaign).slice(0, workshopTuning.toolMissionsAhead + 1)
+  if (soon.some((mission) => missionTools(mission).includes(def.id))) return true
+  if (def.after !== undefined && !missionDone(campaign, def.after)) return false
+  return Object.keys(def.materials ?? {}).every((id) => materialMet(campaign, id))
 }
 
 export function canAfford(campaign: Pick<Campaign, 'insight'>, def: UpgradeDef): boolean {
   return campaign.insight >= def.cost
 }
 
-/** Everything on offer at this stop, owned ones included, in content order. */
-export function offeredUpgrades(
-  campaign: Pick<Campaign, 'rover'>,
-  defs: readonly UpgradeDef[] = upgrades,
-): UpgradeDef[] {
-  return defs.filter((def) => isOffered(campaign, def))
-}
-
-/**
- * The drill fits on the scoop arm, and each Resource scanner tier builds on the one
- * before. Other parts install independently.
- */
+/** The first part `def` builds on that is not fitted yet. */
 export function missingPrerequisite(
   campaign: Pick<Campaign, 'owned'>,
   def: UpgradeDef,
   defs: readonly UpgradeDef[] = upgrades,
 ): UpgradeDef | undefined {
-  if (def.effects.drill) return defs.find((other) => other.effects.scoop && !isOwned(campaign, other.id))
-  const range = def.effects.scanRange ?? 0
-  if (range > 0) {
-    return defs.find((other) => (other.effects.scanRange ?? 0) > 0 && (other.effects.scanRange ?? 0) < range && !isOwned(campaign, other.id))
+  const id = def.needs?.find((need) => !isOwned(campaign, need))
+  return id === undefined ? undefined : upgradeById(id, defs)
+}
+
+/**
+ * What the workshop shows: on offer and not yet installed, in content order, with a
+ * tool the current mission waits for at the top.
+ */
+export function availableUpgrades(campaign: OfferState, defs: readonly UpgradeDef[] = upgrades): UpgradeDef[] {
+  const available = defs.filter(
+    (def) => !isOwned(campaign, def.id) && isOffered(campaign, def) && !missingPrerequisite(campaign, def, defs),
+  )
+  const tool = neededTool(campaign, defs)?.tool
+  return tool ? [tool, ...available.filter((def) => def !== tool)] : available
+}
+
+/** Upgrades the workshop offers in `after` that it did not in `before`. */
+export function newlyOffered(before: OfferState, after: OfferState, defs: readonly UpgradeDef[] = upgrades): UpgradeDef[] {
+  if (offerKeys.every((key) => before[key] === after[key])) return []
+  const known = new Set(availableUpgrades(before, defs).map((def) => def.id))
+  return availableUpgrades(after, defs).filter((def) => !known.has(def.id) && !isOwned(before, def.id))
+}
+
+/** "New in the workshop: Edge cells and Panel wiper.", or null when `after` offers nothing new. */
+export function offerNews(before: OfferState, after: OfferState): string | null {
+  const names = newlyOffered(before, after).map((def) => def.name)
+  if (names.length === 0) return null
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+  return `New in the workshop: ${list}.`
+}
+
+/** A tool a mission on the path needs, not fitted yet. */
+export type NeededTool = { tool: UpgradeDef; mission: MissionDef }
+
+/** The tool the current mission needs and Ginny does not have, if the workshop can fit it now. */
+export function neededTool(campaign: OfferState, defs: readonly UpgradeDef[] = upgrades): NeededTool | undefined {
+  const mission = pathAhead(campaign)[0]
+  if (!mission) return undefined
+  for (const id of missionTools(mission)) {
+    const tool = upgradeById(id, defs)
+    if (!tool || isOwned(campaign, id)) continue
+    return { tool: missingPrerequisite(campaign, tool, defs) ?? tool, mission }
   }
   return undefined
 }
 
-/** What the workshop shows: on offer here and not yet installed, in content order. */
-export function availableUpgrades(
-  campaign: Pick<Campaign, 'rover' | 'owned'>,
-  defs: readonly UpgradeDef[] = upgrades,
-): UpgradeDef[] {
-  return defs.filter((def) => isOffered(campaign, def) && !isOwned(campaign, def.id) && !missingPrerequisite(campaign, def, defs))
+/**
+ * A later mission's tool that buying `def` would put out of reach: the Insight left,
+ * plus what the missions before it pay, would not cover it, or `def` would use up the
+ * material it takes. Only tools already on offer count.
+ */
+function toolKeptFor(
+  campaign: OfferState & Pick<Campaign, 'insight'>,
+  def: UpgradeDef,
+  defs: readonly UpgradeDef[],
+): NeededTool | undefined {
+  let insight = campaign.insight - def.cost
+  const store = spendMaterials(campaign.store, def)
+  const counted = new Set([def.id])
+  for (const mission of pathAhead(campaign)) {
+    for (const id of missionTools(mission)) {
+      const tool = upgradeById(id, defs)
+      if (!tool || counted.has(id) || isOwned(campaign, id) || !isOffered(campaign, tool)) continue
+      counted.add(id)
+      insight -= tool.cost
+      if (insight < 0) return { tool, mission }
+      const had = missingMaterials(campaign, tool)
+      const left = missingMaterials({ store }, tool)
+      if (Object.entries(left).some(([material, short]) => short > (had[material] ?? 0))) return { tool, mission }
+    }
+    insight += mission.insight
+  }
+  return undefined
 }
 
-/** Upgrades first offered on arriving at a stop after `fromStop`, up to and including `toStop`. */
-export function newlyOffered(fromStop: number, toStop: number, defs: readonly UpgradeDef[] = upgrades): UpgradeDef[] {
-  return defs.filter((def) => def.stop > fromStop && def.stop <= toStop)
-}
-
-/** Upgrades a later stop will offer. */
-export function upcomingUpgrades(
-  campaign: Pick<Campaign, 'rover'>,
-  defs: readonly UpgradeDef[] = upgrades,
-): UpgradeDef[] {
-  return defs.filter((def) => !isOffered(campaign, def))
-}
-
-export type BuyCheck = 'ok' | 'unknown' | 'owned' | 'not-offered' | 'prerequisite' | 'insight' | 'material'
+export type BuyCheck =
+  | 'ok'
+  | 'unknown'
+  | 'owned'
+  | 'not-offered'
+  | 'prerequisite'
+  /** The current mission needs another upgrade first (neededTool). */
+  | 'tool-first'
+  | 'insight'
+  | 'material'
+  /** It would use up what a later mission's tool costs (toolKeptFor). */
+  | 'reserved'
 
 export function buyCheck(
-  campaign: Pick<Campaign, 'owned' | 'rover' | 'insight'> & Partial<Pick<Campaign, 'store'>>,
+  campaign: OfferState & Pick<Campaign, 'insight'>,
   id: string,
   defs: readonly UpgradeDef[] = upgrades,
 ): BuyCheck {
@@ -355,9 +495,37 @@ export function buyCheck(
   if (isOwned(campaign, id)) return 'owned'
   if (!isOffered(campaign, def)) return 'not-offered'
   if (missingPrerequisite(campaign, def, defs)) return 'prerequisite'
+  const needed = neededTool(campaign, defs)
+  if (needed && needed.tool.id !== id) return 'tool-first'
   if (!canAfford(campaign, def)) return 'insight'
   if (!hasMaterials(campaign, def)) return 'material'
+  if (toolKeptFor(campaign, def, defs)) return 'reserved'
   return 'ok'
+}
+
+/** Why `id` cannot be bought now, in one line, or null when it can. */
+export function buyRefusal(
+  campaign: OfferState & Pick<Campaign, 'insight'>,
+  id: string,
+  defs: readonly UpgradeDef[] = upgrades,
+): string | null {
+  const check = buyCheck(campaign, id, defs)
+  if (check === 'ok') return null
+  const def = upgradeById(id, defs)
+  if (!def || check === 'unknown') return 'That upgrade does not exist.'
+  if (check === 'owned') return `${def.name} is already installed.`
+  if (check === 'not-offered') return `${def.name} is not on offer yet.`
+  if (check === 'prerequisite') return `${def.name} needs the ${missingPrerequisite(campaign, def, defs)?.name ?? 'part before it'} first.`
+  if (check === 'tool-first') return toolFirstLine(neededTool(campaign, defs)!)
+  if (check === 'insight') return `${def.name} needs ${def.cost} Insight.`
+  if (check === 'material') return `${def.name} needs ${formatCounts(def.materials ?? {})} in Percy's store.`
+  const kept = toolKeptFor(campaign, def, defs)!
+  return `Save up for the ${kept.tool.name} first: ${kept.mission.title} needs it.`
+}
+
+/** "The next mission, Crater floor, needs the Drill sampler. Fit it first." */
+export function toolFirstLine({ tool, mission }: NeededTool): string {
+  return `The next mission, ${mission.title}, needs the ${tool.name}. Fit it before any other upgrade.`
 }
 
 /**
@@ -370,12 +538,9 @@ export function beginInstall(
   id: string,
   defs: readonly UpgradeDef[] = upgrades,
 ): { campaign: Campaign; ok: boolean } {
-  const check = buyCheck(campaign, id, defs)
+  const refusal = buyRefusal(campaign, id, defs)
   const def = upgradeById(id, defs)
-  if (check !== 'ok' || !def) {
-    const before = def ? missingPrerequisite(campaign, def, defs) : undefined
-    return { campaign: hint(campaign, buyNotice(check, def, before)), ok: false }
-  }
+  if (refusal !== null || !def) return { campaign: hint(campaign, refusal ?? ''), ok: false }
   // The player bought it and watches it go on: no update for that. Its materials are used up.
   return { campaign: { ...campaign, insight: campaign.insight - def.cost, store: spendMaterials(campaign.store, def) }, ok: true }
 }
@@ -391,11 +556,30 @@ function spendMaterials(store: MaterialCounts, def: UpgradeDef): MaterialCounts 
   return next
 }
 
-/** The arm is done: the upgrade is on the craft. The stored battery charge stays as it is. */
+/**
+ * The arm is done: the upgrade is on the craft. A battery part comes charged, so its
+ * capacity is added to the charge as well.
+ */
 export function finishInstall(campaign: Campaign, id: string, defs: readonly UpgradeDef[] = upgrades): Campaign {
   const def = upgradeById(id, defs)
   if (!def || isOwned(campaign, id)) return campaign
-  return { ...campaign, owned: [...campaign.owned, def.id] }
+  const owned = [...campaign.owned, def.id]
+  const added = def.effects.capacityWh ?? 0
+  if (added === 0) return { ...campaign, owned }
+  const batteryWh = Math.min(powerConfigFor(owned, powerTuning, defs).capacityWh, campaign.batteryWh + added)
+  return { ...campaign, owned, batteryWh }
+}
+
+/** What to tell the player when `id` is fitted: how to use it, or null when there is nothing to learn. */
+export function howToUse(id: string, defs: readonly UpgradeDef[] = upgrades): string | null {
+  const def = upgradeById(id, defs)
+  if (!def?.howTo) return null
+  return def.howTo.replace('{range}', formatScanRange(def.effects.scanRange ?? 0))
+}
+
+/** "400 m", "1,500 m". */
+export function formatScanRange(metres: number): string {
+  return `${Math.round(metres).toLocaleString('en-US')} m`
 }
 
 /** Pays and installs at once, skipping the arm's work. For tests and tools. */
@@ -405,18 +589,7 @@ export function buyUpgrade(
   defs: readonly UpgradeDef[] = upgrades,
 ): Campaign {
   const started = beginInstall(campaign, id, defs)
-  if (!started.ok) return started.campaign
-  const def = upgradeById(id, defs)!
-  return { ...started.campaign, owned: [...campaign.owned, def.id] }
-}
-
-function buyNotice(check: BuyCheck, def: UpgradeDef | undefined, before?: UpgradeDef): string {
-  if (!def || check === 'unknown') return 'That upgrade does not exist.'
-  if (check === 'owned') return `${def.name} is already installed.`
-  if (check === 'not-offered') return `${def.name} is not on offer at this stop.`
-  if (check === 'prerequisite') return `${def.name} needs the ${before?.name ?? 'part before it'} first.`
-  if (check === 'material') return `${def.name} needs ${formatCounts(def.materials ?? {})} in Percy's store.`
-  return `${def.name} needs ${def.cost} Insight.`
+  return started.ok ? finishInstall(started.campaign, id, defs) : started.campaign
 }
 
 function hint(campaign: Campaign, text: string): Campaign {
@@ -466,6 +639,7 @@ type Combined = {
   landingSpeed: number
   legDamping: number
   touchdownBrake: number
+  dragScale: number
   dustRateScale: number
   windScale: number
 }
@@ -481,6 +655,7 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     landingSpeed: 0,
     legDamping: 0,
     touchdownBrake: 0,
+    dragScale: 1,
     dustRateScale: 1,
     windScale: 1,
   }
@@ -502,6 +677,7 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     total.landingSpeed = Math.max(total.landingSpeed, effects.landingSpeed ?? 0)
     total.legDamping += effects.legDamping ?? 0
     total.touchdownBrake = Math.max(total.touchdownBrake, effects.touchdownBrake ?? 0)
+    total.dragScale *= effects.dragScale ?? 1
     total.dustRateScale *= effects.dustRateScale ?? 1
     total.windScale *= effects.windScale ?? 1
   }
@@ -544,7 +720,7 @@ export function radioConfigFor(
  * acos(1 / TWR), where full thrust stops holding altitude. Leg parts raise the
  * touchdown speed the legs survive (the highest owned target), and the airframe
  * break-up speed with it so the legs stay the weak point; they also add shock
- * damping and a touchdown brake.
+ * damping and a touchdown brake. Fairings scale the drag down.
  */
 export function flightConfigFor(
   base: FlightConfig,
@@ -565,6 +741,9 @@ export function flightConfigFor(
       legDamping: (base.legDamping ?? 0) + total.legDamping,
       touchdownBrake: Math.max(base.touchdownBrake ?? 0, total.touchdownBrake),
     }
+  }
+  if (total.dragScale !== 1) {
+    config = { ...config, dragArea: base.dragArea * total.dragScale, speedDrag: base.speedDrag * total.dragScale }
   }
   if (total.massKg !== 0 || total.hoverPowerScale !== 1 || total.thrustScale !== 1) {
     const mass = base.mass + total.massKg
@@ -639,6 +818,8 @@ export type CraftStats = {
   maxLandingSpeed: number
   /** Leg shock damping, 1/s, 0 for stock legs. */
   legDamping: number
+  /** Share of the stock drag, 1 is stock. */
+  drag: number
   /** Share of the stock dust build-up, 1 is stock. */
   dustRate: number
   /** Share of the wind's push the craft feels, 1 is stock. */
@@ -686,6 +867,7 @@ export function craftStats(
     radioRangeMetres: radio.maxRangeMetres,
     maxLandingSpeed: flight.hardLandingSpeed,
     legDamping: flight.legDamping ?? 0,
+    drag: total.dragScale,
     dustRate: total.dustRateScale,
     windFelt: total.windScale,
     carryCapacity: carryCapacityFor(owned, defs),
@@ -732,6 +914,7 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   radioRangeMetres: { label: 'Radio range', better: 'higher', format: (v) => `${Math.round(v)} m`, epsilon: 0.5 },
   maxLandingSpeed: { label: 'Max landing speed', better: 'higher', format: (v) => `${v.toFixed(1)} m/s`, epsilon: 0.05 },
   legDamping: { label: 'Leg shock damping', better: 'higher', format: (v) => (v > 0 ? `${Math.round(v)} /s` : 'none'), epsilon: 0.5 },
+  drag: { label: 'Drag', better: 'lower', format: percent, epsilon: 0.005 },
   dustRate: { label: 'Panel dust build-up', better: 'lower', format: percent, epsilon: 0.005 },
   windFelt: { label: 'Gust push', better: 'lower', format: percent, epsilon: 0.005 },
   carryCapacity: {
@@ -748,7 +931,7 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   maxZoom: { label: 'Camera zoom', better: 'higher', format: (v) => `${+v.toFixed(1)}×`, epsilon: 0.05 },
   mineralFilter: { label: 'Mineral filter', better: 'higher', format: fitted, epsilon: 0.5 },
   storeSlots: { label: "Percy's store", better: 'higher', format: (v) => `${v} units`, epsilon: 0.5 },
-  scanRange: { label: 'Resource scanner', better: 'higher', format: (v) => (v > 0 ? `${Math.round(v)} m` : 'none'), epsilon: 0.5 },
+  scanRange: { label: 'Resource scanner', better: 'higher', format: (v) => (v > 0 ? formatScanRange(v) : 'none'), epsilon: 0.5 },
 }
 
 /** The stats the workshop lists for Ginny, in order. Others appear only as changes. */
@@ -783,11 +966,12 @@ const changeOrder: readonly StatKey[] = [
   'percyChargeWatts',
   'maxLandingSpeed',
   'legDamping',
+  'thrustToWeight',
+  'drag',
   'dustRate',
   'windFelt',
   'hoverSeconds',
   'hoverPowerWatts',
-  'thrustToWeight',
   'massKg',
 ]
 
@@ -858,14 +1042,19 @@ export function storeSlotsFor(owned: readonly string[], defs: readonly UpgradeDe
   return slots
 }
 
-/** Samples Ginny can carry at once: 1, or the highest owned target. */
+/** Samples Ginny can carry at once: 1, or the highest owned target, plus the biggest sample box fitted. */
 export function carryCapacityFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
   let capacity = 1
-  for (const id of owned) capacity = Math.max(capacity, upgradeById(id, defs)?.effects.carryCapacity ?? 0)
-  return capacity
+  let extra = 0
+  for (const id of owned) {
+    const effects = upgradeById(id, defs)?.effects
+    capacity = Math.max(capacity, effects?.carryCapacity ?? 0)
+    extra = Math.max(extra, effects?.extraSamples ?? 0)
+  }
+  return capacity + extra
 }
 
-/** The onboard camera's top zoom: cameraTuning.zoomStockMax, or the highest owned target (Camera II). */
+/** The onboard camera's top zoom: cameraTuning.zoomStockMax, or the highest owned target (Telephoto element, Camera II). */
 export function maxZoomFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
   let zoom: number = cameraTuning.zoomStockMax
   for (const id of owned) zoom = Math.max(zoom, upgradeById(id, defs)?.effects.maxZoom ?? 0)

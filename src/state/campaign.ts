@@ -24,6 +24,7 @@ import {
   readMessages,
   hint,
   logNotice,
+  logOffers,
   readLog,
   wakeFromSleep,
   type Campaign,
@@ -78,6 +79,8 @@ type CampaignStore = {
    * plays like a short sleep and the upgrade goes on at its end, which commits the save.
    */
   buy: (id: string) => void
+  /** The arm's tool has reached Ginny: the fitting starts now. */
+  installArrived: () => void
   /** Percy's arm has blown the dust off the panel. The scene plays the motion first. */
   clean: (onPad: boolean) => void
   /** Parked on Percy's deck pad: Ginny's spot becomes the restart point, and the save is refreshed. */
@@ -105,10 +108,10 @@ type CampaignStore = {
   readMessages: () => void
   /** Ginny is at (x, z), `agl` metres up: the map's explored mask grows round her. */
   explore: (x: number, z: number, agl: number) => void
-  /** T in the onboard camera: tag the deposit in the middle of `view` and set a waypoint on it. */
+  /** T in the onboard camera: set a waypoint in the middle of `view`, on the ground or a deposit, or take off the one there. */
   tag: (view: CameraView | undefined) => void
-  /** The map: remove the waypoint on deposit `id`. */
-  removeWaypoint: (id: string) => void
+  /** The map: remove the waypoint called `key` (waypointKey). */
+  removeWaypoint: (key: string) => void
 }
 
 /** Changes when a picture is kept or a saved photo counts for a mission. */
@@ -197,7 +200,7 @@ function spawnPose(campaign: Campaign): ResumePose {
 export function restartNotice(saved: Campaign): string {
   const pct = Math.round(batteryFraction(saved.batteryWh, powerFor(saved)) * 100)
   if (pct >= campaignTuning.restartChargeHint * 100) return 'Back to just before your last flight.'
-  return `Back to just before your last flight, with ${pct}% charge. Let it charge before you fly again.`
+  return `Back to just before your last flight. Recharge before takeoff (${pct}%).`
 }
 
 /** Real seconds a sleep plays over: longer sleeps run longer, up to the cap at a sol. Installs run at the normal clock. */
@@ -211,6 +214,36 @@ export function sleepPlaySeconds(gameSeconds: number, goal?: SleepGoal): number 
   return Math.max(campaignTuning.sleepAnimMinSeconds, played)
 }
 
+/**
+ * How far through a sleep it has played, 0..1, `played` real seconds into `total`: the
+ * fast-forward gathers speed over the first stretch and slows down over the last.
+ */
+export function sleepProgress(played: number, total: number): number {
+  const { sleepAnimEaseInSeconds, sleepAnimEaseOutSeconds, sleepAnimEaseMaxShare } = campaignTuning
+  if (played >= total) return 1
+  if (!(played > 0)) return 0
+  const rampIn = Math.min(sleepAnimEaseInSeconds, total * sleepAnimEaseMaxShare)
+  const rampOut = Math.min(sleepAnimEaseOutSeconds, total * sleepAnimEaseMaxShare)
+  // Speed follows a smoothstep up, a level run and a smoothstep down; each ramp covers half its length.
+  const ramp = (x: number) => x * x * x - (x * x * x * x) / 2
+  const covered =
+    played < rampIn
+      ? rampIn * ramp(played / rampIn)
+      : played <= total - rampOut
+        ? played - rampIn / 2
+        : total - rampIn / 2 - rampOut / 2 - rampOut * ramp((total - played) / rampOut)
+  return covered / (total - rampIn / 2 - rampOut / 2)
+}
+
+/** Game seconds the next `dt` real seconds of `run` cover: never slower than the clock runs awake. */
+export function sleepSlice(run: SleepRun, dt: number): number {
+  const awake = dt * timeTuning.clockRate
+  // An install runs at the normal clock: the arm's work is the thing to watch.
+  if (run.goal === 'install') return awake
+  const played = (run.played ?? 0) + dt
+  return Math.max(awake, run.seconds * sleepProgress(played, sleepPlaySeconds(run.seconds, run.goal)) - run.elapsed)
+}
+
 /** Sandbox: the battery never runs down. */
 function topUp(live: Campaign): Campaign {
   if (!sandboxOn()) return live
@@ -220,14 +253,14 @@ function topUp(live: Campaign): Campaign {
 
 export const useCampaign = create<CampaignStore>((rawSet, get) => {
   // Every change to the live campaign queues a debrief for each mission it completed,
-  // then files its new update (if any) in the log.
+  // then files its new update (if any) in the log, and any new upgrades on offer.
   const set = (partial: Partial<CampaignStore>) => {
     if (!partial.live) {
       rawSet(partial)
       return
     }
     const before = get().live
-    rawSet({ ...partial, live: logNotice(before, fileDebriefs(before, partial.live)) })
+    rawSet({ ...partial, live: logOffers(before, logNotice(before, fileDebriefs(before, partial.live))) })
   }
   return {
   ...startFrom(campaignFromSave(useSave.getState())),
@@ -267,9 +300,9 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
   sleepTick: (realSeconds, roverDistance, onPad, craft) => {
     const run = get().sleep
     if (!run) return
-    const rate = run.seconds / sleepPlaySeconds(run.seconds, run.goal)
-    const slice = Math.min(Math.max(realSeconds, 0), 0.1) * rate
-    const step = sleepStep(get().live, run, slice, roverDistance, craft, onPad)
+    const dt = Math.min(Math.max(realSeconds, 0), 0.1)
+    const playing = { ...run, played: (run.played ?? 0) + dt }
+    const step = sleepStep(get().live, playing, sleepSlice(run, dt), roverDistance, craft, onPad)
     if (!step.done) {
       set({ live: step.campaign, sleep: step.run })
       return
@@ -281,7 +314,7 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     const run = get().sleep
     if (!run) return
     // An install skips to its end (the upgrade must be fitted); a sleep stops where it is.
-    const step = run.goal === 'install' ? sleepStep(get().live, run, run.seconds, roverDistance, undefined, onPad) : { campaign: get().live, run }
+    const step = run.goal === 'install' ? sleepStep(get().live, { ...run, reaching: undefined }, run.seconds, roverDistance, undefined, onPad) : { campaign: get().live, run }
     set({ live: wakeFromSleep(step.campaign, step.run, roverDistance), sleep: null, spoolDown: true })
     if (onPad) get().commit()
   },
@@ -297,7 +330,12 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
       return
     }
     const run = planInstall(started.campaign, id)
-    set({ live: started.campaign, sleep: run, spoolDown: true })
+    // The fitting waits for the arm to get to her (installArrived).
+    set({ live: started.campaign, sleep: run && { ...run, reaching: 0 }, spoolDown: true })
+  },
+  installArrived: () => {
+    const run = get().sleep
+    if (run?.goal === 'install' && run.reaching != null) set({ sleep: { ...run, reaching: undefined } })
   },
   clean: (onPad) => {
     set({ live: cleanPanel(get().live) })
@@ -344,7 +382,7 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     // A debrief already closed stays closed; one for a mission the crash undid goes (it will come again).
     const done = (id: string) => point.missions.some((item) => item.id === id && item.status === 'complete')
     const debriefs = cloneCampaign(get().live).debriefs.filter((item) => done(item.missionId))
-    const live = { ...cloneCampaign(point), log: get().live.log.map((item) => ({ ...item })), debriefs, notice: restartNotice(point), noticeId }
+    const live = { ...cloneCampaign(point), log: get().live.log.map((item) => ({ ...item })), debriefs, notice: restartNotice(point), logOnly: false, noticeId }
     set({ live, spoolDown: true, sleep: null })
     // A reload after a crash must not undo the crash.
     storeResume(cloneCampaign(point), spawnPose(point))
@@ -368,8 +406,8 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
   tag: (view) => {
     set({ live: tagDeposit(get().live, view) })
   },
-  removeWaypoint: (id) => {
-    const live = dropWaypoint(get().live, id)
+  removeWaypoint: (key) => {
+    const live = dropWaypoint(get().live, key)
     if (live !== get().live) set({ live })
   },
   dismiss: (id) => {

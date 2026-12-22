@@ -23,8 +23,10 @@ import { skyAt } from '../game/time.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useGraphics } from '../state/graphics.ts'
+import { cloudDrift } from './clouds.ts'
 import { freeFlyTuning, useFreeFly } from './freeFly.ts'
 import { paintSky, skyDome, skyEnvironment, skyFog } from './skyNodes.ts'
+import { createStars, starRotation } from './stars.ts'
 import { SunShadowNode } from './sunShadowNode.ts'
 
 const skyRadius = 1800
@@ -38,6 +40,7 @@ type SkyProps = {
 /** The sky dome round the camera. The colour is worked out per pixel in src/scene/skyNodes.ts. */
 export function MarsSky() {
   const mesh = useRef<Mesh>(null)
+  const stars = useMemo(() => createStars(skyRadius), [])
   const geometry = useMemo(() => new SphereGeometry(skyRadius, skyWidthSegments, skyHeightSegments), [])
   const material = useMemo(() => {
     const next = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false })
@@ -47,17 +50,27 @@ export function MarsSky() {
 
   useEffect(
     () => () => {
+      stars.geometry.dispose()
+      stars.material.dispose()
+      stars.dispose()
       geometry.dispose()
       material.dispose()
     },
-    [geometry, material],
+    [geometry, material, stars],
   )
 
   useFrame(({ camera }) => {
     mesh.current?.position.copy(camera.position)
+    const seconds = useCampaign.getState().live.absSeconds
+    starRotation(seconds, stars.rotation)
+    cloudDrift.value = seconds * 0.00014
   })
 
-  return <mesh ref={mesh} geometry={geometry} material={material} frustumCulled={false} renderOrder={-2} />
+  return (
+    <mesh ref={mesh} geometry={geometry} material={material} frustumCulled={false} renderOrder={-2}>
+      <primitive object={stars} />
+    </mesh>
+  )
 }
 
 /**
@@ -141,7 +154,7 @@ export function SolLight({ dayHorizon }: SkyProps) {
     }
   }, [scene])
 
-  // Balanced and Quality: a far map of the terrain alone, so ridges and canyon walls cast long shadows.
+  // Quality: a far map of the terrain alone, so ridges and canyon walls cast long shadows.
   const terrainShadows = useRef<SunShadowNode | null>(null)
   useEffect(() => {
     const light = sun.current
@@ -184,10 +197,10 @@ export function SolLight({ dayHorizon }: SkyProps) {
       sunLight.color.set(grade.sun)
       sunLight.intensity = grade.sunIntensity
       // Left on at night: switching it would rebuild every material at dusk and dawn.
-      followSunShadow(sunLight, target, camera.position, grade.direction, preset.shadowMapSize)
+      const ground = followSunShadow(sunLight, target, camera.position, grade.direction, preset.shadowMapSize)
       const far = terrainShadows.current
       if (far) {
-        groundUnder.set(camera.position.x, terrainHeight(camera.position.x, camera.position.z, terrainTuning), camera.position.z)
+        groundUnder.set(camera.position.x, ground, camera.position.z)
         far.follow(groundUnder, sunDirection, terrainShadowTuning.moveBy, terrainShadowTuning.turnBy)
       }
     }
@@ -205,6 +218,7 @@ export function SolLight({ dayHorizon }: SkyProps) {
       {/* Three builds a light's shadow once: a new kind of shadow needs a new light. */}
       <directionalLight
         key={preset.terrainShadowMapSize ? `terrain-${preset.terrainShadowMapSize}` : 'near'}
+        name="sun"
         ref={sun}
         castShadow
         target={target}
@@ -259,4 +273,5 @@ function followSunShadow(
   shadowCam.near = shadowTuning.near
   shadowCam.far = shadowTuning.far + altitude
   shadowCam.updateProjectionMatrix()
+  return ground
 }

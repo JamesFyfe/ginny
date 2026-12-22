@@ -695,6 +695,10 @@ body {
   font-size: 11px;
 }
 
+.hud-scanner.ready {
+  color: var(--ui-text);
+}
+
 /* Right column: menu button and mission card */
 
 .side {
@@ -1566,20 +1570,18 @@ body {
   background: linear-gradient(90deg, var(--ui-accent), #ffd2a8);
 }
 
-/* Sleep prompt, top middle: only up when waiting is long or there is nothing to do */
-
-.sleep-icon {
-  flex: none;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  box-shadow: inset -3px -2px 0 0 var(--ui-accent);
-  transform: rotate(-20deg);
+.workshop-fitting {
+  margin: 0 0 10px;
 }
 
-.sleep-time {
-  color: var(--ui-dim);
-  font-variant-numeric: tabular-nums;
+.workshop-fitting .install-bar {
+  display: block;
+  margin: 6px 0 0;
+}
+
+.workshop-needed,
+.upgrade-reserved {
+  color: var(--ui-warn);
 }
 
 /* Toasts, bottom left: they fade on their own; a find that opens a mission waits for X */
@@ -1606,22 +1608,9 @@ body {
   animation: toast-in-left 0.2s ease-out, toast-fade 20s linear forwards;
 }
 
-.update.sticky {
-  cursor: default;
+.update.find {
   background: var(--ui-bg-strong);
   box-shadow: inset 3px 0 0 var(--ui-mission);
-  animation: toast-in-left 0.2s ease-out;
-}
-
-.update.team,
-.update.lab {
-  box-shadow: inset 3px 0 0 var(--ui-accent);
-}
-
-.update header {
-  display: flex;
-  align-items: center;
-  gap: 8px;
 }
 
 .update p {
@@ -1634,27 +1623,6 @@ body {
   font-size: 11px;
   color: var(--ui-dim);
   font-variant-numeric: tabular-nums;
-}
-
-.update-close {
-  margin-left: auto;
-  padding: 0 6px;
-  border: none;
-  font-size: 16px;
-  line-height: 1;
-  color: var(--ui-dim);
-  background: none;
-}
-
-.update-close:hover {
-  color: var(--ui-text);
-}
-
-.update-key {
-  display: block;
-  margin-top: 4px;
-  font-size: 11px;
-  color: var(--ui-dim);
 }
 
 .updates-foot {
@@ -2199,49 +2167,6 @@ button.danger:hover {
   font-weight: 600;
 }
 
-.sleep-prompt-go {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 12px;
-  border: 0;
-  border-radius: 6px;
-  font-size: 13px;
-  font-weight: 600;
-  color: #1c120c;
-  background: var(--ui-accent);
-}
-
-.sleep-prompt-go:hover {
-  filter: brightness(1.08);
-}
-
-.sleep-prompt-go.secondary {
-  color: var(--ui-text);
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.sleep-prompt-go.secondary:hover {
-  background: rgba(255, 255, 255, 0.18);
-  filter: none;
-}
-
-.sleep-prompt-go kbd {
-  padding: 0 5px;
-  border-radius: 3px;
-  font-size: 11px;
-  background: rgba(0, 0, 0, 0.18);
-}
-
-.sleep-prompt.running .sleep-icon {
-  animation: sleep-breathe 1.6s ease-in-out infinite;
-}
-
-.sleep-prompt.running .sleep-prompt-go {
-  color: var(--ui-text);
-  background: rgba(255, 255, 255, 0.12);
-}
-
 .sleep-prompt.installing {
   min-width: 280px;
 }
@@ -2253,9 +2178,138 @@ button.danger:hover {
   }
 }
 
+/* The sleep card, top middle: one button, the shortest sleep on offer */
+
+.sleep-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 260px;
+  max-width: min(460px, 80vw);
+  padding: 9px 12px 9px 9px;
+  border: 1px solid rgba(240, 164, 106, 0.5);
+  border-radius: 14px;
+  font: inherit;
+  text-align: left;
+  color: var(--ui-text);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(240, 164, 106, 0.22), transparent 60%),
+    linear-gradient(160deg, rgba(44, 28, 22, 0.94), rgba(18, 14, 20, 0.94));
+  backdrop-filter: blur(8px);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.45),
+    0 0 22px rgba(240, 164, 106, 0.22);
+  cursor: pointer;
+  pointer-events: auto;
+  animation:
+    sleep-prompt-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2),
+    sleep-card-glow 3.2s ease-in-out 0.45s infinite;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.sleep-card:hover {
+  transform: translateY(1px);
+  border-color: rgba(255, 196, 150, 0.85);
+}
+
+.sleep-card:active {
+  transform: translateY(2px) scale(0.99);
+}
+
+.sleep-card:focus-visible {
+  outline: 2px solid var(--ui-accent);
+  outline-offset: 3px;
+}
+
+/* A crescent in a warm badge. */
+.sleep-moon {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: linear-gradient(145deg, #f6b47e, #d9783f);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 8px rgba(217, 120, 63, 0.45);
+}
+
+.sleep-moon::before {
+  content: '';
+  position: absolute;
+  top: 9px;
+  left: 9px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  box-shadow: inset -5px -3px 0 0 #2a1810;
+  transform: rotate(-20deg);
+}
+
+.sleep-card-lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sleep-card-action {
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+
+.sleep-card-reason {
+  font-size: 12px;
+  color: var(--ui-dim);
+}
+
+.sleep-card-key {
+  flex: none;
+  min-width: 24px;
+  padding: 3px 7px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--ui-text);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Asleep: the card cools to night and the moon breathes. */
+.sleep-card.running {
+  border-color: rgba(150, 160, 255, 0.45);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgba(120, 130, 255, 0.2), transparent 60%),
+    linear-gradient(160deg, rgba(24, 24, 44, 0.94), rgba(12, 12, 22, 0.94));
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.45),
+    0 0 22px rgba(120, 130, 255, 0.22);
+  animation: sleep-prompt-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+.sleep-card.running .sleep-moon {
+  background: linear-gradient(145deg, #9aa4ff, #5a62c8);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 8px rgba(90, 98, 200, 0.45);
+  animation: sleep-breathe 2.4s ease-in-out infinite;
+}
+
+.sleep-card.running .sleep-moon::before {
+  box-shadow: inset -5px -3px 0 0 #14142a;
+}
+
+@keyframes sleep-card-glow {
+  50% {
+    box-shadow:
+      0 10px 30px rgba(0, 0, 0, 0.45),
+      0 0 34px rgba(240, 164, 106, 0.4);
+  }
+}
+
 @keyframes sleep-breathe {
   50% {
-    opacity: 0.35;
+    opacity: 0.55;
   }
 }
 
@@ -2334,6 +2388,8 @@ button.danger:hover {
   z-index: 2;
   background: #fff;
   pointer-events: none;
+  /* Its own layer, so the fade keeps running while the picture is being rendered. */
+  will-change: opacity;
   animation: shutter-flash 0.26s ease-out forwards;
 }
 

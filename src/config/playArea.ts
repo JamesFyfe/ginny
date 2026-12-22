@@ -34,29 +34,29 @@ export const playArea: PlayAreaLayout = {
   corridors: [
     // Percy's whole drive. Flights leave it by a couple of hundred metres.
     { points: roverRoutePlan, radius: 220 },
-    // Into Quarry, and up Cinder Mons by its ledges.
+    // Into the crater, and up the volcano by its ledges.
     ...offRouteFlights.map((points) => ({ points, radius: 220 })),
-    // Inlet Vallis, both rims: the north rim is the far wall in every canyon picture.
+    // The canyon, both rims: the north rim is the far wall in every canyon picture.
     { points: canyon, radius: 360 },
     // Keep the outlet and both banks on the detailed collision grid.
     { points: mapLayout.tube.points, radius: 150 },
-    // Inlet Wash to the canyon head.
+    // The dry river to the canyon head.
     { points: mapLayout.troughs[0].points, radius: 200 },
   ],
   circles: [
     // The start: the flats and the first missions, out past the old south edge.
     { at: [0, 0], radius: 900 },
-    // Quarry's bowl and rim.
+    // The crater's bowl and rim.
     { at: mapLayout.quarry.at, radius: mapLayout.quarry.radius + 200 },
     // Side trips off the drive.
-    { at: [-402, 1170], radius: 260 }, // Slipface Hollow
+    { at: [-402, 1170], radius: 260 }, // the dunes
     { at: [-655, 625], radius: 220 }, // Fracture pavement
-    { at: [-1158, 1402], radius: 320 }, // Stillwater
-    // Sinter, Umbra and the tube.
+    { at: [-1158, 1402], radius: 320 }, // the lake shore
+    // Sinter, the hot springs and the tube.
     { at: [2700, 1550], radius: 550 },
-    // The foothills and the whole of Cinder Mons.
+    // The foothills and the whole of the volcano.
     { at: [3500, 1700], radius: 760 },
-    { at: mapLayout.volcano.at, radius: mapLayout.volcano.baseRadius + 400 },
+    { at: mapLayout.volcano.at, radius: mapLayout.volcano.baseRadius + mapLayout.volcano.spread + 200 },
   ],
   feather: 140,
   sandSoften: 450,

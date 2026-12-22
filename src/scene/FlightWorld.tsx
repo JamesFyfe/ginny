@@ -30,8 +30,9 @@ import {
   type FlightState,
 } from '../game/flight.ts'
 import { framing, missionById, missions, type CameraView, type ShotDef, type ShutterContext } from '../game/mission.ts'
+import { canCollect } from '../game/lab.ts'
 import { chargeLinkProgress, landOnPadHint, shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
-import { initialPadDeploy, initialPadHold, padHoldsRover, padOpen, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from '../game/padDeploy.ts'
+import { initialPadDeploy, initialPadHold, padHoldsRover, padOpen, padUnlocked, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from '../game/padDeploy.ts'
 import { onRoverPad, overRoverPad, padDistance, yawOnPad, type RoverBody } from '../game/roverPad.ts'
 import { startSampleArm } from './sampleArm.ts'
 import { showPickup } from './pickup.ts'
@@ -68,13 +69,13 @@ import { DustDevil } from './DustDevil.tsx'
 import { emitCount, emitParticle, particleLight, particleWind } from './particlePool.ts'
 import { Particles } from './Particles.tsx'
 import { liftFrom, roverBumps } from './roverGround.ts'
-import { cancelCleaning, cleaningElapsed, markCleaningApplied, roverLive, roverPace, roverTaskHeld, startHandOverArm, useRoverArm, noteRoverDistance, roverDriving } from './roverRig.ts'
+import { armReport, cancelCleaning, cleaningElapsed, finishHandOverArm, tickArmClock, markCleaningApplied, roverLive, roverPace, roverTaskHeld, startHandOverArm, useRoverArm, noteRoverDistance, roverDriving } from './roverRig.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useFlightHud, type CameraMode } from './hud.ts'
 import { Rover } from './Rover.tsx'
 import { RoverRoute } from './RoverRoute.tsx'
 import { DepositFilter } from './DepositFilter.tsx'
-import { filterOverlay, scannerOverlay } from './filterOverlay.ts'
+import { filterOverlay, scannerOverlay, waypointOverlay } from './filterOverlay.ts'
 import { ResourceScanner } from './ResourceScanner.tsx'
 import { cameraDetached } from './freeFly.ts'
 import { FreeFlyCamera } from './FreeFlyCamera.tsx'
@@ -82,9 +83,10 @@ import { SiteFeatures } from './SiteFeatures.tsx'
 import { Soundscape } from './Soundscape.tsx'
 import { Terrain } from './Terrain.tsx'
 import { useFlightInput } from './useFlightInput.ts'
+import { WaypointMarkers } from './WaypointMarkers.tsx'
 import { setWorkshopOpen, useWorkshop } from './workshop.ts'
 import { takeResetRequest, useMenu } from './menu.ts'
-import { aimOnboard, canvasToJpeg, capturePhoto, createOnboardCamera } from './photo.ts'
+import { aimOnboard, canvasToJpeg, capturePhoto, createOnboardCamera, currentExposure, type PhotoExposure } from './photo.ts'
 import { useGallery, type PhotoMeta } from '../state/gallery.ts'
 import { sandboxOn } from '../state/sandbox.ts'
 import { clockAt as solClockAt, formatLocalTime } from '../game/time.ts'
@@ -109,7 +111,7 @@ type SimBag = {
   /** Where the explored mask was last grown, or null to grow it next frame. */
   explored: { x: number; y: number; z: number } | null
   crashTimer: number
-  /** Smoothed rotor power and ground speed for the HUD's Wh/km. */
+  /** Smoothed horizontal speed for the HUD's Wh/km. */
   efficiency: EfficiencyMeter
   /** Percy's deck pad folding away and opening (src/game/padDeploy.ts); null until Percy is first placed. */
   pad: PadDeploy | null
@@ -222,6 +224,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const campaign = useCampaign.getState()
     // The survey view or free fly has the camera: Ginny holds and the keys are theirs.
     const surveying = cameraDetached()
+    // Pictures taken a moment ago, once their flash is on screen. Even while paused: they are already taken.
+    developPictures(gl, scene, drone.current)
     // Only the menu pauses. With the cursor free (Escape) the world runs on and the
     // sticks are idle, so assisted flight holds a hover.
     const paused = useMenu.getState().page != null
@@ -344,7 +348,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // land on it only fully open (padDeploy.ts).
     const padBody = roverSync.current.body
     if (padBody) {
-      const near = { distance: padDistance(padBody, bag.state.position), overPad: overRoverPad(padBody, bag.state.position) }
+      const near = { distance: padDistance(padBody, bag.state.position), overPad: overRoverPad(padBody, bag.state.position), locked: !padUnlocked(useCampaign.getState().live.missions) }
       bag.pad = bag.pad ? stepPadDeploy(bag.pad, { ...near, dt }) : initialPadDeploy(near)
       roverLive.padShare = bag.pad.share
       world.solids?.setPadOpen(padOpen(bag.pad))
@@ -364,8 +368,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     bag.accumulator = advanced.accumulator
     bag.efficiency = stepEfficiencyMeter(
       bag.efficiency,
-      bag.state.crashed ? 0 : flightPowerWatts(bag.state.rotorSpeed, bag.state.velocity, config),
-      bag.state.airborne && !bag.state.crashed ? Math.hypot(bag.state.velocity.x, bag.state.velocity.z) : 0,
+      bag.state.airborne && !bag.state.crashed ? bag.state.velocity : { x: 0, z: 0 },
       dt,
     )
 
@@ -378,7 +381,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const parkedByRover = !state.airborne && !state.crashed && inReach
     // Landed beside Percy instead: E and F only say to land on the pad.
     const besideOnGround = !state.airborne && !state.crashed && !parkedByRover && range.horizontal <= campaignTuning.armRadius
-    const cleaning = superviseCleaning(parkedByRover && !rotorsTurning(state.rotorSpeed), parkedByRover)
+    tickArmClock(dt)
+    const armBusy = superviseArm(parkedByRover && !rotorsTurning(state.rotorSpeed), parkedByRover)
     // On the pad with the rotors stopped and the pack not full: Percy's pad charger
     // rises from the hub, and its power flows once the plug is in (the campaign's charge link).
     {
@@ -407,7 +411,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       const atScienceStop = roverAtScience(useCampaign.getState().live.rover) != null
       // Zero while Percy's work is set aside for Ginny (or it waits for her beside it), then
       // a head turn and a gentle start.
-      const usingPercy = roverTaskHeld() || cleaning
+      const usingPercy = roverTaskHeld() || armBusy
       const waiting = waitingForGinny(useCampaign.getState().live, range.radio, !state.airborne)
       const padDistanceNow = roverSync.current.body
         ? padDistance(roverSync.current.body, state.position)
@@ -420,6 +424,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       }
       const pace = roverPace(atScienceStop, waiting, bag.padHold != null && padHoldsRover(bag.padHold))
       const simulatedDt = Math.min(Math.max(dt, 0), flightFixedDt * 8)
+      // Parked with a sample: Percy's arm comes for it on its own, once it is free. The sample is
+      // Percy's only when the gripper has drawn back with it; leaving first keeps it aboard.
+      const canHandOver = parkedByRover && !rotorsTurning(state.rotorSpeed) && canCollect(useCampaign.getState().live)
+      if (canHandOver && !useRoverArm.getState().job) startHandOverArm()
       const carriedBeforeTick = useCampaign.getState().live.carried.length
       useCampaign.getState().tick({
         dt: simulatedDt,
@@ -431,20 +439,18 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         airborne: state.airborne,
         grounded: !state.airborne,
         onPad: parkedByRover,
+        arm: armReport(),
         // Percy holds still while its arm is busy with Ginny (and a few seconds after,
         // then while it turns to face ahead). Opening the workshop does not stop it.
         // Folding the arm after a science stop is timed in the game rules
         // (roverTuning.stowSeconds), never waited on here.
-        holdRover: cleaning || pace <= 0,
+        holdRover: armBusy || pace <= 0,
         usingPercy,
         roverPace: pace,
         craft: craftNear,
       })
       if (!parkedByRover) setWorkshopOpen(false)
-      // Parked with a sample: Percy takes it on its own, and the arm plays the grab.
-      if (parkedByRover && !rotorsTurning(state.rotorSpeed) && useCampaign.getState().live.carried.length < carriedBeforeTick) {
-        startHandOverArm()
-      }
+      if (useCampaign.getState().live.carried.length < carriedBeforeTick) finishHandOverArm()
       // The gamepad's X shoots through the onboard camera and opens the workshop from the chase view.
       const onboardView = bag.cameraMode === 'drone'
       const photoPressed = frame.photoEdge || (frame.padInteractEdge && onboardView)
@@ -479,10 +485,12 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         shutterPressed = true
         shutterOnboard = onboardView
       }
-      // T: tag the deposit in the middle of the onboard camera's picture, from the ground or the air.
+      // T: a waypoint where the onboard camera points (naming a deposit there), or off with the one there.
       if (frame.tagEdge && !useWorkshop.getState().open && !surveying) {
-        if (onboardView) useCampaign.getState().tag(cameraView(onboard.current, bag.zoom))
-        else useCampaign.getState().notify('Switch to the onboard camera (C) to tag a deposit.')
+        const before = useCampaign.getState().live.waypoints.length
+        useCampaign.getState().tag(onboardView ? cameraView(onboard.current, bag.zoom) : undefined)
+        const after = useCampaign.getState().live.waypoints.length
+        if (after !== before) play(after > before ? 'waypoint' : 'waypointOff')
       }
       // The map's explored ground grows round her, wider the higher she flies.
       if (bag.terminated < 0) exploreAround(bag, craftNear)
@@ -543,13 +551,13 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       setFov(camera, onboardOnScreen ? zoomedFov(cameraTuning.fov, bag.zoom) : cameraTuning.fov)
     }
     if (shutterPressed) {
-      takePicture(gl, scene, onboard.current, group, shutterContext(state, config, onboard.current, bag.zoom), shutterOnboard)
+      takePicture(onboard.current, shutterContext(state, config, onboard.current, bag.zoom), shutterOnboard)
     }
     const roverPoint = roverMiddle(useCampaign.getState().live.rover)
     bag.cameraHeadingDeg = viewHeadingDeg(camera, bag, drawn.yaw)
     useFlightHud.setState({
       ...flightReadout(state, config, terrain),
-      whPerKm: meterWhPerKm(bag.efficiency),
+      whPerKm: meterWhPerKm(bag.efficiency, upgraded),
       bestWhPerKm: bestCruise(upgraded).whPerKm,
       cameraMode: bag.cameraMode,
       controlMode: bag.controlMode,
@@ -584,6 +592,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <RoverRoute />
       <SiteFeatures />
       <DepositFilter />
+      <WaypointMarkers />
       <ResourceScanner />
       <FreeFlyCamera />
       <DustDevil />
@@ -672,25 +681,23 @@ function isReading(shot: ShotDef | undefined): boolean {
  * If it fits a shot on the board, it also counts for that mission and starts sending.
  */
 function takePicture(
-  gl: Parameters<typeof capturePhoto>[0],
-  scene: Parameters<typeof capturePhoto>[1],
-  onboardCamera: Parameters<typeof capturePhoto>[2],
-  body: Group | null,
+  onboardCamera: PerspectiveCamera,
   context: ShutterContext,
   onboardView: boolean,
 ) {
   // An instrument reading is not a picture: no gallery shot, and no camera needed. Samples are F.
   const hit = shutterHit(useCampaign.getState().live, context, 'shutter')
   if (!hit && wantsSample(useCampaign.getState().live)) {
-    useCampaign.getState().notify('Samples are taken with F, landed or hovering low over the site.')
+    useCampaign.getState().notify('Land or hover low, then press F to sample.')
     return
   }
   const noPicture = hit != null ? isReading(hit.def.shots[hit.index]) : wantsReading(useCampaign.getState().live)
   if (!onboardView && !noPicture) {
-    useCampaign.getState().notify('Switch to the onboard camera (C) to take a picture.')
+    useCampaign.getState().notify('Press C for the onboard camera, then P for a photo.')
     return
   }
   play('shutter')
+  if (!noPicture) useGallery.getState().flash()
   if (noPicture) {
     useCampaign.getState().shutter(context)
     return
@@ -713,10 +720,35 @@ function takePicture(
     headingDeg: Math.round(useFlightHud.getState().headingDeg) % 360,
     ...(def ? { mission: def.title, shot: def.shots[shotIndex]?.label } : {}),
   }
-  // The filter's outlines and the scanner's rings are overlays on the screen, not in the picture.
-  const overlays = [filterOverlay.group, scannerOverlay.group].flatMap((group) => (group ? [{ group, visible: group.visible }] : []))
+  const camera = onboardCamera.clone()
+  camera.updateMatrixWorld()
+  exposed.push({ camera, exposure: currentExposure(), meta, frames: flashLeadFrames })
+}
+
+/**
+ * Pictures pressed and not yet rendered. Rendering one holds the frame up (the first can
+ * take a good part of a second while the graphics card gets ready), so the flash goes on
+ * screen first and the picture follows from the camera as it was at the press.
+ */
+const exposed: { camera: PerspectiveCamera; exposure: PhotoExposure; meta: PhotoMeta; frames: number }[] = []
+
+/** Frames between the press and rendering its picture: enough for the flash to be painted. */
+const flashLeadFrames = 2
+
+/** Renders the oldest waiting picture once its flash is up, at most one a frame, and sends it to the gallery. */
+function developPictures(
+  gl: Parameters<typeof capturePhoto>[0],
+  scene: Parameters<typeof capturePhoto>[1],
+  body: Group | null,
+) {
+  if (exposed.length === 0) return
+  for (const item of exposed) item.frames -= 1
+  if (exposed[0].frames > 0) return
+  const { camera, exposure, meta } = exposed.shift()!
+  // The filter's outlines, the scanner's rings and the waypoints are overlays on the screen, not in the picture.
+  const overlays = [filterOverlay.group, scannerOverlay.group, waypointOverlay.group].flatMap((group) => (group ? [{ group, visible: group.visible }] : []))
   for (const { group } of overlays) group.visible = false
-  const shot = capturePhoto(gl, scene, onboardCamera, body)
+  const shot = capturePhoto(gl, scene, camera, body, exposure)
   for (const { group, visible } of overlays) group.visible = visible
   if (!shot) return
   void Promise.all([canvasToJpeg(shot.image), canvasToJpeg(shot.thumb)]).then(([image, thumb]) => {
@@ -725,17 +757,19 @@ function takePicture(
 }
 
 /**
- * Runs Percy's cleaning job: it stops if Ginny leaves or spins up, and clears the
- * panel in the campaign when the puff ends. True while the arm is busy.
+ * Runs Percy's jobs on Ginny: they stop if she leaves or spins up. Cleaning clears the
+ * panel in the campaign when the puff ends; the hand-over ends when the campaign takes
+ * the sample (the tick's arm report). True while the arm is busy.
  */
-function superviseCleaning(allowed: boolean, onPad: boolean): boolean {
+function superviseArm(allowed: boolean, onPad: boolean): boolean {
   const job = useRoverArm.getState().job
   if (!job) return false
-  const elapsed = cleaningElapsed() ?? 0
-  if (!allowed && (!job.applied || job.kind === 'handover')) {
+  if (!allowed && !job.applied) {
     cancelCleaning()
     return false
   }
+  if (job.kind === 'handover') return true
+  const elapsed = cleaningElapsed() ?? 0
   if (!job.applied && elapsed >= cleanTiming.blowEnd) {
     useCampaign.getState().clean(onPad)
     markCleaningApplied()

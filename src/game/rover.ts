@@ -443,7 +443,10 @@ export function roverDrivePlan(
   // the hold: waiting on Percy is the worst case. Ordinary drives to a hold
   // whose mission is not open yet stay on pace, with the usual science stops.
   let pace = roverPaceOf(rover.distance, hold.distance)
-  if (pace === 'behind' && !waiting) pace = 'pace'
+  // The next mission waits on Percy reaching its stop, so nothing else is open: hurry there.
+  const hurry = !waiting && hold.missionId != null && hold.stop > rover.stop
+  if (hurry) pace = 'behind'
+  else if (pace === 'behind' && !waiting) pace = 'pace'
   const def = route.stops[rover.stop]
   const solOk = def?.departSol == null || (now != null && clockAt(now, timeTuning).sol >= def.departSol)
   const destination = hold.waitAt ?? (hold.timed ? hold.distance : route.stopDistances[hold.stop])
@@ -460,7 +463,6 @@ export function roverDrivePlan(
       const budget = minutes * roverPaceTuning.timedLead * 60 * timeTuning.clockRate
       deadline = now + wallSecondsToDrive(now, Math.max(0, budget - used))
     }
-    const hurry = !waiting && hold.stop > rover.stop
     const pace: RoverPace = hurry ? 'behind' : 'pace'
     const timed: RoverDrivePlan = {
       holdAt: hold.distance,
@@ -493,7 +495,7 @@ export function roverDrivePlan(
     missionId: hold.missionId,
     pace,
     science: scienceModeOf(pace),
-    speed: screenSpeed(pace) / timeTuning.clockRate,
+    speed: (hurry ? roverPaceTuning.timedMaxSpeed : screenSpeed(pace)) / timeTuning.clockRate,
     canDepart,
   }
 }

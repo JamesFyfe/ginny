@@ -2,8 +2,8 @@
   {
     "id": "test-flight",
     "title": "Check on Percy",
-    "briefing": "Make sure Percy came through the landing in one piece. No flying yet: from where you sit on the ground beside it, press C for the onboard camera, aim at the rover with the mouse, and press P. The picture sends from there.",
-    "objective": "Photograph Percy from where you sit (C, then P).",
+    "briefing": "Stay on the ground beside Percy. Press C for the onboard camera, aim at Percy with the mouse and press P to take a photo.",
+    "objective": "Photograph Percy from the ground (C, then P).",
     "stop": 0,
     "purpose": ["capability"],
     "shots": [
@@ -21,7 +21,7 @@
   {
     "id": "five-metre-hop",
     "title": "First hop",
-    "briefing": "Time to fly properly. Hold Space to lift off and climb to 5 metres, then ease off the power and settle back onto the ground. Percy's pad does not count for this one.",
+    "briefing": "Hold Space to climb to 5 m. Use Left Shift to ease down onto open ground, clear of Percy's pad.",
     "objective": "Climb to 5 m, then land on the ground.",
     "stop": 0,
     "purpose": ["capability"],
@@ -42,14 +42,14 @@
   {
     "id": "first-hop",
     "title": "Land on the hill",
-    "briefing": "Look for a low hill {dist:first-hop} {dir:first-hop} of Percy. Brown stones ring the flat top of the west ridge. Set down anywhere inside the ring, with Percy behind you.",
-    "objective": "Land on the west ridge, {dist:first-hop} {dir:first-hop} of the pad.",
+    "briefing": "Fly {dist:first-hop} {dir:first-hop} of Percy to the nearest hill. Land anywhere on its flat top.",
+    "objective": "Land on top of the hill.",
     "stop": 0,
     "purpose": ["capability"],
     "requires": ["five-metre-hop"],
     "shots": [
       {
-        "label": "Land on the west ridge",
+        "label": "Land on the hill",
         "site": "first-hop",
         "radius": 9,
         "arrive": true
@@ -59,8 +59,8 @@
   },
   {
     "id": "land-on-pad",
-    "title": "Land on Percy and charge",
-    "briefing": "From the ridge, fly {dist:first-hop>pad} {dir:first-hop>pad} back to Percy. A round deck opens over its rear wheels as you approach. Land between the green lights and stop the rotors: the pad charger rises and plugs in. Charge to 90% before Percy sets off for Silt Flats. The pad is also where Percy charges you, takes samples and runs the workshop.",
+    "title": "Percy's Pad",
+    "briefing": "Fly {dist:first-hop>pad} {dir:first-hop>pad} from the hill to Percy. Land between the green lights on the rear deck. Hold Left Shift to stop the rotors. Charge to 90%.",
     "objective": "Land on Percy's deck pad and charge to 90%.",
     "stop": 0,
     "purpose": ["capability"],
@@ -81,8 +81,8 @@
   {
     "id": "ventifacts",
     "title": "Ventifacts",
-    "briefing": "Percy sets off for Silt Flats and stops {dist:pad>percy} {dir:pad>percy} of the pad to wait for you. The biggest cluster of wind-cut rocks round the pad lies just east of its drive, {dist:ventifacts} {dir:ventifacts} of where it stops, grooved faces turned into the north wind. Photograph them from within 10 m, at least 5 metres off the rocks.",
-    "objective": "Photograph the wind-cut rocks from within 10 m, at least 5 m away.",
+    "briefing": "Percy stops {dist:pad>percy} {dir:pad>percy} from the launch pad. Find the grooved rocks {dist:ventifacts} {dir:ventifacts} of that stop. Photograph them from 5–10 m away.",
+    "objective": "Photograph the grooved rocks from 5–10 m away.",
     "stop": 0,
     "holdAt": 0.25,
     "minutes": 2.5,
@@ -90,7 +90,7 @@
     "requires": ["land-on-pad"],
     "shots": [
       {
-        "label": "Photograph the ventifacts from within 10 m",
+        "label": "Photograph the grooved rocks",
         "site": "ventifacts",
         "maxRange": 10,
         "standOff": 5,
@@ -103,8 +103,8 @@
   {
     "id": "dust-devil-tracks",
     "title": "Dust-devil tracks",
-    "briefing": "A dust devil strips away the pale surface dust. Photograph the dark streak just west of Percy's drive, {dist:tracks-1} {dir:tracks-1} of where Percy stops next, then the separate streak east of the drive, {dist:tracks-1>tracks-2} {dir:tracks-1>tracks-2} of the first.",
-    "objective": "Photograph two dust-devil tracks at least 50 m apart.",
+    "briefing": "Photograph the dark streak {dist:tracks-1} {dir:tracks-1} of Percy's next stop, then the second {dist:tracks-1>tracks-2} {dir:tracks-1>tracks-2} of the first. Climb to at least 20 m to see each track's shape, and stay almost over it.",
+    "objective": "Photograph both dark tracks from nearly overhead, at least 20 m up.",
     "stop": 0,
     "holdAt": 0.5,
     "minutes": 3.5,
@@ -114,11 +114,15 @@
       {
         "label": "First track",
         "site": "tracks-1",
+        "minAgl": 20,
+        "maxRange": 35,
         "bytes": 1100000
       },
       {
         "label": "Second track",
         "site": "tracks-2",
+        "minAgl": 20,
+        "maxRange": 35,
         "bytes": 1100000
       }
     ],
@@ -127,7 +131,7 @@
   {
     "id": "backup-cell",
     "title": "Spare cell",
-    "briefing": "Percy carried a spare battery cell for you all the way from Earth. Catch it on its drive, land on its pad, stop the rotors, press E to open the workshop and fit the Backup cell. Percy keeps driving with you aboard. The workshop is where every later upgrade goes on.",
+    "briefing": "Land on Percy's pad and stop the rotors. Press E to open the workshop and fit the Backup cell.",
     "objective": "Land on Percy's pad, press E and fit the Backup cell.",
     "stop": 0,
     "purpose": ["capability", "upgrade"],
@@ -145,8 +149,8 @@
   {
     "id": "basalt-sand",
     "title": "Basalt sand",
-    "briefing": "A dark drift of basalt sand lies just west of Percy's drive, {dist:basalt-sand} {dir:basalt-sand} of Silt Flats, where Percy stops next. Buy the Sample scoop at the workshop, then land or hover low on the drift and press F to scoop a cup. Percy's arm takes it off you on the pad. The sand is workshop stock for legs and battery packs.",
-    "objective": "Scoop the dark basalt-sand drift {dist:basalt-sand} {dir:basalt-sand} of Silt Flats.",
+    "briefing": "Fit the Sample scoop in the workshop. Find the dark drift {dist:basalt-sand} {dir:basalt-sand} of the next stop, on the flats. Land or hover low and press F. Then land on Percy's pad, stop the rotors and let the arm take the sample.",
+    "objective": "Scoop basalt sand and let Percy's arm collect it.",
     "stop": 0,
     "holdAt": 1,
     "minutes": 3.5,
@@ -158,7 +162,7 @@
       "material": "basalt-sand",
       "name": "Basalt sand",
       "minutes": 10,
-      "result": "Dark basalt sand: pyroxene, feldspar and a little olivine, ground from the crust by impacts and wind. Percy's workshop uses it for Ginny's battery pack and thicker legs."
+      "result": "The grains contain pyroxene, feldspar and a little olivine."
     },
     "shots": [
       {
@@ -173,10 +177,10 @@
   {
     "id": "spherule-patch",
     "title": "Spherule patch",
-    "briefing": "The biggest dark stain of small round grains lies {dist:stop>spherules} {dir:stop>spherules} of Silt Flats, at the south foot of the hummock. Land or hover low on it and scoop some. The glass is also workshop stock.",
-    "objective": "Scoop grains from the dark patch, then land on Percy's pad and stop the rotors.",
+    "briefing": "Find the dark patch {dist:spherules} {dir:spherules} of Percy's next stop, at the foot of the mound. Scoop the grains. Land on Percy's pad, stop the rotors and let the arm take the sample.",
+    "objective": "Scoop grains from the dark patch, then let Percy's arm collect them.",
     "stop": 1,
-    "holdAt": 0.1,
+    "holdAt": "butte-east",
     "minutes": 3.5,
     "purpose": ["story", "resource"],
     "requires": ["basalt-sand"],
@@ -186,7 +190,7 @@
       "material": "spherule-glass",
       "name": "Spherule glass",
       "minutes": 15,
-      "result": "The grains are glass beads, quenched from rock that melted in an impact and sprayed into the air as droplets. Their chemistry matches the deep rock of a big crater, not the silt they lie on, and the nearest crater big enough to throw them this far is Quarry, to the west. Nothing here says water yet: this is ground shaped by wind and impacts."
+      "result": "These glass beads formed as droplets of molten rock cooled in flight. Their composition points to the impact that made the crater to the west."
     },
     "shots": [
       {
@@ -199,19 +203,47 @@
     "insight": 20
   },
   {
+    "id": "route-bend",
+    "title": "Scout Percy's path",
+    "briefing": "Percy has stopped: the butte ahead hides both ways round it. Climb until your altitude is at least 50 m. Photograph the south route {dist:route-south} {dir:route-south} of Percy, then the north route {dist:route-south>route-north} {dir:route-south>route-north} of the first. The altitude counts from the landing site, so high ground helps.",
+    "objective": "Photograph the south route, then the north, from an altitude of at least 50 m.",
+    "stop": 1,
+    "holdAt": "butte-east",
+    "minutes": 4,
+    "purpose": ["percy", "science"],
+    "requires": ["spherule-patch"],
+    "finds": ["route-split"],
+    "shots": [
+      {
+        "label": "South route",
+        "site": "route-south",
+        "minAltitude": 50,
+        "bytes": 1500000
+      },
+      {
+        "label": "North route",
+        "site": "route-north",
+        "minAltitude": 50,
+        "bytes": 1500000
+      }
+    ],
+    "insight": 22
+  },
+  {
     "id": "float-rock",
     "title": "Float rock",
-    "briefing": "A lone black boulder {dist:float-rock} {dir:float-rock} of Percy matches none of the local rock. Photograph it, landed or from the air. It is too hard for the scoop.",
-    "objective": "Photograph the dark boulder {dist:float-rock} {dir:float-rock}, landed or in the air.",
+    "briefing": "Find the lone black boulder {dist:float-rock} {dir:float-rock} of Percy, out on the open flats. Photograph it from within 10 m, on the ground or in the air.",
+    "objective": "Photograph the black boulder from within 10 m.",
     "stop": 1,
-    "holdAt": 0.4,
+    "holdAt": 0.35,
     "minutes": 2.5,
     "purpose": ["story"],
-    "requires": ["spherule-patch"],
+    "requires": ["route-bend"],
     "shots": [
       {
         "label": "Photograph the boulder",
         "site": "float-rock",
+        "maxRange": 10,
         "orLanded": true,
         "bytes": 1800000,
         "subjectHeight": 1.2
@@ -222,16 +254,16 @@
   {
     "id": "pedestal-crater",
     "title": "Pedestal crater",
-    "briefing": "The crater {dist:pedestal-crater} {dir:pedestal-crater} of Percy stands on a platform the wind carved round it. Photograph all of it from 60 m above.",
-    "objective": "Photograph the whole crater from at least 50 m above, {dist:pedestal-crater} {dir:pedestal-crater}.",
+    "briefing": "Fly {dist:pedestal-crater} {dir:pedestal-crater} of Percy. From at least 50 m up, fit the whole crater in one overhead photo.",
+    "objective": "Photograph the whole crater from at least 50 m up.",
     "stop": 1,
-    "holdAt": 0.65,
+    "holdAt": 0.6,
     "minutes": 2.5,
     "purpose": ["science"],
     "requires": ["float-rock"],
     "shots": [
       {
-        "label": "Photograph the whole crater from 50 m above",
+        "label": "Frame the whole crater",
         "site": "pedestal-crater",
         "minAgl": 50,
         "bytes": 3000000,
@@ -244,8 +276,8 @@
   {
     "id": "secondary-chain",
     "title": "Secondary chain",
-    "briefing": "A line of small craters points back to Quarry, where the boulders that made them came from. Photograph the first {dist:chain-1} {dir:chain-1} of Percy, then the far one {dist:chain-1>chain-2} {dir:chain-1>chain-2} of the first. The far one is past radio range and a charge away: land out there to recharge.",
-    "objective": "Photograph the near crater, then the far one. Recharge out there, then fly back into range.",
+    "briefing": "Follow the chain towards the big crater. Photograph the small crater {dist:chain-1} {dir:chain-1} of Percy, then the one {dist:chain-1>chain-2} {dir:chain-1>chain-2} of the first. Land to recharge there and fly back into radio range to send both photos.",
+    "objective": "Photograph both craters, then return to radio range.",
     "stop": 1,
     "holdAt": 1,
     "minutes": 8,
@@ -268,10 +300,10 @@
   {
     "id": "rounded-pebbles",
     "title": "Rounded pebbles",
-    "briefing": "Percy found rounded pebbles in the rock. A patch of pale gravel shows on a knoll {dist:knoll-top} {dir:knoll-top} of Percy. Photograph the patch from within 10 m, then scoop pebbles there. The pebbles are also workshop stock.",
-    "objective": "Photograph the pebble patch from within 10 m, then scoop pebbles there.",
+    "briefing": "Percy just ground into a rock and found rounded pebbles cemented inside. Loose ones should have weathered out of the same bed on the hillside and collected below it. Look for a pale patch of gravel at the foot of the hill, just {dir:knoll-top} of Percy's next stop. Photograph it from within 10 m, then scoop a sample.",
+    "objective": "Photograph the gravel from within 10 m, then scoop it.",
     "stop": 2,
-    "holdAt": 0.2,
+    "holdAt": "knoll-top",
     "minutes": 4,
     "purpose": ["story", "resource"],
     "requires": ["secondary-chain"],
@@ -280,9 +312,9 @@
     "sample": {
       "id": "knoll-pebbles",
       "material": "river-pebbles",
-      "name": "Knoll pebbles",
+      "name": "Hill pebbles",
       "minutes": 15,
-      "result": "The pebbles are smoothed on every side and sorted by size, the way stones end up after rolling kilometres along a riverbed. Their dark coatings are rich in iron and manganese oxides. A river once flowed across this ground, and the knolls are its gravel, left standing after the wind took the softer ground around them."
+      "result": "The pebbles are smooth on all sides and sorted by size, typical of river gravel. The workshop can extract iron from their coatings."
     },
     "shots": [
       {
@@ -303,44 +335,18 @@
     "insight": 30
   },
   {
-    "id": "route-bend",
-    "title": "Scout Percy's path",
-    "briefing": "Percy has stopped just east of Fork Butte, heading west for Quarry's rim, and the butte blocks its view: it cannot tell which way round is safe to drive. Climb to at least 50 m and photograph both ways round: the south side, left as Percy faces the rim, {dist:route-south} {dir:route-south} of Percy, then the north side, right as it faces the rim, {dist:route-south>route-north} {dir:route-south>route-north} of the first. Percy takes the way your pictures show is clear.",
-    "objective": "From 50 m up, photograph the way round south of the butte, then the way round north of it.",
+    "id": "island-tops",
+    "title": "Island tops",
+    "briefing": "Land on the flat top of the north hill, {dist:knoll-summit-1} {dir:knoll-summit-1} of Percy.",
+    "objective": "Land on top of the north hill.",
     "stop": 2,
-    "holdAt": "butte-east",
-    "minutes": 3,
-    "purpose": ["percy", "science"],
+    "holdAt": 0.74,
+    "minutes": 5,
+    "purpose": ["capability"],
     "requires": ["rounded-pebbles"],
     "shots": [
       {
-        "label": "South way round (left)",
-        "site": "route-south",
-        "minAgl": 50,
-        "bytes": 1500000
-      },
-      {
-        "label": "North way round (right)",
-        "site": "route-north",
-        "minAgl": 50,
-        "bytes": 1500000
-      }
-    ],
-    "insight": 22
-  },
-  {
-    "id": "island-tops",
-    "title": "Island tops",
-    "briefing": "The knolls stand like islands above the old riverbed. Land on the north knoll summit, {dist:knoll-summit-1} {dir:knoll-summit-1} of Percy.",
-    "objective": "Land on the north knoll summit.",
-    "stop": 2,
-    "holdAt": 0.7,
-    "minutes": 3.5,
-    "purpose": ["capability"],
-    "requires": ["route-bend"],
-    "shots": [
-      {
-        "label": "North knoll summit",
+        "label": "North hill summit",
         "site": "knoll-summit-1",
         "radius": 8,
         "arrive": true
@@ -351,11 +357,11 @@
   {
     "id": "boulder-tracks",
     "title": "Boulder tracks",
-    "briefing": "Boulders rolling down a knoll {dist:boulder-track-1} {dir:boulder-track-1} of Percy left a line of dark stones on the slope. Photograph the track in one picture.",
-    "objective": "Photograph the boulder track on the knoll slope.",
+    "briefing": "Find the line of dark stones on the hill {dist:boulder-track-1} {dir:boulder-track-1} of the crater rim, Percy's next stop. Fit the whole track in one photo.",
+    "objective": "Photograph the boulder track on the hillside.",
     "stop": 2,
     "holdAt": 1,
-    "minutes": 2.5,
+    "minutes": 5,
     "purpose": ["science"],
     "requires": ["island-tops"],
     "shots": [
@@ -370,8 +376,8 @@
   {
     "id": "wall-strata",
     "title": "Wall strata",
-    "briefing": "Quarry's east wall, {dist:quarry-east-wall} {dir:quarry-east-wall} of Percy, is a clean cut through thin, even layers. Photograph it at three heights, low to high.",
-    "objective": "Photograph the east wall at three heights, in order: 3–20 m, 20–40 m, 40–70 m up.",
+    "briefing": "Percy is parked on the crater's lip. Drop over the edge to the wall {dist:quarry-east-wall} {dir:quarry-east-wall} of Percy. Photograph the layers at 3–20 m, 20–40 m and 40–70 m, in that order. Stay in the crater until all three are done: the photos send from there, and you can land on the floor to charge in the sun.",
+    "objective": "Photograph the crater wall at 3–20 m, 20–40 m and 40–70 m.",
     "stop": 3,
     "purpose": ["science"],
     "requires": ["boulder-tracks"],
@@ -409,8 +415,8 @@
   {
     "id": "hematite-nodules",
     "title": "Hematite nodules",
-    "briefing": "Look for grey nodules {dist:hematite-nodules} {dir:hematite-nodules} of Percy on Quarry's floor, just south-east of the light mud patch. Scoop a handful for the workshop. The drill needs their iron.",
-    "objective": "Scoop the grey nodules on Quarry's floor.",
+    "briefing": "Fly down to the crater floor and scoop the grey nodules {dist:hematite-nodules} {dir:hematite-nodules} of Percy, just south-east of the pale mud. Charge in the sun on the floor before the climb back to Percy.",
+    "objective": "Scoop the grey nodules on the crater floor.",
     "stop": 3,
     "purpose": ["resource", "upgrade"],
     "requires": ["wall-strata"],
@@ -420,7 +426,7 @@
       "material": "hematite",
       "name": "Hematite nodules",
       "minutes": 10,
-      "result": "Small grey balls of iron oxide, grown in wet sediment where groundwater seeped through, then weathered out loose. Percy's workshop uses them for the Drill sampler and dense cells."
+      "result": "The nodules are hematite, an iron oxide that grew inside wet sediment."
     },
     "shots": [
       {
@@ -430,13 +436,13 @@
         "sample": "scoop"
       }
     ],
-    "insight": 16
+    "insight": 30
   },
   {
     "id": "quarry-floor",
-    "title": "Quarry floor",
-    "briefing": "Quarry's floor lies {dist:quarry-floor} {dir:quarry-floor} of Percy, nearly 70 metres down. Land on the grey clay patch on its east side, drill a core from the fine layers and bring it back up. The clay is also workshop stock. The floor gets full sun: charge there before the climb out.",
-    "objective": "Land on Quarry's floor, drill a core, and bring it to Percy.",
+    "title": "Crater floor",
+    "briefing": "Fly down to the grey patch {dist:quarry-floor} {dir:quarry-floor} of Percy on the crater floor. Land and press F to drill a core. Stay down there and charge in the sun until the pack is full, then climb back to Percy.",
+    "objective": "Land on the crater floor, drill a core, and bring it to Percy.",
     "stop": 3,
     "purpose": ["story", "resource"],
     "requires": ["hematite-nodules"],
@@ -444,9 +450,9 @@
     "sample": {
       "id": "quarry-mud",
       "material": "clay",
-      "name": "Quarry floor mud",
+      "name": "Crater floor mud",
       "minutes": 20,
-      "result": "The core is mudstone: grains finer than flour, in hundreds of layers thinner than a fingernail, with no ripples or cross-beds from currents. Mud this fine only settles out of water that is standing still. Something held quiet water in this crater for a long time."
+      "result": "The core contains hundreds of paper-thin layers of mudstone. The workshop can use the clay in solar panel coatings."
     },
     "shots": [
       {
@@ -461,7 +467,7 @@
   {
     "id": "lobate-ejecta",
     "title": "Lobate ejecta",
-    "briefing": "Quarry's ejecta spread in rounded lobes, as if they flowed like mud. Photograph the dark blocks on the brown south-east lobe {dist:ejecta-1} {dir:ejecta-1} of Percy from above, high enough to see its edge.",
+    "briefing": "Fly {dist:ejecta-1} {dir:ejecta-1} of Percy to the brown lobe south-east of the crater. Photograph the dark blocks and the curved edge from above.",
     "objective": "Photograph the south-east ejecta lobe from above.",
     "stop": 3,
     "purpose": ["science"],
@@ -478,8 +484,8 @@
   {
     "id": "dust-devil",
     "title": "Dust devil",
-    "briefing": "A big dust devil has spun up near Percy on the plain. Photograph the whole column while it lasts, then a closer shot from low down. The wind near it is fierce, and inside it would tear Ginny apart: keep clear of the column.",
-    "objective": "Photograph the dust devil whole, then from low down, before it breaks up. Keep clear of the column.",
+    "briefing": "Near Percy, photograph the whole column from within 220 m. Then get within 70 m and shoot from 15 m up or lower. Entering the column destroys Ginny.",
+    "objective": "Photograph the whole dust devil, then take a low close-up. Avoid the column.",
     "stop": 3,
     "purpose": ["science", "capability"],
     "urgent": "fleeting",
@@ -487,14 +493,14 @@
     "lifeSols": 0.1,
     "shots": [
       {
-        "label": "The whole column",
+        "label": "Whole column",
         "frame": "dust-devil",
         "whole": true,
         "maxRange": 220,
         "bytes": 2500000
       },
       {
-        "label": "Close in, low",
+        "label": "Low close-up",
         "frame": "dust-devil",
         "maxAgl": 15,
         "maxRange": 70,
@@ -507,8 +513,8 @@
   {
     "id": "two-benches",
     "title": "Two benches",
-    "briefing": "Two flat benches step up from the shore. Land on the brown patch {dist:bench-lower} {dir:bench-lower} of Percy, then the pale patch {dist:bench-lower>bench-upper} {dir:bench-lower>bench-upper} of the lower bench. Take a spectrometer reading on each.",
-    "objective": "Land on the lower bench, then the upper bench, and take a spectrometer reading on each.",
+    "briefing": "Land on the brown bench {dist:bench-lower} {dir:bench-lower} of Percy, then the pale bench {dist:bench-lower>bench-upper} {dir:bench-lower>bench-upper} of the first. Press P on each for a spectrometer reading.",
+    "objective": "Land and press P on each bench, lower first.",
     "stop": 4,
     "purpose": ["story", "science"],
     "requires": ["lobate-ejecta"],
@@ -536,8 +542,8 @@
   {
     "id": "carbonate-vein",
     "title": "Carbonate vein",
-    "briefing": "Percy's core cut a pale carbonate vein, a sign of water rich in carbon dioxide. Start at its eastern end {dist:vein-1} {dir:vein-1} of Percy with a close photo, then a second {dist:vein-1>vein-2} {dir:vein-1>vein-2} of the first.",
-    "objective": "Two close photos along the pale vein.",
+    "briefing": "Photograph the pale vein up close at its east end, {dist:vein-1} {dir:vein-1} of Percy. Take a second close-up {dist:vein-1>vein-2} {dir:vein-1>vein-2} of the first.",
+    "objective": "Take two close-ups along the pale vein.",
     "stop": 4,
     "purpose": ["science"],
     "requires": ["two-benches"],
@@ -561,8 +567,8 @@
   {
     "id": "carbonate-sample",
     "title": "Carbonate sample",
-    "briefing": "Pale carbonate rock shows on the upper bench {dist:carbonate-sample} {dir:carbonate-sample} of Percy, along the old shore. Drill a core for the workshop's Camera II lens.",
-    "objective": "Drill the upper-bench carbonate.",
+    "briefing": "Land on the pale rock {dist:carbonate-sample} {dir:carbonate-sample} of Percy on the upper bench. Drill a core.",
+    "objective": "Drill a core on the upper bench.",
     "stop": 4,
     "purpose": ["resource"],
     "requires": ["carbonate-vein"],
@@ -572,7 +578,7 @@
       "material": "carbonate",
       "name": "Upper-bench carbonate",
       "minutes": 15,
-      "result": "Pale carbonate: carbon dioxide bound up with magnesium and iron, grown where water met the rock at the lake's edge. Percy's workshop uses it in the Camera II lens."
+      "result": "The core contains magnesium-rich carbonate. The workshop uses it for the Camera II lens mount."
     },
     "shots": [
       {
@@ -587,8 +593,8 @@
   {
     "id": "ripples",
     "title": "Ripple wavelength",
-    "briefing": "Sand ripples floor Slipface Hollow, {dist:ripples-1} {dir:ripples-1} of Percy. Their spacing gives today's wind. Photograph one patch from under 6 metres, then scoop a cup of the dark ripple sand. The magnetite is workshop stock for the charge gear.",
-    "objective": "Photograph the ripples from under 6 m, and scoop the sand.",
+    "briefing": "Find the ripples {dist:ripples-1} {dir:ripples-1} of Percy in the dunes. Photograph them from 6 m up or lower, then scoop the dark sand.",
+    "objective": "Photograph the ripples from 6 m up or lower, then scoop the sand.",
     "stop": 4,
     "purpose": ["science", "resource"],
     "requires": ["carbonate-sample"],
@@ -598,7 +604,7 @@
       "material": "magnetite",
       "name": "Ripple sand",
       "minutes": 10,
-      "result": "Basalt sand, rich in olivine and magnetite: the dark grains the wind sorts onto ripple crests. The magnetite is strongly magnetic, and Percy can press it into cores for Ginny's charge gear."
+      "result": "The sand contains olivine and magnetite. The workshop uses magnetite in charging gear."
     },
     "shots": [
       {
@@ -620,8 +626,8 @@
   {
     "id": "inverted-channel",
     "title": "Inverted channel",
-    "briefing": "The ridge {dist:inverted-channel} {dir:inverted-channel} of Percy was a river channel, left standing when the wind stripped the plain. Land on its crest and drill the capping rock.",
-    "objective": "Land on the ridge {dist:inverted-channel} {dir:inverted-channel} and drill a sample.",
+    "briefing": "Land on the ridge crest {dist:inverted-channel} {dir:inverted-channel} of Percy and drill through the hard cap.",
+    "objective": "Land on the ridge and drill the cap.",
     "stop": 4,
     "purpose": ["science"],
     "requires": ["ripples"],
@@ -631,7 +637,7 @@
       "material": "hematite",
       "name": "Channel sandstone",
       "minutes": 15,
-      "result": "Cross-bedded sandstone: grains laid in sloping sheets by a current, then cemented by minerals from groundwater. The ridge is the river's own bed, left upside down by erosion. The cross-beds dip toward the lake, so the river flowed into it."
+      "result": "The sandstone contains sloping layers of sand cemented together. They dip towards the lake."
     },
     "shots": [
       {
@@ -646,14 +652,14 @@
   {
     "id": "foresets",
     "title": "Foresets",
-    "briefing": "Kite Butte's face shows foresets, the tilted beds a river lays down where it enters a lake. Photograph them from the viewpoint {dist:foresets} {dir:foresets} of Percy, 8 to 25 metres up.",
-    "objective": "From the viewpoint, 8–25 m up, photograph the butte's tilted beds.",
+    "briefing": "Fly to the viewpoint {dist:foresets} {dir:foresets} of Percy. Photograph the tilted layers on the mesa from 8–25 m up.",
+    "objective": "Photograph the tilted beds from 8–25 m up.",
     "stop": 5,
     "purpose": ["story", "science"],
     "requires": ["inverted-channel"],
     "shots": [
       {
-        "label": "The foresets",
+        "label": "Tilted beds",
         "site": "foresets",
         "radius": 30,
         "minAgl": 8,
@@ -666,9 +672,9 @@
   },
   {
     "id": "butte-mudstone",
-    "title": "Butte-top mudstone",
-    "briefing": "Kite Butte's small, cliff-edged top, {dist:butte-top} {dir:butte-top} of Percy, is grey lake mudstone, the rock that keeps organics best. Land on it and drill a core.",
-    "objective": "Land on the butte top and drill a core.",
+    "title": "Mesa mudstone",
+    "briefing": "Land on the small grey summit of the mesa, {dist:butte-top} {dir:butte-top} of Percy. Drill a core near the centre.",
+    "objective": "Land on top of the mesa and drill a core.",
     "stop": 5,
     "purpose": ["story"],
     "requires": ["foresets"],
@@ -676,13 +682,13 @@
     "sample": {
       "id": "butte-mudstone",
       "material": "clay",
-      "name": "Butte mudstone",
+      "name": "Mesa mudstone",
       "minutes": 30,
-      "result": "Percy finds organic molecules in the mudstone: a weak signal, a few simple kinds of carbon compound. That is exciting but not yet meaningful, because meteorites have rained this kind of carbon onto Mars for billions of years. To tell the difference we need rock that was buried fast and kept from radiation."
+      "result": "Percy detected traces of simple organic molecules in the mudstone."
     },
     "shots": [
       {
-        "label": "Drill the butte top",
+        "label": "Drill the mesa top",
         "site": "butte-top",
         "radius": 6,
         "sample": "drill"
@@ -692,15 +698,15 @@
   },
   {
     "id": "the-gate",
-    "title": "The Gate",
-    "briefing": "The Gate cuts through the scarp {dist:the-gate} {dir:the-gate} of Percy. Photograph its walls from 15 to 40 metres up, then fly back into Percy's sight to send.",
-    "objective": "Inside the Gate, 15–40 m up, photograph the walls; send from in sight of Percy.",
+    "title": "Canyon entrance",
+    "briefing": "Enter the canyon {dist:the-gate} {dir:the-gate} of Percy. Photograph the walls from 15–40 m up. Fly back into sight of Percy to send the photo.",
+    "objective": "Photograph the walls from 15–40 m up. Return to radio range.",
     "stop": 6,
     "purpose": ["story", "science"],
     "requires": ["butte-mudstone"],
     "shots": [
       {
-        "label": "The Gate walls",
+        "label": "Entrance walls",
         "site": "the-gate",
         "radius": 90,
         "minAgl": 15,
@@ -713,27 +719,27 @@
   },
   {
     "id": "stair-scout",
-    "title": "The Stair",
-    "briefing": "The Stair is Percy's only ramp up the scarp. Photograph it from above at its foot, {dist:stair-1} {dir:stair-1} of Percy, then the middle {dist:stair-1>stair-2} {dir:stair-1>stair-2} of the foot, then the top {dist:stair-2>stair-3} {dir:stair-2>stair-3} beyond the middle.",
-    "objective": "Scout: photograph the Stair at its foot, middle and top, from above, in order.",
+    "title": "The ramp",
+    "briefing": "Photograph the ramp from above. Start at the foot {dist:stair-1} {dir:stair-1} of Percy, then the middle {dist:stair-1>stair-2} {dir:stair-1>stair-2} of the foot and the top {dist:stair-2>stair-3} {dir:stair-2>stair-3} of the middle.",
+    "objective": "Photograph the ramp from above, from bottom to top.",
     "stop": 6,
     "purpose": ["percy"],
     "requires": ["the-gate"],
     "shots": [
       {
-        "label": "Stair foot",
+        "label": "Ramp foot",
         "site": "stair-1",
         "overhead": true,
         "bytes": 1500000
       },
       {
-        "label": "Stair middle",
+        "label": "Ramp middle",
         "site": "stair-2",
         "overhead": true,
         "bytes": 1500000
       },
       {
-        "label": "Stair top",
+        "label": "Ramp top",
         "site": "stair-3",
         "overhead": true,
         "bytes": 1500000
@@ -744,20 +750,20 @@
   {
     "id": "canyon-section",
     "title": "Canyon section",
-    "briefing": "The Amphitheater's north wall holds the river's whole history. Land on the Sunbar, the pale sand bar {dist:sunbar} {dir:sunbar} of the canyon mouth, then photograph the wall {dist:sunbar>north-wall} {dir:sunbar>north-wall} of the bar at four heights, low to high. On a stock pack, land at the Temple's foot on the way and charge in the sun. Files send once Percy can see you.",
-    "objective": "Land on the Sunbar, then photograph the north wall at four heights, low to high.",
+    "briefing": "Land on the pale sand bar {dist:sunbar} {dir:sunbar} of the canyon mouth. The north wall is {dist:sunbar>north-wall} {dir:sunbar>north-wall} of the bar. Photograph it at four heights, bottom to top. With the standard battery, recharge by the rock tower on the way.",
+    "objective": "Land on the sand bar, then photograph the north wall at four heights, low to high.",
     "stop": 6,
     "purpose": ["story", "science"],
     "requires": ["stair-scout"],
     "shots": [
       {
-        "label": "Land on the Sunbar",
+        "label": "Land on the sand bar",
         "site": "sunbar",
         "radius": 20,
         "arrive": true
       },
       {
-        "label": "North wall, lowest beds",
+        "label": "Lowest beds (5–40 m)",
         "site": "north-wall",
         "radius": 60,
         "minAgl": 5,
@@ -766,7 +772,7 @@
         "frame": "none"
       },
       {
-        "label": "North wall, lower middle",
+        "label": "Lower beds (40–80 m)",
         "site": "north-wall",
         "radius": 60,
         "minAgl": 40,
@@ -775,7 +781,7 @@
         "frame": "none"
       },
       {
-        "label": "North wall, upper middle",
+        "label": "Upper beds (80–120 m)",
         "site": "north-wall",
         "radius": 60,
         "minAgl": 80,
@@ -784,7 +790,7 @@
         "frame": "none"
       },
       {
-        "label": "North wall, top beds",
+        "label": "Top beds (120–170 m)",
         "site": "north-wall",
         "radius": 60,
         "minAgl": 120,
@@ -798,8 +804,8 @@
   {
     "id": "gypsum-veins",
     "title": "Gypsum veins",
-    "briefing": "Look for white streaks on the floor of the Gate, {dist:gypsum-veins} {dir:gypsum-veins} of Percy where the canyon cuts the scarp. Drill a vein for the workshop's gypsum stock.",
-    "objective": "Drill a white vein on the Gate floor.",
+    "briefing": "Drill one of the white veins on the floor of the canyon entrance, {dist:gypsum-veins} {dir:gypsum-veins} of Percy.",
+    "objective": "Drill a white vein at the canyon entrance.",
     "stop": 6,
     "purpose": ["resource", "upgrade"],
     "requires": ["canyon-section"],
@@ -807,9 +813,9 @@
     "sample": {
       "id": "gypsum-veins",
       "material": "gypsum",
-      "name": "Gate gypsum",
+      "name": "Canyon gypsum",
       "minutes": 15,
-      "result": "White calcium sulfate, left where salty water seeped through cracks and dried. Percy's workshop uses it for the multispectral filter and the stronger transmitter."
+      "result": "The white crystals are calcium sulfate left behind as salty water dried in the cracks."
     },
     "shots": [
       {
@@ -823,22 +829,22 @@
   },
   {
     "id": "the-temple",
-    "title": "The Temple",
-    "briefing": "The Temple is a lone butte on the north bank of the old riverbed, {dist:temple} {dir:temple} of Percy. Photograph its cap from above, then its foot {dist:temple>temple-foot} {dir:temple>temple-foot} of the cap from 3 to 15 metres up.",
-    "objective": "Photograph the Temple's cap from above, then its foot from under 15 m up.",
+    "title": "The rock tower",
+    "briefing": "Photograph the whole top of the rock tower from above, {dist:temple} {dir:temple} of Percy. Then photograph its base {dist:temple>temple-foot} {dir:temple>temple-foot} of the cap from 3–15 m up.",
+    "objective": "Photograph the cap from above, then the base from 3–15 m up.",
     "stop": 6,
     "purpose": ["science"],
     "requires": ["gypsum-veins"],
     "shots": [
       {
-        "label": "Temple cap",
+        "label": "Tower cap",
         "site": "temple",
         "bytes": 2400000,
         "overhead": true,
         "whole": true
       },
       {
-        "label": "Temple foot",
+        "label": "Tower foot",
         "site": "temple-foot",
         "minAgl": 3,
         "maxAgl": 15,
@@ -850,15 +856,15 @@
   },
   {
     "id": "fin-yard",
-    "title": "Fin Yard",
-    "briefing": "The Fin Yard, {dist:fin-yard-1} {dir:fin-yard-1} of Percy, is lake silt carved by the wind into fins. Photograph the yard in one picture, 10 to 30 metres up.",
-    "objective": "Photograph the Fin Yard from 10–30 m up.",
+    "title": "Wind ridges",
+    "briefing": "Fly {dist:fin-yard-1} {dir:fin-yard-1} of Percy to the rows of narrow ridges carved by the wind. Photograph them from 10–30 m up.",
+    "objective": "Photograph the wind ridges from 10–30 m up.",
     "stop": 6,
     "purpose": ["science"],
     "requires": ["the-temple"],
     "shots": [
       {
-        "label": "Fin Yard",
+        "label": "Wind ridges",
         "site": "fin-yard-1",
         "minAgl": 10,
         "maxAgl": 30,
@@ -870,9 +876,9 @@
   },
   {
     "id": "percy-stair",
-    "title": "Percy on the Stair",
-    "briefing": "Percy is climbing the Stair, {dist:stair-2} {dir:stair-2} of the canyon mouth. Photograph it on the ramp from within 80 metres.",
-    "objective": "Near the middle of the Stair, photograph Percy on the ramp.",
+    "title": "Percy on the ramp",
+    "briefing": "Find the middle of the ramp {dist:stair-2} {dir:stair-2} of the canyon mouth. Photograph Percy from within 80 m during the climb.",
+    "objective": "Photograph Percy on the ramp from within 80 m.",
     "stop": 6,
     "purpose": ["percy"],
     "requires": ["fin-yard"],
@@ -892,7 +898,7 @@
   {
     "id": "alcove-organics",
     "title": "Alcove organics",
-    "briefing": "An alcove under the north wall, {dist:sunbar>alcove} {dir:sunbar>alcove} of the Sunbar, has been shielded from radiation for ages. Land within 6 metres, photograph inside with the light on, then drill.",
+    "briefing": "Find the alcove {dist:sunbar>alcove} {dir:sunbar>alcove} of the sand bar under the north wall. Land within 6 m, switch on the light with L, photograph the interior and drill the floor.",
     "objective": "Land at the alcove, photograph inside with the light on, and drill a core.",
     "stop": 7,
     "purpose": ["story"],
@@ -903,7 +909,7 @@
       "material": "clay",
       "name": "Alcove mudstone",
       "minutes": 30,
-      "result": "The alcove's mudstone holds far more organic material than the butte top, and many more kinds: chains and rings, some bound to sulfur, sealed in clay that buried them quickly. Meteorite carbon looks much the same wherever it lands; this is richer and more varied than anything that falls from space. It is not proof of life, but it is the kind of record life would leave."
+      "result": "The clay holds carbon chains and rings, some bound to sulfur. The sample is richer in organic material than the mesa core."
     },
     "shots": [
       {
@@ -926,8 +932,8 @@
   {
     "id": "night-frost",
     "title": "Night frost",
-    "briefing": "After dark, switch on the light. Photograph the blue-white frost {dist:frost-floor} {dir:frost-floor} of Percy on the shaded canyon floor from under 10 metres. Land on the Sunbar, the pale sand bar {dist:frost-floor>sunbar} {dir:frost-floor>sunbar} of the frost. Start with a full pack.",
-    "objective": "After dark, light on, photograph the frost from under 10 m up, then land on the Sunbar.",
+    "briefing": "Start with a full battery. After dark, turn on the light (L). Photograph the blue-white frost {dist:frost-floor} {dir:frost-floor} of Percy from 10 m up or lower. Land on the sand bar {dist:frost-floor>sunbar} {dir:frost-floor>sunbar} of the frost.",
+    "objective": "Photograph frost at night with the light on, then land on the sand bar.",
     "stop": 7,
     "purpose": ["science", "capability"],
     "requires": ["alcove-organics"],
@@ -943,7 +949,7 @@
         "subjectHeight": 0
       },
       {
-        "label": "Land on the Sunbar",
+        "label": "Land on the sand bar",
         "site": "sunbar",
         "radius": 20,
         "arrive": true
@@ -953,16 +959,16 @@
   },
   {
     "id": "stuck-stair",
-    "title": "Stuck on the Stair",
-    "briefing": "Percy is stuck: a front-left wheel has sunk into loose talus on the Stair, {dist:stair-2} {dir:stair-2} of the canyon mouth, and it will not drive until the team can plan the way out. Photograph the wheel low from Percy's front left, Percy from behind, and Percy from up the slope ahead.",
-    "objective": "Photograph Percy from its front left (low, for the wheel), from behind, and from up the slope ahead.",
+    "title": "Stuck on the ramp",
+    "briefing": "Find Percy on the ramp {dist:stair-2} {dir:stair-2} of the canyon mouth. Photograph the wheel from the front left at 6 m or lower, then Percy from behind, then from ahead at least 10 m up.",
+    "objective": "Photograph the front-left wheel, then Percy from behind and ahead.",
     "stop": 6,
     "purpose": ["percy"],
     "urgent": "rescue",
     "finds": ["stuck-stair"],
     "shots": [
       {
-        "label": "The front-left wheel, low",
+        "label": "Front-left wheel (up to 6 m)",
         "frame": "rover",
         "side": "front-left",
         "maxAgl": 6,
@@ -970,13 +976,13 @@
         "bytes": 2000000
       },
       {
-        "label": "Percy from behind",
+        "label": "Rear view",
         "frame": "rover",
         "side": "rear",
         "bytes": 2000000
       },
       {
-        "label": "From up the slope ahead",
+        "label": "Front view (10 m or higher)",
         "frame": "rover",
         "side": "front",
         "minAgl": 10,
@@ -988,9 +994,9 @@
   },
   {
     "id": "narrows",
-    "title": "Threading the Narrows",
-    "briefing": "The Narrows are a gusty slot 25 metres wide. Photograph the entrance, {dist:narrows-entrance} {dir:narrows-entrance} of Percy, and the dry fall {dist:narrows-entrance>dry-fall} {dir:narrows-entrance>dry-fall} of the entrance, both from under 30 metres, then scoop the plunge pool {dist:dry-fall>plunge-pool} {dir:dry-fall>plunge-pool} of the fall.",
-    "objective": "Photograph the Narrows entrance and the dry fall from under 30 m up, then scoop in the plunge pool.",
+    "title": "Through the narrows",
+    "briefing": "Watch for gusts. From 30 m up or lower, photograph the entrance {dist:narrows-entrance} {dir:narrows-entrance} of Percy and the dry fall {dist:narrows-entrance>dry-fall} {dir:narrows-entrance>dry-fall} of the entrance. Scoop sediment in the pool {dist:dry-fall>plunge-pool} {dir:dry-fall>plunge-pool} of the fall.",
+    "objective": "Photograph the entrance and dry fall, then scoop sediment from the pool.",
     "stop": 7,
     "purpose": ["story", "science", "resource"],
     "requires": ["night-frost"],
@@ -1000,7 +1006,7 @@
       "material": "river-pebbles",
       "name": "Plunge pool sediment",
       "minutes": 20,
-      "result": "Boulders and rounded cobbles jammed together at the base, fine laminated sand above. That is what collects under a waterfall: the dry fall was once a falls, and the pool was dug by water dropping off the plateau. The fine top layers record the flow weakening to a trickle as the river died."
+      "result": "Rounded cobbles fill the bottom of the pool. Thin layers of fine sand cover them."
     },
     "shots": [
       {
@@ -1031,8 +1037,8 @@
   {
     "id": "meet-percy",
     "title": "Meet Percy",
-    "briefing": "A ring of brown stones marks the plateau track {dist:meet-percy} {dir:meet-percy} of the canyon head. Land inside it and photograph Percy from the ground when it reaches the ring.",
-    "objective": "Landed at the rendezvous, photograph Percy as it drives by.",
+    "briefing": "Land in the clearing among the brown stones, {dist:meet-percy} {dir:meet-percy} of the canyon head. Stay on the ground and photograph Percy as it passes.",
+    "objective": "Land in the clearing and photograph Percy as it passes.",
     "stop": 7,
     "purpose": ["percy"],
     "requires": ["narrows"],
@@ -1052,8 +1058,8 @@
   {
     "id": "sinter-texture",
     "title": "Sinter texture",
-    "briefing": "Sinter Terrace, {dist:sinter} {dir:sinter} of Percy, is where lava boiled wet ground. Hot springs leave fine silica layers. Land on the pale mound, photograph the surface and drill a core. The opal is also workshop stock.",
-    "objective": "Land on the terrace, photograph the surface, and drill a core.",
+    "briefing": "Land on the pale mound {dist:sinter} {dir:sinter} of Percy at the hot springs. Photograph the surface, then drill a core.",
+    "objective": "Land on the mound, photograph the surface, and drill a core.",
     "stop": 8,
     "purpose": ["story", "resource"],
     "requires": ["meet-percy"],
@@ -1063,7 +1069,7 @@
       "material": "opal",
       "name": "Sinter silica",
       "minutes": 30,
-      "result": "Opaline silica, laid down by hot water in crinkled layers a fraction of a millimetre thick, with tiny knobs and columns. Hot springs on Earth build sinter just like this, and there the crinkled layering is made by mats of microbes growing up through each new film of silica. Here there was hot water, dissolved minerals and a lake next door: everything such mats would need."
+      "result": "The core contains wrinkled layers of opal. The workshop can use it for lenses."
     },
     "shots": [
       {
@@ -1085,21 +1091,21 @@
   {
     "id": "the-tone",
     "title": "The tone",
-    "briefing": "Percy's microphone caught a repeating tone. Compare it on the radio at two clearings. Land among the brown stones {dist:tone-1} {dir:tone-1} of Percy, then among the green stones {dist:tone-1>tone-3} {dir:tone-1>tone-3} of the first patch, toward the tube.",
-    "objective": "Land at the listening spots around Sinter.",
+    "briefing": "Land among the brown stones {dist:tone-1} {dir:tone-1} of Percy, then the green stones {dist:tone-1>tone-3} {dir:tone-1>tone-3} of the first clearing. Ginny records the signal at each stop.",
+    "objective": "Land in the brown clearing, then the green one.",
     "stop": 8,
     "purpose": ["story"],
     "requires": ["sinter-texture"],
     "finds": ["the-tone"],
     "shots": [
       {
-        "label": "Listening spot by the west cone",
+        "label": "Brown stones",
         "site": "tone-1",
         "radius": 10,
         "arrive": true
       },
       {
-        "label": "Listening spot toward the tube",
+        "label": "Green stones",
         "site": "tone-3",
         "radius": 10,
         "arrive": true
@@ -1110,7 +1116,7 @@
   {
     "id": "olivine-sand",
     "title": "Olivine sand",
-    "briefing": "Dark green olivine sand lies between the lava flows {dist:olivine-sand} {dir:olivine-sand} of Percy, east of Sinter Terrace. Scoop a cup for the workshop's rotor blades.",
+    "briefing": "Scoop the dark green sand between lava flows {dist:olivine-sand} {dir:olivine-sand} of Percy, east of the hot springs.",
     "objective": "Scoop the dark sand between the flows.",
     "stop": 8,
     "purpose": ["resource", "upgrade"],
@@ -1121,7 +1127,7 @@
       "material": "olivine-sand",
       "name": "Olivine sand",
       "minutes": 10,
-      "result": "Green-black olivine crystals, settled out of cooling lava. Fresh olivine means this ground has stayed mostly dry. Percy's workshop uses it for the rotor blades."
+      "result": "The sand contains fresh green olivine crystals from cooling lava."
     },
     "shots": [
       {
@@ -1136,14 +1142,14 @@
   {
     "id": "two-channels",
     "title": "Two channels",
-    "briefing": "A lava channel and Inlet Wash run side by side {dist:two-channels} {dir:two-channels} of Percy, where fire met water. Photograph both together from high up.",
-    "objective": "Photograph both channels together from high up.",
+    "briefing": "Fly {dist:two-channels} {dir:two-channels} of Percy. From at least 50 m up, frame the lava channel and the dry river together.",
+    "objective": "Photograph both channels together from at least 50 m up.",
     "stop": 8,
     "purpose": ["science"],
     "requires": ["olivine-sand"],
     "shots": [
       {
-        "label": "Lava channel and Inlet Wash",
+        "label": "Lava channel and dry river",
         "site": "two-channels",
         "radius": 120,
         "minAgl": 50,
@@ -1156,8 +1162,8 @@
   {
     "id": "polygons",
     "title": "Polygonal ground",
-    "briefing": "The ground {dist:polygons} {dir:polygons} of Percy is cracked into polygons by ice. Fly the radar over it, 3 to 20 metres up, to find how deep the ice lies.",
-    "objective": "Radar pass over the polygons, 3–20 m up.",
+    "briefing": "Fly 3–20 m above the cracked ground {dist:polygons} {dir:polygons} of Percy. Press P for a radar reading.",
+    "objective": "Press P over the polygons at 3–20 m.",
     "stop": 8,
     "purpose": ["science", "capability"],
     "requires": ["two-channels"],
@@ -1178,15 +1184,15 @@
   {
     "id": "warm-skylights",
     "title": "Warm skylights",
-    "briefing": "The Umbra skylights stay warm at night and breathe out vapour, like caves on Earth. After dark, light on, photograph First Light, {dist:first-light} {dir:first-light} of Percy, and Middle Eye {dist:first-light>middle-eye} {dir:first-light>middle-eye} of First Light, then land by Percy.",
-    "objective": "After dark, light on, photograph First Light and Middle Eye, then land by Percy.",
+    "briefing": "After dark, turn on the light (L). Photograph the first skylight {dist:first-light} {dir:first-light} of Percy, then the second {dist:first-light>middle-eye} {dir:first-light>middle-eye} of the first. Land within 25 m of Percy.",
+    "objective": "Use the light to photograph both openings at night. Land by Percy.",
     "stop": 9,
     "purpose": ["story", "science"],
     "requires": ["polygons"],
     "upgrades": ["light-1"],
     "shots": [
       {
-        "label": "First Light at night",
+        "label": "First skylight at night",
         "site": "first-light",
         "night": true,
         "light": true,
@@ -1194,7 +1200,7 @@
         "subjectHeight": 0
       },
       {
-        "label": "Middle Eye at night",
+        "label": "Second skylight at night",
         "site": "middle-eye",
         "night": true,
         "light": true,
@@ -1212,15 +1218,15 @@
   },
   {
     "id": "first-light",
-    "title": "First Light",
-    "briefing": "First Light, {dist:first-light} {dir:first-light} of Percy, opens into a lava tube that once drained southwest into the lake. Photograph the opening from straight above.",
-    "objective": "Photograph First Light from above.",
+    "title": "First skylight",
+    "briefing": "Fly directly over the first skylight {dist:first-light} {dir:first-light} of Percy. Fit the entire opening in one photo.",
+    "objective": "Photograph the first skylight from above.",
     "stop": 9,
     "purpose": ["science"],
     "requires": ["warm-skylights"],
     "shots": [
       {
-        "label": "First Light from above",
+        "label": "First skylight from above",
         "site": "first-light",
         "bytes": 2000000,
         "overhead": true,
@@ -1232,9 +1238,9 @@
   },
   {
     "id": "dim-eye",
-    "title": "Dim Eye",
-    "briefing": "Descend through Middle Eye, {dist:middle-eye} {dir:middle-eye} of Percy. Follow the tube {dir:middle-eye>dim-eye} for {dist:middle-eye>dim-eye} to Dim Eye, a shaded patch of ice. Take a radar reading, land and drill. The ice is also workshop stock.",
-    "objective": "Take a radar reading beyond Middle Eye, then land and drill the ice at Dim Eye.",
+    "title": "Ice patch",
+    "briefing": "Descend through the second skylight {dist:middle-eye} {dir:middle-eye} of Percy. Follow the tube {dist:middle-eye>dim-eye} {dir:middle-eye>dim-eye} to the ice patch. Press P for radar, then land and drill the ice.",
+    "objective": "Scan the ice patch with radar, then land and drill the ice.",
     "stop": 9,
     "purpose": ["story", "resource"],
     "requires": ["first-light"],
@@ -1242,9 +1248,9 @@
     "sample": {
       "id": "dim-eye-ice",
       "material": "ice",
-      "name": "Dim Eye ice",
+      "name": "Lava tube ice",
       "minutes": 20,
-      "result": "Water ice, salty with perchlorates and sulfates that keep thin films of brine liquid far below freezing. Trapped in it are traces of organic molecules like those in the alcove. A sealed, warm, damp cave with liquid brine and organics is the best place for life we have found on this planet."
+      "result": "The core contains water ice, perchlorates, sulfates and traces of organic molecules."
     },
     "shots": [
       {
@@ -1265,15 +1271,15 @@
   },
   {
     "id": "the-choke",
-    "title": "The choke",
-    "briefing": "Follow the tube upstream from Dim Eye, {dist:dim-eye>the-choke} {dir:dim-eye>the-choke}, to where the roof collapsed. Photograph the rockfall and the flow marks beside it.",
-    "objective": "Photograph the collapse at the end of the tube.",
+    "title": "The cave-in",
+    "briefing": "Follow the tube {dist:dim-eye>the-choke} {dir:dim-eye>the-choke} from the ice patch. Photograph the rockfall and the flow marks beside it.",
+    "objective": "Photograph the cave-in at the end of the tube.",
     "stop": 9,
     "purpose": ["story"],
     "requires": ["dim-eye"],
     "shots": [
       {
-        "label": "The choke",
+        "label": "The cave-in",
         "site": "the-choke",
         "bytes": 2400000,
         "subjectHeight": 2
@@ -1284,20 +1290,20 @@
   {
     "id": "foothills-scout",
     "title": "Foothills scout",
-    "briefing": "Percy's last drive crosses jagged a'a lava. Photograph the clusters of black blocks on the graded track from above. Start with the first cluster {dist:aa-1} {dir:aa-1} of Percy, then find the last {dist:aa-1>aa-3} {dir:aa-1>aa-3} of the first.",
-    "objective": "Scout: two photos along the a'a track, from above, in order.",
+    "briefing": "Photograph the black blocks on the track from above. Start {dist:aa-1} {dir:aa-1} of Percy, then fly {dist:aa-1>aa-3} {dir:aa-1>aa-3} from the first cluster to the last.",
+    "objective": "Photograph the first and last clusters from above.",
     "stop": 9,
     "purpose": ["percy"],
     "requires": ["the-choke"],
     "shots": [
       {
-        "label": "A'a track, first",
+        "label": "First cluster",
         "site": "aa-1",
         "overhead": true,
         "bytes": 1500000
       },
       {
-        "label": "A'a track, last",
+        "label": "Last cluster",
         "site": "aa-3",
         "overhead": true,
         "bytes": 1500000
@@ -1308,8 +1314,8 @@
   {
     "id": "percy-aa",
     "title": "Percy in the a'a",
-    "briefing": "Percy is crossing the a'a. Photograph it near the middle of the track, {dist:aa-2} {dir:aa-2} of Umbra, from within 80 metres.",
-    "objective": "Near the middle of the a'a track, photograph Percy driving.",
+    "briefing": "Find the middle of the lava track {dist:aa-2} {dir:aa-2} of the lava tube. Photograph Percy from within 80 m while it crosses.",
+    "objective": "Photograph Percy crossing the lava from within 80 m.",
     "stop": 9,
     "purpose": ["percy"],
     "requires": ["foothills-scout"],
@@ -1329,7 +1335,7 @@
   {
     "id": "side-cone",
     "title": "Side cone",
-    "briefing": "A small cinder cone stands {dist:side-cone} {dir:side-cone} of Percy. Land on its rim: good practice for the ledges.",
+    "briefing": "Land on the rim of the small cone {dist:side-cone} {dir:side-cone} of Percy.",
     "objective": "Land on the side cone's rim.",
     "stop": 10,
     "purpose": ["capability"],
@@ -1347,32 +1353,32 @@
   {
     "id": "the-climb",
     "title": "The climb",
-    "briefing": "Land on the flat shelves of Cinder Mons. From Percy, Lava Bench is {dist:lava-bench} {dir:lava-bench}. From each landing, look for the next shelf. Spatter Cone rim lies {dist:lava-bench>spatter-rim} {dir:lava-bench>spatter-rim}, Collapse Shelf {dist:spatter-rim>collapse-shelf} {dir:spatter-rim>collapse-shelf}, the Shoulder {dist:collapse-shelf>shoulder} {dir:collapse-shelf>shoulder} and the summit rim {dist:shoulder>summit-rim} {dir:shoulder>summit-rim}. Charge between climbs.",
+    "briefing": "Land and recharge on each ledge. From Percy, fly {dist:lava-bench} {dir:lava-bench} to the first ledge. From there, go on to the second ({dist:lava-bench>spatter-rim} {dir:lava-bench>spatter-rim}), the third ({dist:spatter-rim>collapse-shelf} {dir:spatter-rim>collapse-shelf}) and the fourth ({dist:collapse-shelf>shoulder} {dir:collapse-shelf>shoulder}), then to the summit rim ({dist:shoulder>summit-rim} {dir:shoulder>summit-rim}).",
     "objective": "Land on each ledge in order, up to the summit rim.",
     "stop": 10,
     "purpose": ["story", "capability"],
     "requires": ["side-cone"],
     "shots": [
       {
-        "label": "Lava Bench",
+        "label": "First ledge",
         "site": "lava-bench",
         "radius": 12,
         "arrive": true
       },
       {
-        "label": "Spatter Cone rim",
+        "label": "Second ledge",
         "site": "spatter-rim",
         "radius": 12,
         "arrive": true
       },
       {
-        "label": "Collapse Shelf",
+        "label": "Third ledge",
         "site": "collapse-shelf",
         "radius": 12,
         "arrive": true
       },
       {
-        "label": "Shoulder",
+        "label": "Fourth ledge",
         "site": "shoulder",
         "radius": 12,
         "arrive": true
@@ -1389,8 +1395,8 @@
   {
     "id": "summit-panorama",
     "title": "Summit panorama",
-    "briefing": "Stay on the south lip of the crater, {dist:shoulder>summit-rim} {dir:shoulder>summit-rim} of the Shoulder. Photograph the panorama from the ground. The bigger mast can reach Percy from here. With the stock radio, fly back down to send.",
-    "objective": "Photograph the panorama landed on the summit rim, and send it.",
+    "briefing": "Land on the south rim {dist:shoulder>summit-rim} {dir:shoulder>summit-rim} of the fourth ledge and take a panorama. With the standard radio, descend to send it.",
+    "objective": "Land on the rim, take a panorama and send it.",
     "stop": 10,
     "purpose": ["science"],
     "requires": ["the-climb"],
@@ -1408,7 +1414,7 @@
   {
     "id": "the-source",
     "title": "The source",
-    "briefing": "Warm air rises from the vent in the summit crater, {dist:summit-rim>summit-vent} {dir:summit-rim>summit-vent} of the rim, and the tone is loudest there. Fly down and find the bottom.",
+    "briefing": "Find the vent {dist:summit-rim>summit-vent} {dir:summit-rim>summit-vent} of the summit rim. Descend into the opening and land.",
     "objective": "Descend into the summit vent and land.",
     "stop": 10,
     "purpose": ["story"],

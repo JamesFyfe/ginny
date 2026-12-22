@@ -41,7 +41,7 @@ export function Viewfinder() {
         {filter ? ' · Multispectral' : ''}
       </span>
       <span className={ready ? 'vf-hint ready' : 'vf-hint'}>
-        {hint} · T tags
+        {hint} · T sets a waypoint
       </span>
     </div>
   )

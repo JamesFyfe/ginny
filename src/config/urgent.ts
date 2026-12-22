@@ -6,7 +6,7 @@
 import { timeTuning } from './time.ts'
 
 export type UrgentEventDef = {
-  /** The find it makes (src/content/finds.json id). The urgent mission lists it in `finds`. */
+  /** The find it makes (src/content/finds.json id). The mission it opens, usually urgent, lists it in `finds`. */
   find: string
   /** Leg index: 0 is the pad to stop 1, 1 is stop 1 to stop 2, and so on. */
   leg: number
@@ -22,9 +22,12 @@ export type UrgentEventDef = {
 }
 
 export const urgentEvents: readonly UrgentEventDef[] = [
-  // A wheel sinks into the loose talus half way up the Stair.
+  // Percy stops short of the butte (Scout Percy's path holds it there, at 'butte-east'). The
+  // mission opens on this find, so Percy is always parked at the split while it is active.
+  { find: 'route-split', leg: 1, site: 'butte-east' },
+  // A wheel sinks into the loose talus half way up the ramp.
   { find: 'stuck-stair', leg: 6, site: 'stair-2', stuck: true },
-  // Crossing the open plain from the Quarry rim to the shore, a big dust devil forms near Percy.
+  // Crossing the open plain from the crater rim to the shore, a big dust devil forms near Percy.
   { find: 'dust-devil', leg: 3, at: 0.7 },
 ]
 

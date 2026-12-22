@@ -3,18 +3,19 @@ import { defaultGraphicsQuality, graphicsQualities, qualityPresets, shadowLayers
 import { skyPalette } from './skyPalette.ts'
 
 describe('graphics presets', () => {
-  it('step up in cost from Performance to Quality', () => {
-    const [performance, balanced, quality] = graphicsQualities.map((name) => qualityPresets[name])
-    expect(performance.maxDpr).toBeLessThanOrEqual(balanced.maxDpr)
-    expect(balanced.maxDpr).toBeLessThanOrEqual(quality.maxDpr)
+  it('offers only Performance and Quality', () => {
+    expect(graphicsQualities).toEqual(['performance', 'quality'])
+    const { performance, quality } = qualityPresets
+    expect(performance.maxDpr).toBeLessThan(quality.maxDpr)
+    expect(performance.msaa).toBe(4)
     expect(performance.terrainShadowMapSize).toBe(0)
-    expect(quality.terrainShadowMapSize).toBeGreaterThanOrEqual(balanced.terrainShadowMapSize)
+    expect(quality.terrainShadowMapSize).toBeGreaterThan(0)
     expect(performance.bloom || performance.ao || performance.rockShadows).toBe(false)
     expect(quality.environmentEvery).toBeLessThanOrEqual(performance.environmentEvery)
   })
 
-  it('defaults to one of them', () => {
-    expect(graphicsQualities).toContain(defaultGraphicsQuality)
+  it('defaults to Performance', () => {
+    expect(defaultGraphicsQuality).toBe('performance')
   })
 
   it('keeps the terrain shadow layers off the default layer', () => {

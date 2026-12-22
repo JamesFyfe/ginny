@@ -3,7 +3,7 @@ import { inCanyon } from './map.ts'
 import { hiddenByGround } from './mission.ts'
 import { terrainHeight } from './terrain.ts'
 
-/** A longer-range antenna cannot see through the walls of Inlet Vallis. */
+/** A longer-range antenna cannot see through the walls of the canyon. */
 export function roverRange(position: { x: number; y: number; z: number }, rover: { x: number; z: number }) {
   const horizontal = Math.hypot(position.x - rover.x, position.z - rover.z)
   const ground = terrainHeight(rover.x, rover.z, terrainTuning)

@@ -6,16 +6,21 @@ import { useCampaign } from '../state/campaign.ts'
 import { useEscapeLayer } from './escape.ts'
 import { useFlightHud } from './hud.ts'
 import { flyInsight } from './insightFlight.ts'
+import { useMapView } from './mapView.ts'
 import { useMenu } from './menu.ts'
+import { captureMouse, releaseMouse, usePointer } from './pointer.ts'
 import { MaterialArt } from './Resources.tsx'
+import { useResources } from './resources.ts'
 import { keepFlightKeys } from './ui.ts'
+import { useWorkshop } from './workshop.ts'
 
 /**
  * The debrief window (docs/missions.md): a finished mission's Insight, materials,
  * battery used, Percy's analysis, what it told us and any science-team message.
  * It waits for Ginny to be on the ground, queues several completions, and closes
- * with its button, Enter or Escape. The clock keeps running. Closing sends the
- * Insight flying to the counter.
+ * with its button, Enter or Escape. The clock keeps running. The cursor is free while
+ * it is up; closing the last one goes back to flying, unless another window is open.
+ * Closing sends the Insight flying to the counter.
  */
 export function DebriefWindow() {
   const debrief = useCampaign((state) => state.live.debriefs[0] ?? null)
@@ -32,12 +37,19 @@ export function DebriefWindow() {
     const box = insightRef.current?.getBoundingClientRect()
     useCampaign.getState().closeDebrief()
     flyInsight(current.insight, box ? { x: box.left + box.width / 2, y: box.top + box.height / 2 } : undefined)
+    if (useCampaign.getState().live.debriefs.length === 0 && !windowNeedsCursor()) captureMouse()
   }
   const closeRef = useRef(close)
   useEffect(() => {
     closeRef.current = close
   })
   useEscapeLayer(open, close)
+
+  // The cursor for its buttons, for as long as it is up (a click on the view behind would take it back).
+  const locked = usePointer((state) => state.locked)
+  useEffect(() => {
+    if (open && locked) releaseMouse()
+  }, [open, locked])
 
   useEffect(() => {
     if (!open) return
@@ -98,6 +110,11 @@ export function DebriefWindow() {
       </section>
     </div>
   )
+}
+
+/** A window under the debrief still wants the mouse, or a gamepad is flying and never had it. */
+function windowNeedsCursor(): boolean {
+  return useWorkshop.getState().open || useMapView.getState().open || useResources.getState().open || usePointer.getState().pad
 }
 
 function Gains({ debrief, insightRef }: { debrief: Debrief; insightRef: React.RefObject<HTMLElement | null> }) {

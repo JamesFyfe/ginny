@@ -1,0 +1,9 @@
+Ginny's star catalog is adapted from HYG v4.1 by David Nash / AstroNexus.
+https://github.com/astronexus/HYG-Database/tree/main/hyg/CURRENT
+
+The original and this adapted catalog are licensed under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Ginny keeps stars through apparent magnitude 6 at declinations of -45 degrees
+and above, excluding the Sun. Coordinates are rounded in degrees and B-V
+colour indices are rounded with a default of 0.4 for missing values.

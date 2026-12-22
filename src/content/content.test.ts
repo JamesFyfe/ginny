@@ -99,7 +99,7 @@ describe('content files', () => {
   })
 })
 
-describe('the main path', () => {
+describe('The main path', () => {
   it('holds Percy at each stop only on real chain missions from that stop or earlier', () => {
     expect(departures[lastStop]).toBeNull()
     departures.forEach((list, stop) => {
@@ -118,12 +118,13 @@ describe('the main path', () => {
     }
   })
 
-  it('needs only upgrades on the tool purchase list, offered in time', () => {
+  it('needs only upgrades on the tool purchase list, opened by an earlier mission if any', () => {
+    // A tool goes on offer a few missions ahead of the one that needs it (upgradeOffers.test.ts walks the path).
     for (const def of path) {
       for (const id of def.upgrades) {
         expect(requiredPurchases, `${def.id} needs ${id}`).toContain(id)
-        const offered = upgradeDefs.find((upgrade) => upgrade.id === id)?.stop
-        if (offered !== undefined) expect(offered, `${id} for ${def.id}`).toBeLessThanOrEqual(def.stop)
+        const after = upgradeOf(id).after
+        if (after) expect(chain.findIndex((item) => item.id === after), `${id} for ${def.id}`).toBeLessThan(chain.indexOf(def))
       }
     }
   })
@@ -135,23 +136,23 @@ describe('the main path', () => {
     for (const deposit of deposits) expect(materialIds.has(deposit.material), deposit.id).toBe(true)
   })
 
-  it('offers every material an upgrade uses by the stop it is offered: a deposit, a sample, or Percy\'s find on an earlier leg', () => {
-    const foundOnLeg = (material: string) =>
-      parseFinds(finds).flatMap((find) => (find.material === material ? roverScienceStops.filter((site) => site.find === find.id).map((site) => site.leg) : []))
+  it('can gather every material an upgrade uses', () => {
     for (const def of upgradeDefs) {
-      for (const id of Object.keys(def.materials ?? {})) {
-        const deposit = deposits.some((item) => item.material === id && item.stop <= def.stop)
-        const found = foundOnLeg(id).some((leg) => leg < def.stop)
-        const sampled = defs.some((mission) => mission.sample?.material === id && mission.stop <= def.stop)
-        expect(deposit || found || sampled, `${def.id} uses ${id}`).toBe(true)
+      for (const [id, count] of Object.entries(def.materials ?? {})) {
+        const units = sum(deposits.filter((item) => item.material === id).map((item) => item.uses * storeTuning.unitsPerSample))
+        expect(units, `${def.id} uses ${id}`).toBeGreaterThanOrEqual(count)
       }
     }
   })
 
   it('teaches every material through the chain, including hematite before the first required drill', () => {
+    const stories = parseMissionStory(missionStory)
     for (const id of materialIds) {
       const teacher = chain.find((def) => def.sample?.material === id)
-      expect(teacher?.briefing, id).toMatch(/workshop/i)
+      if (!teacher) throw new Error(`No mission teaches ${id}`)
+      // Workshop uses can be explained after the lab identifies an unknown sample.
+      const story = stories[teacher.id]
+      expect([story?.why, teacher.briefing, teacher.sample?.result, story?.learned].join(' '), id).toMatch(/workshop/i)
     }
     expect(chain.findIndex((def) => def.id === 'hematite-nodules')).toBeLessThan(
       chain.findIndex((def) => def.upgrades.includes('sampler-1')),
@@ -176,7 +177,7 @@ describe('the main path', () => {
    * can still afford every upgrade that stop's missions need, from the
    * deposits in reach of it (their first analysis pays storeTuning.depositInsight;
    * each gives `uses` units) plus that stop's missions that do not need
-   * those upgrades. Upgrades needed at earlier stops count as owned. From the Knolls
+   * those upgrades. Upgrades needed at earlier stops count as owned. From the hills
    * on; the scoop at stops 0–1 is covered by the sampler test below.
    */
   it('never leaves a player unable to afford a tool upgrade', () => {
@@ -243,22 +244,13 @@ describe('the main path', () => {
 
 describe('sample tools', () => {
   /**
-   * The scoop and the drill must always be affordable when the first
-   * mission needs them, even for a player who bought every upgrade offered at
-   * earlier stops: path Insight from earlier stops, plus that stop's
-   * missions that do not need the tool, covers the tool and whatever else that
-   * mission needs.
+   * The last mission before the drill's first job pays for it alone, whatever else was
+   * bought before. The workshop keeps the price of every tool back as well
+   * (upgradeOffers.test.ts).
    */
-  it('leaves enough Insight for each sampler however the earlier stops were spent', () => {
-    for (const tool of ['scoop-1', 'sampler-1']) {
-      const users = path.filter((def) => def.upgrades.includes(tool))
-      const at = Math.min(...users.map((def) => def.stop))
-      const earned = sum(chain.slice(0, chain.indexOf(users[0])).map((def) => def.insight))
-      const spent = sum(upgradeDefs.filter((def) => def.stop < at && def.id !== tool).map((def) => def.cost))
-      const firstUse = users.filter((def) => def.stop === at)
-      const needed = sum([...new Set(firstUse.flatMap((def) => def.upgrades))].map(cost))
-      expect(earned - spent, `${tool} at stop ${at}`).toBeGreaterThanOrEqual(needed)
-    }
+  it('pays for the drill with the mission before its first job', () => {
+    const first = chain.findIndex((def) => def.upgrades.includes('sampler-1'))
+    expect(chain[first - 1].insight).toBeGreaterThanOrEqual(cost('sampler-1'))
   })
 
   it('keeps the scoop to loose or soft material: rock and ice need the drill', () => {
@@ -275,6 +267,8 @@ describe('urgent missions', () => {
   it('fires each event at a find that opens an urgent mission at that leg\'s stop', () => {
     for (const event of urgentEvents) {
       expect(findIds.has(event.find), event.find).toBe(true)
+      // Percy stopping at the split opens Scout Percy's path, a mission on the main chain.
+      if (event.find === 'route-split') continue
       const opened = urgent.filter((def) => def.finds.includes(event.find))
       expect(opened.length, event.find).toBeGreaterThan(0)
       for (const def of opened) {
@@ -338,8 +332,9 @@ describe('story text', () => {
     }
   })
 
-  it('keeps the ten finds: five for the story, three materials for the workshop, two urgent events', () => {
+  it('keeps the eleven finds: the route split, five for the story, three materials for the workshop, two urgent events', () => {
     expect(parseFinds(finds).map((def) => def.id)).toEqual([
+      'route-split',
       'pebbles',
       'carbonate-vein',
       'sinter-texture',

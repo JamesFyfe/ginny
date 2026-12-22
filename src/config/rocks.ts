@@ -50,6 +50,8 @@ export type RockLodRange = {
   full: number
   mid: number
   max: number
+  /** Outer limit for Performance at normal camera zoom. */
+  performanceMax: number
 }
 
 /** The 200 m detail patch around the pad. Tests scatter this whole area at once. */
@@ -72,13 +74,13 @@ export const rockArea = { ...playArea.bounds }
  * screen, so it can drop out well before the stones that shape the skyline.
  */
 export const rockLod: Record<RockRole, RockLodRange> = {
-  pebble: { full: 8, mid: 18, max: 70 },
-  cobble: { full: 12, mid: 30, max: 120 },
-  flag: { full: 15, mid: 45, max: 240 },
-  paver: { full: 20, mid: 60, max: 280 },
-  stone: { full: 25, mid: 70, max: 440 },
-  slab: { full: 30, mid: 90, max: 1200 },
-  boulder: { full: 40, mid: 120, max: 1200 },
+  pebble: { full: 8, mid: 18, max: 70, performanceMax: 40 },
+  cobble: { full: 12, mid: 30, max: 120, performanceMax: 80 },
+  flag: { full: 15, mid: 45, max: 240, performanceMax: 150 },
+  paver: { full: 20, mid: 60, max: 280, performanceMax: 180 },
+  stone: { full: 25, mid: 70, max: 440, performanceMax: 300 },
+  slab: { full: 30, mid: 90, max: 1200, performanceMax: 900 },
+  boulder: { full: 40, mid: 120, max: 1200, performanceMax: 900 },
 }
 
 export const rockLodSettings = {

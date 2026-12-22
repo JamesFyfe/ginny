@@ -67,6 +67,8 @@ export type ShotDef = {
   radius?: number
   minAgl?: number
   maxAgl?: number
+  /** Lowest height above the landing site (the pad datum), m, whatever the ground below does: high ground counts. */
+  minAltitude?: number
   /** Grounded and not crashed. Otherwise the shot is taken in the air. */
   landed: boolean
   /** An air photo that also counts taken on the ground (the float rock). */
@@ -448,6 +450,12 @@ function parseShot(raw: unknown, label: string): ShotDef {
   }
   if (minAgl !== undefined && maxAgl !== undefined && minAgl >= maxAgl) {
     throw new Error(`${label}: "minAgl" must be below "maxAgl"`)
+  }
+  const minAltitude = optionalNumber(raw, 'minAltitude', label)
+  if (minAltitude !== undefined) {
+    if (shot.landed) throw new Error(`${label}: a landed shot has no "minAltitude"`)
+    if (minAltitude <= 0) throw new Error(`${label}: "minAltitude" must be positive`)
+    shot.minAltitude = minAltitude
   }
   const photoInAir = !shot.landed && !arrive && raw.sample === undefined && raw.instrument === undefined
   if (raw.frame !== undefined) {
@@ -1011,6 +1019,11 @@ function metres(value: number): string {
   return value < 10 ? value.toFixed(1) : String(Math.round(value))
 }
 
+/** Metres above the landing site: the onboard camera's height, or with no view the height above the ground. */
+export function shutterAltitude(ctx: Pick<ShutterContext, 'agl' | 'view'>): number {
+  return ctx.view?.y ?? ctx.agl
+}
+
 /**
  * Whether the craft, right now, satisfies one shot. Checks run in the order the
  * player can fix them: air or ground, range, height, then what is in the picture.
@@ -1026,13 +1039,13 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   }
   // What Ginny carries cannot be fixed out in the field, so say it first.
   if (shot.instrument && !(ctx.instruments ?? []).includes(shot.instrument)) {
-    return { ok: false, reason: 'need-instrument', message: `Needs the ${instrumentName(shot.instrument)}: Percy can fit one at the workshop.` }
+    return { ok: false, reason: 'need-instrument', message: `Fit the ${instrumentName(shot.instrument)} in the workshop.` }
   }
   if (shot.sample) {
     if (!(ctx.tools ?? ['scoop']).includes(shot.sample)) {
       return shot.sample === 'drill'
-        ? { ok: false, reason: 'need-tool', message: 'Needs the drill: this rock is too hard for the scoop. Percy can fit the Drill sampler.' }
-        : { ok: false, reason: 'need-tool', message: 'Needs the Sample scoop. Percy can fit one at its workshop.' }
+        ? { ok: false, reason: 'need-tool', message: 'Needs the drill. Fit the Drill sampler in the workshop.' }
+        : { ok: false, reason: 'need-tool', message: 'Needs the Sample scoop. Fit it in the workshop.' }
     }
     if ((ctx.freeSlots ?? 1) <= 0) {
       return { ok: false, reason: 'hands-full', message: 'Hands full: land on Percy\'s pad and stop the rotors.' }
@@ -1071,7 +1084,7 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
       }
     }
   }
-  // Percy on the Stair: the picture is of Percy, and Percy has to be there.
+  // Percy on the ramp: the picture is of Percy, and Percy has to be there.
   const place = shot.frame === roverSite && shot.site && shot.site !== roverSite ? siteById(shot.site) : undefined
   if (place && shot.radius !== undefined) {
     if (shot.landed && Math.hypot(ctx.x - place.x, ctx.z - place.z) > shot.radius) {
@@ -1079,31 +1092,35 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
     }
     const away = Math.hypot(ctx.rover.x - place.x, ctx.rover.z - place.z)
     if (away > shot.radius) {
-      return { ok: false, reason: 'rover-idle', message: `Percy is not at ${place.label} yet: wait for it to drive there.` }
+      return { ok: false, reason: 'rover-idle', message: `Wait for Percy at ${place.label}.` }
     }
   }
   if (!shot.landed) {
     if (shot.minAgl !== undefined && ctx.agl < shot.minAgl) {
-      return { ok: false, reason: 'too-low', message: `Too low: ${metres(ctx.agl)} m, climb to ${shot.minAgl} m.` }
+      return { ok: false, reason: 'too-low', message: `At ${metres(ctx.agl)} m. Climb to at least ${shot.minAgl} m.` }
     }
     if (shot.maxAgl !== undefined && ctx.agl > shot.maxAgl) {
-      return { ok: false, reason: 'too-high', message: `Too high: ${metres(ctx.agl)} m, stay under ${shot.maxAgl} m.` }
+      return { ok: false, reason: 'too-high', message: `At ${metres(ctx.agl)} m. Descend to ${shot.maxAgl} m or lower.` }
+    }
+    const altitude = shutterAltitude(ctx)
+    if (shot.minAltitude !== undefined && altitude < shot.minAltitude) {
+      return { ok: false, reason: 'too-low', message: `Altitude ${metres(altitude)} m. Climb to an altitude of at least ${shot.minAltitude} m.` }
     }
   }
   if (shot.night && !isNight(ctx.sunElevation)) {
-    return { ok: false, reason: 'need-night', message: 'This one is taken after dark. Wait for sunset.' }
+    return { ok: false, reason: 'need-night', message: 'Wait until dark.' }
   }
   if (shot.light && !ctx.lightOn) {
-    return { ok: false, reason: 'need-light', message: 'Too dark to see. Switch the landing light on (L).' }
+    return { ok: false, reason: 'need-light', message: 'Press L to turn on the landing light.' }
   }
   if (shot.roverDriving && !ctx.roverDriving && (shot.arrivalStop == null || ctx.roverStop !== shot.arrivalStop)) {
-    return { ok: false, reason: 'rover-idle', message: 'Percy is parked. Catch it while it drives between stops.' }
+    return { ok: false, reason: 'rover-idle', message: 'Wait for Percy to start driving.' }
   }
   if (shot.roverWorking && !ctx.roverWorking) {
     return {
       ok: false,
       reason: 'rover-idle',
-      message: ctx.roverWorkingHint ?? 'Percy is not doing science right now. Wait for it to stop at a rock on its drive.',
+      message: ctx.roverWorkingHint ?? 'Wait for Percy to stop at a rock.',
     }
   }
   if (shot.frame === dustDevilFrame && !ctx.dustDevil) {
@@ -1276,7 +1293,7 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
       return {
         ok: false,
         reason: 'not-overhead',
-        message: `Get above ${name}: fly over it so the camera looks down on it.`,
+        message: `Fly directly above ${name} and aim down.`,
       }
     }
   }
@@ -1296,7 +1313,7 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
     }
   }
   if (hiddenByGround(view, subject, size)) {
-    return { ok: false, reason: 'hidden', message: `${capital(name)} is behind the ground from here. Climb, or find a clear line to it.` }
+    return { ok: false, reason: 'hidden', message: `${capital(name)} is hidden by terrain. Climb for a clear view.` }
   }
   return { ok: true }
 }

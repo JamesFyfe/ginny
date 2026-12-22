@@ -36,7 +36,8 @@ export function rotorMix(
   const near = distanceGain(distance, tuning.refDistance)
   return {
     hz: tuning.bladeHz * Math.max(speed, 0.04),
-    hum: tuning.hum * speed * speed * near,
+    // The buzz swells a little as the motors work harder.
+    hum: tuning.hum * speed * speed * (0.8 + 0.2 * load) * near,
     // Power climbs with the cube of rotor speed; the chop follows the load.
     chop: tuning.chop * (0.35 * speed * speed + 0.65 * load) * near,
     whineHz: tuning.whineHz * Math.max(speed, 0.04),
@@ -47,13 +48,36 @@ export function rotorMix(
 
 export type WindMix = { gain: number; hz: number }
 
-/** Wind voice from wind speed, m/s, and how much of it reaches the craft (0..1). */
-export function windMix(speed: number, felt: number, tuning: SoundTuning['wind'] = soundTuning.wind): WindMix {
-  const strength = clamp((Math.max(0, speed) * clamp(felt, 0, 1)) / tuning.strongSpeed, 0, 1)
+/** How strong the wind is for sound, 0..1, from its speed, m/s, and how much of it reaches the craft (0..1). */
+export function windStrength(speed: number, felt: number, tuning: SoundTuning['wind'] = soundTuning.wind): number {
+  return clamp((Math.max(0, speed) * clamp(felt, 0, 1)) / tuning.strongSpeed, 0, 1)
+}
+
+/**
+ * A gust's swell, 0..1, at `t` seconds into a gust `length` seconds long: rises over
+ * the first third, fades over the rest, smooth at both ends. 0 outside the gust.
+ */
+export function gustEnvelope(t: number, length: number): number {
+  if (!(length > 0) || t <= 0 || t >= length) return 0
+  const peakAt = length / 3
+  const x = t < peakAt ? t / peakAt : 1 - (t - peakAt) / (length - peakAt)
+  return x * x * (3 - 2 * x)
+}
+
+/** Seconds to the next gust for a wind strength 0..1 and a random 0..1. */
+export function gustGap(strength: number, random: number, tuning: SoundTuning['wind'] = soundTuning.wind): number {
+  const s = clamp(strength, 0, 1)
+  const mean = tuning.gapSeconds.calm + (tuning.gapSeconds.strong - tuning.gapSeconds.calm) * s
+  return mean * (0.6 + 0.8 * clamp(random, 0, 1))
+}
+
+/** Wind voice from wind strength (0..1, see windStrength) and the current gust swell (0..1). Silent between gusts. */
+export function windMix(strength: number, gust: number, tuning: SoundTuning['wind'] = soundTuning.wind): WindMix {
+  const s = clamp(strength, 0, 1)
+  const g = clamp(gust, 0, 1)
   return {
-    // A floor so the air never goes fully silent.
-    gain: tuning.gain * (0.12 + 0.88 * strength * strength),
-    hz: tuning.calmHz + (tuning.strongHz - tuning.calmHz) * strength,
+    gain: tuning.gain * g * (0.35 + 0.65 * s),
+    hz: tuning.calmHz + (tuning.strongHz - tuning.calmHz) * (0.5 * s + 0.5 * g),
   }
 }
 

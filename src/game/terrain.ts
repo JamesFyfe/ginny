@@ -1,6 +1,6 @@
 import type { MapLayout } from '../config/map.ts'
 import type { PlayAreaLayout } from '../config/playArea.ts'
-import { compileMap, openingEdge, mapBroadHeight, mapHeight, mapRockiness } from './map.ts'
+import { compileMap, erodedHill, openingEdge, mapBroadHeight, mapHeight, mapRockiness, quarryInset } from './map.ts'
 import { sandTileSpacing, tileSize, tileSpacing } from './heightTiles.ts'
 import { fbm } from './noise.ts'
 import { playCoverage, playDetail } from './playArea.ts'
@@ -99,22 +99,10 @@ function mounds(x: number, z: number, config: TerrainConfig): number {
     const frame = hillFrame(x, z, hill)
     if (!frame) continue
     const flat = Math.min(0.95, Math.max(0, hill.flat ?? 0))
-    // A level top so a hill can be a landing. The flanks stay a smooth dome from
-    // that top, so the crest does not drop in a cliff.
-    if (flat > 0) {
-      if (frame.t <= flat) {
-        height += hill.height
-        continue
-      }
-      const t = (frame.t - flat) / (1 - flat)
-      height += hill.height * 0.5 * (1 + Math.cos(Math.PI * t))
-      continue
-    }
-    const dome = 0.5 * (1 + Math.cos(Math.PI * frame.t))
-    const lump = fbm(x, z, Math.max(8, hill.radius * 0.45), 2, hill.seed ?? 1) * 0.5 + 0.5
-    const flank = 0.82 + 0.28 * Math.max(-1, Math.min(1, frame.across / hill.radius))
-    const saddle = 0.8 + 0.2 * Math.sin((frame.along / Math.max(hill.radius, 1)) * 2.4)
-    height += hill.height * dome * (0.64 + 0.36 * lump) * flank * saddle
+    const seed = hill.seed ?? 1
+    const profile = erodedHill(x, z, frame.t, flat, hill.radius, seed)
+    const tilt = 0.16 * frame.across / hill.radius + 0.1 * Math.sin(frame.along / hill.radius * 2.4)
+    height += hill.height * profile * (1 + tilt * smoothstep(flat, flat + 0.36, frame.t))
   }
   return height
 }
@@ -227,6 +215,23 @@ export function isSandTile(config: TerrainConfig, tx: number, tz: number): boole
   return isSandChunk(config, Math.floor(tx / perChunk), Math.floor(tz / perChunk))
 }
 
+/** Half-metre cells resolve the rounded shoulder of the crater. Check
+ * across the chunk, including a margin for bends between sample points. */
+export function fineSpacing(config: TerrainConfig, ix: number, iz: number): number {
+  if (!config.map) return tileSpacing
+  const { at, radius } = config.map.quarry
+  const cx = (ix + 0.5) * terrainChunkSize, cz = (iz + 0.5) * terrainChunkSize
+  const distance = Math.hypot(cx - at[0], cz + at[1])
+  if (Math.abs(distance - radius) > terrainChunkSize + 116) return tileSpacing
+  for (let i = 0; i <= terrainChunkSize; i += 16) {
+    for (let j = 0; j <= terrainChunkSize; j += 16) {
+      const inset = quarryInset(ix * terrainChunkSize + i, iz * terrainChunkSize + j, config.map)
+      if (Math.abs(inset - 8) < 30) return 0.5
+    }
+  }
+  return tileSpacing
+}
+
 const samplers = new WeakMap<TerrainConfig, TerrainSampler>()
 
 /** One sampler per config, so height caches keyed on it are shared by the scene and the physics. */
@@ -242,7 +247,9 @@ export function createTerrain(config: TerrainConfig): TerrainSampler {
       return terrainNormal(x, z, config)
     },
     tileSpacing(tx, tz) {
-      return config.playArea && isSandTile(config, tx, tz) ? sandTileSpacing : tileSpacing
+      if (isSandTile(config, tx, tz)) return sandTileSpacing
+      const perChunk = terrainChunkSize / tileSize
+      return fineSpacing(config, Math.floor(tx / perChunk), Math.floor(tz / perChunk))
     },
   }
   samplers.set(config, sampler)

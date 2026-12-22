@@ -1,4 +1,4 @@
-import { setVolume, toggleMute, useSoundSettings } from '../audio/settings.ts'
+import { setMusicVolume, setVolume, toggleMute, useSoundSettings } from '../audio/settings.ts'
 import { graphicsQualities, qualityPresets } from '../config/graphics.ts'
 import { setGraphicsQuality, useGraphics } from '../state/graphics.ts'
 import { eraseSave } from '../state/save.ts'
@@ -16,26 +16,26 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['Q / E', 'Yaw left / right'],
   ['A / D', 'Roll left / right'],
   ['Space', 'Power up'],
-  ['Left Shift', 'Power down'],
+  ['Left Shift', 'Reduce power or stop rotors on the ground'],
   ['C', 'Switch chase / onboard camera'],
-  ['P', 'Take a photo with the onboard camera (saved to the gallery)'],
-  ['F', 'Scoop or drill while landed or hovering low. Percy takes samples automatically when you stop the rotors on its pad.'],
+  ['P', 'Take an onboard photo or an instrument reading'],
+  ['F', 'Scoop or drill while landed or hovering low'],
   ['E', "Open the workshop on Percy's pad with the rotors stopped"],
   ['L', 'Landing light on / off (once fitted)'],
-  ['R', "Resources: Percy's store and every material (the clock keeps running)"],
-  ['X', 'Dismiss the oldest update (all of them are kept in Menu · Log)'],
+  ['R', "Open Percy's store and material guide. Time keeps running."],
+  ['X', 'Dismiss the alert. See Menu · Log for all updates.'],
   ['H', 'Assisted / manual flight'],
-  ['M', 'Map: explored ground, Percy, the mission and waypoints (click a waypoint to remove it; the clock keeps running)'],
-  ['T', 'Onboard camera: tag the deposit in the middle of the picture (identifies it, sets a waypoint; 3 at most)'],
-  ['G', 'Resource scanner, once fitted: a pulse that circles known deposits in range for a while'],
-  ['Wheel or = / -', 'Zoom the onboard camera (2×, 3× with the Telephoto element, 4× with Camera II)'],
-  ['N', 'Mute / unmute sound'],
+  ['M', 'Open the map. Click a waypoint to remove it. Time keeps running.'],
+  ['T', 'In the onboard camera, set a waypoint where it points (up to 3), or remove the one there. On a deposit it names the material.'],
+  ['G', 'Mark every resource deposit in range (needs a Resource scanner)'],
+  ['Wheel or = / -', 'Zoom the drone camera (4× with the Telephoto element, 8× with Camera II)'],
+  ['N', 'Mute / unmute sound and music'],
   ['V', 'Sandbox: free fly camera on / off (WASD, Space/E up, Q down, Shift faster, wheel sets speed)'],
   ['Click the view', 'Capture the mouse and fly'],
   ['Mouse', 'Orbit the chase camera / tilt the onboard camera'],
-  ['↑ / ↓', 'Step the mission board up or down'],
+  ['↑ / ↓', 'Switch missions'],
   ['Backspace', 'Restart from before the last flight'],
-  ['Esc', 'Free the mouse for the panels · again for the menu · closes windows'],
+  ['Esc', 'Close a window or release the mouse. Press again for the menu.'],
 ]
 
 const gamepad: ReadonlyArray<[string, string]> = [
@@ -43,9 +43,9 @@ const gamepad: ReadonlyArray<[string, string]> = [
   ['Right stick', 'Yaw'],
   ['Triggers', 'Power up / down'],
   ['Y', 'Switch camera'],
-  ['X', "Take a photo onboard. In chase view, sample the ground or open the workshop on Percy's pad with the rotors stopped."],
+  ['X', "Onboard view takes a photo. Chase view samples or opens the workshop on the pad with rotors stopped."],
   ['A', 'Assisted / manual flight'],
-  ['D-pad up / down', 'Step the mission board up or down'],
+  ['D-pad up / down', 'Switch missions'],
   ['B', 'Restart from before the last flight'],
 ]
 
@@ -155,7 +155,9 @@ export function Menu() {
                 <button type="button" className="secondary danger" onMouseDown={keepFlightKeys} onClick={() => setPage('restart')}>
                   Restart game
                 </button>
-                <p className="credit">Helicopter and rover models: NASA/JPL-Caltech</p>
+                <p className="credit">Helicopter and rover models: NASA/JPL-Caltech<br />
+                  <a href="/stars.txt" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Stars from HYG · CC BY-SA 4.0</a>
+                </p>
               </nav>
             ) : null}
 
@@ -173,8 +175,7 @@ export function Menu() {
             {page === 'restart' ? (
               <div className="menu-list">
                 <p className="menu-text">
-                  This erases all progress: missions, Insight and the sol count. You start again on the
-                  ground beside Percy, on the first mission. Your photo gallery is kept.
+                  Restart beside Percy? This clears missions, Insight and the sol count. Your photos are safe.
                 </p>
                 <button type="button" className="danger" onMouseDown={keepFlightKeys} onClick={restart}>
                   Erase progress and restart
@@ -271,30 +272,42 @@ function GraphicsControls() {
 
 function SoundControls() {
   const volume = useSoundSettings((state) => state.volume)
+  const music = useSoundSettings((state) => state.music)
   const muted = useSoundSettings((state) => state.muted)
-  const pct = Math.round(volume * 100)
   return (
-    <div className="sound-controls">
-      <label className="sound-slider">
-        <span className="sound-slider-head">
-          <span>Sound</span>
-          <span className="sound-level">{muted ? 'Muted' : `${pct}%`}</span>
-        </span>
-        <input
-          type="range"
-          min={0}
-          max={100}
-          step={5}
-          value={muted ? 0 : pct}
-          aria-label="Sound volume"
-          onChange={(event) => setVolume(Number(event.currentTarget.value) / 100)}
-          // Keys fly the craft; give focus back once the slider is let go.
-          onPointerUp={(event) => event.currentTarget.blur()}
-        />
-      </label>
-      <button type="button" className="secondary sound-mute" aria-pressed={muted} onMouseDown={keepFlightKeys} onClick={toggleMute}>
-        {muted ? 'Unmute' : 'Mute'}
-      </button>
-    </div>
+    <>
+      <div className="sound-controls">
+        <VolumeSlider name="Sound" value={volume} muted={muted} onChange={setVolume} />
+        <button type="button" className="secondary sound-mute" aria-pressed={muted} onMouseDown={keepFlightKeys} onClick={toggleMute}>
+          {muted ? 'Unmute' : 'Mute'}
+        </button>
+      </div>
+      <div className="sound-controls">
+        <VolumeSlider name="Music" value={music} muted={muted} onChange={setMusicVolume} />
+      </div>
+    </>
+  )
+}
+
+function VolumeSlider({ name, value, muted, onChange }: { name: string; value: number; muted: boolean; onChange: (value: number) => void }) {
+  const pct = Math.round(value * 100)
+  return (
+    <label className="sound-slider">
+      <span className="sound-slider-head">
+        <span>{name}</span>
+        <span className="sound-level">{muted ? 'Muted' : `${pct}%`}</span>
+      </span>
+      <input
+        type="range"
+        min={0}
+        max={100}
+        step={5}
+        value={muted ? 0 : pct}
+        aria-label={`${name} volume`}
+        onChange={(event) => onChange(Number(event.currentTarget.value) / 100)}
+        // Keys fly the craft; give focus back once the slider is let go.
+        onPointerUp={(event) => event.currentTarget.blur()}
+      />
+    </label>
   )
 }

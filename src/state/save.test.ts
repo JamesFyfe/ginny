@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { saveConfig } from '../config/tuning.ts'
-import { createCampaign } from '../game/campaign.ts'
+import { campaignFromSave, createCampaign } from '../game/campaign.ts'
+import type { Waypoint } from '../game/waypoints.ts'
 import { saveFromCampaign, useSave } from './save.ts'
 
 describe('save store', () => {
@@ -36,5 +37,14 @@ describe('save store', () => {
       insight: 0,
       missions: expect.arrayContaining([expect.objectContaining({ id: 'test-flight', status: 'available' })]),
     })
+  })
+  it('keeps waypoints on the ground and on deposits, and loads older saves with only deposits', () => {
+    const waypoints: Waypoint[] = [{ deposit: 'gate-opal', color: 0 }, { x: 120.5, z: -340, color: 1 }]
+    const saved = JSON.parse(JSON.stringify(saveFromCampaign({ ...createCampaign(), waypoints })))
+    expect(campaignFromSave(saved).waypoints).toEqual(waypoints)
+    expect(campaignFromSave({ ...saved, waypoints: [{ deposit: 'gate-opal', color: 2 }] }).waypoints).toEqual([{ deposit: 'gate-opal', color: 2 }])
+    // A deposit that no longer exists is dropped; a save from before waypoints has none.
+    expect(campaignFromSave({ ...saved, waypoints: [{ deposit: 'gone', color: 0 }] }).waypoints).toEqual([])
+    expect(campaignFromSave({ ...saved, waypoints: undefined }).waypoints).toEqual([])
   })
 })

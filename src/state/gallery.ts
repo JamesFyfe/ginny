@@ -64,8 +64,10 @@ export type GalleryPhoto = PhotoMeta & { thumbUrl: string }
 type GalleryStore = {
   /** Newest first. Null until loaded. */
   photos: GalleryPhoto[] | null
-  /** Bumps on every new picture, for the shutter flash. */
+  /** Bumps on every press of the shutter, for the flash. */
   shots: number
+  /** The shutter was pressed: flash now, before the picture is rendered, encoded or stored. */
+  flash: () => void
   load: () => Promise<void>
   add: (meta: PhotoMeta, image: Blob, thumb: Blob) => Promise<void>
   remove: (id: string) => Promise<void>
@@ -76,6 +78,7 @@ type GalleryStore = {
 export const useGallery = create<GalleryStore>((set, get) => ({
   photos: null,
   shots: 0,
+  flash: () => set((state) => ({ shots: state.shots + 1 })),
   load: async () => {
     if (get().photos) return
     const db = await openDb()
@@ -93,7 +96,6 @@ export const useGallery = create<GalleryStore>((set, get) => ({
   },
   add: async (meta, image, thumb) => {
     set((state) => ({
-      shots: state.shots + 1,
       photos: state.photos ? [{ ...meta, thumbUrl: URL.createObjectURL(thumb) }, ...state.photos] : null,
     }))
     const db = await openDb()

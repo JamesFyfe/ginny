@@ -1,14 +1,19 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, type RefObject } from 'react'
 import { cleanTiming } from '../config/rover.ts'
+import { mapLayout } from '../config/map.ts'
+import { musicTuning, type Mood } from '../config/music.ts'
 import { soundTuning } from '../config/sound.ts'
+import { timeTuning } from '../config/time.ts'
 import { terrainTuning } from '../config/tuning.ts'
-import { play, secondsSinceShot, setWorldMix, silenceWorld } from '../audio/engine.ts'
-import { armMix, batteryAlert, distanceGain, landingStrength, mastMix, rotorMix, windMix } from '../audio/mix.ts'
+import { play, secondsSinceShot, setMusicScene, setWorldMix, silenceWorld } from '../audio/engine.ts'
+import { armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, windMix, windStrength } from '../audio/mix.ts'
+import { moodAt, motionLevel } from '../audio/score.ts'
 import type { FlightState } from '../game/flight.ts'
 import { batteryFraction } from '../game/power.ts'
 import { roverPose } from '../game/rover.ts'
 import { terrainHeight } from '../game/terrain.ts'
+import { sunAt } from '../game/time.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { clamp } from '../game/vec.ts'
 import { windAt, windHeightFactor } from '../game/wind.ts'
@@ -38,6 +43,17 @@ type Memory = {
   /** Seconds to Percy's next idle tick. */
   roverTickIn: number
   roverWatching: boolean
+  /** Seconds to the next gust, and the one under way (-1 for none). */
+  gustIn: number
+  gustAt: number
+  gustLength: number
+  /** Welder: on or off, and seconds until it switches. */
+  welding: boolean
+  weldIn: number
+  /** The music's mood, the one waiting to take over, and how long it has waited. */
+  mood: Mood | null
+  nextMood: Mood | null
+  moodHeld: number
 }
 
 /**
@@ -68,20 +84,36 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     controlMode: 'assisted',
     roverTickIn: 3,
     roverWatching: false,
+    gustIn: 6 + Math.random() * 10,
+    gustAt: -1,
+    gustLength: 4,
+    welding: false,
+    weldIn: 0.5,
+    mood: null,
+    nextMood: null,
+    moodHeld: 0,
   })
 
-  useEffect(() => () => silenceWorld(), [])
+  useEffect(
+    () => () => {
+      silenceWorld()
+      setMusicScene({ mood: null, motion: 0, level: 0, muffled: false })
+    },
+    [],
+  )
 
   useFrame((_, dt) => {
     const state = flight.current
     const live = useCampaign.getState().live
     const hud = useFlightHud.getState()
     // Paused, the world holds its breath; it picks up where it was on resume.
+    // The music plays on behind the menu, muffled, so its slider can be heard.
+    const m = memory.current
     if (hud.paused) {
       silenceWorld()
+      setMusicScene({ mood: m.mood ?? 'lake', motion: 0, level: musicTuning.paused.level, muffled: true })
       return
     }
-    const m = memory.current
     const battery = batteryFraction(live.batteryWh, powerConfigFor(live.owned))
     const step = clamp(dt, 0, 0.1)
     // Asleep, the fast-forward is silent: no wind swells, rover noise or notice beeps.
@@ -89,6 +121,9 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     const run = useCampaign.getState().sleep
     if (run && run.goal !== 'install') {
       silenceWorld()
+      setMusicScene({ mood: null, motion: 0, level: 0, muffled: false })
+      // Waking starts a new piece for wherever and whenever it is.
+      m.mood = null
       m.absSeconds = live.absSeconds
       m.noticeId = live.noticeId
       m.battery = battery
@@ -110,7 +145,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
 
     const roverStep = live.rover.distance - m.roverDistance
     // The campaign moves Percy in small steps; hold the sound briefly so it does not flicker.
-    if (m.ready && roverStep > 0 && roverStep < 1) m.roverMoving = 0.5
+    if (m.ready && roverStep > 0 && roverStep < 1) m.roverMoving = soundTuning.rover.driveHold
     else m.roverMoving = Math.max(0, m.roverMoving - step)
     const rover = roverPose(live.rover)
     const roverGround = terrainHeight(rover.x, rover.z, terrainTuning)
@@ -118,21 +153,57 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     const roverNear = distanceGain(roverListener, soundTuning.rover.refDistance)
     const cleaning = cleaningElapsed()
     const puffing = armJobKind() === 'clean' && cleaning != null && cleaning >= cleanTiming.blowStart && cleaning < cleanTiming.blowEnd
-    // Fitting an upgrade, the laser and welder hiss softly in bursts.
+    // Fitting an upgrade, the welder crackles in irregular bursts.
     const fitting = installing()
-    const hissing = fitting != null && fitting.progress < 0.85 && Math.sin(performance.now() / 180) > 0.2
+    const rt = soundTuning.rover
+    m.weldIn -= step
+    if (m.weldIn <= 0) {
+      m.welding = !m.welding
+      const span = m.welding ? rt.weldOn : rt.weldOff
+      m.weldIn = span.min + Math.random() * (span.max - span.min)
+    }
+    const welding = fitting != null && !fitting.waiting && fitting.progress < 0.85 && m.welding
+
+    // Wind comes in occasional gusts rather than a steady bed.
+    const windFelt = windStrength(wind.speed, windHeightFactor(Math.max(0, state.position.y - ground)))
+    if (m.gustAt >= 0) {
+      m.gustAt += step
+      if (m.gustAt >= m.gustLength) {
+        m.gustAt = -1
+        m.gustIn = gustGap(windFelt, Math.random())
+      }
+    } else {
+      m.gustIn -= step
+      if (m.gustIn <= 0) {
+        m.gustAt = 0
+        m.gustLength = soundTuning.wind.gustSeconds.min + Math.random() * (soundTuning.wind.gustSeconds.max - soundTuning.wind.gustSeconds.min)
+      }
+    }
+    const gust = m.gustAt >= 0 ? gustEnvelope(m.gustAt, m.gustLength) : 0
 
     setWorldMix({
       rotor: rotorMix(rotorSpeed, load, craftDistance),
-      wind: windMix(wind.speed, windHeightFactor(Math.max(0, state.position.y - ground))),
-      drive: m.roverMoving > 0 ? soundTuning.rover.drive * roverNear : 0,
+      wind: windMix(windFelt, gust),
+      drive: m.roverMoving > 0 ? rt.drive * roverNear : 0,
       arm: armMix(Math.max(roverLive.armSpeed, roverLive.padSpeed), roverListener),
-      puff: puffing ? soundTuning.rover.puff * roverNear : hissing ? soundTuning.rover.puff * 0.35 * roverNear : 0,
+      puff: puffing ? rt.puff * roverNear : 0,
+      weld: welding ? rt.weld * roverNear : 0,
       mast: mastMix(roverLive.mastSpeed, roverListener),
     })
 
+    // Music follows the place, once Ginny has been there a few seconds.
+    const place = moodAt(state.position, ground, sunAt(live.absSeconds, timeTuning).elevation, mapLayout)
+    m.moodHeld = place === m.nextMood ? m.moodHeld + step : 0
+    m.nextMood = place
+    if (!m.mood || m.moodHeld >= musicTuning.moodDwell) m.mood = place
+    setMusicScene({
+      mood: m.mood,
+      motion: motionLevel(Math.hypot(state.velocity.x, state.velocity.y, state.velocity.z), state.airborne && !state.crashed),
+      level: state.crashed ? musicTuning.crashed : 1,
+      muffled: false,
+    })
+
     // Percy sounds alive: a relay ticks over now and then, and it chirps when it spots Ginny.
-    const rt = soundTuning.rover
     if (roverListener < rt.tickRange) {
       m.roverTickIn -= step
       if (m.roverTickIn <= 0) {
@@ -208,5 +279,5 @@ function events(
   }
 
   // Last, so a notice stays quiet behind the sound that caused it.
-  if (live.noticeId !== m.noticeId && live.notice && secondsSinceShot() > 0.3) play('notice')
+  if (live.noticeId !== m.noticeId && live.notice && !live.logOnly && secondsSinceShot() > 0.3) play('notice')
 }

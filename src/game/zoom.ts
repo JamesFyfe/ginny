@@ -1,7 +1,7 @@
 /**
  * The onboard camera's zoom (docs/missions.md, "Shot conditions"). 1× is the
- * stock 50° lens; the stock camera zooms to cameraTuning.zoomStockMax and Camera
- * II raises the top (`maxZoom`). Zooming narrows the picture, so the frame check
+ * stock 50° lens, which does not zoom; the Telephoto element and Camera II raise
+ * the top (`maxZoom`). Zooming narrows the picture, so the frame check
  * narrows with it, and stretches how far a picture or a tag still counts from.
  */
 import { missionTuning } from '../config/campaign.ts'

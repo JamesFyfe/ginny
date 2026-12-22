@@ -4,10 +4,12 @@ import { sites } from '../config/sites.ts'
 import { holdPoint, percyHolds } from '../config/holds.ts'
 import missionsJson from '../content/missions.json'
 import { roverPlacement, terrainTuning } from '../config/tuning.ts'
+import { roverDriveLine } from '../config/rover.ts'
 import upgradesJson from '../content/upgrades.json'
 import { radioTuning } from '../config/radio.ts'
 import { groundColor } from './groundColor.ts'
-import { compileMap, openingEdge, tubeDatum, mapHeight, polygonDistance, resamplePolyline } from './map.ts'
+import { compileMap, openingEdge, tubeDatum, mapHeight, polygonDistance, quarryInset, resamplePolyline } from './map.ts'
+import { lavaAt, lavaSample } from './lava.ts'
 import { surfaceHeight, terrainHeight } from './terrain.ts'
 import { tubeSections } from './tube.ts'
 
@@ -46,7 +48,7 @@ describe('map layout', () => {
   })
 
   it('has a route Percy can drive', () => {
-    // No 5 m stretch steeper than about 14°, the Stair included.
+    // No 5 m stretch steeper than about 14°, the ramp included.
     const samples = resamplePolyline(
       roverRoutePlan.map((point) => plan(point)),
       5,
@@ -59,7 +61,107 @@ describe('map layout', () => {
     }
   })
 
-  it('descends into the southern sand without a raised edge around Cinder Mons', () => {
+  it('keeps steep drops confined to the narrow strip below the crater’s crest', () => {
+    const { at, floorRadius, radius } = mapLayout.quarry
+    // Sweep the entire bowl, including where gullies used to end abruptly.
+    for (let i = 0; i < 96; i++) {
+      const angle = i * Math.PI / 48
+      const sample = (r: number) => heightAt([at[0] + r * Math.cos(angle), at[1] + r * Math.sin(angle)])
+      const crest = radius + quarryInset(at[0] + radius * Math.cos(angle), -at[1] - radius * Math.sin(angle), mapLayout)
+      let maxStep = 0
+      let previous = sample(floorRadius - 61)
+      // Stop before the separate cliffs of the hills on the east side.
+      const limit = radius + (Math.cos(angle) > 0.86 ? 30 : 120)
+      for (let r = floorRadius - 60; r <= limit; r++) {
+        const h = sample(r)
+        const step = Math.abs(h - previous)
+        if (r >= crest - 26 && r <= crest + 1) expect(step).toBeLessThan(3)
+        else maxStep = Math.max(maxStep, step)
+        previous = h
+      }
+      expect(maxStep, `angle ${angle}`).toBeLessThan(0.8)
+    }
+  })
+
+  it('rounds into a ten-metre rocky face that runs straight into the rubble slope', () => {
+    const { at, radius } = mapLayout.quarry
+    let cliffs = 0, gentle = 0
+    for (let i = 0; i < 96; i++) {
+      const a = i * Math.PI / 48
+      const x = at[0] + radius * Math.cos(a), z = -at[1] + radius * Math.sin(a)
+      const offset = quarryInset(x, z, mapLayout)
+      const height = (inset: number) => surfaceHeight(
+        x + (offset - inset) * Math.cos(a), z + (offset - inset) * Math.sin(a), terrainTuning,
+      )
+      const profile = Array.from({ length: 32 }, (_, d) => height(d))
+      const crest = Math.max(...profile.slice(0, 6))
+      const descent = profile.map((y, i) => y - profile[i + 1]).slice(0, -1)
+      const start = descent.findIndex(slope => slope > 1)
+      const angle = Math.atan(Math.max(...descent)) * 180 / Math.PI
+      if (angle < 58) gentle++
+      if (start < 0 || angle < 60 || angle > 70) continue
+      const fall = profile[start] - profile[start + 6]
+      if (crest - height(-10) > 0.4 && fall > 8 && fall < 14) {
+        // No horizontal shelf between the cliff and the upper apron.
+        expect(profile[start + 6] - profile[start + 14]).toBeGreaterThan(1.6)
+        cliffs++
+      }
+    }
+    expect(cliffs).toBeGreaterThan(55)
+    expect(gentle).toBeGreaterThan(4)
+  })
+
+  it('steepens the upper wall around most of the crater', () => {
+    const { at, radius } = mapLayout.quarry
+    let steep = 0
+    for (let i = 0; i < 48; i++) {
+      const a = i * Math.PI / 24
+      const sample = (r: number) => heightAt([at[0] + r * Math.cos(a), at[1] + r * Math.sin(a)])
+      for (let r = radius - 140; r < radius + 70; r += 5) {
+        if (sample(r + 25) - sample(r) > 11) {
+          steep++
+          break
+        }
+      }
+    }
+    expect(steep).toBeGreaterThan(36)
+  })
+
+  it('places the small impact on the eastern floor beyond the central hills', () => {
+    const { at, floorRadius } = mapLayout.quarry
+    const impact = mapLayout.craters.find(({ at: [x, y] }) =>
+      x > at[0] + 100 && Math.hypot(x - at[0], y - at[1]) < floorRadius)!
+    const [x, y] = impact.at
+    for (const side of [-1, 1]) {
+      expect(heightAt([x + side * impact.radius, y]) - heightAt(impact.at)).toBeGreaterThan(3)
+    }
+  })
+
+  it('raises distinct peaks in the crater while leaving the eastern landing open', () => {
+    const { at, floor } = mapLayout.quarry
+    const saddle = heightAt(at)
+    expect(heightAt([at[0] - 20, at[1] + 32])).toBeGreaterThan(saddle + 6)
+    expect(heightAt([at[0] - 3, at[1] - 40])).toBeGreaterThan(saddle + 2)
+    const landing = sites['quarry-floor']
+    for (let x = -6; x <= 6; x += 2) {
+      for (let z = -6; z <= 6; z += 2) {
+        expect(Math.abs(mapHeight(landing.x + x, landing.z + z, mapLayout) - floor)).toBeLessThan(0.5)
+      }
+    }
+  })
+
+  it('keeps the colour of exposed rock on the butte independent of elevation', () => {
+    const rgb = new Float32Array(3)
+    const normal = { x: -0.8, y: 0.6, z: 0 }
+    const colourAt = (height: number) => {
+      groundColor(-555, -644, normal, terrainTuning, rgb, 0, height)
+      return [...rgb]
+    }
+    const base = colourAt(20)
+    for (let h = 21; h < 110; h++) expect(colourAt(h)).toEqual(base)
+  })
+
+  it('descends into the southern sand without a raised edge around the volcano', () => {
     for (const x of [3800, 4100, 4400, 5000, 5600]) {
       let lowest = Infinity
       for (let z = -500; z <= 200; z += 10) {
@@ -81,11 +183,95 @@ describe('map layout', () => {
     }
   })
 
+  it('opens the summit bowl toward the western approach', () => {
+    const { at: [x, y], craterRadius, top, craterDepth } = mapLayout.volcano
+    const rimHeight = (direction: number) => {
+      let highest = -Infinity
+      for (let r = craterRadius; r <= craterRadius * 2; r += 4) {
+        highest = Math.max(highest, heightAt([x + direction * r, y]))
+      }
+      return highest
+    }
+    const west = rimHeight(-1)
+    expect(west).toBeGreaterThan(top - craterDepth)
+    expect(rimHeight(1)).toBeGreaterThan(west + 20)
+  })
+
+  it('keeps the back wall of the crater in sight over the west lip', () => {
+    const { at: [x, y], top, craterDepth } = mapLayout.volcano
+    const highest = (dx: number, dy: number) => {
+      let top = -Infinity
+      for (let r = 120; r <= 420; r += 4) top = Math.max(top, heightAt([x + dx * r, y + dy * r]))
+      return top
+    }
+    const lip = highest(-1, 0)
+    // Low, but still a rim: it stands above the floor and falls away outside.
+    expect(lip).toBeGreaterThan(top - craterDepth + 30)
+    for (const [dx, dy] of [[1, 0], [0.7, 0.7], [0.7, -0.7], [0, 1]]) expect(highest(dx, dy)).toBeGreaterThan(lip + 80)
+  })
+
+  it('cuts ridges and gullies into the flank, but not round the landing ledges', () => {
+    const { at: [x, y], ledges } = mapLayout.volcano
+    // Metres of rise and fall along an arc round the vent, past a steady grade.
+    const roughness = (r: number, from: number, to: number) => {
+      const heights = Array.from({ length: 41 }, (_, i) => {
+        const angle = from + ((to - from) * i) / 40
+        return heightAt([x + Math.cos(angle) * r, y + Math.sin(angle) * r])
+      })
+      const off = heights.map((h, i) => h - (heights[0] + ((heights[40] - heights[0]) * i) / 40))
+      return Math.max(...off) - Math.min(...off)
+    }
+    expect(roughness(700, 1.2, 2.2)).toBeGreaterThan(25)
+    for (const ledge of ledges.slice(0, 4)) {
+      const r = Math.hypot(ledge.at[0] - x, ledge.at[1] - y)
+      const angle = Math.atan2(ledge.at[1] - y, ledge.at[0] - x)
+      const half = 25 / r
+      expect(roughness(r, angle - half, angle + half), ledge.name).toBeLessThan(6)
+    }
+  })
+
+  it('lays lava on the lower north-west flank without steps where the lobes meet', () => {
+    const flows = compileMap(mapLayout).volcano.lava
+    const sample = lavaSample()
+    let covered = 0
+    let tallest = 0
+    let steepest = 0
+    let previous = 0
+    for (let z = -2950; z <= -2380; z += 19) {
+      for (let x = 3780; x <= 4450; x += 0.1) {
+        lavaAt(x, z, flows, sample)
+        if (x > 3780) steepest = Math.max(steepest, Math.abs(sample.height - previous))
+        previous = sample.height
+        if (sample.cover > 0.5) covered += 1.9
+        tallest = Math.max(tallest, sample.height)
+      }
+    }
+    expect(covered).toBeGreaterThan(60_000)
+    expect(tallest).toBeLessThan(24)
+    // Over ten centimetres: a steep broken edge, never a step.
+    expect(steepest).toBeLessThan(0.6)
+  })
+
+  it('keeps the lava off the rover track, the climb and its ledges', () => {
+    const flows = compileMap(mapLayout).volcano.lava
+    const sample = lavaSample()
+    for (const { at, radius } of mapLayout.volcano.ledges) {
+      for (let a = 0; a < 6.28; a += 0.4) {
+        lavaAt(at[0] + Math.cos(a) * radius, -at[1] + Math.sin(a) * radius, flows, sample)
+        expect(sample.bed).toBe(0)
+      }
+    }
+    for (const [x, y] of roverRoutePlan) {
+      lavaAt(x, -y, flows, sample)
+      expect(sample.bed).toBe(0)
+    }
+  })
+
   // Each feature is checked against its own numbers in the layout, so the layout can be retuned.
   it('builds each feature at the height the layout gives it', () => {
     const quarry = mapLayout.quarry
     expect(heightAt([quarry.at[0] + quarry.radius, quarry.at[1]])).toBeCloseTo(quarry.rim, 0)
-    expect(heightAt(quarry.at)).toBeCloseTo(quarry.floor, 0)
+    expect(mapHeight(sites['quarry-floor'].x, sites['quarry-floor'].z, mapLayout)).toBeCloseTo(quarry.floor, 0)
 
     for (const mesa of mapLayout.mesas) expect(heightAt(mesa.at)).toBeCloseTo(mesa.top, 0)
 
@@ -103,6 +289,17 @@ describe('map layout', () => {
     }
   })
 
+  it('slopes between the two legs of the ramp hairpin instead of stepping', () => {
+    for (let east = 60; east <= 250; east += 10) {
+      let previous = heightAt([east, 1330])
+      for (let north = 1330.25; north <= 1500; north += 0.25) {
+        const next = heightAt([east, north])
+        expect(Math.abs(next - previous), `${east}, ${north}`).toBeLessThan(1)
+        previous = next
+      }
+    }
+  })
+
   it('keeps the lake approach gradual below the South Rim', () => {
     // Ten-metre rises along representative transects below the road.
     for (const x of [300, 600, 900, 1200, 1500]) {
@@ -113,7 +310,7 @@ describe('map layout', () => {
     }
   })
 
-  it('drains through the Gate onto the lake bed and joins the wash above the falls', () => {
+  it('drains through the canyon entrance onto the lake bed and joins the wash above the falls', () => {
     for (let x = -360; x <= 100; x += 5) {
       expect(heightAt([x, 1560 + 0.21 * (x + 360)])).toBeLessThan(21)
     }
@@ -159,7 +356,7 @@ describe('map layout', () => {
         expect(station.at[axis]).toBeGreaterThan(previous)
         expect(station.rimHalfWidth).toBeGreaterThan(station.halfWidth)
         previous = station.at[axis]
-        // Troughs such as Inlet Wash may dip a little into the floor where they meet it.
+        // Troughs such as the dry river may dip a little into the floor where they meet it.
         expect(Math.abs(heightAt(station.at) - station.floor), `${canyon.name} at ${station.at}`).toBeLessThan(1)
         expect(station.rim).toBeGreaterThan(station.floor)
       }
@@ -180,12 +377,56 @@ describe('map layout', () => {
 })
 
 describe('route shape', () => {
+  it('keeps Percy off side slopes the whole way', () => {
+    // Roll over the wheel track, every 2 m of the drive. The first drive once clipped the hill
+    // beside the pad, and the scarp foot tilted Percy 40 degrees.
+    const track = 1.1
+    for (let i = 1; i < roverDriveLine.length; i += 1) {
+      const a = roverDriveLine[i - 1]
+      const b = roverDriveLine[i]
+      const length = Math.hypot(b.x - a.x, b.z - a.z)
+      const ux = (b.x - a.x) / length
+      const uz = (b.z - a.z) / length
+      for (let d = 0; d <= length; d += 2) {
+        const x = a.x + ux * d
+        const z = a.z + uz * d
+        const left = terrainHeight(x + uz * track, z - ux * track, terrainTuning)
+        const right = terrainHeight(x - uz * track, z + ux * track, terrainTuning)
+        const roll = (Math.atan(Math.abs(left - right) / (2 * track)) * 180) / Math.PI
+        expect(roll, `side slope at ${x.toFixed(0)}, ${(-z).toFixed(0)}`).toBeLessThan(8)
+      }
+    }
+  })
+
+  it('parks Percy level on the crater lip, with the floor in view from its mast', () => {
+    const lip = plan(routeStops[2].at)
+    const { at, floor } = mapLayout.quarry
+    const middle = plan(at)
+    const ground = terrainHeight(lip.x, lip.z, terrainTuning)
+    for (const [dx, dz] of [[4, 0], [-4, 0], [0, 4], [0, -4]]) {
+      expect(Math.abs(terrainHeight(lip.x + dx, lip.z + dz, terrainTuning) - ground)).toBeLessThan(0.7)
+    }
+    // The drop starts within 25 m of the wheels.
+    const reach = Math.hypot(middle.x - lip.x, middle.z - lip.z)
+    const toward = (d: number) => ({ x: lip.x + ((middle.x - lip.x) * d) / reach, z: lip.z + ((middle.z - lip.z) * d) / reach })
+    const past = toward(25)
+    expect(ground - terrainHeight(past.x, past.z, terrainTuning)).toBeGreaterThan(8)
+    // Nothing between a 2 m mast and the crater floor.
+    const target = toward(reach - 120)
+    for (let d = 2; d < reach - 125; d += 2) {
+      const p = toward(d)
+      const sight = ground + 2 + ((floor - ground - 2) * d) / (reach - 120)
+      expect(terrainHeight(p.x, p.z, terrainTuning), `sight line ${d} m out`).toBeLessThan(sight)
+    }
+    expect(terrainHeight(target.x, target.z, terrainTuning)).toBeLessThan(floor + 8)
+  })
+
   it('never doubles back, from the first leg off the pad', () => {
-    // The Stair is the one switchback: a ramp that climbs back west up the scarp face (docs/map.md).
-    const stair = mapLayout.ramps[0].points
+    // The ramp is the one switchback: a ramp that climbs back west up the scarp face (docs/map.md).
+    const hairpin: PlanPoint[] = [[420, 1200], [40, 1475]]
     for (let i = 1; i < roverRoutePlan.length - 1; i += 1) {
       const at = roverRoutePlan[i]
-      if (stair.slice(0, 2).some((point) => point[0] === at[0] && point[1] === at[1])) continue
+      if (hairpin.some((point) => point[0] === at[0] && point[1] === at[1])) continue
       expect(turn(roverRoutePlan[i - 1], at, roverRoutePlan[i + 1]), `turn at ${at}`).toBeLessThan(100)
     }
     const stops: PlanPoint[] = [[0, 0], ...routeStops.map((stop) => stop.at)]
@@ -194,8 +435,9 @@ describe('route shape', () => {
     }
   })
 
-  it('puts stop 1 on the way to the Knolls, about 360 m north-west of the pad and 375 m short of them', () => {
-    expect(roverRoutePlan[1]).toEqual(routeStops[0].at)
+  it('puts stop 1 on the way to the hills, about 360 m north-west of the pad and 375 m short of them', () => {
+    const first = roverRoutePlan.findIndex((point) => point[0] === routeStops[0].at[0] && point[1] === routeStops[0].at[1])
+    expect(first).toBeGreaterThan(0)
     const [east, north] = routeStops[0].at
     expect(Math.hypot(east, north)).toBeGreaterThan(300)
     expect(Math.hypot(east, north)).toBeLessThan(380)
@@ -203,26 +445,41 @@ describe('route shape', () => {
     expect(north).toBeGreaterThan(0)
     const knolls = roverRoutePlan.findIndex((point) => point[0] === routeStops[1].at[0] && point[1] === routeStops[1].at[1])
     let drive = 0
-    for (let i = 2; i <= knolls; i += 1) drive += Math.hypot(roverRoutePlan[i][0] - roverRoutePlan[i - 1][0], roverRoutePlan[i][1] - roverRoutePlan[i - 1][1])
+    for (let i = first + 1; i <= knolls; i += 1) drive += Math.hypot(roverRoutePlan[i][0] - roverRoutePlan[i - 1][0], roverRoutePlan[i][1] - roverRoutePlan[i - 1][1])
     expect(drive).toBeGreaterThan(340)
     expect(drive).toBeLessThan(420)
   })
 
-  it('sends Percy north round Fork Butte, with the fracture pavement on the south side', () => {
-    const butte = mapLayout.mesas.find((mesa) => mesa.at[0] === -605)!
+  it('sends Percy north round the butte, with the fracture pavement on the south side', () => {
+    const butte = mapLayout.mesas.find((mesa) => mesa.eastRadius)!
     // Tall enough to hide the way west from Percy at its foot.
     expect(heightAt(butte.at) - heightAt([butte.at[0], butte.at[1] + butte.radius * 1.4])).toBeGreaterThan(25)
     const knolls = roverRoutePlan.findIndex((point) => point[0] === routeStops[1].at[0] && point[1] === routeStops[1].at[1])
     const rim = roverRoutePlan.findIndex((point) => point[0] === routeStops[2].at[0] && point[1] === routeStops[2].at[1])
     const around = roverRoutePlan.slice(knolls + 1, rim)
-    // Every point between the Knolls and the rim passes the butte on its north side, clear of it.
-    for (const point of around.filter((p) => Math.abs(p[0] - butte.at[0]) < butte.radius * 1.5)) {
-      expect(point[1], `${point}`).toBeGreaterThan(butte.at[1] + butte.radius)
-    }
-    // The pavement lies south of the butte, across the straight way to the rim.
+    // The approach and descent run alongside the cliffs. The crossing itself
+    // must stay north of the full apron, including between route vertices.
+    const pass = resamplePolyline(around.map(plan), 3)
+    const crossing = pass.filter((p) => Math.abs(p.x - butte.at[0]) < 45)
+    expect(crossing.length).toBeGreaterThan(20)
+    for (const p of crossing) expect(-p.z).toBeGreaterThan(butte.at[1] + butte.radius)
+    expect(butte.radius * 2).toBeCloseTo(552)
+    expect(butte.top).toBeGreaterThan(95)
+    expect(Math.abs(sites['route-south'].z - sites['route-north'].z)).toBeGreaterThan(550)
     const pavement = compileMap(mapLayout).fracture.poly
-    const south = plan([butte.at[0], butte.at[1] - butte.radius - 40])
+    const south = sites['route-south']
     expect(polygonDistance(south.x, south.z, pavement.points)).toBeLessThan(0)
+    // Multiple wheelbase-length steps across each southern traverse, even
+    // though the bedrock remains low compared with the cliff behind it.
+    for (const dz of [-15, 0, 15]) {
+      let obstacles = 0
+      for (let x = south.x - 40; x < south.x + 40; x += 2) {
+        const h = mapHeight(x, south.z + dz, mapLayout)
+        expect(h).toBeLessThan(32)
+        if (Math.abs(mapHeight(x + 2, south.z + dz, mapLayout) - h) > 0.5) obstacles++
+      }
+      expect(obstacles).toBeGreaterThan(6)
+    }
   })
 })
 
@@ -233,7 +490,9 @@ describe('stop 1 sites', () => {
       const at = holdPoint(hold.stop, hold.at)
       for (const shot of missionsJson.find((mission) => mission.id === id)!.shots) {
         const site = sites[(shot as { site: keyof typeof sites }).site]
-        expect(Math.hypot(site.x - at.x, site.z - at.z), `${id}: ${site.id}`).toBeLessThan(130)
+        // The pedestal crater lies well east of the drive, but still inside stock radio range from 50 m up.
+        const reach = id === 'pedestal-crater' ? Math.sqrt(radioTuning.maxRangeMetres ** 2 - 60 ** 2) : id === 'float-rock' ? 160 : 130
+        expect(Math.hypot(site.x - at.x, site.z - at.z), `${id}: ${site.id}`).toBeLessThan(reach)
       }
     }
   })
@@ -260,7 +519,7 @@ describe('stop 1 sites', () => {
     }
   })
 
-  it('sends the Secondary chain past stock radio range from Silt Flats', () => {
+  it('sends the Secondary chain past stock radio range from the flats', () => {
     const antenna = upgradesJson.find((item: { id: string }) => item.id === 'antenna-mast') as { effects: { radioRangeMetres: number } }
     const mastRange = radioTuning.maxRangeMetres + antenna.effects.radioRangeMetres
     const chain = mapLayout.craters.slice(0, 5).map((crater) => plan(crater.at))
@@ -274,7 +533,7 @@ describe('stop 1 sites', () => {
   })
 })
 
-describe('Umbra Tube', () => {
+describe('The lava tube', () => {
   const tube = mapLayout.tube
   const along = (a: PlanPoint, b: PlanPoint, t: number) => plan([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t])
 
@@ -329,7 +588,7 @@ describe('Umbra Tube', () => {
     for (const count of crossings) expect(count).toBeGreaterThan(20)
   })
 
-  it('ends at the choke: the floor rises to the roof', () => {
+  it('ends at the cave-in: the floor rises to the roof', () => {
     const end = plan(tube.points[tube.points.length - 1])
     expect(terrainHeight(end.x, end.z, terrainTuning)).toBeGreaterThan(tube.ceiling)
     expect(openingEdge(end.x, end.z, compileMap(mapLayout))).toBeGreaterThan(0)

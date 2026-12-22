@@ -20,7 +20,7 @@ describe('play area', () => {
   it('reaches past the old map square at the start and the end', () => {
     // South of the pad, past the old south edge.
     expect(terrainDetail(0, mapLayout.bounds.maxZ + 150, terrainTuning)).toBe(1)
-    // East of Cinder Mons, past the map's east edge.
+    // East of the volcano, past the map's east edge.
     const volcano = plan(mapLayout.volcano.at)
     expect(terrainDetail(mapLayout.bounds.maxX + 100, volcano.z, terrainTuning)).toBe(1)
   })

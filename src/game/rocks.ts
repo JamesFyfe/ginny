@@ -1,4 +1,4 @@
-import { canyonRubble } from './map.ts'
+import { cliffRubble } from './map.ts'
 import { fbm, hash2 } from './noise.ts'
 import { playCoverage, playDetail } from './playArea.ts'
 import { eulerXYZToQuat, quatMul, quatNormalize, type Quat } from './quat.ts'
@@ -62,6 +62,10 @@ const layers: readonly ScatterLayer[] = [
   { role: 'cobble', spacing: 2.05, salt: 29, pack: 0.9, jitter: 1.08, tilt: 0.1 },
   { role: 'pebble', spacing: 0.6, salt: 11, pack: 0.92, jitter: 0.98, tilt: 0.16 },
 ]
+
+// Loose material collects on benches and slides off the steeper faces.
+export const maxRockSlopeDegrees = 38
+const minRockNormalY = Math.cos(maxRockSlopeDegrees * Math.PI / 180)
 
 // Extra fallen blocks share the usual collision, spacing and landing exclusions.
 const talusChance: Partial<Record<ScatterRole, number>> = {
@@ -162,6 +166,7 @@ type Site = {
   rockiness: number
   rise: number
   steep: number
+  normalY: number
   /** How many of the inputs above are known, in that order. */
   known: number
 }
@@ -176,6 +181,7 @@ function sampleNext(site: Site): void {
   else if (site.known === 3) site.rise = groundBias(terrainLocalHeight(x, z, config), 0).rise
   else {
     const normal = terrainNormal(x, z, config, surfaceHeight)
+    site.normalY = normal.y
     site.steep = groundBias(0, Math.acos(clamp(normal.y, -1, 1))).steep
   }
   site.known += 1
@@ -358,7 +364,7 @@ export function scatterRocks(
   if (coverage === 'sand') return []
   const thin = area && coverage === 'edge' ? area : null
 
-  const site: Site = { x: 0, z: 0, config, pavement: 0, grouped: 0, rockiness: 0, rise: 0, steep: 0, known: 0 }
+  const site: Site = { x: 0, z: 0, config, pavement: 0, grouped: 0, rockiness: 0, rise: 0, steep: 0, normalY: 1, known: 0 }
 
   let lastLayer = layers.length - 1
   if (roles) while (lastLayer >= 0 && !roles.has(layers[lastLayer].role)) lastLayer -= 1
@@ -388,7 +394,7 @@ export function scatterRocks(
         site.z = z
         site.known = 0
         if (!rollPasses(layer.role, roll, site)) {
-          if (!config.map || roll >= rubble || roll >= rubble * canyonRubble(x, z, config.map)) continue
+          if (!config.map || roll >= rubble || roll >= rubble * cliffRubble(x, z, config.map)) continue
         }
 
         const asset = choices[Math.floor(hash2(ix, iz, layer.salt + 9) * choices.length)]
@@ -398,6 +404,11 @@ export function scatterRocks(
         const radius = spec.radius * scale
         if (rockHitsKeepOut(x, z, radius, keepOuts, padRoles.has(layer.role))) continue
         if (overlaps(x, z, radius, layer.pack, bins)) continue
+
+        // Even a guaranteed roll or a cliff rubble override needs support.
+        // Reuse the slope if the density calculation already sampled it.
+        const normalY = site.known === siteInputs ? site.normalY : terrainNormal(x, z, config, surfaceHeight).y
+        if (normalY < minRockNormalY) continue
 
         const inside = x >= bounds.minX && x < bounds.maxX && z >= bounds.minZ && z < bounds.maxZ
         if (inside && keep) {

@@ -1,41 +1,30 @@
 /**
- * The Resource scanner (docs/upgrades.md): G sends a pulse from Ginny, and every
- * deposit within the fitted tier's range whose material the player already knows
- * (found, or identified by tagging) and that still gives samples is marked for a
- * while. It never reveals a material the player has not met. Tuning in
- * src/config/exploration.ts (scannerTuning).
+ * The Resource scanner (docs/upgrades.md): G sends a pulse from Ginny, from any
+ * camera view, and every deposit within the fitted tier's range that still gives
+ * samples is marked for a while, whether or not the player has met its material.
+ * Tuning in src/config/exploration.ts (scannerTuning).
  */
 import { deposits as allDeposits, depositDistance, type Deposit } from '../config/deposits.ts'
 import { scannerTuning } from '../config/exploration.ts'
 import type { Campaign } from './campaign.ts'
 import { depositRemaining } from './deposits.ts'
-import { materialFound } from './lab.ts'
-import { materialIds } from './materials.ts'
-import { scanRangeFor } from './upgrades.ts'
-import { materialIdentified } from './waypoints.ts'
-
-type KnowsMaterials = Pick<Campaign, 'store' | 'analysed' | 'depositsAnalysed' | 'finds' | 'identified'>
-
-/** Materials the scanner can look for: found (sampled, analysed, in store, or Percy's find) or tagged from the camera. */
-export function knownMaterials(campaign: KnowsMaterials): Set<string> {
-  return new Set(materialIds.filter((id) => materialIdentified(campaign, id, materialFound(campaign, id))))
-}
+import { materialName } from './materials.ts'
+import { formatScanRange, scanRangeFor } from './upgrades.ts'
 
 export type ScanHit = { deposit: Deposit; metres: number }
 
-/** Deposits a pulse from (x, z) finds with `range` metres of reach: known material, not sampled out, nearest first. */
+/** Deposits a pulse from (x, z) finds with `range` metres of reach: every material, not sampled out, nearest first. */
 export function scanDeposits(
-  campaign: KnowsMaterials & Pick<Campaign, 'deposits'>,
+  campaign: Pick<Campaign, 'deposits'>,
   x: number,
   z: number,
   range: number,
   list: readonly Deposit[] = allDeposits,
 ): ScanHit[] {
   if (range <= 0) return []
-  const known = knownMaterials(campaign)
   const hits: ScanHit[] = []
   for (const deposit of list) {
-    if (!known.has(deposit.material) || depositRemaining(campaign, deposit) <= 0) continue
+    if (depositRemaining(campaign, deposit) <= 0) continue
     const metres = depositDistance(deposit, x, z)
     if (metres <= range) hits.push({ deposit, metres })
   }
@@ -51,7 +40,7 @@ export type ScanVerdict =
  * Refused without a scanner, while it recharges, or with the craft down.
  */
 export function pulseScanner(
-  campaign: KnowsMaterials & Pick<Campaign, 'deposits' | 'owned'>,
+  campaign: Pick<Campaign, 'deposits' | 'owned'>,
   x: number,
   z: number,
   now: number,
@@ -59,19 +48,41 @@ export function pulseScanner(
   crashed = false,
 ): ScanVerdict {
   const range = scanRangeFor(campaign.owned)
-  if (range <= 0) return { ok: false, message: 'No resource scanner fitted. Percy can build one at its workshop.' }
+  if (range <= 0) return { ok: false, message: 'Fit a resource scanner in the workshop.' }
   if (crashed) return { ok: false, message: 'The helicopter is down.' }
   const wait = scannerCooldownLeft(now, lastPulse)
   if (wait > 0) return { ok: false, message: `Scanner recharging: ${Math.ceil(wait)} s.` }
-  if (knownMaterials(campaign).size === 0) {
-    return { ok: false, message: 'The scanner has nothing to look for yet: find or tag a material first.' }
-  }
   const hits = scanDeposits(campaign, x, z, range)
-  const message =
-    hits.length === 0
-      ? `Scan: no known deposits within ${range} m.`
-      : `Scan: ${hits.length} known ${hits.length === 1 ? 'deposit' : 'deposits'} within ${range} m, nearest ${Math.round(hits[0].metres)} m.`
+  const message = `Scan: ${scanSummary(hits.length, range, hits[0])}.`
   return { ok: true, range, hits, message }
+}
+
+/** "6 deposits within 400 m, nearest Clay at 120 m". */
+export function scanSummary(count: number, range: number, nearest?: ScanHit): string {
+  if (count === 0 || !nearest) return `no deposits within ${formatScanRange(range)}`
+  const what = count === 1 ? '1 deposit' : `${count} deposits`
+  return `${what} within ${formatScanRange(range)}, nearest ${materialName(nearest.deposit.material)} at ${Math.round(nearest.metres)} m`
+}
+
+/** The HUD's scanner line, or null without a scanner fitted. */
+export type ScannerStatus = { ready: boolean; text: string }
+
+/**
+ * What the HUD says beside G: ready or recharging, and what the last pulse found
+ * while its marks still show. `last` is that pulse: when, how far and what.
+ */
+export function scannerStatus(
+  owned: readonly string[],
+  now: number,
+  last: { at: number; range: number; hits: readonly ScanHit[] },
+): ScannerStatus | null {
+  const range = scanRangeFor(owned)
+  if (range <= 0) return null
+  const wait = scannerCooldownLeft(now, last.at)
+  const state = wait > 0 ? `recharging ${Math.ceil(wait)} s` : 'ready'
+  const showing = now - last.at <= scannerTuning.showSeconds
+  const detail = showing ? scanSummary(last.hits.length, last.range, last.hits[0]) : `finds deposits within ${formatScanRange(range)}`
+  return { ready: wait <= 0, text: `Scanner ${state} · ${detail}` }
 }
 
 /** Real seconds until the scanner can pulse again, 0 when ready. */

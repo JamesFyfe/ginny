@@ -93,7 +93,7 @@ describe('mission sites', () => {
     }
   })
 
-  it('puts the skylights, the choke and the vent at their floors, and the alcove 3 m up', () => {
+  it('puts the skylights, the cave-in and the vent at their floors, and the alcove 3 m up', () => {
     for (const id of ['first-light', 'middle-eye', 'dim-eye', 'the-choke'] as const) {
       expect(terrainHeight(sites[id].x, sites[id].z, terrainTuning), id).toBeCloseTo(mapLayout.tube.floor, 0)
     }
@@ -243,7 +243,7 @@ describe('site features', () => {
       }
       expect(rim - floor, id).toBeGreaterThan(3)
       expect(rim - floor, id).toBeLessThan(12)
-      // docs/map.md: everything on the Silt Flats stays within 0–8 m. Chain 2 is out on Quarry's ejecta.
+      // docs/map.md: everything on the flats stays within 0–8 m. Chain 2 is out on the crater's ejecta.
       if (id !== 'chain-2') expect(rim, id).toBeLessThan(8)
     }
   })
@@ -266,8 +266,8 @@ describe('site features', () => {
   it('gives narrow search targets a drawn look', () => {
     const drawn = new Set([...siteScatters.map((item) => item.site), ...siteStains.map((item) => item.site)])
     for (const id of [
-      'first-hop',
       'basalt-sand',
+      'knoll-top',
       'hematite-nodules',
       'bench-lower',
       'bench-upper',

@@ -1,12 +1,12 @@
 import {
-  BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter,
+  BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, MathUtils,
   RepeatWrapping, type Texture,
 } from 'three'
 import { type Node, DirectionalLightNode, MeshStandardNodeMaterial, PhysicalLightingModel } from 'three/webgpu'
 import { attribute, float, materialColor, normalView, positionView, positionWorld, sin, smoothstep, texture, triplanarTexture, mix } from 'three/tsl'
 import { terrainTuning } from '../config/tuning.ts'
-import { compileMap, openingEdge, tubeDatum } from '../game/map.ts'
-import { terrainNormal, surfaceHeight } from '../game/terrain.ts'
+import { compileMap, openingEdge, rimNormal, tubeDatum } from '../game/map.ts'
+import { terrainNormal } from '../game/terrain.ts'
 import { groundColor } from '../game/groundColor.ts'
 import { sites } from '../config/sites.ts'
 import { fbm } from '../game/noise.ts'
@@ -72,7 +72,7 @@ export function caveMaterial(sky: Node<'float'> = float(deepShade)) {
   return material
 }
 
-function basaltGeometry(mesh: RockMesh, ceiling: boolean) {
+function basaltGeometry(mesh: RockMesh, ceiling: boolean, rimStart = Infinity) {
   const geometry = new BufferGeometry()
   const colors = new Float32Array(mesh.positions.length)
   const dust = new Float32Array(3)
@@ -89,16 +89,25 @@ function basaltGeometry(mesh: RockMesh, ceiling: boolean) {
     const x = mesh.positions[i], y = mesh.positions[i + 1], z = mesh.positions[i + 2]
     const h = y - tubeDatum(z, map.tube)
     levels[i / 3] = h
-    const edge = openingEdge(x, z, map)
-    const down = z - map.tube.points[1].z
-    // Light falls off rapidly under an overhang. Even directly below a
-    // skylight the floor only sees a small fraction of the sky.
-    const depth = Math.max(0, edge)
-    const shaft = Math.min(1, Math.max(0, -edge / 7))
-    const exposure = ceiling ? 0.42 : 0.16 + 0.22 * shaft
-    const fan = Math.min(1, Math.max(0, (down + 5.5) / 7.5))
-    sky[i / 3] = Math.max(fan, deepShade + exposure * Math.exp(-depth / 3.4))
-    sand[i / 3] = Math.max(fan, ceiling ? Math.max(0, 1 - depth / 2.5) : 0)
+    const rim = i >= rimStart
+    const edge = rim ? 0 : openingEdge(x, z, map)
+    const lip = map.tube.points[1]
+    const down = z - lip.z
+    // Filter out metre-scale fractures for bounced light. Use the actual
+    // broken edge for the dust and the bright upper walls of each shaft.
+    let distance = Math.hypot(x - lip.x, Math.min(0, down)) - map.tube.halfWidth
+    for (const { p, radius } of map.skylights) {
+      distance = Math.min(distance, Math.hypot(x - p.x, z - p.z) - radius)
+    }
+    const spill = 1 - MathUtils.smoothstep(distance, 0, 80)
+    const shaft = 1 - MathUtils.smoothstep(distance, -7, 9)
+    const fan = MathUtils.smoothstep(down, -21, 2)
+    const dustCover = ceiling ? 1 - MathUtils.smoothstep(edge, 0, 6) : 0
+    const blend = Math.max(fan, dustCover)
+    const exposure = ceiling ? 0.6 : 0.5 + 0.35 * shaft
+    const indirect = deepShade + (exposure - deepShade) * spill * spill
+    sky[i / 3] = MathUtils.lerp(indirect, 1, blend)
+    sand[i / 3] = blend
     const vein = fbm(x + y, z - y, 5, 4, 781)
     const oxide = Math.max(0, Math.min(1, 0.42 + vein + 0.26 * Math.cos(h * 1.7)))
     const shade = 0.82 + vein * 0.58 + fbm(x, z + y, 1.7, 2, 788) * 0.38
@@ -108,9 +117,9 @@ function basaltGeometry(mesh: RockMesh, ceiling: boolean) {
 
     // Use the same mineral patch as the survey map at the drill site.
     const onIce = h < 0.8 && Math.hypot(x - ice.x, z - ice.z) < 9
-    const blend = sand[i / 3]
     if (onIce || blend > 0) {
-      const normal = fan > 0 ? terrainNormal(x, z, terrainTuning, surfaceHeight) : up
+      const normal = rim ? rimNormal(x, z, map) : fan > 0 && !ceiling ? terrainNormal(x, z, terrainTuning) : up
+      if (rim) normals.setXYZ(i / 3, normal.x, normal.y, normal.z)
       if (fan > 0 && !ceiling) {
         const v = i / 3
         normals.setXYZ(v,
@@ -147,7 +156,7 @@ export function buildBasalt(grain: Texture) {
   const flow = sin(level.mul(19).add(sin(level.mul(2.7)).mul(1.1)))
   const sand = attribute('sand', 'float')
   const rock = float(1).sub(sand)
-  const dust = texture(grain, p.xz.div(3.5)).rgb
+  const dust = triplanarTexture(texture(grain), null, null, float(1 / 3.5)).rgb
   const bank = smoothstep(0.15, 0.28, h).mul(float(1).sub(smoothstep(0.42, 0.61, h))).mul(rock)
   const bands = smoothstep(0.6, 0.96, flow).mul(0.37).sub(smoothstep(0.48, 0.95, flow.negate()).mul(0.55))
   const relief = grit.mul(1.95).add(crust.mul(1.5)).sub(1.03).clamp(0.12, 1.9)
@@ -163,7 +172,7 @@ export function buildBasalt(grain: Texture) {
   const grad = u.mul(height.dFdx()).add(v.mul(height.dFdy()))
   material.normalNode = normalView.mul(det.abs()).sub(grad.mul(det.sign())).normalize()
   const pieces = tubeSections(terrainTuning).flatMap(({ ceiling, floor }) =>
-    [basaltGeometry(ceiling, true), basaltGeometry(floor, false)])
+    [basaltGeometry(ceiling, true, floor.positions.length), basaltGeometry(floor, false)])
   return {
     material,
     pieces,

@@ -2,16 +2,17 @@
  * The ground as square chunks, each built at one of a few levels of detail.
  *
  * Chunks line up with the physics height tiles (heightTiles.ts): the finest
- * level samples the same 1 m grid and cuts cells along the same diagonal, so
+ * level samples the same grid and cuts cells along the same diagonal, so
  * the nearest ground is exactly the surface the craft collides with. Coarser
- * levels halve the grid each step. A skirt hangs from every chunk edge so
- * neighbours at different levels never show a crack.
+ * levels halve the grid each step, and steep chunks hold the finer ones
+ * further out (see lodsFor). A skirt hangs from every chunk edge so neighbours
+ * at different levels never show a crack.
  */
-import { compileMap, openingEdge, tubeFloorAt } from './map.ts'
+import { compileMap, openingEdge, rimNormal, tubeFloorAt } from './map.ts'
 import { openingRim } from './rim.ts'
 import { groundColor } from './groundColor.ts'
-import { tileCells, tileSize, tileSpacing, type HeightTile } from './heightTiles.ts'
-import { terrainChunkSize, terrainHeight, type TerrainConfig } from './terrain.ts'
+import { tileSize, tileSpacing, type HeightTile } from './heightTiles.ts'
+import { fineSpacing, isSandChunk, terrainChunkSize, terrainHeight, type TerrainConfig } from './terrain.ts'
 
 /** Chunk edge, metres. Two height tiles across. */
 export const chunkSize = terrainChunkSize
@@ -42,6 +43,16 @@ export const chunkLods: readonly ChunkLod[] = [
  */
 export const sandLod = chunkLods.length - 1
 
+/** The level whose error is measured, and the metres between the samples it is measured against. */
+const errorLod = 3
+const errorSpacing = chunkSize / chunkLods[errorLod].cells
+const errorStep = errorSpacing / 2
+/**
+ * Height a drawn triangle may miss the ground by, per metre from the camera.
+ * About 4 pixels on a 1080-line screen.
+ */
+const errorTolerance = 0.004
+
 /** Fraction of a level's range the camera must cross back before it switches, so edges do not flicker. */
 const hysteresis = 0.08
 
@@ -58,6 +69,8 @@ export type ChunkArrays = {
   indices: Uint32Array
   minY: number
   maxY: number
+  /** Metres by which errorLod's triangles miss the ground at worst. 0 on plain sand. */
+  error: number
   /** Level 0 only: the height tiles inside the chunk, for the physics cache. */
   tiles?: HeightTile[]
 }
@@ -107,6 +120,52 @@ export function pickLod(distance: number, current = -1, lods: readonly ChunkLod[
   return level
 }
 
+/**
+ * The levels for a chunk whose errorLod triangles miss the ground by `error`
+ * metres. Cells that straddle a cliff turn its edge into saw teeth, so each
+ * finer level is held until the next one's error is too small to see. The
+ * error about halves with the cells. Level 0 is for the collider, not looks.
+ */
+export function lodsFor(error: number): readonly ChunkLod[] {
+  if (error <= 0) return chunkLods
+  return chunkLods.map((lod, level) =>
+    level === 0 ? lod : { ...lod, until: Math.max(lod.until, (error * 2 ** (level + 1 - errorLod)) / errorTolerance) },
+  )
+}
+
+/** Whether to cut a cell (x0, z0)–(x1, z1) instead of (x0, z1)–(x1, z0): along the contour, so a slope does not zigzag. */
+function cutsAcross(h00: number, h10: number, h01: number, h11: number): boolean {
+  return Math.abs(h00 - h11) < Math.abs(h10 - h01)
+}
+
+/** The most errorLod's triangles miss the ground by. `height` takes metres from the chunk's corner. */
+function coarseError(height: (x: number, z: number) => number): number {
+  const points = chunkSize / errorStep + 1
+  const h = new Float32Array(points * points)
+  for (let i = 0; i < points; i += 1) {
+    for (let j = 0; j < points; j += 1) h[i * points + j] = height(i * errorStep, j * errorStep)
+  }
+  let worst = 0
+  // Every sample between the coarse ones is the middle of a cell edge or of its cut.
+  for (let i = 0; i < points; i += 1) {
+    for (let j = 0; j < points; j += 1) {
+      const v = i * points + j
+      let drawn: number
+      if (i % 2 && j % 2) {
+        const h00 = h[v - points - 1]
+        const h10 = h[v + points - 1]
+        const h01 = h[v - points + 1]
+        const h11 = h[v + points + 1]
+        drawn = cutsAcross(h00, h10, h01, h11) ? (h00 + h11) / 2 : (h10 + h01) / 2
+      } else if (i % 2) drawn = (h[v - points] + h[v + points]) / 2
+      else if (j % 2) drawn = (h[v - 1] + h[v + 1]) / 2
+      else continue
+      worst = Math.max(worst, Math.abs(drawn - h[v]))
+    }
+  }
+  return worst
+}
+
 export function skirtDepth(spacing: number): number {
   return Math.max(2, spacing * 3)
 }
@@ -127,7 +186,11 @@ export function hasOpening(config: TerrainConfig, minX: number, minZ: number): b
  * chunk, so they agree with the neighbour's along the shared edge.
  */
 export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: number): ChunkArrays {
-  const cells = chunkLods[Math.min(lod, chunkLods.length - 1)].cells
+  // Keep several samples across the rounded shoulder in the second
+  // level too. Two-metre cells can turn an oblique cliff into teeth.
+  const cells = lod <= 1
+    ? chunkSize / (fineSpacing(config, ix, iz) * 2 ** lod)
+    : chunkLods[Math.min(lod, chunkLods.length - 1)].cells
   const spacing = chunkSize / cells
   const minX = ix * chunkSize
   const minZ = iz * chunkSize
@@ -146,6 +209,9 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
     }
   }
   const at = (i: number, j: number) => field[(i + 1) * ring + (j + 1)]
+  const sand = isSandChunk(config, ix, iz)
+  const error = sand ? 0 : coarseError((x, z) =>
+    spacing <= errorStep ? at(x / spacing, z / spacing) : terrainHeight(minX + x, minZ + z, config, true))
 
   const edgeCount = cells * 4
   const vertexCount = points * points + edgeCount
@@ -192,7 +258,8 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
   for (let j = 0; j < cells; j += 1) rim.push(cells * points + j) // x = max edge, z rising
   for (let i = cells; i > 0; i -= 1) rim.push(i * points + cells) // z = max edge, x falling
   for (let j = cells; j > 0; j -= 1) rim.push(j) // x = min edge, z falling
-  const depth = skirtDepth(spacing)
+  // A coarser neighbour can sit below this edge by its own error.
+  const depth = Math.max(skirtDepth(spacing), lod === 0 ? 0 : error)
   const skirtStart = points * points
   rim.forEach((top, k) => {
     const v = skirtStart + k
@@ -210,6 +277,8 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
   const clip = edge && openingRim(edge, vertexCount)
   const indices = new Uint32Array(cells * cells * 6 + edgeCount * 6)
   let n = 0
+  // These are collided with, so they keep Rapier's cut.
+  const collided = lod === 0 || sand
   for (let i = 0; i < cells; i++) {
     for (let j = 0; j < cells; j++) {
       const a = i * points + j
@@ -220,6 +289,15 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
       if (clip && edge && (edge[a] < 0 || edge[b] < 0 || edge[c] < 0 || edge[d] < 0)) {
         clip.triangle(a, b, c)
         clip.triangle(b, d, c)
+        continue
+      }
+      if (!collided && cutsAcross(at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1))) {
+        indices[n++] = a
+        indices[n++] = b
+        indices[n++] = d
+        indices[n++] = a
+        indices[n++] = d
+        indices[n++] = c
         continue
       }
       indices[n++] = a
@@ -245,17 +323,23 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
     indices[n++] = low0
   }
 
-  const result: ChunkArrays = { ix, iz, lod, positions, normals, colors, uvs, indices: indices.subarray(0, n), minY, maxY }
-  if (clip && clip.indices.length) {
+  const result: ChunkArrays = { ix, iz, lod, positions, normals, colors, uvs, indices: indices.subarray(0, n), minY, maxY, error }
+  if (clip && map && clip.indices.length) {
     result.positions = clip.extend(positions, 3)
     result.normals = clip.extend(normals, 3)
     result.colors = clip.extend(colors, 3)
+    for (let i = vertexCount * 3; i < result.positions.length; i += 3) {
+      const x = result.positions[i], z = result.positions[i + 2]
+      const rim = rimNormal(x, z, map)
+      result.normals.set([rim.x, rim.y, rim.z], i)
+      groundColor(x, z, rim, config, result.colors, i, result.positions[i + 1])
+    }
     result.uvs = clip.extend(uvs, 2)
     result.indices = new Uint32Array(n + clip.indices.length)
     result.indices.set(indices.subarray(0, n))
     result.indices.set(clip.indices, n)
   }
-  if (spacing === tileSpacing) {
+  if (lod === 0) {
     // Keep the buried floor in the height cache, even under the intact plateau.
     result.tiles = sliceTiles((i, j) => {
       const x = minX + i * spacing
@@ -264,13 +348,13 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
         return terrainHeight(x, z, config)
       }
       return at(i, j)
-    }, ix, iz)
+    }, ix, iz, cells / tilesPerChunk)
   }
   return result
 }
 
 /** The level-0 grid cut into the physics tiles it covers. Same samples, so the collider matches. */
-function sliceTiles(at: (i: number, j: number) => number, ix: number, iz: number): HeightTile[] {
+function sliceTiles(at: (i: number, j: number) => number, ix: number, iz: number, tileCells: number): HeightTile[] {
   const tiles: HeightTile[] = []
   const points = tileCells + 1
   for (let a = 0; a < tilesPerChunk; a += 1) {

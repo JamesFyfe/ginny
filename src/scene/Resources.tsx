@@ -83,7 +83,7 @@ export function ResourcesPanel() {
             <div className="resource-main">
               <div className="resource-head">
                 <span className="resource-name">{known ? def.name : 'Not found yet'}</span>
-                <span className="resource-held">{count > 0 ? `${count} in store` : found ? '' : known ? 'Identified, not sampled yet' : ''}</span>
+                <span className="resource-held">{count > 0 ? `${count} in store` : found ? '' : known ? 'Tagged only' : ''}</span>
               </div>
               {known ? (
                 <>
@@ -114,7 +114,7 @@ export function ResourcesPanel() {
               type="button"
               className="workshop-secondary resource-discard"
               disabled={count <= 0}
-              title="Throw one unit out to make room"
+              title="Discard one unit to free a slot"
               onMouseDown={keepFlightKeys}
               onClick={() => discard(def.id)}
             >

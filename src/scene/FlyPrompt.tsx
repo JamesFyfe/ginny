@@ -1,4 +1,5 @@
 import { shutterHit } from '../game/campaign.ts'
+import { sampleTip } from '../game/sampleTip.ts'
 import { roverActivity, roverPose } from '../game/rover.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { roverDriving } from './roverRig.ts'
@@ -41,8 +42,8 @@ export function FlyPrompt() {
 }
 
 /**
- * Keys that do something right now and are not on screen elsewhere: F to scoop or
- * drill on a sample site, and (in the chase view) P for instrument readings, which
+ * Keys that do something right now and are not on screen elsewhere: F to collect at a
+ * mission's sample or a deposit (or why not: no tool, a full box), and (in the chase view) P for instrument readings, which
  * take no picture. On Percy's pad a carried sample goes over once the rotors stop.
  */
 function ReadingHint() {
@@ -57,13 +58,18 @@ function ReadingHint() {
     )
   }
   const ctx = hudShutterContext(hud, roverPose(campaign.rover), roverActivity(campaign.rover) != null, roverDriving())
-  // The side arm reaches the ground landed or from a low hover.
-  const sample = !hud.crashed ? shutterHit(campaign, ctx, 'sample') : null
-  const sampleShot = sample?.def.shots[sample.index]
-  if (sample && sampleShot) {
+  // On a mission's sample or a deposit, landed or hovering low: F, or what is missing.
+  const tip = sampleTip(campaign, ctx)
+  if (tip) {
     return (
       <p className="fly-hint panel" role="status">
-        <kbd>F</kbd> {shutterVerb(sampleShot).replace(/^F /, '')} · {sample.def.title}
+        {tip.ready ? (
+          <>
+            Press <kbd>F</kbd> to {tip.tool === 'drill' ? 'drill' : 'collect'} · {tip.name}
+          </>
+        ) : (
+          `${tip.name} · ${tip.message}`
+        )}
       </p>
     )
   }
@@ -78,7 +84,7 @@ function ReadingHint() {
   )
 }
 
-/** A quick white flash on every picture taken. A new key replays the fade; it ends invisible. */
+/** A quick white flash the moment the shutter is pressed. A new key replays the fade; it ends invisible. */
 export function ShutterFlash() {
   const shots = useGallery((state) => state.shots)
   return shots ? <div key={shots} className="shutter-flash" aria-hidden="true" /> : null

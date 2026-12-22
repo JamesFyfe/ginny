@@ -24,6 +24,7 @@ import { useFlightHud } from './hud.ts'
 import { particleTuning } from '../config/particles.ts'
 import {
   cleanTiming,
+  gripperTuning,
   installTuning,
   roverArmTuning,
   roverLedTuning,
@@ -41,7 +42,8 @@ import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
 import type { UpgradePart } from '../game/upgrades.ts'
-import { armJobKind, cleaningElapsed, installing, markArmReached, roverLive, roverTaskHeld } from './roverRig.ts'
+import { animateGripper, createGripper, type Gripper } from './gripper.ts'
+import { cleaningElapsed, handOverGrip, installing, markArmReached, roverLive, roverTaskHeld } from './roverRig.ts'
 import { animateChargeArm, createChargeArm, type ChargeArm } from './chargeArm.ts'
 import { animateDeckPad, fitDeckPad, type DeckPad } from './deckPad.ts'
 import { markCraftShadows } from './craftShadows.ts'
@@ -162,6 +164,8 @@ type Arm = {
   /** Tool points in the turret's own frame. */
   tools: { drill: Vector3; watson: Vector3; center: Vector3 }
   cable: Object3D | null
+  /** The sample gripper on the turret (gripper.ts). */
+  gripper: Gripper
   /** Smoothed pose the joints are actually in. */
   current: Quaternion[]
   /**
@@ -421,11 +425,17 @@ function rigArm(root: Object3D): Arm | null {
   const turretBox = new Box3().setFromObject(turret)
   const centreWorld = turretBox.getCenter(new Vector3())
   const center = centreWorld.applyMatrix4(new Matrix4().copy(root.matrixWorld).invert()).applyMatrix4(toTurret)
+  // The gripper points the way the arm aims its middle: straight on from the wrist.
+  const ahead = center.clone().sub(new Vector3().setFromMatrixPosition(relativeMatrix(root, wrist)).applyMatrix4(toTurret))
+  const metres = new Vector3().setFromMatrixScale(relativeMatrix(root, turret)).x
+  const across = turretBox.getSize(new Vector3())
+  const exit = Math.min(across.x, across.y, across.z) / 2
   return {
     joints: chain,
     rest: chain.map((joint) => joint.quaternion.clone()),
     tools: { drill: inTurret('corring_drill', center), watson: inTurret('WATSON', center), center },
     cable: root.getObjectByName('arm_cable_etc') ?? null,
+    gripper: createGripper(turret, center, ahead, metres, exit),
     current: chain.map((joint) => joint.quaternion.clone()),
     out: false,
     stage: 0,
@@ -645,7 +655,9 @@ type Goal = {
   /** Rock grit thrown up while the tool is down, 0..1. */
   grit: number
   /** Fitting an upgrade: what the tool does, at which point on Ginny. */
-  install?: { phase: InstallPhase; spot: Vector3 }
+  install?: { phase: InstallPhase; spot: Vector3; waiting: boolean }
+  /** Collecting a sample: the turret holds off while the gripper goes in. */
+  grip?: boolean
 }
 
 const goalTarget = new Vector3()
@@ -665,7 +677,7 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   // A science stop set aside for Ginny: the arm lifts to its ready pose and waits there.
   const sciencePaused = roverTaskHeld() && roverActivity(useCampaign.getState().live.rover) != null
   const goal =
-    installGoal(rig, time) ?? cleaningGoal(rig, time) ?? (sciencePaused ? null : scienceGoal(rig, time))
+    installGoal(rig, time) ?? cleaningGoal(rig, time) ?? handOverGoal(rig) ?? (sciencePaused ? null : scienceGoal(rig, time))
   // Folding away runs at the pace of the job it finished.
   if (goal) arm.speed = goal.speed
   // Folded, the next job picks which ready pose to unfold to; out, the route decides.
@@ -678,6 +690,8 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   // grazes the head or the pad: a slight pass-through beats stopping and jittering.
   let target: readonly Quaternion[]
   let joints: readonly number[] | null = null
+  // Past its waypoints and moving onto the job itself, so slowing down means it is there.
+  let onGoal = false
   if (arm.out) {
     const key = goal ? jobKey(goal) : null
     if (key !== arm.route) planRoute(rig, arm, goal, key)
@@ -696,6 +710,7 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
       arm.idleSeconds = 0
     } else if (goal) {
       target = solveArm(rig, arm, goal, arm.goalMemo)
+      onGoal = true
       arm.zone = goal.tool === 'center' ? 'rear' : 'front'
       arm.idleSeconds = 0
     } else {
@@ -751,10 +766,14 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   const turned = moveJoints(arm, target, joints ?? allJoints, moveSpeed, dt)
   setChain(arm, arm.current)
   roverLive.armSpeed = dt > 0 ? turned / dt : 0
-  // A job on Ginny starts its puff or hand-over once the tool is there, or as close as it will get.
-  if (goal && arm.out && arm.waypoints.length === 0 && !goal.install && cleaningElapsed() != null) {
+  // A job on Ginny starts its puff, grab or fitting once the tool is there, or as close as it will get.
+  if (goal && onGoal && goal.tool === 'center') {
     toolWorld.copy(arm.tools[goal.tool]).applyMatrix4(arm.joints[4].matrixWorld)
-    if (toolWorld.distanceTo(goal.target) < cleanTiming.reachDistance || roverLive.armSpeed < 0.02) markArmReached()
+    const near = goal.install ? installTuning.reachDistance : goal.grip ? gripperTuning.reachDistance : cleanTiming.reachDistance
+    if (toolWorld.distanceTo(goal.target) < near || roverLive.armSpeed < 0.02) {
+      if (!goal.install) markArmReached()
+      else if (goal.install.waiting) useCampaign.getState().installArrived()
+    }
   }
   roverLive.armStowed = !arm.out && arm.folding == null && goal == null
   let fromRest = 0
@@ -763,6 +782,8 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
     joint.quaternion.copy(arm.current[index])
   })
   arm.joints[0].updateMatrixWorld(true)
+  if (roverLive.armStowed) roverLive.tubeHeld = false
+  animateGripper(arm.gripper, arm.joints[4], sampleBox(rig), handOverGrip(), roverLive.tubeHeld, dt)
   // The cable bundle is modelled for the stowed arm only.
   if (arm.cable) arm.cable.visible = fromRest < 0.04
   if (goal && arm.out) emitArmEffects(rig, arm, goal, dt)
@@ -966,14 +987,33 @@ function routeFor(rig: Rig, arm: Arm, goal: Goal | null, key: string | null) {
   }
 }
 
-/** Cleaning Ginny: reach toward the panel, blow, then let go. The hand-over reaches for her sample box the same way. */
+const boxAt = new Vector3()
+const boxSide = new Vector3()
+
+/** Ginny's sample box in world space: low on her body, on the side facing Percy's shoulder. */
+function sampleBox(rig: Rig): Vector3 {
+  const { craft } = roverLive
+  boxAt.set(craft.x, craft.y, craft.z)
+  boxSide.setFromMatrixPosition(rig.arm!.joints[0].matrixWorld).sub(boxAt)
+  boxSide.addScaledVector(up, -boxSide.dot(up)).normalize()
+  return boxAt.addScaledVector(up, roverArmTuning.sampleBoxHeight).addScaledVector(boxSide, roverArmTuning.sampleBoxOut)
+}
+
+/** Collecting a sample: hold the turret off Ginny's sample box, a little above it, while the gripper goes in under her rotors. */
+function handOverGoal(rig: Rig): Goal | null {
+  const grip = handOverGrip()
+  if (!grip || grip.done) return null
+  const box = sampleBox(rig)
+  goalAim.copy(boxSide).multiplyScalar(-0.92).addScaledVector(up, -0.4).normalize()
+  goalTarget.copy(box).addScaledVector(goalAim, -gripperTuning.standoff)
+  return { target: goalTarget, aim: goalAim, tool: 'center', twist: 0, speed: roverArmTuning.cleanSpeed, grit: 0, grip: true }
+}
+
+/** Cleaning Ginny: reach toward the panel, blow, then let go. */
 function cleaningGoal(rig: Rig, time: number): Goal | null {
   const elapsed = cleaningElapsed()
   if (elapsed == null || elapsed >= cleanTiming.blowEnd) return null
-  const panel =
-    armJobKind() === 'handover'
-      ? goalTarget.set(roverLive.craft.x, roverLive.craft.y + roverArmTuning.sampleBoxHeight, roverLive.craft.z)
-      : goalTarget.set(roverLive.panel.x, roverLive.panel.y, roverLive.panel.z)
+  const panel = goalTarget.set(roverLive.panel.x, roverLive.panel.y, roverLive.panel.z)
   // Aim down onto the panel from above and from Percy's side.
   const shoulder = rig.arm!.joints[0].getWorldPosition(local)
   goalAim.copy(panel).sub(shoulder)
@@ -1007,6 +1047,10 @@ const installArea: Record<UpgradePart, InstallArea> = {
   wiper: 'panel',
   amplifier: 'panel',
   lens: 'body',
+  bladePitch: 'rotors',
+  sampleBox: 'body',
+  fairing: 'body',
+  windFin: 'body',
 }
 
 const installSpot = new Vector3()
@@ -1016,9 +1060,10 @@ const craftQ = new Quaternion()
 function installGoal(rig: Rig, time: number): Goal | null {
   const job = installing()
   if (!job) return null
-  const step = Math.floor(time / installTuning.stepSeconds)
+  // On its way it heads for one spot; the work starts when it is there.
+  const step = job.waiting ? 0 : Math.floor(time / installTuning.stepSeconds)
   const phases = installTuning.phases
-  const phase: InstallPhase = job.progress >= installTuning.fitFrom ? 'fit' : phases[step % phases.length]
+  const phase: InstallPhase = job.waiting || job.progress >= installTuning.fitFrom ? 'fit' : phases[step % phases.length]
   const spots = installTuning.spots[installArea[job.part]]
   const spot = spots[step % spots.length]
   const c = roverLive.craftQuat
@@ -1033,7 +1078,7 @@ function installGoal(rig: Rig, time: number): Goal | null {
   goalAim.addScaledVector(up, -goalAim.dot(up))
   goalAim.normalize().multiplyScalar(0.7).addScaledVector(up, -0.7).normalize()
   goalTarget.copy(installSpot).addScaledVector(goalAim, -installTuning.standoff[phase])
-  const twist = phase === 'weld' ? Math.sin(time * 9) * 0.06 : Math.sin(time * 1.3) * 0.12
+  const twist = job.waiting ? 0 : phase === 'weld' ? Math.sin(time * 9) * 0.06 : Math.sin(time * 1.3) * 0.12
   return {
     target: goalTarget,
     aim: goalAim,
@@ -1041,7 +1086,7 @@ function installGoal(rig: Rig, time: number): Goal | null {
     twist,
     speed: roverArmTuning.installSpeed,
     grit: 0,
-    install: { phase, spot: installSpot },
+    install: { phase, spot: installSpot, waiting: job.waiting },
   }
 }
 
@@ -1089,8 +1134,7 @@ function emitArmEffects(rig: Rig, arm: Arm, goal: Goal, dt: number) {
   }
   const elapsed = cleaningElapsed()
   if (elapsed != null) {
-    // The hand-over is a quiet grab; only cleaning blows.
-    if (elapsed < cleanTiming.blowStart || armJobKind() !== 'clean') return
+    if (elapsed < cleanTiming.blowStart) return
     // The jet: faint gas from the tool to the panel.
     const jet = particleTuning.airJet
     const panel = goalTarget.set(roverLive.panel.x, roverLive.panel.y, roverLive.panel.z)

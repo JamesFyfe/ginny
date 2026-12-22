@@ -6,7 +6,7 @@
 import type { RockKeepOut } from '../game/rocks.ts'
 import { plan, roverRoutePlan, routeStops, type PlanPoint } from './map.ts'
 import { departures } from './departures.ts'
-import { percyHolds } from './holds.ts'
+import { areaName, percyHolds } from './holds.ts'
 import { roverPlacement } from './tuning.ts'
 import { timeTuning } from './time.ts'
 
@@ -30,9 +30,9 @@ export const roverTuning = {
   speed: 0.75 / timeTuning.clockRate,
   /**
    * Local hours, from time.ts clockAt. The rover only rolls inside this window.
-   * Sleep-until-morning wakes 30 Mars minutes after sunrise (about 06:16), so the
-   * window opens shortly after that; it closes at 18:00, a little before sunset
-   * (about 18:15). About 35 real minutes and 1.6 km a sol.
+   * Sleep-until-morning wakes just before the window opens (campaignTuning.morningLeadHours);
+   * it closes at 18:00, a little before sunset (about 18:15), and the sleep is offered
+   * once Percy has stopped (eveningDelayHours). About 24 real minutes and 1.1 km a sol.
    */
   driveStartHour: 6.5,
   driveEndHour: 18,
@@ -141,19 +141,19 @@ export const scienceMinutes = (2 * 60 * timeTuning.clockRate) / 60
  */
 export const roverScienceStops: readonly RoverScienceDef[] = [
   { leg: 0, at: 0.48, kind: 'abrade', minutes: scienceMinutes },
-  // Pebbles on the drive into the Knolls, so Rounded pebbles can open as Percy arrives.
+  // Pebbles on the drive into the hills, so Rounded pebbles can open as Percy arrives.
   { leg: percyHolds['rounded-pebbles'].stop - 1, at: 0.82, kind: 'abrade', minutes: scienceMinutes, find: 'pebbles' },
   { leg: 1, at: 0.45, kind: 'drill', minutes: scienceMinutes },
-  // Olivine sand from an abrasion at the Knolls, worked on arrival while Ginny is out on Rounded pebbles.
-  { leg: 2, at: 0, kind: 'abrade', minutes: scienceMinutes, find: 'olivine-sand', onArrival: true },
-  // Carbonate on the drive into Stillwater, so the vein find lands when that shore needs it.
+  // Olivine sand from an abrasion on the crater's lip, worked on arrival while Ginny is in the crater.
+  { leg: 3, at: 0, kind: 'abrade', minutes: scienceMinutes, find: 'olivine-sand', onArrival: true },
+  // Carbonate on the drive to the lake shore, so the vein find lands when that shore needs it.
   { leg: percyHolds['carbonate-vein'].stop - 1, at: 0.78, kind: 'drill', minutes: scienceMinutes, find: 'carbonate-vein' },
   { leg: 4, at: 0.55, kind: 'proximity', minutes: scienceMinutes },
   { leg: 5, at: 0.5, kind: 'abrade', minutes: scienceMinutes, find: 'hematite' },
   { leg: 6, at: 0.45, kind: 'drill', minutes: scienceMinutes, find: 'opal' },
   // Sinter texture on the drive into the terrace, before that mission.
   { leg: percyHolds['sinter-texture'].stop - 1, at: 0.72, kind: 'proximity', minutes: scienceMinutes, find: 'sinter-texture' },
-  // At Sinter (stop 8): a close look at the terrace while SuperCam zaps it; the microphone picks up the tone.
+  // At the hot springs (stop 8): a close look at the terrace while SuperCam zaps it; the microphone picks up the tone.
   { leg: percyHolds['the-tone'].stop, at: 0, kind: 'proximity', minutes: scienceMinutes, find: 'the-tone', onArrival: true },
   { leg: 8, at: 0.5, kind: 'abrade', minutes: scienceMinutes },
   // Tone toward the summit on the foothills drive, before The climb.
@@ -167,7 +167,7 @@ export const roverScienceStops: readonly RoverScienceDef[] = [
 export const roverExtraScienceStops: readonly RoverScienceDef[] = [
   { leg: 0, at: 0.22, kind: 'proximity', minutes: scienceMinutes },
   { leg: 0, at: 0.74, kind: 'abrade', minutes: scienceMinutes },
-  { leg: 1, at: 0.2, kind: 'proximity', minutes: scienceMinutes },
+  { leg: 1, at: 0.32, kind: 'proximity', minutes: scienceMinutes },
   { leg: 2, at: 0.28, kind: 'drill', minutes: scienceMinutes },
   { leg: 3, at: 0.35, kind: 'abrade', minutes: scienceMinutes },
   { leg: 4, at: 0.3, kind: 'proximity', minutes: scienceMinutes },
@@ -189,7 +189,7 @@ export const roverExtraScienceStops: readonly RoverScienceDef[] = [
 export const roverDailyDrive = {
   /** Open ground, metres a sol. Above any open leg: Percy drives each one through in a sol. */
   open: 1500,
-  /** Rough, scouted legs, metres a sol: the a'a leg (about 1.1 km) still fits in one. */
+  /** Rough, scouted legs, metres a sol. The a'a leg (about 1.1 km) would fit in one, but at on-pace speed it takes two. */
   rough: 1000,
   /**
    * Percy finishes the leg instead of parking when what would be left after the
@@ -200,8 +200,8 @@ export const roverDailyDrive = {
 
 export type RoverLegKind = 'open' | 'rough'
 
-/** Rough legs, by leg index (leg 2 is stop 2 to stop 3): Knolls → Quarry rim, canyon mouth → canyon head, Umbra → foothills. */
-export const roverRoughLegs = ['route-bend', 'stair-scout', 'foothills-scout'].map((id) => percyHolds[id].stop)
+/** Rough legs, by leg index (leg 2 is stop 2 to stop 3): hills → crater rim, canyon mouth → canyon head, lava tube → foothills. */
+export const roverRoughLegs = ['rounded-pebbles', 'stair-scout', 'foothills-scout'].map((id) => percyHolds[id].stop)
 
 /**
  * Legs planned as a number of sols instead of metres a sol: the day's limit is the
@@ -232,7 +232,7 @@ export const roverScienceText: Record<RoverScienceKind, { start: string; doing: 
  * Off the pad first. The route on the map starts at the helicopter's pad, and
  * the rover is parked just south-south-east of it, already facing up the route,
  * so it bears west round the helicopter (about 3.7 m clear) before heading
- * north-north-west for Silt Flats.
+ * north-north-west for the flats.
  */
 export const padExit: readonly { x: number; z: number }[] = [{ x: -6, z: 5 }]
 
@@ -241,7 +241,7 @@ export const roverStops: readonly RoverStopDef[] = [
   // Percy sets off from the pad once the required pad missions are done (docs/missions.md).
   { name: 'Landing pad', at: null, departAfter: departures[0] ?? null },
   ...routeStops.map((stop, index) => ({
-    name: stop.name.replace(/^\d+\s*·\s*/, ''),
+    name: areaName(index + 1),
     at: stop.at,
     departAfter: departures[index + 1] ?? null,
   })),
@@ -264,10 +264,13 @@ export const routeKeepOuts: readonly RockKeepOut[] = roverDriveLine.slice(1).map
 export const roverArmTuning = {
   /** Joint speed while doing science, rad/s: slow and deliberate. */
   scienceSpeed: 0.35,
-  /** Slowest joint speed while folding or unfolding, rad/s: the elbow's long way round is most of a turn. */
+  /**
+   * Slowest joint speed while folding or unfolding, rad/s: the elbow's long way round is
+   * most of a turn. Only science uses it; jobs on Ginny fold at their own, faster speed.
+   */
   foldSpeed: 0.7,
-  /** Joint speed while cleaning Ginny, rad/s, so the whole job takes seconds. */
-  cleanSpeed: 1.1,
+  /** Joint speed while cleaning Ginny or collecting her sample, rad/s, so the whole job takes seconds. */
+  cleanSpeed: 2.2,
   /** Joints slow down over their last this-many radians, so moves settle rather than stop dead. */
   easeAngle: 0.25,
   /**
@@ -314,12 +317,13 @@ export const roverArmTuning = {
   proximitySeconds: 14,
   /** Height of Ginny's solar panel above its feet, metres. */
   panelHeight: 0.47,
-  /** Height of the sample box under Ginny's body above her feet, metres: where the hand-over reaches. */
-  sampleBoxHeight: 0.15,
+  /** Ginny's sample box: height above her feet, and how far out from her middle on Percy's side, metres. */
+  sampleBoxHeight: 0.2,
+  sampleBoxOut: 0.1,
   /** The air jet aims at the panel from this far off when the arm can reach. */
   jetStandoff: 0.45,
-  /** Joint speed while fitting an upgrade, rad/s: brisk, since the install is short. */
-  installSpeed: 1.4,
+  /** Joint speed while fitting an upgrade, rad/s: brisk between spots. */
+  installSpeed: 2.8,
   /** Capsule radii for keeping the arm out of itself, the mast, the head and the pad, metres. */
   clearance: {
     shoulder: 0.1,
@@ -586,6 +590,8 @@ export const installTuning = {
   standoff: { cut: 0.12, weld: 0.035, fit: 0.07 } as Record<InstallPhase, number>,
   /** The last share of the install only presses the part home: no sparks. */
   fitFrom: 0.85,
+  /** The fitting starts once the tool is this near its spot, metres, or as near as it will get. */
+  reachDistance: 0.25,
   spots: {
     body: [
       { x: 0, y: 0.2, z: 0.12 },
@@ -623,16 +629,45 @@ export const installTuning = {
 export type InstallArea = keyof typeof installTuning.spots
 
 /**
- * The arm's jobs on Ginny (cleaning, the sample hand-over), in seconds: unfold and
- * reach (as long as it takes, up to reachTimeout), then the puff or hand-over from
- * blowStart to blowEnd, then let go. The fold back follows.
+ * Cleaning Ginny's panel, in seconds: unfold and reach (as long as it takes, up to
+ * reachTimeout), then the puff from blowStart to blowEnd, then let go. The fold back follows.
  */
 export const cleanTiming = {
   blowStart: 3.2,
   blowEnd: 6,
   done: 6.4,
   /** Real seconds the reach may take before the puff starts from wherever the tool is. */
-  reachTimeout: 16,
+  reachTimeout: 10,
   /** The tool counts as at Ginny within this many metres, or once the arm has stopped moving. */
   reachDistance: 0.6,
+} as const
+
+/**
+ * The sample gripper on the arm's turret (src/scene/gripper.ts). The arm holds the
+ * turret `standoff` from Ginny's sample box; then a rod slides out, two fingers close on
+ * the sample tube, and the rod draws back with it. Only then is the sample Percy's
+ * (src/game/collect.ts). Real seconds from when the arm is in place, and metres.
+ */
+export const gripperTuning = {
+  extendSeconds: 0.9,
+  gripSeconds: 0.45,
+  retractSeconds: 1.1,
+  /** Real seconds the arm may take to get in place before the rod goes out from wherever it is. */
+  reachTimeout: 12,
+  /** The arm counts as in place with the turret this near its spot, or once it has stopped moving. */
+  reachDistance: 0.12,
+  standoff: 0.5,
+  /** The farthest the fingertips slide out from the turret's middle. */
+  maxReach: 1.35,
+  /** How far the fingertips stand proud of the turret when drawn in. */
+  proud: 0.07,
+  /** Widest the rod swings off the turret's own aim to find the box, radians. */
+  maxSwing: 1.5,
+  rodRadius: 0.013,
+  fingerLength: 0.075,
+  /** Finger angle open and closed on the tube, radians. */
+  openAngle: 0.62,
+  closedAngle: 0.1,
+  tubeRadius: 0.019,
+  tubeLength: 0.13,
 } as const

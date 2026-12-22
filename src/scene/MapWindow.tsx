@@ -1,13 +1,13 @@
 import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { play } from '../audio/engine.ts'
 import { depositById } from '../config/deposits.ts'
 import { exploreTuning, mapImageTuning } from '../config/exploration.ts'
 import { mapLabels, mapLayout, plan, routeStops, type PlanPoint } from '../config/map.ts'
 import { exploreGrid, exploredShare, isExplored } from '../game/explored.ts'
-import { materialName } from '../game/materials.ts'
 import { focusedSearchArea } from '../game/finding.ts'
 import { focusedMission, missions } from '../game/mission.ts'
 import { roverPose } from '../game/rover.ts'
-import { liveWaypoints, waypointColor } from '../game/waypoints.ts'
+import { liveWaypoints, waypointColor, waypointKey, waypointLabel, waypointPoint } from '../game/waypoints.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { scanColor, shownScanHits, useScanner } from './scanner.ts'
 import { useEscapeLayer } from './escape.ts'
@@ -91,20 +91,23 @@ function WaypointList() {
         <i className="map-dot map-dot-ginny" /> Ginny <i className="map-dot map-dot-percy" /> Percy <i className="map-dot map-dot-mission" /> Search
       </span>
       {list.length === 0 ? (
-        <span className="map-hint">No waypoints. In the onboard camera, aim at a deposit and press T.</span>
+        <span className="map-hint">In the onboard camera, press T to set a waypoint where it points.</span>
       ) : (
         list.map((item) => {
-          const deposit = depositById(item.deposit)
-          if (!deposit) return null
+          const deposit = 'deposit' in item ? depositById(item.deposit) : undefined
+          const name = deposit ? `${waypointLabel(item)} · ${deposit.label}` : waypointLabel(item)
           return (
-            <span key={item.deposit} className="map-waypoint" style={{ ['--waypoint' as string]: waypointColor(item.color) }}>
-              {materialName(deposit.material)} · {deposit.label}
+            <span key={waypointKey(item)} className="map-waypoint" style={{ ['--waypoint' as string]: waypointColor(item.color) }}>
+              {name}
               <button
                 type="button"
                 className="icon-button"
-                aria-label={`Remove the waypoint on ${deposit.label}`}
+                aria-label={`Remove ${name}`}
                 onMouseDown={keepFlightKeys}
-                onClick={() => remove(item.deposit)}
+                onClick={() => {
+                  remove(waypointKey(item))
+                  play('waypointOff')
+                }}
               >
                 ×
               </button>
@@ -253,9 +256,9 @@ function MapCanvas() {
 
       // Waypoints: diamonds in their colours.
       for (const item of liveWaypoints(live)) {
-        const deposit = depositById(item.deposit)
-        if (!deposit) continue
-        const p = toScreen(deposit.x, deposit.z)
+        const at = waypointPoint(item)
+        if (!at) continue
+        const p = toScreen(at.x, at.z)
         ctx.beginPath()
         ctx.moveTo(p.x, p.y - 8)
         ctx.lineTo(p.x + 7, p.y)
@@ -340,12 +343,13 @@ function MapCanvas() {
     const sy = event.clientY - rect.top
     const live = useCampaign.getState().live
     for (const item of liveWaypoints(live)) {
-      const deposit = depositById(item.deposit)
-      if (!deposit) continue
-      const px = rect.width / 2 + (deposit.x - v.cx) * v.scale
-      const py = rect.height / 2 + (deposit.z - v.cz) * v.scale
+      const at = waypointPoint(item)
+      if (!at) continue
+      const px = rect.width / 2 + (at.x - v.cx) * v.scale
+      const py = rect.height / 2 + (at.z - v.cz) * v.scale
       if (Math.hypot(px - sx, py - sy) <= hitPixels) {
-        removeWaypoint(item.deposit)
+        removeWaypoint(waypointKey(item))
+        play('waypointOff')
         return
       }
     }

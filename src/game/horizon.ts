@@ -120,14 +120,17 @@ export function buildHorizon(spec: HorizonSpec): HorizonMesh {
         previous = -1
         continue
       }
+      // Fade the foot along with the crest at the ends of partial ranges.
+      // Otherwise their below-horizon strips end in a visible vertical edge.
+      const hazeAtCrest = 1 - (1 - layerHaze) * smoothstep(0, 0.35, e)
       const first = positions.length / 3
       const b = bearing * degrees
       const sx = Math.sin(b)
       const sz = -Math.cos(b)
       for (const [elevation, mist] of [
         [-spec.below, 1],
-        [0, Math.min(1, layerHaze + 0.22)],
-        [e, layerHaze],
+        [0, Math.min(1, hazeAtCrest + 0.22)],
+        [e, hazeAtCrest],
       ] as const) {
         const a = elevation * degrees
         const flat = Math.cos(a) * spec.radius

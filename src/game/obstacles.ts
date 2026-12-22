@@ -57,9 +57,9 @@ const flatRoles = new Set<ScatterRole>(['paver', 'flag', 'slab'])
 /**
  * Pebbles stay visual. Everything else is the convex hull of its mesh, placed
  * with the same position, tilt and scale as the instance the scene draws.
- * Rocks stream in per height tile around the craft, read from the rock chunk
+ * Rocks stream in small cells around the craft, read from the rock chunk
  * cache the scene fills ahead of it. `fixed` rocks, such as the hand-placed
- * ones at mission sites, join the scatter in whichever tile holds them. The
+ * ones at mission sites, join the scatter in whichever cell holds them. The
  * rover is a few boxes around the body, belly, RTG and wheels.
  */
 export async function createWorldObstacles(

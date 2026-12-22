@@ -1,7 +1,7 @@
 /**
  * When the game offers a sleep. Awake, the clock already runs fast (timeTuning.clockRate),
  * so a sleep is only offered when waiting would be long or there is nothing to do:
- * at night, while a charge or a send has a while to go, or while Ginny waits on Percy
+ * once Percy has stopped for the day, while a charge or a send has a while to go, or while Ginny waits on Percy
  * with no mission to fly. Plain data in, plain data out; the scene shows the prompt.
  */
 
@@ -18,15 +18,15 @@ import {
   type SleepGoal,
 } from './campaign.ts'
 import { panelFactor } from './dust.ts'
-import { analysisEtaSeconds } from './lab.ts'
+import { analysisEtaSeconds, canCollect } from './lab.ts'
 import { batteryFraction, stepBattery } from './power.ts'
 import { roverDrivePlan, roverNextPark, type CraftNearRover } from './rover.ts'
-import { clockAt, marsHourSeconds, sunAt, sunFactor } from './time.ts'
+import { clockAt, formatLocalTime, sunAt, sunFactor } from './time.ts'
 import { powerFor } from './upgrades.ts'
 
 export type SleepOffer = {
   goal: SleepGoal
-  /** Why the prompt is up: "Sending to Percy · 2 min left". Empty when the button says it all (a charge). */
+  /** Why the prompt is up: "Sending to Percy · 2 min left". Empty when the button says it all (a charge done by sunset). */
   reason: string
   /** The button: "Sleep until charged". */
   action: string
@@ -43,16 +43,24 @@ export type SleepContext = {
   craft?: Pick<CraftNearRover, 'x' | 'z'> | null
   /** Game seconds per real second. Default timeTuning.clockRate. */
   clockRate?: number
+  /**
+   * Sandbox: sleep is always on offer. Morning is offered at any hour, and a charge
+   * or a send is offered however short. Default off.
+   */
+  anytime?: boolean
 }
 
-/** Charge estimates look this far ahead; a slower charge is a night's job ("until morning"). */
-const chargeLookahead = 6 * marsHourSeconds(timeTuning)
+/**
+ * Charge estimates look this far ahead: past the night, so a pack too low to fill before
+ * sunset still has a charge to sleep toward (it carries on in the morning sun).
+ */
+const chargeLookahead = 2 * timeTuning.solSeconds
 const chargeStep = 60
 
 /**
- * Game seconds until the pack is full where Ginny is parked, or null when it will
- * not fill within the lookahead (night, a dark panel). Battery only: cheap enough
- * for the HUD.
+ * Game seconds until the pack is full where Ginny is parked, any night in between
+ * included, or null when it will not fill within the lookahead (a buried panel).
+ * Battery only.
  */
 export function chargeEtaSeconds(campaign: Campaign, context: SleepContext): number | null {
   const power = powerFor(campaign)
@@ -72,16 +80,13 @@ export function chargeEtaSeconds(campaign: Campaign, context: SleepContext): num
   return null
 }
 
-/** Late day (a bit before Percy's drive window closes) or night: "until morning" makes sense. */
+/** From just after Percy stops for the day until just before it sets off: "until morning" makes sense. */
 export function eveningOrNight(now: number): boolean {
   const hour = clockAt(now, timeTuning).hour
-  return sunAt(now, timeTuning).elevation <= 0 || hour >= roverTuning.driveEndHour - campaignTuning.eveningLeadHours
-}
-
-/** Percy is inside its daytime drive window. */
-function percyDriveWindow(now: number): boolean {
-  const hour = clockAt(now, timeTuning).hour
-  return hour >= roverTuning.driveStartHour && hour < roverTuning.driveEndHour
+  return (
+    hour >= roverTuning.driveEndHour + campaignTuning.eveningDelayHours ||
+    hour < roverTuning.driveStartHour - campaignTuning.morningLeadHours
+  )
 }
 
 /** Nothing on the board to fly: every open mission is waiting on files or an analysis. */
@@ -102,25 +107,29 @@ export function realWait(gameSeconds: number, clockRate: number = timeTuning.clo
  */
 export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOffer[] {
   const rate = context.clockRate ?? timeTuning.clockRate
-  const long = (gameSeconds: number) => gameSeconds / Math.max(rate, 1e-6) >= campaignTuning.promptMinRealSeconds
+  const anytime = context.anytime === true
+  const long = (gameSeconds: number) => anytime || gameSeconds / Math.max(rate, 1e-6) >= campaignTuning.promptMinRealSeconds
   const now = campaign.absSeconds
   const offers: SleepOffer[] = []
+  // Percy's arm is collecting a sample: a few seconds, not to be slept through.
+  if (context.onPad === true && canCollect(campaign)) return offers
 
-  if (eveningOrNight(now)) {
-    const sunrise = sunriseWakeSeconds(now)
-    if (sunrise != null) {
-      const dark = sunAt(now, timeTuning).elevation <= 0
-      offers.push({
-        goal: 'sunrise',
-        reason: dark
+  const evening = eveningOrNight(now)
+  const morning = sunriseWakeSeconds(now)
+  if (anytime || (evening && long(morning))) {
+    const dark = sunAt(now, timeTuning).elevation <= 0
+    offers.push({
+      goal: 'sunrise',
+      reason: !evening
+        ? ''
+        : dark
           ? 'Night · nothing charges from the sun until morning'
-          : percyDriveWindow(now)
-            ? 'Evening · Percy stops driving soon'
+          : clockAt(now, timeTuning).hour < roverTuning.driveStartHour
+            ? 'Dawn · Percy sets off soon'
             : 'Evening · Percy has stopped driving for the day',
-        action: 'Sleep until morning',
-        gameSeconds: sunrise,
-      })
-    }
+      action: 'Sleep until morning',
+      gameSeconds: morning,
+    })
   }
 
   const plan = roverDrivePlan(campaign.rover, campaign.missions, now)
@@ -164,14 +173,27 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
   }
 
   // At night the morning is the answer; a charge is offered by day, or on Percy's pad.
-  const charge = offers.some((offer) => offer.goal === 'sunrise') && context.onPad !== true ? null : chargeEtaSeconds(campaign, context)
+  const charge = evening && offers.some((offer) => offer.goal === 'sunrise') && context.onPad !== true ? null : chargeEtaSeconds(campaign, context)
   if (charge != null && charge > 0 && long(charge)) {
+    // Too low to fill before sunset: say so, since the sleep then runs into tomorrow.
+    const full = clockAt(now + charge, timeTuning)
+    const nights = context.onPad === true ? 0 : full.sol - clockAt(now, timeTuning).sol
     offers.push({
       goal: 'charge',
-      reason: '',
+      reason:
+        nights > 0
+          ? `Not full before sunset · ready about ${formatLocalTime(full)} ${nights === 1 ? 'tomorrow' : `on sol ${full.sol}`}`
+          : '',
       action: 'Sleep until charged',
       gameSeconds: charge,
     })
   }
   return offers
+}
+
+/** The one sleep to show: the shortest of the offers, or null when there are none. */
+export function shortestOffer(offers: readonly SleepOffer[]): SleepOffer | null {
+  let best: SleepOffer | null = null
+  for (const offer of offers) if (!best || offer.gameSeconds < best.gameSeconds) best = offer
+  return best
 }

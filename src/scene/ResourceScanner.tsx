@@ -20,15 +20,15 @@ const look = {
   markMinRadius: 3,
   markRadiusTimes: 1.6,
   markOpacity: 0.85,
-  beamRadius: 0.18,
-  beamOpacity: 0.35,
+  beamRadius: 0.5,
+  beamOpacity: 0.45,
   /** Markers fade over the last this many seconds. */
   fadeSeconds: 6,
 }
 
 /**
  * The Resource scanner (docs/upgrades.md): G sends a pulse. A ring sweeps out from
- * Ginny to the fitted range; each deposit of a known material inside it gets a ring
+ * Ginny to the fitted range; each deposit inside it with samples left gets a ring
  * on the ground and a faint beacon in its material's colour as the sweep passes, for
  * scannerTuning.showSeconds. Kept out of photos. Rules in src/game/scanner.ts.
  */

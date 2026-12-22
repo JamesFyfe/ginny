@@ -223,6 +223,42 @@ const drawings: Record<UpgradePart, ReactNode> = {
       <circle cx="17" cy="32" r="4" stroke={dim} />
     </>
   ),
+  bladePitch: (
+    <>
+      <path d="M32 54V34" />
+      <circle cx="32" cy="32" r="3" fill={accent} stroke={accent} />
+      <path d="M8 32h18M38 32h18" stroke={dim} />
+      <path d="M8 38l18-8M38 34l18-8" strokeWidth="3" />
+      <path d="M12 24v-8M12 16l-3 4M12 16l3 4M52 18v-8M52 10l-3 4M52 10l3 4" stroke={accent} />
+    </>
+  ),
+  sampleBox: (
+    <>
+      <path d="M14 26h36v24H14z" />
+      <path d="M12 20h40v6H12z" />
+      <path d="M28 20v-4h8v4" />
+      <path d="M32 26v24" stroke={dim} />
+      <circle cx="23" cy="42" r="4" stroke={dim} />
+      <circle cx="41" cy="42" r="4" fill={accent} stroke={accent} />
+      <path d="M41 30v6M38 33h6" stroke={accent} />
+    </>
+  ),
+  fairing: (
+    <>
+      <path d="M12 44c0-18 16-24 40-24v24z" />
+      <path d="M20 40c2-8 10-12 22-12" stroke={accent} />
+      <path d="M4 26c8-10 24-14 44-14M4 34c2-4 4-6 6-8M4 52h54" stroke={dim} />
+      <path d="M50 12l5 0M55 12l-4-3M55 12l-4 3" stroke={accent} />
+    </>
+  ),
+  windFin: (
+    <>
+      <rect x="8" y="28" width="22" height="18" rx="3" />
+      <path d="M30 37h8" />
+      <path d="M38 44V20l14 8v16z" fill={accent} stroke={accent} />
+      <path d="M8 14h20a4 4 0 1 0-4-4M8 20h28M10 54h34" stroke={dim} />
+    </>
+  ),
 }
 
 /** Parts sharing an attachment point still have distinct workshop silhouettes. */
@@ -260,6 +296,71 @@ const variants: Record<string, ReactNode> = {
       <rect x="13" y="14" width="38" height="36" rx="3" />
       <path d="M25 14v36M39 14v36M13 26h38M13 38h38" stroke={dim} />
       <path d="M30 21l-7 13h8l-3 9 12-15h-8l3-7z" fill={accent} stroke={accent} />
+    </>
+  ),
+  'solar-trim': (
+    <>
+      <path d="M16 20h32v26H16z" />
+      <path d="M27 20v26M37 20v26M16 33h32" stroke={dim} />
+      <path d="M8 20h5v26H8zM51 20h5v26h-5z" fill={accent} stroke={accent} />
+      <path d="M32 46v8M24 56h16" />
+    </>
+  ),
+  'solar-tandem': (
+    <>
+      <path d="M6 28l10-12h42l-10 12z" />
+      <path d="M22 28l8-12M36 28l8-12" stroke={dim} />
+      <path d="M6 38h42l10-12M6 48h42l10-12" stroke={accent} strokeWidth="2.5" />
+      <path d="M6 28v20M48 28v20" stroke={dim} />
+    </>
+  ),
+  'battery-solid': (
+    <>
+      <path d="M32 8l20 11v24L32 54 12 43V19z" />
+      <path d="M12 19l20 11 20-11M32 30v24" stroke={dim} />
+      <path d="M24 18l8 4 8-4-8-4z" fill={accent} stroke={accent} />
+      <path d="M18 32v8M24 35v8M40 43v-8M46 40v-8" stroke={accent} strokeWidth="2.5" />
+    </>
+  ),
+  'charge-plug': (
+    <>
+      <circle cx="32" cy="30" r="18" stroke={accent} />
+      <circle cx="32" cy="30" r="11" />
+      <circle cx="32" cy="30" r="4" fill={accent} stroke={accent} />
+      <path d="M32 48v8M22 58h20" stroke={dim} />
+      <path d="M17 30h4M43 30h4M32 15v4M32 41v4" stroke={accent} />
+    </>
+  ),
+  'sample-box-2': (
+    <>
+      <path d="M8 28h22v22H8zM34 28h22v22H34z" />
+      <path d="M6 22h26v6H6zM32 22h26v6H32z" />
+      <circle cx="19" cy="40" r="4" fill={accent} stroke={accent} />
+      <circle cx="45" cy="40" r="4" fill={accent} stroke={accent} />
+      <path d="M29 12h6M32 9v6" stroke={accent} />
+    </>
+  ),
+  'fairing-2': (
+    <>
+      <path d="M14 10h36v10H14z" />
+      <path d="M18 20l-6 34M46 20l6 34" />
+      <path d="M22 20l-7 24-3-1 3-23zM42 20l7 24 3-1-3-23z" fill={accent} stroke={accent} />
+      <path d="M26 30h12M24 38h16M6 56h52" stroke={dim} />
+    </>
+  ),
+  'rack-2': (
+    <>
+      <path d="M10 30h44M10 54h44M12 10v48M52 10v48" />
+      <path d="M20 12v14M28 12v14M36 12v14M44 12v14" stroke={dim} />
+      <path d="M20 36v14M28 36v14M36 36v14M44 36v14" stroke={accent} strokeWidth="2.5" />
+    </>
+  ),
+  'rotors-carbon': (
+    <>
+      <circle cx="32" cy="32" r="3" fill={accent} stroke={accent} />
+      <path d="M32 32C22 26 10 26 4 29c6 4 18 6 28 3zM32 32c10 6 22 6 28 3-6-4-18-6-28-3z" />
+      <path d="M10 28l4 4M16 27l5 5M43 32l5 5M50 32l4 4" stroke={accent} />
+      <path d="M14 46h36M20 52h24" stroke={dim} />
     </>
   ),
   'charge-converter': (

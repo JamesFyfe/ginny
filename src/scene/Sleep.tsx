@@ -1,9 +1,11 @@
 import { useEffect, useMemo } from 'react'
 import { timeTuning } from '../config/time.ts'
-import { sleepOffers, type SleepOffer } from '../game/sleep.ts'
+import { shortestOffer, sleepOffers } from '../game/sleep.ts'
+import type { SleepGoal } from '../game/campaign.ts'
 import { upgradeById } from '../game/upgrades.ts'
 import { clockAt, formatLocalTime } from '../game/time.ts'
-import { sleepPlaySeconds, useCampaign } from '../state/campaign.ts'
+import { useCampaign } from '../state/campaign.ts'
+import { useSandbox } from '../state/sandbox.ts'
 import { useFlightHud } from './hud.ts'
 import { useEscapeLayer } from './escape.ts'
 import { keepFlightKeys } from './ui.ts'
@@ -13,10 +15,12 @@ import { useWorkshop } from './workshop.ts'
 /**
  * The sleep prompt, top middle. The clock already runs fast awake, so there is no
  * sleep button: the prompt appears only when waiting would be long or there is
- * nothing to do (src/game/sleep.ts sleepOffers): at night, while a charge or a send
- * has a while to go, or while Ginny waits on Percy with no mission to fly. Z or a
- * click takes the first offer. While a sleep plays it shows how fast, and Wake
- * (Z or Escape) stops it where it is. An install shows only its progress.
+ * nothing to do (src/game/sleep.ts sleepOffers): once Percy has stopped for the day, while a charge or a send
+ * has a while to go, or while Ginny waits on Percy with no mission to fly. In the
+ * sandbox it is always up while parked. Only one sleep is ever shown: the shortest.
+ * Z or a click takes it. While a sleep plays the same card says what she sleeps
+ * toward, and Z, Escape or a click wakes her where she is. An install shows only
+ * its progress.
  */
 export function SleepPrompt() {
   const hud = useFlightHud()
@@ -24,6 +28,7 @@ export function SleepPrompt() {
   const sleeping = useCampaign((state) => state.sleep)
   const workshop = useWorkshop((state) => state.open)
   const menu = useMenu((state) => state.page != null)
+  const anytime = useSandbox((state) => state.on)
   const parked = hud.grounded && !hud.crashed && hud.rotor <= 0
   // Offers move slowly; work them out once a game minute, not every frame.
   const minute = Math.floor(live.absSeconds / 60)
@@ -32,19 +37,18 @@ export function SleepPrompt() {
   const distance = Math.round(hud.roverDistance * 2) / 2
   const asleep = sleeping != null
   const onPad = hud.onPad
-  const { outbound, analyses, missions, owned } = live
+  const { outbound, analyses, missions, owned, carried } = live
   const offers = useMemo(
     () =>
       parked && !asleep && minute >= 0
         ? sleepOffers(
-            { ...useCampaign.getState().live, outbound, analyses, missions, owned },
-            { roverDistance: distance, onPad, craft: { x: craftX, z: craftZ } },
+            { ...useCampaign.getState().live, outbound, analyses, missions, owned, carried },
+            { roverDistance: distance, onPad, craft: { x: craftX, z: craftZ }, anytime },
           )
         : [],
-    [parked, asleep, minute, distance, onPad, craftX, craftZ, outbound, analyses, missions, owned],
+    [parked, asleep, minute, distance, onPad, craftX, craftZ, outbound, analyses, missions, owned, carried, anytime],
   )
-  const shown = workshop || menu ? [] : offers.slice(0, 2)
-  const first = shown[0]
+  const first = workshop || menu ? null : shortestOffer(offers)
 
   const wake = () => {
     const { roverDistance, onPad } = useFlightHud.getState()
@@ -61,11 +65,16 @@ export function SleepPrompt() {
         if (state.sleep.goal !== 'install') wake()
         return
       }
-      if (first) state.startSleep(first.goal, useFlightHud.getState().roverDistance, useFlightHud.getState().onPad)
+      const { roverDistance, onPad, grounded, crashed, rotor } = useFlightHud.getState()
+      if (first) state.startSleep(first.goal, roverDistance, onPad)
+      // Never a silent key: she sleeps only with the rotors stopped, and only when there is a wait.
+      else if (!workshop && !menu && !crashed) {
+        state.notify(!grounded ? 'Land to sleep.' : rotor > 0 ? 'The rotors are still turning.' : 'Nothing to sleep for right now.')
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [first])
+  }, [first, workshop, menu])
 
   if (sleeping?.goal === 'install') {
     // An install runs at the normal clock: just say what is going on and how far along it is.
@@ -74,7 +83,7 @@ export function SleepPrompt() {
     return (
       <div className="sleep-prompt installing" role="status">
         <span className="install-icon" aria-hidden="true" />
-        <span className="sleep-prompt-text">{`Fitting ${fitting?.name ?? 'the upgrade'}`}</span>
+        <span className="sleep-prompt-text">{sleeping.reaching != null ? 'Percy is reaching for Ginny' : `Fitting ${fitting?.name ?? 'the upgrade'}`}</span>
         <span className="install-bar" aria-hidden="true">
           <span style={{ width: `${progress * 100}%` }} />
         </span>
@@ -83,39 +92,52 @@ export function SleepPrompt() {
   }
 
   if (sleeping) {
-    const speed = Math.round(sleeping.seconds / sleepPlaySeconds(sleeping.seconds, sleeping.goal))
     return (
-      <div className="sleep-prompt running" role="status">
-        <span className="sleep-icon" aria-hidden="true" />
-        <span className="sleep-prompt-text">Sleeping</span>
-        <span className="sleep-time">×{speed.toLocaleString()}</span>
-        <button type="button" className="sleep-prompt-go" onMouseDown={keepFlightKeys} onClick={wake}>
-          Wake <kbd>Z</kbd>
-        </button>
-      </div>
+      <button
+        type="button"
+        className="sleep-card running"
+        onMouseDown={keepFlightKeys}
+        onClick={wake}
+        aria-label="Wake up"
+      >
+        <span className="sleep-moon" aria-hidden="true" />
+        <span className="sleep-card-lines">
+          <span className="sleep-card-action">{sleepingToward[sleeping.goal]}</span>
+          <span className="sleep-card-reason">Click to wake</span>
+        </span>
+        <kbd className="sleep-card-key">Z</kbd>
+      </button>
     )
   }
 
   if (!first) return null
-  const start = (offer: SleepOffer) => () => useCampaign.getState().startSleep(offer.goal, hud.roverDistance, hud.onPad)
+  const wakeAt = first.goal === 'sunrise' ? formatLocalTime(clockAt(live.absSeconds + first.gameSeconds, timeTuning)) : null
+  const reason = first.reason || (wakeAt ? `Wake at ${wakeAt}` : '')
   return (
-    <div className="sleep-prompt" role="status" key={first.goal}>
-      {first.reason ? <span className="sleep-prompt-text">{first.reason}</span> : null}
-      {shown.map((offer, index) => (
-        <button
-          key={offer.goal}
-          type="button"
-          className={index === 0 ? 'sleep-prompt-go' : 'sleep-prompt-go secondary'}
-          onMouseDown={keepFlightKeys}
-          onClick={start(offer)}
-          title={offer.goal === 'sunrise' ? `Wake ${formatLocalTime(clockAt(live.absSeconds + offer.gameSeconds, timeTuning))}` : undefined}
-        >
-          {offer.action}
-          {index === 0 ? <kbd>Z</kbd> : null}
-        </button>
-      ))}
-    </div>
+    <button
+      type="button"
+      className="sleep-card"
+      key={first.goal}
+      onMouseDown={keepFlightKeys}
+      onClick={() => useCampaign.getState().startSleep(first.goal, hud.roverDistance, hud.onPad)}
+    >
+      <span className="sleep-moon" aria-hidden="true" />
+      <span className="sleep-card-lines">
+        <span className="sleep-card-action">{first.action}</span>
+        {reason ? <span className="sleep-card-reason">{reason}</span> : null}
+      </span>
+      <kbd className="sleep-card-key">Z</kbd>
+    </button>
   )
+}
+
+const sleepingToward: Record<SleepGoal, string> = {
+  sunrise: 'Sleeping until morning',
+  charge: 'Sleeping until charged',
+  send: 'Sleeping until sent',
+  parked: 'Sleeping while Percy drives',
+  analysis: 'Sleeping until the result',
+  install: 'Fitting the upgrade',
 }
 
 function isTyping(event: KeyboardEvent): boolean {

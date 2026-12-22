@@ -128,10 +128,9 @@ export function capturePhoto(
   } finally {
     if (hide) hide.visible = wasVisible
   }
-  return {
-    image: copyCanvas(source, Math.min(photoTuning.width, source.width), exposure),
-    thumb: copyCanvas(source, photoTuning.thumbWidth, exposure),
-  }
+  const image = copyCanvas(source, Math.min(photoTuning.width, source.width), exposure)
+  // The thumbnail comes from the small copy, already darkened: reading the screen back twice is slow.
+  return { image, thumb: copyCanvas(image, photoTuning.thumbWidth, { level: 1, lit: false }) }
 }
 
 function copyCanvas(source: HTMLCanvasElement, width: number, exposure: PhotoExposure): HTMLCanvasElement {

@@ -23,12 +23,24 @@ export const exploreTuning = {
   checkEveryMetres: 6,
 } as const
 
-/** Waypoints set by tagging deposits (T in the onboard camera). */
+/** Waypoints set with T in the onboard camera, on the ground or on a deposit. */
 export const waypointTuning = {
-  /** At most this many at once; a further tag is refused until one is removed on the map. */
+  /** At most this many at once; another is refused until one is removed (T on it, or the map). */
   max: 3,
   /** One colour per slot: on the compass, the map and the filter outline. Clear of Percy's orange, the mission blue and urgent pink. */
   colors: ['#c58cff', '#5ee0c2', '#ece35a'],
+  /** T marks ground up to this far along the line of sight, m. */
+  maxMetres: 2000,
+  /** Looking for the ground along that line: the first step, m, and later steps as a share of the distance. */
+  stepMetres: 2,
+  stepShare: 0.01,
+  /** T within this angle of a waypoint, as it looks on screen (radians, about 4°), takes it off. */
+  removeAngle: 0.07,
+  /** Close by, within this many metres of it does too, up to twice the angle. */
+  removeMetres: 2,
+  /** The marker in the onboard camera: its size as a share of the distance at 1× zoom, and its opacity. */
+  markerAngle: 0.014,
+  markerOpacity: 0.9,
 } as const
 
 /**
@@ -42,8 +54,11 @@ export const identifyTuning = {
   perSize: 5,
   /** Range grows as zoom to this power: linear, since identifying is about resolution. */
   zoomExponent: 1,
-  /** Near the middle: within this share of the frame cone (missions' framing.halfAngle). */
-  coneShare: 1,
+  /**
+   * Near the middle: within this angle of it as it looks on screen (radians, about 6°), or
+   * anywhere on the deposit when it looks bigger. Outside it, T marks the ground instead.
+   */
+  aimAngle: 0.105,
   /** The filter re-checks line of sight this often, real seconds. */
   filterCheckSeconds: 0.25,
 } as const
@@ -67,19 +82,19 @@ export const mapImageTuning = {
 } as const
 
 /**
- * The Resource scanner (docs/upgrades.md): G sends a pulse, and deposits of known
- * materials within the fitted tier's range are circled for a while. Range per tier
+ * The Resource scanner (docs/upgrades.md): G sends a pulse, and every deposit with
+ * samples left within the fitted tier's range is marked for a while. Range per tier
  * is the upgrade's `scanRange`. Rules in src/game/scanner.ts.
  */
 export const scannerTuning = {
   /** Real seconds before the next pulse. */
-  cooldownSeconds: 12,
-  /** Real seconds the found deposits stay circled. */
-  showSeconds: 45,
+  cooldownSeconds: 8,
+  /** Real seconds the found deposits stay marked: long enough to fly to one. */
+  showSeconds: 90,
   /** Real seconds the ring takes to sweep out to full range. */
   sweepSeconds: 1.6,
   /** Ring and marker colour where a material has none. */
   color: '#7fe3ff',
   /** Height of the beacon over each found deposit, m, so it reads from far off. */
-  beaconHeight: 14,
+  beaconHeight: 45,
 } as const

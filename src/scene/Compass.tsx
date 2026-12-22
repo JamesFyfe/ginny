@@ -6,7 +6,7 @@ import { formatCompassDist } from '../game/finding.ts'
  * card turns underneath. Ginny's craft mark turns to her nose. An orange tick
  * on the rim points at Percy when she is more than 5 m away, a blue one at the
  * board's mission target when it has a place to go, and a dot in its own colour
- * at each waypoint (tagged deposits), and a hollow ring at each deposit the
+ * at each waypoint, and a hollow ring at each deposit the
  * last Resource scanner pulse found. Mission distance is coarse; the pip hides
  * once Ginny is inside the search area.
  */
@@ -25,7 +25,7 @@ type CompassProps = {
   /** Null when Ginny is close enough that the mark would only clutter the dial. */
   percy: CompassMark | null
   mission: CompassMark | null
-  /** Waypoints on tagged deposits, each in its colour, with a short name. */
+  /** Waypoints, each in its colour, with a short name. */
   waypoints?: readonly (CompassMark & { color: string; label: string })[]
   /** Deposits the last scanner pulse found, each in its material's colour, nearest first. */
   scans?: readonly (CompassMark & { color: string; label: string })[]

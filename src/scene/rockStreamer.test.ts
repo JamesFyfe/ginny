@@ -26,6 +26,13 @@ describe('rock streamer', () => {
     expect(pickRockTier(tiers[last].keep + 1, last)).toBe(-1)
   })
 
+  it('shortens only the coarse rock range in Performance', () => {
+    for (const range of Object.values(rockLod)) {
+      expect(range.performanceMax).toBeGreaterThan(range.mid)
+      expect(range.performanceMax).toBeLessThan(range.max)
+    }
+  })
+
   it('loads every role out to its draw distance', () => {
     for (const [role, range] of Object.entries(rockLod)) {
       let previous = 0
@@ -55,6 +62,7 @@ describe('rock streamer', () => {
     // The physics reads the same cache.
     expect(peekRockChunk(streamer.field, 0, 0, 0)).not.toBeNull()
 
+    const near = new Map(loaded.map((chunk) => [`${chunk.ix},${chunk.iz}`, chunk.variants]))
     streamer.repick({ x: 1000, z: 0 })
     expect(streamer.loaded()).toHaveLength(4)
     expect(streamer.loaded().every((chunk) => chunk.tier === 2)).toBe(true)
@@ -62,6 +70,8 @@ describe('rock streamer', () => {
       for (let asset = 0; asset < rockAssets.length; asset += 1) {
         if (chunk.variants[asset].count === 0) continue
         expect(['slab', 'boulder']).toContain(rockAssets[asset].role)
+        // Stepping down reuses the arrays already built: rebuilding them drops frames.
+        expect(chunk.variants[asset].matrices).toBe(near.get(`${chunk.ix},${chunk.iz}`)![asset].matrices)
       }
     }
 

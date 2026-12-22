@@ -3,9 +3,9 @@
  * `qualityPresets`; everything else here is shared by all of them.
  */
 
-export type GraphicsQuality = 'performance' | 'balanced' | 'quality'
+export type GraphicsQuality = 'performance' | 'quality'
 
-export const graphicsQualities: readonly GraphicsQuality[] = ['performance', 'balanced', 'quality']
+export const graphicsQualities: readonly GraphicsQuality[] = ['performance', 'quality']
 
 export type QualityPreset = {
   label: string
@@ -33,8 +33,8 @@ export type QualityPreset = {
 export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
   performance: {
     label: 'Performance',
-    summary: 'fastest: no glow or long shadows',
-    maxDpr: 1,
+    summary: 'Faster rendering, near shadows',
+    maxDpr: 1.25,
     shadowMapSize: 1024,
     terrainShadowMapSize: 0,
     rockShadows: false,
@@ -44,23 +44,10 @@ export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
     environmentSize: 32,
     environmentEvery: 3,
   },
-  balanced: {
-    label: 'Balanced',
-    summary: 'long terrain shadows, sun glow',
-    maxDpr: 1.5,
-    shadowMapSize: 2048,
-    terrainShadowMapSize: 2048,
-    rockShadows: false,
-    bloom: true,
-    ao: false,
-    msaa: 4,
-    environmentSize: 64,
-    environmentEvery: 1.5,
-  },
   quality: {
     label: 'Quality',
-    summary: 'adds rock shadows and contact shade',
-    maxDpr: 2,
+    summary: 'Glow, contact shading and long shadows',
+    maxDpr: 1.5,
     shadowMapSize: 2048,
     terrainShadowMapSize: 4096,
     rockShadows: true,
@@ -72,7 +59,7 @@ export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
   },
 }
 
-export const defaultGraphicsQuality: GraphicsQuality = 'balanced'
+export const defaultGraphicsQuality: GraphicsQuality = 'performance'
 
 /**
  * Tone mapping: the sky and sun are drawn brighter than white and rolled off
@@ -108,12 +95,6 @@ export const skyLook = {
   sunDiscFullAt: 1.2,
   /** Relative dither against banding. */
   dither: 0.012,
-  /** Stars: grid cells across the dome's radius, the share of cells without one, size in cells, brightness. */
-  starGrid: 300,
-  starRarity: 0.991,
-  starSize: 0.5,
-  starBright: 2.4,
-  starFaint: 0.35,
   /** Haze takes the sky's colour from at most this height (direction y) above the horizon. */
   hazeLift: 0.08,
   /** Fog factor curve: above 1 keeps the middle distance clearer. */
@@ -129,7 +110,7 @@ export const shadowLayers = {
   near: 5,
 } as const
 
-/** The far terrain shadow map for Balanced and Quality. */
+/** The far terrain shadow map for Quality. */
 export const terrainShadowTuning = {
   /** Half-width of the ground it covers round the camera, metres. Past the haze is not worth it. */
   halfSize: 1000,
@@ -146,7 +127,7 @@ export const terrainShadowTuning = {
   radius: 3,
 } as const
 
-/** Post-processing. Bloom on Balanced and Quality, ambient occlusion on Quality. */
+/** Post-processing. Quality adds bloom and ambient occlusion. */
 export const postTuning = {
   bloomStrength: 0.22,
   bloomRadius: 0.55,
@@ -160,4 +141,7 @@ export const postTuning = {
   aoStrength: 0.65,
   /** Drawn at this share of the screen's resolution. */
   aoResolution: 0.5,
+  /** Fades with distance: full while aoRadius covers this many pixels on screen, gone at the smaller size. */
+  aoFullPixels: 24,
+  aoGonePixels: 8,
 } as const

@@ -1,4 +1,5 @@
 import { BufferAttribute, BufferGeometry, Mesh, type Group, type Material } from 'three'
+import { shadowLayers } from '../config/graphics.ts'
 import { playArea } from '../config/playArea.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { storeHeightTile } from '../game/heightTiles.ts'
@@ -7,10 +8,13 @@ import {
   buildChunk,
   chunkDistance,
   chunkGrid,
+  chunkLods,
   hasOpening,
+  lodsFor,
   pickLod,
   sandLod,
   type ChunkArrays,
+  type ChunkLod,
   type ChunkSpec,
 } from '../game/terrainChunks.ts'
 import type { ChunkRequest } from './terrainWorker.ts'
@@ -30,6 +34,8 @@ type Slot = {
   distance: number
   minY: number
   maxY: number
+  /** Levels and their ranges. Steep chunks hold fine levels further out, known once the first mesh arrives. */
+  lods: readonly ChunkLod[]
 }
 
 type Point = { x: number; y: number; z: number }
@@ -51,6 +57,8 @@ export class TerrainStreamer {
   private readonly sampler = createTerrain(terrainTuning)
   private last: Point | null = null
   private lastHide = -1
+  private castShadow = false
+  private inlinePending = false
   private disposed = false
 
   private readonly group: Group
@@ -71,6 +79,7 @@ export class TerrainStreamer {
         distance: Number.POSITIVE_INFINITY,
         minY: 0,
         maxY: 0,
+        lods: chunkLods,
       })
     }
     if (typeof Worker === 'undefined') return
@@ -88,19 +97,26 @@ export class TerrainStreamer {
   }
 
   /** Call every frame with the camera's world position and the distance past which nothing shows. */
-  update(camera: Point, hideBeyond: number): void {
+  update(camera: Point, hideBeyond: number, castShadow = false): void {
     if (this.disposed) return
+    if (castShadow !== this.castShadow) {
+      this.castShadow = castShadow
+      for (const child of this.group.children) child.castShadow = castShadow
+    }
     const moved =
       !this.last ||
       Math.hypot(camera.x - this.last.x, camera.y - this.last.y, camera.z - this.last.z) > repickStep ||
-      hideBeyond !== this.lastHide
+      Math.abs(hideBeyond - this.lastHide) > repickStep
     if (moved) {
       this.last = { ...camera }
       this.lastHide = hideBeyond
-      this.repick(camera, hideBeyond)
+      // Allow both the camera and the fog boundary to move a step between picks.
+      this.repick(camera, hideBeyond + 2 * repickStep)
+      // Worker completions dispatch the next job until the queue drains.
+      if (this.workers.length > 0) this.dispatch()
+      else this.inlinePending = true
     }
-    if (this.workers.length > 0) this.dispatch()
-    else this.buildInline()
+    if (this.inlinePending) this.buildInline()
   }
 
   dispose(): void {
@@ -119,10 +135,15 @@ export class TerrainStreamer {
         if (slot.lod >= 0 && slot.lod <= 1) this.drop(slot)
         continue
       }
-      slot.wanted = slot.sand ? sandLod : pickLod(slot.distance, slot.lod)
-      if (slot.opening && slot.distance < 450) slot.wanted = 0
+      slot.wanted = this.pick(slot)
       if (slot.mesh) slot.mesh.visible = true
     }
+  }
+
+  private pick(slot: Slot): number {
+    if (slot.sand) return sandLod
+    if (slot.opening && slot.distance < 450) return 0
+    return pickLod(slot.distance, slot.lod, slot.lods)
   }
 
   /** Chunks whose wanted level differs from what they show, nearest first. */
@@ -152,10 +173,14 @@ export class TerrainStreamer {
   }
 
   private buildInline() {
+    this.inlinePending = false
     const start = performance.now()
     for (const slot of this.queue()) {
       this.receive(buildChunk(terrainTuning, slot.spec.ix, slot.spec.iz, slot.wanted))
-      if (performance.now() - start > syncBudget) break
+      if (performance.now() - start > syncBudget) {
+        this.inlinePending = true
+        break
+      }
     }
   }
 
@@ -170,6 +195,8 @@ export class TerrainStreamer {
     if (chunk.lod !== slot.wanted && (slot.mesh || slot.wanted < 0)) return
     slot.minY = chunk.minY
     slot.maxY = chunk.maxY
+    const first = slot.lods === chunkLods && chunk.error > 0
+    if (first) slot.lods = lodsFor(chunk.error)
     const geometry = new BufferGeometry()
     geometry.setAttribute('position', new BufferAttribute(chunk.positions, 3))
     geometry.setAttribute('normal', new BufferAttribute(chunk.normals, 3))
@@ -185,12 +212,19 @@ export class TerrainStreamer {
       const mesh = new Mesh(geometry, this.material)
       mesh.matrixAutoUpdate = false
       mesh.receiveShadow = true
+      mesh.layers.set(shadowLayers.terrain)
+      mesh.castShadow = this.castShadow
       mesh.name = `terrain ${chunk.ix},${chunk.iz}`
       this.group.add(mesh)
       slot.mesh = mesh
     }
     slot.mesh.visible = slot.wanted >= 0
     slot.lod = chunk.lod
+    // The first mesh shows how steep the chunk is, which may call for a finer one.
+    if (first && slot.wanted >= 0) {
+      slot.wanted = this.pick(slot)
+      if (slot.wanted !== slot.lod) this.inlinePending = this.workers.length === 0
+    }
   }
 
   private drop(slot: Slot) {

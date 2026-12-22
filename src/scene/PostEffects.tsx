@@ -1,12 +1,17 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
-import { Fn, unpackRGBToNormal, packNormalToRGB, exp, float, max, mix, mrt, normalView, output, pass, sample, smoothstep, vec3, vec4 } from 'three/tsl'
+import { Fn, unpackRGBToNormal, packNormalToRGB, exp, float, max, mix, mrt, normalView, output, pass, sample, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
-import { MaterialBlending } from 'three'
+import { MaterialBlending, Vector2 } from 'three'
 import { BlendMode, RenderPipeline, type WebGPURenderer } from 'three/webgpu'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
+import { skyUniforms } from './skyNodes.ts'
 import { exposureTuning, postTuning, type QualityPreset } from '../config/graphics.ts'
+
+const bufferSize = new Vector2()
+/** Pixels on screen that aoRadius covers one metre away. Follows the window's size and the camera's zoom. */
+const aoPixelsAtMetre = uniform(1)
 
 /**
  * Rolls highlights off toward white above `knee`, leaving everything darker as it
@@ -24,9 +29,8 @@ export const softShoulder = Fn(([color]: [Node<'vec3'>]) => {
 })
 
 /**
- * The scene draws into a pass and is finished here: ambient occlusion (Quality),
- * bloom on what is brighter than white (Balanced and Quality), then the
- * highlight roll-off. The renderer itself does no tone mapping, so photos
+ * Quality adds ambient occlusion and bloom before the highlight roll-off
+ * shared by both presets. The renderer itself does no tone mapping, so photos
  * (src/scene/photo.ts) keep the painted colours too.
  */
 export function PostEffects({ preset }: { preset: QualityPreset }) {
@@ -52,7 +56,14 @@ export function PostEffects({ preset }: { preset: QualityPreset }) {
       aoPass.radius.value = postTuning.aoRadius
       aoPass.thickness.value = postTuning.aoThickness
       aoPass.distanceExponent.value = postTuning.aoDistanceExponent
-      color = color.mul(mix(float(1), aoPass.getTextureNode().r, postTuning.aoStrength))
+      // AO runs after fog. Keep it local so it cannot outline distant chunk edges in opaque haze.
+      const depth = scenePass.getViewZNode().negate()
+      const local = smoothstep(skyUniforms.fogNear.mul(0.5), skyUniforms.fogNear, depth).oneMinus()
+      // Once its radius is only a few pixels wide, AO reads the wrong neighbours and draws a
+      // grid over flat ground (worst when the window's height is odd). Free fly has no fog, so
+      // this has to fade by size on screen, not by haze.
+      const resolved = smoothstep(postTuning.aoGonePixels, postTuning.aoFullPixels, aoPixelsAtMetre.div(depth))
+      color = color.mul(mix(float(1), aoPass.getTextureNode().r, local.mul(resolved).mul(postTuning.aoStrength)))
     }
     if (preset.bloom) {
       color = color.add(bloom(vec4(color.x, color.y, color.z, float(1)), postTuning.bloomStrength, postTuning.bloomRadius, postTuning.bloomThreshold).rgb)
@@ -65,6 +76,8 @@ export function PostEffects({ preset }: { preset: QualityPreset }) {
 
   // Priority 1 takes the frame's render over from react three fiber.
   useFrame(() => {
+    const height = gl.getDrawingBufferSize(bufferSize).y
+    aoPixelsAtMetre.value = (postTuning.aoRadius * camera.projectionMatrix.elements[5] * height) / 2
     pipeline.render()
   }, 1)
 

@@ -147,14 +147,20 @@ export const terrainTuning = {
     { wavelength: 34, amplitude: 0.08, octaves: 2 },
   ],
   // Jezero's floor near the rover is a plain with 1–3 m hummocks. These stay
-  // in that range. The west ridge is the first landing hill: a level top, still
+  // in that range. The one to the west is the first landing hill: a level top, still
   // far enough not to loom over the pad, with Percy in sight from the crest.
   hills: [
     { x: 10, z: -76, radius: 18, height: 3.2, yaw: 0.2, stretch: 2.5, seed: 3 },
     { x: 72, z: 28, radius: 16, height: 2.6, yaw: 1.15, stretch: 2.2, seed: 11 },
-    // A broad level top (about 21 × 31 m) so a landing anywhere inside its ring of stones counts.
+    { x: 93, z: -31, radius: 23, height: 4.1, yaw: -0.52, stretch: 1.85, seed: 15 },
+    { x: 119, z: -57, radius: 13, height: 2.3, yaw: -1.18, stretch: 1.65, seed: 17 },
+    // A broad level top (about 21 × 31 m) so a landing anywhere on it counts.
     { x: -78, z: -34, radius: 30, height: 7.4, yaw: 2.0, stretch: 1.5, seed: 19, flat: 0.35 },
     { x: -36, z: 74, radius: 15, height: 2.8, yaw: 0.55, stretch: 2.4, seed: 27 },
+    { x: -112, z: -5, radius: 20, height: 4.8, yaw: -0.42, stretch: 1.9, seed: 34 },
+    { x: -95, z: 54, radius: 26, height: 5.4, yaw: 1.28, stretch: 1.43, seed: 42 },
+    { x: -15, z: 98, radius: 14, height: 2.1, yaw: 0.13, stretch: 2.9, seed: 47 },
+    { x: 45, z: 113, radius: 24, height: 4.4, yaw: 0.87, stretch: 1.36, seed: 56 },
   ],
   rockWavelength: 26,
   rockOctaves: 3,
@@ -203,11 +209,12 @@ export const cameraTuning = {
    */
   recenterDelay: 2,
   /**
-   * Onboard camera zoom (src/game/zoom.ts): 1× is the 50° lens. Stock tops out at
-   * zoomStockMax; Camera II's `maxZoom` effect raises it. Each wheel notch multiplies
+   * Onboard camera zoom (src/game/zoom.ts): 1× is the 50° lens, and all the
+   * stock camera has (zoomStockMax). The Telephoto element and Camera II raise the top
+   * (`maxZoom` in upgrades.json). Each wheel notch multiplies
    * or divides by zoomWheelStep; held = / - change it by zoomKeyRate times a second.
    */
-  zoomStockMax: 2,
+  zoomStockMax: 1,
   zoomWheelStep: 1.15,
   zoomKeyRate: 2,
 } as const
@@ -243,7 +250,7 @@ export const droneVisual = {
 
 /**
  * Percy parked about 4.1 m south-south-east of the pad (inside its arm reach),
- * nose toward the pad and up its route to Silt Flats (north-north-west), so Ginny
+ * nose toward the pad and up its route to the flats (north-north-west), so Ginny
  * on the pad faces its front and it sets off without turning round. Yaw is
  * headingYaw toward the pad.
  */

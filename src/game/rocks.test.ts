@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { rockAssets } from '../config/rocks.ts'
 import { roverPlacement, spawnKeepOuts, terrainTuning } from '../config/tuning.ts'
 import { eulerXYZToQuat, quatRotate } from './quat.ts'
-import { rockOrientation, rockVisibleAtLod, scatterRocks, type RockKeepOut } from './rocks.ts'
-import { type TerrainConfig } from './terrain.ts'
+import { maxRockSlopeDegrees, rockOrientation, rockVisibleAtLod, scatterRocks, type RockKeepOut } from './rocks.ts'
+import { surfaceHeight, terrainNormal, type TerrainConfig } from './terrain.ts'
 
 const padSmall = new Set(['pebble', 'cobble'])
 
@@ -27,7 +27,22 @@ function overlapsKeepOut(x: number, z: number, radius: number, zone: RockKeepOut
 describe('rock scatter', () => {
   const rocks = scatterRocks(terrainTuning, rockAssets, undefined, spawnKeepOuts)
 
-  it('concentrates fallen blocks on the Amphitheater banks', () => {
+  it.each([
+    ['The butte', -557, -644],
+    ['Wide bend bank', 710, -2010],
+  ] as const)('keeps loose rock off steep faces at %s', (_, x, z) => {
+    const patch = { minX: x - 32, maxX: x + 32, minZ: z - 32, maxZ: z + 32 }
+    const rocks = scatterRocks(terrainTuning, rockAssets, patch)
+    const up = (x: number, z: number) => terrainNormal(x, z, terrainTuning, surfaceHeight).y
+    const limit = Math.cos(maxRockSlopeDegrees * Math.PI / 180)
+    expect(rocks.length).toBeGreaterThan(0)
+    let steep = false
+    for (let i = patch.minX; i < patch.maxX; i++) if (up(i, z) < limit) steep = true
+    expect(steep).toBe(true)
+    for (const rock of rocks) expect(up(rock.x, rock.z)).toBeGreaterThanOrEqual(limit)
+  })
+
+  it('concentrates fallen blocks on the wide bend banks', () => {
     const blocks = scatterRocks(terrainTuning, rockAssets,
       { minX: 665, maxX: 745, minZ: -1930, maxZ: -1850 }, [], new Set(['slab', 'boulder']))
     expect(blocks.length).toBeGreaterThan(40)

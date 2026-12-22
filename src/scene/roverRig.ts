@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import { cleanTiming, roverTuning } from '../config/rover.ts'
+import { cleanTiming, gripperTuning, roverTuning } from '../config/rover.ts'
+import { gripPose, type ArmReport, type GripPose } from '../game/collect.ts'
 import { upgradeById, type UpgradePart } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
 
@@ -32,12 +33,14 @@ export const roverLive = {
   chargeLink: 0,
   /** Watts flowing from Percy through the charge arm; 0 until it is plugged in. */
   percyWatts: 0,
-  /** Percy's deck pad, 0 folded away .. 1 open (src/game/padDeploy.ts). Starts open: Ginny starts beside Percy. */
-  padShare: 1,
+  /** Percy's deck pad, 0 folded away .. 1 open (src/game/padDeploy.ts). Written by FlightWorld. */
+  padShare: 0,
   /** Ginny is on the ground: the pad's green landing lights go out. */
   ginnyLanded: true,
   /** How fast the pad's busiest joint is turning, rad/s, for the servo sound. Written by deckPad.ts. */
   padSpeed: 0,
+  /** Percy has the sample tube in its gripper: it shows until the arm is folded away. */
+  tubeHeld: false,
   /** The arm model is folded away. For show only: drive permission never waits on it. */
   armStowed: true,
   /** How fast the mast head (and high-gain antenna) is turning, rad/s, for its servo sound. */
@@ -67,10 +70,10 @@ export function roverDriving(at = now()): boolean {
 }
 
 /**
- * Percy's arm working on Ginny: blowing the panel clean, or taking the sample box
- * at the hand-over. `reachedAt` is when the tool got to her (or the reach timed
- * out); the puff or the hand-over only starts then, so the arm is always seen to
- * get there first, however long the unfold takes.
+ * Percy's arm working on Ginny: blowing the panel clean, or collecting her sample.
+ * `reachedAt` is when the tool got to her (or the reach timed out); the puff or the
+ * grab only starts then, so the arm is always seen to get there first, however long
+ * the unfold takes. Times are on the arm's own clock, which the menu stops.
  */
 type ArmJob = { kind: 'clean' | 'handover'; started: number; applied: boolean; reachedAt: number | null } | null
 
@@ -90,34 +93,65 @@ function now(): number {
   return typeof performance === 'undefined' ? Date.now() / 1000 : performance.now() / 1000
 }
 
-export function startCleaning() {
-  useRoverArm.setState({ job: { kind: 'clean', started: now(), applied: false, reachedAt: null } })
+let armClock = 0
+
+/** FlightWorld, each frame the world runs: the arm's jobs are timed on this, so a pause holds them. */
+export function tickArmClock(dt: number) {
+  armClock += Math.min(Math.max(dt, 0), 0.1)
 }
 
-/** The arm reaches over to take the sample box. The campaign has already handed the samples over. */
+export function startCleaning() {
+  roverLive.tubeHeld = false
+  useRoverArm.setState({ job: { kind: 'clean', started: armClock, applied: false, reachedAt: null } })
+}
+
+/** The arm reaches over to collect the sample. It stays Ginny's until the gripper has it (armReport). */
 export function startHandOverArm() {
-  useRoverArm.setState({ job: { kind: 'handover', started: now(), applied: true, reachedAt: null } })
+  roverLive.tubeHeld = false
+  useRoverArm.setState({ job: { kind: 'handover', started: armClock, applied: false, reachedAt: null } })
+}
+
+/** The campaign has moved the sample to Percy: the arm folds away with the tube. */
+export function finishHandOverArm() {
+  if (armJobKind() !== 'handover') return
+  roverLive.tubeHeld = true
+  useRoverArm.setState({ job: null })
+}
+
+/** The grab under way (collect.ts), waiting drawn in until the arm is in place; null with no hand-over. */
+export function handOverGrip(): GripPose | null {
+  const job = useRoverArm.getState().job
+  if (job?.kind !== 'handover') return null
+  if (job.reachedAt != null) return gripPose(armClock - job.reachedAt)
+  if (armClock - job.started >= gripperTuning.reachTimeout) markArmReached()
+  return gripPose(0)
+}
+
+/** What the arm is doing for the hand-over, for the campaign's tick. */
+export function armReport(): ArmReport {
+  const grip = handOverGrip()
+  return !grip ? 'busy' : grip.done ? 'taken' : 'reaching'
 }
 
 export function cancelCleaning() {
   if (useRoverArm.getState().job) useRoverArm.setState({ job: null })
 }
 
-/** Rover.tsx: the tool is at Ginny (or as close as it will get). Starts the puff or the hand-over. */
+/** Rover.tsx: the tool is at Ginny (or as close as it will get). Starts the puff or the grab. */
 export function markArmReached() {
   const job = useRoverArm.getState().job
-  if (job && job.reachedAt == null) useRoverArm.setState({ job: { ...job, reachedAt: now() } })
+  if (job && job.reachedAt == null) useRoverArm.setState({ job: { ...job, reachedAt: armClock } })
 }
 
 /**
- * Seconds into the arm job on cleanTiming's timeline, or null with no job. The reach
+ * Seconds into the cleaning on cleanTiming's timeline, or null when the arm is not cleaning. The reach
  * holds just short of blowStart until the tool gets there (or reachTimeout passes);
  * from then on it runs at the clock's pace.
  */
 export function cleaningElapsed(): number | null {
   const job = useRoverArm.getState().job
-  if (!job) return null
-  const t = now()
+  if (job?.kind !== 'clean') return null
+  const t = armClock
   if (job.reachedAt == null) {
     if (t - job.started < cleanTiming.reachTimeout) return Math.min(t - job.started, cleanTiming.blowStart - 0.01)
     markArmReached()
@@ -219,14 +253,16 @@ export function roverPace(atScienceStop: boolean, waiting = false, padHold = fal
 /**
  * The upgrade Percy's arm is fitting and how far along it is, 0..1, or null. A leg
  * repair works on the legs (`repair`), with nothing new to grow on the model.
+ * `waiting`: the arm is still on its way to her, and the fitting has not begun.
  */
-export function installing(): { id: string; part: UpgradePart; progress: number; repair?: boolean } | null {
+export function installing(): { id: string; part: UpgradePart; progress: number; waiting: boolean; repair?: boolean } | null {
   const run = useCampaign.getState().sleep
   if (run?.goal !== 'install') return null
+  const waiting = run.reaching != null
   const progress = run.seconds > 0 ? Math.min(1, run.elapsed / run.seconds) : 1
-  if (run.repair) return { id: 'repair-legs', part: 'legs', progress, repair: true }
+  if (run.repair) return { id: 'repair-legs', part: 'legs', progress, waiting, repair: true }
   if (!run.upgradeId) return null
   const def = upgradeById(run.upgradeId)
   if (!def) return null
-  return { id: def.id, part: def.part, progress }
+  return { id: def.id, part: def.part, progress, waiting }
 }

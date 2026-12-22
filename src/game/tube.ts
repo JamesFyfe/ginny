@@ -10,11 +10,6 @@ export type TubeSection = {
   floor: RockMesh
 }
 
-function smooth(t: number) {
-  const u = Math.max(0, Math.min(1, t))
-  return u * u * (3 - 2 * u)
-}
-
 /** Vary the crown height, steepness and overhang independently. In
  * pinched sections the upper wall starts curving in just above the floor. */
 function vault(x: number, z: number, ratio: number, edge: number, top: number, tube: CompiledTube) {
@@ -24,7 +19,10 @@ function vault(x: number, z: number, ratio: number, edge: number, top: number, t
   const shoulder = Math.min(1, ratio) ** exponent
   const ribs = fbm(x, z, 5, 4, 783) * 2.4 + fbm(x, z, 1.6, 2, 789) * 0.95
   const arch = base + Math.max(0, height * (1 - shoulder) + ribs)
-  return top + (Math.min(top - 0.5, arch) - top) * smooth(edge / 2.1)
+  // Roll the broken lip into a steep shaft, then ease into the vault.
+  const span = 4.5 + 1.5 * fbm(x, z, 8, 3, 792)
+  const t = Math.max(0, Math.min(1, edge / span))
+  return top + (Math.min(top - 0.5, arch) - top) * Math.sqrt(t * (2 - t))
 }
 
 const cache = new WeakMap<TerrainConfig, TubeSection[]>()

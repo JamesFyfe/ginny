@@ -4,6 +4,7 @@
  * sent from beside the rover. Catches gating that only breaks across systems.
  */
 import { describe, expect, it } from 'vitest'
+import { holdPoint } from '../config/holds.ts'
 import { siteById, sites } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { createCampaign, landAt, meetChecks, refreshMissions, stepCampaign, takePhoto, takeSampleNow, waitSeconds, type Campaign } from './campaign.ts'
@@ -67,6 +68,8 @@ function fly(campaign: Campaign, id: string): Campaign {
       back = Math.min(Math.max(back, stand), Math.max(stand, shot.reach * 0.55))
       agl = Math.min(agl, Math.max(2, shot.reach * 0.35))
     }
+    if (shot.minAgl !== undefined) agl = Math.max(agl, shot.minAgl + 1)
+    if (shot.minAltitude !== undefined) agl = Math.max(agl, shot.minAltitude + 5)
     let from = { x: at.x + 1, z: at.z }
     if (subject && shot.overhead) {
       agl = Math.max(agl, back)
@@ -126,7 +129,7 @@ function affordable(campaign: Campaign) {
 }
 
 describe('first area playthrough', () => {
-  it('keeps early Insight small and the west ridge landable', () => {
+  it('keeps early Insight small and the first hill landable', () => {
     for (const id of lessons) {
       const def = missionById(missions, id)
       expect(def, id).toBeDefined()
@@ -160,7 +163,7 @@ describe('first area playthrough', () => {
     expect(status(charged, 'land-on-pad')).toBe('complete')
   })
 
-  it('runs from the pad to the rover leaving for the Knolls', () => {
+  it('runs from the pad to the rover leaving for the hills', () => {
     let game = createCampaign()
     for (const id of padChain.slice(0, 7)) game = fly(game, id)
     // The workshop tutorial fitted the backup cell; the basalt sand needs the scoop.
@@ -174,7 +177,16 @@ describe('first area playthrough', () => {
 
     game = waitForStop(game, 1)
     expect(status(game, 'spherule-patch')).toBe('available')
-    for (const id of ['spherule-patch', 'float-rock', 'pedestal-crater', 'secondary-chain']) {
+    game = fly(game, 'spherule-patch')
+    // Scout Percy's path opens once Percy has stopped where the route splits, and holds it there.
+    for (let hour = 0; hour < 48 && status(game, 'route-bend') === 'locked'; hour += 1) game = waitSeconds(game, 3600, beside)
+    expect(status(game, 'route-bend')).toBe('available')
+    const split = holdPoint(1, 'butte-east')
+    const parked = roverPose(game.rover)
+    expect(Math.hypot(parked.x - split.x, parked.z - split.z)).toBeLessThan(1)
+    const later = roverPose(waitSeconds(game, 3 * 3600, beside).rover)
+    expect(Math.hypot(later.x - split.x, later.z - split.z)).toBeLessThan(1)
+    for (const id of ['route-bend', 'float-rock', 'pedestal-crater', 'secondary-chain']) {
       game = fly(game, id)
     }
 

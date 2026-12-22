@@ -2,7 +2,7 @@
  * Samples and Percy's lab (docs/percy.md "Lab"). Ginny takes a sample on a
  * `sample` shot, or at a deposit (src/config/deposits.ts), and carries it (one at
  * a time, two with the Drill sampler); the arm takes it automatically on
- * Percy’s pad if its store has room; the analysis runs about 30 real seconds; when it
+ * Percy’s pad if its store has room; the analysis runs about 25 real seconds; when it
  * returns, a mission completes and pays, and the sample adds a unit of its
  * material to Percy's store. Upgrades use the units up.
  *
@@ -134,6 +134,11 @@ export function takeSample(campaign: Campaign, def: MissionDef, index: number): 
   }
 }
 
+/** Ginny carries a sample that Percy's store has room for. */
+export function canCollect(campaign: Campaign): boolean {
+  return campaign.carried.length > 0 && storeRoom(campaign) >= storeTuning.unitsPerSample
+}
+
 /**
  * Landed on Percy's pad with the rotors stopped: the arm takes every carried sample
  * its store has room for into the lab. A sample that would not fit stays in the box,
@@ -216,7 +221,7 @@ export function stepLab(campaign: Campaign): Campaign {
       }
       // The first sample from each deposit is new science: a little Insight.
       next = { ...next, insight: next.insight + storeTuning.depositInsight, depositsAnalysed: [...next.depositsAnalysed, deposit.id] }
-      lines.push(`Analysis back: ${materialName(deposit.material)} from ${deposit.label}. Insight +${storeTuning.depositInsight}.`)
+      lines.push(`${materialName(deposit.material)} from ${deposit.label}. Insight +${storeTuning.depositInsight}.`)
       continue
     }
     const def = missionById(missions, item.missionId)
@@ -238,7 +243,7 @@ export function stepLab(campaign: Campaign): Campaign {
     next = { ...next, hint: `In Percy's store: ${quiet.join(', ')} (${storeUnits(next)}/${slots}).`, hintId: next.hintId + 1 }
   }
   if (lines.length === 0) return next
-  return { ...next, notice: lines.join(' '), noticeId: next.noticeId + 1 }
+  return { ...next, notice: lines.join(' '), logOnly: false, noticeId: next.noticeId + 1 }
 }
 
 /** Completes and pays `def` when every shot is in, no file is still sending, and its analysis is back. */
@@ -289,7 +294,7 @@ export function formatLabTime(seconds: number): string {
   return `${Math.max(1, Math.round(hours * 60))} min`
 }
 
-/** Board lines for the lab: "Percy: analysing Spherule glass, 30 s", soonest first. */
+/** Board lines for the lab: "Percy: analysing Spherule glass, 25 s", soonest first. */
 export function analysisLines(campaign: Pick<Campaign, 'analyses' | 'absSeconds'>): string[] {
   return [...campaign.analyses]
     .sort((a, b) => a.readyAt - b.readyAt || a.sampleId.localeCompare(b.sampleId))

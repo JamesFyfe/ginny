@@ -6,11 +6,13 @@
 import { Color } from 'three'
 import { siteStains, sites, type SiteStain } from '../config/sites.ts'
 import type { MapLayout } from '../config/map.ts'
-import { channelGravel, compileMap, regionWeight } from './map.ts'
+import { channelGravel, compileMap, quarryInset, regionWeight } from './map.ts'
 import { fbm } from './noise.ts'
 import { mineralShade, spheruleShade, trackShade } from './siteGround.ts'
 import type { TerrainConfig } from './terrain.ts'
 import type { Vec3 } from './vec.ts'
+import { lavaAt, lavaSample } from './lava.ts'
+import { volcanoFoot, volcanoHeight, volcanoTone } from './volcano.ts'
 
 /** Baked hillshade so relief reads from the survey camera under a high sun. */
 const shadeLight = { x: -0.55, y: 0.6, z: -0.58 }
@@ -26,12 +28,19 @@ const tints = {
   pale: new Color('#b48c68'),
   deeper: new Color('#6e4e38'),
   soil: new Color('#624432'),
-  cliff: new Color('#5a3e2c'),
-  talus: new Color('#926044'),
-  ferric: new Color('#873f2b'),
-  shale: new Color('#503736'),
+  bedrock: new Color('#4e342a'),
+  talus: new Color('#a97959'),
+  shale: new Color('#675045'),
   impact: new Color('#c39a6e'),
-  basalt: new Color('#504039'),
+  basalt: new Color('#584c45'),
+  /** The volcano: grey scree in the gullies, rusty dust on the ridges, baked rock in the crater, dark flows round the foot. */
+  cinder: new Color('#4f5255'),
+  rust: new Color('#846851'),
+  baked: new Color('#4d4442'),
+  flow: new Color('#36383b'),
+  /** The frozen flows, and the dust lying in them. */
+  lava: new Color('#2c2e32'),
+  silted: new Color('#665850'),
   /** Dust-devil tracks and the spherule stain: darker ground where the dust is gone. */
   scoured: new Color('#4a3427'),
   spherules: new Color('#2e2420'),
@@ -86,6 +95,9 @@ for (const stain of siteStains) {
 
 const patchColor = new Color()
 const mapColor = new Color()
+const mons = volcanoTone()
+const monsColor = new Color()
+const lava = lavaSample()
 
 /** Linear RGB written into `out` at `offset`. `normal` must be unit length. */
 export function groundColor(
@@ -117,6 +129,13 @@ export function groundColor(
     else patchColor.copy(mapColor)
   }
   if (config.map) {
+    // Weathered rock shows through in patches, with dust retained on benches.
+    const lake = 1 - smoothstep(570, 730, Math.max(Math.abs(x + 310), Math.abs(z + 420)))
+    if (lake > 0 && slope > 0.07) {
+      const ledge = fbm(x, z, 10, 3, 139)
+      const bare = smoothstep(0.16, 0.53, slope + ledge * 0.21)
+      patchColor.lerp(tints.bedrock, lake * bare * (0.63 + 0.21 * ledge))
+    }
     const track = trackShade(x, z)
     if (track > 0) patchColor.lerp(tints.scoured, track)
     const stain = spheruleShade(x, z)
@@ -164,15 +183,61 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
   const quarryReach = Math.hypot(x - quarry.p.x, z - quarry.p.z) / quarry.radius
   if (quarryReach < 1.6) vertex.lerp(tints.impact, (1 - Math.max(0, quarryReach - 1) / 0.6) * 0.35)
 
-  const volcanoReach = Math.hypot(x - map.volcano.p.x, z - map.volcano.p.z) / map.volcano.baseRadius
+  // At a distance a single triangle spans the face and its talus.
+  // Keep the exposed rock visible even when the averaged normal flattens.
+  if (quarryReach > 0.71 && quarryReach < 1.27) {
+    const inset = quarryInset(x, z, layout)
+    if (inset > -4 && inset < 44) {
+      const outcrop = smoothstep(-0.36, 0.18, fbm(x, z, 37, 3, 239))
+      const face = smoothstep(1, 8, inset) * (1 - smoothstep(17, 44, inset))
+      const crest = 1 - smoothstep(0, 4, Math.abs(inset))
+      vertex.multiplyScalar(1 + 0.13 * crest - face * (0.1 + 0.28 * outcrop))
+    }
+  }
+
+  const dx = x - map.volcano.p.x
+  const dz = z - map.volcano.p.z
+  const radius = Math.hypot(dx, dz)
+  const volcanoReach = radius / volcanoFoot(dx / (radius || 1), dz / (radius || 1), map.volcano)
   volcanic = Math.max(volcanic, 1 - smoothstep(1, 1.22, volcanoReach))
+  // Tongues of scree and dust overlap where the cone meets the plain.
+  const cone = volcanoReach > 1.2 ? 0 : 1 - smoothstep(0.88, 1.05, volcanoReach + 0.16 * fbm(x, z, 170, 3, 988))
   if (volcanic > 0) {
     // Rusty fines collect on gentler ground. Fractured basalt shows on
     // steep slopes, with patchy exposure instead of horizontal bedding.
     const stone = fbm(x, z, 34, 3, 980)
     const bare = smoothstep(0.12, 0.86, slope + stone * 0.17)
     vertex.lerp(tints.basalt, volcanic * (0.12 + 0.62 * bare + 0.14 * smoothstep(400, 950, height)))
+    if (cone > 0) {
+      volcanoHeight(dx, dz, radius, 0, map.volcano, mons)
+      // Loose grey scree fills the gullies. Dust holds on the ridges, thickest
+      // on the blunt toes round the foot, and thins out toward the windy top.
+      const patch = fbm(x, z, 230, 3, 985)
+      const streak = fbm(dx / (radius + 60), dz / (radius + 60), 0.05, 3, 986)
+      const low = smoothstep(0.15, 0.85, mons.down)
+      const dust = smoothstep(-0.35, 0.75, mons.ridge * 0.7 + patch * 1.1 + streak * 0.7 + low * 0.45 - 0.28)
+      monsColor.copy(tints.cinder).lerp(tints.rust, dust * (0.5 + 0.4 * low))
+      monsColor.lerp(tints.baked, Math.max(0.8 * mons.crag * (1 - mons.bowl), mons.bowl * (0.35 + 0.5 * mons.wall)))
+      // Old flows run dark out of the gullies and across the foot.
+      const flow = smoothstep(0.02, 0.3, streak * 0.8 - mons.ridge * 0.35 + 0.8 * fbm(x, z, 310, 2, 987) - 0.06) * smoothstep(0.35, 0.7, mons.down)
+      monsColor.lerp(tints.flow, 0.8 * flow)
+      // Gully beds see less of the sky.
+      monsColor.multiplyScalar(1 + 0.26 * mons.ridge * (1 - mons.bowl) - 0.42 * mons.crag * (1 - mons.bowl) - 0.24 * mons.bowl + 0.3 * streak)
+      vertex.lerp(monsColor, cone)
+    }
     vertex.multiplyScalar(1 + volcanic * (0.28 * stone + 0.2 * fbm(x, z, 7, 3, 984)))
+    // Grey ash dulls the orange of the plain round the foot and through the foothills.
+    const ash = volcanic * (1 - cone)
+    vertex.r *= 1 - 0.1 * ash
+    vertex.g *= 1 + 0.1 * ash
+    vertex.b *= 1 + 0.28 * ash
+  }
+
+  if (volcanoReach < 1.7 && lavaAt(x, z, map.volcano.lava, lava) && lava.cover > 0) {
+    // Bare dark rock on the crests, with blown dust caught between the bands.
+    const caught = smoothstep(0.1, 0.8, 0.3 - 0.5 * lava.band + 1.1 * fbm(x, z, 75, 3, 989))
+    monsColor.copy(tints.lava).lerp(tints.silted, 0.66 * caught).multiplyScalar(1 + 0.16 * lava.band)
+    vertex.lerp(monsColor, lava.cover * 0.94)
   }
 
   for (const mound of tone.mounds) {
@@ -185,7 +250,7 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
     if (reach > 1.05 && reach < 2.3) vertex.lerp(tints.impact, (1 - (reach - 1.05) / 1.25) * 0.28)
   }
 
-  if (slope < 0.28) vertex.lerp(tints.scoured, 0.46 * channelGravel(x, z, height, map))
+  if (slope < 0.28) vertex.lerp(tints.scoured, 0.68 * channelGravel(x, z, height, map))
 
   // The sedimentary layers disappear under the volcanic table east of the wash.
   const head = map.canyons[0]?.stations.at(-1)
@@ -199,20 +264,16 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
     vertex.multiplyScalar(1 + scree * (0.24 * fbm(x, z, 13, 3, 968) + 0.13 * fbm(x, z, 3, 2, 969)))
   }
   if (cliff > 0 && plateau < 1 && volcanic < 1) {
-    // Quarry and outlying cliffs.
-    const bed = 0.5 + 0.5 * Math.sin(height * 0.28 + x * 0.012)
-    vertex.lerp(bed > 0.62 ? tints.pale : tints.cliff, cliff * (1 - plateau) * (1 - volcanic) * (bed > 0.62 ? 0.5 : 0.72))
+    // Outside the canyon, exposure varies with weathering across the face.
+    const weathering = fbm(x, z, 27, 3, 973)
+    vertex.lerp(tints.bedrock, cliff * (1 - plateau) * (1 - volcanic) * (0.68 + 0.2 * weathering))
   }
   if (plateau > 0 && cliff > 0) {
-    // Gently dipping strata continue through isolated buttes and both banks.
-    // The shader adds the thinner beds per pixel to avoid aliasing on tall triangles.
-    const level = height - 0.028 * x + 4 * fbm(x, z, 260, 2, 974)
-    const red = smoothstep(16, 48, level) * (1 - 0.52 * smoothstep(138, 172, level))
-    const exposure = plateau * cliff
-    vertex.lerp(tints.shale, 0.74 * exposure)
-    vertex.lerp(tints.ferric, 0.78 * red * exposure)
+    // Dark shale under a patchy coating of pale dust.
+    const wear = smoothstep(0.04, 0.62, fbm(x, z, 46, 3, 974) + 0.32 * fbm(x, z, 9, 2, 977))
+    vertex.lerp(tints.shale, (0.95 - 0.43 * wear) * plateau * cliff)
   }
   const lit = normal.x * shadeLight.x + normal.y * shadeLight.y + normal.z * shadeLight.z
   // Flat ground lands at 1; slopes facing the light brighten, slopes away darken.
-  vertex.multiplyScalar(Math.max(0.25, 1 + ((lit - shadeLight.y) / shadeLength) * shadeStrength * (3 - plateau - 1.7 * volcanic)))
+  vertex.multiplyScalar(Math.max(0.25, 1 + ((lit - shadeLight.y) / shadeLength) * shadeStrength * (3 - plateau - 1.7 * volcanic + 1.7 * cone)))
 }
