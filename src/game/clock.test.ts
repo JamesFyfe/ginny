@@ -7,7 +7,6 @@ import { describe, expect, it } from 'vitest'
 import { withPercyVisits } from '../test/campaigns.ts'
 import { campaignTuning } from '../config/campaign.ts'
 import { powerTuning } from '../config/power.ts'
-import { roverTuning } from '../config/rover.ts'
 import { timeTuning } from '../config/time.ts'
 import { createCampaign, stepCampaign, type Campaign } from './campaign.ts'
 import { roverStops } from '../config/rover.ts'
@@ -130,8 +129,9 @@ describe('Percy waits for Ginny beside it (roverVisitTuning switches, off by def
   })
 
   it('drives on once she takes off, or lands farther away', () => {
-    expect(step(ready, campaignTuning.armRadius - 0.5, false).rover.distance).toBeCloseTo(roverTuning.speed * rate, 9)
-    expect(step(ready, campaignTuning.armRadius + 2, true).rover.distance).toBeCloseTo(roverTuning.speed * rate, 9)
+    // Off on its first timed leg (ventifacts): some way along after one real second.
+    expect(step(ready, campaignTuning.armRadius - 0.5, false).rover.distance).toBeGreaterThan(0)
+    expect(step(ready, campaignTuning.armRadius + 2, true).rover.distance).toBeGreaterThan(0)
   })
 })
 

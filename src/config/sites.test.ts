@@ -7,8 +7,11 @@ import { mapLayout, plan, roverRoutePlan } from './map.ts'
 import { rockKeepOuts } from './keepOuts.ts'
 import { rockAssets } from './rocks.ts'
 import {
+  dustDevilTracks,
   floatRockInstance,
   landingSites,
+  plainTrackAnchors,
+  plainTracks,
   siteKeepOuts,
   siteRockRadius,
   outcropVentifactRocks,
@@ -195,12 +198,24 @@ describe('site features', () => {
     expect(maxSlopeDeg(site.x, site.z, 4)).toBeLessThan(2)
   })
 
-  it('runs dust-devil tracks through all three track sites', () => {
-    for (const id of ['tracks-1', 'tracks-2', 'tracks-3'] as const) {
+  it('runs dust-devil tracks through both mission sites, and scatters the rest far out on the plains', () => {
+    for (const id of ['tracks-1', 'tracks-2'] as const) {
       expect(trackShade(sites[id].x, sites[id].z), id).toBeGreaterThan(0.3)
     }
     expect(trackShade(0, 0)).toBe(0)
     expect(trackShade(sites['first-hop'].x, sites['first-hop'].z)).toBe(0)
+    // Only the two the mission needs near Percy's first drive; the others 400 m or more away, on flat ground.
+    expect(dustDevilTracks).toHaveLength(2 + plainTracks.length)
+    expect(plainTracks.length).toBeGreaterThanOrEqual(5)
+    expect(plainTracks).toEqual(plainTrackAnchors.map((_, i) => plainTracks[i]))
+    for (const track of plainTracks) {
+      for (const [x, z] of track.points) {
+        for (const id of ['tracks-1', 'tracks-2'] as const) {
+          expect(Math.hypot(x - sites[id].x, z - sites[id].z)).toBeGreaterThan(400)
+        }
+        expect(maxSlopeDeg(x, z, 2)).toBeLessThan(6)
+      }
+    }
   })
 
   it('puts the two mission dust-devil tracks at least 50 m apart', () => {

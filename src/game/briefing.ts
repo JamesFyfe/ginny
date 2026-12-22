@@ -3,14 +3,17 @@
  * site id, and the distance and compass direction are worked out from the map, so
  * a briefing can never point the wrong way after a site or a stop moves.
  *
- *   {dist:site}      metres from the mission's stop (Percy's parking spot; the pad for stop 0)
- *   {dir:site}       compass direction from the stop: "north-west"
- *   {dist:a>b}       metres from site a to site b ("pad" and "stop" also work as a)
+ *   {dist:site}      metres from where Percy waits for the mission: its stop (the pad for
+ *                    stop 0), or its `holdAt` along the next leg (holdPoint in config/holds.ts)
+ *   {dir:site}       compass direction from there: "north-west"
+ *   {dist:a>b}       metres from site a to site b ("pad", "stop" and "percy", where Percy
+ *                    waits, also work as a or b)
  *   {dir:a>b}        direction from a to b
  *
  * Distances match the compass: nearest 100 m above 300 m, nearest 50 m from
  * 50–300 m, and `<50 metres` inside 50 m. Direction is an eight-point compass word.
  */
+import { holdPoint } from '../config/holds.ts'
 import { plan, routeStops } from '../config/map.ts'
 import { siteById } from '../config/sites.ts'
 
@@ -51,19 +54,20 @@ export function formatBriefingDist(metres: number): string {
   return rounded == null ? '<50 metres' : `${rounded} metres`
 }
 
-function where(name: string, stop: number, label: string): P {
+function where(name: string, stop: number, label: string, holdAt?: number | string): P {
   if (name === 'pad') return { x: 0, z: 0 }
   if (name === 'stop') return stopPoint(stop)
+  if (name === 'percy') return holdPoint(stop, holdAt)
   const site = siteById(name)
   if (!site) throw new Error(`${label}: briefing names unknown site "${name}"`)
   return site
 }
 
 /** Replaces every {dist:…} and {dir:…} in `text`. Throws on an unknown site. */
-export function resolveBriefing(text: string, stop: number, label = 'briefing'): string {
+export function resolveBriefing(text: string, stop: number, label = 'briefing', holdAt?: number | string): string {
   return text.replace(/\{(dist|dir):([a-z0-9-]+)(?:>([a-z0-9-]+))?\}/g, (_, kind: string, first: string, second?: string) => {
-    const from = second ? where(first, stop, label) : stopPoint(stop)
-    const to = where(second ?? first, stop, label)
+    const from = second ? where(first, stop, label, holdAt) : holdPoint(stop, holdAt)
+    const to = where(second ?? first, stop, label, holdAt)
     if (kind === 'dir') return compass(from, to)
     return formatBriefingDist(Math.hypot(to.x - from.x, to.z - from.z))
   })

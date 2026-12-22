@@ -110,6 +110,15 @@ export type RoverDrivePlan = {
   holdAt: number
   /** A mandatory picture on the drive. Stop here until Ginny gets the shot. */
   waitAt?: number
+  /** A timed hold out on the leg: Percy goes no further than this until the mission moves on. */
+  stopAt?: number
+  /**
+   * Timed hold: absolute game seconds by which Percy should be at `holdAt`. Speed and
+   * science follow it (timedPace), re-worked at every event so a sleep and many short frames agree.
+   */
+  deadline?: number
+  /** Share of the timed speed to drive at: advanceRover slows Percy this way. */
+  speedScale?: number
   /** Update pace even when one sleep crosses several speed bands. */
   trackPace?: boolean
   area: string
@@ -122,7 +131,7 @@ export type RoverDrivePlan = {
   canDepart: boolean
 }
 
-export type MissionHoldState = { id: string; status: string }
+export type MissionHoldState = { id: string; status: string; availableAt?: number | null }
 
 export type RoverEvent =
   | { kind: 'depart'; stop: number; name: string }
@@ -134,6 +143,8 @@ export type RoverEvent =
   | { kind: 'find'; id: string }
   /** Percy has driven its planned distance for the sol and parked short of the stop. */
   | { kind: 'parked' }
+  /** Percy has reached a timed hold out on the leg and waits there for the mission. */
+  | { kind: 'held' }
 
 export type RoverPose = { x: number; z: number; yaw: number }
 
@@ -302,7 +313,7 @@ export function roverStopName(stop: number, route: RoverRoute = roverRoute): str
 export function currentHold(
   missions: readonly MissionHoldState[],
   route: RoverRoute = roverRoute,
-): { stop: number; area: string; distance: number; missionId: string | null; waitAt?: number } {
+): { stop: number; area: string; distance: number; missionId: string | null; waitAt?: number; stopAt?: number; timed?: boolean } {
   const states = new Map(missions.map(({ id, status }) => [id, status]))
   const last = route.stopDistances.length - 1
   for (const id of holdOrder) {
@@ -310,6 +321,12 @@ export function currentHold(
     const status = states.get(id) ?? 'locked'
     if (status === 'complete') continue
     const stop = Math.min(hold.stop, last)
+    if (hold.required && hold.at != null && stop < last) {
+      const distance = holdDistance(stop, hold.at, route)
+      const out = { stop, area: hold.area, distance, missionId: id, timed: true }
+      // Out on the leg Percy stops there; at the next stop it simply arrives.
+      return distance < route.stopDistances[stop + 1] - arriveSlack ? { ...out, stopAt: distance } : out
+    }
     if (hold.required) return { stop, area: hold.area, distance: route.stopDistances[stop], missionId: id }
     // A shot already taken cannot be missed while its file is on the way.
     if (status === 'locked' || status === 'captured' || stop >= last) continue
@@ -322,6 +339,70 @@ export function currentHold(
     return { stop, area: siteById(site)!.label, distance, waitAt: distance, missionId: id }
   }
   return { stop: last, area: areaName(last), distance: route.stopDistances[last], missionId: null }
+}
+
+/** Arc length of a timed hold: `at` along leg `stop` as a fraction, or the leg's nearest point to a site. */
+export function holdDistance(stop: number, at: number | string, route: RoverRoute = roverRoute): number {
+  const from = route.stopDistances[stop]
+  const to = route.stopDistances[Math.min(stop + 1, route.stopDistances.length - 1)]
+  if (typeof at === 'string') return driveDistance({ site: at, leg: stop }, route.points, route.cumulative, route.stopVertices)
+  return from + (to - from) * Math.min(1, Math.max(0, at))
+}
+
+/** Seconds of science stops Percy will work before `upTo`, from cursors `science` and `extra`. */
+function scienceAhead(route: RoverRoute, from: number, upTo: number, science: number, extra: number, working: number) {
+  let finds = 0
+  let usual = 0
+  let more = 0
+  for (const site of route.science.slice(science)) {
+    if (site.distance >= upTo - arriveSlack) break
+    if (site.distance < from - arriveSlack || site.onArrival) continue
+    const left = Math.abs(site.distance - from) <= arriveSlack ? Math.max(0, site.seconds - working) : site.seconds
+    if (site.find) finds += left
+    else usual += left
+  }
+  for (const site of (route.extraScience ?? []).slice(extra)) {
+    if (site.distance >= upTo - arriveSlack) break
+    if (site.distance < from - arriveSlack) continue
+    more += site.seconds
+  }
+  return { finds, usual, more }
+}
+
+/**
+ * A timed hold's pace (docs/percy.md): the speed that reaches `holdAt` by the
+ * deadline, counting drive-window time only and the science it will stop for on
+ * the way, clamped to roverPaceTuning's range. Needing too much, it is behind and
+ * drives through ordinary science; with time to spare, ahead, it takes the extra
+ * stops too. Driving at this speed keeps it the same, so it holds between events.
+ */
+export function timedPace(
+  distance: number,
+  clock: number,
+  holdAt: number,
+  deadline: number,
+  route: RoverRoute = roverRoute,
+  cursors: { science: number; extra: number; working: number } = { science: 0, extra: 0, working: 0 },
+  tuning: DriveTuning = roverTuning,
+  config: SolConfig = timeTuning,
+): { pace: RoverPace; science: RoverScienceMode; speed: number } {
+  const rate = timeTuning.clockRate
+  const min = roverPaceTuning.timedMinSpeed / rate
+  const max = roverPaceTuning.timedMaxSpeed / rate
+  const clamp = (v: number) => Math.min(max, Math.max(min, v))
+  const gap = holdAt - distance
+  if (gap <= arriveSlack) return { pace: 'pace', science: 'usual', speed: roverTuning.speed }
+  const time = driveSecondsBetween(clock, Math.max(0, deadline - clock), tuning, config)
+  const ahead = scienceAhead(route, distance, holdAt, cursors.science, cursors.extra, cursors.working)
+  const usual = time - ahead.finds - ahead.usual
+  if (usual > 0 && gap / usual <= roverPaceTuning.timedBehindAbove / rate) {
+    const speed = gap / usual
+    const more = usual - ahead.more
+    if (speed < min && more > 0) return { pace: 'ahead', science: 'more', speed: clamp(gap / more) }
+    return { pace: 'pace', science: 'usual', speed: clamp(speed) }
+  }
+  const left = time - ahead.finds
+  return { pace: 'behind', science: 'none', speed: left > 0 ? clamp(gap / left) : max }
 }
 
 /** How far Percy is from the hold: ahead, on pace, or behind. */
@@ -355,7 +436,8 @@ export function roverDrivePlan(
   route: RoverRoute = roverRoute,
 ): RoverDrivePlan {
   const hold = currentHold(missions, route)
-  const status = missions.find((mission) => mission.id === hold.missionId)?.status
+  const state = missions.find((mission) => mission.id === hold.missionId)
+  const status = state?.status
   const waiting = status === 'available' || status === 'active' || status === 'captured'
   // Behind only when the mission is already waiting and Percy is still short of
   // the hold: waiting on Percy is the worst case. Ordinary drives to a hold
@@ -364,8 +446,44 @@ export function roverDrivePlan(
   if (pace === 'behind' && !waiting) pace = 'pace'
   const def = route.stops[rover.stop]
   const solOk = def?.departSol == null || (now != null && clockAt(now, timeTuning).sol >= def.departSol)
-  const destination = hold.waitAt ?? route.stopDistances[hold.stop]
+  const destination = hold.waitAt ?? (hold.timed ? hold.distance : route.stopDistances[hold.stop])
   const canDepart = solOk && !rover.stuck && rover.stop < route.stops.length - 1 && rover.distance < destination - arriveSlack
+  if (hold.timed) {
+    // Timed: aim to reach the hold as the mission's expected minutes run out. Not
+    // open yet, it cruises on pace, or hurries when the mission waits on Percy reaching its stop.
+    const minutes = hold.missionId ? percyHolds[hold.missionId].minutes : 0
+    const opened = state?.availableAt
+    // The expected minutes count drive-window time only: a night on the board does not use them up.
+    let deadline: number | undefined
+    if (waiting && opened != null && now != null) {
+      const used = driveSecondsBetween(opened, Math.max(0, now - opened))
+      const budget = minutes * roverPaceTuning.timedLead * 60 * timeTuning.clockRate
+      deadline = now + wallSecondsToDrive(now, Math.max(0, budget - used))
+    }
+    const hurry = !waiting && hold.stop > rover.stop
+    const pace: RoverPace = hurry ? 'behind' : 'pace'
+    const timed: RoverDrivePlan = {
+      holdAt: hold.distance,
+      area: hold.area,
+      stop: hold.stop,
+      missionId: hold.missionId,
+      pace,
+      science: scienceModeOf(pace),
+      speed: (hurry ? roverPaceTuning.timedMaxSpeed / timeTuning.clockRate : roverTuning.speed),
+      canDepart,
+    }
+    if (hold.stopAt != null) timed.stopAt = hold.stopAt
+    if (deadline != null && now != null) {
+      timed.deadline = deadline
+      const at = timedPace(rover.distance, now, hold.distance, deadline, route, {
+        science: scienceIndex(rover, route), extra: extraIndex(rover, route), working: rover.working ?? 0,
+      })
+      timed.pace = at.pace
+      timed.science = at.science
+      timed.speed = at.speed
+    }
+    return timed
+  }
   return {
     holdAt: hold.distance,
     waitAt: hold.waitAt,
@@ -603,6 +721,8 @@ function simulateRover(
   const underway = distance > from + arriveSlack
   const waitAt = drive.waitAt ?? Infinity
   if (waitAt <= distance) return { rover, events: [] }
+  const stopAt = drive.stopAt ?? Infinity
+  if (stopAt <= distance + arriveSlack) return { rover, events: [] }
   const leave = plan ? drive.canDepart : canDepart
 
   const finishSite = (site: RoverScienceSite, at: number) => {
@@ -650,10 +770,15 @@ function simulateRover(
       while (budget > 1e-9) {
         // A long wait must make the same decisions as many short frames.
         const band = roverPaceTuning.onPaceMetres
-        const pace = drive.trackPace ? roverPaceOf(distance + 1e-8, drive.holdAt) : drive.pace
-        const speed = drive.speed * screenSpeed(pace) / screenSpeed(drive.pace)
-        const mode = scienceModeOf(pace)
-        const changeAt = !drive.trackPace || pace === 'ahead' ? Infinity
+        const timed = drive.deadline != null
+          ? timedPace(distance, clock, drive.holdAt, drive.deadline, route, { science, extra, working }, tuning, config)
+          : null
+        const pace = timed ? timed.pace : drive.trackPace ? roverPaceOf(distance + 1e-8, drive.holdAt) : drive.pace
+        // A slowed rover (advanceRover's `pace`) scales the plan's speed; keep that share.
+        const speed = timed ? timed.speed * (drive.speedScale ?? 1)
+          : drive.speed * screenSpeed(pace) / screenSpeed(drive.pace)
+        const mode = timed ? timed.science : scienceModeOf(pace)
+        const changeAt = timed || !drive.trackPace || pace === 'ahead' ? Infinity
           : drive.holdAt + (pace === 'behind' ? -band : band)
         const cap = dailyCap(distance, target, drivenToday, daily)
         if (cap <= distance + 1e-9) {
@@ -719,7 +844,7 @@ function simulateRover(
         // Even a skipped rock advances the science cursor. Driving past it in one
         // large step would also miss a later find on the same leg.
         const goal = Math.min(target, siteAhead?.distance ?? Infinity, extraAhead?.distance ?? Infinity,
-          urgent?.distance ?? Infinity, changeAt, waitAt)
+          urgent?.distance ?? Infinity, changeAt, waitAt, stopAt)
         const free = Math.min(distance + budget * speed, goal, cap)
         const reached = Math.min(free, Math.max(limit, distance))
         const moved = Math.max(0, reached - distance)
@@ -751,6 +876,11 @@ function simulateRover(
         }
         if (reached >= waitAt) {
           events.push({ event: { kind: 'arrive', stop, name: drive.area }, at: clock })
+          break windows
+        }
+        if (reached >= stopAt - arriveSlack) {
+          distance = stopAt
+          events.push({ event: { kind: 'held' }, at: clock })
           break windows
         }
         if (reached >= cap - 1e-9 && cap < goal) {
@@ -840,6 +970,7 @@ export function roverEventNotice(event: RoverEvent): string {
   // Finds carry their own text (finds.json); campaign.ts shows it.
   if (event.kind === 'find') return ''
   if (event.kind === 'parked') return 'Percy has parked for the sol.'
+  if (event.kind === 'held') return ''
   return 'Percy is waiting for Ginny to clear its path.'
 }
 
@@ -1198,11 +1329,13 @@ export function roverNextPark(
   const leave = plan ? plan.canDepart : canDepart
   if (!underway && !leave) return null
   const run = simulateRover(rover, absSeconds, estimateSols * config.solSeconds, canDepart, Infinity, route, tuning, config, plan)
-  const park = run.events.find((timed) => timed.event.kind === 'arrive' || timed.event.kind === 'parked')
+  const park = run.events.find((timed) => timed.event.kind === 'arrive' || timed.event.kind === 'parked' || timed.event.kind === 'held')
   if (!park) return null
   const arrives = park.event.kind === 'arrive'
   const stop = park.event.kind === 'arrive' ? park.event.stop : rover.stop
-  return { seconds: park.at - absSeconds, arrives, stop, area: plan?.area || areaName(stop) || roverStopName(stop, route) }
+  // Reaching a stop names it; a photo site or a parking place names the plan's area.
+  const area = arrives && stop > rover.stop ? areaName(stop) || roverStopName(stop, route) : plan?.area || areaName(stop) || roverStopName(stop, route)
+  return { seconds: park.at - absSeconds, arrives, stop, area }
 }
 
 /**

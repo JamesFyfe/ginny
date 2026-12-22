@@ -1295,7 +1295,13 @@ function sleepGoalMet(campaign: Campaign, run: SleepRun, roverDistance: number):
   if (run.goal === 'send') {
     return campaign.outbound.length === 0 || sendRemainingSeconds(campaign, roverDistance) == null
   }
-  if (run.goal === 'parked') return roverParkedSince(run.rover ?? campaign.rover, campaign.rover, campaign.absSeconds)
+  if (run.goal === 'parked') {
+    const start = run.rover ?? campaign.rover
+    // A timed hold out on the leg is a stop too: Percy waits there for the mission.
+    const stopAt = roverDrivePlan(campaign.rover, campaign.missions, campaign.absSeconds).stopAt
+    if (stopAt != null && campaign.rover.distance >= stopAt - 1e-3 && campaign.rover.distance > start.distance + 1e-3) return true
+    return roverParkedSince(start, campaign.rover, campaign.absSeconds)
+  }
   if (run.goal === 'analysis') return campaign.analyses.length < (run.analyses ?? 0)
   return false
 }
@@ -1375,7 +1381,7 @@ function advanceRover(
   const plan = roverDrivePlan(campaign.rover, campaign.missions, from)
   const canDepart = plan.canDepart
   const limit = craft ? yieldLimit(campaign.rover, craft) : Number.POSITIVE_INFINITY
-  const scaled = pace < 1 ? { ...plan, speed: plan.speed * pace } : plan
+  const scaled = pace < 1 ? { ...plan, speed: plan.speed * pace, speedScale: pace } : plan
   const tuning = pace < 1 ? { ...roverTuning, speed: roverTuning.speed * pace } : roverTuning
   const { rover, events } = stepRover(campaign.rover, span, from, canDepart, limit, roverRoute, tuning, undefined, scaled)
   if (rover === campaign.rover) return campaign

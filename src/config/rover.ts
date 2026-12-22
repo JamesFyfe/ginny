@@ -92,6 +92,19 @@ export const roverPaceTuning = {
   aheadSpeed: 0.45,
   /** Screen m/s when Percy is behind the hold. Waiting on Percy is the worst case. */
   behindSpeed: 0.95,
+  /**
+   * Timed holds (a mission with `holdAt`, docs/percy.md): Percy drives to the hold over
+   * about the mission's expected minutes, within these screen m/s.
+   */
+  timedMinSpeed: 0.35,
+  timedMaxSpeed: 1.6,
+  /** Needing more than this, screen m/s, counts as behind: ordinary science is skipped. */
+  timedBehindAbove: 1,
+  /**
+   * Share of a mission's expected minutes Percy aims to arrive in, so a quick player
+   * waits less and a steady one finds Percy just there.
+   */
+  timedLead: 0.8,
 } as const
 
 /** What Percy does when it stops on a drive. Each kind has its own arm motion. */
@@ -131,7 +144,8 @@ export const roverScienceStops: readonly RoverScienceDef[] = [
   // Pebbles on the drive into the Knolls, so Rounded pebbles can open as Percy arrives.
   { leg: percyHolds['rounded-pebbles'].stop - 1, at: 0.82, kind: 'abrade', minutes: scienceMinutes, find: 'pebbles' },
   { leg: 1, at: 0.45, kind: 'drill', minutes: scienceMinutes },
-  { leg: 2, at: 0.5, kind: 'abrade', minutes: scienceMinutes, find: 'olivine-sand' },
+  // Olivine sand from an abrasion at the Knolls, worked on arrival while Ginny is out on Rounded pebbles.
+  { leg: 2, at: 0, kind: 'abrade', minutes: scienceMinutes, find: 'olivine-sand', onArrival: true },
   // Carbonate on the drive into Stillwater, so the vein find lands when that shore needs it.
   { leg: percyHolds['carbonate-vein'].stop - 1, at: 0.78, kind: 'drill', minutes: scienceMinutes, find: 'carbonate-vein' },
   { leg: 4, at: 0.55, kind: 'proximity', minutes: scienceMinutes },

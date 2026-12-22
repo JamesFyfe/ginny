@@ -42,7 +42,7 @@
   {
     "id": "first-hop",
     "title": "Land on the hill",
-    "briefing": "Look for a low hill {dist:first-hop} {dir:first-hop} of Percy. Brown stones ring the flat top of the west ridge. Set down in the gap, with Percy behind you.",
+    "briefing": "Look for a low hill {dist:first-hop} {dir:first-hop} of Percy. Brown stones ring the flat top of the west ridge. Set down anywhere inside the ring, with Percy behind you.",
     "objective": "Land on the west ridge, {dist:first-hop} {dir:first-hop} of the pad.",
     "stop": 0,
     "purpose": ["capability"],
@@ -51,7 +51,7 @@
       {
         "label": "Land on the west ridge",
         "site": "first-hop",
-        "radius": 4,
+        "radius": 9,
         "arrive": true
       }
     ],
@@ -81,9 +81,11 @@
   {
     "id": "ventifacts",
     "title": "Ventifacts",
-    "briefing": "The biggest cluster of wind-cut rocks round the pad lies {dist:ventifacts} {dir:ventifacts}, grooved faces turned into the north wind. Photograph them from within 10 m, at least 5 metres off the rocks.",
+    "briefing": "Percy sets off for Silt Flats and stops {dist:pad>percy} {dir:pad>percy} of the pad to wait for you. The biggest cluster of wind-cut rocks round the pad lies just east of its drive, {dist:ventifacts} {dir:ventifacts} of where it stops, grooved faces turned into the north wind. Photograph them from within 10 m, at least 5 metres off the rocks.",
     "objective": "Photograph the wind-cut rocks from within 10 m, at least 5 m away.",
     "stop": 0,
+    "holdAt": 0.25,
+    "minutes": 2.5,
     "purpose": ["science"],
     "requires": ["land-on-pad"],
     "shots": [
@@ -101,9 +103,11 @@
   {
     "id": "dust-devil-tracks",
     "title": "Dust-devil tracks",
-    "briefing": "A dust devil strips away the pale surface dust. Photograph the dark streak {dist:tracks-1} {dir:tracks-1} of the pad below the ridge, then the separate streak {dist:tracks-1>tracks-2} {dir:tracks-1>tracks-2} of the first.",
+    "briefing": "A dust devil strips away the pale surface dust. Photograph the dark streak just west of Percy's drive, {dist:tracks-1} {dir:tracks-1} of where Percy stops next, then the separate streak east of the drive, {dist:tracks-1>tracks-2} {dir:tracks-1>tracks-2} of the first.",
     "objective": "Photograph two dust-devil tracks at least 50 m apart.",
     "stop": 0,
+    "holdAt": 0.5,
+    "minutes": 3.5,
     "purpose": ["science"],
     "requires": ["ventifacts"],
     "shots": [
@@ -123,12 +127,13 @@
   {
     "id": "backup-cell",
     "title": "Spare cell",
-    "briefing": "Percy carried a spare battery cell for you all the way from Earth. Land on its pad, stop the rotors, press E to open the workshop and fit the Backup cell. The workshop is where every later upgrade goes on.",
+    "briefing": "Percy carried a spare battery cell for you all the way from Earth. Catch it on its drive, land on its pad, stop the rotors, press E to open the workshop and fit the Backup cell. Percy keeps driving with you aboard. The workshop is where every later upgrade goes on.",
     "objective": "Land on Percy's pad, press E and fit the Backup cell.",
     "stop": 0,
     "purpose": ["capability", "upgrade"],
     "requires": ["dust-devil-tracks"],
-    "percyHold": false,
+    "holdAt": 0.65,
+    "minutes": 1.5,
     "shots": [
       {
         "label": "Fit the Backup cell",
@@ -140,9 +145,11 @@
   {
     "id": "basalt-sand",
     "title": "Basalt sand",
-    "briefing": "A dark drift of basalt sand lies {dist:basalt-sand} {dir:basalt-sand} of Percy. Buy the Sample scoop at the workshop, then land or hover low on the drift and press F to scoop a cup. Percy's arm takes it off you on the pad. The sand is workshop stock for legs and battery packs.",
-    "objective": "Scoop the dark basalt-sand drift.",
+    "briefing": "A dark drift of basalt sand lies just west of Percy's drive, {dist:basalt-sand} {dir:basalt-sand} of Silt Flats, where Percy stops next. Buy the Sample scoop at the workshop, then land or hover low on the drift and press F to scoop a cup. Percy's arm takes it off you on the pad. The sand is workshop stock for legs and battery packs.",
+    "objective": "Scoop the dark basalt-sand drift {dist:basalt-sand} {dir:basalt-sand} of Silt Flats.",
     "stop": 0,
+    "holdAt": 1,
+    "minutes": 3.5,
     "purpose": ["resource", "upgrade"],
     "requires": ["backup-cell"],
     "upgrades": ["scoop-1"],
@@ -166,9 +173,11 @@
   {
     "id": "spherule-patch",
     "title": "Spherule patch",
-    "briefing": "The biggest dark stain of small round grains lies {dist:spherules} {dir:spherules} of Percy, beside the hummock. Land or hover low on it and scoop some. The glass is also workshop stock.",
+    "briefing": "The biggest dark stain of small round grains lies {dist:stop>spherules} {dir:stop>spherules} of Silt Flats, at the south foot of the hummock. Land or hover low on it and scoop some. The glass is also workshop stock.",
     "objective": "Scoop grains from the dark patch, then land on Percy's pad and stop the rotors.",
     "stop": 1,
+    "holdAt": 0.1,
+    "minutes": 3.5,
     "purpose": ["story", "resource"],
     "requires": ["basalt-sand"],
     "upgrades": ["scoop-1"],
@@ -195,6 +204,8 @@
     "briefing": "A lone black boulder {dist:float-rock} {dir:float-rock} of Percy matches none of the local rock. Photograph it, landed or from the air. It is too hard for the scoop.",
     "objective": "Photograph the dark boulder {dist:float-rock} {dir:float-rock}, landed or in the air.",
     "stop": 1,
+    "holdAt": 0.4,
+    "minutes": 2.5,
     "purpose": ["story"],
     "requires": ["spherule-patch"],
     "shots": [
@@ -214,6 +225,8 @@
     "briefing": "The crater {dist:pedestal-crater} {dir:pedestal-crater} of Percy stands on a platform the wind carved round it. Photograph all of it from 60 m above.",
     "objective": "Photograph the whole crater from at least 50 m above, {dist:pedestal-crater} {dir:pedestal-crater}.",
     "stop": 1,
+    "holdAt": 0.65,
+    "minutes": 2.5,
     "purpose": ["science"],
     "requires": ["float-rock"],
     "shots": [
@@ -234,6 +247,8 @@
     "briefing": "A line of small craters points back to Quarry, where the boulders that made them came from. Photograph the first {dist:chain-1} {dir:chain-1} of Percy, then the far one {dist:chain-1>chain-2} {dir:chain-1>chain-2} of the first. The far one is past radio range and a charge away: land out there to recharge.",
     "objective": "Photograph the near crater, then the far one. Recharge out there, then fly back into range.",
     "stop": 1,
+    "holdAt": 1,
+    "minutes": 8,
     "purpose": ["story", "science"],
     "requires": ["pedestal-crater"],
     "shots": [
@@ -256,6 +271,8 @@
     "briefing": "Percy found rounded pebbles in the rock. A patch of pale gravel shows on a knoll {dist:knoll-top} {dir:knoll-top} of Percy. Photograph the patch from within 10 m, then scoop pebbles there. The pebbles are also workshop stock.",
     "objective": "Photograph the pebble patch from within 10 m, then scoop pebbles there.",
     "stop": 2,
+    "holdAt": 0.2,
+    "minutes": 4,
     "purpose": ["story", "resource"],
     "requires": ["secondary-chain"],
     "finds": ["pebbles"],
@@ -287,26 +304,25 @@
   },
   {
     "id": "route-bend",
-    "title": "Why the route bends",
-    "briefing": "Cracked pavement {dist:fracture-1} {dir:fracture-1} of Percy is why the drive bends onto the rim track. Photograph the pavement, its edge {dist:fracture-1>fracture-2} {dir:fracture-1>fracture-2} of the first, then the line of dark stones on the rim track {dist:fracture-2>rim-track} {dir:fracture-2>rim-track} of the edge.",
-    "objective": "Scout: photograph the pavement, its edge, then the rim track, in order.",
+    "title": "Scout Percy's path",
+    "briefing": "Percy has stopped just east of Fork Butte, heading west for Quarry's rim, and the butte blocks its view: it cannot tell which way round is safe to drive. Climb to at least 50 m and photograph both ways round: the south side, left as Percy faces the rim, {dist:route-south} {dir:route-south} of Percy, then the north side, right as it faces the rim, {dist:route-south>route-north} {dir:route-south>route-north} of the first. Percy takes the way your pictures show is clear.",
+    "objective": "From 50 m up, photograph the way round south of the butte, then the way round north of it.",
     "stop": 2,
+    "holdAt": "butte-east",
+    "minutes": 3,
     "purpose": ["percy", "science"],
     "requires": ["rounded-pebbles"],
     "shots": [
       {
-        "label": "Fracture pavement",
-        "site": "fracture-1",
+        "label": "South way round (left)",
+        "site": "route-south",
+        "minAgl": 50,
         "bytes": 1500000
       },
       {
-        "label": "Pavement edge",
-        "site": "fracture-2",
-        "bytes": 1500000
-      },
-      {
-        "label": "Rim track",
-        "site": "rim-track",
+        "label": "North way round (right)",
+        "site": "route-north",
+        "minAgl": 50,
         "bytes": 1500000
       }
     ],
@@ -318,6 +334,8 @@
     "briefing": "The knolls stand like islands above the old riverbed. Land on the north knoll summit, {dist:knoll-summit-1} {dir:knoll-summit-1} of Percy.",
     "objective": "Land on the north knoll summit.",
     "stop": 2,
+    "holdAt": 0.7,
+    "minutes": 3.5,
     "purpose": ["capability"],
     "requires": ["route-bend"],
     "shots": [
@@ -336,6 +354,8 @@
     "briefing": "Boulders rolling down a knoll {dist:boulder-track-1} {dir:boulder-track-1} of Percy left a line of dark stones on the slope. Photograph the track in one picture.",
     "objective": "Photograph the boulder track on the knoll slope.",
     "stop": 2,
+    "holdAt": 1,
+    "minutes": 2.5,
     "purpose": ["science"],
     "requires": ["island-tops"],
     "shots": [

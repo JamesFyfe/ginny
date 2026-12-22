@@ -1,6 +1,6 @@
 # Ginny: map
 
-Updated Dec 20, 2026. `src/config/map.ts` holds the layout. `src/game/map.ts` builds the relief on it: craters, hummocks, wrinkle ridges, rocky patches, the scarp, Inlet Vallis and Cinder Mons. The layout is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
+Updated Dec 21, 2026. `src/config/map.ts` holds the layout. `src/game/map.ts` builds the relief on it: craters, hummocks, wrinkle ridges, rocky patches, the scarp, Inlet Vallis and Cinder Mons. The layout is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
 
 ## Frame
 
@@ -8,7 +8,7 @@ Updated Dec 20, 2026. `src/config/map.ts` holds the layout. `src/game/map.ts` bu
 - Heights are metres above the Silt Flats datum.
 - The wind is from the north on the whole map. Dune horns and yardang fins point south.
 - Map bounds: **8.55 × 3.9 km**, x from −2050 to 6500, north from −620 to 3300, plus 1 km of plain sand past every edge.
-- Everything from the Knolls to the canyon mouth keeps its world position: Knolls, Quarry, Slipface, Stillwater, Kite Butte. Stop 1 and its features moved north-west in December 2026 to halve the drive to the Knolls. Silt Flats, Knolls and Quarry's rim are built at full detail.
+- Everything from Quarry to the canyon mouth keeps its world position: Quarry, Slipface, Stillwater, Kite Butte. In December 2026 the start was shrunk so Percy reaches each stop in a few real minutes: stop 1, the Knolls and the Quarry rim stop moved, and the pad missions sit along Percy's first drive. Silt Flats, Knolls and Quarry's rim are built at full detail.
 
 ## Layout, west to east
 
@@ -29,9 +29,9 @@ The route is Percy's drive. Named places below are geography. Each mission gives
 | # | Stop | Where | Height | Leg into it |
 | --- | --- | --- | --- | --- |
 | 0 | Landing pad | [0, 0] | 0 | |
-| 1 | Silt Flats | [−305, 430], about 530 m north-west of the pad, on the way to the Knolls and about 285 m short of them | 0 | Open |
-| 2 | Knolls | [−441, 679] | ~10 | Open |
-| 3 | Quarry rim | [−764, 679] | ~30 | Rough: pushed west by the fracture pavement onto Quarry's rim (scouted) |
+| 1 | Silt Flats | [−215, 290], about 370 m north-west of the pad | 0 | Open |
+| 2 | Knolls | [−410, 610] | ~10 | Open, about 375 m |
+| 3 | Quarry rim | [−775, 715] | ~30 | Fork Butte [−605, 705] blocks the view. Percy waits east of it, and the scout shows the fracture pavement on the south side and clear ground on the north; Percy goes round the north |
 | 4 | Stillwater shore | [−944, 1217] | 14 | Open, along Slipface's west edge |
 | 5 | Kite Butte | [−523, 1458] | 18 | Open |
 | 6 | Inlet Vallis mouth | [−250, 1505], below the scarp | 16 | Open |
@@ -117,7 +117,8 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 - **Scattered craters** use a realistic size spread: many small (a few metres), fewer medium, very few large, with raised rims, steeper inner walls and a little ejecta. Placed at random, avoiding the route corridor. No hand-placed patterns.
 - **Quarry**: about 960 m across, rim +34 m, floor −34 m, a 30 m pit and a small dune on the floor, dunes against the south wall. Lobate ejecta to the south-east (the ground was icy or muddy when it formed). The Quarry floor mission's landing is on the floor's east side, about 420 m from stop 3, so a stock pack makes the trip with a charge on the floor.
 - **Secondary chain**: five small craters in a line on the flats, from rocks thrown out by the Quarry impact. They are elongated and point back toward Quarry. Real geology that looks staged to a layperson, so the briefing says so in plain words. The mission photographs two of them: the first located from the briefing, the second relative to the first. The far one is past stock radio range.
-- **Silt Flats features**, around Percy's first science area: the spherule patch about 65 m east at the south foot of a hummock, the **pedestal crater** about 150 m west-south-west (standing about 3 m above the plain), and the float rock about 190 m east-south-east. The Silt Flats region reaches north-west to cover them; the Knoll Grounds start just north. All are clear of the pad missions and the chain. Neither the ventifacts nor the spherules are one-offs: smaller wind-cut clusters dot the pad area (`outcropVentifactRocks`, solid) and smaller dark spherule stains the flats (`spheruleStains`, visual only); the mission's are the biggest. The float rock stays alone: a meteorite is the odd one out.
+- **Pad features**, along Percy's first drive: ventifacts and the two mission dust-devil tracks within about 200 m of the pad, the basalt drift about 290 m out just short of stop 1.
+- **Silt Flats features**, around Percy's first science area: the spherule patch beside the stop-1 hummock, the float rock and the **pedestal crater** (standing about 3 m above the plain) along the drive toward the Knolls. Mission sites sit within about 130 m of where Percy waits for them (`holdAt`). The Silt Flats region reaches north-west to cover them; the Knoll Grounds start just north. All are clear of the pad missions and the chain. Neither the ventifacts nor the spherules are one-offs: smaller wind-cut clusters dot the pad area (`outcropVentifactRocks`, solid) and smaller dark spherule stains the flats (`spheruleStains`, visual only); the mission's are the biggest. The float rock stays alone: a meteorite is the odd one out.
 - **Finding landmarks.** Mission targets have a readable look: the west ridge for the first accuracy landing, Percy's pad, two dust-devil tracks at least 50 m apart, stains, rocks, benches, veins, walls, ledges, yardangs, fracture grooves and the plunge pool. The ejecta lobe and the a'a photo points carry drawn blocks. Drawn looks live in `src/config/sites.ts` (`siteStains`, `siteScatters`) and `src/scene/SiteFeatures.tsx`.
 
 ## Resource deposits
@@ -134,11 +135,11 @@ Deposits sit where the geology fits and the ground is level enough to land on. E
 ## Other surface features
 
 - Slipface Hollow: barchan dunes in the lee of the knolls; storms lift dust here.
-- Fracture pavement east of the Knolls: why the route bends west. Its grooves fade up the knoll sides.
+- Fracture pavement south of Fork Butte, between the Knolls and Quarry: big, grooved and strewn with blocks. Percy goes round the butte's clear north side instead (Scout Percy's path).
 - Knolls have small level tops (`flat` on their mounds); the inverted channel, the side cone's rim and the alcove have level `pads`; Quarry's pit has a flat floor. Every landing site is checked level across its radius in `sites.test.ts`.
 - Fin Yard: yardangs in lake silt south-west of the canyon mouth.
 - Inverted channel: a ridge from the canyon mouth across Stillwater, the river's skeleton.
-- Transverse aeolian ridges in the Amphitheater; a gully and a landslide on the canyon walls; boulder tracks on the knoll slopes; dust-devil tracks on the flats. The tracks mission uses two tracks at least 50 m apart.
+- Transverse aeolian ridges in the Amphitheater; a gully and a landslide on the canyon walls; boulder tracks on the knoll slopes; dust-devil tracks on the flats. The tracks mission uses two tracks at least 50 m apart; six more seeded tracks (`plainTracks`) lie on flat plains at least 400 m from them.
 - The North Rim: plateau the rover never reaches, the far wall in canyon photographs.
 
 ## Heights

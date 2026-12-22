@@ -130,6 +130,11 @@ export type MapLayout = {
   swell: { wavelength: number; amplitude: number }
 }
 
+/** The fracture pavement's outline, south of Fork Butte (region and grooves share it). */
+const fracturePavement: readonly PlanPoint[] = [
+  [-780, 668], [-650, 664], [-560, 672], [-525, 655], [-530, 600], [-600, 585], [-700, 580], [-785, 600],
+]
+
 export const mapLayout: MapLayout = {
   bounds: { minX: -2050, maxX: 6500, minZ: -3300, maxZ: 620 },
   quietRadius: 110,
@@ -204,13 +209,14 @@ export const mapLayout: MapLayout = {
     },
     {
       name: 'Fracture pavement',
-      // On the straight line from the Knolls to Quarry, north of the rim track: the reason
-      // Percy's route bends south onto the rim.
-      outline: [[-715, 672], [-500, 655], [-500, 615], [-715, 615]],
-      level: 20,
+      // South of Fork Butte, on the left-hand way round to Quarry's rim: grooved, broken
+      // slabs that Percy cannot cross, so the route bends north round the butte.
+      outline: fracturePavement,
+      level: 9,
       feather: 30,
-      tint: '#b8977a',
-      tintStrength: 0.55,
+      tint: '#7d5f4b',
+      tintStrength: 0.6,
+      rough: { amplitude: 2.4, wavelength: 13 },
     },
     {
       // +95 m at the scarp above the canyon mouth, rising east to +290 m at the canyon head.
@@ -267,12 +273,13 @@ export const mapLayout: MapLayout = {
     // Silt Flats hummocks.
     { at: [57.9, 159.2], rx: 35.4, ry: 19.3, height: 5 },
     { at: [-262.1, 80.4], rx: 49.8, ry: 25.7, yaw: -0.15, height: 7 },
-    // Near stop 1. Its south foot is the spherule patch (sites.ts).
-    { at: [-249.9, 449.6], rx: 40.2, ry: 19.3, height: 4 },
+    // Just east of stop 1. Its south foot is the spherule patch (sites.ts).
+    { at: [-150, 310], rx: 40.2, ry: 19.3, height: 4 },
     // Knolls: tops 18–35 m, each with a small level top to land on.
     { at: [-482.3, 918], rx: 70.7, ry: 35.4, height: 17, flat: 0.25 },
     { at: [-342.4, 758.8], rx: 109.3, ry: 54.7, yaw: 0.05, height: 30, flat: 0.2 },
-    { at: [-561.1, 578.8], rx: 90, ry: 48.2, height: 20, flat: 0.2 },
+    // South-west knoll, south of the fracture pavement.
+    { at: [-561.1, 518.8], rx: 90, ry: 48.2, height: 20, flat: 0.2 },
     { at: [-102.9, 638.3], rx: 80.4, ry: 40.2, height: 14, flat: 0.25 },
     // Quarry's lobate ejecta to the southeast.
     { at: [-960, 140], rx: 240, ry: 105, yaw: -0.2, height: 4 },
@@ -311,6 +318,8 @@ export const mapLayout: MapLayout = {
   mesas: [
     // Kite Butte, the delta front.
     { at: [-643.1, 1562.7], radius: 45, top: 30 },
+    // Fork Butte, between the Knolls and Quarry's rim: Percy cannot see past it to choose a way round.
+    { at: [-605, 705], radius: 38, top: 38 },
     // The Temple, on the north bank of Inlet Vallis, its cap below the rim.
     { at: [480, 1910], radius: 65, top: 144, terraced: true },
   ],
@@ -322,8 +331,8 @@ export const mapLayout: MapLayout = {
     { at: [-500.9, 80.9], radius: 22.5, depth: 5, rim: 1.2 },
     { at: [-361, -18.8], radius: 14.5, depth: 3, rim: 1.1 },
     { at: [-221.2, -99.2], radius: 19.3, depth: 4, rim: 1 },
-    // Pedestal crater near stop 1, standing about 3 m above the plain.
-    { at: [-446, 379], radius: 22.5, depth: 4, rim: 1, pedestal: 3 },
+    // Pedestal crater west of the drive from stop 1 to the Knolls, standing about 3 m above the plain.
+    { at: [-405, 455], radius: 22.5, depth: 4, rim: 1, pedestal: 3 },
     // The 30 m pit on Quarry's floor, with a small flat floor.
     { at: [-1415, 515], radius: 26, depth: 30, rim: 0, floorRadius: 9 },
     // The plunge pool under the dry fall at the canyon head.
@@ -380,11 +389,11 @@ export const mapLayout: MapLayout = {
   ],
   quarry: { at: [-1320, 560], radius: 480, floorRadius: 210, rim: 34, floor: -34 },
   fracture: {
-    // On the straight line from the Knolls to Quarry, north of the rim track: the reason
-    // Percy's route bends south onto the rim.
-    outline: [[-715, 672], [-500, 655], [-500, 615], [-715, 615]],
-    spacing: 38.6,
-    depth: 3,
+    // South of Fork Butte: the reason Percy's route bends north round it. Close, deep
+    // grooves across the way west, on rough broken ground (the region's `rough`).
+    outline: fracturePavement,
+    spacing: 14,
+    depth: 4.5,
     along: [-85, -255],
   },
   canyons: [
@@ -532,11 +541,13 @@ export const mapLayout: MapLayout = {
 export const roverRoutePlan: readonly PlanPoint[] = [
   [0, 0],
   // Stop 1, already on the way to the Knolls.
-  [-305, 430],
-  [-361.7, 501.6],
-  [-440.5, 678.5],
-  [-622.2, 739.5],
-  [-763.7, 678.5],
+  [-215, 290],
+  [-410, 610],
+  // East of Fork Butte, where Percy waits for the scout (route-bend), then north round it.
+  [-510, 690],
+  [-555, 760],
+  [-650, 770],
+  [-775, 715],
   [-924.4, 1080.4],
   [-943.7, 1217],
   [-744.4, 1318.3],
@@ -575,9 +586,9 @@ export const roverRoutePlan: readonly PlanPoint[] = [
 
 /** Where the rover pauses, in drive order from docs/map.md. */
 export const routeStops: readonly { name: string; at: PlanPoint }[] = [
-  { name: '1 · Silt Flats', at: [-305, 430] },
-  { name: '2 · Knolls', at: [-440.5, 678.5] },
-  { name: '3 · Quarry rim', at: [-763.7, 678.5] },
+  { name: '1 · Silt Flats', at: [-215, 290] },
+  { name: '2 · Knolls', at: [-410, 610] },
+  { name: '3 · Quarry rim', at: [-775, 715] },
   { name: '4 · Stillwater shore', at: [-943.7, 1217] },
   { name: '5 · Kite Butte', at: [-522.5, 1458.2] },
   { name: '6 · Inlet Vallis mouth', at: [-250, 1505] },
@@ -589,7 +600,7 @@ export const routeStops: readonly { name: string; at: PlanPoint }[] = [
 
 /** Flight from Quarry's rim down to the floor. Full terrain follows it; it is not painted in the world. */
 export const quarryFlight: readonly PlanPoint[] = [
-  [-763.7, 678.5],
+  [-775, 715],
   [-1180, 640],
 ]
 
@@ -609,7 +620,8 @@ export const offRouteFlights: readonly (readonly PlanPoint[])[] = [quarryFlight,
 export const mapLabels: readonly { name: string; at: PlanPoint; minor?: boolean }[] = [
   { name: 'Silt Flats', at: [150, 250] },
   { name: 'Knoll Grounds', at: [-338, 887] },
-  { name: 'Fracture pavement', at: [16, 756], minor: true },
+  { name: 'Fracture pavement', at: [-655, 625], minor: true },
+  { name: 'Fork Butte', at: [-605, 735], minor: true },
   { name: 'Quarry Crater', at: [-1320, 560] },
   { name: 'Slipface Hollow', at: [-402, 1170] },
   { name: 'Stillwater', at: [-1158, 1402] },

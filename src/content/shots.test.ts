@@ -102,6 +102,6 @@ describe('multi-shot missions', () => {
 
   it('reserves longer sequences of one action for routes, wall heights and rescue views', () => {
     const longer = missions.filter((def) => def.shots.length > 2 && new Set(def.shots.map(actionKind)).size === 1)
-    expect(longer.map((def) => def.id).sort()).toEqual(['route-bend', 'stair-scout', 'stuck-stair', 'the-climb', 'wall-strata'])
+    expect(longer.map((def) => def.id).sort()).toEqual(['stair-scout', 'stuck-stair', 'the-climb', 'wall-strata'])
   })
 })

@@ -9,10 +9,11 @@ Goals: the player sees Percy **moving** for a fair share of the time they are aw
 - Awake, the game clock runs at `timeTuning.clockRate` (20×): a Mars minute is 3 s, daylight about 38 real minutes. Ginny's flight and her rotors' power draw stay in real seconds; the sun, Percy, charging, the radio and the lab run on the game clock. Sleep skips the rest (nights, mostly).
 - The menu pauses everything. The workshop and the Resources window (R) do not hold the clock, and opening the workshop does not stop Percy.
 - Percy drives only between 06:30 and 18:00 local time. Sleep-until-morning wakes 30 Mars minutes after sunrise (about 06:16), so Percy starts shortly after Ginny is up; 18:00 is a little before sunset (about 18:15). Night pauses driving and science.
-- On-pace cruise is 0.75 m/s as seen on screen (`roverTuning.speed`). Pace follows how far Percy is from the active mission's hold (`roverPaceTuning`): within 80 m is on pace; ahead, 0.45 m/s; behind, 0.95 m/s. About 35 real minutes and 1.6 km a sol on pace.
+- On-pace cruise is 0.75 m/s as seen on screen (`roverTuning.speed`). Pace follows the active mission's hold (`roverPaceTuning`); timed holds pace themselves (below). About 24 real minutes of drive window a sol.
 
 ## Driving
 
+- **Timed holds (built, legs 0–2).** A mission with `holdAt` and `minutes` has Percy drive to its hold point (a fraction of the leg, or the nearest point to a site) and stop there, never past it. Percy aims to arrive at `timedLead` (0.8) of the mission's expected minutes after it opens, counting only drive-window time. Each step it sets speed from the gap left over the time left, less any science ahead, clamped to 0.35–1.6 m/s. Needing more than 1.0 m/s, it skips ordinary science; needing less than 0.35, it adds extra science stops. Finds always happen. An area's last mission holds at the next stop, so Percy pulls in about when the area is done. `src/game/pace.test.ts` checks an expected player waits about a minute at most, and a player at half the time under 2.5 minutes.
 - **Mission hold (built).** Each mission has a place Percy should be while it is active, near enough to use as a landmark (`src/config/holds.ts`, keyed by mission id). Percy tracks how far ahead or behind that place it is.
   - **Ahead** (more than 80 m past the hold): drive at 0.45 m/s, and take extra science stops (`roverExtraScienceStops`) as well as the usual ones.
   - **Behind** (more than 80 m short of the hold, and that mission is already waiting on the board): drive at 0.95 m/s, and skip ordinary science stops. Finds still happen. Waiting on Percy is the worst case. Ordinary drives toward a hold whose mission is not open yet stay on pace, so the usual science still happens.
@@ -20,7 +21,7 @@ Goals: the player sees Percy **moving** for a fair share of the time they are aw
 - **Departure.** The first unfinished chain mission sets the destination. Its `stop` and `percyHold` in `missions.json` drive the plan. Percy leaves when the destination moves on, within its drive window. The route still has named parking places. Departure notices and the sleep prompt use the mission area.
 - **Driving pictures.** For the Stair, Meet Percy and the a'a, Percy heads for the photo site and waits at the closest point on its track until the shot is in. The Stair rescue also holds it there. Sleep can skip the drive to a photo site and wakes for the rescue.
 - **Daily drive (built).** Each leg is planned as about one sol. Percy drives up to a planned distance each sol, then parks ("Percy has parked for the sol") and goes on at 06:30. Science stops do not count against the distance. Built (`roverDailyDrive`): open ground 1,500 m a sol; rough scouted legs 1,000 m a sol; finish a leg rather than park within a quarter of a day's limit; the canyon leg is two sols (`roverLegSols`). Daily limits are the night-and-sol backstop; mission pace is the main control.
-- **Scouting.** Rough stretches still need a scout flight: fracture pavement toward Quarry, the Stair and the rim, the a'a toward the foothills. When those files reach Percy in the drive window, it rolls on.
+- **Scouting.** Rough stretches still need a scout flight: Fork Butte toward Quarry (Scout Percy's path: Percy waits east of it until both sides are photographed, then takes the clear north side), the Stair and the rim, the a'a toward the foothills. When those files reach Percy in the drive window, it rolls on.
 - **One mission at a time.** Percy waits for every job in the area. If the next job needs a find, Percy makes it on the drive into that area or on arrival.
 - **Yielding.** Percy stops short of Ginny when she is on the track ahead, low (built). Never for her on its pad (`yieldOnBody`).
 - **Canyon.** Percy cannot sit on the floor. Floor missions hold at the mouth (stop 6, Inlet Vallis mouth) or on the rim (stop 7, canyon head) ([map.md](map.md#inlet-vallis)). Mouth: `the-gate`, `canyon-section`, `gypsum-veins`, `the-temple`. Rim: `alcove-organics`, `night-frost`, `narrows`.
@@ -59,7 +60,7 @@ Science-stop rate follows mission pace: extra stops when Percy is ahead of the m
 
 | Drive | Find | Feeds |
 | --- | --- | --- |
-| Toward Quarry | Olivine sand from an abrasion | Efficient blades, Long blades |
+| On arrival at the Knolls | Olivine sand from an abrasion | Efficient blades, Long blades |
 | Toward the canyon mouth | Hematite nodules from an abrasion | Gust damper |
 | Canyon drive | Opal in a drill core | Better cells |
 
