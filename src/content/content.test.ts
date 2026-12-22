@@ -12,6 +12,8 @@ import { parseUpgrades } from '../game/upgrades.ts'
 import finds from './finds.json'
 import materials from './materials.json'
 import messages from './messages.json'
+import missionStory from './missionStory.json'
+import { parseMissionStory } from '../game/debrief.ts'
 import missions from './missions.json'
 import storms from './storms.json'
 import upgrades from './upgrades.json'
@@ -34,6 +36,21 @@ const cost = (id: string) => upgradeOf(id).cost
 const materialIds = new Set(parseMaterials(materials).map((def) => def.id))
 
 describe('content files', () => {
+  it('gives every mission a why and a learned line, and nothing else', () => {
+    const stories = parseMissionStory(missionStory)
+    // TODO: drop these once missions.json gains backup-cell and loses percy-on-the-move (made in parallel).
+    const pendingNew = new Set(['backup-cell'])
+    const pendingDeleted = new Set(['percy-on-the-move'])
+    for (const def of defs) {
+      if (pendingDeleted.has(def.id)) continue
+      expect(stories[def.id], def.id).toBeDefined()
+    }
+    for (const id of Object.keys(stories)) {
+      expect(byId.has(id) || pendingNew.has(id), `stray missionStory id ${id}`).toBe(true)
+      expect(pendingDeleted.has(id), `${id} is deleted`).toBe(false)
+    }
+  })
+
   it('parses the upgrades', () => {
     for (const def of upgradeDefs) {
       expect(def.cost, def.id).toBeGreaterThan(0)

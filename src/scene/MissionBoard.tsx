@@ -51,7 +51,8 @@ import { keepFlightKeys } from './ui.ts'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { presentation } from '../config/tuning.ts'
-import { celebrateCompletion, clearInsightFlight, landInsight, useInsightFlight } from './insightFlight.ts'
+import { celebrateCompletion, clearInsightFlight, holdInsight, landInsight, useInsightFlight } from './insightFlight.ts'
+import { missionStory } from '../game/debrief.ts'
 
 type Step = {
   key: string
@@ -232,11 +233,15 @@ function useCompletionWatch(live: Campaign) {
       clearInsightFlight()
       return
     }
-    const fresh = [...done].filter((id) => !before.done.has(id))
+    const all = [...done].filter((id) => !before.done.has(id))
+    if (all.length === 0) return
+    // A debrief opens for these: the counter holds their Insight until it closes (Debrief.tsx).
+    const debriefed = all.filter((id) => live.debriefs.some((item) => item.missionId === id))
+    holdInsight(debriefed.reduce((sum, id) => sum + (missionById(missions, id)?.insight ?? 0), 0))
+    const fresh = all.filter((id) => !debriefed.includes(id))
     if (fresh.length === 0) return
-    const paid = live.insight - before.insight
     const listed = fresh.reduce((sum, id) => sum + (missionById(missions, id)?.insight ?? 0), 0)
-    celebrateCompletion(fresh, paid > 0 ? paid : listed)
+    celebrateCompletion(fresh, listed)
   }, [live])
 }
 
@@ -264,19 +269,21 @@ function InsightFlyers() {
   return createPortal(
     <>
       {flights.map((flight) => (
-        <InsightChip key={flight.key} flightKey={flight.key} amount={flight.amount} />
+        <InsightChip key={flight.key} flightKey={flight.key} amount={flight.amount} from={flight.from} />
       ))}
     </>,
     document.body,
   )
 }
 
-/** "+20" lifting off the finished card and flying to the Insight counter. */
-function InsightChip({ flightKey, amount }: { flightKey: number; amount: number }) {
+/** "+20" lifting off the debrief window (or the finished card) and flying to the Insight counter. */
+function InsightChip({ flightKey, amount, from: start }: { flightKey: number; amount: number; from?: { x: number; y: number } }) {
   const chip = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
     const element = chip.current
-    const from = document.querySelector('[data-insight-source]')?.getBoundingClientRect()
+    const from = start
+      ? { left: start.x, top: start.y, width: 0, height: 0 }
+      : document.querySelector('[data-insight-source]')?.getBoundingClientRect()
     const to = document.querySelector('.hud-insight')?.getBoundingClientRect()
     const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     if (!element || !from || !to || still) {
@@ -310,12 +317,18 @@ function InsightChip({ flightKey, amount }: { flightKey: number; amount: number 
       animation.cancel()
       land()
     }
-  }, [flightKey, amount])
+  }, [flightKey, amount, start])
   return (
     <span ref={chip} className="insight-chip" aria-hidden="true">
       +{amount}
     </span>
   )
+}
+
+/** The science team's reason for the job, as a lead-in above the briefing. */
+function MissionWhy({ id }: { id: string }) {
+  const why = missionStory(id)?.why
+  return why ? <p className="mission-why">{why}</p> : null
 }
 
 /**
@@ -341,6 +354,7 @@ function MissionHistory({ items }: { items: { state: MissionState; def: MissionD
                   {state.status === 'complete' ? `+${def.insight}` : 'Expired'}
                 </span>
               </summary>
+              <MissionWhy id={def.id} />
               <p>{def.briefing}</p>
             </details>
           </li>
@@ -397,6 +411,7 @@ function MissionCard({
         <span className="label">{cardLabel(def)}</span>
         <h2>{def.title}</h2>
       </header>
+      <MissionWhy id={def.id} />
       <p className="mission-brief">{def.briefing}</p>
       {def.urgent === 'rescue' ? <p className="mission-expiry">Percy has stopped and waits until this is done. No timer.</p> : null}
       {expiry != null ? (

@@ -152,7 +152,16 @@ export const missionTuning = {
   sightSlackMetres: 0.3,
 } as const
 
-/** Bottom-left updates: each clears itself after this many real seconds on screen (it stays in Menu · Log). */
+/**
+ * Bottom-left toasts: each fades after its reading time on screen (it stays in Menu · Log),
+ * about `charsPerSecond` plus `baseSeconds`, kept between the bounds. A find that opens a
+ * mission waits until dismissed.
+ */
 export const updateTuning = {
-  expireSeconds: 20,
+  baseSeconds: 3,
+  charsPerSecond: 14,
+  minSeconds: 6,
+  maxSeconds: 40,
+  /** Toasts on screen at once; the rest wait behind "+N more". */
+  visible: 4,
 } as const

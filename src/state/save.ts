@@ -7,6 +7,7 @@ import {
   type CarriedSample,
   type Campaign,
   type CraftSpawn,
+  type Debrief,
   type LogEntry,
   type Outbound,
   type StoredFile,
@@ -59,6 +60,10 @@ export type SaveState = {
   seen?: string[]
   /** The update log. Older saves leave it out. */
   log?: LogEntry[]
+  /** Battery spent on each open mission, Wh. Older saves leave it out. */
+  missionSpend?: Record<string, number>
+  /** Debriefs not yet closed. Older saves leave it out. */
+  debriefs?: Debrief[]
 }
 
 const memory = new Map<string, string>()
@@ -123,6 +128,8 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     lightOn: campaign.lightOn,
     seen: [...campaign.seen],
     log: campaign.log.map((item) => ({ ...item })),
+    missionSpend: { ...campaign.missionSpend },
+    debriefs: campaign.debriefs.map((item) => ({ ...item, materials: { ...item.materials }, team: [...item.team] })),
   }
 }
 

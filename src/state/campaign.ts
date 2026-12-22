@@ -31,6 +31,7 @@ import {
   type SleepGoal,
   type SleepRun,
 } from '../game/campaign.ts'
+import { closeDebrief, fileDebriefs } from '../game/debrief.ts'
 import { discardMaterial } from '../game/lab.ts'
 import type { CameraView, ShutterContext } from '../game/mission.ts'
 import { dropWaypoint, tagDeposit } from '../game/waypoints.ts'
@@ -92,6 +93,8 @@ type CampaignStore = {
   restore: () => void
   /** Dismiss update `id` from the screen (it stays in the log), or every one. */
   dismiss: (id: number | 'all') => void
+  /** The debrief window was closed: show the next one, if any. */
+  closeDebrief: () => void
   /** Show a short hint for a key that did nothing. It fades; it is not logged. */
   notify: (text: string) => void
   /** L: switch the landing light, when one is fitted. */
@@ -127,7 +130,7 @@ function diverged(live: Campaign, saved: Campaign): boolean {
   if (live.analysed.length !== saved.analysed.length || live.finds.length !== saved.finds.length) return true
   if (JSON.stringify(live.store) !== JSON.stringify(saved.store) || JSON.stringify(live.deposits) !== JSON.stringify(saved.deposits)) return true
   if (live.messages.length !== saved.messages.length || live.lightOn !== saved.lightOn) return true
-  if (live.seen.length !== saved.seen.length) return true
+  if (live.seen.length !== saved.seen.length || live.debriefs.length !== saved.debriefs.length) return true
   if (live.messages.filter((item) => item.read).length !== saved.messages.filter((item) => item.read).length) return true
   if (Math.abs(live.panelDust - saved.panelDust) > 0.01) return true
   if (live.legDamage !== saved.legDamage) return true
@@ -216,9 +219,15 @@ function topUp(live: Campaign): Campaign {
 }
 
 export const useCampaign = create<CampaignStore>((rawSet, get) => {
-  // Every change to the live campaign files its new update (if any) in the log.
+  // Every change to the live campaign queues a debrief for each mission it completed,
+  // then files its new update (if any) in the log.
   const set = (partial: Partial<CampaignStore>) => {
-    rawSet(partial.live ? { ...partial, live: logNotice(get().live, partial.live) } : partial)
+    if (!partial.live) {
+      rawSet(partial)
+      return
+    }
+    const before = get().live
+    rawSet({ ...partial, live: logNotice(before, fileDebriefs(before, partial.live)) })
   }
   return {
   ...startFrom(campaignFromSave(useSave.getState())),
@@ -332,7 +341,10 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     const craft = start ? start.craft : from.spawn
     const point = { ...from, spawn: craft ? { ...craft } : null }
     // The log runs on through a crash: what happened still happened, and the restart joins it.
-    const live = { ...cloneCampaign(point), log: get().live.log.map((item) => ({ ...item })), notice: restartNotice(point), noticeId }
+    // A debrief already closed stays closed; one for a mission the crash undid goes (it will come again).
+    const done = (id: string) => point.missions.some((item) => item.id === id && item.status === 'complete')
+    const debriefs = cloneCampaign(get().live).debriefs.filter((item) => done(item.missionId))
+    const live = { ...cloneCampaign(point), log: get().live.log.map((item) => ({ ...item })), debriefs, notice: restartNotice(point), noticeId }
     set({ live, spoolDown: true, sleep: null })
     // A reload after a crash must not undo the crash.
     storeResume(cloneCampaign(point), spawnPose(point))
@@ -362,6 +374,9 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
   },
   dismiss: (id) => {
     set({ live: readLog(get().live, id) })
+  },
+  closeDebrief: () => {
+    set({ live: closeDebrief(get().live) })
   },
 }})
 

@@ -25,6 +25,7 @@ import { MapWindow } from './scene/MapWindow.tsx'
 import { RoverWorkshop } from './scene/RoverWorkshop.tsx'
 import { SleepPrompt, SleepVeil } from './scene/Sleep.tsx'
 import { Pickup } from './scene/Pickup.tsx'
+import { DebriefWindow } from './scene/Debrief.tsx'
 import { Hint, Updates } from './scene/Updates.tsx'
 import { Viewfinder } from './scene/Viewfinder.tsx'
 import { useSave } from './state/save.ts'
@@ -88,6 +89,7 @@ export default function App() {
       <RoverWorkshop />
       <ResourcesWindow />
       <MapWindow />
+      <DebriefWindow />
       <Updates />
       <Pickup />
       <Hint />
