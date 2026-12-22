@@ -1,6 +1,6 @@
 # Resources
 
-Updated Dec 20, 2026. Materials Ginny and Percy collect for the workshop. Built data is in `src/content/materials.json`, deposits in `src/config/deposits.ts`, rules in `src/game/materials.ts`, `src/game/deposits.ts` and `src/game/lab.ts`. Upgrade costs: [upgrades.md](upgrades.md). Places: [map.md](map.md). Percy's finds and the lab: [percy.md](percy.md).
+Updated Dec 21, 2026. Materials Ginny and Percy collect for the workshop. Built data is in `src/content/materials.json`, deposits in `src/config/deposits.ts`, rules in `src/game/materials.ts`, `src/game/deposits.ts` and `src/game/lab.ts`. Upgrade costs: [upgrades.md](upgrades.md). Places: [map.md](map.md). Percy's finds and the lab: [percy.md](percy.md).
 
 Collecting builds Ginny. An upgrade costs Insight and, from the Quarry on, one or two units from Percy's store; some early parts cost Insight only. The player has to be able to see that, find the material, and bring it back. Missions teach each material; deposits restock it.
 
@@ -10,12 +10,12 @@ Eleven materials. Each sits where the geology fits. Names, look, formation and h
 
 | Material | id | Tool | Where it is | Used for |
 | --- | --- | --- | --- | --- |
-| Basalt sand | `basalt-sand` | Scoop | Dark drifts almost everywhere | Thicker legs, Extra battery pack, Sample rack |
-| Spherule glass | `spherule-glass` | Scoop | Dark stains on the Silt Flats | Bigger mast, Telephoto element, Wider cells, Camera II |
-| River pebbles | `river-pebbles` | Scoop | Knoll tops; plunge pool at the canyon head | Sturdy legs |
-| Hematite nodules | `hematite` | Scoop | Old lake floor: Quarry floor, plain below Stillwater | Dense cells, Drill sampler, Gust damper |
-| Magnetite sand | `magnetite` | Scoop | Ripple crests in Slipface Hollow and the Amphitheater | Charge lead, Charge converter, Stronger motors, Resource scanner II |
-| Clay | `clay` | Scoop | Lower Stillwater bench, Quarry floor, Kite Butte foot | Dust-shedding coat, Spectrometer |
+| Basalt sand | `basalt-sand` | Scoop | Dark drifts almost everywhere, pad to foothills | Thicker legs, Extra battery pack, Sample rack |
+| Spherule glass | `spherule-glass` | Scoop | Dark stains on the Silt Flats; impact glass on Quarry's rim and ejecta, one plateau crater | Bigger mast, Telephoto element, Wider cells, Camera II |
+| River pebbles | `river-pebbles` | Scoop | Knoll tops; inverted channel, outlet fan, canyon floor, plunge pool, Inlet Wash | Sturdy legs |
+| Hematite nodules | `hematite` | Scoop | Old lake floor: Quarry floor, plain below Stillwater, east of Kite Butte | Dense cells, Drill sampler, Gust damper |
+| Magnetite sand | `magnetite` | Scoop | Ripple crests in Slipface Hollow and the Amphitheater; dark sand on Ember Table and in the foothills | Charge lead, Charge converter, Stronger motors, Resource scanner II |
+| Clay | `clay` | Scoop | Lower Stillwater bench, Quarry floor, Kite Butte foot, Fin Yard silt | Dust-shedding coat, Spectrometer |
 | Carbonate | `carbonate` | Drill | Upper Stillwater bench | Camera II |
 | Olivine sand | `olivine-sand` | Scoop | Between lava flows on Ember Table and in the foothills | Efficient blades, Long blades, Deep-cycle pack |
 | Gypsum | `gypsum` | Drill | White veins in Inlet Vallis walls | Multispectral filter, Stronger transmitter, Resource scanner III |
@@ -31,7 +31,7 @@ Percy's store counts units: **8 slots**, 10 with the Sample rack (`storeTuning` 
 
 ## Deposits
 
-42 sampleable spots, with no mission attached. Ginny samples one with F, scoop for loose material and drill for rock and ice. Each gives 2 samples (sand drifts 3), then the stones vanish. The sample is carried, handed over and analysed like a mission's. The **first analysis of each deposit pays 10 Insight**; later ones only fill the store. After the teaching mission, these free deposits still restock the store. Wind ripples, drifts, veins, beads and chunks mark the deposits.
+72 sampleable spots, with no mission attached, spread along and off the route as well as at the stops. Ginny samples one with F, scoop for loose material and drill for rock and ice. Each gives 2 samples (sand drifts 3), then the stones vanish. The sample is carried, handed over and analysed like a mission's. The **first analysis of each deposit pays 10 Insight**; later ones only fill the store. After the teaching mission, these free deposits still restock the store. Wind ripples, drifts, veins, beads and chunks mark the deposits.
 
 Each deposit is placed where the geology fits and is level enough to land on (`deposits.test.ts`). A deposit stays clear of a mission's sample circle, so F means one thing. Every material has at least two deposits, so a miss or a later return is a short hop.
 
@@ -39,13 +39,14 @@ Each deposit is placed where the geology fits and is level enough to land on (`d
 | --- | --- |
 | Silt Flats | Spherule glass on three dark stains; a basalt sand drift |
 | Knolls | River pebbles on the east, north and south-west knoll tops; a sand drift |
-| Quarry | Hematite nodules, clay and sand on the floor |
-| Stillwater, Slipface | Clay on the lower bench, carbonate on the upper (two), hematite on the lake floor, magnetite on Slipface's ripples, a drift |
-| Kite Butte | Clay at the butte's foot, nodules on the lake floor, more Slipface magnetite |
-| Inlet Vallis | Opal and gypsum at the Gate, a Fin Yard drift, magnetite and gypsum in the Amphitheater, gypsum at the Narrows foot, opal and river pebbles on the head floor, opal and a drift on the South Rim |
-| Ember Table | Opal on Sinter Terrace, olivine sand between the flows (three), a drift, silica by First Light |
+| Quarry | Hematite nodules (two), clay (two) and sand on the floor; spherule glass on the rim and ejecta (three); a north rim drift |
+| Stillwater, Slipface | Clay on the lower bench and shore (four), carbonate on the upper (three), hematite on the lake floor and bench foot (four), magnetite on Slipface's ripples (two), a drift |
+| Kite Butte | Clay at the butte's foot, nodules west and east of it, more Slipface magnetite (two), inverted channel gravel, a drift |
+| Inlet Vallis | Opal and gypsum at the Gate, a Fin Yard drift and silt clay, outlet fan gravel, gravel by the Temple, magnetite and gypsum in the Amphitheater, gypsum at the Narrows foot, opal and river pebbles on the head floor, opal and a drift on the South Rim |
+| Stair and plateau | Drifts by the Stair and on the plateau, impact glass by a plateau crater, gravel in Inlet Wash |
+| Ember Table | Opal on Sinter Terrace, olivine sand between the flows and by Middle Eye (five), magnetite sand, two drifts, silica by First Light |
 | Umbra Tube | Water ice under the roof east of Middle Eye, and a second patch east of Dim Eye |
-| Foothills | Olivine sand and a drift near the relay ridge |
+| Foothills | Olivine sand (two), magnetite sand and drifts near the relay ridge and the side cone |
 
 Exact positions, radius, tool, uses and area are in `src/config/deposits.ts`. Lookups: `depositById`, `depositsOf`, `depositsAtStop`, `depositsNear`, `depositAt`, `depositSize`; `depositSubject` in `src/game/deposits.ts`.
 

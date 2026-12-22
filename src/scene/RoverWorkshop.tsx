@@ -20,7 +20,8 @@ import { useCampaign } from '../state/campaign.ts'
 import { useEscapeLayer } from './escape.ts'
 import { useFlightHud } from './hud.ts'
 import { captureMouse } from './pointer.ts'
-import { installing, startCleaning, useRoverArm } from './roverRig.ts'
+import { useEffect } from 'react'
+import { cancelCleaning, installing, queueUpgrade, startCleaning, useRoverArm } from './roverRig.ts'
 import { keepFlightKeys } from './ui.ts'
 import { UpgradeArt } from './UpgradeArt.tsx'
 import { ResourcesPanel, StoreCount } from './Resources.tsx'
@@ -44,15 +45,30 @@ export function RoverWorkshop() {
         ? upgradeById(state.sleep.upgradeId)?.name
         : undefined,
   )
+  const queued = useRoverArm((state) => state.queued)
+  // An upgrade bought while the arm was cleaning: fit it once the arm is free, or forget it if she leaves.
+  useEffect(() => {
+    if (!queued) return
+    if (!parked) queueUpgrade(null)
+    else if (!job && !fitting) {
+      queueUpgrade(null)
+      useCampaign.getState().buy(queued)
+    }
+  }, [queued, parked, job, fitting])
   if (!parked) return null
   if (fitting) return null
-  if (job) {
-    return <p className="interact-prompt panel">{job === 'clean' ? 'Percy is cleaning the panel…' : 'Percy is taking the samples…'}</p>
-  }
   if (!open) {
+    const busyLine = queued
+      ? ` · ${upgradeById(queued)?.name ?? 'Upgrade'} waits for the arm`
+      : job === 'clean'
+        ? ' · Percy is cleaning the panel…'
+        : job === 'handover'
+          ? ' · Percy is taking the samples…'
+          : ''
     return (
       <p className="interact-prompt panel">
         <kbd>E</kbd> Rover workshop{spinning ? ' (once the rotors stop)' : ''}
+        {busyLine}
       </p>
     )
   }
@@ -83,10 +99,19 @@ function WorkshopWindow() {
   // The gas puff would be lost in the downwash, and a moving rotor is no place for an arm.
   const spinning = useFlightHud((state) => state.rotor > 0)
 
+  const job = useRoverArm((state) => state.job?.kind ?? null)
+  const queued = useRoverArm((state) => state.queued)
   const buy = (def: UpgradeDef) => {
     if (installing()) return
     // Close the window so the arm's work can be watched.
     setWorkshopOpen(false)
+    // Cleaning finishes first and the part goes on straight after. The hand-over has
+    // already taken the samples, so the arm just turns to the install.
+    if (job === 'clean') {
+      queueUpgrade(def.id)
+      return
+    }
+    if (job === 'handover') cancelCleaning()
     useCampaign.getState().buy(def.id)
   }
   const clean = () => {
@@ -198,7 +223,7 @@ function WorkshopWindow() {
               <button
                 type="button"
                 className="workshop-secondary"
-                disabled={!dusty || spinning || busy}
+                disabled={!dusty || spinning || busy || job === 'clean' || queued != null}
                 title={spinning && dusty ? 'Stop the rotors first: hold Left Shift' : undefined}
                 onMouseDown={keepFlightKeys}
                 onClick={clean}
@@ -210,6 +235,11 @@ function WorkshopWindow() {
 
           <div className="workshop-shop">
             <h3 className="label">Upgrades</h3>
+            {queued ? (
+              <p className="workshop-note">{upgradeById(queued)?.name ?? 'Upgrade'}: waiting for the arm, fitted once it is free.</p>
+            ) : job === 'clean' ? (
+              <p className="workshop-note">Percy's arm is cleaning the panel. A part bought now goes on straight after.</p>
+            ) : null}
             {available.length > 0 ? (
               <ul className="upgrade-cards">
                 {available.map((def) => (
@@ -221,7 +251,7 @@ function WorkshopWindow() {
                     stocked={hasMaterials(live, def)}
                     store={live.store}
                     short={def.cost - live.insight}
-                    disabled={busy}
+                    disabled={busy || queued != null}
                     onBuy={() => buy(def)}
                   />
                 ))}
