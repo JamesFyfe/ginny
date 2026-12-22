@@ -74,8 +74,17 @@ export function roverDriving(at = now()): boolean {
  */
 type ArmJob = { kind: 'clean' | 'handover'; started: number; applied: boolean; reachedAt: number | null } | null
 
-/** Percy's arm cleaning Ginny's panel or taking a sample. Science stops come from the campaign's rover state instead. */
-export const useRoverArm = create<{ job: ArmJob }>(() => ({ job: null }))
+/**
+ * Percy's arm cleaning Ginny's panel or taking a sample. Science stops come from the
+ * campaign's rover state instead. `queued` is an upgrade bought while the arm was
+ * busy cleaning: the workshop fits it as soon as the arm is free.
+ */
+export const useRoverArm = create<{ job: ArmJob; queued: string | null }>(() => ({ job: null, queued: null }))
+
+/** Buy this upgrade once the arm's current job is done. */
+export function queueUpgrade(id: string | null) {
+  useRoverArm.setState({ queued: id })
+}
 
 function now(): number {
   return typeof performance === 'undefined' ? Date.now() / 1000 : performance.now() / 1000
