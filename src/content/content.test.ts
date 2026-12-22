@@ -46,8 +46,9 @@ describe('content files', () => {
     expect(chain).toHaveLength(53)
     for (const def of defs) {
       expect(def.purpose.length, def.id).toBeGreaterThan(0)
-      // Rescues pay nothing: Percy moving again is the reward.
-      if (def.ending || def.urgent === 'rescue') expect(def.insight, def.id).toBe(0)
+      // Rescues pay nothing: Percy moving again is the reward. A workshop tutorial pays in the part it fits.
+      const tutorial = def.shots.every((shot) => shot.check === 'install')
+      if (def.ending || def.urgent === 'rescue' || tutorial) expect(def.insight, def.id).toBe(0)
       else expect(def.insight, def.id).toBeGreaterThan(0)
     }
     expect(defs.filter((def) => def.ending).map((def) => def.id)).toEqual(['the-source'])
@@ -157,8 +158,8 @@ describe('the main path', () => {
     }
   })
 
-  it('spends nothing at the pad and Silt Flats without the scoop: the first upgrade is the scoop', () => {
-    for (const def of upgradeDefs.filter((upgrade) => upgrade.stop <= 1 && upgrade.id !== 'scoop-1')) {
+  it('spends nothing at the pad and Silt Flats without the scoop, except the Insight-only backup cell and scoop', () => {
+    for (const def of upgradeDefs.filter((upgrade) => upgrade.stop <= 1 && upgrade.id !== 'scoop-1' && upgrade.id !== 'backup-cell')) {
       expect(Object.keys(def.materials ?? {}).length, def.id).toBeGreaterThan(0)
       // Every deposit at Silt Flats needs the scoop.
       for (const id of Object.keys(def.materials ?? {})) {
@@ -166,6 +167,7 @@ describe('the main path', () => {
       }
     }
     expect(upgradeOf('scoop-1').materials).toBeUndefined()
+    expect(upgradeOf('backup-cell').materials).toBeUndefined()
   })
 
   /**

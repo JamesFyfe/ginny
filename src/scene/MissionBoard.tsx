@@ -39,7 +39,8 @@ import { bearingTo, compassPoint } from '../game/compass.ts'
 import { dustDevilAt, dustDevilSubject } from '../game/dustDevil.ts'
 import { useSandbox } from '../state/sandbox.ts'
 import { linkBytesPerSecond, signalBars, signalMaxBars, transferRemainingSeconds } from '../game/transfer.ts'
-import { maxZoomFor, missingMaterials, missingPrerequisite, radioFor, upgradeById } from '../game/upgrades.ts'
+import { maxZoomFor, missingMaterials, missingPrerequisite, powerFor, radioFor, upgradeById } from '../game/upgrades.ts'
+import { batteryFraction } from '../game/power.ts'
 import { clampZoom, zoomReachScale } from '../game/zoom.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { hudShutterContext, useFlightHud, type HudState } from './hud.ts'
@@ -648,6 +649,16 @@ function shotReadout(
   if (target && radius !== undefined && distance > radius && (!rendezvous || shot.landed)) {
     return { text: away, good: false }
   }
+  if (shot.check === 'reach') {
+    const height = shot.reachAgl ?? 0
+    return hud.airborne ? { text: `${hud.agl.toFixed(1)} / ${height} m`, good: hud.agl >= height } : { text: `Climb to ${height} m`, good: false }
+  }
+  if (shot.check === 'charge') {
+    const percent = Math.round(batteryFraction(live.batteryWh, powerFor(live)) * 100)
+    return { text: `${percent} / ${Math.round((shot.chargeFraction ?? 1) * 100)}%`, good: false }
+  }
+  if (shot.check === 'install') return { text: hud.onPad ? 'E' : "Land on Percy's pad", good: hud.onPad }
+  if (shot.ground && hud.onPad) return { text: 'Land on the ground', good: false }
   if (shot.arrive) {
     const climbing = shot.climb !== undefined && live.peakAgl < shot.climb
     const text = climbing ? (hud.grounded ? `Climb to ${shot.climb} m` : `${hud.agl.toFixed(1)} / ${shot.climb} m`) : 'Land'

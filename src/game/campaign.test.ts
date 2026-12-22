@@ -177,7 +177,7 @@ describe('test flight loop', () => {
     expect(late.notice).toMatch(new RegExp(`^Check on Percy complete\\. Insight \\+${base('test-flight')}\\.`))
   })
 
-  it('completes the five-metre hop on landing after climbing to 5 m, anywhere', () => {
+  it('completes the first hop: reach 5 m, then land on the ground, not the pad', () => {
     const opened = withComplete(createCampaign(), ['test-flight'])
     const hop = (state: Campaign) => state.missions.find((mission) => mission.id === 'five-metre-hop')?.status
     const at = { x: 30, z: 30 }
@@ -185,7 +185,10 @@ describe('test flight loop', () => {
     const low = stepCampaign(opened, { ...tick(1), airborne: true, agl: 4, craft: { ...at, agl: 4 } })
     expect(hop(stepCampaign(low, { ...tick(1), grounded: true, craft: { ...at, agl: 0 } }))).toBe('available')
     const high = stepCampaign(opened, { ...tick(1), airborne: true, agl: 5.2, craft: { ...at, agl: 5.2 } })
-    expect(hop(high)).toBe('available')
+    expect(hop(high)).toBe('active')
+    // Percy's pad does not count.
+    const pad = stepCampaign(high, { ...tick(1), grounded: true, onPad: true, craft: { ...at, agl: 0 } })
+    expect(hop(pad)).toBe('active')
     const landed = stepCampaign(high, { ...tick(1), grounded: true, craft: { ...at, agl: 0 } })
     expect(hop(landed)).toBe('complete')
     expect(landed.outbound).toEqual([])
@@ -254,7 +257,7 @@ describe('missions in general', () => {
   it('keeps the current mission\'s pictures and will not focus a locked one', () => {
     let campaign = takePhoto(tracksReady(), over('tracks-1'))
     expect(status(campaign, 'dust-devil-tracks')).toBe('active')
-    expect(focusMission(campaign, 'percy-on-the-move')).toBe(campaign)
+    expect(focusMission(campaign, 'backup-cell')).toBe(campaign)
     expect(campaign.missions.find((mission) => mission.id === 'dust-devil-tracks')?.taken).toEqual([0])
     expect(focusMission(campaign, 'float-rock')).toBe(campaign)
   })
@@ -263,7 +266,7 @@ describe('missions in general', () => {
     const campaign = tracksReady()
     const shot = takePhoto(campaign, over('tracks-1'))
     expect(status(shot, 'dust-devil-tracks')).toBe('active')
-    expect(status(shot, 'percy-on-the-move')).toBe('locked')
+    expect(status(shot, 'backup-cell')).toBe('locked')
   })
 
   it("opens the next chain mission when the rover arrives, and upgrade missions once they are owned", () => {
@@ -274,19 +277,23 @@ describe('missions in general', () => {
       'land-on-pad',
       'ventifacts',
       'dust-devil-tracks',
-      'percy-on-the-move',
     ])
-    const atStop = stepCampaign({ ...padDone, rover: { ...padDone.rover, stop: 1 } }, tick(1))
-    // The spherules need the scoop; everything else at the stop follows them, one at a time.
-    expect(status(atStop, 'spherule-patch')).toBe('locked')
-    expect(status(atStop, 'pedestal-crater')).toBe('locked')
+    // The tutorial completes once the backup cell is fitted.
+    expect(status(padDone, 'backup-cell')).toBe('available')
+    const fitted = stepCampaign({ ...padDone, owned: ['backup-cell'] }, tick(1))
+    expect(status(fitted, 'backup-cell')).toBe('complete')
+    // The basalt sand needs the scoop.
+    expect(status(fitted, 'basalt-sand')).toBe('locked')
+    const scoop = stepCampaign({ ...fitted, owned: ['backup-cell', 'scoop-1'] }, tick(1))
+    expect(status(scoop, 'basalt-sand')).toBe('available')
+    const sanded = withComplete(scoop, ['basalt-sand'])
+    // Everything at Silt Flats waits for Percy there, then follows the spherules, one at a time.
+    expect(status(sanded, 'spherule-patch')).toBe('locked')
+    const atStop = stepCampaign({ ...sanded, rover: { ...sanded.rover, stop: 1 } }, tick(1))
+    expect(status(atStop, 'spherule-patch')).toBe('available')
     expect(status(atStop, 'float-rock')).toBe('locked')
-    const scoop = stepCampaign({ ...atStop, owned: ['scoop-1'] }, tick(1))
-    expect(status(scoop, 'spherule-patch')).toBe('available')
-    expect(status(scoop, 'float-rock')).toBe('locked')
-    const sampled = withComplete(scoop, ['spherule-patch'])
-    expect(status(sampled, 'basalt-sand')).toBe('available')
-    expect(status(sampled, 'float-rock')).toBe('locked')
+    const sampled = withComplete(atStop, ['spherule-patch'])
+    expect(status(sampled, 'float-rock')).toBe('available')
     expect(status(sampled, 'pedestal-crater')).toBe('locked')
     expect(status(sampled, 'secondary-chain')).toBe('locked')
   })

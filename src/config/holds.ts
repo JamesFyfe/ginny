@@ -39,7 +39,7 @@ export const percyHolds: Readonly<Record<string, PercyHold>> = Object.fromEntrie
     const hold: PercyHold = { area: areaName(stop), stop, required }
     if (canyonFloorMissions.includes(mission.id)) hold.canyon = stop === 6 ? 'mouth' : 'rim'
     if (!required && !mission.urgent) {
-      const photo = mission.shots.find((shot) => shot.frame === 'rover' && 'site' in shot && shot.site !== 'rover')
+      const photo = mission.shots.find((shot) => 'frame' in shot && shot.frame === 'rover' && 'site' in shot && shot.site !== 'rover')
       if (photo && 'site' in photo && photo.site) hold.rendezvous = photo.site
     }
     return [mission.id, hold]

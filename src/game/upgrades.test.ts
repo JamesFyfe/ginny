@@ -116,13 +116,14 @@ describe('upgrade content', () => {
 describe('offers and buying', () => {
   it('offers by rover stop, only a few at a time early on', () => {
     const pad = campaign()
-    expect(offeredUpgrades(pad).map((def) => def.id)).toEqual(['scoop-1'])
+    expect(offeredUpgrades(pad).map((def) => def.id)).toEqual(['scoop-1', 'backup-cell'])
     expect(upcomingUpgrades(pad).map((def) => def.id)).toContain('battery-pack')
     const silt = campaign({ rover: atStop(1) })
-    expect(offeredUpgrades(silt).map((def) => def.id)).toEqual(['scoop-1', 'legs-thick', 'battery-pack'])
+    expect(offeredUpgrades(silt).map((def) => def.id)).toEqual(['scoop-1', 'backup-cell', 'legs-thick', 'battery-pack'])
     const knolls = campaign({ rover: atStop(2) })
     expect(offeredUpgrades(knolls).map((def) => def.id)).toEqual([
       'scoop-1',
+      'backup-cell',
       'legs-thick',
       'battery-pack',
       'rack-1',
@@ -132,7 +133,7 @@ describe('offers and buying', () => {
 
   it('the workshop shows only what is on offer and not yet installed', () => {
     const c = campaign({ owned: ['antenna-mast'], rover: atStop(2) })
-    expect(availableUpgrades(c).map((def) => def.id)).toEqual(['scoop-1', 'legs-thick', 'battery-pack', 'rack-1'])
+    expect(availableUpgrades(c).map((def) => def.id)).toEqual(['scoop-1', 'backup-cell', 'legs-thick', 'battery-pack', 'rack-1'])
   })
 
   it('names what a newly reached stop offers', () => {
@@ -250,20 +251,21 @@ describe('offers and buying', () => {
     expect([...ownedParts(['rotors-1', 'battery-pack', 'bogus'])].sort()).toEqual(['battery', 'rotors'])
   })
 
-  it('when Spherule patch opens, the scoop is the only affordable buy', () => {
-    const padInsight = missions.filter((mission) => mission.stop === 0).reduce((sum, mission) => sum + mission.insight, 0)
+  it('the pad pays for the backup cell and the scoop, the only buys before the first sample', () => {
+    const padInsight = missions.filter((mission) => mission.stop === 0 && mission.id !== 'basalt-sand').reduce((sum, mission) => sum + mission.insight, 0)
     const scoop = def('scoop-1')
+    expect(padInsight).toBeGreaterThanOrEqual(scoop.cost + def('backup-cell').cost)
     expect(padInsight).toBeGreaterThanOrEqual(scoop.cost)
     // Sand and glass at Silt Flats need the scoop, so the store is still empty here.
     const atSpherule = campaign({ insight: padInsight, rover: atStop(1) })
     const affordable = availableUpgrades(atSpherule).filter((upgrade) => buyCheck(atSpherule, upgrade.id) === 'ok')
-    expect(affordable.map((upgrade) => upgrade.id)).toEqual(['scoop-1'])
-    const afterScoop = { ...atSpherule, insight: padInsight - scoop.cost, owned: ['scoop-1'] }
+    expect(affordable.map((upgrade) => upgrade.id)).toEqual(['scoop-1', 'backup-cell'])
+    const afterScoop = { ...atSpherule, insight: padInsight - scoop.cost - def('backup-cell').cost, owned: ['scoop-1', 'backup-cell'] }
     expect(availableUpgrades(afterScoop).filter((upgrade) => buyCheck(afterScoop, upgrade.id) === 'ok')).toEqual([])
   })
 
   it('keeps pad, Silt Flats and Knolls prices in the early Insight range', () => {
-    for (const upgrade of upgrades.filter((item) => item.stop <= 2)) {
+    for (const upgrade of upgrades.filter((item) => item.stop <= 2 && item.id !== 'backup-cell')) {
       expect(upgrade.cost, upgrade.id).toBeGreaterThanOrEqual(2)
       expect(upgrade.cost, upgrade.id).toBeLessThanOrEqual(10)
     }
@@ -450,6 +452,7 @@ describe('panel dust', () => {
 
 const parts: [id: string, stop: number, cost: number, materials?: Record<string, number>][] = [
   ['scoop-1', 0, 10],
+  ['backup-cell', 0, 15, undefined],
   ['legs-thick', 1, 8, { 'basalt-sand': 1 }],
   ['battery-pack', 1, 10, { 'basalt-sand': 1 }],
   ['rack-1', 2, 8, { 'basalt-sand': 2 }],
@@ -477,7 +480,7 @@ const parts: [id: string, stop: number, cost: number, materials?: Record<string,
 ]
 
 describe('the upgrade list', () => {
-  it('has all 25 upgrades with their stops, costs and materials', () => {
+  it('has all 26 upgrades with their stops, costs and materials', () => {
     expect(upgrades.map((def) => [def.id, def.stop, def.cost, def.materials])).toEqual(
       parts.map(([id, stop, cost, materials]) => [id, stop, cost, materials]),
     )
@@ -501,9 +504,10 @@ describe('the upgrade list', () => {
     }
   })
 
-  it('needs no material for the first upgrade, the scoop, and a material for every other', () => {
+  it('needs no material for the scoop and the backup cell, and a material for every other', () => {
     expect(def('scoop-1').materials).toBeUndefined()
-    for (const upgrade of upgrades) if (upgrade.id !== 'scoop-1') expect(upgrade.materials, upgrade.id).toBeDefined()
+    expect(def('backup-cell').materials).toBeUndefined()
+    for (const upgrade of upgrades) if (upgrade.id !== 'scoop-1' && upgrade.id !== 'backup-cell') expect(upgrade.materials, upgrade.id).toBeDefined()
   })
 
   it('refuses a buy without its materials, and uses them up once bought', () => {

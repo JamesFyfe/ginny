@@ -20,6 +20,8 @@ import {
   stepCampaign,
   isEnded,
   landAt,
+  meetChecks,
+  refreshMissions,
   takePhoto,
   takeSampleNow,
   toggleLight,
@@ -34,7 +36,7 @@ import { terrainHeight } from './terrain.ts'
 import { clockAt, sunAt } from './time.ts'
 import { depositRemaining } from './deposits.ts'
 import { discardMaterial } from './lab.ts'
-import { buyCheck, buyUpgrade, hasLandingLight, missingMaterials, toolsFor, upgradeById } from './upgrades.ts'
+import { buyCheck, buyUpgrade, hasLandingLight, missingMaterials, powerFor, toolsFor, upgradeById } from './upgrades.ts'
 import { collectDeposit } from '../test/campaigns.ts'
 
 /** docs/upgrades.md, "Required purchases on the main path", in order. */
@@ -76,7 +78,7 @@ function untilNight(campaign: Campaign): Campaign {
 
 /** Test deliberately late arrivals as well as opening a rescue during a chain job. */
 function waitForPercy(campaign: Campaign, def: MissionDef, shot: ShotDef): Campaign {
-  if (def.percyHold || def.urgent) return campaign
+  if (def.percyHold || def.urgent || shot.frame !== 'rover') return campaign
   const hold = currentHold(campaign.missions)
   expect(hold.missionId).toBe(def.id)
   const next = waitSeconds(campaign, 3 * timeTuning.solSeconds, beside)
@@ -109,7 +111,7 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
     next = waitForPercy(next, def, shot)
     const at = where(shot, next)
     const label = `${def.id} / ${shot.label}`
-    if (shot.landed || shot.arrive || shot.sample) {
+    if ((shot.landed || shot.arrive || shot.sample) && !shot.check) {
       expect(slopeAt(at.x, at.z), `${label}: the site is not landable`).toBeLessThan(12)
     }
     if (shot.night) next = untilNight(next)
@@ -117,7 +119,10 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
       expect(hasLandingLight(next.owned), `${label}: needs the landing light`).toBe(true)
       next = toggleLight(next)
     }
-    if (shot.arrive) {
+    if (shot.check === 'reach') next = meetChecks(next, true, shot.reachAgl!)
+    else if (shot.check === 'charge') next = meetChecks({ ...next, batteryWh: powerFor(next).capacityWh }, false, 0)
+    else if (shot.check === 'install') next = meetChecks(refreshMissions(buyUpgrade(next, shot.installId!)), false, 0)
+    else if (shot.arrive) {
       if (shot.climb !== undefined) next = { ...next, peakAgl: shot.climb }
       const rover = roverPose(next.rover)
       const onPad = shot.fromPad === true || shot.site === 'rover'

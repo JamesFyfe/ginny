@@ -9,6 +9,15 @@
     "effects": { "scoop": 1, "massKg": 0.01 }
   },
   {
+    "id": "backup-cell",
+    "name": "Backup cell",
+    "part": "battery",
+    "description": "A spare battery cell Percy carried from Earth in case Ginny's pack wore out on the way. Strapped in beside the stock pack, it adds a little range for a little weight. The first thing Percy's arm fits.",
+    "cost": 15,
+    "stop": 0,
+    "effects": { "capacityWh": 2, "massKg": 0.01 }
+  },
+  {
     "id": "legs-thick",
     "name": "Thicker legs",
     "part": "legs",

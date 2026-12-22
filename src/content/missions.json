@@ -20,17 +20,21 @@
   },
   {
     "id": "five-metre-hop",
-    "title": "Five-metre hop",
-    "briefing": "Time to fly properly. Hold Space to lift off, climb to 5 metres, then ease off the power and settle back down anywhere, on the ground or on Percy's pad.",
-    "objective": "Climb to 5 m, then land anywhere.",
+    "title": "First hop",
+    "briefing": "Time to fly properly. Hold Space to lift off and climb to 5 metres, then ease off the power and settle back onto the ground. Percy's pad does not count for this one.",
+    "objective": "Climb to 5 m, then land on the ground.",
     "stop": 0,
     "purpose": ["capability"],
     "requires": ["test-flight"],
     "shots": [
       {
-        "label": "Climb to 5 m, then land",
-        "climb": 5,
-        "arrive": true
+        "label": "Climb to 5 m",
+        "reach": 5
+      },
+      {
+        "label": "Land on the ground",
+        "arrive": true,
+        "ground": true
       }
     ],
     "insight": 2
@@ -55,9 +59,9 @@
   },
   {
     "id": "land-on-pad",
-    "title": "Land on Percy's pad",
-    "briefing": "From the ridge, fly {dist:first-hop>pad} {dir:first-hop>pad} back to Percy. A round deck opens over its rear wheels as you approach. Land between the green lights and stop the rotors to charge, deliver samples and use the workshop.",
-    "objective": "Land on Percy's deck pad.",
+    "title": "Land on Percy and charge",
+    "briefing": "From the ridge, fly {dist:first-hop>pad} {dir:first-hop>pad} back to Percy. A round deck opens over its rear wheels as you approach. Land between the green lights and stop the rotors: the pad charger rises and plugs in. Charge to 90% before Percy sets off for Silt Flats. The pad is also where Percy charges you, takes samples and runs the workshop.",
+    "objective": "Land on Percy's deck pad and charge to 90%.",
     "stop": 0,
     "purpose": ["capability"],
     "requires": ["first-hop"],
@@ -66,6 +70,10 @@
         "label": "Land on Percy's pad",
         "arrive": true,
         "fromPad": true
+      },
+      {
+        "label": "Charge to 90%",
+        "charge": 0.9
       }
     ],
     "insight": 5
@@ -113,60 +121,30 @@
     "insight": 10
   },
   {
-    "id": "percy-on-the-move",
-    "title": "Percy on the move",
-    "briefing": "Percy is heading north-west across the plain to Silt Flats. Photograph it rolling, or catch it at the end of the drive beside the hummock. Land on its deck to ride along.",
-    "objective": "Photograph Percy on the drive or at Silt Flats.",
+    "id": "backup-cell",
+    "title": "Spare cell",
+    "briefing": "Percy carried a spare battery cell for you all the way from Earth. Land on its pad, stop the rotors, press E to open the workshop and fit the Backup cell. The workshop is where every later upgrade goes on.",
+    "objective": "Land on Percy's pad, press E and fit the Backup cell.",
     "stop": 0,
-    "purpose": ["capability", "percy"],
+    "purpose": ["capability", "upgrade"],
     "requires": ["dust-devil-tracks"],
     "percyHold": false,
     "shots": [
       {
-        "label": "Percy on the way to Silt Flats",
-        "site": "rover",
-        "frame": "rover",
-        "roverDriving": true,
-        "bytes": 1800000,
-        "arrivalStop": 1
+        "label": "Fit the Backup cell",
+        "install": "backup-cell"
       }
     ],
-    "insight": 8
-  },
-  {
-    "id": "spherule-patch",
-    "title": "Spherule patch",
-    "briefing": "The biggest dark stain of small round grains lies {dist:spherules} {dir:spherules} of Percy, beside the hummock. Land or hover low on it and scoop some. The glass is also workshop stock.",
-    "objective": "Scoop grains from the dark patch, then land on Percy's pad and stop the rotors.",
-    "stop": 1,
-    "purpose": ["story", "resource"],
-    "requires": ["percy-on-the-move"],
-    "upgrades": ["scoop-1"],
-    "sample": {
-      "id": "spherule-glass",
-      "material": "spherule-glass",
-      "name": "Spherule glass",
-      "minutes": 15,
-      "result": "The grains are glass beads, quenched from rock that melted in an impact and sprayed into the air as droplets. Their chemistry matches the deep rock of a big crater, not the silt they lie on, and the nearest crater big enough to throw them this far is Quarry, to the west. Nothing here says water yet: this is ground shaped by wind and impacts."
-    },
-    "shots": [
-      {
-        "label": "Scoop the grains",
-        "site": "spherules",
-        "radius": 4,
-        "sample": "scoop"
-      }
-    ],
-    "insight": 20
+    "insight": 0
   },
   {
     "id": "basalt-sand",
     "title": "Basalt sand",
-    "briefing": "A dark drift of basalt sand lies {dist:basalt-sand} {dir:basalt-sand} of Percy, north of the spherule stain. Scoop a cup for the workshop's extra battery pack.",
+    "briefing": "A dark drift of basalt sand lies {dist:basalt-sand} {dir:basalt-sand} of Percy. Buy the Sample scoop at the workshop, then land or hover low on the drift and press F to scoop a cup. Percy's arm takes it off you on the pad. The sand is workshop stock for legs and battery packs.",
     "objective": "Scoop the dark basalt-sand drift.",
-    "stop": 1,
+    "stop": 0,
     "purpose": ["resource", "upgrade"],
-    "requires": ["spherule-patch"],
+    "requires": ["backup-cell"],
     "upgrades": ["scoop-1"],
     "sample": {
       "id": "basalt-sand",
@@ -186,13 +164,39 @@
     "insight": 12
   },
   {
+    "id": "spherule-patch",
+    "title": "Spherule patch",
+    "briefing": "The biggest dark stain of small round grains lies {dist:spherules} {dir:spherules} of Percy, beside the hummock. Land or hover low on it and scoop some. The glass is also workshop stock.",
+    "objective": "Scoop grains from the dark patch, then land on Percy's pad and stop the rotors.",
+    "stop": 1,
+    "purpose": ["story", "resource"],
+    "requires": ["basalt-sand"],
+    "upgrades": ["scoop-1"],
+    "sample": {
+      "id": "spherule-glass",
+      "material": "spherule-glass",
+      "name": "Spherule glass",
+      "minutes": 15,
+      "result": "The grains are glass beads, quenched from rock that melted in an impact and sprayed into the air as droplets. Their chemistry matches the deep rock of a big crater, not the silt they lie on, and the nearest crater big enough to throw them this far is Quarry, to the west. Nothing here says water yet: this is ground shaped by wind and impacts."
+    },
+    "shots": [
+      {
+        "label": "Scoop the grains",
+        "site": "spherules",
+        "radius": 4,
+        "sample": "scoop"
+      }
+    ],
+    "insight": 20
+  },
+  {
     "id": "float-rock",
     "title": "Float rock",
     "briefing": "A lone black boulder {dist:float-rock} {dir:float-rock} of Percy matches none of the local rock. Photograph it, landed or from the air. It is too hard for the scoop.",
     "objective": "Photograph the dark boulder {dist:float-rock} {dir:float-rock}, landed or in the air.",
     "stop": 1,
     "purpose": ["story"],
-    "requires": ["basalt-sand"],
+    "requires": ["spherule-patch"],
     "shots": [
       {
         "label": "Photograph the boulder",

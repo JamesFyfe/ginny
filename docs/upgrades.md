@@ -21,6 +21,7 @@ Offer stop: pad 0, Silt Flats 1, Knolls 2, Quarry 3, Stillwater 4, Kite Butte 5,
 
 | Upgrade | id | Stop | Cost | Materials | Effect | Needed for |
 | --- | --- | --- | --- | --- | --- | --- |
+| Backup cell | `backup-cell` | 0 | 15 | | +2 Wh, +0.01 kg. A spare cell Percy carried; the workshop tutorial (Spare cell) fits it | |
 | Sample scoop | `scoop-1` | 0 | 10 | | Scoop loose material; carries 1. The only affordable buy when Spherule patch opens | Spherule patch, loose deposits |
 | Thicker legs | `legs-thick` | 1 | 8 | 1 basalt sand | Slightly harder landing stays safe; +0.03 kg | |
 | Extra battery pack | `battery-pack` | 1 | 10 | 1 basalt sand | +3 Wh, +0.08 kg. Stacks | |

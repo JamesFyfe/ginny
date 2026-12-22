@@ -142,11 +142,11 @@ describe('the opening flights', () => {
     expect(missionStatus(campaign, 'land-on-pad')).toBe('locked')
   }, 30000)
 
-  it('completes it landed back on the pad too', async () => {
+  it('does not complete it landed back on the pad: the hop ends on the ground', async () => {
     const { rover, state, campaign, landed } = await hop(0)
     expect(landed).toBe(true)
     expect(onRoverPad(rover, state.position)).toBe(true)
-    expect(hopStatus(campaign)).toBe('complete')
+    expect(hopStatus(campaign)).toBe('active')
     // The pad landing of the hop is not Land on Percy's pad: that job comes after the hill.
     expect(missionStatus(campaign, 'land-on-pad')).toBe('locked')
   }, 30000)

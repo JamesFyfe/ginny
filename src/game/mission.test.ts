@@ -125,7 +125,10 @@ describe('parseMissions', () => {
   })
 
   it('needs Percy driving for a roverDriving picture', () => {
-    const shot = def('percy-on-the-move').shots[0]
+    const [driving] = parseMissions([
+      { ...minimal, shots: [{ label: 'Percy on the way', site: 'rover', frame: 'rover', roverDriving: true, bytes: 1, arrivalStop: 1 }] },
+    ])
+    const shot = driving.shots[0]
     const percy = { ...rover, y: 1 }
     const at = ctx({ x: rover.x + 10, z: rover.z, agl: 6, rover: percy, view: lookAt(rover.x + 10, 7, rover.z, rover.x, 1, rover.z) })
     expect(judgeShot(shot, at)).toMatchObject({ ok: false, reason: 'rover-idle' })
@@ -154,7 +157,7 @@ describe('parseMissions', () => {
         if (shot.site && shot.site !== 'rover') expect(sites).toHaveProperty(shot.site)
         if (shot.arrive || shot.sample) {
           // Arrivals are landings; samples are landed or a low hover, judged by the arm's reach.
-          expect(shot).toMatchObject({ landed: Boolean(shot.arrive), bytes: 0 })
+          expect(shot).toMatchObject({ landed: Boolean(shot.arrive && !shot.check), bytes: 0 })
           continue
         }
         expect(shot.bytes).toBeGreaterThan(0)
@@ -163,11 +166,17 @@ describe('parseMissions', () => {
     expect(def('dust-devil-tracks').shots.map((shot) => shot.site)).toEqual(['tracks-1', 'tracks-2'])
     expect(def('secondary-chain')).toMatchObject({ stop: 1, requires: ['pedestal-crater'], upgrades: [] })
     // The float rock is a picture only, from the ground or the air; the spherules are a sample only.
-    expect(def('float-rock')).toMatchObject({ upgrades: [], requires: ['basalt-sand'] })
+    expect(def('float-rock')).toMatchObject({ upgrades: [], requires: ['spherule-patch'] })
     expect(def('float-rock').shots).toEqual([expect.objectContaining({ orLanded: true, landed: false })])
     expect(def('spherule-patch').shots).toEqual([expect.objectContaining({ sample: 'scoop' })])
     expect(def('secondary-chain').briefing).toMatch(/Quarry/)
     expect(def('land-on-pad').shots[0]).toMatchObject({ arrive: true, fromPad: true })
+    expect(def('land-on-pad').shots[1]).toMatchObject({ check: 'charge', chargeFraction: 0.9 })
+    expect(def('five-metre-hop').shots).toEqual([
+      expect.objectContaining({ check: 'reach', reachAgl: 5 }),
+      expect.objectContaining({ arrive: true, ground: true }),
+    ])
+    expect(def('backup-cell').shots).toEqual([expect.objectContaining({ check: 'install', installId: 'backup-cell' })])
   })
 })
 
@@ -195,11 +204,11 @@ describe('availability', () => {
     const states = initialMissions(missions)
     expect(lockReasons(def('spherule-patch'), states, 0, [])).toEqual([
       { kind: 'stop', stop: 1 },
-      { kind: 'mission', id: 'percy-on-the-move' },
+      { kind: 'mission', id: 'basalt-sand' },
       { kind: 'upgrade', id: 'scoop-1' },
     ])
-    expect(lockReasons(def('spherule-patch'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'percy-on-the-move' }])
-    expect(lockReasons(def('float-rock'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'basalt-sand' }])
+    expect(lockReasons(def('spherule-patch'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'basalt-sand' }])
+    expect(lockReasons(def('float-rock'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'spherule-patch' }])
     expect(lockReasons(def('secondary-chain'), states, 0, [])).toEqual([
       { kind: 'stop', stop: 1 },
       { kind: 'mission', id: 'pedestal-crater' },

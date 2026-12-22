@@ -35,6 +35,7 @@ import { materialName, type MaterialCounts } from './materials.ts'
 import { messagesFor, type StoryEvent, type TeamMessage } from './story.ts'
 import {
   arrivalsAt,
+  checksMet,
   expireMissions,
   focusedMission,
   initialMissions,
@@ -930,6 +931,7 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
     tick.airborne || spinning ? refreshMissions(stepped) : advanceOutbound(stepped, gameDt, tick.roverDistance)
   // On the ground the climb so far is spent: the next arrive shot with a climb needs a new flight.
   if (tick.grounded && tick.craft) next = { ...landAt(next, tick.craft.x, tick.craft.z, tick.onPad === true), peakAgl: 0 }
+  next = meetChecks(next, tick.airborne === true, tick.agl ?? 0)
   next = labStep(next)
   // On the pad with the rotors stopped, Percy takes a carried sample with no key press.
   next = autoHandOver(next, onPad, !spinning)
@@ -1008,6 +1010,22 @@ function labStep(campaign: Campaign): Campaign {
  */
 export function landAt(campaign: Campaign, x: number, z: number, onPad = false): Campaign {
   const hits = arrivalsAt(campaign.missions, missions, x, z, roverPose(campaign.rover), campaign.peakAgl, onPad)
+  return recordNoFileSteps(campaign, hits)
+}
+
+/** Condition steps (reach a height, charge, fit an upgrade) that hold now complete on the spot. */
+export function meetChecks(campaign: Campaign, airborne: boolean, agl: number): Campaign {
+  const hits = checksMet(campaign.missions, missions, {
+    airborne,
+    agl,
+    batteryFraction: batteryFraction(campaign.batteryWh, powerFor(campaign)),
+    owned: campaign.owned,
+  })
+  return recordNoFileSteps(campaign, hits)
+}
+
+/** Steps with no file: record them; a mission whose last step that was, with nothing left to send, pays at once. */
+function recordNoFileSteps(campaign: Campaign, hits: readonly { def: MissionDef; index: number }[]): Campaign {
   if (hits.length === 0) return campaign
   let states = campaign.missions
   let insight = campaign.insight

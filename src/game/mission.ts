@@ -119,6 +119,18 @@ export type ShotDef = {
    * to reach this height above the ground, m. With no site, it lands anywhere.
    */
   climb?: number
+  /** An arrive shot that refuses Percy's deck pad: the landing must be on the ground. */
+  ground?: boolean
+  /**
+   * A step with no picture and no landing: done the moment its condition holds.
+   * `reach`: climb to `reachAgl` m above the ground. `charge`: the pack at or above
+   * `chargeFraction`. `install`: the upgrade `installId` fitted. Stored as an arrive
+   * shot (no file) that a landing never completes.
+   */
+  check?: 'reach' | 'charge' | 'install'
+  reachAgl?: number
+  chargeFraction?: number
+  installId?: string
   /** File size of the picture. 0 for an arrive shot. */
   bytes: number
   /**
@@ -346,11 +358,31 @@ function stringList(obj: Record<string, unknown>, key: string, label: string): s
   return [...(value as string[])]
 }
 
+/** A condition step: reach a height, charge the pack, or fit an upgrade. Nothing else may be set. */
+function parseCheck(raw: Record<string, unknown>, label: string, checks: readonly ('reach' | 'charge' | 'install')[]): ShotDef {
+  if (checks.length > 1) throw new Error(`${label}: one of "reach", "charge" or "install"`)
+  const extra = Object.keys(raw).filter((key) => key !== 'label' && key !== checks[0])
+  if (extra.length > 0) throw new Error(`${label}: a "${checks[0]}" step takes only a label, not ${extra.join(', ')}`)
+  const shot: ShotDef = { label: requireString(raw, 'label', label), landed: false, bytes: 0, arrive: true, check: checks[0] }
+  if (checks[0] === 'reach') {
+    shot.reachAgl = requireNumber(raw, 'reach', label)
+    if (shot.reachAgl <= 0) throw new Error(`${label}: "reach" must be positive`)
+  } else if (checks[0] === 'charge') {
+    shot.chargeFraction = requireNumber(raw, 'charge', label)
+    if (shot.chargeFraction <= 0 || shot.chargeFraction > 1) throw new Error(`${label}: "charge" is a fraction of the pack, 0 to 1`)
+  } else {
+    shot.installId = requireString(raw, 'install', label)
+  }
+  return shot
+}
+
 function parseShot(raw: unknown, label: string): ShotDef {
   if (!isRecord(raw)) throw new Error(`${label} must be an object`)
   if (raw.arrive !== undefined && typeof raw.arrive !== 'boolean') {
     throw new Error(`${label}: "arrive" must be true or false`)
   }
+  const checks = (['reach', 'charge', 'install'] as const).filter((key) => raw[key] !== undefined)
+  if (checks.length > 0) return parseCheck(raw, label, checks)
   const arrive = raw.arrive === true
   // A sample shot takes no picture, so it has no file either.
   const noFile = arrive || raw.sample !== undefined
@@ -359,10 +391,15 @@ function parseShot(raw: unknown, label: string): ShotDef {
     landed: arrive,
     bytes: noFile ? 0 : requireNumber(raw, 'bytes', label),
   }
+  if (raw.ground !== undefined) {
+    if (raw.ground !== true || !arrive) throw new Error(`${label}: "ground" is true on an arrive shot`)
+    if (raw.fromPad !== undefined) throw new Error(`${label}: "ground" and "fromPad" disagree`)
+    shot.ground = true
+  }
   if (arrive) {
     shot.arrive = true
-    if (raw.site === undefined && raw.climb === undefined && raw.fromPad !== true) {
-      throw new Error(`${label}: "arrive" needs a "site", a "climb" or "fromPad"`)
+    if (raw.site === undefined && raw.climb === undefined && raw.fromPad !== true && raw.ground !== true) {
+      throw new Error(`${label}: "arrive" needs a "site", a "climb", "fromPad" or "ground"`)
     }
     if (raw.bytes !== undefined) throw new Error(`${label}: an arrive shot has no file, so no "bytes"`)
     if (raw.frame !== undefined) throw new Error(`${label}: an arrive shot takes no picture, so no "frame"`)
@@ -973,6 +1010,7 @@ function metres(value: number): string {
  */
 export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   if (ctx.crashed) return { ok: false, reason: 'crashed', message: 'The helicopter is down.' }
+  if (shot.check) return { ok: false, reason: 'arrive', message: `No picture needed. ${shot.label}.` }
   if (shot.arrive) {
     const target = shotTarget(shot, ctx.rover, ctx.dustDevil)
     const where = target ? ` within ${shot.radius} m of ${target.label === 'The rover' ? 'the rover' : target.label}` : ''
@@ -1303,8 +1341,9 @@ export function arrivalsAt(
   for (const { def, state } of openMissions(states, defs)) {
     for (const index of openShots(def, state)) {
       const shot = def.shots[index]
-      if (!shot.arrive) continue
+      if (!shot.arrive || shot.check) continue
       if (shot.climb !== undefined && peakAgl < shot.climb) continue
+      if (shot.ground && onPad) continue
       const padLanding = shot.fromPad === true || shot.site === roverSite
       if (padLanding) {
         if (onPad) found.push({ def, index })
@@ -1313,6 +1352,30 @@ export function arrivalsAt(
       const distance = shotDistance(shot, { x, z, rover })
       const inside = shot.site === undefined || (distance != null && shot.radius !== undefined && distance <= shot.radius)
       if (inside) found.push({ def, index })
+    }
+  }
+  return found
+}
+
+/** What the condition steps look at, each tick. */
+export type CheckContext = { airborne: boolean; agl: number; batteryFraction: number; owned: readonly string[] }
+
+/** Condition steps (`check`) on the board that hold right now, by mission. */
+export function checksMet(
+  states: readonly MissionState[],
+  defs: readonly MissionDef[],
+  ctx: CheckContext,
+): { def: MissionDef; index: number }[] {
+  const found: { def: MissionDef; index: number }[] = []
+  for (const { def, state } of openMissions(states, defs)) {
+    for (const index of openShots(def, state)) {
+      const shot = def.shots[index]
+      if (!shot.check) continue
+      const met =
+        shot.check === 'reach' ? ctx.airborne && ctx.agl >= (shot.reachAgl ?? Infinity)
+          : shot.check === 'charge' ? ctx.batteryFraction >= (shot.chargeFraction ?? Infinity) - 1e-6
+            : ctx.owned.includes(shot.installId ?? '')
+      if (met) found.push({ def, index })
     }
   }
   return found

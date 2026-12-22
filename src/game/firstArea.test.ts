@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { siteById, sites } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
-import { createCampaign, landAt, refreshMissions, stepCampaign, takePhoto, takeSampleNow, waitSeconds, type Campaign } from './campaign.ts'
+import { createCampaign, landAt, meetChecks, refreshMissions, stepCampaign, takePhoto, takeSampleNow, waitSeconds, type Campaign } from './campaign.ts'
 import { missionById, missions, shotSubject, subjectSize, type ShutterContext } from './mission.ts'
 import { missionTuning } from '../config/campaign.ts'
 import { roverPose } from './rover.ts'
@@ -14,7 +14,9 @@ import { availableUpgrades, buyCheck, buyUpgrade, upgrades } from './upgrades.ts
 import { terrainHeight } from './terrain.ts'
 
 const beside = 4
-const padChain = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'dust-devil-tracks', 'percy-on-the-move'] as const
+const padChain = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'dust-devil-tracks', 'backup-cell', 'basalt-sand'] as const
+/** The flying lessons: small pay, before the workshop tutorial and the first sample. */
+const lessons = padChain.slice(0, 6)
 
 function status(campaign: Campaign, id: string) {
   return campaign.missions.find((mission) => mission.id === id)?.status
@@ -27,7 +29,19 @@ function fly(campaign: Campaign, id: string): Campaign {
   const def = missionById(missions, id)!
   for (const shot of def.shots) {
     const rover = roverPose(next.rover)
-    const at = shot.site === 'rover' ? rover : shot.site ? siteById(shot.site)! : { x: 0, z: 0 }
+    const at = shot.site === 'rover' ? rover : shot.site ? siteById(shot.site)! : { x: 30, z: 30 }
+    if (shot.check === 'reach') {
+      next = meetChecks(next, true, shot.reachAgl!)
+      continue
+    }
+    if (shot.check === 'charge') {
+      next = meetChecks({ ...next, batteryWh: 1000 }, false, 0)
+      continue
+    }
+    if (shot.check === 'install') {
+      next = meetChecks(refreshMissions(buyUpgrade(next, shot.installId!)), false, 0)
+      continue
+    }
     if (shot.arrive) {
       // No picture: setting down at the destination is the whole shot.
       if (shot.climb !== undefined) next = { ...next, peakAgl: shot.climb }
@@ -113,7 +127,7 @@ function affordable(campaign: Campaign) {
 
 describe('first area playthrough', () => {
   it('keeps early Insight small and the west ridge landable', () => {
-    for (const id of padChain) {
+    for (const id of lessons) {
       const def = missionById(missions, id)
       expect(def, id).toBeDefined()
       expect(def!.insight, id).toBeGreaterThanOrEqual(2)
@@ -125,7 +139,9 @@ describe('first area playthrough', () => {
     expect(missionById(missions, 'land-on-pad')?.requires).toEqual(['first-hop'])
     expect(missionById(missions, 'ventifacts')?.requires).toEqual(['land-on-pad'])
     expect(missionById(missions, 'dust-devil-tracks')?.requires).toEqual(['ventifacts'])
-    expect(missionById(missions, 'percy-on-the-move')?.requires).toEqual(['dust-devil-tracks'])
+    expect(missionById(missions, 'backup-cell')?.requires).toEqual(['dust-devil-tracks'])
+    expect(missionById(missions, 'basalt-sand')?.requires).toEqual(['backup-cell'])
+    expect(missionById(missions, 'backup-cell')?.insight).toBe(0)
     const hill = sites['first-hop']
     expect(terrainHeight(hill.x, hill.z, terrainTuning)).toBeGreaterThan(5)
   })
@@ -138,45 +154,27 @@ describe('first area playthrough', () => {
     const besidePercy = landAt(game, rover.x + 1, rover.z, false)
     expect(status(besidePercy, 'land-on-pad')).toBe('available')
     const onPad = landAt(game, rover.x, rover.z, true)
-    expect(status(onPad, 'land-on-pad')).toBe('complete')
-  })
-
-  it('can still photograph Percy at Silt Flats after missing the entire drive', () => {
-    let game = createCampaign()
-    for (const id of padChain.slice(0, -1)) game = fly(game, id)
-    game = waitForStop(game, 1)
-    expect(status(game, 'percy-on-the-move')).toBe('available')
-    expect(status(game, 'spherule-patch')).toBe('locked')
-    game = fly(game, 'percy-on-the-move')
-    expect(affordable(game).map((part) => part.id)).toEqual(['scoop-1'])
-    game = refreshMissions(buyUpgrade(game, 'scoop-1'))
-    expect(status(game, 'spherule-patch')).toBe('available')
+    // Landing is the first step; charging to 90% is the second.
+    expect(status(onPad, 'land-on-pad')).toBe('active')
+    const charged = meetChecks({ ...onPad, batteryWh: 1000 }, false, 0)
+    expect(status(charged, 'land-on-pad')).toBe('complete')
   })
 
   it('runs from the pad to the rover leaving for the Knolls', () => {
     let game = createCampaign()
-
-    for (const id of padChain) {
-      game = fly(game, id)
-    }
-    expect(game.missions.find((m) => m.id === 'float-rock')?.status).toBe('locked')
-
+    for (const id of padChain.slice(0, 7)) game = fly(game, id)
+    // The workshop tutorial fitted the backup cell; the basalt sand needs the scoop.
+    expect(game.owned).toEqual(['backup-cell'])
+    expect(status(game, 'basalt-sand')).toBe('locked')
     const scoop = upgrades.find((upgrade) => upgrade.id === 'scoop-1')!
     expect(game.insight).toBeGreaterThanOrEqual(scoop.cost)
-    expect(buyCheck(game, 'scoop-1')).toBe('ok')
+    expect(affordable(game).map((upgrade) => upgrade.id)).toContain('scoop-1')
+    game = refreshMissions(buyUpgrade(game, 'scoop-1'))
+    game = fly(game, 'basalt-sand')
 
     game = waitForStop(game, 1)
-    // At Silt Flats the scoop is the only affordable buy; Spherule patch needs it.
-    expect(affordable(game).map((upgrade) => upgrade.id)).toEqual(['scoop-1'])
-
-    game = refreshMissions(buyUpgrade(game, 'scoop-1'))
-    expect(game.owned).toEqual(['scoop-1'])
-    expect(affordable(game)).toEqual([])
     expect(status(game, 'spherule-patch')).toBe('available')
-
-    game = fly(game, 'spherule-patch')
-    game = fly(game, 'basalt-sand')
-    for (const id of ['float-rock', 'pedestal-crater', 'secondary-chain']) {
+    for (const id of ['spherule-patch', 'float-rock', 'pedestal-crater', 'secondary-chain']) {
       game = fly(game, id)
     }
 

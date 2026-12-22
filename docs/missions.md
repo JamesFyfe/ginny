@@ -65,6 +65,8 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | `standOff` | With a framed site: the camera stays at least this far from the centre of every solid rock at the site (Ventifacts, 5 m) | Built |
 | `overhead` | With a frame, looking down at least 50° | Built |
 | `arrive` | No picture: landing inside the radius completes the shot, no file. The landing place is a visible hill, pad, ledge or shelf | Built |
+| `reach` / `charge` / `install` | A step with no picture and no landing, done the moment it holds: climb to a height, the pack at a fraction, an upgrade fitted. Only a label besides | Built |
+| `ground` | With `arrive`: the landing must be on the ground, not Percy's pad | Built |
 | `climb` | With `arrive`: the flight that ends in the landing must first reach this height (`peakAgl`, reset on the ground). With no site it lands anywhere | Built |
 | `roverWorking` | Percy is at a science stop with its arm on a rock | Built |
 | `roverDriving` | A picture of Percy while rolling, or after reaching the specified `arrivalStop` if the crossing was missed | Built |
@@ -110,14 +112,15 @@ Percy is parked beside the landing pad, and Ginny starts on the ground next to i
 | Mission | id | Purpose | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
 | Check on Percy | `test-flight` | Capability | Percy in the picture from where Ginny sits (`fromPad` also allows the deck pad). **No flight.** The file sends where she sits | | 3 |
-| Five-metre hop | `five-metre-hop` | Capability | Climb to 5 m, then land anywhere, Percy's pad included | Check on Percy | 2 |
-| Land on the hill | `first-hop` | Capability | Land on a nearby hill the briefing names, using Percy as a landmark. Replaces Land on the mark | Five-metre hop | 4 |
-| Land on Percy's pad | `land-on-pad` | Capability | Land on Percy's deck pad. The landing the rest of the game uses | Land on the hill | 5 |
-| Ventifacts | `ventifacts` | Science | The biggest cluster of wind-cut rocks round the pad, in the picture from within 10 m and at least 5 m from the rocks | Land on Percy's pad | 8 |
+| First hop | `five-metre-hop` | Capability | Two steps: climb to 5 m (`reach`), then land on the ground (`ground`: Percy's pad does not count) | Check on Percy | 2 |
+| Land on the hill | `first-hop` | Capability | Land on a nearby hill the briefing names, using Percy as a landmark | First hop | 4 |
+| Land on Percy and charge | `land-on-pad` | Capability | Land on Percy's deck pad, then charge to 90% (`charge`). Percy sets off for Silt Flats after it | Land on the hill | 5 |
+| Ventifacts | `ventifacts` | Science | The biggest cluster of wind-cut rocks near Percy's drive, in the picture from within 10 m and at least 5 m from the rocks | Land on Percy and charge | 8 |
 | Dust-devil tracks | `dust-devil-tracks` | Science | Two tracks at least 50 m apart. The briefing locates the first; the second is described relative to the first. Leads into the later dust devil | Ventifacts | 10 |
-| Percy on the move | `percy-on-the-move` | Capability, Percy | Percy on the drive or at the end of the route at Silt Flats | Dust-devil tracks | 8 |
+| Spare cell | `backup-cell` | Capability, upgrade | Workshop tutorial: land on Percy's pad, E, fit the Backup cell (`install`). A spare cell Percy carried from Earth. Insight only, no reward | Dust-devil tracks | 0 |
+| Basalt sand | `basalt-sand` | Resource, upgrade | The first sample: buy the scoop, scoop the dark drift near Percy's drive | Spare cell, Sample scoop | 12 |
 
-Only the Sample scoop is affordable when Spherule patch opens. Thicker legs and other cheap parts can be on offer if their cost sits above leftover early Insight ([upgrades.md](upgrades.md)).
+The pad pays for the Backup cell and the Sample scoop ([upgrades.md](upgrades.md)).
 
 ## Silt Flats (stop 1)
 
@@ -125,9 +128,8 @@ About 530 m north-west of the pad, between a hummock and the pedestal crater. Te
 
 | Mission | id | Purpose | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
-| Spherule patch | `spherule-patch` | Story, resource | Scoop the biggest dark stain beside the hummock. Briefing: look, place, and that the glass is also workshop stock. Analysis: impact glass from the big crater to the west | Percy on the move, Sample scoop | 20 |
-| Basalt sand | `basalt-sand` | Resource, upgrade | Scoop the dark drift the briefing describes. Extra battery pack uses it | Spherule patch | 12 |
-| Float rock | `float-rock` | Story | The lone dark boulder, unlike the local rock, landed or in the air. Too hard for the scoop | Basalt sand | 18 |
+| Spherule patch | `spherule-patch` | Story, resource | Scoop the biggest dark stain beside the hummock. Briefing: look, place, and that the glass is also workshop stock. Analysis: impact glass from the big crater to the west | Basalt sand, Sample scoop | 20 |
+| Float rock | `float-rock` | Story | The lone dark boulder, unlike the local rock, landed or in the air. Too hard for the scoop | Spherule patch | 18 |
 | Pedestal crater | `pedestal-crater` | Science | Whole crater from 50 m above | Float rock | 16 |
 | Secondary chain | `secondary-chain` | Story, science | Two chain craters. Briefing locates the first; the second relative to the first. Far one is past stock radio range: recharge out there | Pedestal crater | 28 |
 
