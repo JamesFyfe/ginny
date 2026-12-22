@@ -842,6 +842,33 @@ body {
   border-color: var(--ui-dim);
 }
 
+/* A picture taken earlier fits this step: offer it instead of flying back. */
+.saved-photo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+  padding: 3px 8px 3px 3px;
+  border: 1px solid var(--ui-line);
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--ui-text);
+  background: transparent;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.saved-photo:hover {
+  border-color: var(--ui-dim);
+}
+
+.saved-photo img {
+  width: 56px;
+  height: 32px;
+  object-fit: cover;
+  border-radius: 3px;
+}
+
 /* Mission log: finished and expired missions, each opening to its briefing */
 
 .mission-history-list {

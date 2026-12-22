@@ -695,14 +695,16 @@ function takePicture(
     return
   }
   const before = useCampaign.getState().live.files
-  useCampaign.getState().shutter(context)
+  // One id for the gallery picture and the campaign's record of it (saved-photo reuse).
+  const photoId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+  useCampaign.getState().shutter(context, photoId)
   const live = useCampaign.getState().live
   const counted = live.files.length > before.length ? live.files[live.files.length - 1] : null
   const def = counted ? missionById(missions, counted.missionId) : undefined
   const shotIndex = counted ? Number(counted.id.split('-').pop()) : -1
   const clock = solClockAt(live.absSeconds, timeTuning)
   const meta: PhotoMeta = {
-    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    id: photoId,
     takenAt: Date.now(),
     sol: clock.sol,
     localTime: formatLocalTime(clock),

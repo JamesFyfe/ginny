@@ -19,6 +19,7 @@ import { exploreTuning } from '../config/exploration.ts'
 import { decodeMask, revealAround, revealCircle, startMask } from './explored.ts'
 import { liveWaypoints, type Waypoint } from './waypoints.ts'
 import { clampZoom, zoomReachScale } from './zoom.ts'
+import { keepPhoto, markPhotoUsed, photoRecord, savedPhotoFor, type PhotoRecord } from './savedPhoto.ts'
 import {
   addUnits,
   analysisBack,
@@ -186,6 +187,8 @@ export type Campaign = {
   waypoints: Waypoint[]
   /** Materials identified by tagging a deposit: Resources names them before one is found. */
   identified: string[]
+  /** How recent pictures were taken, newest last, so a later mission can use one (src/game/savedPhoto.ts). */
+  photos?: PhotoRecord[]
   /** Percy's finds so far (src/content/finds.json ids). They can open missions. */
   finds: string[]
   /** Messages from the science team, oldest first. */
@@ -290,6 +293,7 @@ export function createCampaign(): Campaign {
     explored: startMask(),
     waypoints: [],
     identified: [],
+    photos: [],
     finds: [],
     messages: [],
     lightOn: false,
@@ -330,6 +334,7 @@ export function campaignFromSave(saved: {
   explored?: string
   waypoints?: Waypoint[]
   identified?: string[]
+  photos?: PhotoRecord[]
   finds?: string[]
   messages?: TeamMessage[]
   lightOn?: boolean
@@ -376,6 +381,7 @@ export function campaignFromSave(saved: {
     explored: decodeMask(saved.explored) ?? olderSaveMask(saved.rover ?? initialRover()),
     waypoints: (saved.waypoints ?? []).filter((item) => depositById(item.deposit) != null).map((item) => ({ ...item })),
     identified: [...(saved.identified ?? [])],
+    photos: (saved.photos ?? []).map((item) => ({ ...item })),
     finds: [...(saved.finds ?? [])],
     messages: (saved.messages ?? []).map((item) => ({ ...item })),
     lightOn: saved.lightOn ?? false,
@@ -435,6 +441,7 @@ export function cloneCampaign(campaign: Campaign): Campaign {
     explored: campaign.explored,
     waypoints: campaign.waypoints.map((item) => ({ ...item })),
     identified: [...campaign.identified],
+    photos: campaign.photos?.map((item) => ({ ...item })),
     finds: [...campaign.finds],
     messages: campaign.messages.map((item) => ({ ...item })),
     seen: [...campaign.seen],
@@ -500,21 +507,46 @@ export function isNewMission(campaign: Pick<Campaign, 'seen'>, id: string): bool
  * nothing is said. A picture that fits nothing says why only when Ginny was
  * plainly lining up a shot: it explains the shot nearest to her (samples are F, not P).
  */
-export function takePhoto(campaign: Campaign, shutter: ShutterContext): Campaign {
+export function takePhoto(campaign: Campaign, shutter: ShutterContext, photoId?: string): Campaign {
   const ctx = equipContext(campaign, shutter)
   const hit = shutterHit(campaign, shutter, 'shutter')
+  // Every picture (not a reading) is remembered, so a later mission can use it.
+  const picture = !ctx.crashed && (hit ? hit.def.shots[hit.index].instrument == null : !wantsReading(campaign))
+  const id = photoId ?? `photo-${Math.round(campaign.absSeconds * 10)}-${campaign.photos?.length ?? 0}`
+  const zoom = clampZoom(shutter.view?.zoom ?? 1, maxZoomFor(campaign.owned))
+  const kept = picture ? { ...campaign, photos: keepPhoto(campaign.photos, photoRecord(id, ctx, campaign.absSeconds, zoom)) } : campaign
   if (!hit) {
     const near = nearestRefusal(campaign, ctx, 'shutter')
-    if (!near) return campaign
-    return hint(campaign, `${near.def.title}: ${near.message}`)
+    if (!near) return kept
+    return hint(kept, `${near.def.title}: ${near.message}`)
   }
-  const { def, index } = hit
+  const counted = countShot(kept, hit.def, hit.index, ctx.agl)
+  return picture ? { ...counted, photos: markPhotoUsed(counted.photos, id, hit.def.id) } : counted
+}
+
+/**
+ * Board: count a saved photo for shot `index` of mission `missionId`, exactly as if it
+ * had just been taken (the file queues under the usual radio rules). Only when it
+ * still fits that shot, the shot is open, and the photo has not counted for this mission.
+ */
+export function applySavedPhoto(campaign: Campaign, missionId: string, index: number, photoId: string): Campaign {
+  const def = missionById(missions, missionId)
+  const state = campaign.missions.find((item) => item.id === missionId)
+  if (!def || !state) return campaign
+  const photo = savedPhotoFor(def, state, index, campaign.photos?.filter((item) => item.id === photoId))
+  if (!photo) return campaign
+  const counted = countShot(campaign, def, index, photo.agl)
+  return { ...counted, photos: markPhotoUsed(counted.photos, photo.id, def.id) }
+}
+
+/** Stores shot `index` and its file; files start sending once the mission has every picture. */
+function countShot(campaign: Campaign, def: MissionDef, index: number, agl: number): Campaign {
   const shot = def.shots[index]
   const file: StoredFile = {
     id: `${shot.instrument ? 'reading' : 'photo'}-${def.id}-${index}`,
     missionId: def.id,
     bytes: shot.bytes,
-    agl: ctx.agl,
+    agl,
   }
   const next: Campaign = {
     ...campaign,

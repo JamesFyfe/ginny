@@ -18,6 +18,7 @@ import {
   handOverNow,
   stepCampaign,
   takePhoto,
+  applySavedPhoto,
   takeSampleNow,
   toggleLight,
   readMessages,
@@ -47,7 +48,10 @@ type CampaignStore = {
   spoolDown: boolean
   /** Board: show mission `id` and aim the shutter at it first. Allowed any time. */
   focus: (id: string) => void
-  shutter: (context: ShutterContext) => void
+  /** P: `photoId` is the gallery's id for the picture, so the board can show it again later. */
+  shutter: (context: ShutterContext, photoId?: string) => void
+  /** Board: count saved photo `photoId` for shot `index` of mission `missionId`. */
+  applySavedPhoto: (missionId: string, index: number, photoId: string) => void
   /** F, landed at a sample site: scoop or drill. */
   sample: (context: ShutterContext) => void
   /** Hand-over on Percy's pad. The tick also does this on its own. True when samples went over. */
@@ -104,6 +108,12 @@ type CampaignStore = {
   removeWaypoint: (id: string) => void
 }
 
+/** Changes when a picture is kept or a saved photo counts for a mission. */
+function photoMark(campaign: Campaign): string {
+  const photos = campaign.photos ?? []
+  return `${photos.length}:${photos[photos.length - 1]?.id ?? ''}:${photos.reduce((sum, item) => sum + (item.used?.length ?? 0), 0)}`
+}
+
 function diverged(live: Campaign, saved: Campaign): boolean {
   if (live.insight !== saved.insight) return true
   if (live.files.length !== saved.files.length || live.outbound.length !== saved.outbound.length) {
@@ -123,6 +133,7 @@ function diverged(live: Campaign, saved: Campaign): boolean {
   if (live.legDamage !== saved.legDamage) return true
   if (live.explored !== saved.explored || live.identified.length !== saved.identified.length) return true
   if (JSON.stringify(live.waypoints) !== JSON.stringify(saved.waypoints)) return true
+  if (photoMark(live) !== photoMark(saved)) return true
   if (live.spawn && spawnMoved(saved.spawn, live.spawn)) return true
   return live.missions.some(
     (mission, index) =>
@@ -214,8 +225,11 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
   focus: (id) => {
     set({ live: focusMission(get().live, id) })
   },
-  shutter: (context) => {
-    set({ live: takePhoto(get().live, context) })
+  shutter: (context, photoId) => {
+    set({ live: takePhoto(get().live, context, photoId) })
+  },
+  applySavedPhoto: (missionId, index, photoId) => {
+    set({ live: applySavedPhoto(get().live, missionId, index, photoId) })
   },
   sample: (context) => {
     set({ live: takeSampleNow(get().live, context) })
