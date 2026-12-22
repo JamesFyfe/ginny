@@ -35,6 +35,7 @@ import {
 } from '../game/mission.ts'
 import { roverActivity, roverPose } from '../game/rover.ts'
 import { formatCompassDist } from '../game/finding.ts'
+import { bearingTo, compassPoint } from '../game/compass.ts'
 import { dustDevilAt, dustDevilSubject } from '../game/dustDevil.ts'
 import { useSandbox } from '../state/sandbox.ts'
 import { linkBytesPerSecond, signalBars, signalMaxBars, transferRemainingSeconds } from '../game/transfer.ts'
@@ -642,7 +643,8 @@ function shotReadout(
   const radius = rendezvous ? shot.radius : shotRadius(shot, scale)
   const distance = target ? Math.hypot(hud.craftX - target.x, hud.craftZ - target.z) : 0
   const coarse = formatCompassDist(distance)
-  const away = coarse === '<50' ? '<50 m away' : `${coarse} away`
+  const heading = target ? ` ${compassPoint(bearingTo(hud.craftX, hud.craftZ, target.x, target.z))}` : ''
+  const away = coarse === '<50' ? `<50 m${heading}` : `${coarse}${heading}`
   if (target && radius !== undefined && distance > radius && (!rendezvous || shot.landed)) {
     return { text: away, good: false }
   }
