@@ -15,6 +15,7 @@ import {
 import { encodeMask } from '../game/explored.ts'
 import type { MaterialCounts } from '../game/materials.ts'
 import type { Waypoint } from '../game/waypoints.ts'
+import type { PhotoRecord } from '../game/savedPhoto.ts'
 import type { MissionState } from '../game/mission.ts'
 import type { RoverState } from '../game/rover.ts'
 
@@ -49,6 +50,8 @@ export type SaveState = {
   waypoints?: Waypoint[]
   /** Materials identified by tagging. Older saves leave it out. */
   identified?: string[]
+  /** How recent pictures were taken, for saved-photo reuse. Older saves leave it out. */
+  photos?: PhotoRecord[]
   finds: string[]
   messages: TeamMessage[]
   lightOn: boolean
@@ -114,6 +117,7 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     explored: encodeMask(campaign.explored),
     waypoints: campaign.waypoints.map((item) => ({ ...item })),
     identified: [...campaign.identified],
+    photos: campaign.photos?.map((item) => ({ ...item })),
     finds: [...campaign.finds],
     messages: campaign.messages.map((item) => ({ ...item })),
     lightOn: campaign.lightOn,
