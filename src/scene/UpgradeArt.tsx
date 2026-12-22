@@ -178,6 +178,51 @@ const drawings: Record<UpgradePart, ReactNode> = {
       <path d="M8 56h48" stroke={dim} />
     </>
   ),
+  scanner: (
+    <>
+      <rect x="24" y="10" width="16" height="10" rx="2" />
+      <path d="M32 20v6" />
+      <circle cx="32" cy="28" r="2.5" fill={accent} stroke={accent} />
+      <path d="M22 38a14 6 0 0 0 20 0" stroke={accent} />
+      <path d="M14 46a24 9 0 0 0 36 0" stroke={accent} />
+      <path d="M8 54a34 11 0 0 0 48 0" stroke={dim} />
+      <circle cx="47" cy="52" r="2.5" stroke={accent} />
+    </>
+  ),
+  motorTune: (
+    <>
+      <ellipse cx="24" cy="22" rx="12" ry="5" />
+      <path d="M12 22v16a12 5 0 0 0 24 0V22M24 22V12" />
+      <path d="M40 46h16M40 52h10M40 40h13" stroke={dim} />
+      <path d="M40 30l5 5 11-12" stroke={accent} strokeWidth="2.5" />
+    </>
+  ),
+  wiper: (
+    <>
+      <path d="M8 46l10-18h34l-10 18z" />
+      <path d="M19.5 46l6.5-18M31 46l6.5-18" stroke={dim} />
+      <path d="M44 22l-14 26" stroke={accent} strokeWidth="3" />
+      <path d="M46 20l4-6" stroke={accent} />
+      <path d="M33 30l-3 2M30 36l-3 2M27 42l-3 2" stroke={accent} />
+    </>
+  ),
+  amplifier: (
+    <>
+      <rect x="10" y="22" width="26" height="20" rx="3" />
+      <path d="M16 32h4l2-5 3 10 2-5h4" stroke={accent} />
+      <path d="M36 32h6" />
+      <path d="M46 24a10 10 0 0 1 0 16M51 20a16 16 0 0 1 0 24" stroke={accent} />
+    </>
+  ),
+  lens: (
+    <>
+      <rect x="8" y="24" width="18" height="16" rx="3" />
+      <path d="M26 28h10v8H26" />
+      <path d="M36 24h8v16h-8z" stroke={accent} />
+      <path d="M44 26c6 2 6 10 0 12" stroke={accent} />
+      <circle cx="17" cy="32" r="4" stroke={dim} />
+    </>
+  ),
 }
 
 /** Parts sharing an attachment point still have distinct workshop silhouettes. */
@@ -229,6 +274,23 @@ const variants: Record<string, ReactNode> = {
       <ellipse cx="32" cy="21" rx="16" ry="6" />
       <path d="M16 21v20a16 6 0 0 0 32 0V21M32 21V9M27 9h10" />
       <path d="M22 30v11M29 32v11M36 32v11M43 30v11" stroke={accent} strokeWidth="3" />
+    </>
+  ),
+  'scanner-2': (
+    <>
+      <rect x="22" y="8" width="20" height="10" rx="2" />
+      <path d="M32 18v6" />
+      <circle cx="32" cy="27" r="3.5" fill={accent} stroke={accent} />
+      <path d="M18 36a20 7 0 0 0 28 0M10 44a30 10 0 0 0 44 0" stroke={accent} />
+      <path d="M4 52a40 12 0 0 0 56 0" stroke={accent} />
+    </>
+  ),
+  'scanner-3': (
+    <>
+      <path d="M26 8h12l3 10H23z" />
+      <path d="M32 18v5" />
+      <path d="M32 23l4 5-4 5-4-5z" fill={accent} stroke={accent} />
+      <path d="M16 38a22 7 0 0 0 32 0M8 46a32 10 0 0 0 48 0M2 54a42 12 0 0 0 60 0" stroke={accent} />
     </>
   ),
   'sampler-1': (

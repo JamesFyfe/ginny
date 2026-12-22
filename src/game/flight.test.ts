@@ -21,7 +21,6 @@ import {
   type FlightState,
 } from './flight.ts'
 import { rockAssets } from '../config/rocks.ts'
-import { legTuning } from '../config/legs.ts'
 import { indexObstacles, rockCollider } from './obstacles.ts'
 import { axesFromQuat } from './quat.ts'
 import { createTerrain, terrainHeight, terrainNormal } from './terrain.ts'
@@ -711,7 +710,7 @@ describe('assisted flight', () => {
       for (let step = 0; step < 40 / flightFixedDt && state.airborne && !state.crashed; step += 1) {
         state = stepFlight(state, { ...assisted, collective: -1 }, flightFixedDt, calm(), terrain)
       }
-      expect(state.crashed || state.touchdown.closing > legTuning.safeTouchdown + 0.5, `from ${height} m`).toBe(true)
+      expect(state.crashed || state.touchdown.closing > 1.3, `from ${height} m`).toBe(true)
     }
   })
 

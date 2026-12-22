@@ -11,7 +11,6 @@ import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { powerTuning } from '../config/power.ts'
 import { storeTuning } from '../config/deposits.ts'
 import { radioTuning, type RadioConfig } from '../config/radio.ts'
-import { legTuning } from '../config/legs.ts'
 import { cameraTuning, flightTuning } from '../config/tuning.ts'
 import type { Campaign } from './campaign.ts'
 import type { DustConfig } from './dust.ts'
@@ -40,6 +39,11 @@ export const upgradeParts = [
   'heater',
   'rack',
   'filter',
+  'scanner',
+  'motorTune',
+  'wiper',
+  'amplifier',
+  'lens',
 ] as const
 
 export type UpgradePart = (typeof upgradeParts)[number]
@@ -63,14 +67,14 @@ export type UpgradeEffects = {
   hoverPowerScale?: number
   /** Multiplies full-collective thrust (better blades). */
   thrustScale?: number
-  /** Multiplies the touchdown speed and skid load a leg survives before it breaks. */
+  /** Multiplies the skid load (sideways friction) a leg survives before it snaps. */
   legStrengthScale?: number
-  /** Added to the touchdown speed the legs take without damage, m/s (legTuning.safeTouchdown). */
-  safeTouchdownBonus?: number
-  /** Multiplies the leg damage a hard landing does. */
-  legDamageScale?: number
-  /** Leg shock absorbers: how fast a bounce dies away while a foot is down, 1/s. Adds up. */
+  /** Vertical touchdown speed the legs survive, m/s, target: the highest owned wins. Stock flightTuning.hardLandingSpeed. */
+  landingSpeed?: number
+  /** Leg shock absorbers: how fast a bounce or tip dies away while a foot is down, 1/s. Adds up. */
   legDamping?: number
+  /** Share of horizontal speed the feet bleed off on the first touch, 0–1, target: the highest owned wins. */
+  touchdownBrake?: number
   /** Multiplies how fast rotor wash coats the solar panel. */
   dustRateScale?: number
   /** Multiplies how much of the wind pushes the craft. */
@@ -93,6 +97,8 @@ export type UpgradeEffects = {
   mineralFilter?: number
   /** Units Percy's store holds, target. Default storeTuning.baseSlots. */
   storeSlots?: number
+  /** Resource scanner reach, m, target: the highest owned tier wins. 0 or absent: no scanner. */
+  scanRange?: number
 }
 
 export type UpgradeDef = {
@@ -142,9 +148,9 @@ const effectKeys = [
   'hoverPowerScale',
   'thrustScale',
   'legStrengthScale',
-  'safeTouchdownBonus',
-  'legDamageScale',
+  'landingSpeed',
   'legDamping',
+  'touchdownBrake',
   'dustRateScale',
   'windScale',
   'landingLight',
@@ -156,6 +162,7 @@ const effectKeys = [
   'maxZoom',
   'mineralFilter',
   'storeSlots',
+  'scanRange',
 ] as const satisfies readonly (keyof UpgradeEffects)[]
 
 const scaleKeys = [
@@ -164,7 +171,6 @@ const scaleKeys = [
   'hoverPowerScale',
   'thrustScale',
   'legStrengthScale',
-  'legDamageScale',
   'dustRateScale',
   'windScale',
 ] as const satisfies readonly (keyof UpgradeEffects)[]
@@ -299,14 +305,21 @@ export function offeredUpgrades(
   return defs.filter((def) => isOffered(campaign, def))
 }
 
-/** The drill fits on the scoop arm. Other parts install independently. */
+/**
+ * The drill fits on the scoop arm, and each Resource scanner tier builds on the one
+ * before. Other parts install independently.
+ */
 export function missingPrerequisite(
   campaign: Pick<Campaign, 'owned'>,
   def: UpgradeDef,
   defs: readonly UpgradeDef[] = upgrades,
 ): UpgradeDef | undefined {
-  if (!def.effects.drill) return undefined
-  return defs.find((other) => other.effects.scoop && !isOwned(campaign, other.id))
+  if (def.effects.drill) return defs.find((other) => other.effects.scoop && !isOwned(campaign, other.id))
+  const range = def.effects.scanRange ?? 0
+  if (range > 0) {
+    return defs.find((other) => (other.effects.scanRange ?? 0) > 0 && (other.effects.scanRange ?? 0) < range && !isOwned(campaign, other.id))
+  }
+  return undefined
 }
 
 /** What the workshop shows: on offer here and not yet installed, in content order. */
@@ -359,7 +372,10 @@ export function beginInstall(
 ): { campaign: Campaign; ok: boolean } {
   const check = buyCheck(campaign, id, defs)
   const def = upgradeById(id, defs)
-  if (check !== 'ok' || !def) return { campaign: hint(campaign, buyNotice(check, def)), ok: false }
+  if (check !== 'ok' || !def) {
+    const before = def ? missingPrerequisite(campaign, def, defs) : undefined
+    return { campaign: hint(campaign, buyNotice(check, def, before)), ok: false }
+  }
   // The player bought it and watches it go on: no update for that. Its materials are used up.
   return { campaign: { ...campaign, insight: campaign.insight - def.cost, store: spendMaterials(campaign.store, def) }, ok: true }
 }
@@ -394,11 +410,11 @@ export function buyUpgrade(
   return { ...started.campaign, owned: [...campaign.owned, def.id] }
 }
 
-function buyNotice(check: BuyCheck, def: UpgradeDef | undefined): string {
+function buyNotice(check: BuyCheck, def: UpgradeDef | undefined, before?: UpgradeDef): string {
   if (!def || check === 'unknown') return 'That upgrade does not exist.'
   if (check === 'owned') return `${def.name} is already installed.`
   if (check === 'not-offered') return `${def.name} is not on offer at this stop.`
-  if (check === 'prerequisite') return `${def.name} needs the Sample scoop first.`
+  if (check === 'prerequisite') return `${def.name} needs the ${before?.name ?? 'part before it'} first.`
   if (check === 'material') return `${def.name} needs ${formatCounts(def.materials ?? {})} in Percy's store.`
   return `${def.name} needs ${def.cost} Insight.`
 }
@@ -447,9 +463,9 @@ type Combined = {
   hoverPowerScale: number
   thrustScale: number
   legStrengthScale: number
-  safeTouchdownBonus: number
-  legDamageScale: number
+  landingSpeed: number
   legDamping: number
+  touchdownBrake: number
   dustRateScale: number
   windScale: number
 }
@@ -462,9 +478,9 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     hoverPowerScale: 1,
     thrustScale: 1,
     legStrengthScale: 1,
-    safeTouchdownBonus: 0,
-    legDamageScale: 1,
+    landingSpeed: 0,
     legDamping: 0,
+    touchdownBrake: 0,
     dustRateScale: 1,
     windScale: 1,
   }
@@ -483,9 +499,9 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     total.hoverPowerScale *= effects.hoverPowerScale ?? 1
     total.thrustScale *= effects.thrustScale ?? 1
     total.legStrengthScale *= effects.legStrengthScale ?? 1
-    total.safeTouchdownBonus += effects.safeTouchdownBonus ?? 0
-    total.legDamageScale *= effects.legDamageScale ?? 1
+    total.landingSpeed = Math.max(total.landingSpeed, effects.landingSpeed ?? 0)
     total.legDamping += effects.legDamping ?? 0
+    total.touchdownBrake = Math.max(total.touchdownBrake, effects.touchdownBrake ?? 0)
     total.dustRateScale *= effects.dustRateScale ?? 1
     total.windScale *= effects.windScale ?? 1
   }
@@ -525,8 +541,10 @@ export function radioConfigFor(
  *   P_hover = P₀ · (m / m₀)^1.5 · hoverPowerScale.
  * Power at full rotor (P_hover · TWR^1.5) is then unchanged by mass alone.
  * Inertia scales with mass, and the assisted tilt limit never passes
- * acos(1 / TWR), where full thrust stops holding altitude. Stronger legs raise
- * the touchdown speed and skid load a leg survives.
+ * acos(1 / TWR), where full thrust stops holding altitude. Leg parts raise the
+ * touchdown speed the legs survive (the highest owned target), and the airframe
+ * break-up speed with it so the legs stay the weak point; they also add shock
+ * damping and a touchdown brake.
  */
 export function flightConfigFor(
   base: FlightConfig,
@@ -537,12 +555,15 @@ export function flightConfigFor(
   if (cache && cache.base === base && cache.key === key && cache.defs === defs) return cache.config
   const total = combine(owned, defs)
   let config = base
-  if (total.legStrengthScale !== 1 || total.legDamping !== 0) {
+  if (total.legStrengthScale !== 1 || total.legDamping !== 0 || total.landingSpeed > 0 || total.touchdownBrake > 0) {
+    const landing = Math.max(base.hardLandingSpeed, total.landingSpeed)
     config = {
       ...config,
-      hardLandingSpeed: base.hardLandingSpeed * total.legStrengthScale,
+      hardLandingSpeed: landing,
+      breakupSpeed: Math.max(base.breakupSpeed, landing + (base.breakupSpeed - base.hardLandingSpeed)),
       legBreakImpulse: base.legBreakImpulse * total.legStrengthScale,
       legDamping: (base.legDamping ?? 0) + total.legDamping,
+      touchdownBrake: Math.max(base.touchdownBrake ?? 0, total.touchdownBrake),
     }
   }
   if (total.massKg !== 0 || total.hoverPowerScale !== 1 || total.thrustScale !== 1) {
@@ -567,14 +588,6 @@ export function flightConfigFor(
 }
 
 let cache: { base: FlightConfig; key: string; defs: readonly UpgradeDef[]; config: FlightConfig } | null = null
-
-/** What the fitted legs take: the safe touchdown speed, m/s, and the share of damage a hard landing does. */
-export type LegStats = { safeTouchdown: number; damageScale: number }
-
-export function legStatsFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): LegStats {
-  const total = combine(owned, defs)
-  return { safeTouchdown: legTuning.safeTouchdown + total.safeTouchdownBonus, damageScale: total.legDamageScale }
-}
 
 /* Small helpers so callers don't thread owned lists around */
 
@@ -622,12 +635,10 @@ export type CraftStats = {
   /** Best link rate, right beside Percy, kilobits per second. */
   peakUploadKbps: number
   radioRangeMetres: number
-  /** Fastest touchdown the legs take without damage, m/s. */
-  safeLandingSpeed: number
-  /** Touchdown speed that breaks a sound leg, m/s. */
-  legBreakSpeed: number
-  /** Share of the stock leg damage a hard landing does, 1 is stock. */
-  legDamage: number
+  /** Vertical touchdown speed that breaks a leg, m/s: anything slower is a safe landing. */
+  maxLandingSpeed: number
+  /** Leg shock damping, 1/s, 0 for stock legs. */
+  legDamping: number
   /** Share of the stock dust build-up, 1 is stock. */
   dustRate: number
   /** Share of the wind's push the craft feels, 1 is stock. */
@@ -650,6 +661,8 @@ export type CraftStats = {
   mineralFilter: number
   /** Units Percy's store holds. */
   storeSlots: number
+  /** Resource scanner reach, m, 0 without one. */
+  scanRange: number
 }
 
 export function craftStats(
@@ -671,9 +684,8 @@ export function craftStats(
     percyChargeWatts: percyChargeFor(owned, defs),
     peakUploadKbps: (radio.nearBytesPerSecond * 8) / 1000,
     radioRangeMetres: radio.maxRangeMetres,
-    safeLandingSpeed: legStatsFor(owned, defs).safeTouchdown,
-    legBreakSpeed: flight.hardLandingSpeed,
-    legDamage: total.legDamageScale,
+    maxLandingSpeed: flight.hardLandingSpeed,
+    legDamping: flight.legDamping ?? 0,
     dustRate: total.dustRateScale,
     windFelt: total.windScale,
     carryCapacity: carryCapacityFor(owned, defs),
@@ -685,6 +697,7 @@ export function craftStats(
     maxZoom: maxZoomFor(owned, defs),
     mineralFilter: hasMineralFilter(owned, defs) ? 1 : 0,
     storeSlots: storeSlotsFor(owned, defs),
+    scanRange: scanRangeFor(owned, defs),
   }
 }
 
@@ -717,9 +730,8 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   percyChargeWatts: { label: 'Percy charge', better: 'higher', format: (v) => `${Math.round(v)} W`, epsilon: 0.5 },
   peakUploadKbps: { label: 'Peak upload', better: 'higher', format: (v) => `${Math.round(v)} kbps`, epsilon: 0.5 },
   radioRangeMetres: { label: 'Radio range', better: 'higher', format: (v) => `${Math.round(v)} m`, epsilon: 0.5 },
-  safeLandingSpeed: { label: 'Safe touchdown', better: 'higher', format: (v) => `${v.toFixed(1)} m/s`, epsilon: 0.05 },
-  legBreakSpeed: { label: 'Leg-breaking touchdown', better: 'higher', format: (v) => `${v.toFixed(1)} m/s`, epsilon: 0.05 },
-  legDamage: { label: 'Leg damage taken', better: 'lower', format: percent, epsilon: 0.005 },
+  maxLandingSpeed: { label: 'Max landing speed', better: 'higher', format: (v) => `${v.toFixed(1)} m/s`, epsilon: 0.05 },
+  legDamping: { label: 'Leg shock damping', better: 'higher', format: (v) => (v > 0 ? `${Math.round(v)} /s` : 'none'), epsilon: 0.5 },
   dustRate: { label: 'Panel dust build-up', better: 'lower', format: percent, epsilon: 0.005 },
   windFelt: { label: 'Gust push', better: 'lower', format: percent, epsilon: 0.005 },
   carryCapacity: {
@@ -736,6 +748,7 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   maxZoom: { label: 'Camera zoom', better: 'higher', format: (v) => `${+v.toFixed(1)}×`, epsilon: 0.05 },
   mineralFilter: { label: 'Mineral filter', better: 'higher', format: fitted, epsilon: 0.5 },
   storeSlots: { label: "Percy's store", better: 'higher', format: (v) => `${v} units`, epsilon: 0.5 },
+  scanRange: { label: 'Resource scanner', better: 'higher', format: (v) => (v > 0 ? `${Math.round(v)} m` : 'none'), epsilon: 0.5 },
 }
 
 /** The stats the workshop lists for Ginny, in order. Others appear only as changes. */
@@ -748,7 +761,7 @@ export const shownStats: readonly StatKey[] = [
   'percyChargeWatts',
   'peakUploadKbps',
   'radioRangeMetres',
-  'safeLandingSpeed',
+  'maxLandingSpeed',
   'carryCapacity',
 ]
 
@@ -760,6 +773,7 @@ const changeOrder: readonly StatKey[] = [
   'radar',
   'landingLight',
   'mineralFilter',
+  'scanRange',
   'maxZoom',
   'storeSlots',
   'capacityWh',
@@ -767,9 +781,8 @@ const changeOrder: readonly StatKey[] = [
   'radioRangeMetres',
   'panelPeakWatts',
   'percyChargeWatts',
-  'safeLandingSpeed',
-  'legDamage',
-  'legBreakSpeed',
+  'maxLandingSpeed',
+  'legDamping',
   'dustRate',
   'windFelt',
   'hoverSeconds',
@@ -862,4 +875,11 @@ export function maxZoomFor(owned: readonly string[], defs: readonly UpgradeDef[]
 /** The mineral filter is fitted: the onboard camera outlines deposits in range. */
 export function hasMineralFilter(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): boolean {
   return hasEffect(owned, 'mineralFilter', defs)
+}
+
+/** Resource scanner reach, m: the highest owned tier's scanRange, 0 without a scanner. */
+export function scanRangeFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
+  let range = 0
+  for (const id of owned) range = Math.max(range, upgradeById(id, defs)?.effects.scanRange ?? 0)
+  return range
 }

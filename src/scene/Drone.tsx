@@ -356,6 +356,8 @@ const upgradeLook = {
   coating: { color: '#5a4f9a', amount: 0.35 },
   /** Reaction-wheel puck on the panel, beside the mast. */
   gyro: { radius: 0.032, height: 0.024, offset: [0.085, 0.032, 0], color: '#b9bec6', hub: '#e08a4c' },
+  /** Resource scanner: a placeholder puck on the panel opposite the gyro, wider with each tier, with a glowing sensor dome. */
+  scanner: { radii: [0.016, 0.021, 0.026], height: 0.012, offset: [-0.085, 0.022, 0.03], color: '#4a5560', dome: '#7fe3ff' },
   /** The install's growth runs over this share of its progress. */
   growFrom: 0.3,
   growTo: 0.85,
@@ -378,6 +380,10 @@ const legMaterial = new MeshStandardMaterial({ color: legs.color, metalness: 0.6
 const thickLegs = upgradeLook.legsThick
 const thickSleeveGeometry = new CylinderGeometry(thickLegs.sleeveRadius, thickLegs.sleeveRadius, thickLegs.sleeveLength, 10)
 const thickLegMaterial = new MeshStandardMaterial({ color: thickLegs.color, metalness: 0.55, roughness: 0.45 })
+const scannerGeometries = upgradeLook.scanner.radii.map((radius) => new CylinderGeometry(radius, radius * 1.1, upgradeLook.scanner.height, 18))
+const scannerDomeGeometries = upgradeLook.scanner.radii.map((radius) => new SphereGeometry(radius * 0.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2))
+const scannerMaterial = new MeshStandardMaterial({ color: upgradeLook.scanner.color, metalness: 0.6, roughness: 0.4 })
+const scannerDomeMaterial = new MeshStandardMaterial({ color: upgradeLook.scanner.dome, emissive: upgradeLook.scanner.dome, emissiveIntensity: 0.5, roughness: 0.2 })
 const gyroGeometry = new CylinderGeometry(upgradeLook.gyro.radius, upgradeLook.gyro.radius, upgradeLook.gyro.height, 20)
 const gyroHubGeometry = new BoxGeometry(upgradeLook.gyro.radius * 1.6, upgradeLook.gyro.height * 1.15, 0.008)
 const gyroMaterial = new MeshStandardMaterial({ color: upgradeLook.gyro.color, metalness: 0.8, roughness: 0.3 })
@@ -693,6 +699,17 @@ function fitUpgrades(
       const hub = new Mesh(gyroHubGeometry, gyroHubMaterial)
       wheel.add(hub)
       spinners.push(wheel)
+    }
+  }
+  // Resource scanner: only the highest tier fitted (or being fitted) is drawn.
+  const scannerTier = ['scanner-3', 'scanner-2', 'scanner-1'].find((id) => has(id))
+  if (scannerTier) {
+    const tier = Number(scannerTier.slice(-1)) - 1
+    const puck = fit(scannerTier, 'attach_solar', new Mesh(scannerGeometries[tier], scannerMaterial), upgradeLook.scanner.offset)
+    if (puck) {
+      const dome = new Mesh(scannerDomeGeometries[tier], scannerDomeMaterial)
+      dome.position.y = upgradeLook.scanner.height / 2
+      puck.add(dome)
     }
   }
   if (has('camera-2')) {

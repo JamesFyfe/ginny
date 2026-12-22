@@ -9,6 +9,7 @@ import { roverScienceText } from '../config/rover.ts'
 import { windAt } from '../game/wind.ts'
 import { bearingTo } from '../game/compass.ts'
 import { Compass, type CompassMark } from './Compass.tsx'
+import { scanColor, shownScanHits, useScanner, type ScanPulse } from './scanner.ts'
 import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
@@ -38,6 +39,7 @@ import { useInsightFlight } from './insightFlight.ts'
 export function Hud() {
   const hud = useFlightHud()
   const live = useCampaign((state) => state.live)
+  const scan = useScanner()
   const clock = clockAt(live.absSeconds, timeTuning)
   // Insight still flying up from the mission card is counted in when it lands.
   const pendingInsight = useInsightFlight((state) => state.pending)
@@ -145,6 +147,7 @@ export function Hud() {
         percy={percy}
         mission={missionMark(live, hud.craftX, hud.craftZ)}
         waypoints={waypointMarks(live, hud.craftX, hud.craftZ)}
+        scans={scanMarks(scan, hud.craftX, hud.craftZ)}
         wind={windAt(live.absSeconds)}
       />
       {hud.crashed ? null : roverLine(live, hud.grounded, hud.roverDistance, hud.onPad)}
@@ -211,6 +214,18 @@ function sampleLines(live: Campaign) {
 function missionMark(live: Campaign, x: number, z: number): CompassMark | null {
   const open = focusedMission(live.missions, missions, live.focus)
   return open ? searchMark(x, z, focusedSearchArea(open.def, open.state)) : null
+}
+
+/** Deposits the last scanner pulse found and still shows, nearest to Ginny first, for the compass. */
+function scanMarks(pulse: ScanPulse, x: number, z: number) {
+  return shownScanHits(pulse)
+    .map((hit) => ({
+      bearing: bearingTo(x, z, hit.deposit.x, hit.deposit.z),
+      metres: Math.hypot(hit.deposit.x - x, hit.deposit.z - z),
+      color: scanColor(hit),
+      label: materialName(hit.deposit.material),
+    }))
+    .sort((a, b) => a.metres - b.metres)
 }
 
 /** Each waypoint on a tagged deposit, for the compass: its colour, its material and where it is. */

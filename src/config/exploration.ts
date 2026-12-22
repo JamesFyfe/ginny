@@ -65,3 +65,21 @@ export const mapImageTuning = {
   minScale: 0.04,
   maxScale: 2,
 } as const
+
+/**
+ * The Resource scanner (docs/upgrades.md): G sends a pulse, and deposits of known
+ * materials within the fitted tier's range are circled for a while. Range per tier
+ * is the upgrade's `scanRange`. Rules in src/game/scanner.ts.
+ */
+export const scannerTuning = {
+  /** Real seconds before the next pulse. */
+  cooldownSeconds: 12,
+  /** Real seconds the found deposits stay circled. */
+  showSeconds: 45,
+  /** Real seconds the ring takes to sweep out to full range. */
+  sweepSeconds: 1.6,
+  /** Ring and marker colour where a material has none. */
+  color: '#7fe3ff',
+  /** Height of the beacon over each found deposit, m, so it reads from far off. */
+  beaconHeight: 14,
+} as const

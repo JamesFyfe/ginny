@@ -672,6 +672,23 @@ body {
   vertical-align: 0;
 }
 
+/* Deposits found by the Resource scanner's last pulse: a hollow ring on the rim, the nearest in the legend. */
+.compass-scan {
+  fill: none;
+  stroke-width: 1.6;
+}
+
+.compass-key.scan::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  border: 1.5px solid var(--waypoint);
+  border-radius: 50%;
+  vertical-align: 0;
+}
+
 .hud-meta {
   margin: 12px 0 0;
   color: var(--ui-dim);

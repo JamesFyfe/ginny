@@ -2,7 +2,7 @@
 
 Updated Dec 20, 2026. Materials Ginny and Percy collect for the workshop. Built data is in `src/content/materials.json`, deposits in `src/config/deposits.ts`, rules in `src/game/materials.ts`, `src/game/deposits.ts` and `src/game/lab.ts`. Upgrade costs: [upgrades.md](upgrades.md). Places: [map.md](map.md). Percy's finds and the lab: [percy.md](percy.md).
 
-Collecting builds Ginny. An upgrade costs Insight and, all but the Sample scoop, one or two units from Percy's store. The player has to be able to see that, find the material, and bring it back. Missions teach each material; deposits restock it.
+Collecting builds Ginny. An upgrade costs Insight and, from the Quarry on, one or two units from Percy's store; some early parts cost Insight only. The player has to be able to see that, find the material, and bring it back. Missions teach each material; deposits restock it.
 
 ## Materials
 
@@ -11,14 +11,14 @@ Eleven materials. Each sits where the geology fits. Names, look, formation and h
 | Material | id | Tool | Where it is | Used for |
 | --- | --- | --- | --- | --- |
 | Basalt sand | `basalt-sand` | Scoop | Dark drifts almost everywhere | Thicker legs, Extra battery pack, Sample rack |
-| Spherule glass | `spherule-glass` | Scoop | Dark stains on the Silt Flats | Bigger mast, Wider cells, Camera II |
+| Spherule glass | `spherule-glass` | Scoop | Dark stains on the Silt Flats | Bigger mast, Telephoto element, Wider cells, Camera II |
 | River pebbles | `river-pebbles` | Scoop | Knoll tops; plunge pool at the canyon head | Sturdy legs |
 | Hematite nodules | `hematite` | Scoop | Old lake floor: Quarry floor, plain below Stillwater | Dense cells, Drill sampler, Gust damper |
-| Magnetite sand | `magnetite` | Scoop | Ripple crests in Slipface Hollow and the Amphitheater | Charge lead, Charge converter, Stronger motors |
+| Magnetite sand | `magnetite` | Scoop | Ripple crests in Slipface Hollow and the Amphitheater | Charge lead, Charge converter, Stronger motors, Resource scanner II |
 | Clay | `clay` | Scoop | Lower Stillwater bench, Quarry floor, Kite Butte foot | Dust-shedding coat, Spectrometer |
 | Carbonate | `carbonate` | Drill | Upper Stillwater bench | Camera II |
 | Olivine sand | `olivine-sand` | Scoop | Between lava flows on Ember Table and in the foothills | Efficient blades, Long blades, Deep-cycle pack |
-| Gypsum | `gypsum` | Drill | White veins in Inlet Vallis walls | Multispectral filter, Stronger transmitter |
+| Gypsum | `gypsum` | Drill | White veins in Inlet Vallis walls | Multispectral filter, Stronger transmitter, Resource scanner III |
 | Opal | `opal` | Drill | Canyon floor and South Rim, Sinter Terrace, First Light | Landing light, Better cells, Deep-cycle pack, Ground radar |
 | Water ice | `ice` | Drill | Inside Umbra Tube, in the shade | Battery heater |
 
@@ -65,7 +65,7 @@ A deposit or mission sample is analysed after the hand-over (`missionTuning.anal
 
 **R** anywhere, and a tab in the workshop; the clock keeps running. Every material shows a resource picture, what it is, how it forms, where it is found, which upgrades use it, the count in the store, and a discard button. A material not found yet is a silhouette with a hint. A tagged one shows named, "Identified, not sampled yet".
 
-In the drone camera, **T** on a deposit near the middle of the picture, in sight and in identify range, names its material and sets a waypoint. At most 3, on the compass and the map. A click on the map removes one. A deposit sampled out loses its own. The Multispectral filter outlines deposits in identify range, coloured by material ([upgrades.md](upgrades.md)).
+In the drone camera, **T** on a deposit near the middle of the picture, in sight and in identify range, names its material and sets a waypoint. At most 3, on the compass and the map. A click on the map removes one. A deposit sampled out loses its own. The Multispectral filter outlines deposits in identify range, coloured by material. The Resource scanner (G) circles every deposit of a found or tagged material within its range, in the world, on the compass and on the map, for a while ([upgrades.md](upgrades.md)).
 
 The workshop card lists each material an upgrade uses with what the store holds, and refuses a buy without them.
 

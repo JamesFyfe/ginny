@@ -42,7 +42,6 @@ import { terrainHeight, createTerrain } from '../game/terrain.ts'
 import { flightConfigFor, maxZoomFor, percyChargeFor, powerFor, windScaleFor } from '../game/upgrades.ts'
 import { clampZoom, heldZoom, wheelZoom, zoomedFov } from '../game/zoom.ts'
 import { exploreTuning } from '../config/exploration.ts'
-import { flightWithLegs } from '../game/legs.ts'
 import { bestCruise, createEfficiencyMeter, meterWhPerKm, stepEfficiencyMeter, type EfficiencyMeter } from '../game/efficiency.ts'
 import { batteryFraction } from '../game/power.ts'
 import { zeroStick } from '../game/input.ts'
@@ -75,7 +74,8 @@ import { useFlightHud, type CameraMode } from './hud.ts'
 import { Rover } from './Rover.tsx'
 import { RoverRoute } from './RoverRoute.tsx'
 import { DepositFilter } from './DepositFilter.tsx'
-import { filterOverlay } from './filterOverlay.ts'
+import { filterOverlay, scannerOverlay } from './filterOverlay.ts'
+import { ResourceScanner } from './ResourceScanner.tsx'
 import { cameraDetached } from './freeFly.ts'
 import { FreeFlyCamera } from './FreeFlyCamera.tsx'
 import { SiteFeatures } from './SiteFeatures.tsx'
@@ -280,9 +280,9 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // Near the dust devil (an urgent event) the wind swirls hard; inside its core it tears her apart.
     const devil = dustDevilAt(useCampaign.getState().live.missions, useCampaign.getState().live.absSeconds)
     const gust = dustDevilWind(devil, bag.state.position.x, bag.state.position.z)
-    // The upgrades, then the legs as fitted, then the wind.
+    // The upgrades (legs included), then the wind.
     const upgraded = flightConfigFor(view.flight, owned)
-    const breeze = withWind(flightWithLegs(upgraded, useCampaign.getState().live), wind, aglNow, windScaleFor(owned))
+    const breeze = withWind(upgraded, wind, aglNow, windScaleFor(owned))
     const config = {
       ...withDustDevil(breeze, gust, windHeightFactor(aglNow) * windScaleFor(owned)),
       invulnerable: sandbox,
@@ -584,6 +584,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <RoverRoute />
       <SiteFeatures />
       <DepositFilter />
+      <ResourceScanner />
       <FreeFlyCamera />
       <DustDevil />
       <Soundscape flight={flight} />
@@ -712,12 +713,11 @@ function takePicture(
     headingDeg: Math.round(useFlightHud.getState().headingDeg) % 360,
     ...(def ? { mission: def.title, shot: def.shots[shotIndex]?.label } : {}),
   }
-  // The filter's outlines are an overlay on the screen, not in the picture.
-  const outlines = filterOverlay.group
-  const outlined = outlines?.visible ?? false
-  if (outlines) outlines.visible = false
+  // The filter's outlines and the scanner's rings are overlays on the screen, not in the picture.
+  const overlays = [filterOverlay.group, scannerOverlay.group].flatMap((group) => (group ? [{ group, visible: group.visible }] : []))
+  for (const { group } of overlays) group.visible = false
   const shot = capturePhoto(gl, scene, onboardCamera, body)
-  if (outlines) outlines.visible = outlined
+  for (const { group, visible } of overlays) group.visible = visible
   if (!shot) return
   void Promise.all([canvasToJpeg(shot.image), canvasToJpeg(shot.thumb)]).then(([image, thumb]) => {
     if (image && thumb) void useGallery.getState().add(meta, image, thumb)
