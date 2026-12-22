@@ -4,7 +4,7 @@
     "name": "Basalt sand",
     "what": "Dark sand of crushed volcanic rock: pyroxene, feldspar and a little olivine.",
     "forms": "Impacts and wind grind Mars's basalt crust into grains, and the wind piles them into drifts and ripples over much of the planet.",
-    "where": "Dark drifts almost everywhere: the Silt Flats, the Knolls, Quarry, Stillwater, the canyon and Ember Table.",
+    "where": "Dark drifts almost everywhere: the Silt Flats, the Knolls, Quarry, Stillwater, Kite Butte, the Stair, the plateau, Ember Table and the foothills.",
     "hint": "Look in the dark drifts that lie almost everywhere.",
     "colour": "#3b3433",
     "look": "A drift of small dark-grey grains."
@@ -14,7 +14,7 @@
     "name": "Spherule glass",
     "what": "Beads of glass smaller than sand grains.",
     "forms": "A big impact melts rock and flings it high; the droplets freeze in flight and rain down as glass beads over a wide area.",
-    "where": "Dark stains on the Silt Flats, thrown out by the old crater to the west.",
+    "where": "Dark stains on the Silt Flats, thrown out by the old crater to the west; more on Quarry's rim and ejecta, and by a small crater on the plateau.",
     "hint": "Dark stains on the flats near the start.",
     "colour": "#2a2522",
     "look": "A dark stain of tiny near-black grains."
@@ -24,7 +24,7 @@
     "name": "River pebbles",
     "what": "Rounded pebbles of basalt and other rock.",
     "forms": "Rolled along a river bed until their corners wore off. Curiosity found the same rounded gravel in Gale crater, where streams once ran ankle to hip deep.",
-    "where": "The flanks and tops of the Knolls; the plunge pool at the head of Inlet Vallis.",
+    "where": "The flanks and tops of the Knolls; the inverted channel and the outlet fan below Inlet Vallis; the canyon floor, the plunge pool and Inlet Wash.",
     "hint": "Where a river once ran over the knolls.",
     "colour": "#c9b59e",
     "look": "A scatter of small tan pebbles."
@@ -44,7 +44,7 @@
     "name": "Magnetite sand",
     "what": "Black, magnetic grains of iron oxide.",
     "forms": "Weathers out of basalt. The grains are heavy, so the wind leaves them behind on ripple crests while it carries lighter sand away.",
-    "where": "Ripple crests in Slipface Hollow; the dark ripples in the Amphitheater.",
+    "where": "Ripple crests in Slipface Hollow; the dark ripples in the Amphitheater; dark sand between the flows on Ember Table and in the foothills.",
     "hint": "On the crests of wind ripples.",
     "colour": "#1d1b1e",
     "look": "Black grains on ripple crests."
@@ -54,7 +54,7 @@
     "name": "Clay",
     "what": "Soft, very fine minerals (smectites) with water locked into their crystals.",
     "forms": "Basalt altered slowly by liquid water, then settled as mud in still water. The lake beds of Jezero and Gale are rich in it.",
-    "where": "The lower Stillwater bench; Quarry's floor; the mudstone of Kite Butte and the alcove.",
+    "where": "The lower Stillwater bench; Quarry's floor; the mudstone of Kite Butte and the alcove; the lake silt of the Fin Yard.",
     "hint": "Where fine mud settled in still water.",
     "colour": "#9c7c62",
     "look": "A patch of small brown grains."
@@ -74,7 +74,7 @@
     "name": "Olivine sand",
     "what": "Green-black crystals of iron and magnesium silicate.",
     "forms": "Crystallises early in cooling basalt lava. It weathers quickly in water, so fresh olivine means the ground has stayed mostly dry since it formed.",
-    "where": "Dark sand between the lava flows on Ember Table and in the foothills. Percy may find some in rock on the drive to Quarry.",
+    "where": "Dark sand between the lava flows on Ember Table, by Middle Eye and in the foothills. Percy may find some in rock on the drive to Quarry.",
     "hint": "Between young lava flows.",
     "colour": "#4f5a32",
     "look": "A patch of small green-black grains."

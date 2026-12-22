@@ -1,6 +1,6 @@
 # Percy
 
-Updated Dec 20, 2026. Percy is Perseverance: the rover Ginny works with. Built behaviour is in `src/config/rover.ts` and `src/game/rover.ts`; this doc marks what is **(target)**.
+Updated Dec 21, 2026. Percy is Perseverance: the rover Ginny works with. Built behaviour is in `src/config/rover.ts` and `src/game/rover.ts`; this doc marks what is **(target)**.
 
 Goals: the player sees Percy **moving** for a fair share of the time they are awake (aim for 30–40% of waking daytime), Percy **finds things itself**, Percy **analyses** what Ginny brings back, and Percy stays near the active mission so the player can use it as a landmark.
 
