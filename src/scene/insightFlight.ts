@@ -2,13 +2,15 @@ import { create } from 'zustand'
 import { presentation } from '../config/tuning.ts'
 
 /**
- * The moment after a mission completes: the board keeps the finished card for a
- * few seconds beside the missions still open, and the Insight it paid flies from
- * the card to the counter at the top left. The counter holds back `pending` until
- * the chip lands, then pulses (`bump`).
+ * The moment after a mission completes. Most open the debrief window: the counter
+ * at the top left holds the Insight back (`pending`) until the window closes, then
+ * it flies from the window to the counter, which counts it in on arrival and pulses
+ * (`bump`). A completion with no debrief (the ending) keeps the board's finished
+ * card for a few seconds instead, and the Insight flies from that card.
  */
 type Held = { ids: string[]; amount: number; until: number }
-type Flight = { key: number; amount: number }
+/** `from` is the screen point the chip starts at; absent, the board's finished card. */
+type Flight = { key: number; amount: number; from?: { x: number; y: number } }
 
 type InsightFlightState = {
   held: Held | null
@@ -45,6 +47,18 @@ export function celebrateCompletion(ids: string[], amount: number) {
     // A later completion restarts the hold; only the last timer clears it.
     if (held && held.until <= performance.now() + 5) useInsightFlight.setState({ held: null })
   }, presentation.completeHoldMs)
+}
+
+/** A debrief opened for `amount`: the counter holds it back until the window closes. */
+export function holdInsight(amount: number) {
+  if (amount > 0) useInsightFlight.setState((state) => ({ pending: state.pending + amount }))
+}
+
+/** The debrief window closed: its Insight flies from `from` to the counter. */
+export function flyInsight(amount: number, from?: { x: number; y: number }) {
+  if (amount <= 0) return
+  const key = nextKey++
+  useInsightFlight.setState((state) => ({ flights: [...state.flights, { key, amount, from }] }))
 }
 
 /** The chip reached the counter: count it in and pulse. */

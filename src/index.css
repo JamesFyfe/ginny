@@ -753,6 +753,15 @@ body {
   font-weight: 600;
 }
 
+.mission-why {
+  margin: 6px 0 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--ui-accent);
+  color: var(--ui-text);
+  font-style: italic;
+  line-height: 1.4;
+}
+
 .mission-brief,
 .mission-done {
   margin: 6px 0 0;
@@ -1529,7 +1538,7 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Updates, bottom left: they wait there until dismissed */
+/* Toasts, bottom left: they fade on their own; a find that opens a mission waits for X */
 
 .updates {
   position: absolute;
@@ -1538,19 +1547,30 @@ body {
   bottom: 36px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: min(24rem, calc(100% - 2rem));
-  animation: toast-in-left 0.2s ease-out;
+  gap: 5px;
+  width: min(22rem, calc(100% - 2rem));
 }
 
 .update {
-  padding: 8px 10px 9px 12px;
-  border-radius: 8px;
-  background: var(--ui-bg-strong);
+  padding: 6px 10px 7px 11px;
+  border-radius: 7px;
+  background: var(--ui-bg);
   border: 1px solid var(--ui-line);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  cursor: pointer;
+  animation: toast-in-left 0.2s ease-out, toast-fade 20s linear forwards;
 }
 
-.update.team {
+.update.sticky {
+  cursor: default;
+  background: var(--ui-bg-strong);
+  box-shadow: inset 3px 0 0 var(--ui-mission);
+  animation: toast-in-left 0.2s ease-out;
+}
+
+.update.team,
+.update.lab {
   box-shadow: inset 3px 0 0 var(--ui-accent);
 }
 
@@ -1561,9 +1581,9 @@ body {
 }
 
 .update p {
-  margin: 4px 0 0;
-  font-size: 13px;
-  line-height: 1.45;
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  line-height: 1.4;
 }
 
 .update-time {
@@ -1594,21 +1614,20 @@ body {
 }
 
 .updates-foot {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   padding: 0 4px;
   font-size: 12px;
   color: var(--ui-dim);
 }
 
-.update-all {
-  padding: 2px 8px;
-  border: 1px solid var(--ui-line);
-  border-radius: 5px;
-  font-size: 12px;
-  color: var(--ui-text);
-  background: var(--ui-bg-strong);
+/* Fades out over the last few per cent of its time on screen (duration set inline). */
+@keyframes toast-fade {
+  0%,
+  94% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.15;
+  }
 }
 
 @keyframes toast-in-left {
@@ -2609,4 +2628,156 @@ button.danger:hover {
   height: 8px;
   transform: rotate(45deg);
   background: var(--waypoint);
+}
+
+/* Debrief: the centred window after a mission completes (Debrief.tsx) */
+
+.debrief-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 11;
+  display: grid;
+  place-items: center;
+  background: rgba(8, 6, 5, 0.3);
+  pointer-events: auto;
+}
+
+.debrief.modal {
+  width: min(34rem, calc(100% - 2rem));
+  padding: 18px 22px 16px;
+  font-size: 14px;
+  animation: debrief-in 0.25s ease-out;
+}
+
+.debrief .modal-head {
+  align-items: flex-start;
+}
+
+.debrief .modal-head h2 {
+  margin: 2px 0 0;
+  font-size: 18px;
+}
+
+.debrief-label {
+  color: var(--ui-good);
+}
+
+.debrief-gains {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 14px 0 4px;
+}
+
+.debrief-gain {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 6.5rem;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--ui-line);
+  font-variant-numeric: tabular-nums;
+}
+
+.debrief-gain strong {
+  font-size: 15px;
+}
+
+.debrief-gain small {
+  color: var(--ui-dim);
+  font-size: 11px;
+}
+
+.debrief-material {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.debrief-material > span {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.debrief-material .resource-art {
+  width: 40px;
+  height: 40px;
+}
+
+.debrief-insight {
+  color: var(--ui-accent);
+  font-size: 20px !important;
+}
+
+.debrief-section {
+  margin-top: 12px;
+}
+
+.debrief-section p {
+  margin: 4px 0 0;
+  line-height: 1.5;
+}
+
+.debrief-learned p {
+  color: var(--ui-text);
+}
+
+.debrief-team {
+  padding-left: 10px;
+  box-shadow: inset 3px 0 0 var(--ui-accent);
+}
+
+.debrief-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 16px;
+}
+
+.debrief-close {
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1c120c;
+  background: var(--ui-accent);
+}
+
+.debrief-close:hover {
+  background: #f5b789;
+}
+
+.debrief-close kbd {
+  margin-left: 6px;
+  padding: 0 4px;
+  border-radius: 3px;
+  font: inherit;
+  font-size: 11px;
+  background: rgba(0, 0, 0, 0.15);
+}
+
+.debrief-waiting {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 70px;
+  transform: translateX(-50%);
+  padding: 6px 14px;
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.debrief-waiting .label {
+  color: var(--ui-good);
+}
+
+@keyframes debrief-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
 }

@@ -1,0 +1,222 @@
+{
+  "test-flight": {
+    "why": "Ginny and Percy came down hard. Before anything else we need eyes on Percy, to know it came through.",
+    "learned": "Percy looks whole: wheels, mast and arm all where they should be. Your camera and the radio link work too, so pictures can flow."
+  },
+  "five-metre-hop": {
+    "why": "Nobody has flown this airframe in Martian air yet. A climb to 5 m and a clean landing on open ground will show the rotors, sensors and legs all work.",
+    "learned": "Lift, hover and touchdown behaved as modelled, in air a hundredth as thick as Earth's. Ginny can fly; now she needs somewhere to fly to."
+  },
+  "first-hop": {
+    "why": "Landing on a spot picked from the air is harder than landing where you took off. The low ridge near Percy is close, flat-topped and easy to see.",
+    "learned": "Precision landings work. From the ridge the plain runs flat for kilometres, and ground that flat usually means something once filled a low place: lava, or sediment."
+  },
+  "land-on-pad": {
+    "why": "Percy's deck pad is where Ginny will charge, hand over samples and take on upgrades. Practise the landing while Percy stands still, and top up before it starts to drive.",
+    "learned": "Percy's power charges Ginny day or night, so beside it you never wait for the sun. With her pack full, Percy can set off for Silt Flats."
+  },
+  "ventifacts": {
+    "why": "Orbital images show rocks scattered round the landing site. Wind-cut faces would tell us which way the strongest winds blow, and that matters for every flight.",
+    "learned": "The grooves line up: the strongest winds come from the north, and have for a very long time. Rock this sculpted took ages of sandblasting, so this surface is old and has been dry for a long while."
+  },
+  "dust-devil-tracks": {
+    "why": "Dark streaks cross the plain in our orbital images and change between passes. A close look will tell us if they are dust-devil tracks.",
+    "learned": "They are: dust devils strip the pale dust and leave darker ground behind. They cross here often, so the wind is still reshaping this plain today."
+  },
+  "backup-cell": {
+    "why": "Percy carried a spare battery cell for Ginny in case her pack was damaged in the landing. It came through fine, so fit it now for more range on the way to Silt Flats.",
+    "learned": "Percy's workshop can fit parts on the pad in minutes. Later parts need materials as well as Insight, so watch for them as you fly."
+  },
+  "basalt-sand": {
+    "why": "The workshop's next battery pack and thicker legs need basalt sand, and a drift lies near the pad on Percy's way to Silt Flats. It is a gentle first test of the scoop too.",
+    "learned": "This is the plain's ordinary rock, worn to sand. Basalt is what water slowly turns into clay, so it is the baseline we will compare everything else against."
+  },
+  "spherule-patch": {
+    "why": "Orbital colour images show dark smudges on Silt Flats that do not match the silt around them. Percy is close now: scoop one and let its lab say what they are.",
+    "learned": "The beads lie on top of the silt, so the silt was already here when the impact struck. Something spread fine silt across this plain first, and finding out what is the next question."
+  },
+  "float-rock": {
+    "why": "Percy's cameras spotted a dark boulder on the flats that looks nothing like the rocks around it. A rock that does not belong came from somewhere else.",
+    "learned": "Its sheen and pitted shape fit an iron meteorite: a piece of a small asteroid's core, lying in the open. Iron that tough could be useful to Percy's workshop later."
+  },
+  "pedestal-crater": {
+    "why": "From orbit, one crater on the flats seems to stand on a raised platform. Only a whole picture from high up shows its real shape, and it is a good test of a high climb.",
+    "learned": "The crater's ejecta armoured the ground beneath it while the wind stripped the plain all round. The platform's height shows how much soft sediment the wind has carried away since: metres of it."
+  },
+  "secondary-chain": {
+    "why": "A line of small craters runs across the flats in orbital images. If one big impact threw the boulders that made them, the line points to it.",
+    "learned": "Both craters are stretched along the same line, back toward Quarry. Its impact punched deep, so Quarry is where we will see what lies under the flats."
+  },
+  "rounded-pebbles": {
+    "why": "Percy found rounded pebbles in the rock at its science stop. A loose patch on a knoll top lets us sample them without a drill.",
+    "learned": "This is the first hard evidence of flowing water. A river had to run somewhere, so from here on we watch for where it ended."
+  },
+  "route-bend": {
+    "why": "Percy is stopped behind a butte on the way to Quarry and cannot see which way round is safer. Pictures of both sides from 50 m up will let the drivers choose.",
+    "learned": "The left is broken, fractured pavement that could trap a wheel; the right is clear, so Percy goes right. The fractures make polygons like mud that cracked as it dried: one to remember."
+  },
+  "island-tops": {
+    "why": "Later sites will need landings on small, high tops. The knolls are the highest ground nearby, and the north summit is broad enough to practise on.",
+    "learned": "From the summit the knolls line up along a winding path: the old river's course, picked out by the gravel that resisted the wind."
+  },
+  "boulder-tracks": {
+    "why": "Orbital images show a line of dark stones down one knoll slope. If boulders still roll, the knolls are still crumbling, and the drivers want to know.",
+    "learned": "The track is fresh enough to see, so blocks still break loose. The knolls' cemented gravel is slowly giving the old riverbed back to the wind."
+  },
+  "wall-strata": {
+    "why": "Quarry's impact cut a clean section through the ground under the flats. Its east wall is the best look yet at what lies beneath the surface we have been flying over.",
+    "learned": "The layers are thin, even and run unbroken across the wall. Rock built up like this was laid down slowly and gently. We will hold off naming what did it until we know more."
+  },
+  "hematite-nodules": {
+    "why": "The workshop's Drill sampler needs iron, and Percy's cameras picked out grey nodules on the floor below the wall. Scooping them now gets the drill ready for the floor itself.",
+    "learned": "These are like the \"blueberries\" Opportunity found at Meridiani, where groundwater soaked old sediment for a long time. Quarry's layers were wet once, below the surface."
+  },
+  "quarry-floor": {
+    "why": "The wall showed how the layers stack; the floor shows what they are made of. With the drill fitted, a core from the clay patch is our most important sample yet.",
+    "learned": "Water that stays still long enough to settle mud like this means a lake, right here. On Earth, long-lived lakes are among the places life gets a foothold."
+  },
+  "lobate-ejecta": {
+    "why": "Quarry's ejecta spread in rounded lobes, not the usual spray of rubble. From above, their shape tells us what the ground was like when the impact hit.",
+    "learned": "Lobes like these form when an impact hits ground full of ice or water, and the debris flows out like mud. The ground here still held water when Quarry was made."
+  },
+  "dust-devil": {
+    "why": "A big dust devil has spun up beside Percy. We have only seen their tracks; pictures of a live one show how strong they get here.",
+    "learned": "The column towered over Percy, its wind many times the breeze. This is the wind that cut the ventifacts and swept the tracks on the flats, still at work."
+  },
+  "two-benches": {
+    "why": "From orbit, two flat steps edge the low ground ahead, one above the other. With the spectrometer fitted, a reading on each will tell us what they are made of.",
+    "learned": "Two minerals at two heights mean water stood at two levels, each for a long time. That is not a passing flood."
+  },
+  "carbonate-vein": {
+    "why": "Percy's core cut a pale vein, and veins show where water once ran through cracks. Close pictures along it tell us how far it goes.",
+    "learned": "The vein runs for metres through the bench rock, so carbon-rich water moved through this ground after the lake beds had hardened. Water came back here more than once."
+  },
+  "carbonate-sample": {
+    "why": "The workshop's Camera II lens needs carbonate, and the upper bench has plenty near the surface. A core also gives Percy's lab a closer look.",
+    "learned": "Carbonate only lasts where water is not too acidic. Lake Stillwater was mild water, the kind living things on Earth do well in."
+  },
+  "ripples": {
+    "why": "Slipface Hollow is floored with active sand ripples. Their spacing gives us today's wind, and the dark sand on their crests is the magnetite the charge gear needs.",
+    "learned": "The spacing fits a steady, moderate wind, so the hollow is still being reshaped. Today's Mars is dry and windy; the lake belongs to a very different past."
+  },
+  "inverted-channel": {
+    "why": "A long ridge winds across the plain toward the shore, and orbital images suggest it is an old riverbed turned upside down. A core from its cap would settle it.",
+    "learned": "We now have the river, its course and where it emptied. Next: where it came from, and what it carried into the lake."
+  },
+  "foresets": {
+    "why": "Kite Butte's face shows tilted beds in orbital images. If they are a delta, they mark exactly where the river met the lake.",
+    "learned": "Steep beds stacked like this build up where a river slows as it enters still water. A delta's fine mud is where any lake buries its organic matter."
+  },
+  "butte-mudstone": {
+    "why": "The butte top is grey lake mudstone, the rock that keeps organic molecules best. With the delta confirmed, it is the first place worth looking for them.",
+    "learned": "Carbon compounds survived billions of years in this lake mud, however faint. If the canyon upstream buried its mud faster, it may have kept far more."
+  },
+  "the-gate": {
+    "why": "The Gate is where the river cut through the scarp: the canyon's front door. Its walls show the river's own deposits from the inside.",
+    "learned": "Cross-bedded sand and gravel fill the walls, so a big river ran here, not a trickle. This is the river that fed Lake Stillwater."
+  },
+  "stair-scout": {
+    "why": "The Stair is Percy's only way up the scarp, and its talus is loose. Pictures of the foot, middle and top let the drivers plan every turn.",
+    "learned": "The ramp is passable, with one soft stretch half way up that the drivers will watch closely."
+  },
+  "canyon-section": {
+    "why": "The Amphitheater's north wall is the tallest cut in the canyon. Photographed bottom to top, it is the river's whole history in one place.",
+    "learned": "Gravel below, fine mud above: the river slowed over time until the water barely moved. A slow fade like that gives sediment, and anything in it, time to settle and be buried."
+  },
+  "gypsum-veins": {
+    "why": "The workshop needs gypsum for the filter and the stronger transmitter, and white veins on the Gate floor are an easy reach from Percy.",
+    "learned": "Gypsum can trap tiny pockets of the water it grew from. Veins like these keep a sample of the river's last water sealed inside the crystal."
+  },
+  "the-temple": {
+    "why": "The Temple stands alone in the old riverbed, its cap harder than the rock below. Its top and foot show what resisted the river and what did not.",
+    "learned": "A hard cap shielded the softer beds beneath, so the river cut round it and left it standing. Its layers match the canyon wall: they were once one floor."
+  },
+  "fin-yard": {
+    "why": "Orbital images show rows of narrow fins in the lake silt here. Their shape records the winds that came long after the water left.",
+    "learned": "The fins all point one way. Soft lake silt carves easily, which is why so much of the lake's record is gone, and why sheltered places matter."
+  },
+  "percy-stair": {
+    "why": "Percy is climbing the Stair, the riskiest drive of the mission. Pictures from outside show the drivers what Percy's own cameras cannot.",
+    "learned": "The pictures show how the wheels bite and how much the talus slides under them. The drivers are taking the top half slowly."
+  },
+  "stuck-stair": {
+    "why": "A wheel has sunk in loose talus, and Percy cannot drive until the drivers see it from outside. Three views will show them the way out.",
+    "learned": "With your pictures the drivers backed the wheel out along its own track. Percy is moving again."
+  },
+  "alcove-organics": {
+    "why": "The alcove under the north wall has been shaded from radiation for ages. If organic molecules survived anywhere in this canyon, it is there.",
+    "learned": "The record survived because it was buried fast and kept out of the radiation. Shelter matters: the best-kept clues will be in shaded, sealed places."
+  },
+  "night-frost": {
+    "why": "Orbital temperature data say the shaded canyon floor gets cold enough for frost at night. Catching it would show water still moves here today.",
+    "learned": "Thin frost formed out of the air and will be gone by mid-morning. Water vapour still cycles through the canyon every night: faint, but not gone."
+  },
+  "narrows": {
+    "why": "The Narrows hold the canyon's dry fall, with a plunge pool at its foot. If the river ever ran at full strength, the pool's sediment will show it.",
+    "learned": "We have now followed this water from the falls, down the canyon, through the delta and into the lake: one river, running for a very long time."
+  },
+  "meet-percy": {
+    "why": "Percy is crossing the plateau toward Sinter Terrace, and a ring of stones on its track makes a clear meeting point after the climb.",
+    "learned": "Percy is on the plateau and on schedule. Ahead is volcanic ground, where hot rock and water once met."
+  },
+  "sinter-texture": {
+    "why": "Orbital spectra show silica at Sinter Terrace, where lava flowed over wet ground. Silica like that is left by hot springs, among the best places on Earth to look for life.",
+    "learned": "The springs ran warm enough to keep water liquid even when the lake froze over. A warm, wet refuge like this could have lasted long after the lake."
+  },
+  "the-tone": {
+    "why": "Percy's microphone caught a repeating tone, and Ginny's radio hears something similar. Listening at two spots will tell us whether it is in the instruments or out there.",
+    "learned": "The pattern is real, and it is stronger to the east. Whatever makes it is outside Percy."
+  },
+  "olivine-sand": {
+    "why": "The workshop's rotor blades need olivine, and the dark sand between the flows here is full of it.",
+    "learned": "Olivine breaks down quickly in water, so most of this volcanic ground stayed dry. The wet places stand out all the more."
+  },
+  "two-channels": {
+    "why": "A lava channel and Inlet Wash run side by side here: fire and water crossing paths. Only a high picture shows how they relate.",
+    "learned": "The lava followed the old wash, so the valley was already here when the volcano erupted. Hot lava over wet ground is what fed the sinter's springs."
+  },
+  "polygons": {
+    "why": "The ground here is cracked into polygons, the pattern freezing and thawing leaves. The radar can tell us if ice is still beneath them.",
+    "learned": "There is ice a short way down, under a dry crust. Water is still here, kept frozen just below the surface."
+  },
+  "warm-skylights": {
+    "why": "Orbital night images show the Umbra skylights warmer than the ground round them. A night flight with the light on will show if they breathe out vapour.",
+    "learned": "The tube below is warm, humid and out of the radiation: the conditions we have been chasing since the alcove."
+  },
+  "first-light": {
+    "why": "First Light is the first skylight and our way into the tube. A picture straight down shows the opening and the floor beneath.",
+    "learned": "The floor is in view and the roof around the opening is thick and whole. The tube can be flown, charging in the skylights' light."
+  },
+  "dim-eye": {
+    "why": "Radar from orbit hints at ice under Dim Eye, where the tube's roof is intact. Ice sealed in a warm cave could hold the best-kept record on the planet.",
+    "learned": "Inside, the tube is warmer and wetter than anywhere on the surface, and it has been sealed for a very long time. Everything so far points here."
+  },
+  "the-choke": {
+    "why": "Upstream of Dim Eye a roof collapse blocks the tube. The flow marks beside it will show which way the lava ran, and so where the tube begins.",
+    "learned": "The tube runs up under Cinder Mons. Whatever keeps this cave warm, and whatever makes the tone, lies inside the volcano."
+  },
+  "foothills-scout": {
+    "why": "Percy's last drive crosses jagged a'a lava. The drivers need to see the worst block clusters on the graded track before they commit.",
+    "learned": "The track is rough but passable at a crawl. This is the last ground Percy will cross."
+  },
+  "percy-aa": {
+    "why": "Percy is crossing the a'a, its slowest drive yet. A picture from outside shows the drivers how it is coping.",
+    "learned": "Percy is through the worst of it, wheels intact, and the relay ridge is in reach."
+  },
+  "side-cone": {
+    "why": "The climb up Cinder Mons needs landings on small, sloping rims. A side cone in the foothills is the same kind of ground, low enough to practise on.",
+    "learned": "Cinder rims are loose and tilted but landable with care. The cinders are young: this volcano kept its heat long after the lake was gone."
+  },
+  "the-climb": {
+    "why": "Percy can go no further, and the tube points into the volcano. The only way to the summit is up the ledges, one charge at a time.",
+    "learned": "Ginny is on the summit rim, higher than anything on this mission has been. Warm air rises from the crater: the volcano is not cold."
+  },
+  "summit-panorama": {
+    "why": "From the summit rim one panorama takes in everything we have crossed: the lake, the canyon and the tube.",
+    "learned": "The whole story fits in one view: a river filled a lake, and the volcano's heat kept water warm underground long after. The vent below is where it all leads."
+  },
+  "the-source": {
+    "why": "The tone is loudest at the summit vent, and warm air rises from it. Whatever has been ringing all this time is down there.",
+    "learned": "Ginny followed the tone to its source."
+  }
+}

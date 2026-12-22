@@ -33,6 +33,7 @@ import {
 } from './lab.ts'
 import { materialName, type MaterialCounts } from './materials.ts'
 import { messagesFor, type StoryEvent, type TeamMessage } from './story.ts'
+import { spendBattery, type Debrief } from './debrief.ts'
 import {
   arrivalsAt,
   expireMissions,
@@ -108,6 +109,7 @@ import {
 
 export type { Analysis, CarriedSample } from './lab.ts'
 export type { TeamMessage } from './story.ts'
+export type { Debrief } from './debrief.ts'
 
 export type StoredFile = {
   id: string
@@ -199,13 +201,20 @@ export type Campaign = {
   peakAgl: number
   /**
    * The latest update (an award, Percy's news, a result). Every new one goes into
-   * the log, where it waits on screen until the player dismisses it.
+   * the log; it shows as a toast unless a debrief carries it (debrief.ts).
    */
   notice: string
   /** Bumps whenever notice changes, so the log can tell a new update from an old one. */
   noticeId: number
-  /** Every update so far, oldest first; the unread ones wait on screen. Saved. */
+  /** Every update so far, oldest first; the unread ones show as toasts. Saved. */
   log: LogEntry[]
+  /**
+   * Wh Ginny's battery has spent since each open mission came on the board, by id
+   * (debrief.ts). Saved; a crash rewinds it with the battery.
+   */
+  missionSpend: Record<string, number>
+  /** Finished missions waiting in the debrief window, oldest first. Saved. */
+  debriefs: Debrief[]
   /**
    * A short answer to a key press that did nothing ("Land first", "Too far"). It shows
    * for a few seconds and is not logged: the player just pressed the key and is looking.
@@ -298,6 +307,8 @@ export function createCampaign(): Campaign {
     notice: '',
     noticeId: 0,
     log: [],
+    missionSpend: {},
+    debriefs: [],
     hint: '',
     hintId: 0,
     landed: true,
@@ -334,6 +345,8 @@ export function campaignFromSave(saved: {
   lightOn?: boolean
   seen?: string[]
   log?: LogEntry[]
+  missionSpend?: Record<string, number>
+  debriefs?: Debrief[]
 }): Campaign {
   const owned = normalizeOwned(saved.owned ?? [])
   const rover = saved.rover ?? initialRover()
@@ -385,6 +398,8 @@ export function campaignFromSave(saved: {
     notice: '',
     noticeId: 0,
     log: (saved.log ?? []).map((item) => ({ ...item })),
+    missionSpend: { ...(saved.missionSpend ?? {}) },
+    debriefs: (saved.debriefs ?? []).map(cloneDebrief),
     hint: '',
     hintId: 0,
     landed: true,
@@ -438,7 +453,13 @@ export function cloneCampaign(campaign: Campaign): Campaign {
     messages: campaign.messages.map((item) => ({ ...item })),
     seen: [...campaign.seen],
     log: campaign.log.map((item) => ({ ...item })),
+    missionSpend: { ...campaign.missionSpend },
+    debriefs: campaign.debriefs.map(cloneDebrief),
   }
+}
+
+function cloneDebrief(item: Debrief): Debrief {
+  return { ...item, materials: { ...item.materials }, team: [...item.team] }
 }
 
 export function formatDuration(seconds: number): string {
@@ -810,7 +831,7 @@ export function tellStory(before: Campaign, after: Campaign): Campaign {
       texts.push(def.text)
     }
   }
-  // Messages wait on screen with the updates until dismissed, and stay in the log after.
+  // Messages show in a debrief or as a toast, and stay in the log after.
   if (texts.length === 0) return after
   return { ...after, messages: messagesNow }
 }
@@ -941,6 +962,8 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
     visitLatch.on
   // Riding on its pad she is never in its way.
   next = advanceRover(next, campaign.absSeconds, gameDt, onPad ? undefined : tick.craft, hold, tick.roverPace)
+  // What the battery lost this tick counts against every mission on the board (the debrief shows it).
+  next = spendBattery(next, campaign.batteryWh - batteryWh)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
   if (emptied && next.notice === campaign.notice) {
     const dark = sunAt(campaign.absSeconds, timeTuning).elevation <= 0
