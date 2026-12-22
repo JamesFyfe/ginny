@@ -1,6 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
-import { Fn, unpackRGBToNormal, packNormalToRGB, exp, float, max, mix, mrt, normalView, output, pass, sample, smoothstep, vec3, vec4 } from 'three/tsl'
+import { Fn, builtinAOContext, unpackRGBToNormal, packNormalToRGB, exp, float, max, mix, mrt, normalView, pass, sample, screenUV, smoothstep, vec3, vec4 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { RenderPipeline, type WebGPURenderer } from 'three/webgpu'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
@@ -37,16 +37,21 @@ export function PostEffects({ preset }: { preset: QualityPreset }) {
     const scenePass = pass(scene, camera, { samples: preset.msaa })
     let color = scenePass.getTextureNode('output').rgb
     if (preset.ao) {
-      scenePass.setMRT(mrt({ output, normal: packNormalToRGB(normalView) }))
-      const normalTexture = scenePass.getTextureNode('normal')
+      // Occlusion from a depth-and-normals pass of the solid scene only, so see-through
+      // things (dust puffs, the landing light's beam) never stamp their quads into it.
+      // It darkens only the sky's light, as real occlusion does, not direct sunlight.
+      const prePass = pass(scene, camera)
+      prePass.transparent = false
+      prePass.setMRT(mrt({ output: packNormalToRGB(normalView) }))
+      const normalTexture = prePass.getTextureNode()
       const normal = sample((uv) => unpackRGBToNormal(normalTexture.sample(uv)))
-      const aoPass = ao(scenePass.getTextureNode('depth'), normal, camera)
+      const aoPass = ao(prePass.getTextureNode('depth'), normal, camera)
       aoPass.resolutionScale = postTuning.aoResolution
       aoPass.radius.value = postTuning.aoRadius
       aoPass.thickness.value = postTuning.aoThickness
       aoPass.distanceExponent.value = postTuning.aoDistanceExponent
-      const occlusion = mix(float(1), aoPass.getTextureNode().r, postTuning.aoStrength)
-      color = color.mul(occlusion)
+      const occlusion = mix(float(1), aoPass.getTextureNode().sample(screenUV).r, postTuning.aoStrength)
+      scenePass.contextNode = builtinAOContext(occlusion)
     }
     if (preset.bloom) {
       color = color.add(bloom(vec4(color.x, color.y, color.z, float(1)), postTuning.bloomStrength, postTuning.bloomRadius, postTuning.bloomThreshold).rgb)
