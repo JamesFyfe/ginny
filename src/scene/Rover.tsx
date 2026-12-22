@@ -916,6 +916,11 @@ const installArea: Record<UpgradePart, InstallArea> = {
   // The Sample rack goes on Percy's own deck; the arm still makes its passes over Ginny for now.
   rack: 'body',
   filter: 'body',
+  scanner: 'body',
+  motorTune: 'rotors',
+  wiper: 'panel',
+  amplifier: 'panel',
+  lens: 'body',
 }
 
 const installSpot = new Vector3()

@@ -119,26 +119,33 @@ describe('offers and buying', () => {
     expect(offeredUpgrades(pad).map((def) => def.id)).toEqual(['scoop-1'])
     expect(upcomingUpgrades(pad).map((def) => def.id)).toContain('battery-pack')
     const silt = campaign({ rover: atStop(1) })
-    expect(offeredUpgrades(silt).map((def) => def.id)).toEqual(['scoop-1', 'legs-thick', 'battery-pack'])
+    const siltIds = ['scoop-1', 'legs-thick', 'battery-pack', 'scanner-1', 'motor-tune', 'radio-lna']
+    expect(offeredUpgrades(silt).map((def) => def.id)).toEqual(siltIds)
     const knolls = campaign({ rover: atStop(2) })
-    expect(offeredUpgrades(knolls).map((def) => def.id)).toEqual([
-      'scoop-1',
-      'legs-thick',
-      'battery-pack',
-      'rack-1',
-      'antenna-mast',
-    ])
+    expect(offeredUpgrades(knolls).map((def) => def.id)).toEqual([...siltIds, 'rack-1', 'antenna-mast', 'panel-wiper', 'camera-tele'])
   })
 
   it('the workshop shows only what is on offer and not yet installed', () => {
     const c = campaign({ owned: ['antenna-mast'], rover: atStop(2) })
-    expect(availableUpgrades(c).map((def) => def.id)).toEqual(['scoop-1', 'legs-thick', 'battery-pack', 'rack-1'])
+    expect(availableUpgrades(c).map((def) => def.id)).toEqual([
+      'scoop-1',
+      'legs-thick',
+      'battery-pack',
+      'scanner-1',
+      'motor-tune',
+      'radio-lna',
+      'rack-1',
+      'panel-wiper',
+      'camera-tele',
+    ])
   })
 
   it('names what a newly reached stop offers', () => {
-    expect(newlyOffered(0, 1).map((def) => def.id)).toEqual(['legs-thick', 'battery-pack'])
+    expect(newlyOffered(0, 1).map((def) => def.id)).toEqual(['legs-thick', 'battery-pack', 'scanner-1', 'motor-tune', 'radio-lna'])
     expect(newlyOffered(1, 1)).toEqual([])
-    expect(upgradeNews(0, 1)).toBe(' New upgrades at the rover workshop: Thicker legs and Extra battery pack.')
+    expect(upgradeNews(0, 1)).toBe(
+      ' New upgrades at the rover workshop: Thicker legs, Extra battery pack, Resource scanner I, Motor tune and Low-noise amplifier.',
+    )
     expect(upgradeNews(5, 6)).toBe(
       ' New upgrades at the rover workshop: Stronger transmitter, Charge converter, Gust damper, Landing light and Multispectral filter.',
     )
@@ -250,23 +257,22 @@ describe('offers and buying', () => {
     expect([...ownedParts(['rotors-1', 'battery-pack', 'bogus'])].sort()).toEqual(['battery', 'rotors'])
   })
 
-  it('when Spherule patch opens, the scoop is the only affordable buy', () => {
+  it('the pad pays for the scoop', () => {
     const padInsight = missions.filter((mission) => mission.stop === 0).reduce((sum, mission) => sum + mission.insight, 0)
-    const scoop = def('scoop-1')
-    expect(padInsight).toBeGreaterThanOrEqual(scoop.cost)
-    // Sand and glass at Silt Flats need the scoop, so the store is still empty here.
-    const atSpherule = campaign({ insight: padInsight, rover: atStop(1) })
-    const affordable = availableUpgrades(atSpherule).filter((upgrade) => buyCheck(atSpherule, upgrade.id) === 'ok')
-    expect(affordable.map((upgrade) => upgrade.id)).toEqual(['scoop-1'])
-    const afterScoop = { ...atSpherule, insight: padInsight - scoop.cost, owned: ['scoop-1'] }
-    expect(availableUpgrades(afterScoop).filter((upgrade) => buyCheck(afterScoop, upgrade.id) === 'ok')).toEqual([])
+    expect(padInsight).toBeGreaterThanOrEqual(def('scoop-1').cost)
   })
 
-  it('keeps pad, Silt Flats and Knolls prices in the early Insight range', () => {
-    for (const upgrade of upgrades.filter((item) => item.stop <= 2)) {
-      expect(upgrade.cost, upgrade.id).toBeGreaterThanOrEqual(2)
-      expect(upgrade.cost, upgrade.id).toBeLessThanOrEqual(10)
+  it('keeps pad, Silt Flats and Knolls prices in the early Insight range, with several choices to spend on', () => {
+    const early = upgrades.filter((item) => item.stop <= 2)
+    for (const upgrade of early) {
+      expect(upgrade.cost, upgrade.id).toBeGreaterThanOrEqual(5)
+      expect(upgrade.cost, upgrade.id).toBeLessThanOrEqual(25)
     }
+    expect(early.length).toBeGreaterThanOrEqual(8)
+    // Several need no material at all, so Insight from the first missions has somewhere to go.
+    expect(early.filter((upgrade) => !upgrade.materials && upgrade.id !== 'scoop-1').length).toBeGreaterThanOrEqual(3)
+    // A player finishing the Knolls with about 100 Insight still has well over that to spend.
+    expect(early.reduce((sum, upgrade) => sum + upgrade.cost, 0)).toBeGreaterThan(150)
   })
 })
 
@@ -450,17 +456,23 @@ describe('panel dust', () => {
 
 const parts: [id: string, stop: number, cost: number, materials?: Record<string, number>][] = [
   ['scoop-1', 0, 10],
-  ['legs-thick', 1, 8, { 'basalt-sand': 1 }],
-  ['battery-pack', 1, 10, { 'basalt-sand': 1 }],
-  ['rack-1', 2, 8, { 'basalt-sand': 2 }],
-  ['antenna-mast', 2, 6, { 'spherule-glass': 1 }],
-  ['legs-1', 3, 35, { 'river-pebbles': 1 }],
+  ['legs-thick', 1, 20, { 'basalt-sand': 1 }],
+  ['battery-pack', 1, 15, { 'basalt-sand': 1 }],
+  ['scanner-1', 1, 20],
+  ['motor-tune', 1, 25],
+  ['radio-lna', 1, 14],
+  ['rack-1', 2, 12, { 'basalt-sand': 2 }],
+  ['antenna-mast', 2, 10, { 'spherule-glass': 1 }],
+  ['panel-wiper', 2, 16],
+  ['camera-tele', 2, 22, { 'spherule-glass': 1 }],
+  ['legs-1', 3, 45, { 'river-pebbles': 1 }],
   ['rotors-1', 3, 45, { 'olivine-sand': 1 }],
   ['coating-1', 3, 25, { clay: 1 }],
   ['battery-dense', 3, 50, { hematite: 1 }],
   ['sampler-1', 3, 40, { hematite: 1 }],
   ['solar-wide', 4, 35, { 'spherule-glass': 2 }],
   ['charge-lead', 4, 35, { magnetite: 1 }],
+  ['scanner-2', 4, 40, { magnetite: 1 }],
   ['spectrometer', 4, 50, { clay: 1 }],
   ['rotors-long', 5, 70, { 'olivine-sand': 2 }],
   ['camera-2', 5, 40, { 'spherule-glass': 1, carbonate: 1 }],
@@ -471,14 +483,17 @@ const parts: [id: string, stop: number, cost: number, materials?: Record<string,
   ['light-1', 6, 50, { opal: 1 }],
   ['filter-1', 6, 45, { gypsum: 1 }],
   ['solar-grade', 7, 60, { opal: 2 }],
+  ['scanner-3', 7, 60, { gypsum: 1 }],
   ['battery-deep', 8, 90, { opal: 1, 'olivine-sand': 1 }],
   ['radar-1', 8, 80, { opal: 1 }],
   ['heater-1', 9, 60, { ice: 1 }],
 ]
 
 describe('the upgrade list', () => {
-  it('has all 25 upgrades with their stops, costs and materials', () => {
-    expect(upgrades.map((def) => [def.id, def.stop, def.cost, def.materials])).toEqual(
+  it('has every upgrade with its stop, cost and materials', () => {
+    // Other upgrades (the backup cell) are checked in their own tests.
+    const listed = new Set(parts.map(([id]) => id))
+    expect(upgrades.filter((def) => listed.has(def.id)).map((def) => [def.id, def.stop, def.cost, def.materials])).toEqual(
       parts.map(([id, stop, cost, materials]) => [id, stop, cost, materials]),
     )
   })
@@ -501,9 +516,9 @@ describe('the upgrade list', () => {
     }
   })
 
-  it('needs no material for the first upgrade, the scoop, and a material for every other', () => {
+  it('needs no material for the scoop, and a material for every upgrade from the Quarry on', () => {
     expect(def('scoop-1').materials).toBeUndefined()
-    for (const upgrade of upgrades) if (upgrade.id !== 'scoop-1') expect(upgrade.materials, upgrade.id).toBeDefined()
+    for (const upgrade of upgrades) if (upgrade.stop >= 3) expect(upgrade.materials, upgrade.id).toBeDefined()
   })
 
   it('refuses a buy without its materials, and uses them up once bought', () => {
@@ -603,9 +618,10 @@ describe('stacking parts', () => {
     const thick = craftStats(['legs-thick'])
     const sturdy = craftStats(['legs-1'])
     const both = craftStats(['legs-thick', 'legs-1'])
-    expect(thick.safeLandingSpeed).toBeGreaterThan(craftStats([]).safeLandingSpeed)
-    expect(sturdy.safeLandingSpeed).toBeGreaterThan(thick.safeLandingSpeed)
-    expect(both.safeLandingSpeed).toBeGreaterThan(sturdy.safeLandingSpeed)
+    expect(thick.maxLandingSpeed).toBeGreaterThan(craftStats([]).maxLandingSpeed)
+    expect(sturdy.maxLandingSpeed).toBeGreaterThan(thick.maxLandingSpeed)
+    expect(both.maxLandingSpeed).toBe(sturdy.maxLandingSpeed)
+    expect(both.legDamping).toBeGreaterThan(sturdy.legDamping)
     expect(thick.massKg).toBeGreaterThan(craftStats([]).massKg)
   })
 

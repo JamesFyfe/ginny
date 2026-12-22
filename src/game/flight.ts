@@ -17,6 +17,7 @@ import {
   syncOrientation,
   type SurfaceTuning,
 } from './contact.ts'
+import { legTuning } from '../config/legs.ts'
 import { noObstacles, type ObstacleIndex } from './obstacles.ts'
 import { eulerToQuat, type Quat } from './quat.ts'
 import type { TerrainSampler } from './terrain.ts'
@@ -182,13 +183,10 @@ export type FlightConfig = SurfaceTuning &
    */
   legDamping?: number
   /**
-   * Vertical touchdown speed the legs take without damage, m/s (legTuning, with Sturdy
-   * legs and leg damage applied in src/game/legs.ts). Left out, landings only warn above
-   * three quarters of hardLandingSpeed.
+   * Wide foot pads (Sturdy legs): share of the horizontal speed bled off when the
+   * feet first touch, 0–1, so a landing with some drift stops instead of sliding.
    */
-  safeTouchdown?: number
-  /** Damaged legs: share of the vertical speed over safeTouchdown thrown back up on touchdown. */
-  legBounce?: number
+  touchdownBrake?: number
   /** Sandbox: impacts never break anything. */
   invulnerable?: boolean
 }
@@ -198,7 +196,7 @@ export type { CrashCause, CrashReason }
 /**
  * The hardest a touchdown has been since Ginny was last clear of the ground: the worst
  * vertical (closing) and sideways speed, m/s, and tilt from the surface, radians. The
- * campaign reads it when she settles, to add leg damage (src/game/legs.ts).
+ * crash rules read it as she lands (landingDamage, src/game/wreck.ts).
  */
 export type Touchdown = { closing: number; slide: number; tilt: number }
 
@@ -441,8 +439,8 @@ export function flightReadout(
   const tilt = angleBetween(axes.up, terrain.normal(state.position.x, state.position.z))
   // Warn only when coming down too fast close to the ground, where it matters.
   const low = state.airborne && agl < 4 && !config.invulnerable
-  // Coming down faster than the legs take without damage (or, with no leg rule, near a crash).
-  const descending = state.velocity.y < -(config.safeTouchdown ?? config.hardLandingSpeed * 0.75)
+  // Coming down close to the speed that breaks a leg (legTuning.sinkWarningShare of it).
+  const descending = state.velocity.y < -config.hardLandingSpeed * legTuning.sinkWarningShare
   return {
     agl,
     speed: Math.hypot(state.velocity.x, state.velocity.z),
@@ -649,10 +647,11 @@ function finishContact(
       s.touchdown.slide = Math.max(s.touchdown.slide, impact.slide)
       s.touchdown.tilt = Math.max(s.touchdown.tilt, tilt)
     }
-    // Damaged legs throw part of a hard touchdown back up.
-    const safe = config.safeTouchdown
-    if (firstContact && !s.crashed && config.legBounce && safe != null && closing > safe) {
-      s.velocity.y = Math.max(0, s.velocity.y) + config.legBounce * (closing - safe)
+    // Wide foot pads bite on the first touch and bleed off the drift.
+    if (firstContact && !s.crashed && config.touchdownBrake) {
+      const keep = 1 - clamp(config.touchdownBrake, 0, 1)
+      s.velocity.x *= keep
+      s.velocity.z *= keep
     }
     s.touching = true
     if (!climbing) {

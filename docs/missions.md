@@ -101,7 +101,7 @@ Allow about four real hours for the 53 chain missions. This is a planning estima
 
 Each action is a photo, reading, sample or landing in the checklist. Short tutorials average about 2½ minutes per mission. The canyon budget allows five minutes per job including the rescue, and the final four average ten minutes for staged climbs and the ending. Headless tests skip travel and deliberately wait through photo opportunities, so their sol count is not a playtime measurement.
 
-**Insight rule:** Insight from missions up through an area pays for the tools the next area needs. Early hops pay little, so the Sample scoop is still the only affordable upgrade when Spherule patch opens. Each sample tool (scoop, then drill) stays affordable when first needed. Softlock guard: arriving anywhere with 0 Insight and an empty store, the player can still afford that area's tools from nearby deposits (first analyses pay 10 Insight each) plus missions that do not need them. Tool upgrades are scoop, drill, spectrometer, landing light, ground radar. `content.test.ts` checks the new Insight and upgrade costs.
+**Insight rule:** Insight from missions up through an area pays for the tools the next area needs. Early parts cost little and several need only Insight, so early Insight has somewhere to go. Each sample tool (scoop, then drill) stays affordable when first needed. Softlock guard: arriving anywhere with 0 Insight and an empty store, the player can still afford that area's tools from nearby deposits (first analyses pay 10 Insight each) plus missions that do not need them. Tool upgrades are scoop, drill, spectrometer, landing light, ground radar. `content.test.ts` checks the new Insight and upgrade costs.
 
 ## Landing pad (stop 0)
 
@@ -117,7 +117,7 @@ Percy is parked beside the landing pad, and Ginny starts on the ground next to i
 | Dust-devil tracks | `dust-devil-tracks` | Science | Two tracks at least 50 m apart. The briefing locates the first; the second is described relative to the first. Leads into the later dust devil | Ventifacts | 10 |
 | Percy on the move | `percy-on-the-move` | Capability, Percy | Percy on the drive or at the end of the route at Silt Flats | Dust-devil tracks | 8 |
 
-Only the Sample scoop is affordable when Spherule patch opens. Thicker legs and other cheap parts can be on offer if their cost sits above leftover early Insight ([upgrades.md](upgrades.md)).
+The Sample scoop stays affordable when Spherule patch opens, beside other cheap early parts ([upgrades.md](upgrades.md)).
 
 ## Silt Flats (stop 1)
 

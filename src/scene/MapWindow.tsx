@@ -9,6 +9,7 @@ import { focusedMission, missions } from '../game/mission.ts'
 import { roverPose } from '../game/rover.ts'
 import { liveWaypoints, waypointColor } from '../game/waypoints.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { scanColor, shownScanHits, useScanner } from './scanner.ts'
 import { useEscapeLayer } from './escape.ts'
 import { useFlightHud } from './hud.ts'
 import { buildMapImages, useMapImages, type MapCanvases } from './mapImage.ts'
@@ -265,6 +266,19 @@ function MapCanvas() {
         ctx.fill()
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)'
         ctx.lineWidth = 1.5
+        ctx.stroke()
+      }
+
+      // The last Resource scanner pulse: a ring round each deposit it found, in the material's colour.
+      for (const hit of shownScanHits(useScanner.getState())) {
+        const p = toScreen(hit.deposit.x, hit.deposit.z)
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, 7, 0, Math.PI * 2)
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)'
+        ctx.lineWidth = 4
+        ctx.stroke()
+        ctx.strokeStyle = scanColor(hit)
+        ctx.lineWidth = 2
         ctx.stroke()
       }
 

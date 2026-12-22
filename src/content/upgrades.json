@@ -12,10 +12,10 @@
     "id": "legs-thick",
     "name": "Thicker legs",
     "part": "legs",
-    "description": "Slightly thicker struts, packed with iron Percy draws from basalt sand. A firmer touchdown stays safe, for a little extra weight.",
-    "cost": 8,
+    "description": "Thicker struts, packed with iron Percy draws from basalt sand. The legs take a 5 m/s touchdown instead of 3, for a little extra weight. Sturdy legs, later, go further.",
+    "cost": 20,
     "stop": 1,
-    "effects": { "safeTouchdownBonus": 0.25, "legStrengthScale": 1.08, "massKg": 0.03 },
+    "effects": { "landingSpeed": 5, "legStrengthScale": 1.08, "legDamping": 8, "massKg": 0.03 },
     "materials": { "basalt-sand": 1 }
   },
   {
@@ -23,17 +23,44 @@
     "name": "Extra battery pack",
     "part": "battery",
     "description": "A second, flat cell pack strapped under the body, centred to keep Ginny balanced, its electrodes made with iron Percy extracts from basalt sand. More watt-hours, and more weight to lift. Stacks with the other packs.",
-    "cost": 10,
+    "cost": 15,
     "stop": 1,
     "effects": { "capacityWh": 3, "massKg": 0.08 },
     "materials": { "basalt-sand": 1 }
+  },
+  {
+    "id": "scanner-1",
+    "name": "Resource scanner I",
+    "part": "scanner",
+    "description": "A small gamma and magnetic sniffer under the body, put together from Percy's spare instrument parts. G sends a pulse: deposits of materials you have already found or identified, within 150 m, are circled in the world, on the compass and on the map for a while. It only knows what you have taught it.",
+    "cost": 20,
+    "stop": 1,
+    "effects": { "scanRange": 150, "massKg": 0.005 }
+  },
+  {
+    "id": "motor-tune",
+    "name": "Motor tune",
+    "part": "motorTune",
+    "description": "The science team rewrites the motor controller's tables for Jezero's thin air. About 5% less power to hover, paid for with a little less punch at full power. No hardware, nothing to carry.",
+    "cost": 25,
+    "stop": 1,
+    "effects": { "hoverPowerScale": 0.95, "thrustScale": 0.98 }
+  },
+  {
+    "id": "radio-lna",
+    "name": "Low-noise amplifier",
+    "part": "amplifier",
+    "description": "A quieter receiver front end from Percy's spares, spliced into Ginny's radio. Files send half again as fast near Percy, and the link holds a little further out. Stacks with the mast and the transmitter.",
+    "cost": 14,
+    "stop": 1,
+    "effects": { "linkRateScale": 1.5, "radioRangeMetres": 120 }
   },
   {
     "id": "rack-1",
     "name": "Sample rack",
     "part": "rack",
     "description": "A second rack of sample tubes bolted on Percy's deck, its frame cast from basalt sand fused into rods. Percy's store holds more before something has to be thrown out.",
-    "cost": 8,
+    "cost": 12,
     "stop": 2,
     "effects": { "storeSlots": 10 },
     "materials": { "basalt-sand": 2 }
@@ -43,19 +70,38 @@
     "name": "Bigger mast",
     "part": "antenna",
     "description": "A taller radio mast on the panel, its insulators fused from spherule glass. Percy hears Ginny from much further away, including the summit from the relay ridge.",
-    "cost": 6,
+    "cost": 10,
     "stop": 2,
     "effects": { "radioRangeMetres": 1250, "linkFalloffScale": 6, "massKg": 0.01 },
+    "materials": { "spherule-glass": 1 }
+  },
+  {
+    "id": "panel-wiper",
+    "name": "Panel wiper",
+    "part": "wiper",
+    "description": "A soft brush blade along the panel's edge that sweeps it each time the rotors spin down. About 30% less dust builds up between cleanings, for a little weight. Stacks with the Dust-shedding coat.",
+    "cost": 16,
+    "stop": 2,
+    "effects": { "dustRateScale": 0.7, "massKg": 0.005 }
+  },
+  {
+    "id": "camera-tele",
+    "name": "Telephoto element",
+    "part": "lens",
+    "description": "An extra lens element ground from spherule glass, clipped in front of the camera. Zoom to 3× instead of 2×: identify and tag deposits from further off. Camera II, later, reaches 4×.",
+    "cost": 22,
+    "stop": 2,
+    "effects": { "maxZoom": 3 },
     "materials": { "spherule-glass": 1 }
   },
   {
     "id": "legs-1",
     "name": "Sturdy legs",
     "part": "legs",
-    "description": "Shock-absorbing sleeves and wide foot pads, sprung with iron Percy refined from river pebbles. Firmer touchdowns stay safe, a leg takes more to snap, and landings settle instead of bouncing. Stronger than Thicker legs, and a separate part.",
-    "cost": 35,
+    "description": "Shock-absorbing sleeves and wide foot pads, sprung with iron Percy refined from river pebbles. The legs take a 7 m/s touchdown, a skid takes more to snap, landings settle instead of bouncing or tipping, and the pads bite on contact to kill most of the drift. Replaces the Thicker legs' limit when both are fitted.",
+    "cost": 45,
     "stop": 3,
-    "effects": { "safeTouchdownBonus": 0.6, "legDamageScale": 0.5, "legStrengthScale": 1.3, "legDamping": 14, "massKg": 0.01 },
+    "effects": { "landingSpeed": 7, "legStrengthScale": 1.3, "legDamping": 40, "touchdownBrake": 0.5, "massKg": 0.01 },
     "materials": { "river-pebbles": 1 }
   },
   {
@@ -116,6 +162,16 @@
     "cost": 35,
     "stop": 4,
     "effects": { "percyChargeWatts": 8, "massKg": 0.01 },
+    "materials": { "magnetite": 1 }
+  },
+  {
+    "id": "scanner-2",
+    "name": "Resource scanner II",
+    "part": "scanner",
+    "description": "A bigger search coil wound with magnetite-cored wire. It replaces the old coil, so no extra weight, and the pulse reaches 300 m. Needs Resource scanner I.",
+    "cost": 40,
+    "stop": 4,
+    "effects": { "scanRange": 300 },
     "materials": { "magnetite": 1 }
   },
   {
@@ -217,6 +273,16 @@
     "stop": 7,
     "effects": { "panelPeakWatts": 8 },
     "materials": { "opal": 2 }
+  },
+  {
+    "id": "scanner-3",
+    "name": "Resource scanner III",
+    "part": "scanner",
+    "description": "A gypsum-crystal scintillator in place of the old counter. The pulse reaches 500 m, for no extra weight. Needs Resource scanner II.",
+    "cost": 60,
+    "stop": 7,
+    "effects": { "scanRange": 500 },
+    "materials": { "gypsum": 1 }
   },
   {
     "id": "battery-deep",

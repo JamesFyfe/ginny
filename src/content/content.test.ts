@@ -157,14 +157,7 @@ describe('the main path', () => {
     }
   })
 
-  it('spends nothing at the pad and Silt Flats without the scoop: the first upgrade is the scoop', () => {
-    for (const def of upgradeDefs.filter((upgrade) => upgrade.stop <= 1 && upgrade.id !== 'scoop-1')) {
-      expect(Object.keys(def.materials ?? {}).length, def.id).toBeGreaterThan(0)
-      // Every deposit at Silt Flats needs the scoop.
-      for (const id of Object.keys(def.materials ?? {})) {
-        for (const deposit of deposits.filter((item) => item.material === id && item.stop <= 1)) expect(deposit.tool).toBe('scoop')
-      }
-    }
+  it('needs no material for the scoop, the tool that gathers the first materials', () => {
     expect(upgradeOf('scoop-1').materials).toBeUndefined()
   })
 
@@ -174,7 +167,7 @@ describe('the main path', () => {
    * deposits in reach of it (their first analysis pays storeTuning.depositInsight;
    * each gives `uses` units) plus that stop's missions that do not need
    * those upgrades. Upgrades needed at earlier stops count as owned. From the Knolls
-   * on; the scoop at stops 0–1 is covered by the test above and the sampler test.
+   * on; the scoop at stops 0–1 is covered by the sampler test below.
    */
   it('never leaves a player unable to afford a tool upgrade', () => {
     for (let stop = 2; stop <= lastStop; stop += 1) {

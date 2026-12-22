@@ -1131,7 +1131,7 @@ export type SleepRun = {
   rover?: RoverState
   /** For an install: the upgrade being fitted. */
   upgradeId?: string
-  /** For an install: the arm is repairing the legs instead (src/game/legs.ts). */
+  /** For an install: the arm is repairing the legs instead. */
   repair?: boolean
 }
 

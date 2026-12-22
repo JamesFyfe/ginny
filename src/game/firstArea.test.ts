@@ -148,7 +148,7 @@ describe('first area playthrough', () => {
     expect(status(game, 'percy-on-the-move')).toBe('available')
     expect(status(game, 'spherule-patch')).toBe('locked')
     game = fly(game, 'percy-on-the-move')
-    expect(affordable(game).map((part) => part.id)).toEqual(['scoop-1'])
+    expect(affordable(game).map((part) => part.id)).toContain('scoop-1')
     game = refreshMissions(buyUpgrade(game, 'scoop-1'))
     expect(status(game, 'spherule-patch')).toBe('available')
   })
@@ -166,12 +166,11 @@ describe('first area playthrough', () => {
     expect(buyCheck(game, 'scoop-1')).toBe('ok')
 
     game = waitForStop(game, 1)
-    // At Silt Flats the scoop is the only affordable buy; Spherule patch needs it.
-    expect(affordable(game).map((upgrade) => upgrade.id)).toEqual(['scoop-1'])
+    // At Silt Flats the scoop is affordable, beside other early parts; Spherule patch needs it.
+    expect(affordable(game).map((upgrade) => upgrade.id)).toContain('scoop-1')
 
     game = refreshMissions(buyUpgrade(game, 'scoop-1'))
     expect(game.owned).toEqual(['scoop-1'])
-    expect(affordable(game)).toEqual([])
     expect(status(game, 'spherule-patch')).toBe('available')
 
     game = fly(game, 'spherule-patch')
