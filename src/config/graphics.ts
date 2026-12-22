@@ -97,7 +97,7 @@ export const skyLook = {
   tightLobe: 22,
   /** Falloff of the broad brightening toward the sun, and how strong it is. */
   broadLobe: 3,
-  broadGain: 0.55,
+  broadGain: 0.45,
   /** How narrow the halo along the horizon is in bearing, and how thin in height. */
   horizonSpread: 4,
   horizonBand: 10,
@@ -117,7 +117,7 @@ export const skyLook = {
   /** Haze takes the sky's colour from at most this height (direction y) above the horizon. */
   hazeLift: 0.08,
   /** Fog factor curve: above 1 keeps the middle distance clearer. */
-  fogCurve: 1.15,
+  fogCurve: 1.3,
   /** The ground's colour as the environment light sees it from above (sRGB). */
   groundAlbedo: '#8a5a3e',
 } as const

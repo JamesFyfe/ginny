@@ -5,9 +5,9 @@ export const skyTuning = {
   horizon: '#d6a47a',
   /** How far the overhead colour moves toward white from the horizon colour (first frame only). */
   zenithLift: 0.38,
-  /** Haze starts here and hides everything past fogFar. About 1 km stays readable by day. */
-  fogNear: 300,
-  fogFar: 1250,
+  /** Haze starts here and hides everything past fogFar (first frame; the palette takes over). About 1.3 km stays readable by day. */
+  fogNear: 420,
+  fogFar: 1550,
 } as const
 
 /**
