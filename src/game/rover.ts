@@ -149,7 +149,13 @@ export type RoverEvent =
 export type RoverPose = { x: number; z: number; yaw: number }
 
 /** Where Ginny is, for the rover to stop short of it. `agl` is height above the ground. */
-export type CraftNearRover = { x: number; z: number; agl: number }
+export type CraftNearRover = {
+  x: number
+  z: number
+  agl: number
+  /** In a dust storm: how sheltered she is from it, 0 open .. 1 (storm.ts shelterAt). Left out, she is in the open. */
+  shelter?: number
+}
 
 type DriveTuning = { speed: number; driveStartHour: number; driveEndHour: number }
 type SolConfig = Pick<typeof timeTuning, 'solSeconds'>
@@ -841,6 +847,9 @@ function simulateRover(
           }
           continue
         }
+        // Easing to a stop (advanceRover's `pace`), the time left can buy less road than the
+        // distance can hold. Nothing would move and the time would never run out: call it spent.
+        if (!(distance + budget * speed > distance)) break
         // An urgent event ahead on the leg: reaching it makes its find, and a rescue stops Percy there.
         const urgent = route.urgent.find((item) => item.distance > distance && item.distance < target - arriveSlack)
         // Even a skipped rock advances the science cursor. Driving past it in one

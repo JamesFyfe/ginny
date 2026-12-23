@@ -3,17 +3,21 @@
  * The scene ticks it; visiting the rover is what copies it into the save.
  */
 
-import { campaignTuning } from '../config/campaign.ts'
+import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { radioTuning, type RadioConfig } from '../config/radio.ts'
 import { roverTuning } from '../config/rover.ts'
 import { timeTuning } from '../config/time.ts'
+import { gustTuning } from '../config/wind.ts'
 import { rotorsTurning } from './flight.ts'
 import { panelFactor, stepDust } from './dust.ts'
 import { heatingWatts } from './cold.ts'
+import { compassPoint } from './compass.ts'
 import { dustDevilAt, dustDevilSubject } from './dustDevil.ts'
 import { findById } from './finds.ts'
+import { gustySpell } from './gusts.ts'
+import { beginStorm, pressing, stepStorms, stormAt, stormDust, stormSunlight, type Storm, type StormState } from './storm.ts'
 import { completionText } from './insight.ts'
-import { depositInView, judgeDeposit, takeDepositSample } from './deposits.ts'
+import { depositInView, depositUnder, judgeDeposit, takeDepositSample, spendDeposit } from './deposits.ts'
 import { exploreTuning } from '../config/exploration.ts'
 import { decodeMask, revealAround, revealCircle, startMask } from './explored.ts'
 import { liveWaypoints, validWaypoint, type Waypoint } from './waypoints.ts'
@@ -44,6 +48,8 @@ import {
   isOpen,
   judgeMissionShot,
   judgeShot,
+  aimedAt,
+  craterPartInView,
   shotDistance,
   shotRadius,
   markComplete,
@@ -183,8 +189,10 @@ export type Campaign = {
   analysed: string[]
   /** Percy's store: units of each material (materials.json ids). Upgrades use them up. */
   store: MaterialCounts
-  /** Samples taken so far at each deposit (src/config/deposits.ts ids). */
+  /** Samples taken for the store at each deposit (src/config/deposits.ts ids). Older saves may hold more than one. */
   deposits: Record<string, number>
+  /** Deposits a mission's sample used up. Apart from `deposits`: those samples are counted by their mission. */
+  missionDeposits?: string[]
   /** Deposits whose first analysis is back (and paid its Insight). */
   depositsAnalysed: string[]
   /**
@@ -226,6 +234,10 @@ export type Campaign = {
    * (debrief.ts). Saved; a crash rewinds it with the battery.
    */
   missionSpend: Record<string, number>
+  /** Dust storms: how many so far, the wait for the next and the one under way (storm.ts). */
+  storms?: StormState
+  /** The last gusty spell the player was told of (gusts.ts). */
+  gustsTold?: number
   /** Finished missions waiting in the debrief window, oldest first. Saved. */
   debriefs: Debrief[]
   /**
@@ -354,6 +366,7 @@ export function campaignFromSave(saved: {
   materials?: string[]
   store?: MaterialCounts
   deposits?: Record<string, number>
+  missionDeposits?: string[]
   depositsAnalysed?: string[]
   /** The explored mask as base64 (encodeMask). Older saves leave it out. */
   explored?: string
@@ -366,6 +379,8 @@ export function campaignFromSave(saved: {
   seen?: string[]
   log?: LogEntry[]
   missionSpend?: Record<string, number>
+  storms?: StormState
+  gustsTold?: number
   debriefs?: Debrief[]
 }): Campaign {
   const owned = normalizeOwned(saved.owned ?? [])
@@ -404,6 +419,7 @@ export function campaignFromSave(saved: {
     // Older saves kept analysed samples, not units: they start with an empty store.
     store: { ...(saved.store ?? {}) },
     deposits: { ...(saved.deposits ?? {}) },
+    missionDeposits: [...(saved.missionDeposits ?? [])],
     depositsAnalysed: [...(saved.depositsAnalysed ?? [])],
     // Older saves (or a grid that changed size): the start, plus round wherever Percy is now.
     explored: decodeMask(saved.explored) ?? olderSaveMask(saved.rover ?? initialRover()),
@@ -421,6 +437,8 @@ export function campaignFromSave(saved: {
     noticeId: 0,
     log: (saved.log ?? []).map((item) => ({ ...item })),
     missionSpend: { ...(saved.missionSpend ?? {}) },
+    storms: saved.storms ? { ...saved.storms } : undefined,
+    gustsTold: saved.gustsTold,
     debriefs: (saved.debriefs ?? []).map(cloneDebrief),
     hint: '',
     hintId: 0,
@@ -484,6 +502,7 @@ export function cloneCampaign(campaign: Campaign): Campaign {
     analysed: [...campaign.analysed],
     store: { ...campaign.store },
     deposits: { ...campaign.deposits },
+    missionDeposits: [...(campaign.missionDeposits ?? [])],
     depositsAnalysed: [...campaign.depositsAnalysed],
     // The mask is never mutated, so snapshots share it.
     explored: campaign.explored,
@@ -642,14 +661,19 @@ export function releaseReadyFiles(campaign: Campaign): Outbound[] {
 }
 
 /**
- * F, landed or hovering low at a sample site: scoop or drill the sample the board's
- * missions want here, or else a deposit's (src/config/deposits.ts). Says why not
+ * F, landed at a sample site (or, with the drill, hovering low over it): takes the
+ * sample the board's missions want here, or else a deposit's (src/config/deposits.ts).
+ * Either way the deposit is used up. Says why not
  * when the nearest sample shot or deposit cannot be taken.
  */
 export function takeSampleNow(campaign: Campaign, shutter: ShutterContext): Campaign {
   const ctx = equipContext(campaign, shutter)
   const hit = shutterHit(campaign, shutter, 'sample')
-  if (hit) return { ...takeSample(campaign, hit.def, hit.index), focus: hit.def.id }
+  if (hit) {
+    const patch = hit.def.shots[hit.index].patch ? depositUnder(campaign, ctx.x, ctx.z) : undefined
+    const taken = { ...takeSample(campaign, hit.def, hit.index), focus: hit.def.id }
+    return patch ? pruneWaypoints(spendDeposit(taken, patch)) : taken
+  }
   const deposit = depositInView(ctx.x, ctx.z)
   const verdict = deposit ? judgeDeposit(campaign, deposit, ctx) : null
   if (deposit && verdict?.ok) return pruneWaypoints(takeDepositSample(campaign, deposit))
@@ -730,10 +754,14 @@ export function nearestRefusal(
       // Framed pictures count their reach as the radius: lining up is being near the subject.
       const radius = shotRadius(shot, ctx.radiusScale)
       if (!usesShot(use, shot) || radius === undefined) continue
-      const distance = shotDistance(shot, ctx)
+      // A part of the crater's edge is being lined up when it is what the camera is on.
+      const seen = shot.part ? craterPartInView(ctx.view) : null
+      const distance = shot.part ? (seen?.metres ?? null) : shotDistance(shot, ctx)
       if (distance == null || distance > radius * liningUpMetres + 10) continue
+      // Out where only the zoom reaches, she has to be pointing at it.
+      if (!shot.part && distance > (shotRadius(shot) ?? 0) * liningUpMetres + 10 && !aimedAt(shot, ctx)) continue
       const verdict = judgeShot(shot, ctx)
-      if (verdict.ok) continue
+      if (verdict.ok || verdict.reason === 'wrong-part') continue
       // Ties go to the mission on the board.
       const rank = distance - (def.id === focused?.def.id ? 0.5 : 0)
       if (!best || rank < best.distance) best = { def, message: verdict.message, distance: rank }
@@ -788,6 +816,7 @@ export function equipContext(campaign: Campaign, ctx: ShutterContext): ShutterCo
     instruments: instrumentsFor(campaign.owned),
     tools: toolsFor(campaign.owned),
     freeSlots: freeSlots(campaign),
+    patch: depositUnder(campaign, ctx.x, ctx.z),
     // Zoomed in, pictures count from farther (src/game/zoom.ts), up to the camera's top zoom.
     radiusScale: zoomReachScale(clampZoom(ctx.view?.zoom ?? 1, maxZoomFor(campaign.owned))),
     roverStop: campaign.rover.stop,
@@ -992,7 +1021,8 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   const gameDt = tick.dt * Math.max(0, tick.clockRate ?? timeTuning.clockRate)
   // Any rotor motion stops the panel charging and the radio sending: the power goes to the rotors.
   const spinning = tick.rotorSpeed != null && rotorsTurning(tick.rotorSpeed)
-  const sun = spinning ? 0 : sunlight(campaign.absSeconds)
+  const storm = stormAt(campaign.storms, campaign.absSeconds)
+  const sun = spinning ? 0 : sunlight(campaign.absSeconds) * stormSunlight(storm)
   // Parked overnight the pack stays warm with no drain; in flight the motors do.
   const heating = spinning ? 0 : heatingWatts(campaign.owned, campaign.absSeconds, tick.craft ?? null)
   const power = powerFor(campaign)
@@ -1019,10 +1049,11 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   const flown = stepBattery(campaign.batteryWh, tick.dt, tick.drawWatts, 0, campaignTuning.weather, panel, power)
   const batteryWh = stepBattery(flown, gameDt, heating - topUp, sun, campaignTuning.weather, panel, power)
   const absSeconds = addSeconds(campaign.absSeconds, gameDt)
-  const panelDust =
+  const washed =
     tick.agl == null || tick.rotorSpeed == null
       ? campaign.panelDust
       : stepDust(campaign.panelDust, tick.dt, tick.agl, tick.rotorSpeed, dustConfigFor(campaign.owned))
+  const panelDust = stormedPanel(washed, campaign, gameDt, tick.craft)
   const peakAgl = tick.airborne && tick.agl != null ? Math.max(campaign.peakAgl, tick.agl) : campaign.peakAgl
   const landed = landedFromTick(campaign, tick)
   const stepped = { ...called, batteryWh, absSeconds, panelDust, peakAgl, chargeLink, rover, visitLatch, landed }
@@ -1038,11 +1069,13 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   // Off its route for Ginny, or about to go to her, it drives back to it before it drives on.
   const hold =
     tick.holdRover ||
+    storm?.phase === 'overhead' ||
     waitingForGinny(stepped, tick.roverDistance, tick.grounded === true) ||
     rover.visit != null ||
     visitLatch.on
   // Riding on its pad she is never in its way.
   next = advanceRover(next, campaign.absSeconds, gameDt, onPad ? undefined : tick.craft, hold, tick.roverPace)
+  next = stepWeather(next, tick.dt, campaign)
   // What the battery lost this tick counts against every mission on the board (the debrief shows it).
   next = spendBattery(next, campaign.batteryWh - batteryWh)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
@@ -1232,7 +1265,7 @@ export function completeMissionNow(campaign: Campaign, id: string): Campaign {
  * upgrade: Percy stays put and the upgrade goes on when it ends. The sleep prompt
  * (src/game/sleep.ts) says when each is worth offering.
  */
-export type SleepGoal = 'charge' | 'send' | 'parked' | 'analysis' | 'sunrise' | 'install'
+export type SleepGoal = 'charge' | 'send' | 'parked' | 'analysis' | 'sunrise' | 'storm' | 'install'
 
 /** A sleep under way. The scene plays it forward a slice per frame so the world can be seen moving. */
 export type SleepRun = {
@@ -1259,22 +1292,25 @@ export type SleepRun = {
    * campaignTuning.installReachSeconds. Left out, the fitting starts at once.
    */
   reaching?: number
+  /** For an install: a program sent over the radio. Percy drives on, its arm folded. */
+  software?: boolean
   /** For an install: the arm is repairing the legs instead. */
   repair?: boolean
 }
 
 /**
- * Percy's arm fitting `id`, already paid for (beginInstall). Runs like a sleep
- * but at the normal clock, for campaignTuning.installSeconds of real time;
- * wakeFromSleep puts it on.
+ * Percy's arm fitting `id`, already paid for (beginInstall), or its radio sending it if
+ * it is software. Runs like a sleep but at the normal clock, for
+ * campaignTuning.installSeconds (uploadSeconds) of real time; wakeFromSleep puts it on.
  */
 export function planInstall(campaign: Campaign, id: string): SleepRun | null {
   const def = upgradeById(id)
   if (!def) return null
   return {
     goal: 'install',
-    seconds: campaignTuning.installSeconds * timeTuning.clockRate,
+    seconds: (def.software ? campaignTuning.uploadSeconds : campaignTuning.installSeconds) * timeTuning.clockRate,
     elapsed: 0,
+    ...(def.software ? { software: true } : {}),
     insight: campaign.insight,
     noticeId: campaign.noticeId,
     roverStop: campaign.rover.stop,
@@ -1316,6 +1352,8 @@ export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: nu
     }
   } else if (goal === 'sunrise') {
     length = sunriseWakeSeconds(campaign.absSeconds)
+  } else if (goal === 'storm') {
+    length = pressingStorm(campaign)?.gameSecondsLeft ?? null
   } else if (goal === 'send') {
     const remaining = campaign.outbound.length > 0 ? sendRemainingSeconds(campaign, roverDistance) : null
     // A second over, so float error does not leave the last byte for the next frame.
@@ -1343,7 +1381,9 @@ export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: nu
 /**
  * Sleeps up to `slice` more game seconds of `run`, with the radio path as it is
  * now. `done` once the time is up or the goal is met (or, sending, the link is lost).
- * `onPad`: asleep on Percy's deck pad, where its pad charger reaches her.
+ * `onPad`: asleep on Percy's deck pad, where its pad charger reaches her. `pace`: during
+ * an install, Percy's drive speed as a share of full, while it eases to a stop for the
+ * arm; left out, it stands still for the arm and drives on through an upload.
  */
 export function sleepStep(
   campaign: Campaign,
@@ -1352,25 +1392,28 @@ export function sleepStep(
   roverDistance: number,
   craft?: CraftNearRover,
   onPad = false,
+  pace: number = run.goal === 'install' && !run.software ? 0 : 1,
 ): { campaign: Campaign; run: SleepRun; done: boolean } {
   if (run.reaching != null) {
     // The arm is still on its way: the clock runs on, the fitting has not begun.
     const reach = Math.max(0, slice)
     const reaching = run.reaching + reach
     const late = reaching >= campaignTuning.installReachSeconds * timeTuning.clockRate
-    const moved = reach > 0 ? advanceWait(campaign, reach, roverDistance, craft, true, onPad, false) : campaign
+    const moved = reach > 0 ? advanceWait(campaign, reach, roverDistance, craft, pace <= 0, onPad, false, pace) : campaign
     return { campaign: moved, run: { ...run, reaching: late ? undefined : reaching }, done: false }
   }
   const step = Math.max(0, Math.min(slice, run.seconds - run.elapsed))
-  // Percy's arm is busy with Ginny during an install. With holdForGinny it also waits while
+  // Percy stands still while its arm is busy with Ginny. With holdForGinny it also waits while
   // she charges from it; on the pad it drives on with her aboard.
-  const hold = run.goal === 'install' || (roverVisitTuning.holdForGinny && chargingFromPercy(campaign, onPad))
+  const hold = pace <= 0 || (roverVisitTuning.holdForGinny && chargingFromPercy(campaign, onPad))
   // Fitting a part, the arm has no hand free for a sample.
-  const next = step > 0 ? advanceWait(campaign, step, roverDistance, craft, hold, onPad, run.goal !== 'install') : campaign
+  const next = step > 0 ? advanceWait(campaign, step, roverDistance, craft, hold, onPad, run.goal !== 'install', pace) : campaign
   const elapsed = run.elapsed + step
   // An urgent mission wakes Ginny: a fleeting event would be over by the morning.
   const woken = run.goal !== 'install' && urgentMissions(next).length > urgentMissions(campaign).length
-  const done = elapsed >= run.seconds - 1e-6 || sleepGoalMet(next, run, roverDistance) || woken
+  // So does a storm warning: she may want to do something other than sleep through it.
+  const warned = run.goal !== 'install' && pressingStorm(campaign) == null && pressingStorm(next) != null
+  const done = elapsed >= run.seconds - 1e-6 || sleepGoalMet(next, run, roverDistance) || woken || warned
   return { campaign: next, run: { ...run, elapsed }, done }
 }
 
@@ -1378,6 +1421,7 @@ function sleepGoalMet(campaign: Campaign, run: SleepRun, roverDistance: number):
   if (run.goal === 'charge') {
     return batteryFraction(campaign.batteryWh, powerFor(campaign)) >= campaignTuning.chargedFraction
   }
+  if (run.goal === 'storm') return pressingStorm(campaign) == null
   if (run.goal === 'send') {
     return campaign.outbound.length === 0 || sendRemainingSeconds(campaign, roverDistance) == null
   }
@@ -1416,6 +1460,7 @@ function advanceWait(
   holdRover = false,
   onPad = false,
   collect = true,
+  pace = 1,
 ): Campaign {
   // Waiting on the pad, Percy takes a carried sample at once, then the analysis can run. The live
   // game offers no sleep until the arm has collected it (sleep.ts), so nobody sees this one skipped.
@@ -1423,7 +1468,10 @@ function advanceWait(
   const batteryWh = chargeAcross(
     campaign.batteryWh,
     seconds,
-    (offset) => sunlight(addSeconds(campaign.absSeconds, offset)),
+    (offset) => {
+      const at = addSeconds(campaign.absSeconds, offset)
+      return sunlight(at) * stormSunlight(stormAt(campaign.storms, at))
+    },
     campaignTuning.weather,
     panelFactor(campaign.panelDust),
     powerFor(campaign),
@@ -1436,9 +1484,14 @@ function advanceWait(
   // Asleep on Percy's pad, its pad charger is plugged in for as long as the pack takes in power.
   const needsCharge = batteryFraction(batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction
   const chargeLink = onPad && needsCharge ? campaignTuning.chargeLinkSeconds : 0
+  const panelDust = stormedPanel(campaign.panelDust, campaign, seconds, craft)
+  // Percy waits a storm out.
+  if (currentStorm(campaign)?.phase === 'overhead') holdRover = true
   // Step in two so an analysis that returns part way through can pay before the rest.
-  const next = labStep(
-    advanceOutbound({ ...campaign, batteryWh, absSeconds, chargeLink, landed: true }, seconds, roverDistance),
+  const next = stepWeather(
+    labStep(advanceOutbound({ ...campaign, batteryWh, absSeconds, panelDust, chargeLink, landed: true }, seconds, roverDistance)),
+    0,
+    campaign,
   )
   // Asleep and not held, Percy is back on its route at once: no drive back to see.
   const onRoute =
@@ -1446,7 +1499,7 @@ function advanceWait(
       ? next
       : { ...next, rover: withoutVisit(next.rover), visitLatch: { on: false, pending: 0 } }
   // Riding on its pad she is never in its way.
-  return departureNews(campaign, tellStory(campaign, advanceRover(onRoute, campaign.absSeconds, seconds, onPad ? undefined : craft, holdRover)))
+  return departureNews(campaign, tellStory(campaign, advanceRover(onRoute, campaign.absSeconds, seconds, onPad ? undefined : craft, holdRover, pace)))
 }
 
 /**
@@ -1611,6 +1664,62 @@ export function chargeLinkProgress(campaign: Pick<Campaign, 'chargeLink'>): numb
 /** Watts Percy's RTG gives Ginny parked on its pad, rotors stopped; 0 anywhere else. */
 export function percyChargeWatts(onPad: boolean, owned: readonly string[] = []): number {
   return onPad ? percyChargeFor(owned) : 0
+}
+
+/** The dust storm in sight now, or null: coming, overhead, or moving off in the distance. */
+export function currentStorm(campaign: Pick<Campaign, 'storms' | 'absSeconds'>): Storm | null {
+  return stormAt(campaign.storms, campaign.absSeconds)
+}
+
+/** The dust storm Ginny is warned of or in: the one that keeps her down. Null while it is only seen in the distance, coming or going. */
+export function pressingStorm(campaign: Pick<Campaign, 'storms' | 'absSeconds'>): Storm | null {
+  return pressing(currentStorm(campaign))
+}
+
+/** The panel after `gameSeconds` from the campaign's clock: a storm overhead coats it, less behind shelter. */
+function stormedPanel(dust: number, campaign: Campaign, gameSeconds: number, craft?: CraftNearRover): number {
+  const storm = pressingStorm(campaign)
+  if (!storm) return dust
+  const guard = dustConfigFor(campaign.owned).perSecond / dustTuning.perSecond
+  const seconds = Math.min(gameSeconds, storm.gameSecondsLeft) / timeTuning.clockRate
+  return stormDust(dust, storm, seconds, craft?.shelter, guard)
+}
+
+/** Said as a gusty spell begins, and as a storm shows on the horizon: which it is, the player finds out. */
+const windReport = "We're getting reports of higher wind activity."
+
+/**
+ * The weather `realSeconds` of waking play on (0 asleep, when no storms come up and no gusts are
+ * told of). News of it goes after any notice newer than the campaign `before` the step, so an award is not lost.
+ */
+function stepWeather(campaign: Campaign, realSeconds: number, before: Campaign): Campaign {
+  const storms = stepStorms(campaign.storms, {
+    dt: realSeconds,
+    absSeconds: campaign.absSeconds,
+    stop: campaign.rover.stop,
+    clear: urgentMissions(campaign).length === 0 && !openMissions(campaign.missions, missions).some((item) => item.def.ending),
+  })
+  const next = storms === campaign.storms ? campaign : { ...campaign, storms }
+  const lead = campaign.noticeId !== before.noticeId && campaign.notice ? `${campaign.notice} ` : ''
+  if (storms?.at != null && campaign.storms?.at == null) return say(next, `${lead}${windReport}`)
+  // The storm card on screen says it all as it comes (src/scene/StormCard.tsx); the log keeps the record.
+  const warned = pressingStorm(before) == null ? pressingStorm(next) : null
+  if (warned) {
+    return say(next, `${lead}Dust storm approaching from the ${compassPoint(warned.fromDeg)}.`, lead && !campaign.logOnly ? 'alert' : 'log')
+  }
+  // The wait for the next one is drawn as the air clears.
+  if (storms?.wait != null && campaign.storms?.at != null && campaign.storms.wait == null) return say(next, `${lead}The dust storm has passed.`)
+  const spell = realSeconds > 0 ? gustySpell(next.absSeconds) : null
+  if (!spell || spell.i === next.gustsTold || spell.left < gustTuning.tellSeconds) return next
+  const told = { ...next, gustsTold: spell.i }
+  // Round a storm the player already knows.
+  return currentStorm(next) ? told : say(told, `${lead}${windReport}`)
+}
+
+/** Sandbox: a dust storm comes up now. */
+export function callStorm(campaign: Campaign): Campaign {
+  if (currentStorm(campaign)) return campaign
+  return say({ ...campaign, storms: beginStorm(campaign.storms, campaign.absSeconds) }, windReport)
 }
 
 function sunlight(absSeconds: number): number {

@@ -100,6 +100,7 @@ const staticKeys = new Set<string>([
   'frame',
   'overhead',
   'reach',
+  'part',
   'standOff',
   'whole',
   'subjectHeight',
@@ -110,7 +111,7 @@ const staticKeys = new Set<string>([
 
 /** A picture of a fixed place: a saved photo can meet it. */
 export function takesSavedPhoto(shot: ShotDef): boolean {
-  if (!shot.site || shot.site === roverSite || shot.bytes <= 0) return false
+  if ((!shot.site && !shot.part) || shot.site === roverSite || shot.bytes <= 0) return false
   if (shot.frame !== undefined && shot.frame !== 'site') return false
   return Object.entries(shot).every(([key, value]) => value === undefined || staticKeys.has(key))
 }

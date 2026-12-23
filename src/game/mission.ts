@@ -8,6 +8,8 @@ import { siteById, siteRocks, siteSize } from '../config/sites.ts'
 import { dustDevilTuning } from '../config/urgent.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { resolveBriefing, roundMissionMetres } from './briefing.ts'
+import { groundInView } from './groundInView.ts'
+import { craterPartAt, craterParts, type CraterPart } from './map.ts'
 import { terrainHeight } from './terrain.ts'
 import { zoomedOffAxis } from './zoom.ts'
 
@@ -84,6 +86,11 @@ export type ShotDef = {
    * at set heights). Landed photos frame nothing unless they say so.
    */
   frame?: 'rover' | 'site' | typeof dustDevilFrame
+  /**
+   * A part of the big crater's edge in the middle of the picture, anywhere round the
+   * crater, within `reach` of the camera along its line of sight. Takes no site or frame.
+   */
+  part?: CraterPart
   /** With frame "rover": the side of Percy the camera must be on (roverSideBearing ± framing.sideHalfAngle). */
   side?: RoverSide
   /** The framed subject has to be seen from above, looking steeply down at it. */
@@ -138,10 +145,16 @@ export type ShotDef = {
   /**
    * Inside the circle, Ginny's side arm takes a sample with this tool and she carries
    * it until the hand-over at Percy's arm: landed, or hovering low enough for the arm
-   * to reach the ground (missionTuning.sampleReachAgl). No file (bytes 0).
+   * to reach the ground: the scoop only landed, the drill from a low hover too
+   * (missionTuning.sampleReachAgl). No file (bytes 0).
    * The mission's `sample` names what Percy analyses.
    */
   sample?: SampleTool
+  /**
+   * The sample can come from any deposit of this material (config/deposits.ts), not just
+   * the one at `site`, which is only where the briefing points. "anyPatch" in the content.
+   */
+  patch?: string
   /** An instrument reading instead of a picture. Needs the instrument owned. */
   instrument?: InstrumentKind
   /** Only after sunset, before sunrise (sun below the horizon). */
@@ -254,11 +267,13 @@ export type ShutterContext = {
   instruments?: readonly InstrumentKind[]
   /** Sample tools owned (the scoop always). Only sample shots need it. */
   tools?: readonly SampleTool[]
+  /** The deposit under Ginny with samples left (equipContext fills it in). Only shots with `patch` need it. */
+  patch?: { material: string }
   /** Samples Ginny can still carry. Only sample shots need it; absent counts as room. */
   freeSlots?: number
   /**
    * Multiplies the radius of photos taken in the air and the reach of framed ones: the
-   * zoom's zoomReachScale (equipContext fills it in from view.zoom). Landed shots,
+   * zoom (zoomReachScale; equipContext fills it in from view.zoom). Landed shots,
    * arrivals, samples and readings keep theirs. Absent is 1.
    */
   radiusScale?: number
@@ -303,6 +318,7 @@ export type ShotRefusal =
   | 'too-high'
   | 'not-in-frame'
   | 'not-overhead'
+  | 'wrong-part'
   | 'rover-idle'
   | 'arrive'
   | 'need-night'
@@ -378,7 +394,7 @@ function parseCheck(raw: Record<string, unknown>, label: string, checks: readonl
   return shot
 }
 
-function parseShot(raw: unknown, label: string): ShotDef {
+function parseShot(raw: unknown, label: string, material?: string): ShotDef {
   if (!isRecord(raw)) throw new Error(`${label} must be an object`)
   if (raw.arrive !== undefined && typeof raw.arrive !== 'boolean') {
     throw new Error(`${label}: "arrive" must be true or false`)
@@ -488,7 +504,15 @@ function parseShot(raw: unknown, label: string): ShotDef {
     shot.standOff = standOff
   }
   const maxRange = optionalNumber(raw, 'maxRange', label)
-  if (maxRange !== undefined && shot.frame === undefined) throw new Error(`${label}: "maxRange" needs a framed subject`)
+  if (raw.part !== undefined) {
+    const part = craterParts.find((item) => item === raw.part)
+    if (!part) throw new Error(`${label}: "part" must be one of ${craterParts.join(', ')}`)
+    if (!photoInAir || raw.site !== undefined || raw.frame !== undefined) throw new Error(`${label}: "part" is for air photos, with no "site" or "frame"`)
+    if (maxRange === undefined) throw new Error(`${label}: "part" needs a "maxRange"`)
+    shot.part = part
+    shot.reach = maxRange
+  }
+  if (maxRange !== undefined && shot.frame === undefined && !shot.part) throw new Error(`${label}: "maxRange" needs a framed subject`)
   if (maxRange !== undefined && maxRange <= 0) throw new Error(`${label}: "maxRange" must be positive`)
   // Where to stand is never set for a framed picture: only what is in it, and how far off.
   const percyAtSite = shot.frame === roverSite && shot.site !== undefined && shot.site !== roverSite
@@ -531,8 +555,13 @@ function parseShot(raw: unknown, label: string): ShotDef {
     if (raw.sample !== 'scoop' && raw.sample !== 'drill') throw new Error(`${label}: "sample" must be "scoop" or "drill"`)
     if (arrive) throw new Error(`${label}: a sample shot is not an arrive shot`)
     if (shot.site === undefined) throw new Error(`${label}: a sample shot needs a "site"`)
-    if (raw.landed !== undefined) throw new Error(`${label}: a sample is taken landed or hovering low, so no "landed"`)
+    if (raw.landed !== undefined) throw new Error(`${label}: how a sample is taken depends on its tool, so no "landed"`)
     shot.sample = raw.sample
+  }
+  if (raw.anyPatch !== undefined) {
+    if (raw.anyPatch !== true || !shot.sample) throw new Error(`${label}: "anyPatch" is true, on a sample shot only`)
+    if (material === undefined) throw new Error(`${label}: "anyPatch" needs the mission's sample material`)
+    shot.patch = material
   }
   if (raw.instrument !== undefined) {
     if (raw.instrument !== 'spectrometer' && raw.instrument !== 'radar') {
@@ -582,8 +611,8 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
   if (raw.required !== undefined) throw new Error(`${where}: "required" is gone; list "purpose" instead`)
   if (raw.ending !== undefined && typeof raw.ending !== 'boolean') throw new Error(`${where}: "ending" must be true or false`)
   const urgent = parseUrgent(raw, where)
-  const shots = raw.shots.map((shot, i) => parseShot(shot, `${where}.shots[${i}]`))
   const sample = raw.sample === undefined ? undefined : parseSample(raw.sample, where)
+  const shots = raw.shots.map((shot, i) => parseShot(shot, `${where}.shots[${i}]`, sample?.material))
   if (sample && !shots.some((shot) => shot.sample)) throw new Error(`${where}: a "sample" needs a shot that takes it`)
   if (!sample && shots.some((shot) => shot.sample)) throw new Error(`${where}: a sample shot needs the mission's "sample"`)
   const purpose = parsePurpose(raw, where)
@@ -1052,7 +1081,8 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
     }
   }
   const what = shotNoun(shot)
-  // The arm reaches the ground from a landing or a low hover.
+  // The scoop needs her weight on the ground. The drill reaches it from a low hover too.
+  if (shot.sample === 'scoop' && !ctx.grounded) return { ok: false, reason: 'land', message: 'Land to use the scoop.' }
   if (shot.sample && !ctx.grounded) {
     if (!ctx.airborne) return { ok: false, reason: 'land', message: `Land or hover low. ${what} is taken with the side arm.` }
     if (ctx.agl > missionTuning.sampleReachAgl) {
@@ -1074,13 +1104,25 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   }
   const target = shotTarget(shot, ctx.rover, ctx.dustDevil)
   const radius = shotRadius(shot, ctx.radiusScale)
-  if (target && radius !== undefined) {
+  // Any deposit of the mission's material will do, wherever it is.
+  const onPatch = shot.patch !== undefined && ctx.patch?.material === shot.patch
+  if (target && radius !== undefined && !onPatch) {
     const distance = Math.hypot(ctx.x - target.x, ctx.z - target.z)
     if (distance > radius) {
       return {
         ok: false,
         reason: 'too-far',
         message: `${target.label} is ${missionDistance(distance)} away, get within ${metres(radius)} m.`,
+      }
+    }
+    // Past the circle only the lens reaches it, so it has to be what the lens is on.
+    if (!shot.frame && shot.radius !== undefined && distance > shot.radius) {
+      if (!aimedAt(shot, ctx)) {
+        return { ok: false, reason: 'not-in-frame', message: `${target.label} is not in the picture. Point the camera at it.` }
+      }
+      const y = terrainHeight(target.x, target.z, terrainTuning) + (shot.minAgl ?? missionTuning.subjectHeight)
+      if (ctx.view && hiddenByGround(ctx.view, { ...target, y }, shot.radius * 2)) {
+        return { ok: false, reason: 'hidden', message: `${target.label} is hidden by terrain. Climb for a clear view.` }
       }
     }
   }
@@ -1130,8 +1172,66 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
     const side = judgeSide(shot.side, ctx)
     if (!side.ok) return side
   }
+  if (shot.part) return judgePart(shot, shot.part, ctx)
   if (shot.frame) return judgeFrame(shot, ctx)
   return { ok: true }
+}
+
+/** What to call each part of the crater's edge. */
+export const craterPartName: Record<CraterPart, string> = { cliff: 'cliff', talus: 'talus slope', slope: 'lower slope' }
+
+/** Farther than this the middle of the picture is not on any part of the crater's edge worth naming, m. */
+const partSightMetres = 200
+
+let lastPart: { view: CameraView; found: { part: CraterPart; metres: number } | null } | undefined
+
+/** The part of the crater's edge in the middle of the picture, and how far off it is, or null. */
+export function craterPartInView(view: CameraView | undefined): { part: CraterPart; metres: number } | null {
+  if (!view) return null
+  // The board and the viewfinder ask several times for the same picture.
+  const same = lastPart && (['x', 'y', 'z', 'dx', 'dy', 'dz'] as const).every((key) => lastPart!.view[key] === view[key])
+  if (lastPart && same) return lastPart.found
+  // Nothing to trace unless she is in or near the crater.
+  const { at, radius } = terrainTuning.map.quarry
+  const near = Math.hypot(view.x - at[0], view.z + at[1]) < radius * 1.5 + partSightMetres
+  const ground = near ? groundInView(view, partSightMetres) : null
+  const part = ground ? craterPartAt(ground.x, ground.z, terrainTuning.map) : null
+  const found = ground && part ? { part, metres: ground.metres } : null
+  lastPart = { view: { ...view }, found }
+  return found
+}
+
+/** The middle of the picture is on the wanted part of the crater's edge, within reach. */
+function judgePart(shot: ShotDef, part: CraterPart, ctx: ShutterContext): ShotVerdict {
+  const seen = craterPartInView(ctx.view)
+  const name = craterPartName[part]
+  if (!seen) return { ok: false, reason: 'not-in-frame', message: `Point the camera at the crater's ${name}.` }
+  if (seen.part !== part) {
+    return { ok: false, reason: 'wrong-part', message: `That is the ${craterPartName[seen.part]}. Point the camera at the ${name}.` }
+  }
+  const reach = shotRadius(shot, ctx.radiusScale) ?? Infinity
+  if (seen.metres > reach) {
+    return { ok: false, reason: 'too-far', message: `The ${name} is ${Math.ceil(seen.metres)} m away, get within ${metres(reach)} m.` }
+  }
+  return { ok: true }
+}
+
+/** Whether the camera points at a shot's place: its bearing within the frame, as it looks on screen. */
+export function aimedAt(shot: ShotDef, ctx: ShutterContext): boolean {
+  const target = shotTarget(shot, ctx.rover, ctx.dustDevil)
+  const view = ctx.view
+  if (!target || !view) return false
+  const x = target.x - view.x
+  const z = target.z - view.z
+  const distance = Math.hypot(x, z)
+  const level = Math.hypot(view.dx, view.dz)
+  if (distance < 1e-6 || level < 1e-6) return false
+  const cos = (x * view.dx + z * view.dz) / (distance * level)
+  const zoom = Math.max(1, view.zoom ?? 1)
+  const size = shot.radius !== undefined ? shot.radius * 2 : subjectSize(shot)
+  const wide = zoomedOffAxis(Math.atan(size / 2 / distance), zoom)
+  const allowed = framing.halfAngle + Math.min(wide * missionTuning.edgeShare, framing.halfAngle)
+  return zoomedOffAxis(Math.acos(Math.min(1, Math.max(-1, cos))), zoom) <= allowed
 }
 
 /** "front left", for messages. */
@@ -1275,7 +1375,8 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
     }
   }
   const zoom = Math.max(1, view.zoom ?? 1)
-  const closeUp = missionTuning.closeUpMetres.base + missionTuning.closeUpMetres.perSize * size
+  // A longer lens takes the same close-up from proportionally farther off.
+  const closeUp = (missionTuning.closeUpMetres.base + missionTuning.closeUpMetres.perSize * size) * zoom
   // Zoomed in, the whole subject only fits from proportionally farther back.
   const whole = missionTuning.wholePerSize * size * zoom
   if (length < whole && (shot.whole || length > closeUp)) {
@@ -1422,7 +1523,8 @@ export function judgeMissionShot(
     const shot = def.shots[index]
     const verdict = judgeShot(shot, ctx)
     if (verdict.ok) return { ok: true, index }
-    const distance = shotDistance(shot, ctx) ?? 0
+    // The part of the crater she is looking at explains itself before the others.
+    const distance = shot.part ? (verdict.reason === 'too-far' ? 0 : 1) : (shotDistance(shot, ctx) ?? 0)
     if (!refusal || distance < refusal.distance) {
       refusal = { reason: verdict.reason, message: verdict.message, distance }
     }

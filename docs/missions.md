@@ -58,12 +58,13 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 
 | Condition | Meaning | Status |
 | --- | --- | --- |
-| `site` + `radius` | Within a horizontal radius of a named site, or of the rover: landings, samples, readings and photos with no subject (`"frame": "none"`). The onboard camera's zoom scales the radius of photos taken in the air, and the reach of framed ones (below). The radius stays internal; no circle is drawn | Built |
+| `site` + `radius` | Within a horizontal radius of a named site, or of the rover: landings, samples, readings and photos with no subject (`"frame": "none"`). The onboard camera's zoom multiplies the radius of photos taken in the air, and the reach of framed ones (below). Past the plain radius the camera has to point at the site, with no ground in the way. The radius stays internal; no circle is drawn | Built |
 | `minAgl` / `maxAgl` | Height band above the ground | Built |
 | `minAltitude` | Lowest total altitude: height above the landing site, whatever the ground below does, so high ground counts. The board reads "Altitude 32 / 50 m ↑" and a refusal names the altitude. Scout Percy's path uses it | Built |
 | `landed` | Taken on the ground after a clean landing; not from Percy's deck pad | Built |
 | `frame` | Subject within 21° of the middle of the view (more for a big subject close up: up to half its angular radius outside), judged as it looks on screen, so zooming in narrows it. Air photos with a site frame that site by default (`"frame": "none"` turns it off, for walls shot at set heights); `"rover"` frames Percy. The site's subject point is `subjectHeight` above its ground (default `missionTuning.subjectHeight`) | Built |
-| reach, close-up or whole | A framed picture has **no zone to stand in**. It counts from anywhere the subject is in frame, in sight (the ground does not rise across the line to it) and within reach: `missionTuning.reachMetres` base + per-size × the subject's size (`siteSize` in `src/config/sites.ts`; Percy 3 m), or the shot's `maxRange`, times zoom^0.25 (`zoomReachScale` in `src/game/zoom.ts`: 1.19× at the stock 2×, 1.41× at Camera II's 4×). Close up (within 4 m + its size) or far enough back to fit it all in (1.07 × its size × the zoom) both count; `"whole": true` takes only the latter (the pedestal crater, the rock tower cap, the first skylight). A picture of Percy with a `site` and `radius` (Percy on the ramp) needs Percy within that radius of the site | Built |
+| reach, close-up or whole | A framed picture has **no zone to stand in**. It counts from anywhere the subject is in frame, in sight (the ground does not rise across the line to it) and within reach: `missionTuning.reachMetres` base + per-size × the subject's size (`siteSize` in `src/config/sites.ts`; Percy 3 m), or the shot's `maxRange`, times the zoom (`zoomReachScale` in `src/game/zoom.ts`): a 10 m picture counts from 40 m at the Telephoto element's 4× and from 80 m at Camera II's 8×. Close up (within 4 m + its size, times the zoom) or far enough back to fit it all in (1.07 × its size × the zoom) both count; `"whole": true` takes only the latter (the pedestal crater, the rock tower cap, the first skylight). A picture of Percy with a `site` and `radius` (Percy on the ramp) needs Percy within that radius of the site | Built |
+| `part` | A part of the big crater's edge in the middle of the picture, anywhere round the crater: `cliff`, `talus` (the steep rubble under it) or `slope` (the gentler lower slope down to the floor). `craterPartAt` in `src/game/map.ts` tells them apart. Needs `maxRange`, measured along the line of sight and multiplied by the zoom; takes no `site` or `frame`. The viewfinder names the part it is on and how far off it is, and the map shades the whole crater | Built |
 | `standOff` | With a framed site: the camera stays at least this far from the centre of every solid rock at the site (Ventifacts, 5 m) | Built |
 | `overhead` | With a frame, looking down at least 50° | Built |
 | `arrive` | No picture: landing inside the radius completes the shot, no file. The landing place is a visible hill, pad, ledge or shelf | Built |
@@ -74,7 +75,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | `roverDriving` | A picture of Percy while rolling, or after reaching the specified `arrivalStop` if the crossing was missed | Built |
 | `orLanded` | An air photo that also counts taken on the ground | Built |
 | `fromPad` | A landed picture that also counts sitting on Percy's deck pad (other landed shots refuse the pad: "Hop down off Percy's pad"). A mission of only these needs no flight (Check on Percy) | Built |
-| `sample` | Inside the sample radius, landed or hovering with her feet under `missionTuning.sampleReachAgl` (0.6 m): **F** slides Ginny's telescoping side arm out to the ground: the Sample scoop takes only loose or soft material (grains, pebbles, sediment); rock and ice need the Drill sampler. No file. Carried until the hand-over on Percy's pad. Analysis runs `missionTuning.analysisRealSeconds` (30 s real time). The sample adds a unit of its `material` to the store. Refused with full hands or without the tool. F away from any mission sample takes a resource deposit's instead ([resources.md](resources.md)). Hand-over is automatic; pickup shows the resource picture | Built |
+| `sample` | Inside the sample radius, landed (or, with the drill, hovering with her feet under `missionTuning.sampleReachAgl`, 0.6 m): **F** slides Ginny's telescoping side arm out to the ground: the Sample scoop takes only loose or soft material (grains, pebbles, sediment); rock and ice need the Drill sampler. No file. Carried until the hand-over on Percy's pad. Analysis runs `missionTuning.analysisRealSeconds` (30 s real time). The sample adds a unit of its `material` to the store. Refused with full hands or without the tool. With `anyPatch`, any deposit of the sample's material counts, wherever it is; the shot's site is the patch the briefing and the markers point at. Without it the sample is about the place: the crater floor, the inverted channel, the mesa, the canyon alcove and the narrows. F on another material takes that deposit's sample ([resources.md](resources.md)). Hand-over is automatic; pickup shows the resource picture | Built |
 | `instrument` | A reading instead of a photo, taken with P (file is a "reading"). Needs the instrument. Spectrometer readings are `landed`; radar passes are flown | Built |
 | `night` | Sun at or below the horizon. Ordinary photos are allowed at night too | Built |
 | `light` | Landing light fitted and switched on (L) | Built |
@@ -89,19 +90,19 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 
 ## Playtime budget
 
-Allow about four real hours for the 53 chain missions. This is a planning estimate with long waits skipped. It includes reading, searches, flight, installation, charging and retries. The rescue is included in the canyon. A missed dust devil does not extend the chain.
+Allow about four real hours for the 52 chain missions. This is a planning estimate with long waits skipped. It includes reading, searches, flight, installation, charging and retries. The rescue is included in the canyon. A missed dust devil does not extend the chain.
 
 | Area | Chain missions | Actions | Minutes |
 | --- | ---: | ---: | ---: |
 | Pad and flats | 13 | 16 | 33 |
-| The hills | 3 | 5 | 17 |
+| The hills | 2 | 4 | 12 |
 | The crater | 4 | 6 | 20 |
 | The lake shore and the mesa | 7 | 10 | 30 |
 | The canyon | 11 | 22 | 55 |
 | The hot springs | 5 | 7 | 20 |
 | The lava tube | 6 | 10 | 25 |
 | Foothills and the volcano | 4 | 8 | 40 |
-| **Total** | **53** | **84** | **240** |
+| **Total** | **52** | **83** | **235** |
 
 Each action is a photo, reading, sample or landing in the checklist. Short tutorials average about 2½ minutes per mission. The canyon budget allows five minutes per job including the rescue, and the final four average ten minutes for staged climbs and the ending. Headless tests skip travel and deliberately wait through photo opportunities, so their sol count is not a playtime measurement.
 
@@ -120,17 +121,17 @@ Percy is parked beside the landing pad, and Ginny starts on the ground next to i
 | Ventifacts | `ventifacts` | Science | The biggest cluster of wind-cut rocks near Percy's drive, in the picture from within 10 m and at least 5 m from the rocks | Percy's Pad | 8 |
 | Dust-devil tracks | `dust-devil-tracks` | Science | Two tracks at least 50 m apart, each from at least 20 m up and within 35 m of it (so almost overhead). The briefing locates the first; the second is described relative to the first. Leads into the later dust devil | Ventifacts | 10 |
 | Spare cell | `backup-cell` | Capability, upgrade | Workshop tutorial: land on Percy's pad, E, fit the Backup cell (`install`). A spare cell Percy carried from Earth. Insight only, no reward | Dust-devil tracks | 0 |
-| Basalt sand | `basalt-sand` | Resource, upgrade | The first sample: buy the scoop, scoop the dark drift near Percy's drive, then let Percy's arm collect it | Spare cell, Sample scoop | 12 |
+| Basalt sand | `basalt-sand` | Resource, upgrade | The first sample: buy the scoop, land on a patch of black rocks (the briefing gives the nearest; any will do) and scoop it, then let Percy's arm collect it | Spare cell, Sample scoop | 12 |
 
 The pad pays for the Backup cell and the Sample scoop ([upgrades.md](upgrades.md)).
 
 ## The flats (stop 1)
 
-About 370 m north-west of the pad, beside a hummock. A little further on Percy stops short of the butte for the scout. The float rock and pedestal crater lie well east of the drive on toward the hills. Teaches finding a stain from the briefing, the first sample, and the first workshop material.
+About 370 m north-west of the pad, beside a hummock. A little further on Percy stops short of the butte for the scout. The float rock and pedestal crater lie well east of the drive on toward the hills. Teaches finding a patch from the briefing, the first sample, and the first workshop material.
 
 | Mission | id | Purpose | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
-| Spherule patch | `spherule-patch` | Story, resource | Scoop the biggest dark stain beside the hummock. Briefing: look, place, and that the glass is also workshop stock. Analysis: impact glass from the big crater to the west | Basalt sand, Sample scoop | 20 |
+| Spherule patch | `spherule-patch` | Story, resource | Scoop the black beads beside the hummock, or any other patch of them. Briefing: look, place, and that the glass is also workshop stock. Analysis: impact glass from the big crater to the west | Basalt sand, Sample scoop | 20 |
 | Scout Percy's path | `route-bend` | Percy, science | **Scout.** Percy stops short of the butte (find `route-split`, an event on the drive), while both ways round it are open, and stays there until this is done. Photograph the south side (the fracture pavement), then the north side (clear), each from a total altitude of at least 50 m (`minAltitude`). Percy then goes north | Spherule patch, find `route-split` | 22 |
 | Float rock | `float-rock` | Story | The lone dark boulder, unlike the local rock, from within 10 m, landed or in the air. Too hard for the scoop | Scout Percy's path | 18 |
 | Pedestal crater | `pedestal-crater` | Science | Whole crater from 50 m above | Float rock | 16 |
@@ -142,12 +143,11 @@ Teaches landing on high ground. First water evidence.
 
 | Mission | id | Purpose | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
-| Rounded pebbles | `rounded-pebbles` | Story, resource | Opened by Percy's find of rounded pebbles cemented in the rock: loose ones from the same bed collect at the foot of the hill beside Percy's track, a wide pale patch. Photograph it from within 10 m, then scoop. Analysis: river-rounded | Secondary chain, find `pebbles` | 30 |
+| Rounded pebbles | `rounded-pebbles` | Story, resource | Opened by Percy's find of rounded pebbles cemented in the rock: loose ones from the same bed collect at the foot of the hill beside Percy's track. Percy drives past them and waits 45% of the way to the crater rim. Photograph the patch from within 10 m, then scoop from any patch. Analysis: river-rounded | Secondary chain, find `pebbles` | 30 |
 | Scout Percy's path | `route-bend` | Percy, science | **Scout.** Percy waits east of the butte and cannot see round it. Photograph the south side (the fracture pavement), then the north side (clear), each from at least 50 m up. Percy then goes north | Rounded pebbles | 22 |
-| Island tops | `island-tops` | Capability | Land on one hill summit | Rounded pebbles | 14 |
-| Boulder tracks | `boulder-tracks` | Science | One picture of the boulder track on a hillside | Island tops | 12 |
+| Boulder tracks | `boulder-tracks` | Science | One picture of the dark furrow a boulder cut down the steep north side of the south-west hill, with the boulder at the bottom | Rounded pebbles | 12 |
 
-The pebble patch and the boulder track have placeholder stones (`siteScatters` in `src/config/sites.ts`) until they get models.
+The boulder track (`boulderTrack` in `src/config/sites.ts`) is a dark trench in the ground colour, the stones it threw out along both sides, and a solid boulder where it stopped.
 
 ## The crater rim
 
@@ -155,7 +155,7 @@ Teaches descending into a bowl, climbing out, and holding a height. Percy parks 
 
 | Mission | id | Purpose | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
-| Wall strata | `wall-strata` | Science | The wall below Percy at three heights, in order. The photos send from inside the crater. The team holds off naming the layers until the lake shore | Boulder tracks | 28 |
+| Wall strata | `wall-strata` | Science | The crater's cliff, talus slope and lower slope from within 10 m each, in any order and anywhere round the crater. Right below Percy is closest, and the photos send from there. The team holds off naming the layers until the lake shore | Boulder tracks | 28 |
 | Hematite nodules | `hematite-nodules` | Resource, upgrade | Scoop the grey nodules on the floor. Its Insight alone pays for the Drill sampler | Wall strata, Sample scoop | 30 |
 | Crater floor | `quarry-floor` | Story, resource | Land on the floor's east side, drill, charge in the sun, climb out. Analysis: thin mud layers that settle only in still water. Also the clay teaching sample | Hematite nodules, Drill sampler | 45 |
 | Lobate ejecta | `lobate-ejecta` | Science | One overhead shot of the south-east ejecta lobes | Crater floor | 16 |

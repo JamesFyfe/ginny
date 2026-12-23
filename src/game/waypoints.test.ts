@@ -4,6 +4,7 @@ import { waypointTuning } from '../config/exploration.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { createCampaign, takeSampleNow, type Campaign } from './campaign.ts'
 import { depositSubject } from './deposits.ts'
+import { groundInView } from './groundInView.ts'
 import { materialFound } from './lab.ts'
 import type { CameraView, ShutterContext } from './mission.ts'
 import { terrainHeight } from './terrain.ts'
@@ -11,7 +12,6 @@ import {
   addWaypoint,
   dropWaypoint,
   filterOutlines,
-  groundInView,
   identifyRange,
   judgeTag,
   liveWaypoints,
@@ -59,10 +59,10 @@ describe('waypoint rules', () => {
   it('drops the waypoint of a deposit sampled out', () => {
     const campaign: Campaign = { ...createCampaign(), waypoints: [{ deposit: glass.id, color: 0 }], owned: ['scoop-1'] }
     expect(liveWaypoints(campaign)).toHaveLength(1)
-    expect(liveWaypoints({ ...campaign, deposits: { [glass.id]: glass.uses } })).toEqual([])
+    expect(liveWaypoints({ ...campaign, deposits: { [glass.id]: 1 } })).toEqual([])
     // Taking the last sample removes it from the campaign too.
     const at: ShutterContext = { x: glass.x, z: glass.z, yaw: 0, agl: 0, airborne: false, grounded: true, crashed: false, rover: { x: 0, z: 0 } }
-    const last = takeSampleNow({ ...campaign, deposits: { [glass.id]: glass.uses - 1 } }, at)
+    const last = takeSampleNow({ ...campaign, deposits: { [glass.id]: 0 } }, at)
     expect(last.carried).toHaveLength(1)
     expect(last.waypoints).toEqual([])
   })
@@ -177,7 +177,7 @@ describe('T in the onboard camera', () => {
   })
 
   it('skips deposits with nothing left', () => {
-    const campaign = { ...createCampaign(), deposits: { [glass.id]: glass.uses } }
+    const campaign = { ...createCampaign(), deposits: { [glass.id]: 1 } }
     expect(judgeTag(campaign, viewOf(glass, 60)).kind).toBe('ground')
   })
 
@@ -222,6 +222,6 @@ describe('Multispectral filter outlines', () => {
     expect(filterOutlines(campaign, viewOf(glass, 150, 15, 2)).map((deposit) => deposit.id)).toContain(glass.id)
     const behind = { ...viewOf(glass, 60), dz: 1, dy: 0, dx: 0 }
     expect(filterOutlines(campaign, behind).map((deposit) => deposit.id)).not.toContain(glass.id)
-    expect(filterOutlines({ deposits: { [glass.id]: glass.uses } }, viewOf(glass, 60)).map((deposit) => deposit.id)).not.toContain(glass.id)
+    expect(filterOutlines({ ...campaign, deposits: { [glass.id]: 1 } }, viewOf(glass, 60)).map((deposit) => deposit.id)).not.toContain(glass.id)
   })
 })

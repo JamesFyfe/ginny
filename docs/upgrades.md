@@ -34,7 +34,11 @@ So the Drill sampler can always be bought with the Insight Hematite nodules pays
 
 ## Installing
 
-Percy's arm takes `campaignTuning.installSeconds` of real time at the normal clock, counted from when its tool reaches Ginny; no fast-forward and no skip. The workshop window stays open and shows the progress. One more part can be picked meanwhile; it goes on when the arm is free, and is paid for then.
+Percy's arm takes `campaignTuning.installSeconds` of real time at the normal clock, counted from when its tool reaches Ginny; no fast-forward and no skip. The workshop window stays open and shows the progress. One more part can be picked meanwhile; it goes on when the arm is free, and is paid for then. On the arm, the gripper that takes samples holds the part under Ginny while a welder beside it works round the joints in short bursts (`installTuning`, `welderTuning` in `src/config/rover.ts`), then the gripper lets go.
+
+**Software** (`software` in `upgrades.json`; Motor tune is the only one) goes over the radio instead: `campaignTuning.uploadSeconds`, about as long as a part with the arm's reach. The arm stays put and Percy keeps driving.
+
+**The window.** Everything that can be fitted now is at the top, under Ready to fit, in the order it had when the window opened. The rest is under Save up for, in folded groups (`src/game/workshopShelves.ts`). Before-and-after numbers are behind a Numbers link on each card, and Ginny's numbers, equipment and fitted parts are folded on the left, below the panel cleaning. Sections stay as the player left them.
 
 A battery part comes charged: its watt-hours are added to the charge when it is fitted.
 
@@ -51,7 +55,7 @@ Stock legs break at a 3 m/s vertical touchdown (`flightTuning.hardLandingSpeed`)
 
 ## Resource scanner
 
-Separate from the camera: **G** works from any view. A ring sweeps out from Ginny, and **every** deposit within range that still has samples is marked for 90 s, whether or not the player has met its material: a ground ring and a tall beacon in the material's colour, a ring on the compass, and a ring on the map. It recharges for 8 s. Range by tier: 400 m, 800 m, 1,500 m.
+Separate from the camera: **G** works from any view. A ring sweeps out from Ginny, and **every** deposit within range **and in sight** that still has samples is marked for 90 s, whether or not the player has met its material: a ground ring and a tall beacon in the material's colour, a ring on the compass, and a ring on the map. It recharges for 8 s. Hills, crater walls and the roof of the lava tube hide what is behind them, so a scan from higher up finds more. Range by tier: 100 m, 250 m, 500 m.
 
 The player is told how it works by an update when it is fitted (`howTo`), its workshop card, and a line on the HUD that stays while a scanner is fitted: G, ready or recharging, and what the last scan found. Rules in `src/game/scanner.ts`, tuning in `scannerTuning` (`src/config/exploration.ts`), the scene in `src/scene/ResourceScanner.tsx`. The Multispectral filter is a different thing: it outlines deposits in the drone camera only.
 
@@ -67,10 +71,10 @@ In workshop order, roughly the order they open.
 | Bigger sample box | `sample-box-1` | 20 |  | Sample scoop fitted | Carries 1 extra sample |
 | Extra battery pack | `battery-pack` | 15 | 1 basalt sand | materials | +2 Wh, +0.01 kg, the same as the Backup cell |
 | Thicker legs | `legs-thick` | 20 | 1 basalt sand | materials | Max landing speed 5 m/s, light damping; +0.03 kg |
-| Resource scanner I | `scanner-1` | 20 |  | after `basalt-sand` | Scanner range 400 m; +0.005 kg |
+| Resource scanner I | `scanner-1` | 20 |  | after `basalt-sand` | Scanner range 100 m; +0.005 kg |
 | Bigger mast | `antenna-mast` | 10 | 1 spherule glass | materials | Range +1250 m. Summit link from the relay ridge |
-| Telephoto element | `camera-tele` | 22 | 1 spherule glass | materials | Zoom to 4× |
-| Motor tune | `motor-tune` | 25 |  | after `float-rock` | 5% less hover power |
+| Telephoto element | `camera-tele` | 22 | 1 spherule glass | materials | Zoom to 4×; mission photos count from 4 times as far |
+| Motor tune | `motor-tune` | 25 |  | after `float-rock` | 5% less hover power. Software: sent by radio |
 | Low-noise amplifier | `radio-lna` | 14 |  | after `float-rock` | Link rate ×1.5, range +120 m |
 | Edge cells | `solar-trim` | 24 |  | after `pedestal-crater` | Panel +3 W |
 | Panel wiper | `panel-wiper` | 16 |  | after `secondary-chain` | 30% less panel dust; +0.005 kg |
@@ -79,16 +83,16 @@ In workshop order, roughly the order they open.
 | Double sample box | `sample-box-2` | 35 | 1 river pebbles | Bigger sample box fitted | Carries 2 extra samples (in place of 1) |
 | Efficient blades | `rotors-1` | 45 | 1 olivine sand | materials | 15% less hover power, 6% more thrust |
 | Sample rack | `rack-1` | 12 | 2 basalt sand | after `boulder-tracks` | Store 8 → 12 |
-| Wider charge contacts | `charge-plug` | 28 |  | after `island-tops` | Percy charge +5 W |
+| Wider charge contacts | `charge-plug` | 28 |  | after `rounded-pebbles` | Percy charge +5 W |
 | Tail fin | `wind-fin` | 35 |  | after `boulder-tracks` | 25% less gust push |
 | Drill sampler | `sampler-1` | 30 | 1 hematite nodules | Sample scoop fitted | Drill; the box holds 1 more. Needed for the crater floor and later rock or ice |
 | Dense cells | `battery-dense` | 50 | 1 hematite nodules | materials | +4 Wh, +0.02 kg |
 | Dust-shedding coat | `coating-1` | 25 | 1 clay | materials | 60% less panel dust |
 | Spectrometer | `spectrometer` | 50 | 1 clay | materials | Mineral readings. Needed for Two benches |
 | Wider cells | `solar-wide` | 35 | 2 spherule glass | after `two-benches` | Panel +6 W |
-| Camera II | `camera-2` | 40 | 1 spherule glass, 1 carbonate | materials | Zoom to 8× |
+| Camera II | `camera-2` | 40 | 1 spherule glass, 1 carbonate | materials | Zoom to 8×; mission photos count from 8 times as far |
 | Charge lead | `charge-lead` | 35 | 1 magnetite sand | materials | Percy charge +8 W, +0.01 kg |
-| Resource scanner II | `scanner-2` | 40 | 1 magnetite sand | Resource scanner I fitted | Scanner range 800 m |
+| Resource scanner II | `scanner-2` | 40 | 1 magnetite sand | Resource scanner I fitted | Scanner range 250 m |
 | Stronger motors | `rotors-motors` | 60 | 2 magnetite sand | after `foresets` | 12% less hover power, 8% more thrust |
 | Long blades | `rotors-long` | 70 | 2 olivine sand | after `butte-mudstone` | 14% more thrust, 8% less hover power; +0.05 kg |
 | Gust damper | `gyro-1` | 50 | 1 hematite nodules | after `the-gate` | Wind halved |
@@ -97,7 +101,7 @@ In workshop order, roughly the order they open.
 | Multispectral filter | `filter-1` | 45 | 1 gypsum | materials | Deposit outlines in the drone camera |
 | Landing light | `light-1` | 50 | 1 opal | materials | Dark shots. Needed for the alcove, the night mission and the lava tube |
 | Better cells | `solar-grade` | 60 | 2 opal | materials | Panel +8 W |
-| Resource scanner III | `scanner-3` | 60 | 1 gypsum | Resource scanner II fitted; after `alcove-organics` | Scanner range 1,500 m |
+| Resource scanner III | `scanner-3` | 60 | 1 gypsum | Resource scanner II fitted; after `alcove-organics` | Scanner range 500 m |
 | Leg fairings | `fairing-2` | 75 | 1 carbonate | Smooth fairing fitted; after `night-frost` | Another 15% less drag |
 | Ground radar | `radar-1` | 80 | 1 opal | after `meet-percy` | Radar passes. Needed for Polygonal ground and the ice patch |
 | Second sample rack | `rack-2` | 40 | 1 clay, 1 gypsum | Sample rack fitted; after `narrows` | Store 12 → 16 |
@@ -111,7 +115,7 @@ In workshop order, roughly the order they open.
 
 Stock pack 10 Wh, panel 14 W, Percy charge 10 W, radio 280 m. Every battery part together gives 29 Wh, every cell part 41 W, every charge part 43 W. The mast reaches 1530 m and covers the climb from the relay ridge, including the height difference. The 4 MB summit panorama takes under four game hours to send with the mast, under one with the transmitter fitted as well. With stock radio, descend to send.
 
-Installed flight parts draw placeholder hardware on Ginny (`src/scene/Drone.tsx`). The sample racks sit on Percy's deck and have no model yet. Motor tune, the amplifier, wiper and telephoto have no model yet.
+Installed flight parts draw placeholder hardware on Ginny (`src/scene/Drone.tsx`). The sample racks sit on Percy's deck and have no model yet. The amplifier, wiper and telephoto have no model yet.
 
 Heavier loadouts raise the rotor speed needed to hover. Assisted recovery allows for the weight while full thrust stays the same.
 

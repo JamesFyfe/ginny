@@ -149,7 +149,7 @@
   {
     "id": "basalt-sand",
     "title": "Basalt sand",
-    "briefing": "Fit the Sample scoop in the workshop. Find the dark drift {dist:basalt-sand} {dir:basalt-sand} of the next stop, on the flats. Land or hover low and press F. Then land on Percy's pad, stop the rotors and let the arm take the sample.",
+    "briefing": "Fit the Sample scoop in the workshop. Find a patch of black rocks {dist:basalt-sand} {dir:basalt-sand} of the next stop, on the flats. Any patch of basalt sand will do. Land on it and press F. Then land on Percy's pad, stop the rotors and let the arm take the sample.",
     "objective": "Scoop basalt sand and let Percy's arm collect it.",
     "stop": 0,
     "holdAt": 1,
@@ -166,10 +166,11 @@
     },
     "shots": [
       {
-        "label": "Scoop the drift",
+        "label": "Scoop basalt sand",
         "site": "basalt-sand",
         "radius": 4,
-        "sample": "scoop"
+        "sample": "scoop",
+        "anyPatch": true
       }
     ],
     "insight": 12
@@ -177,8 +178,8 @@
   {
     "id": "spherule-patch",
     "title": "Spherule patch",
-    "briefing": "Find the dark patch {dist:spherules} {dir:spherules} of Percy's next stop, at the foot of the mound. Scoop the grains. Land on Percy's pad, stop the rotors and let the arm take the sample.",
-    "objective": "Scoop grains from the dark patch, then let Percy's arm collect them.",
+    "briefing": "Find the patch of dark beads {dist:spherules} {dir:spherules} of Percy's next stop, at the foot of the mound. Any patch of them will do. Land and scoop some. Land on Percy's pad, stop the rotors and let the arm take the sample.",
+    "objective": "Scoop some of the dark beads, then let Percy's arm collect them.",
     "stop": 1,
     "holdAt": "butte-east",
     "minutes": 3.5,
@@ -194,10 +195,11 @@
     },
     "shots": [
       {
-        "label": "Scoop the grains",
+        "label": "Scoop the beads",
         "site": "spherules",
         "radius": 4,
-        "sample": "scoop"
+        "sample": "scoop",
+        "anyPatch": true
       }
     ],
     "insight": 20
@@ -300,10 +302,10 @@
   {
     "id": "rounded-pebbles",
     "title": "Rounded pebbles",
-    "briefing": "Percy just ground into a rock and found rounded pebbles cemented inside. Loose ones should have weathered out of the same bed on the hillside and collected below it. Look for a pale patch of gravel at the foot of the hill, just {dir:knoll-top} of Percy's next stop. Photograph it from within 10 m, then scoop a sample.",
-    "objective": "Photograph the gravel from within 10 m, then scoop it.",
+    "briefing": "Percy just ground into a rock and found rounded pebbles cemented inside. Loose ones should have weathered out of the same bed on the hillside and collected below it. Percy will drive right past it: look for a patch of small, smooth stones at the foot of the hill, {dist:knoll-top} {dir:knoll-top} of where it stops next. Photograph it from within 10 m, then scoop a sample from any patch of them.",
+    "objective": "Photograph the pebbles from within 10 m, then scoop some.",
     "stop": 2,
-    "holdAt": "knoll-top",
+    "holdAt": 0.45,
     "minutes": 4,
     "purpose": ["story", "resource"],
     "requires": ["secondary-chain"],
@@ -312,7 +314,7 @@
     "sample": {
       "id": "knoll-pebbles",
       "material": "river-pebbles",
-      "name": "Hill pebbles",
+      "name": "River pebbles",
       "minutes": 15,
       "result": "The pebbles are smooth on all sides and sorted by size, typical of river gravel. The workshop can extract iron from their coatings."
     },
@@ -326,44 +328,25 @@
         "subjectHeight": 0
       },
       {
-        "label": "Scoop pebbles from the patch",
+        "label": "Scoop some pebbles",
         "site": "knoll-top",
-        "radius": 8,
-        "sample": "scoop"
+        "radius": 4,
+        "sample": "scoop",
+        "anyPatch": true
       }
     ],
     "insight": 30
   },
   {
-    "id": "island-tops",
-    "title": "Island tops",
-    "briefing": "Land on the flat top of the north hill, {dist:knoll-summit-1} {dir:knoll-summit-1} of Percy.",
-    "objective": "Land on top of the north hill.",
-    "stop": 2,
-    "holdAt": 0.74,
-    "minutes": 5,
-    "purpose": ["capability"],
-    "requires": ["rounded-pebbles"],
-    "shots": [
-      {
-        "label": "North hill summit",
-        "site": "knoll-summit-1",
-        "radius": 8,
-        "arrive": true
-      }
-    ],
-    "insight": 14
-  },
-  {
     "id": "boulder-tracks",
     "title": "Boulder tracks",
-    "briefing": "Find the line of dark stones on the hill {dist:boulder-track-1} {dir:boulder-track-1} of the crater rim, Percy's next stop. Fit the whole track in one photo.",
+    "briefing": "A boulder rolled down the hill {dist:boulder-track-1} {dir:boulder-track-1} of the crater rim, Percy's next stop. Find the dark furrow it cut, with the boulder at the bottom. Fit the whole track in one photo.",
     "objective": "Photograph the boulder track on the hillside.",
     "stop": 2,
     "holdAt": 1,
     "minutes": 5,
     "purpose": ["science"],
-    "requires": ["island-tops"],
+    "requires": ["rounded-pebbles"],
     "shots": [
       {
         "label": "Boulder track",
@@ -376,38 +359,33 @@
   {
     "id": "wall-strata",
     "title": "Wall strata",
-    "briefing": "Percy is parked on the crater's lip. Drop over the edge to the wall {dist:quarry-east-wall} {dir:quarry-east-wall} of Percy. Photograph the layers at 3–20 m, 20–40 m and 40–70 m, in that order. Stay in the crater until all three are done: the photos send from there, and you can land on the floor to charge in the sun.",
-    "objective": "Photograph the crater wall at 3–20 m, 20–40 m and 40–70 m.",
+    "briefing": "The crater's edge has three parts: the cliff under the rim, the steep talus of fallen rubble below it, and the gentler lower slope down to the floor. Photograph each from within 10 m, in any order, anywhere around the crater. The nearest wall is right below Percy, {dist:quarry-east-wall} {dir:quarry-east-wall}, and photos send from there. You can land on the floor to charge in the sun.",
+    "objective": "Photograph the crater's cliff, talus slope and lower slope from within 10 m each.",
     "stop": 3,
     "purpose": ["science"],
     "requires": ["boulder-tracks"],
+    "ordered": false,
     "shots": [
       {
-        "label": "Lower beds",
-        "site": "quarry-east-wall",
-        "radius": 60,
-        "minAgl": 3,
-        "maxAgl": 20,
-        "bytes": 2000000,
-        "frame": "none"
+        "label": "Cliff under the rim",
+        "part": "cliff",
+        "maxRange": 10,
+        "orLanded": true,
+        "bytes": 2000000
       },
       {
-        "label": "Middle beds",
-        "site": "quarry-east-wall",
-        "radius": 60,
-        "minAgl": 20,
-        "maxAgl": 40,
-        "bytes": 2000000,
-        "frame": "none"
+        "label": "Talus slope, the steep rubble",
+        "part": "talus",
+        "maxRange": 10,
+        "orLanded": true,
+        "bytes": 2000000
       },
       {
-        "label": "Upper beds",
-        "site": "quarry-east-wall",
-        "radius": 60,
-        "minAgl": 40,
-        "maxAgl": 70,
-        "bytes": 2000000,
-        "frame": "none"
+        "label": "Lower slope, near the floor",
+        "part": "slope",
+        "maxRange": 10,
+        "orLanded": true,
+        "bytes": 2000000
       }
     ],
     "insight": 28
@@ -415,7 +393,7 @@
   {
     "id": "hematite-nodules",
     "title": "Hematite nodules",
-    "briefing": "Fly down to the crater floor and scoop the grey nodules {dist:hematite-nodules} {dir:hematite-nodules} of Percy, just south-east of the pale mud. Charge in the sun on the floor before the climb back to Percy.",
+    "briefing": "Fly down to the crater floor and scoop the grey nodules {dist:hematite-nodules} {dir:hematite-nodules} of Percy, just south-east of the pale mud, or any other patch of them. Charge in the sun on the floor before the climb back to Percy.",
     "objective": "Scoop the grey nodules on the crater floor.",
     "stop": 3,
     "purpose": ["resource", "upgrade"],
@@ -433,7 +411,8 @@
         "label": "Scoop the nodules",
         "site": "hematite-nodules",
         "radius": 4,
-        "sample": "scoop"
+        "sample": "scoop",
+        "anyPatch": true
       }
     ],
     "insight": 30
@@ -567,7 +546,7 @@
   {
     "id": "carbonate-sample",
     "title": "Carbonate sample",
-    "briefing": "Land on the pale rock {dist:carbonate-sample} {dir:carbonate-sample} of Percy on the upper bench. Drill a core.",
+    "briefing": "Find the pale rocks {dist:carbonate-sample} {dir:carbonate-sample} of Percy on the upper bench. Drill a core there, or from any other carbonate.",
     "objective": "Drill a core on the upper bench.",
     "stop": 4,
     "purpose": ["resource"],
@@ -576,7 +555,7 @@
     "sample": {
       "id": "carbonate-sample",
       "material": "carbonate",
-      "name": "Upper-bench carbonate",
+      "name": "Carbonate",
       "minutes": 15,
       "result": "The core contains magnesium-rich carbonate. The workshop uses it for the Camera II lens mount."
     },
@@ -585,7 +564,8 @@
         "label": "Drill the carbonate",
         "site": "carbonate-sample",
         "radius": 4,
-        "sample": "drill"
+        "sample": "drill",
+        "anyPatch": true
       }
     ],
     "insight": 16
@@ -593,7 +573,7 @@
   {
     "id": "ripples",
     "title": "Ripple wavelength",
-    "briefing": "Find the ripples {dist:ripples-1} {dir:ripples-1} of Percy in the dunes. Photograph them from 6 m up or lower, then scoop the dark sand.",
+    "briefing": "Find the ripples {dist:ripples-1} {dir:ripples-1} of Percy in the dunes. Photograph them from 6 m up or lower, then land and scoop the dark sand there, or from any patch of it.",
     "objective": "Photograph the ripples from 6 m up or lower, then scoop the sand.",
     "stop": 4,
     "purpose": ["science", "resource"],
@@ -602,7 +582,7 @@
     "sample": {
       "id": "ripple-sand",
       "material": "magnetite",
-      "name": "Ripple sand",
+      "name": "Magnetite sand",
       "minutes": 10,
       "result": "The sand contains olivine and magnetite. The workshop uses magnetite in charging gear."
     },
@@ -615,10 +595,11 @@
         "subjectHeight": 0
       },
       {
-        "label": "Scoop the ripple sand",
+        "label": "Scoop the dark sand",
         "site": "ripples-1",
-        "radius": 10,
-        "sample": "scoop"
+        "radius": 4,
+        "sample": "scoop",
+        "anyPatch": true
       }
     ],
     "insight": 24
@@ -804,7 +785,7 @@
   {
     "id": "gypsum-veins",
     "title": "Gypsum veins",
-    "briefing": "Drill one of the white veins on the floor of the canyon entrance, {dist:gypsum-veins} {dir:gypsum-veins} of Percy.",
+    "briefing": "Drill the white vein on the floor of the canyon entrance, {dist:gypsum-veins} {dir:gypsum-veins} of Percy, or any other gypsum.",
     "objective": "Drill a white vein at the canyon entrance.",
     "stop": 6,
     "purpose": ["resource", "upgrade"],
@@ -813,7 +794,7 @@
     "sample": {
       "id": "gypsum-veins",
       "material": "gypsum",
-      "name": "Canyon gypsum",
+      "name": "Gypsum",
       "minutes": 15,
       "result": "The white crystals are calcium sulfate left behind as salty water dried in the cracks."
     },
@@ -822,7 +803,8 @@
         "label": "Drill a gypsum vein",
         "site": "gypsum-veins",
         "radius": 4,
-        "sample": "drill"
+        "sample": "drill",
+        "anyPatch": true
       }
     ],
     "insight": 16
@@ -1058,7 +1040,7 @@
   {
     "id": "sinter-texture",
     "title": "Sinter texture",
-    "briefing": "Land on the pale mound {dist:sinter} {dir:sinter} of Percy at the hot springs. Photograph the surface, then drill a core.",
+    "briefing": "Land on the pale mound {dist:sinter} {dir:sinter} of Percy at the hot springs. Photograph the surface, then drill a core there, or from any other opal.",
     "objective": "Land on the mound, photograph the surface, and drill a core.",
     "stop": 8,
     "purpose": ["story", "resource"],
@@ -1067,7 +1049,7 @@
     "sample": {
       "id": "sinter-silica",
       "material": "opal",
-      "name": "Sinter silica",
+      "name": "Opal",
       "minutes": 30,
       "result": "The core contains wrinkled layers of opal. The workshop can use it for lenses."
     },
@@ -1082,8 +1064,9 @@
       {
         "label": "Drill the sinter",
         "site": "sinter",
-        "radius": 8,
-        "sample": "drill"
+        "radius": 4,
+        "sample": "drill",
+        "anyPatch": true
       }
     ],
     "insight": 50
@@ -1116,7 +1099,7 @@
   {
     "id": "olivine-sand",
     "title": "Olivine sand",
-    "briefing": "Scoop the dark green sand between lava flows {dist:olivine-sand} {dir:olivine-sand} of Percy, east of the hot springs.",
+    "briefing": "Scoop the dark green sand between lava flows {dist:olivine-sand} {dir:olivine-sand} of Percy, east of the hot springs. Any patch of olivine sand will do.",
     "objective": "Scoop the dark sand between the flows.",
     "stop": 8,
     "purpose": ["resource", "upgrade"],
@@ -1134,7 +1117,8 @@
         "label": "Scoop the olivine sand",
         "site": "olivine-sand",
         "radius": 4,
-        "sample": "scoop"
+        "sample": "scoop",
+        "anyPatch": true
       }
     ],
     "insight": 16
@@ -1239,7 +1223,7 @@
   {
     "id": "dim-eye",
     "title": "Ice patch",
-    "briefing": "Descend through the second skylight {dist:middle-eye} {dir:middle-eye} of Percy. Follow the tube {dist:middle-eye>dim-eye} {dir:middle-eye>dim-eye} to the ice patch. Press P for radar, then land and drill the ice.",
+    "briefing": "Descend through the second skylight {dist:middle-eye} {dir:middle-eye} of Percy. Follow the tube {dist:middle-eye>dim-eye} {dir:middle-eye>dim-eye} to the ice patch. Press P for radar, then drill the ice, there or anywhere in the tube.",
     "objective": "Scan the ice patch with radar, then land and drill the ice.",
     "stop": 9,
     "purpose": ["story", "resource"],
@@ -1248,7 +1232,7 @@
     "sample": {
       "id": "dim-eye-ice",
       "material": "ice",
-      "name": "Lava tube ice",
+      "name": "Water ice",
       "minutes": 20,
       "result": "The core contains water ice, perchlorates, sulfates and traces of organic molecules."
     },
@@ -1263,8 +1247,9 @@
       {
         "label": "Drill the ice",
         "site": "dim-eye",
-        "radius": 10,
-        "sample": "drill"
+        "radius": 4,
+        "sample": "drill",
+        "anyPatch": true
       }
     ],
     "insight": 60

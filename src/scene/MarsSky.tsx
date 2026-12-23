@@ -21,12 +21,15 @@ import { timeTuning } from '../config/time.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { skyAt } from '../game/time.ts'
 import { terrainHeight } from '../game/terrain.ts'
+import { currentStorm } from '../game/campaign.ts'
+import { airAt } from '../game/storm.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useGraphics } from '../state/graphics.ts'
 import { cloudDrift } from './clouds.ts'
 import { freeFlyTuning, useFreeFly } from './freeFly.ts'
-import { paintSky, skyDome, skyEnvironment, skyFog } from './skyNodes.ts'
+import { paintSky, skyDome, skyEnvironment, skyFog, skyUniforms } from './skyNodes.ts'
 import { createStars, starRotation } from './stars.ts'
+import { stormGrade } from './stormSky.ts'
 import { SunShadowNode } from './sunShadowNode.ts'
 
 const skyRadius = 1800
@@ -175,9 +178,18 @@ export function SolLight({ dayHorizon }: SkyProps) {
     }
   }, [preset.terrainShadowMapSize, scene])
 
-  useFrame(({ scene, camera }) => {
-    const grade = skyAt(useCampaign.getState().live.absSeconds, timeTuning, dayHorizon)
+  useFrame(({ scene, camera }, dt) => {
+    const live = useCampaign.getState().live
     const freeFly = useFreeFly.getState().on
+    // Free fly lifts the haze, a storm's included.
+    const storm = freeFly ? null : currentStorm(live)
+    const grade = stormGrade(skyAt(live.absSeconds, timeTuning, dayHorizon), storm)
+    skyUniforms.storm.value = storm?.haze ?? 0
+    if (storm) {
+      const air = airAt(live.absSeconds, storm)
+      skyUniforms.stormDrift.value.x += air.x * dt * 0.006
+      skyUniforms.stormDrift.value.y += air.z * dt * 0.006
+    }
     const fogNear = freeFly ? freeFlyTuning.fogNear : grade.fogNear
     const fogFar = freeFly ? freeFlyTuning.fogFar : grade.fogFar
     paintSky(grade, fogNear, fogFar)

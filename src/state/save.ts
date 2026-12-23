@@ -17,8 +17,9 @@ import { encodeMask } from '../game/explored.ts'
 import type { MaterialCounts } from '../game/materials.ts'
 import type { Waypoint } from '../game/waypoints.ts'
 import type { PhotoRecord } from '../game/savedPhoto.ts'
+import type { StormState } from '../game/storm.ts'
 import type { MissionState } from '../game/mission.ts'
-import type { RoverState } from '../game/rover.ts'
+import { roverRoute, type RoverState } from '../game/rover.ts'
 
 export type SaveState = {
   schemaVersion: typeof saveConfig.schemaVersion
@@ -29,6 +30,8 @@ export type SaveState = {
   files: StoredFile[]
   outbound: Outbound[]
   rover: RoverState
+  /** Metres of the whole route when this was saved. Saves from before the December 2026 route leave it out. */
+  routeLength?: number
   owned: string[]
   panelDust: number
   /** Landing leg damage, 0..1. Older saves leave it out. */
@@ -43,6 +46,8 @@ export type SaveState = {
   store?: MaterialCounts
   /** Samples taken at each deposit. Older saves leave it out. */
   deposits?: Record<string, number>
+  /** Deposits used up by a mission's sample. Older saves leave it out. */
+  missionDeposits?: string[]
   /** Deposits whose first analysis is back. Older saves leave it out. */
   depositsAnalysed?: string[]
   /** The map's explored mask, base64 (src/game/explored.ts). Older saves leave it out. */
@@ -62,6 +67,10 @@ export type SaveState = {
   log?: LogEntry[]
   /** Battery spent on each open mission, Wh. Older saves leave it out. */
   missionSpend?: Record<string, number>
+  /** Dust storms so far and the one under way. Older saves, and saves from before the first area with storms, leave it out. */
+  storms?: StormState
+  /** The last gusty spell the player was told of. */
+  gustsTold?: number
   /** Debriefs not yet closed. Older saves leave it out. */
   debriefs?: Debrief[]
 }
@@ -109,6 +118,7 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
       transfer: { ...item.transfer },
     })),
     rover: { ...campaign.rover },
+    routeLength: roverRoute.stopDistances.at(-1),
     owned: [...campaign.owned],
     panelDust: campaign.panelDust,
     legDamage: campaign.legDamage,
@@ -118,6 +128,7 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     analysed: [...campaign.analysed],
     store: { ...campaign.store },
     deposits: { ...campaign.deposits },
+    missionDeposits: [...(campaign.missionDeposits ?? [])],
     depositsAnalysed: [...campaign.depositsAnalysed],
     explored: encodeMask(campaign.explored),
     waypoints: campaign.waypoints.map((item) => ({ ...item })),
@@ -129,8 +140,27 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     seen: [...campaign.seen],
     log: campaign.log.map((item) => ({ ...item })),
     missionSpend: { ...campaign.missionSpend },
+    storms: campaign.storms ? { ...campaign.storms } : undefined,
+    gustsTold: campaign.gustsTold,
     debriefs: campaign.debriefs.map((item) => ({ ...item, materials: { ...item.materials }, team: [...item.team] })),
   }
+}
+
+/** Metres to each stop on the graded route Percy drove before it was planned over the natural ground. */
+const gradedStops = [0, 371.49, 746.22, 1501.23, 1884.28, 2371.09, 2648.82, 5674.98, 6341.95, 7036.42, 8154.4]
+
+/** A save from the graded route, with Percy the same share of the way along the same leg of this one. */
+export function onCurrentRoute(state: SaveState): SaveState {
+  if (state.routeLength !== undefined) return state
+  const { stop, distance } = state.rover
+  const now = roverRoute.stopDistances
+  const routeLength = now.at(-1)
+  const was = gradedStops[stop + 1] - gradedStops[stop]
+  if (!(was > 0) || !(stop + 1 < now.length)) return { ...state, routeLength, rover: { ...state.rover, distance: now[stop] ?? distance } }
+  const share = Math.min(1, Math.max(0, (distance - gradedStops[stop]) / was))
+  // A parked Percy sits on its stop exactly; the table is rounded.
+  const along = share * was < 0.05 ? 0 : share
+  return { ...state, routeLength, rover: { ...state.rover, distance: now[stop] + along * (now[stop + 1] - now[stop]) } }
 }
 
 function freshSave(): SaveState {
@@ -168,6 +198,7 @@ export const useSave = create<SaveState>()(
       if (version === saveConfig.schemaVersion && isSaveState(persisted)) return persisted
       return freshSave()
     },
+    merge: (persisted, current) => (isSaveState(persisted) ? { ...current, ...onCurrentRoute(persisted) } : current),
     onRehydrateStorage: () => (state) => {
       if (!state || !isSaveState(state)) return
       for (const listener of rehydrateListeners) listener(state)
@@ -218,7 +249,7 @@ export function readResume(): ResumePoint | null {
     if (point.schemaVersion !== saveConfig.schemaVersion || !isSaveState(point.state)) return null
     const craft = point.craft
     if (!craft || ![craft.x, craft.z, craft.yaw].every((value) => typeof value === 'number' && Number.isFinite(value))) return null
-    return point as ResumePoint
+    return { ...point, state: onCurrentRoute(point.state) } as ResumePoint
   } catch {
     return null
   }

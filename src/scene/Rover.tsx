@@ -6,7 +6,6 @@ import {
   Box3,
   BufferGeometry,
   CircleGeometry,
-  CylinderGeometry,
   Group,
   Matrix4,
   Mesh,
@@ -32,7 +31,6 @@ import {
   roverPadTuning,
   roverTuning,
   type InstallArea,
-  type InstallPhase,
   type RoverScienceKind,
 } from '../config/rover.ts'
 import { roverWheels, terrainTuning } from '../config/tuning.ts'
@@ -43,6 +41,7 @@ import { useCampaign } from '../state/campaign.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
 import type { UpgradePart } from '../game/upgrades.ts'
 import { animateGripper, createGripper, type Gripper } from './gripper.ts'
+import { animateWelder, createWelder, type Welder } from './welder.ts'
 import { cleaningElapsed, handOverGrip, installing, markArmReached, roverLive, roverTaskHeld } from './roverRig.ts'
 import { animateChargeArm, createChargeArm, type ChargeArm } from './chargeArm.ts'
 import { animateDeckPad, fitDeckPad, type DeckPad } from './deckPad.ts'
@@ -57,8 +56,8 @@ useGLTF.preload(deckPadUrl)
  * Percy. The model's six wheels come as one mesh, so they are split per wheel
  * at load to spin, steer and ride over rocks. The arm is posed by a small IK:
  * stowed while driving, down on the rock at a science stop, reaching for
- * Ginny's panel when it blows the dust off, and working round Ginny with laser
- * and welder while it fits an upgrade. The mast is stood up at load; its head
+ * Ginny's panel when it blows the dust off, and holding a new part on Ginny
+ * with its gripper while its welder joins it on. The mast is stood up at load; its head
  * watches Ginny when she is close and glances round the plain otherwise, and the
  * high-gain antenna re-points now and then. Ginny lands on the pad on its rear deck
  * (deckPad.ts), which folds away while she is far off; the arm reaches back to her there.
@@ -71,7 +70,7 @@ export function Rover() {
   useLayoutEffect(() => {
     markCraftShadows(scene)
   }, [scene, rig])
-  // The laser, weld glow and LEDs live in world space, outside the rover's moving group.
+  // The weld glow and LEDs live in world space, outside the rover's moving group.
   useEffect(() => {
     world.add(installFx.group, ledFx.group)
     return () => {
@@ -86,27 +85,19 @@ export function Rover() {
   return <primitive object={scene} />
 }
 
-/* The install's laser beam and weld glow. Shared, since there is one Percy. */
+/* The welder's arc. Shared, since there is one Percy. */
 
-const beamGeometry = new CylinderGeometry(0.0035, 0.0035, 1, 6)
-beamGeometry.translate(0, 0.5, 0)
 const installFx = (() => {
   const group = new Group()
   group.name = 'install_fx'
-  const beam = new Mesh(
-    beamGeometry,
-    new MeshBasicMaterial({ color: '#ff4a1f', transparent: true, opacity: 0.9, blending: AdditiveBlending, depthWrite: false }),
-  )
   const glow = new Mesh(
     new SphereGeometry(1, 12, 8),
-    new MeshBasicMaterial({ color: '#cfe0ff', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false }),
+    new MeshBasicMaterial({ color: '#d8e6ff', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false }),
   )
-  beam.visible = false
   glow.visible = false
-  beam.renderOrder = 3
   glow.renderOrder = 3
-  group.add(beam, glow)
-  return { group, beam, glow }
+  group.add(glow)
+  return { group, glow }
 })()
 
 /* WATSON's white LEDs and PIXL's flood lamps, lit while the arm images a rock up close. */
@@ -166,6 +157,7 @@ type Arm = {
   cable: Object3D | null
   /** The sample gripper on the turret (gripper.ts). */
   gripper: Gripper
+  welder: Welder
   /** Smoothed pose the joints are actually in. */
   current: Quaternion[]
   /**
@@ -436,6 +428,7 @@ function rigArm(root: Object3D): Arm | null {
     tools: { drill: inTurret('corring_drill', center), watson: inTurret('WATSON', center), center },
     cable: root.getObjectByName('arm_cable_etc') ?? null,
     gripper: createGripper(turret, center, ahead, metres, exit),
+    welder: createWelder(turret, center, ahead, metres, exit),
     current: chain.map((joint) => joint.quaternion.clone()),
     out: false,
     stage: 0,
@@ -655,7 +648,8 @@ type Goal = {
   /** Rock grit thrown up while the tool is down, 0..1. */
   grit: number
   /** Fitting an upgrade: what the tool does, at which point on Ginny. */
-  install?: { phase: InstallPhase; spot: Vector3; waiting: boolean }
+  /** Fitting an upgrade: the gripper holds the part at `hold`, and the welder works at `spot`, its arc lit or not. */
+  install?: { hold: Vector3; spot: Vector3; waiting: boolean; holding: boolean; welding: boolean; arc: boolean }
   /** Collecting a sample: the turret holds off while the gripper goes in. */
   grip?: boolean
 }
@@ -672,7 +666,6 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   rig.root.updateWorldMatrix(true, false)
   rig.root.getWorldQuaternion(rootQ)
   up.set(0, 1, 0).applyQuaternion(rootQ)
-  installFx.beam.visible = false
   installFx.glow.visible = false
   // A science stop set aside for Ginny: the arm lifts to its ready pose and waits there.
   const sciencePaused = roverTaskHeld() && roverActivity(useCampaign.getState().live.rover) != null
@@ -783,7 +776,20 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   })
   arm.joints[0].updateMatrixWorld(true)
   if (roverLive.armStowed) roverLive.tubeHeld = false
-  animateGripper(arm.gripper, arm.joints[4], sampleBox(rig), handOverGrip(), roverLive.tubeHeld, dt)
+  const fit = goal?.install
+  if (fit && !fit.waiting) {
+    // The gripper takes the part to its place and holds it there; the welder follows.
+    const { shown } = arm.gripper
+    const reach = fit.holding ? Math.min(1, shown.reach + dt / gripperTuning.extendSeconds) : Math.max(0, shown.reach - dt / gripperTuning.retractSeconds)
+    const pose = { reach, closed: fit.holding ? 1 : 0, holding: fit.holding, done: false }
+    animateGripper(arm.gripper, arm.joints[4], fit.hold, pose, false, dt, true)
+    animateWelder(arm.welder, arm.joints[4], fit.welding ? fit.spot : null, dt)
+  } else {
+    // On its way to her with a part, the fingers already have it.
+    if (fit) animateGripper(arm.gripper, arm.joints[4], fit.hold, { reach: 0, closed: 1, holding: true, done: false }, false, dt, true)
+    else animateGripper(arm.gripper, arm.joints[4], sampleBox(rig), handOverGrip(), roverLive.tubeHeld, dt)
+    animateWelder(arm.welder, arm.joints[4], null, dt)
+  }
   // The cable bundle is modelled for the stowed arm only.
   if (arm.cable) arm.cable.visible = fromRest < 0.04
   if (goal && arm.out) emitArmEffects(rig, arm, goal, dt)
@@ -1054,40 +1060,48 @@ const installArea: Record<UpgradePart, InstallArea> = {
 }
 
 const installSpot = new Vector3()
+const installHold = new Vector3()
+const weldTip = new Vector3()
 const craftQ = new Quaternion()
 
-/** Fitting an upgrade: step round the part's spots on Ginny, cutting, welding, then pressing it home. */
+/** Fitting an upgrade: hold the turret off the part's place on Ginny while the gripper holds the part and the welder works round it. */
 function installGoal(rig: Rig, time: number): Goal | null {
   const job = installing()
-  if (!job) return null
-  // On its way it heads for one spot; the work starts when it is there.
-  const step = job.waiting ? 0 : Math.floor(time / installTuning.stepSeconds)
-  const phases = installTuning.phases
-  const phase: InstallPhase = job.waiting || job.progress >= installTuning.fitFrom ? 'fit' : phases[step % phases.length]
+  if (!job || job.software) return null
   const spots = installTuning.spots[installArea[job.part]]
-  const spot = spots[step % spots.length]
-  const c = roverLive.craftQuat
-  craftQ.set(c.x, c.y, c.z, c.w)
-  installSpot.set(spot.x, spot.y, spot.z).applyQuaternion(craftQ)
-  installSpot.x += roverLive.craft.x
-  installSpot.y += roverLive.craft.y
-  installSpot.z += roverLive.craft.z
+  // Welding, the torch goes round the spots: a moment to get to each, then the arc.
+  const beat = time / installTuning.stepSeconds
+  const welding = !job.waiting && job.progress >= installTuning.weldFrom && job.progress < installTuning.fitFrom
+  craftPoint(spots[0], installHold)
+  craftPoint(spots[Math.floor(beat) % spots.length], installSpot)
   // Reach in from Percy's side and a little above, like the cleaning puff.
   const shoulder = rig.arm!.joints[0].getWorldPosition(local)
-  goalAim.copy(installSpot).sub(shoulder)
+  goalAim.copy(installHold).sub(shoulder)
   goalAim.addScaledVector(up, -goalAim.dot(up))
   goalAim.normalize().multiplyScalar(0.7).addScaledVector(up, -0.7).normalize()
-  goalTarget.copy(installSpot).addScaledVector(goalAim, -installTuning.standoff[phase])
-  const twist = job.waiting ? 0 : phase === 'weld' ? Math.sin(time * 9) * 0.06 : Math.sin(time * 1.3) * 0.12
+  goalTarget.copy(installHold).addScaledVector(goalAim, -installTuning.standoff)
   return {
     target: goalTarget,
     aim: goalAim,
     tool: 'center',
-    twist,
+    twist: 0,
     speed: roverArmTuning.installSpeed,
     grit: 0,
-    install: { phase, spot: installSpot, waiting: job.waiting },
+    install: {
+      hold: installHold,
+      spot: installSpot,
+      waiting: job.waiting,
+      holding: job.progress < installTuning.fitFrom,
+      welding,
+      arc: welding && beat % 1 > installTuning.moveShare,
+    },
   }
+}
+
+/** A point in Ginny's frame, from her feet, in the world. */
+function craftPoint(point: { x: number; y: number; z: number }, out: Vector3): Vector3 {
+  const { craft, craftQuat: q } = roverLive
+  return out.set(point.x, point.y, point.z).applyQuaternion(craftQ.set(q.x, q.y, q.z, q.w)).add(craft)
 }
 
 function scienceGoal(rig: Rig, time: number): Goal | null {
@@ -1129,7 +1143,7 @@ function emitArmEffects(rig: Rig, arm: Arm, goal: Goal, dt: number) {
   toolWorld.copy(arm.tools[goal.tool]).applyMatrix4(arm.joints[4].matrixWorld)
   const reached = toolWorld.distanceTo(goal.target) < 0.25
   if (goal.install) {
-    if (reached) emitInstallEffects(rig, goal.install.phase, goal.install.spot, dt)
+    if (goal.install.arc && arm.welder.reach >= 1) emitWeld(rig, arm.welder.tip.getWorldPosition(weldTip), dt)
     return
   }
   const elapsed = cleaningElapsed()
@@ -1213,32 +1227,18 @@ function emitArmEffects(rig: Rig, arm: Arm, goal: Goal, dt: number) {
   }
 }
 
-/** Laser and sparks while cutting, a flickering glow and a shower while welding. */
-function emitInstallEffects(rig: Rig, phase: InstallPhase, spot: Vector3, dt: number) {
-  if (phase === 'fit') return
-  const { beam, glow } = installFx
-  if (phase === 'cut') {
-    jetDir.copy(spot).sub(toolWorld)
-    const span = jetDir.length()
-    if (span > 1e-3) {
-      beam.visible = true
-      beam.position.copy(toolWorld)
-      beam.quaternion.setFromUnitVectors(beamUp, jetDir.multiplyScalar(1 / span))
-      beam.scale.set(1, span, 1)
-      ;(beam.material as MeshBasicMaterial).opacity = 0.65 + Math.random() * 0.35
-    }
-  }
-  const flicker = phase === 'weld' ? 0.5 + Math.random() * 0.5 : 0.4 + Math.random() * 0.2
+/** The welder's arc: a flickering glow at its tip and a shower of sparks. */
+function emitWeld(rig: Rig, spot: Vector3, dt: number) {
+  const { glow } = installFx
+  const flicker = 0.5 + Math.random() * 0.5
   glow.visible = true
   glow.position.copy(spot)
-  glow.scale.setScalar(phase === 'weld' ? 0.03 + flicker * 0.025 : 0.018)
-  const glowMaterial = glow.material as MeshBasicMaterial
-  glowMaterial.color.set(phase === 'weld' ? '#d8e6ff' : '#ff7a3a')
-  glowMaterial.opacity = flicker * (phase === 'weld' ? installTuning.weldLight : installTuning.cutLight) * 0.5
+  glow.scale.setScalar(0.03 + flicker * 0.025)
+  ;(glow.material as MeshBasicMaterial).opacity = flicker * installTuning.weldLight * 0.5
 
   const sparks = installTuning.sparks
-  const colour = installTuning.sparkColour[phase]
-  for (let i = emitCount(sparks[phase], dt, rig.sparkCarry); i > 0; i -= 1) {
+  const colour = installTuning.sparkColour
+  for (let i = emitCount(sparks.rate, dt, rig.sparkCarry); i > 0; i -= 1) {
     sparkDir.set(Math.random() - 0.5, Math.random() * 0.8, Math.random() - 0.5).normalize()
     const speed = sparks.speed * (0.4 + Math.random())
     // Bright enough to read in daylight, and still glowing at dusk.
@@ -1283,7 +1283,6 @@ function emitInstallEffects(rig: Rig, phase: InstallPhase, spot: Vector3, dt: nu
   }
 }
 
-const beamUp = new Vector3(0, 1, 0)
 
 // ---------------------------------------------------------------------------
 // IK. Everything below works in world space on the live joints, from the rest

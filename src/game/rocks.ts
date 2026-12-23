@@ -276,6 +276,18 @@ const reach = jitterReach + overlapReach * 2 + 2
 /** Loose stones that can cross the landing pad. Plates and blocks stay off it. */
 const padRoles = new Set<ScatterRole>(['pebble', 'cobble'])
 
+/** The keep-outs that could touch a rock inside `field`. Percy's track alone is hundreds of segments. */
+function nearbyKeepOuts(keepOuts: readonly RockKeepOut[], field: RockBounds): readonly RockKeepOut[] {
+  // Wider than any scattered rock.
+  const margin = 20
+  return keepOuts.filter((zone) => {
+    const reach = margin + (zone.kind === 'box' ? Math.hypot(zone.hx, zone.hz) : zone.radius)
+    const [ax, bx, az, bz] = zone.kind === 'segment' ? [zone.ax, zone.bx, zone.az, zone.bz] : [zone.x, zone.x, zone.z, zone.z]
+    return Math.max(ax, bx) > field.minX - reach && Math.min(ax, bx) < field.maxX + reach
+      && Math.max(az, bz) > field.minZ - reach && Math.min(az, bz) < field.maxZ + reach
+  })
+}
+
 function rockHitsKeepOut(
   x: number,
   z: number,
@@ -358,6 +370,8 @@ export function scatterRocks(
     maxZ: bounds.maxZ + reach,
   }
 
+  const zones = nearbyKeepOuts(keepOuts, field)
+
   // Plain sand past the play area has no rocks. Near its edge they thin out with the terrain.
   const area = config.playArea
   const coverage = area ? playCoverage(field, area) : 'full'
@@ -402,7 +416,7 @@ export function scatterRocks(
         if (asset === undefined || !spec || spec.radius <= 0) continue
         const scale = scaleFor(layer.role, spec.radius, hash2(ix, iz, layer.salt + 13))
         const radius = spec.radius * scale
-        if (rockHitsKeepOut(x, z, radius, keepOuts, padRoles.has(layer.role))) continue
+        if (rockHitsKeepOut(x, z, radius, zones, padRoles.has(layer.role))) continue
         if (overlaps(x, z, radius, layer.pack, bins)) continue
 
         // Even a guaranteed roll or a cliff rubble override needs support.

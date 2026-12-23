@@ -7,7 +7,7 @@ import { soundTuning } from '../config/sound.ts'
 import { timeTuning } from '../config/time.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { play, secondsSinceShot, setMusicScene, setWorldMix, silenceWorld } from '../audio/engine.ts'
-import { armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, windMix, windStrength } from '../audio/mix.ts'
+import { stormMix, armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, windMix, windStrength } from '../audio/mix.ts'
 import { moodAt, motionLevel } from '../audio/score.ts'
 import type { FlightState } from '../game/flight.ts'
 import { batteryFraction } from '../game/power.ts'
@@ -16,8 +16,12 @@ import { terrainHeight } from '../game/terrain.ts'
 import { sunAt } from '../game/time.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { clamp } from '../game/vec.ts'
+import { currentStorm, pressingStorm } from '../game/campaign.ts'
+import { stormTuning } from '../config/storm.ts'
+import { gustAt, gustWind } from '../game/gusts.ts'
 import { windAt, windHeightFactor } from '../game/wind.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { airAt } from '../game/storm.ts'
 import { useFlightHud } from './hud.ts'
 import { armJobKind, cleaningElapsed, installing, roverLive } from './roverRig.ts'
 
@@ -34,6 +38,8 @@ type Memory = {
   insight: number
   owned: number
   noticeId: number
+  /** The storm warning was up. */
+  storm: boolean
   battery: number
   roverDistance: number
   roverMoving: number
@@ -76,6 +82,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     insight: 0,
     owned: 0,
     noticeId: 0,
+    storm: false,
     battery: 1,
     roverDistance: 0,
     roverMoving: 0,
@@ -141,7 +148,9 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     // Power goes with the cube of rotor speed; spooling up toward a higher collective works harder.
     const load = rotorSpeed ** 3 + Math.max(0, state.collective - rotorSpeed) * 2
     const ground = terrainHeight(state.position.x, state.position.z, terrainTuning)
-    const wind = windAt(live.absSeconds)
+    const storm = currentStorm(live)
+    const blast = gustAt(live.absSeconds, storm)
+    const wind = gustWind(windAt(live.absSeconds), blast)
 
     const roverStep = live.rover.distance - m.roverDistance
     // The campaign moves Percy in small steps; hold the sound briefly so it does not flicker.
@@ -162,7 +171,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
       const span = m.welding ? rt.weldOn : rt.weldOff
       m.weldIn = span.min + Math.random() * (span.max - span.min)
     }
-    const welding = fitting != null && !fitting.waiting && fitting.progress < 0.85 && m.welding
+    const welding = fitting != null && !fitting.software && !fitting.waiting && fitting.progress < 0.85 && m.welding
 
     // Wind comes in occasional gusts rather than a steady bed.
     const windFelt = windStrength(wind.speed, windHeightFactor(Math.max(0, state.position.y - ground)))
@@ -179,11 +188,16 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
         m.gustLength = soundTuning.wind.gustSeconds.min + Math.random() * (soundTuning.wind.gustSeconds.max - soundTuning.wind.gustSeconds.min)
       }
     }
-    const gust = m.gustAt >= 0 ? gustEnvelope(m.gustAt, m.gustLength) : 0
+    // The big gusts that shove Ginny are heard as they come.
+    const gust = Math.max(m.gustAt >= 0 ? gustEnvelope(m.gustAt, m.gustLength) : 0, clamp(blast?.strength ?? 0, 0, 1))
+
+    // The roar rises as the front closes in, before the wind does, and fades as the storm moves off.
+    const nearness = storm ? Math.max(storm.strength, 0.35 * storm.haze, storm.phase === 'approaching' ? 0.35 * (1 - storm.hitsIn / stormTuning.leadSeconds) ** 3 : 0) : 0
+    const swell = storm ? (airAt(live.absSeconds, storm).speed - stormTuning.speed) / stormTuning.gustSpeed : 0
 
     setWorldMix({
       rotor: rotorMix(rotorSpeed, load, craftDistance),
-      wind: windMix(windFelt, gust),
+      wind: stormMix(windMix(windFelt, gust), nearness, storm?.phase === 'overhead' ? swell : 0),
       drive: m.roverMoving > 0 ? rt.drive * roverNear : 0,
       arm: armMix(Math.max(roverLive.armSpeed, roverLive.padSpeed), roverListener),
       puff: puffing ? rt.puff * roverNear : 0,
@@ -219,7 +233,11 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
       Math.hypot(state.position.x - m.x, state.position.y - m.y, state.position.z - m.z) > 5 ||
       live.absSeconds < m.absSeconds
     if (m.ready && !jumped) events(m, state, live, hud, battery, step)
-    else if (live.insight > m.insight) play('delivered')
+    else {
+      if (live.insight > m.insight) play('delivered')
+      // A storm warning is what woke her.
+      if (!m.storm && pressingStorm(live)) play('storm')
+    }
 
     m.ready = true
     m.x = state.position.x
@@ -233,6 +251,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     m.insight = live.insight
     m.owned = live.owned.length
     m.noticeId = live.noticeId
+    m.storm = pressingStorm(live) != null
     m.battery = battery
     m.roverDistance = live.rover.distance
     m.cameraMode = hud.cameraMode
@@ -258,6 +277,7 @@ function events(
   }
 
   if (live.absSeconds - m.absSeconds > soundTuning.sleepJumpSeconds) play('sleep')
+  if (!m.storm && pressingStorm(live)) play('storm')
   if (live.insight > m.insight) play('delivered')
 
   const alert = batteryAlert(m.battery, battery)

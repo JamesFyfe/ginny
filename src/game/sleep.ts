@@ -13,6 +13,7 @@ import {
   chargingFromPercy,
   percyChargeWatts,
   sendRemainingSeconds,
+  pressingStorm,
   sunriseWakeSeconds,
   type Campaign,
   type SleepGoal,
@@ -113,6 +114,18 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
   const offers: SleepOffer[] = []
   // Percy's arm is collecting a sample: a few seconds, not to be slept through.
   if (context.onPad === true && canCollect(campaign)) return offers
+
+  // A dust storm: nothing else is worth waiting for, and nothing can be flown until it is over.
+  const storm = pressingStorm(campaign)
+  if (storm) {
+    offers.push({
+      goal: 'storm',
+      reason: 'Wake when the air clears',
+      action: 'Sleep through the storm',
+      gameSeconds: storm.gameSecondsLeft,
+    })
+    return offers
+  }
 
   const evening = eveningOrNight(now)
   const morning = sunriseWakeSeconds(now)

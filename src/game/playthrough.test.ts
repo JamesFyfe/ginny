@@ -10,7 +10,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { departures } from '../config/departures.ts'
-import { plan, routeStops } from '../config/map.ts'
+import { mapLayout, plan, routeStops } from '../config/map.ts'
 import { depositsOf } from '../config/deposits.ts'
 import { siteById } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
@@ -30,6 +30,7 @@ import {
 } from './campaign.ts'
 import { missionTuning } from '../config/campaign.ts'
 import { lockReasons, missionById, missions, openShots, shotSubject, sideDirection, subjectSize, type MissionDef, type ShotDef, type ShutterContext } from './mission.ts'
+import { craterPartAt, type CraterPart } from './map.ts'
 import { dustDevilAt, dustDevilSubject } from './dustDevil.ts'
 import { currentHold, roverPose } from './rover.ts'
 import { terrainHeight } from './terrain.ts'
@@ -56,6 +57,18 @@ function where(shot: ShotDef, campaign: Campaign): { x: number; z: number } {
   if (shot.site === 'rover') return roverPose(campaign.rover)
   if (shot.site) return siteById(shot.site)!
   return roverPose(campaign.rover)
+}
+
+/** The middle of a part of the big crater's edge, due east of its centre. */
+function craterPoint(part: CraterPart): { x: number; z: number } {
+  const { at, radius } = mapLayout.quarry
+  const centre = plan(at)
+  const on: { x: number; z: number }[] = []
+  for (let r = radius * 1.3; r > 0; r -= 1) {
+    const point = { x: centre.x + r, z: centre.z }
+    if (craterPartAt(point.x, point.z, mapLayout) === part) on.push(point)
+  }
+  return on[Math.floor(on.length / 2)]
 }
 
 /** Steepest slope, degrees, between the site and a ring 4 m out. */
@@ -130,7 +143,7 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
     } else {
       const low = shot.minAgl ?? 0
       const high = shot.maxAgl ?? low + 20
-      // Samples are taken landed here (the arm also reaches from a low hover).
+      // Samples are taken landed here (the drill also reaches from a low hover).
       const onGround = shot.landed || shot.sample != null
       let agl = onGround ? 0 : (low + high) / 2
       const rover = roverPose(next.rover)
@@ -159,8 +172,13 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
         const side = sideDirection(rover.yaw, shot.side)
         from = { x: subject.x + side.x * back, z: subject.z + side.z * back }
       } else if (subject) from = { x: subject.x + back, z: subject.z }
+      // The crater's edge, straight below Percy's side of the rim: over the part, looking down at it.
+      if (shot.part) {
+        from = craterPoint(shot.part)
+        agl = 6
+      }
       const eye = { x: from.x, y: terrainHeight(from.x, from.z, terrainTuning) + agl + 0.3, z: from.z }
-      const aim = subject ?? percy
+      const aim = shot.part ? { ...eye, y: eye.y - 1 } : (subject ?? percy)
       const dx = aim.x - eye.x
       const dy = aim.y - eye.y
       const dz = aim.z - eye.z
@@ -239,7 +257,7 @@ function gather(campaign: Campaign, id: string): Campaign {
   const percy = roverPose(campaign.rover)
   for (const material of missing) {
     const options = depositsOf(material)
-      .filter((deposit) => tools.includes(deposit.tool) && depositRemaining(campaign, deposit) > 0)
+      .filter((deposit) => tools.includes(deposit.tool) && depositRemaining(campaign, deposit))
       .sort((a, b) => Math.hypot(a.x - percy.x, a.z - percy.z) - Math.hypot(b.x - percy.x, b.z - percy.z))
     const deposit = options[0]
     if (!deposit) continue

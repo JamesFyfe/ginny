@@ -11,7 +11,7 @@ Eleven materials. Each sits where the geology fits. Names, look, formation and h
 | Material | id | Tool | Where it is | Used for |
 | --- | --- | --- | --- | --- |
 | Basalt sand | `basalt-sand` | Scoop | Dark drifts almost everywhere, from the landing area to the foothills | Extra battery pack, Thicker legs, Sample rack |
-| Spherule glass | `spherule-glass` | Scoop | Dark stains across the flats and round the hills; impact glass round the crater, on the canyon rim and in the foothills | Bigger mast, Telephoto element, Wider cells, Camera II |
+| Spherule glass | `spherule-glass` | Scoop | Beds of black beads across the flats and round the hills; impact glass round the crater, on the canyon rim and in the foothills | Bigger mast, Telephoto element, Wider cells, Camera II |
 | River pebbles | `river-pebbles` | Scoop | On and round the hills; old channels in the flats, by the dunes and the mesa; the canyon floor | Sturdy legs, Double sample box |
 | Hematite nodules | `hematite` | Scoop | Old lake floor: the crater floor and rim, the lake shore, round the mesa | Drill sampler, Dense cells, Gust damper, Layered cells |
 | Magnetite sand | `magnetite` | Scoop | Dune crests; dark ripples by the mesa and in the canyon; dark sand on the plateau and in the foothills | Charge lead, Resource scanner II, Stronger motors, Charge converter, Carbon blades |
@@ -31,11 +31,15 @@ Percy's store counts units: **8 slots**, 12 with the Sample rack, 16 with the se
 
 ## Deposits
 
-146 sampleable spots, with no mission attached, spread along and off the route as well as at the stops, thickest in the early areas and near Percy's track. Ginny samples one with F, scoop for loose material and drill for rock and ice. Each gives 2 samples (sand drifts 3), then the stones vanish. The sample is carried, handed over and analysed like a mission's. The **first analysis of each deposit pays 10 Insight**; later ones only fill the store. After the teaching mission, these free deposits still restock the store. Wind ripples, drifts, veins, beads and chunks mark the deposits.
+156 sampleable spots, spread along and off the route as well as at the stops, thickest in the early areas and near Percy's track. Ginny samples one with F, scoop for loose material and drill for rock and ice. Each gives one sample, then its stones slowly fade away (`storeTuning.fadeSeconds`, 12 s). The sample is carried, handed over and analysed like a mission's, and pays Insight ([Analysis](#analysis)). After the teaching mission, these free deposits still restock the store. Wind ripples, drifts, veins, beads and chunks mark the deposits. Bright ones (pebbles, olivine, gypsum, carbonate, opal) are drawn part of the way to the colour of the ground they lie on (`storeTuning.groundBlends`), so they can be found without standing out; the dark ones keep their own colour.
 
-Each deposit is placed where the geology fits and is level enough to land on (`deposits.test.ts`). A deposit stays clear of a mission's sample circle, so F means one thing. Every material has at least two deposits, so a miss or a later return is a short hop.
+**Mission patches.** Ten of them are the spots sample missions point at (`site` in `src/config/deposits.ts`). They are ordinary deposits, drawn like any other of their material, and the mission takes its sample from **any** patch of the material (`anyPatch` in `missions.json`; [missions.md](missions.md)). A mission's sample uses the deposit up like any other (`missionDeposits` in the save). The patch a mission points at is there while the mission waits for its sample, even if it was sampled before the mission came up; that is the one spot that can give a second sample.
 
-| Area | Deposits now |
+Each deposit is placed where the geology fits and is level enough to land on (`deposits.test.ts`). A deposit stays clear of the sample circles of the missions tied to one place, so F means one thing. Every material has at least two deposits, so a miss or a later return is a short hop.
+
+Without the ten mission patches:
+
+| Area | Deposits |
 | --- | --- |
 | The flats | 14: spherule glass 7, basalt sand 5, river pebbles 2 |
 | The hills | 15: river pebbles 5, basalt sand 4, spherule glass 4, olivine sand 2 |
@@ -52,7 +56,7 @@ Exact positions, radius, tool, uses and area are in `src/config/deposits.ts`. Lo
 
 ## Sampling and hand-over
 
-F on a deposit or a mission sample, within reach of the material, landed or hovering under 0.6 m. The scoop takes loose grains, pebbles and soft sediment; rock and ice need the Drill sampler. Ginny carries one sample, two with the drill, and one or two more with a sample box. A full box or a missing tool is refused with a plain line.
+F on a deposit or a mission sample, within reach of the material. The scoop works only **landed**; the drill also from a low hover, under 0.6 m. The scoop takes loose grains, pebbles and soft sediment; rock and ice need the Drill sampler. Ginny carries one sample, two with the drill, and one or two more with a sample box. A full box or a missing tool is refused with a plain line.
 
 **Hand-over:** once Ginny is on the pad with the rotors stopped and a sample aboard, Percy reaches out and takes every carried sample the store has room for. No key press. F stays for sampling on the ground. A full store still refuses, with a hint to discard in Resources (R).
 
@@ -60,7 +64,7 @@ Taking a sample plays a short UI card with the resource picture and its name.
 
 ## Analysis
 
-A deposit or mission sample is analysed after the hand-over (`missionTuning.analysisRealSeconds`). A mission sample's result is the science. A deposit's first analysis pays 10 Insight and names the material. Sleep "until the result" wakes when it comes back ([percy.md](percy.md#lab)).
+A deposit or mission sample is analysed after the hand-over (`missionTuning.analysisRealSeconds`). A mission sample's result is the science. Every analysed sample, a mission's too, pays Insight by how many of its material came before: **10** for the first, **5** for each one after (`storeTuning.sampleInsight`). The first also names the material. A mission's own reward comes on top. Sleep "until the result" wakes when it comes back ([percy.md](percy.md#lab)).
 
 ## Resources window and tagging
 

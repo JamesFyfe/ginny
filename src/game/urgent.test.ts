@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { dustDevilTuning, urgentEvents } from '../config/urgent.ts'
+import { sites } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { terrainHeight } from './terrain.ts'
 import { timeTuning } from '../config/time.ts'
@@ -186,7 +187,7 @@ describe('urgent events on the route', () => {
       expect(site.stuck, def.find).toBe(def.stuck === true)
     }
     const stair = roverPoseAt(roverRoute.urgent.find((item) => item.find === 'stuck-stair')!.distance)
-    expect(Math.hypot(stair.x - 180, stair.z + 1375)).toBeLessThan(30)
+    expect(Math.hypot(stair.x - sites['stair-2'].x, stair.z - sites['stair-2'].z)).toBeLessThan(30)
   })
 })
 

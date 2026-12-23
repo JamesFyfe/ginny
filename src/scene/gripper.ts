@@ -5,7 +5,8 @@ import type { GripPose } from '../game/collect.ts'
 /**
  * The sample gripper on Percy's turret (gripperTuning): a rod that slides out of the
  * turret to Ginny's sample box, two fingers that close on the sample tube, and the tube
- * itself, drawn back with it. Everything lies along the group's +Y, in metres, from the
+ * itself, drawn back with it. Fitting an upgrade, the fingers hold the new part against
+ * Ginny for the welder (welder.ts) instead. Everything lies along the group's +Y, in metres, from the
  * turret's middle; src/game/collect.ts says where it is in the grab.
  */
 export type Gripper = {
@@ -14,6 +15,8 @@ export type Gripper = {
   head: Group
   fingers: Object3D[]
   tube: Group
+  /** The upgrade in its fingers while it is being fitted. */
+  part: Mesh
   /** Turret-local: its middle, the way it points when drawn in, and metres per local unit. */
   centre: Vector3
   rest: Vector3
@@ -65,6 +68,11 @@ export function createGripper(turret: Object3D, centre: Vector3, rest: Vector3, 
   tube.visible = false
   head.add(tube)
 
+  const part = new Mesh(new BoxGeometry(tuning.tubeRadius * 1.9, 0.03, 0.06), dark)
+  part.position.y = tuning.fingerLength
+  part.visible = false
+  head.add(part)
+
   group.add(rod, head)
   turret.add(group)
   const gripper: Gripper = {
@@ -73,6 +81,7 @@ export function createGripper(turret: Object3D, centre: Vector3, rest: Vector3, 
     head,
     fingers,
     tube,
+    part,
     centre: centre.clone(),
     rest: rest.clone().normalize(),
     metres,
@@ -91,9 +100,10 @@ const none = new Quaternion()
 
 /**
  * Pose the gripper. `pose` is the grab under way, or null: then it draws in, keeping the
- * tube only while `keep` (Percy has it, and the arm is still putting it away).
+ * tube only while `keep` (Percy has it, and the arm is still putting it away). `part`:
+ * what it holds is the upgrade being fitted, not a sample tube.
  */
-export function animateGripper(gripper: Gripper, turret: Object3D, box: Vector3, pose: GripPose | null, keep: boolean, dt: number) {
+export function animateGripper(gripper: Gripper, turret: Object3D, box: Vector3, pose: GripPose | null, keep: boolean, dt: number, part = false) {
   const shown = gripper.shown
   if (pose) {
     shown.reach = pose.reach
@@ -117,6 +127,8 @@ export function animateGripper(gripper: Gripper, turret: Object3D, box: Vector3,
     length += (Math.min(tuning.maxReach, Math.max(away, gripper.stowed)) - gripper.stowed) * shown.reach
   }
   place(gripper, aim, length)
+  gripper.part.visible = part && shown.holding
+  if (part) gripper.tube.visible = false
 }
 
 function place(gripper: Gripper, direction: Vector3, length: number) {

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { mineralShade, trackShade } from '../game/siteGround.ts'
+import { mineralShade, furrowShade, trackShade } from '../game/siteGround.ts'
 import { withFixedRocks } from '../game/obstacles.ts'
 import { scatterRocks, type RockKeepOut } from '../game/rocks.ts'
 import { terrainHeight, terrainNormal } from '../game/terrain.ts'
 import { mapLayout, plan, roverRoutePlan } from './map.ts'
 import { rockKeepOuts } from './keepOuts.ts'
+import { deposits } from './deposits.ts'
 import { rockAssets } from './rocks.ts'
 import {
   dustDevilTracks,
@@ -17,6 +18,8 @@ import {
   outcropVentifactRocks,
   siteRocks,
   siteScatters,
+  boulderTrack,
+  trackBoulder,
   siteStains,
   sites,
   spheruleStains,
@@ -264,7 +267,7 @@ describe('site features', () => {
   })
 
   it('gives narrow search targets a drawn look', () => {
-    const drawn = new Set([...siteScatters.map((item) => item.site), ...siteStains.map((item) => item.site)])
+    const drawn = new Set([...siteScatters.map((item) => item.site), ...siteStains.map((item) => item.site), ...deposits.flatMap((item) => item.site ?? [])])
     for (const id of [
       'basalt-sand',
       'knoll-top',
@@ -289,6 +292,16 @@ describe('site features', () => {
     }
     expect(sites['first-hop'].kind).toBe('hill')
     expect(Math.hypot(sites['tracks-1'].x - sites['tracks-2'].x, sites['tracks-1'].z - sites['tracks-2'].z)).toBeGreaterThanOrEqual(50)
+  })
+
+  it('runs the boulder track down a hillside, dark along its middle, to the boulder at the bottom', () => {
+    const heights = boulderTrack.points.map(([x, z]) => terrainHeight(x, z, terrainTuning))
+    for (let i = 1; i < heights.length; i += 1) expect(heights[i], `point ${i}`).toBeLessThan(heights[i - 1])
+    expect(heights[0] - heights[heights.length - 1]).toBeGreaterThan(12)
+    for (const [x, z] of boulderTrack.points) expect(furrowShade(x, z)).toBeGreaterThan(0.8)
+    expect(furrowShade(sites['boulder-track-1'].x + 6, sites['boulder-track-1'].z)).toBe(0)
+    const [endX, endZ] = boulderTrack.points[boulderTrack.points.length - 1]
+    expect(Math.hypot(trackBoulder.x - endX, trackBoulder.z - endZ)).toBeLessThan(3)
   })
 
   it('feeds the solid site rocks to the collision world by tile', () => {

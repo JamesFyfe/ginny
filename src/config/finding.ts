@@ -9,4 +9,6 @@ export const findingTuning = {
   innerScale: 3,
   /** Extra metres past the inner radius, so the shade never hugs the target. */
   padMetres: 25,
+  /** Extra metres past the big crater's mean radius when any part of its edge counts: its rim wanders this far out. */
+  craterPadMetres: 70,
 } as const

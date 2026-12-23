@@ -7,14 +7,13 @@
  */
 import { depositById, deposits, depositSize, storeTuning, type Deposit } from '../config/deposits.ts'
 import { identifyTuning, waypointTuning } from '../config/exploration.ts'
-import { playArea } from '../config/playArea.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import type { Campaign } from './campaign.ts'
-import { depositRemaining, depositSubject } from './deposits.ts'
+import { depositRemaining, depositSubject, type DepositState } from './deposits.ts'
+import { groundInView } from './groundInView.ts'
 import { materialFound } from './lab.ts'
 import { materialName } from './materials.ts'
 import { hiddenByGround, type CameraView } from './mission.ts'
-import { outsideWorld } from './playArea.ts'
 import { terrainHeight } from './terrain.ts'
 import { maxZoomFor } from './upgrades.ts'
 import { zoomedOffAxis } from './zoom.ts'
@@ -83,11 +82,11 @@ export function removeWaypoint(list: readonly Waypoint[], key: string): Waypoint
 }
 
 /** Waypoints on open ground, and on deposits that still exist and still give samples. */
-export function liveWaypoints(campaign: Pick<Campaign, 'waypoints' | 'deposits'>): Waypoint[] {
+export function liveWaypoints(campaign: Pick<Campaign, 'waypoints'> & DepositState): Waypoint[] {
   return campaign.waypoints.filter((item) => {
     if (!('deposit' in item)) return true
     const deposit = depositById(item.deposit)
-    return deposit != null && depositRemaining(campaign, deposit) > 0
+    return deposit != null && depositRemaining(campaign, deposit)
   })
 }
 
@@ -119,34 +118,6 @@ function lookAt(at: { x: number; y: number; z: number }, view: CameraView, zoom:
   return { off: zoomedOffAxis(Math.acos(Math.min(1, Math.max(-1, cos))), zoom), distance }
 }
 
-/**
- * Where the middle of the picture meets the ground, or null when it looks at the sky, past
- * waypointTuning.maxMetres, or off the edge of the world.
- */
-export function groundInView(view: CameraView): { x: number; z: number; metres: number } | null {
-  const above = (t: number) => view.y + view.dy * t - terrainHeight(view.x + view.dx * t, view.z + view.dz * t, terrainTuning)
-  let near = 0
-  // Steps grow with distance: what a step could miss far off is too small to see.
-  for (let t = waypointTuning.stepMetres; near < waypointTuning.maxMetres; t += Math.max(waypointTuning.stepMetres, t * waypointTuning.stepShare)) {
-    const far = Math.min(t, waypointTuning.maxMetres)
-    if (above(far) > 0) {
-      near = far
-      continue
-    }
-    let low = near
-    let high = far
-    for (let i = 0; i < 16; i += 1) {
-      const middle = (low + high) / 2
-      if (above(middle) > 0) low = middle
-      else high = middle
-    }
-    const x = view.x + view.dx * high
-    const z = view.z + view.dz * high
-    return outsideWorld(x, z, playArea) ? null : { x: Math.round(x * 10) / 10, z: Math.round(z * 10) / 10, metres: high }
-  }
-  return null
-}
-
 export type TagVerdict =
   | { kind: 'remove'; waypoint: Waypoint }
   | { kind: 'deposit'; deposit: Deposit }
@@ -160,7 +131,7 @@ export type TagVerdict =
  * Waypoints answer over a few degrees at any distance, hidden or not, since their markers
  * show through the ground.
  */
-export function judgeTag(campaign: Pick<Campaign, 'deposits' | 'owned' | 'waypoints'>, view: CameraView | undefined): TagVerdict {
+export function judgeTag(campaign: Pick<Campaign, 'owned' | 'waypoints'> & DepositState, view: CameraView | undefined): TagVerdict {
   if (!view) return { kind: 'none', message: 'Switch to the onboard camera (C) to set a waypoint.' }
   const zoom = Math.max(1, view.zoom ?? 1)
   const pinned = liveWaypoints(campaign)
@@ -177,7 +148,7 @@ export function judgeTag(campaign: Pick<Campaign, 'deposits' | 'owned' | 'waypoi
   let deposit: { item: Deposit; off: number } | null = null
   let far: { range: number; off: number } | null = null
   for (const item of deposits) {
-    if (depositRemaining(campaign, item) <= 0 || pinned.some((other) => 'deposit' in other && other.deposit === item.id)) continue
+    if (!depositRemaining(campaign, item) || pinned.some((other) => 'deposit' in other && other.deposit === item.id)) continue
     const range = identifyRange(item, zoom)
     const subject = depositSubject(item)
     const { off, distance } = lookAt(subject, view, zoom)
@@ -232,10 +203,10 @@ export function tagDeposit(campaign: Campaign, view: CameraView | undefined): Ca
  * with samples left, within identify range at its zoom and in sight. Whether each
  * is on screen is left to the renderer.
  */
-export function filterOutlines(campaign: Pick<Campaign, 'deposits'>, view: CameraView): Deposit[] {
+export function filterOutlines(campaign: DepositState, view: CameraView): Deposit[] {
   const zoom = Math.max(1, view.zoom ?? 1)
   return deposits.filter((deposit) => {
-    if (depositRemaining(campaign, deposit) <= 0) return false
+    if (!depositRemaining(campaign, deposit)) return false
     const subject = depositSubject(deposit)
     const distance = Math.hypot(subject.x - view.x, subject.y - view.y, subject.z - view.z)
     if (distance > identifyRange(deposit, zoom)) return false

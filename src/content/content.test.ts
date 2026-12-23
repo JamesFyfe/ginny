@@ -4,6 +4,7 @@ import { departures } from '../config/departures.ts'
 import { plan, routeStops } from '../config/map.ts'
 import { roverScienceStops } from '../config/rover.ts'
 import { dustDevilTuning, urgentEvents } from '../config/urgent.ts'
+import { sampleInsight } from '../game/lab.ts'
 import { parseFinds } from '../game/finds.ts'
 import { parseMaterials } from '../game/materials.ts'
 import { parseMissions, type MissionDef, type SampleTool } from '../game/mission.ts'
@@ -15,7 +16,6 @@ import messages from './messages.json'
 import missionStory from './missionStory.json'
 import { parseMissionStory } from '../game/debrief.ts'
 import missions from './missions.json'
-import storms from './storms.json'
 import upgrades from './upgrades.json'
 
 const defs = parseMissions(missions)
@@ -48,10 +48,9 @@ describe('content files', () => {
     }
   })
 
-  it('loads every mission in docs/missions.md and keeps storms empty for now', () => {
-    expect(storms).toEqual([])
-    expect(defs).toHaveLength(55)
-    expect(chain).toHaveLength(53)
+  it('loads every mission in docs/missions.md', () => {
+    expect(defs).toHaveLength(54)
+    expect(chain).toHaveLength(52)
     for (const def of defs) {
       expect(def.purpose.length, def.id).toBeGreaterThan(0)
       // Rescues pay nothing: Percy moving again is the reward. A workshop tutorial pays in the part it fits.
@@ -139,7 +138,7 @@ describe('The main path', () => {
   it('can gather every material an upgrade uses', () => {
     for (const def of upgradeDefs) {
       for (const [id, count] of Object.entries(def.materials ?? {})) {
-        const units = sum(deposits.filter((item) => item.material === id).map((item) => item.uses * storeTuning.unitsPerSample))
+        const units = deposits.filter((item) => item.material === id).length * storeTuning.unitsPerSample
         expect(units, `${def.id} uses ${id}`).toBeGreaterThanOrEqual(count)
       }
     }
@@ -175,8 +174,8 @@ describe('The main path', () => {
   /**
    * Softlock guard: arriving at a stop with 0 Insight and an empty store, the player
    * can still afford every upgrade that stop's missions need, from the
-   * deposits in reach of it (their first analysis pays storeTuning.depositInsight;
-   * each gives `uses` units) plus that stop's missions that do not need
+   * deposits in reach of it (each gives one sample, paying at the lowest rate, as if
+   * plenty of the material had come before) plus that stop's missions that do not need
    * those upgrades. Upgrades needed at earlier stops count as owned. From the hills
    * on; the scoop at stops 0–1 is covered by the sampler test below.
    */
@@ -204,9 +203,9 @@ describe('The main path', () => {
       const reachable = depositsAtStop(stop).filter(
         (deposit) => tools.has(deposit.tool) && depositDistance(deposit, at.x, at.z) <= storeTuning.reachMetres,
       )
-      let insight = reachable.length * storeTuning.depositInsight
+      let insight = reachable.length * sampleInsight(Infinity)
       const units: Record<string, number> = {}
-      for (const deposit of reachable) units[deposit.material] = (units[deposit.material] ?? 0) + deposit.uses * storeTuning.unitsPerSample
+      for (const deposit of reachable) units[deposit.material] = (units[deposit.material] ?? 0) + storeTuning.unitsPerSample
       for (const id of doable) {
         const def = byId.get(id)!
         insight += def.insight
@@ -243,6 +242,24 @@ describe('The main path', () => {
 })
 
 describe('sample tools', () => {
+  it('takes any patch of the material for every sample that is about the material, at a patch of its own', () => {
+    // These five are about the place: a core of the crater floor, the ridge, the mesa and the alcove, and the pool under the fall.
+    const places = ['quarry-floor', 'inverted-channel', 'butte-mudstone', 'alcove-organics', 'narrows']
+    for (const def of chain) {
+      for (const shot of def.shots.filter((item) => item.sample)) {
+        if (places.includes(def.id)) {
+          expect(shot.patch, def.id).toBeUndefined()
+          continue
+        }
+        expect(shot.patch, def.id).toBe(def.sample?.material)
+        const here = deposits.find((deposit) => deposit.site === shot.site)
+        expect(here, def.id).toMatchObject({ material: shot.patch, tool: shot.sample })
+        // Its tool takes every other patch too.
+        for (const deposit of deposits) if (deposit.material === shot.patch) expect(deposit.tool, deposit.id).toBe(shot.sample)
+      }
+    }
+  })
+
   /**
    * The last mission before the drill's first job pays for it alone, whatever else was
    * bought before. The workshop keeps the price of every tool back as well

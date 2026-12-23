@@ -125,6 +125,8 @@ export type UpgradeDef = {
   after?: string
   /** Upgrades that have to be fitted first. */
   needs?: readonly string[]
+  /** A new program, not a part: Percy sends it over the radio and drives on, with no work for its arm. */
+  software?: boolean
   /** An update sent when it is fitted, saying how to use it. "{range}" is its scan range. */
   howTo?: string
   effects: UpgradeEffects
@@ -249,6 +251,7 @@ function parseUpgradeDef(raw: unknown, index: number): UpgradeDef {
   if (after !== undefined && !missions.some((mission) => mission.id === after)) {
     throw new Error(`${label}: unknown mission "${after}"`)
   }
+  if (raw.software !== undefined && typeof raw.software !== 'boolean') throw new Error(`${label}: "software" must be true or false`)
   const needs = raw.needs
   if (needs !== undefined && !(Array.isArray(needs) && needs.every((id) => typeof id === 'string'))) {
     throw new Error(`${label}: "needs" must be a list of upgrade ids`)
@@ -261,6 +264,7 @@ function parseUpgradeDef(raw: unknown, index: number): UpgradeDef {
     cost: requireNumber(raw, 'cost', label),
     ...(after === undefined ? {} : { after }),
     ...(needs === undefined ? {} : { needs }),
+    ...(raw.software ? { software: true } : {}),
     ...(raw.howTo === undefined ? {} : { howTo: requireString(raw, 'howTo', label) }),
     effects: parseEffects(raw.effects, label),
     ...(raw.materials === undefined ? {} : { materials: parseMaterialCounts(raw.materials, label) }),

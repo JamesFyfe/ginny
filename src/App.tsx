@@ -23,6 +23,7 @@ import { MissionBoard } from './scene/MissionBoard.tsx'
 import { ResourcesWindow } from './scene/Resources.tsx'
 import { MapWindow } from './scene/MapWindow.tsx'
 import { RoverWorkshop } from './scene/RoverWorkshop.tsx'
+import { StormCard } from './scene/StormCard.tsx'
 import { SleepPrompt, SleepVeil } from './scene/Sleep.tsx'
 import { Pickup } from './scene/Pickup.tsx'
 import { DebriefWindow } from './scene/Debrief.tsx'
@@ -78,6 +79,7 @@ export default function App() {
       <Viewfinder />
       <ShutterFlash />
       <div className="top-centre">
+        <StormCard />
         <SleepPrompt />
         <FlyPrompt />
       </div>

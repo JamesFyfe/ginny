@@ -83,10 +83,12 @@ export const mapImageTuning = {
 
 /**
  * The Resource scanner (docs/upgrades.md): G sends a pulse, and every deposit with
- * samples left within the fitted tier's range is marked for a while. Range per tier
+ * samples left in sight within the fitted tier's range is marked for a while. Range per tier
  * is the upgrade's `scanRange`. Rules in src/game/scanner.ts.
  */
 export const scannerTuning = {
+  /** The scanner's height over Ginny's feet, m: it looks from the top of her mast. */
+  eyeHeight: 0.6,
   /** Real seconds before the next pulse. */
   cooldownSeconds: 8,
   /** Real seconds the found deposits stay marked: long enough to fly to one. */

@@ -87,6 +87,24 @@ export function materialFound(campaign: Pick<Campaign, 'store' | 'analysed' | 'd
   return campaign.finds.some((findId) => finds.some((find) => find.id === findId && find.material === id))
 }
 
+/**
+ * Samples of a material Percy has analysed so far, from deposits and missions. A
+ * deposit sample still in the box or the lab has been taken but does not count yet.
+ */
+export function samplesAnalysed(campaign: Pick<Campaign, 'deposits' | 'carried' | 'analyses' | 'analysed'>, material: string): number {
+  let count = 0
+  for (const [id, taken] of Object.entries(campaign.deposits)) if (depositById(id)?.material === material) count += taken
+  for (const item of [...campaign.carried, ...campaign.analyses]) if (item.depositId && sampleMaterial(item) === material) count -= 1
+  for (const def of missions) if (def.sample?.material === material && campaign.analysed.includes(def.sample.id)) count += 1
+  return Math.max(0, count)
+}
+
+/** Insight for the next sample of a material after `before` of them: 10, then 5 each. */
+export function sampleInsight(before: number): number {
+  const steps = storeTuning.sampleInsight
+  return steps[Math.min(Math.max(0, before), steps.length - 1)]
+}
+
 /** Where a mission's sample is: in Ginny's box, in Percy's lab, or analysed. Null before it is taken. */
 export type SampleStage = 'carried' | 'analysing' | 'analysed'
 
@@ -186,8 +204,8 @@ export function analysisBack(campaign: Pick<Campaign, 'analysed'>, def: MissionD
 /**
  * Returns analyses that are done: each adds a unit of its material to the store, a
  * mission's result is kept in the message log, and its mission completes and pays
- * when its files are all in. A deposit's first analysis pays a little Insight. The
- * notice is the awards. campaign.ts re-checks the board afterwards, so a result can
+ * when its files are all in. Every sample pays a little Insight by how many of its
+ * material came before (sampleInsight), a mission's too. The notice is the awards. campaign.ts re-checks the board afterwards, so a result can
  * open the next mission.
  */
 export function stepLab(campaign: Campaign): Campaign {
@@ -211,20 +229,26 @@ export function stepLab(campaign: Campaign): Campaign {
   }
   const lines: string[] = []
   const quiet: string[] = []
+  const seen: Record<string, number> = {}
   for (const item of done) {
-    if (item.depositId) {
-      const deposit = depositById(item.depositId)
-      if (!deposit) continue
-      if (next.depositsAnalysed.includes(deposit.id)) {
-        quiet.push(materialName(deposit.material))
-        continue
-      }
-      // The first sample from each deposit is new science: a little Insight.
-      next = { ...next, insight: next.insight + storeTuning.depositInsight, depositsAnalysed: [...next.depositsAnalysed, deposit.id] }
-      lines.push(`${materialName(deposit.material)} from ${deposit.label}. Insight +${storeTuning.depositInsight}.`)
+    const deposit = item.depositId ? depositById(item.depositId) : undefined
+    const def = item.depositId ? undefined : missionById(missions, item.missionId)
+    const material = sampleMaterial(item)
+    if ((!deposit && !def?.sample) || !material) continue
+    // A mission's sample analysed twice over (an odd save) pays once.
+    if (def?.sample && campaign.analysed.includes(def.sample.id)) continue
+    const before = seen[material] ?? samplesAnalysed(campaign, material)
+    seen[material] = before + 1
+    const paid = sampleInsight(before)
+    next = { ...next, insight: next.insight + paid }
+    // The first two of a material are news; after that it is routine, a passing hint.
+    if (before === 0) lines.push(`First ${materialName(material).toLowerCase()} sample. Insight +${paid}.`)
+    else if (before === 1) lines.push(`Second ${materialName(material).toLowerCase()} sample. Insight +${paid}.`)
+    else quiet.push(`${materialName(material)}, Insight +${paid}`)
+    if (deposit) {
+      if (!next.depositsAnalysed.includes(deposit.id)) next = { ...next, depositsAnalysed: [...next.depositsAnalysed, deposit.id] }
       continue
     }
-    const def = missionById(missions, item.missionId)
     if (!def?.sample) continue
     // The result itself is read on the message card; the notice carries only the award.
     const id = `analysis-${def.sample.id}`
@@ -234,13 +258,12 @@ export function stepLab(campaign: Campaign): Campaign {
         messages: [...next.messages, { id, text: `Analysis back: ${def.sample.name}. ${def.sample.result}`, at: campaign.absSeconds, read: false }],
       }
     }
-    const paid = payIfReady(next, def)
-    next = paid.campaign
-    if (paid.text) lines.push(paid.text)
+    const award = payIfReady(next, def)
+    next = award.campaign
+    if (award.text) lines.push(award.text)
   }
   if (quiet.length > 0) {
-    // A repeat sample from a known deposit is routine: a passing hint, not an update.
-    next = { ...next, hint: `In Percy's store: ${quiet.join(', ')} (${storeUnits(next)}/${slots}).`, hintId: next.hintId + 1 }
+    next = { ...next, hint: `In Percy's store: ${quiet.join('; ')} (${storeUnits(next)}/${slots}).`, hintId: next.hintId + 1 }
   }
   if (lines.length === 0) return next
   return { ...next, notice: lines.join(' '), logOnly: false, noticeId: next.noticeId + 1 }

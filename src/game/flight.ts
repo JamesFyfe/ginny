@@ -127,6 +127,8 @@ export type FlightConfig = SurfaceTuning &
    */
   windAccelX: number
   windAccelZ: number
+  /** Up (+) and down draughts, m/s²: a dust storm's gusts. None when left out. */
+  windAccelY?: number
   /** Proportional gain from vertical-speed error to the thrust the rotor is asked for. */
   hoverVerticalGain: number
   /** Largest vertical-speed error, m/s, that the power loop is allowed to chase at once. */
@@ -585,7 +587,7 @@ export function stepFlight(
   const drag = aerodynamicDrag(s.velocity, config)
   const governor = speedDrag(s.velocity, config)
   const forceX = axes.up.x * thrust + drag.x + governor.x + config.mass * config.windAccelX
-  const forceY = axes.up.y * thrust + drag.y - config.mass * config.gravity
+  const forceY = axes.up.y * thrust + drag.y + config.mass * ((config.windAccelY ?? 0) - config.gravity)
   const forceZ = axes.up.z * thrust + drag.z + governor.z + config.mass * config.windAccelZ
 
   s.velocity.x += (forceX / config.mass) * dt

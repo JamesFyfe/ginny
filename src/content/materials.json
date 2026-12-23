@@ -14,10 +14,10 @@
     "name": "Spherule glass",
     "what": "Beads of glass smaller than sand grains.",
     "forms": "Molten rock cools into beads as it flies from an impact.",
-    "where": "Dark stains across the flats, round the hills and the crater rim, and on the canyon rim.",
-    "hint": "Look for dark stains on the flats.",
+    "where": "Beds of dark beads across the flats, round the hills and the crater rim, and on the canyon rim.",
+    "hint": "Look for scattered black beads on the flats.",
     "colour": "#2a2522",
-    "look": "A dark stain of tiny near-black grains."
+    "look": "A scatter of small near-black beads."
   },
   {
     "id": "river-pebbles",

@@ -28,6 +28,9 @@ export type QualityPreset = {
   /** Environment light: cube face size and how often it follows the sky, in real seconds. */
   environmentSize: number
   environmentEvery: number
+  /** The dust storm's cloud: its picture of the whole sky, pixels. */
+  stormWidth: number
+  stormHeight: number
 }
 
 export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
@@ -43,6 +46,8 @@ export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
     msaa: 4,
     environmentSize: 32,
     environmentEvery: 3,
+    stormWidth: 1280,
+    stormHeight: 360,
   },
   quality: {
     label: 'Quality',
@@ -56,6 +61,8 @@ export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
     msaa: 4,
     environmentSize: 128,
     environmentEvery: 0.75,
+    stormWidth: 1792,
+    stormHeight: 512,
   },
 }
 

@@ -4,11 +4,11 @@
  * baked hillshade everywhere else. They blend across the patch edge.
  */
 import { Color } from 'three'
-import { siteStains, sites, type SiteStain } from '../config/sites.ts'
+import { boulderTrack, siteStains, sites, type SiteStain } from '../config/sites.ts'
 import type { MapLayout } from '../config/map.ts'
-import { channelGravel, compileMap, quarryInset, regionWeight } from './map.ts'
+import { channelGravel, compileMap, polygonDistance, quarryInset, regionWeight } from './map.ts'
 import { fbm } from './noise.ts'
-import { mineralShade, spheruleShade, trackShade } from './siteGround.ts'
+import { furrowShade, mineralShade, trackShade } from './siteGround.ts'
 import type { TerrainConfig } from './terrain.ts'
 import type { Vec3 } from './vec.ts'
 import { lavaAt, lavaSample } from './lava.ts'
@@ -41,15 +41,15 @@ const tints = {
   /** The frozen flows, and the dust lying in them. */
   lava: new Color('#2c2e32'),
   silted: new Color('#665850'),
-  /** Dust-devil tracks and the spherule stain: darker ground where the dust is gone. */
+  /** Dust-devil tracks and the boulder's furrow: darker ground where the dust is gone. */
   scoured: new Color('#4a3427'),
-  spherules: new Color('#2e2420'),
+  furrow: new Color(boulderTrack.color),
 }
 
 type Palette = {
   layout: MapLayout | undefined
   mounds: { p: { x: number; z: number }; rx: number; ry: number; color: Color }[]
-  regions: { index: number; color: Color; strength: number }[]
+  regions: { index: number; color: Color; strength: number; wander: number }[]
 }
 
 const palettes = new WeakMap<TerrainConfig, Palette>()
@@ -66,7 +66,7 @@ function palette(config: TerrainConfig): Palette {
       : [],
     regions: layout
       ? layout.regions.flatMap((region, index) =>
-          region.tint ? [{ index, color: new Color(region.tint), strength: region.tintStrength ?? 0.4 }] : [],
+          region.tint ? [{ index, color: new Color(region.tint), strength: region.tintStrength ?? 0.4, wander: region.tintWander ?? 0 }] : [],
         )
       : [],
   }
@@ -138,8 +138,8 @@ export function groundColor(
     }
     const track = trackShade(x, z)
     if (track > 0) patchColor.lerp(tints.scoured, track)
-    const stain = spheruleShade(x, z)
-    if (stain > 0) patchColor.lerp(tints.spherules, stain)
+    const furrow = furrowShade(x, z)
+    if (furrow > 0) patchColor.lerp(tints.furrow, furrow)
     const patches = minerals.get(Math.floor(x / stripWidth))
     if (patches) {
       for (const patch of patches) {
@@ -152,6 +152,16 @@ export function groundColor(
   out[offset] = patchColor.r
   out[offset + 1] = patchColor.g
   out[offset + 2] = patchColor.b
+}
+
+/** A tint whose edge drifts in tongues and thins out, instead of following the outline. */
+function wanderingWeight(x: number, z: number, poly: Parameters<typeof regionWeight>[2], wander: number): number {
+  if (x < poly.minX - wander * 2 || x > poly.maxX + wander * 2 || z < poly.minZ - wander * 2 || z > poly.maxZ + wander * 2) return 0
+  const wave = wander * 2.6
+  const dx = wander * 1.5 * fbm(x, z, wave, 3, 991)
+  const dz = wander * 1.5 * fbm(x, z, wave, 3, 992)
+  const patch = wander * 0.7 * fbm(x, z, wave * 0.3, 3, 993)
+  return 1 - smoothstep(-wander, wander * 0.8, polygonDistance(x + dx, z + dz, poly.points) + patch)
 }
 
 function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config: TerrainConfig, height: number): void {
@@ -173,7 +183,9 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
     const region = map.regions[tint.index]
     const weight = region.scarp
       ? regionWeight(x, z, region.poly, region.feather, true)
-      : regionWeight(x, z, region.poly, Math.min(region.feather, 30))
+      : tint.wander > 0
+        ? wanderingWeight(x, z, region.poly, tint.wander)
+        : regionWeight(x, z, region.poly, Math.min(region.feather, 30))
     if (region.scarp) plateau = weight
     if (region.rough) volcanic = regionWeight(x, z, region.poly, region.feather)
     if (weight > 0) vertex.lerp(tint.color, weight * tint.strength)

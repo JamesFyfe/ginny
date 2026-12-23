@@ -1,8 +1,6 @@
 import type { RadioConfig } from '../config/radio.ts'
 import { missionTuning } from '../config/campaign.ts'
-import { areaName } from '../config/holds.ts'
 import { siteById } from '../config/sites.ts'
-import { formatCounts } from '../game/materials.ts'
 import {
   collecting,
   equipContext,
@@ -12,18 +10,19 @@ import {
   type Outbound,
 } from '../game/campaign.ts'
 import { timeTuning } from '../config/time.ts'
+import { depositUnder } from '../game/deposits.ts'
 import { analysisLines, analysisProgress, canCollect, formatLabTime, sampleStage } from '../game/lab.ts'
 import {
   focusedMission,
   instrumentName,
   dustDevilFrame,
+  craterPartInView,
   judgeFrame,
   judgeShot,
   judgeSide,
   sideName,
   expiresAt,
   shotRadius,
-  lockReasons,
   missionById,
   missions,
   openMissions,
@@ -43,7 +42,7 @@ import { bearingTo, compassPoint } from '../game/compass.ts'
 import { dustDevilAt, dustDevilSubject } from '../game/dustDevil.ts'
 import { useSandbox } from '../state/sandbox.ts'
 import { linkBytesPerSecond, signalBars, signalMaxBars, transferRemainingSeconds } from '../game/transfer.ts'
-import { maxZoomFor, missingMaterials, missingPrerequisite, powerFor, radioFor, upgradeById } from '../game/upgrades.ts'
+import { maxZoomFor, powerFor, radioFor } from '../game/upgrades.ts'
 import { batteryFraction } from '../game/power.ts'
 import { clampZoom, zoomReachScale } from '../game/zoom.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -426,7 +425,7 @@ function MissionCard({
             <span className="step-body">
               <span className="step-line">
                 <span>{step.label}</span>
-                {step.value && index === next ? (
+                {step.value ? (
                   <span className={step.value.good ? 'step-value good' : 'step-value'}>{step.value.text}</span>
                 ) : null}
               </span>
@@ -602,6 +601,13 @@ function checklist(
   if (current && !current.done && current.key.startsWith('shot-')) {
     const index = Number(current.key.slice(5))
     if (open.has(index)) current.value = shotReadout(def.shots[index]!, hud, rover, live)
+    // Any order round the crater: the reading goes on the part she is looking at.
+    const seen = def.shots[index].part && hud.cameraMode === 'drone' ? craterPartInView(hud.view ?? undefined)?.part : undefined
+    const looking = seen ? def.shots.findIndex((shot, i) => shot.part === seen && open.has(i)) : -1
+    if (looking >= 0 && looking !== index) {
+      current.value = undefined
+      steps[looking].value = shotReadout(def.shots[looking], hud, rover, live)
+    }
   } else if (current?.key === 'hand-over') {
     const text = !canCollect(live) ? 'Make room (R)' : !hud.onPad ? 'Land on pad' : hud.rotor > 0 ? 'Stop rotors' : 'Arm is busy'
     current.value = collecting(live) ? { text: 'Hold still', good: true } : { text, good: false }
@@ -700,7 +706,9 @@ function shotReadout(
   const coarse = formatCompassDist(distance)
   const heading = target ? ` ${compassPoint(bearingTo(hud.craftX, hud.craftZ, target.x, target.z))}` : ''
   const away = coarse === '<50' ? `<50 m${heading}` : `${coarse}${heading}`
-  if (target && radius !== undefined && distance > radius && (!rendezvous || shot.landed)) {
+  // Any patch of a mission's material counts, so standing on one is being there.
+  const onPatch = shot.patch !== undefined && depositUnder(live, hud.craftX, hud.craftZ)?.material === shot.patch
+  if (target && radius !== undefined && distance > radius && !onPatch && (!rendezvous || shot.landed)) {
     return { text: away, good: false }
   }
   if (shot.check === 'reach') {
@@ -739,6 +747,16 @@ function shotReadout(
       const text = conditionText[verdict.reason]
       if (text) return { text, good: false }
     }
+  }
+  if (shot.part) {
+    if (hud.crashed) return undefined
+    if (hud.cameraMode !== 'drone') return { text: 'C', good: false }
+    const seen = craterPartInView(hud.view ?? undefined)
+    if (seen?.part !== shot.part) return { text: 'Aim at it', good: false }
+    const verdict = judgeShot(shot, equipContext(live, hudShutterContext(hud, rover, false)))
+    if (verdict.ok) return { text: 'P', good: true }
+    if (verdict.reason === 'too-far') return { text: `${Math.ceil(seen.metres)} / ${Math.round(radius ?? 0)} m`, good: false }
+    return { text: 'Lift off', good: false }
   }
   if (shot.sample) {
     const low = hud.airborne && hud.agl <= missionTuning.sampleReachAgl
@@ -781,37 +799,10 @@ function groundShotValue(shot: ShotDef, hud: HudState, rover: { x: number; z: nu
   return { text: 'P', good: true }
 }
 
-/** Point to the next chain gate. A dormant urgent event must never mask a tool purchase. */
+/** Nothing to do for the team right now. What comes next is not given away. */
 function EmptyBoard({ live }: { live: Campaign }) {
-  const next = missions.find((def) => !def.urgent && live.missions.some((state) => state.id === def.id && state.status === 'locked'))
-  if (!next) return <p className="mission-brief">All missions complete.</p>
-  const locks = lockReasons(next, live.missions, live.rover.stop, live.owned, live.finds)
-  const lines: string[] = []
-  if (locks.some((lock) => lock.kind === 'stop')) {
-    lines.push(`Ride on Percy's pad to ${areaName(next.stop)}. Stop the rotors to sleep.`)
-  } else if (locks.some((lock) => lock.kind === 'find')) {
-    lines.push("Wait for Percy to get further along its drive.")
-  }
-  for (const lock of locks) {
-    if (lock.kind !== 'upgrade') continue
-    const required = upgradeById(lock.id)
-    if (!required) continue
-    const tool = missingPrerequisite(live, required) ?? required
-    const missing = formatCounts(missingMaterials(live, tool))
-    lines.push(`Fit the ${tool.name} for ${tool.cost} Insight in the workshop (E) on Percy's pad.`)
-    if (missing) lines.push(`Need ${missing}. Press R for locations.`)
-    if (live.insight < tool.cost) lines.push('Bring back a sample from a new deposit to earn Insight.')
-    break
-  }
-  return (
-    <div className="mission-card">
-      <header className="mission-head">
-        <span className="label">Next mission</span>
-        <h2>{next.title}</h2>
-      </header>
-      <p className="mission-brief">{lines.join(' ')}</p>
-    </div>
-  )
+  const more = missions.some((def) => !def.urgent && live.missions.some((state) => state.id === def.id && state.status === 'locked'))
+  return <p className="mission-brief">{more ? 'No missions assigned.' : 'All missions complete.'}</p>
 }
 
 /** Why a framed shot is not lined up yet, as a short HUD word, or null when it is (or frames nothing). */

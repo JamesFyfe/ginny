@@ -2,6 +2,7 @@ import type { Texture } from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { cameraViewMatrix, float, materialColor, max, mix, normalView, normalWorld, positionWorld, sin, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl'
 import { mapLayout, plan, plateauGrade, plateauProfile } from '../config/map.ts'
+import { sandStreamers } from './dustNodes.ts'
 import { cliffTexture } from './cliffTexture.ts'
 import { lavaMap, lavaTexture } from './lavaTexture.ts'
 import { driftTexture, lakeTexture, sandTexture } from './lakeTexture.ts'
@@ -178,7 +179,7 @@ export function terrainMaterial(grain: Texture) {
   // red of the underlying soil, leaving warmer patches where it blows away.
   const powder = vec3(-0.16, 0.2, 0.58).mul(dust).mul(cover).add(1)
   const sandTint = mix(mix(vec3(1), vec3(0.63, 0.71, 0.79), pavement), vec3(0.42, 0.53, 0.65), dark)
-  material.colorNode = materialColor.mul(mix(sandTint, vec3(1), max(canyon.mul(0.64), mons))).mul(vec3(0.71, 0.69, 0.68)).mul(tint).mul(powder).mul(brightness.clamp(0.35, 1.75))
+  material.colorNode = sandStreamers(materialColor.xyz.mul(mix(sandTint, vec3(1), max(canyon.mul(0.64), mons))).mul(vec3(0.71, 0.69, 0.68)).mul(tint).mul(powder).mul(brightness.clamp(0.35, 1.75)))
 
   // Combine slopes in world space before projecting onto the terrain.
   const gx = sideX.rg.mul(2).sub(1).mul(1.35).add(bedX.rg.sub(128 / 255).mul(2).mul(bedDetail))

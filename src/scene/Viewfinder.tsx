@@ -1,9 +1,19 @@
-import { shutterHit } from '../game/campaign.ts'
+import { shutterHit, type Campaign } from '../game/campaign.ts'
+import { craterPartInView, craterPartName, missions, openMissions, openShots, type CameraView } from '../game/mission.ts'
 import { roverActivity, roverPose } from '../game/rover.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { hasMineralFilter } from '../game/upgrades.ts'
 import { roverDriving } from './roverRig.ts'
 import { hudShutterContext, shutterVerb, useFlightHud } from './hud.ts'
+
+/** While a mission wants the crater's edge: which part the middle of the picture is on, and how far off. */
+function craterLabel(live: Campaign, view: CameraView | null): string | null {
+  const wanted = openMissions(live.missions, missions).some(({ def, state }) => openShots(def, state).some((index) => def.shots[index].part))
+  const seen = wanted ? craterPartInView(view ?? undefined) : null
+  if (!seen) return null
+  const name = craterPartName[seen.part]
+  return `${name.charAt(0).toUpperCase()}${name.slice(1)} · ${Math.ceil(seen.metres)} m`
+}
 
 /**
  * Onboard camera frame: corner brackets, a REC tag, the camera tilt, and the
@@ -21,7 +31,7 @@ export function Viewfinder() {
   // Any picture can be taken; the hint only says when one would count, and for what.
   const hit = shutterHit(live, ctx)
   const ready = hit != null
-  const hint = hit ? `${shutterVerb(hit.def.shots[hit.index])} · counts for ${hit.def.title}` : 'P to capture'
+  const hint = hit ? `${shutterVerb(hit.def.shots[hit.index])} · counts for ${hit.def.title}` : (craterLabel(live, hud.view) ?? 'P to capture')
   const tilt = Math.round(hud.cameraTiltDeg)
   const pan = Math.round(hud.cameraPanDeg)
   const filter = hasMineralFilter(live.owned)

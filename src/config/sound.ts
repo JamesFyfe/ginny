@@ -60,6 +60,10 @@ export const soundTuning = {
     gapSeconds: { calm: 38, strong: 14 },
     /** Gust length, seconds. */
     gustSeconds: { min: 3, max: 6.5 },
+    /** A dust storm roars without a break: its level at full strength, and how far its gusts swing that. */
+    stormGain: 0.42,
+    stormSwing: 0.3,
+    stormHz: 950,
   },
 
   rover: {
@@ -118,6 +122,7 @@ export const soundTuning = {
     crash: 0.65,
     alert: 0.12,
     warning: 0.07,
+    storm: 0.13,
     sleep: 0.2,
     toggle: 0.09,
     waypoint: 0.13,

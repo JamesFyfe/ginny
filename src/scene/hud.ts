@@ -33,6 +33,8 @@ export type HudState = FlightReadout & {
   view: CameraView | null
   /** Height of the rover's middle, world metres. */
   roverY: number
+  /** In a dust storm, coming or overhead: how sheltered Ginny is from it, 0..1. */
+  shelter: number
   /** The flight is paused: the menu is open. */
   paused: boolean
   /** Near the edge of the world, or shut down for flying past it. */
@@ -78,6 +80,7 @@ export const useFlightHud = create<HudState>(() => ({
   lastAirborneAt: Number.NEGATIVE_INFINITY,
   view: null,
   roverY: 0,
+  shelter: 0,
   paused: false,
   boundary: 'clear',
   whPerKm: null,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { dustDevilTracks, siteById, siteScatters } from '../config/sites.ts'
+import { craterParts } from '../game/map.ts'
 import { missions, type ShotDef } from '../game/mission.ts'
 import raw from './missions.json'
 
@@ -64,7 +65,7 @@ describe('multi-shot sites', () => {
 
 describe('multi-shot missions', () => {
   it('cuts similar repeats to one or two shots', () => {
-    for (const id of ['island-tops', 'boulder-tracks', 'lobate-ejecta', 'fin-yard', 'carbonate-vein']) {
+    for (const id of ['boulder-tracks', 'lobate-ejecta', 'fin-yard', 'carbonate-vein']) {
       const shots = byId.get(id)!.shots
       expect(shots.length, id).toBeGreaterThanOrEqual(1)
       expect(shots.length, id).toBeLessThanOrEqual(2)
@@ -72,7 +73,6 @@ describe('multi-shot missions', () => {
   })
 
   it.each([
-    ['wall-strata', 'quarry-east-wall', 3],
     ['canyon-section', 'north-wall', 4],
   ] as const)('keeps the height bands on one wall in ascending order for %s', (id, site, count) => {
     const def = byId.get(id)!
@@ -84,6 +84,16 @@ describe('multi-shot missions', () => {
       expect(shot.site).toBe(site)
       expect(shot.minAgl).toBeGreaterThanOrEqual(photos[index - 1]?.maxAgl ?? 0)
       expect(shot.maxAgl).toBeGreaterThan(shot.minAgl!)
+    }
+  })
+
+  it('takes each part of the crater edge once, in any order, from within 10 m', () => {
+    const def = byId.get('wall-strata')!
+    expect(def.ordered).toBe(false)
+    expect(def.shots.map((shot) => shot.part)).toEqual([...craterParts])
+    for (const shot of def.shots) {
+      expect(shot).toMatchObject({ reach: 10, orLanded: true })
+      expect(shot.site ?? shot.minAgl ?? shot.maxAgl).toBeUndefined()
     }
   })
 

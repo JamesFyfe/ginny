@@ -7,6 +7,7 @@ import { siteRocks } from '../config/sites.ts'
 import { campaignTuning } from '../config/campaign.ts'
 import { particleTuning } from '../config/particles.ts'
 import { cleanTiming, roverArmTuning, roverPadTuning } from '../config/rover.ts'
+import { stormLook } from '../config/storm.ts'
 import { timeTuning } from '../config/time.ts'
 import { rockKeepOuts } from '../config/keepOuts.ts'
 import { boundaryTuning, playArea } from '../config/playArea.ts'
@@ -31,7 +32,7 @@ import {
 } from '../game/flight.ts'
 import { framing, missionById, missions, type CameraView, type ShotDef, type ShutterContext } from '../game/mission.ts'
 import { canCollect } from '../game/lab.ts'
-import { chargeLinkProgress, landOnPadHint, shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
+import { chargeLinkProgress, currentStorm, landOnPadHint, shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
 import { initialPadDeploy, initialPadHold, padHoldsRover, padOpen, padUnlocked, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from '../game/padDeploy.ts'
 import { onRoverPad, overRoverPad, padDistance, yawOnPad, type RoverBody } from '../game/roverPad.ts'
 import { startSampleArm } from './sampleArm.ts'
@@ -51,6 +52,8 @@ import { headingFromLook, headingFromYaw, wrapDegrees } from '../game/compass.ts
 import { focusPoint, tearApart } from '../game/wreck.ts'
 import { dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from '../game/dustDevil.ts'
 import { sunAt, sunFactor } from '../game/time.ts'
+import { gustAt, withGust } from '../game/gusts.ts'
+import { airAt, buffetStick, percyWaitsOut, stormFelt, withStorm } from '../game/storm.ts'
 import { windAt, windHeightFactor, withWind } from '../game/wind.ts'
 import {
   roverActivity,
@@ -66,6 +69,8 @@ import { play } from '../audio/engine.ts'
 import { Drone } from './Drone.tsx'
 import { LandingLight } from './LandingLight.tsx'
 import { DustDevil } from './DustDevil.tsx'
+import { DustStorm } from './DustStorm.tsx'
+import { shelterNow } from './shelter.ts'
 import { emitCount, emitParticle, particleLight, particleWind } from './particlePool.ts'
 import { Particles } from './Particles.tsx'
 import { liftFrom, roverBumps } from './roverGround.ts'
@@ -283,19 +288,33 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const sandbox = sandboxOn()
     // Near the dust devil (an urgent event) the wind swirls hard; inside its core it tears her apart.
     const devil = dustDevilAt(useCampaign.getState().live.missions, useCampaign.getState().live.absSeconds)
-    const gust = dustDevilWind(devil, bag.state.position.x, bag.state.position.z)
+    const swirl = dustDevilWind(devil, bag.state.position.x, bag.state.position.z)
+    // A dust storm: how much of it reaches her where she is, behind shelter or not.
+    const storm = currentStorm(useCampaign.getState().live)
+    const shelter = shelterNow(
+      storm,
+      { x: bag.state.position.x, z: bag.state.position.z, agl: aglNow },
+      roverPose(useCampaign.getState().live.rover),
+      useFlightHud.getState().onPad,
+      dt,
+    )
+    const stormy = stormFelt(storm, aglNow, shelter, windScaleFor(owned))
     // The upgrades (legs included), then the wind.
     const upgraded = flightConfigFor(view.flight, owned)
     const breeze = withWind(upgraded, wind, aglNow, windScaleFor(owned))
+    const felt = windHeightFactor(aglNow) * windScaleFor(owned)
+    // Big gusts, in spells and round a storm.
+    const gusty = withGust(breeze, gustAt(useCampaign.getState().live.absSeconds, storm), felt)
     const config = {
-      ...withDustDevil(breeze, gust, windHeightFactor(aglNow) * windScaleFor(owned)),
+      ...withStorm(withDustDevil(gusty, swirl, felt), storm, stormy),
       invulnerable: sandbox,
     }
     if (!sandbox && bag.state.airborne && !bag.state.crashed && insideDustDevil(devil, bag.state.position.x, bag.state.position.z, aglNow)) {
       tearApart(bag.state, 'wind')
     }
-    particleWind.x = wind.x
-    particleWind.z = wind.z
+    const air = airAt(useCampaign.getState().live.absSeconds, storm)
+    particleWind.x = air.x
+    particleWind.z = air.z
     // Past the sand at the edge of the world, NASA ends the flight: the rotors stop and Ginny falls.
     if (bag.terminated < 0 && outsideWorld(bag.state.position.x, bag.state.position.z, playArea)) {
       bag.terminated = 0
@@ -331,7 +350,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       ? { ...zeroFlightInput(), collective: -1 }
       : {
           // The survey camera owns the mouse and keys stay idle, so the craft holds.
-          ...(surveying || sleeping ? zeroStick : frame.stick),
+          // In the air the storm has the stick as much as the player does.
+          ...buffetStick(surveying || sleeping ? zeroStick : frame.stick, bag.state.airborne ? storm : null, stormy),
           controlMode: bag.controlMode,
           collective: batteryDead ? -1 : surveying || sleeping ? 0 : frame.stick.collective,
         }
@@ -401,28 +421,30 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       x: state.position.x,
       z: state.position.z,
       agl: state.position.y - terrain.height(state.position.x, state.position.z),
+      shelter,
     }
+    // Parked at a science stop, arm on the rock or folding away: the stop itself holds Percy.
+    const atScienceStop = roverAtScience(useCampaign.getState().live.rover) != null
+    const padDistanceNow = roverSync.current.body ? padDistance(roverSync.current.body, state.position) : Number.POSITIVE_INFINITY
+    if (bag.pad && !state.crashed) {
+      const grounded = !state.airborne
+      bag.padHold = bag.padHold
+        ? stepPadHold(bag.padHold, { distance: padDistanceNow, grounded, deploy: bag.pad })
+        : initialPadHold(padDistanceNow, grounded && padDistanceNow < 1)
+    }
+    const padHeld = bag.padHold != null && padHoldsRover(bag.padHold)
     if (sleeping) {
+      // Percy eases to a stop for the arm's work, and keeps driving through an upload.
+      const installPace = useCampaign.getState().sleep?.goal === 'install' ? roverPace(atScienceStop, percyWaitsOut(storm), padHeld) : undefined
       // Sleep only starts parked. If Ginny is somehow not, wake her before anything else runs.
       if (state.airborne || state.crashed) useCampaign.getState().wake(range.radio, parkedByRover)
-      else useCampaign.getState().sleepTick(dt, range.radio, parkedByRover, craftNear)
+      else useCampaign.getState().sleepTick(dt, range.radio, parkedByRover, craftNear, installPace)
     } else if (!state.crashed) {
-      // Parked at a science stop, arm on the rock or folding away: the stop itself holds Percy.
-      const atScienceStop = roverAtScience(useCampaign.getState().live.rover) != null
-      // Zero while Percy's work is set aside for Ginny (or it waits for her beside it), then
-      // a head turn and a gentle start.
+      // Easing to zero while Percy's work is set aside for Ginny (or it waits for her beside
+      // it), then a head turn and a gentle start.
       const usingPercy = roverTaskHeld() || armBusy
       const waiting = waitingForGinny(useCampaign.getState().live, range.radio, !state.airborne)
-      const padDistanceNow = roverSync.current.body
-        ? padDistance(roverSync.current.body, state.position)
-        : Number.POSITIVE_INFINITY
-      if (bag.pad) {
-        const grounded = !state.airborne && !state.crashed
-        bag.padHold = bag.padHold
-          ? stepPadHold(bag.padHold, { distance: padDistanceNow, grounded, deploy: bag.pad })
-          : initialPadHold(padDistanceNow, grounded && padDistanceNow < 1)
-      }
-      const pace = roverPace(atScienceStop, waiting, bag.padHold != null && padHoldsRover(bag.padHold))
+      const pace = roverPace(atScienceStop, waiting || percyWaitsOut(storm), padHeld)
       const simulatedDt = Math.min(Math.max(dt, 0), flightFixedDt * 8)
       // Parked with a sample: Percy's arm comes for it on its own, once it is free. The sample is
       // Percy's only when the gripper has drawn back with it; leaving first keeps it aboard.
@@ -440,11 +462,11 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         grounded: !state.airborne,
         onPad: parkedByRover,
         arm: armReport(),
-        // Percy holds still while its arm is busy with Ginny (and a few seconds after,
-        // then while it turns to face ahead). Opening the workshop does not stop it.
+        // Percy eases to a stop while its arm is busy with Ginny, and stands still (a few
+        // seconds after too, then while it turns to face ahead). Opening the workshop does not stop it.
         // Folding the arm after a science stop is timed in the game rules
         // (roverTuning.stowSeconds), never waited on here.
-        holdRover: armBusy || pace <= 0,
+        holdRover: pace <= 0,
         usingPercy,
         roverPace: pace,
         craft: craftNear,
@@ -464,11 +486,11 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         if (parkedByRover) setWorkshopOpen(true)
         else if (besideOnGround) useCampaign.getState().notify(landOnPadHint)
       }
-      // F: the side arm scoops or drills a sample, landed or hovering low over the site.
+      // F: the side arm scoops a sample once landed, or drills one landed or hovering low.
       // Hand-over on the pad needs no key: Percy takes the sample once the rotors stop.
       const samplePressed = frame.sampleEdge || (padInteract && !parkedByRover)
       if (samplePressed && !useWorkshop.getState().open && !surveying) {
-        // The side arm samples landed or from a low hover; it reaches out as it takes one.
+        // The side arm reaches out as it takes one.
         const before = useCampaign.getState().live
         useCampaign.getState().sample(shutterContext(state, config, onboard.current, bag.zoom))
         const after = useCampaign.getState().live
@@ -515,6 +537,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     roverLive.craftQuat.z = state.orientation.z
     roverLive.craftQuat.w = state.orientation.w
     particleLight.value = 0.3 + 0.7 * sunFactor(sunAt(live.absSeconds, timeTuning).elevation)
+    particleLight.value *= 1 - (1 - stormLook.puffLight) * (storm?.haze ?? 0)
     if (!state.crashed) emitRotorWash(state, dt, washCarry.current)
     const drawn = drawnPose(bag)
     const focus = state.damage.apart ? focusPoint(state) : drawn.position
@@ -577,6 +600,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         state.airborne && !state.crashed ? useCampaign.getState().live.absSeconds : useFlightHud.getState().lastAirborneAt,
       view: cameraView(onboard.current, bag.zoom),
       roverY: roverPoint.y,
+      shelter,
       boundary:
         bag.terminated >= 0
           ? 'terminated'
@@ -596,6 +620,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <ResourceScanner />
       <FreeFlyCamera />
       <DustDevil />
+      <DustStorm />
       <Soundscape flight={flight} />
       <Particles />
       <group ref={drone}>
@@ -688,7 +713,7 @@ function takePicture(
   // An instrument reading is not a picture: no gallery shot, and no camera needed. Samples are F.
   const hit = shutterHit(useCampaign.getState().live, context, 'shutter')
   if (!hit && wantsSample(useCampaign.getState().live)) {
-    useCampaign.getState().notify('Land or hover low, then press F to sample.')
+    useCampaign.getState().notify('Land, then press F to sample.')
     return
   }
   const noPicture = hit != null ? isReading(hit.def.shots[hit.index]) : wantsReading(useCampaign.getState().live)

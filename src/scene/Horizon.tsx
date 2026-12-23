@@ -6,10 +6,12 @@ import { MeshBasicNodeMaterial } from 'three/webgpu'
 import { horizonTuning } from '../config/horizon.ts'
 import { timeTuning } from '../config/time.ts'
 import { buildHorizon } from '../game/horizon.ts'
+import { currentStorm } from '../game/campaign.ts'
 import { skyAt } from '../game/time.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { cameraDetached } from './freeFly.ts'
 import { roverLive } from './roverRig.ts'
+import { stormGrade } from './stormSky.ts'
 import { hazeColor, viewDirection } from './skyNodes.ts'
 
 /** Drawn after the sky dome and before the ground, which covers the ring wherever it stands. */
@@ -61,7 +63,11 @@ export function Horizon({ dayHorizon }: { dayHorizon: string }) {
         meshNow.position.set(roverLive.craft.x * follow, roverLive.craft.y, roverLive.craft.z * follow)
       }
     }
-    paint.paint(geometry, built.bearing, skyAt(useCampaign.getState().live.absSeconds, timeTuning, dayHorizon))
+    const live = useCampaign.getState().live
+    const storm = cameraDetached() ? null : currentStorm(live)
+    // The ranges are far past a storm's haze.
+    if (meshNow) meshNow.visible = (storm?.haze ?? 0) < 0.6
+    paint.paint(geometry, built.bearing, stormGrade(skyAt(live.absSeconds, timeTuning, dayHorizon), storm))
   })
 
   return (

@@ -180,13 +180,13 @@ describe('parseMissions', () => {
   })
 
   it('ships every mission against real sites', () => {
-    expect(missions).toHaveLength(55)
+    expect(missions).toHaveLength(54)
     for (const mission of missions) {
       expect(mission.purpose.length, mission.id).toBeGreaterThan(0)
       for (const shot of mission.shots) {
         if (shot.site && shot.site !== 'rover') expect(sites).toHaveProperty(shot.site)
         if (shot.arrive || shot.sample) {
-          // Arrivals are landings; samples are landed or a low hover, judged by the arm's reach.
+          // Arrivals are landings; the scoop needs a landing, the drill a landing or a low hover.
           expect(shot).toMatchObject({ landed: Boolean(shot.arrive && !shot.check), bytes: 0 })
           continue
         }
@@ -278,7 +278,8 @@ describe('availability', () => {
       normalizeMissions([{ id, status: 'active', taken }], missions).find((state) => state.id === id)
     expect(restored('dust-devil-tracks', [0, 1])).toMatchObject({ status: 'captured', taken: [0, 1] })
     expect(restored('the-tone', [0, 1])).toMatchObject({ status: 'complete' })
-    expect(restored('island-tops', [0])).toMatchObject({ status: 'complete' })
+    // A mission that is gone drops out of the save.
+    expect(restored('island-tops', [0])).toBeUndefined()
     for (const id of ['rounded-pebbles', 'ripples']) {
       // The second of the old two pictures must not count as a scoop.
       expect(restored(id, [0, 1])).toMatchObject({ status: 'active', taken: [0] })
@@ -509,9 +510,12 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
   it('zoom relaxes only photos taken in the air', () => {
     const site = sites['first-hop']
     const photo: ShotDef = { ...air, site: site.id, radius: 10 }
-    const from = ctx({ x: site.x + 13, z: site.z })
+    const y = terrainHeight(site.x, site.z, terrainTuning) + 15
+    const from = ctx({ x: site.x + 13, z: site.z, view: { x: site.x + 13, y, z: site.z, dx: -1, dy: 0, dz: 0 } })
     expect(judgeShot(photo, from)).toMatchObject({ reason: 'too-far' })
     expect(judgeShot(photo, { ...from, radiusScale: 1.5 })).toEqual({ ok: true })
+    // Past the circle, only when the lens is on it.
+    expect(judgeShot(photo, { ...from, view: { ...from.view!, dx: 1 }, radiusScale: 1.5 })).toMatchObject({ reason: 'not-in-frame' })
     expect(shotRadius(photo, 1.5)).toBe(15)
     expect(shotRadius({ ...photo, landed: true }, 1.5)).toBe(10)
     expect(shotRadius({ ...photo, instrument: 'radar' }, 1.5)).toBe(10)
@@ -537,7 +541,7 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
     expect(parsed[0]?.shots[1]).toMatchObject({ instrument: 'spectrometer', landed: true })
     expect(parsed[0]?.shots[2]).toMatchObject({ sample: 'drill', bytes: 0 })
     expect(() => parseMissions([{ ...base, sample: { id: 's', name: 'S', minutes: 90, result: 'r' }, shots: [{ label: 'c', site, radius: 4, sample: 'scoop' }] }])).toThrow(/5–60/)
-    // The arm samples landed or from a low hover: content does not say which.
+    // The tool decides how a sample is taken: content does not say.
     expect(() =>
       parseMissions([{ ...base, sample: { id: 's', name: 'S', minutes: 30, result: 'r' }, shots: [{ label: 'c', site, radius: 4, landed: true, sample: 'scoop' }] }]),
     ).toThrow(/no "landed"/)

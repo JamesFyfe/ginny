@@ -205,17 +205,25 @@ describe('taking samples', () => {
     expect(takeSample(c, def('lab-scoop'), 0)).toBe(c)
   })
 
-  it('takes a sample from a low hover, within the arm reach, but not from higher up or outside the circle', () => {
+  it('scoops only on the ground, inside the circle', () => {
     const start = focusOn(withScoop(), 'lab-scoop')
+    const hover = sample(start, landed(start, { airborne: true, grounded: false, agl: missionTuning.sampleReachAgl - 0.1 }))
+    expect(hover.carried).toHaveLength(0)
+    expect(hover.hint).toMatch(/Land to use the scoop/)
+    expect(sample(start, landed(start)).carried).toHaveLength(1)
+    const rover = roverPose(start.rover)
+    const far = sample(start, landed(start, { x: rover.x + 50 }))
+    expect(far.carried).toHaveLength(0)
+    expect(far.hint).toMatch(/get within 20 m/)
+  })
+
+  it('drills from a low hover too, within the arm reach, but not from higher up', () => {
+    const start = focusOn(withScoop(['lab-sampler']), 'lab-drill')
     const air = sample(start, landed(start, { airborne: true, grounded: false, agl: 5 }))
     expect(air.carried).toHaveLength(0)
     expect(air.hint).toMatch(/Too high for the arm: 5.0 m. Land, or hover under/)
     const low = sample(start, landed(start, { airborne: true, grounded: false, agl: missionTuning.sampleReachAgl - 0.1 }))
     expect(low.carried).toHaveLength(1)
-    const rover = roverPose(start.rover)
-    const far = sample(start, landed(start, { x: rover.x + 50 }))
-    expect(far.carried).toHaveLength(0)
-    expect(far.hint).toMatch(/get within 20 m/)
   })
 })
 
@@ -274,7 +282,8 @@ describe('hand-over and analysis', () => {
 
     const after = waitSeconds(before, 60, 3)
     expect(status(after, 'lab-scoop')).toBe('complete')
-    expect(after.insight).toBe(20)
+    // The mission's 20, and 10 for the first sample of its material.
+    expect(after.insight).toBe(30)
     expect(after.analysed).toEqual(['lab-glass'])
     // One unit of its material (the fixture's material is its id) goes into the store.
     expect(after.store).toEqual({ 'lab-glass': 1 })
@@ -311,10 +320,11 @@ describe('hand-over and analysis', () => {
     c = waitSeconds(c, analysisEtaSeconds(c)! + 60, 1e6)
     expect(c.analysed).toEqual(['lab-mud'])
     expect(status(c, 'lab-photo-sample')).toBe('captured')
-    expect(c.insight).toBe(0)
+    // The first sample of a material pays as it is analysed; the mission waits for its photo.
+    expect(c.insight).toBe(10)
     c = waitSeconds(c, 600, 3)
     expect(status(c, 'lab-photo-sample')).toBe('complete')
-    expect(c.insight).toBe(15)
+    expect(c.insight).toBe(25)
   })
 
   it('sleeping until the analysis is done wakes right after the result and pays', () => {
@@ -334,7 +344,7 @@ describe('hand-over and analysis', () => {
     expect(c.absSeconds - readyAt).toBeGreaterThanOrEqual(0)
     expect(c.absSeconds - readyAt).toBeLessThanOrEqual(1.01)
     expect(status(c, 'lab-scoop')).toBe('complete')
-    expect(c.insight).toBe(20)
+    expect(c.insight).toBe(30)
     expect(c.notice).toMatch(/Lab scoop complete/)
     expect(planSleep(c, 'analysis', 3)).toBeNull()
   })
@@ -460,14 +470,15 @@ describe('deposits', () => {
     const bare = createCampaign()
     expect(takeSampleNow(bare, atDeposit(bare)).hint).toMatch(/Crater floor nodules: Needs the Sample scoop/)
     const c = withScoop()
-    expect(takeSampleNow(c, atDeposit(c, { grounded: false, airborne: true, agl: 3 })).hint).toMatch(/Too high/)
+    expect(takeSampleNow(c, atDeposit(c, { grounded: false, airborne: true, agl: 0.3 })).hint).toMatch(/Land to use the scoop/)
     expect(takeSampleNow(c, atDeposit(c, { x: nodules.x + 8 })).hint).toMatch(/get within 4 m/)
     const taken = takeSampleNow(c, atDeposit(c))
     expect(taken.carried).toEqual([{ sampleId: 'hematite', missionId: '', depositId: 'quarry-nodules' }])
     expect(taken.deposits).toEqual({ 'quarry-nodules': 1 })
     expect(sampleBoxLine(taken)).toBe('Sample box: Hematite nodules (1/1)')
     // Hands full: one sample at a time with the scoop alone.
-    expect(takeSampleNow(taken, atDeposit(taken)).hint).toMatch(/Hands full/)
+    const next = depositById('quarry-nodules-south')!
+    expect(takeSampleNow(taken, atDeposit(taken, { x: next.x, z: next.z })).hint).toMatch(/Hands full/)
   })
 
   it('needs the drill for rock and ice', () => {
@@ -478,25 +489,50 @@ describe('deposits', () => {
     expect(takeSampleNow(withScoop(['lab-sampler']), ctx).carried).toHaveLength(1)
   })
 
-  it('pays a little Insight for the first analysis of each deposit only, and fills the store', () => {
-    let c = takeSampleNow(withScoop(), atDeposit(withScoop()))
-    c = waitSeconds(handOver(c), hour, 3)
-    expect(c.store).toEqual({ hematite: 1 })
-    expect(c.insight).toBe(storeTuning.depositInsight)
-    expect(c.depositsAnalysed).toEqual(['quarry-nodules'])
-    expect(c.notice).toMatch(/Hematite nodules from Crater floor nodules\. Insight \+10/)
-    expect(materialFound(c, 'hematite')).toBe(true)
-    expect(materialFound(c, 'ice')).toBe(false)
-    c = takeSampleNow(c, atDeposit(c))
-    c = waitSeconds(handOver(c), hour, 3)
-    expect(c.store).toEqual({ hematite: 2 })
-    expect(c.insight).toBe(storeTuning.depositInsight)
-    expect(tubesFilled(c)).toBe(2)
+  it('drills a deposit from a low hover', () => {
+    const ice = depositById('tube-ice')!
+    const c = withScoop(['lab-sampler'])
+    const ctx = { ...landed(c), x: ice.x, z: ice.z, grounded: false, airborne: true }
+    expect(takeSampleNow(c, { ...ctx, agl: 0.3 }).carried).toHaveLength(1)
+    expect(takeSampleNow(c, { ...ctx, agl: 3 }).hint).toMatch(/Too high/)
   })
 
-  it('gives each deposit a limited number of samples', () => {
-    const c = { ...withScoop(), deposits: { 'quarry-nodules': nodules.uses } }
-    expect(depositRemaining(c, nodules)).toBe(0)
-    expect(takeSampleNow(c, atDeposit(c)).hint).toMatch(/Nothing left/)
+  it('pays Insight by how many of a material came before: 10, then 5 each, whichever deposit', () => {
+    let c = withScoop()
+    const earned: number[] = []
+    for (const id of ['quarry-nodules', 'quarry-nodules-south', 'crater-nodules-east', 'crater-nodules-west']) {
+      const at = depositById(id)!
+      const before = c.insight
+      c = takeSampleNow(c, { ...landed(c), x: at.x, z: at.z })
+      // Nothing until Percy has analysed it.
+      expect(c.insight).toBe(before)
+      c = waitSeconds(handOver(c), hour, 3)
+      earned.push(c.insight - before)
+      if (earned.length === 1) expect(c.notice).toMatch(/First hematite nodules sample\. Insight \+10/)
+      if (earned.length === 3) expect(c.hint).toMatch(/Hematite nodules, Insight \+5/)
+    }
+    expect(earned).toEqual([10, 5, 5, 5])
+    expect(c.store).toEqual({ hematite: 4 })
+    expect(c.depositsAnalysed).toEqual(['quarry-nodules', 'quarry-nodules-south', 'crater-nodules-east', 'crater-nodules-west'])
+    expect(tubesFilled(c)).toBe(4)
+    expect(materialFound(c, 'hematite')).toBe(true)
+    expect(materialFound(c, 'ice')).toBe(false)
+    // Another material starts over.
+    const clay = depositById('quarry-clay')!
+    const before = c.insight
+    c = waitSeconds(handOver(takeSampleNow(c, { ...landed(c), x: clay.x, z: clay.z })), hour, 3)
+    expect(c.insight - before).toBe(10)
+  })
+
+  it('counts two of a material coming back together in turn', () => {
+    const one = { sampleId: 'hematite', missionId: '', depositId: 'quarry-nodules' }
+    const start = { ...withScoop(), deposits: { 'quarry-nodules': 2 }, carried: [one, one] }
+    expect(waitSeconds(handOver(start), hour, 3).insight).toBe(15)
+  })
+
+  it('gives each deposit one sample', () => {
+    const c = { ...withScoop(), deposits: { 'quarry-nodules': 1 } }
+    expect(depositRemaining(c, nodules)).toBe(false)
+    expect(takeSampleNow(c, atDeposit(c)).hint).toMatch(/Already sampled/)
   })
 })

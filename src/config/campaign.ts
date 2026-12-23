@@ -1,6 +1,6 @@
 /**
  * Percy's charge, the waits the board can offer, and panel dust. A visit to Percy is a
- * landing on its deck pad (roverPadTuning in rover.ts). Weather stays at 1 until storms exist.
+ * landing on its deck pad (roverPadTuning in rover.ts). Weather is clear air's; a dust storm (storm.ts) cuts the sun on top of it.
  */
 
 import { timeTuning } from './time.ts'
@@ -74,6 +74,8 @@ export const campaignTuning = {
    * tool reaches her. No fast-forward: the game clock runs at its usual rate meanwhile.
    */
   installSeconds: 12,
+  /** Real seconds a software upgrade takes over the radio: about an install with the arm's reach. */
+  uploadSeconds: 16,
   /** Real seconds the arm may take to reach her before the fitting starts anyway. */
   installReachSeconds: 14,
   /**
@@ -128,10 +130,11 @@ export const missionTuning = {
   reachMetres: { base: 25, perSize: 5 },
   /**
    * Reach and air-photo radii grow with the onboard camera's zoom to this power
-   * (src/game/zoom.ts): 4× (Telephoto element) about 1.41×, 8× (Camera II) about 1.68×.
+   * (src/game/zoom.ts). 1: a 10 m shot counts from 40 m at 4× (Telephoto element) and
+   * from 80 m at 8× (Camera II), where the subject looks just as big.
    */
-  zoomReachExponent: 0.25,
-  /** A close-up: within base + perSize × size of the subject, m. */
+  zoomReachExponent: 1,
+  /** A close-up: within base + perSize × size of the subject, m, times the zoom. */
   closeUpMetres: { base: 4, perSize: 1 },
   /**
    * The whole subject fits in from this many of its sizes away: 1 / (2 tan 25°),

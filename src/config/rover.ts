@@ -69,8 +69,8 @@ export const roverTuning = {
    */
   startRampSeconds: 3,
   faceAheadMaxSeconds: 4,
-  /** Slowing to a stop when the pad comes out for Ginny, real seconds. */
-  stopRampSeconds: 0.8,
+  /** Slowing to a stop when the pad comes out for Ginny, or for a job with the arm, real seconds. */
+  stopRampSeconds: 1.2,
   /**
    * After a science stop's work, drive-window game seconds Percy stays parked while its
    * arm folds away: 25 real seconds. A rule of the game, not the animation: Percy drives
@@ -97,7 +97,7 @@ export const roverPaceTuning = {
    * about the mission's expected minutes, within these screen m/s.
    */
   timedMinSpeed: 0.35,
-  timedMaxSpeed: 1.6,
+  timedMaxSpeed: 1.9,
   /** Needing more than this, screen m/s, counts as behind: ordinary science is skipped. */
   timedBehindAbove: 1,
   /**
@@ -205,8 +205,8 @@ export const roverRoughLegs = ['rounded-pebbles', 'stair-scout', 'foothills-scou
 
 /**
  * Legs planned as a number of sols instead of metres a sol: the day's limit is the
- * leg's length over this. The canyon leg is 3 km, more than one drive window holds,
- * so it is two sols on the graded track: Percy reaches the canyon head while Ginny flies the canyon.
+ * leg's length over this. The canyon leg is 2.6 km, more than one drive window holds,
+ * so it is two sols: Percy reaches the canyon head while Ginny flies the canyon.
  */
 export const roverLegSols: Readonly<Record<number, number>> = { [percyHolds['stair-scout'].stop]: 2 }
 
@@ -575,20 +575,20 @@ export const roverLedTuning = {
   poolOpacity: 0.35,
 } as const
 
-/** What the arm does at each spot while it fits an upgrade, in turn. */
-export type InstallPhase = 'cut' | 'weld' | 'fit'
-
 /**
- * Fitting an upgrade on Ginny. The arm moves between spots on the part being
- * fitted, cutting with a laser, welding, and pressing the part home, a step every
- * stepSeconds of real time. Spots are in Ginny's frame from its feet: x right,
- * y up, z back. Standoffs are how far the tool holds off the spot.
+ * Fitting an upgrade on Ginny. The arm holds its turret `standoff` from the part's first
+ * spot. The sample gripper slides out and holds the part there, and the welder joins it
+ * on, moving to the next spot every stepSeconds of real time. Then both draw back.
+ * Spots are in Ginny's frame from its feet: x right, y up, z back.
  */
 export const installTuning = {
-  stepSeconds: 1.1,
-  phases: ['cut', 'weld', 'fit'] as readonly InstallPhase[],
-  standoff: { cut: 0.12, weld: 0.035, fit: 0.07 } as Record<InstallPhase, number>,
-  /** The last share of the install only presses the part home: no sparks. */
+  stepSeconds: 1.6,
+  /** Share of each step the welder takes to move to its spot, with no arc. */
+  moveShare: 0.3,
+  standoff: 0.46,
+  /** The gripper has the part in place, and the welding starts, from this share of the install. */
+  weldFrom: 0.1,
+  /** From this share the part is on: the gripper lets go, and both tools draw back. */
   fitFrom: 0.85,
   /** The fitting starts once the tool is this near its spot, metres, or as near as it will get. */
   reachDistance: 0.25,
@@ -616,14 +616,10 @@ export const installTuning = {
     ],
   },
   /** Sparks per second while the tool is on the spot, and how they fly. */
-  sparks: { cut: 70, weld: 110, speed: 1.8, life: 0.45, size: 0.014 },
-  sparkColour: {
-    cut: { r: 1, g: 0.55, b: 0.2 },
-    weld: { r: 1, g: 0.92, b: 0.75 },
-  },
-  /** The weld's flicker and the laser's glow, as point-light intensity. */
+  sparks: { rate: 110, speed: 1.8, life: 0.45, size: 0.014 },
+  sparkColour: { r: 1, g: 0.92, b: 0.75 },
+  /** How bright the arc's flicker is. */
   weldLight: 1.6,
-  cutLight: 0.6,
 } as const
 
 export type InstallArea = keyof typeof installTuning.spots
@@ -642,8 +638,26 @@ export const cleanTiming = {
   reachDistance: 0.6,
 } as const
 
+/** The welding torch on the arm's turret (src/scene/welder.ts), beside the gripper. Metres and real seconds. */
+export const welderTuning = {
+  /** How far to the side of the turret's middle it is mounted. */
+  offset: 0.11,
+  rodRadius: 0.009,
+  /** Grip, nozzle and tip. */
+  headLength: 0.125,
+  /** How far the tip stands proud of the turret when drawn in. */
+  proud: 0.05,
+  extendSeconds: 0.8,
+  /** The farthest the tip slides out, and how far off the part it holds. */
+  maxReach: 1.2,
+  standoff: 0.012,
+  /** How quickly it moves from spot to spot, 1/s. */
+  glide: 9,
+} as const
+
 /**
- * The sample gripper on the arm's turret (src/scene/gripper.ts). The arm holds the
+ * The sample gripper on the arm's turret (src/scene/gripper.ts). While an upgrade is
+ * fitted it holds the part instead (installTuning). For a sample, the arm holds the
  * turret `standoff` from Ginny's sample box; then a rod slides out, two fingers close on
  * the sample tube, and the rod draws back with it. Only then is the sample Percy's
  * (src/game/collect.ts). Real seconds from when the arm is in place, and metres.

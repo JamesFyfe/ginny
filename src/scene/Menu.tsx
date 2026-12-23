@@ -1,6 +1,8 @@
 import { setMusicVolume, setVolume, toggleMute, useSoundSettings } from '../audio/settings.ts'
 import { graphicsQualities, qualityPresets } from '../config/graphics.ts'
 import { setGraphicsQuality, useGraphics } from '../state/graphics.ts'
+import { currentStorm } from '../game/campaign.ts'
+import { useCampaign } from '../state/campaign.ts'
 import { eraseSave } from '../state/save.ts'
 import { toggleSandbox, useSandbox } from '../state/sandbox.ts'
 import { useEscapeLayer } from './escape.ts'
@@ -19,7 +21,7 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['Left Shift', 'Reduce power or stop rotors on the ground'],
   ['C', 'Switch chase / onboard camera'],
   ['P', 'Take an onboard photo or an instrument reading'],
-  ['F', 'Scoop or drill while landed or hovering low'],
+  ['F', 'Scoop while landed, or drill while landed or hovering low'],
   ['E', "Open the workshop on Percy's pad with the rotors stopped"],
   ['L', 'Landing light on / off (once fitted)'],
   ['R', "Open Percy's store and material guide. Time keeps running."],
@@ -152,6 +154,7 @@ export function Menu() {
                 <GraphicsControls />
                 <SandboxToggle />
                 <FreeFlyToggle onPick={resume} />
+                <StormButton onPick={resume} />
                 <button type="button" className="secondary danger" onMouseDown={keepFlightKeys} onClick={() => setPage('restart')}>
                   Restart game
                 </button>
@@ -239,6 +242,26 @@ function FreeFlyToggle({ onPick }: { onPick: () => void }) {
     >
       {on ? 'Free fly camera: on' : 'Free fly camera: off'}
       <small className="menu-sub"> · move the camera anywhere, no fog (V)</small>
+    </button>
+  )
+}
+
+/** Sandbox only: calls up a dust storm, which is otherwise rare. Picking it resumes the game. */
+function StormButton({ onPick }: { onPick: () => void }) {
+  const sandbox = useSandbox((state) => state.on)
+  const stormy = useCampaign((state) => currentStorm(state.live) != null)
+  if (!sandbox || stormy) return null
+  return (
+    <button
+      type="button"
+      className="secondary"
+      onMouseDown={keepFlightKeys}
+      onClick={() => {
+        useCampaign.getState().callStorm()
+        onPick()
+      }}
+    >
+      Call a dust storm
     </button>
   )
 }

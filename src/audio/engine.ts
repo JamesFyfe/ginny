@@ -39,6 +39,7 @@ export type OneShot =
   | 'batteryCritical'
   | 'batteryDead'
   | 'warning'
+  | 'storm'
   | 'sleep'
   | 'toggle'
   | 'waypoint'
@@ -495,6 +496,10 @@ export function play(name: OneShot, strength = 1) {
       return
     case 'warning':
       tone(v, ui, { hz: 1320, seconds: 0.07, level: s.warning, type: 'square' })
+      return
+    case 'storm':
+      // A storm about to hit: a two-tone klaxon, twice.
+      for (let i = 0; i < 4; i++) tone(v, ui, { hz: i % 2 === 0 ? 587 : 440, seconds: 0.26, level: s.storm, type: 'square', delay: i * 0.28, attack: 0.02 })
       return
     case 'roverTick':
       // A relay clicking over inside Percy, sometimes with a faint electronic tick after it.

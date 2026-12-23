@@ -93,8 +93,7 @@ describe('rover route', () => {
       const vertex = roverRoute.points[roverRoute.stopVertices[i]]
       expect(Math.hypot(vertex.x - target.x, vertex.z - target.z)).toBeLessThan(1e-9)
     }
-    // Stop 1 comes after the pad exit and two bends round the first hill, about 370 m out.
-    expect(roverRoute.stopVertices[1]).toBe(4)
+    // Stop 1 is about 370 m out.
     expect(stop1).toBeGreaterThan(300)
     expect(stop1).toBeLessThan(380)
   })
@@ -311,15 +310,17 @@ describe('route keep-outs', () => {
   it('keeps big rocks off the track and lets small ones lie on it', () => {
     const bounds = { minX: -60, maxX: -15, minZ: -90, maxZ: -30 }
     const rocks = scatterRocks(terrainTuning, rockAssets, bounds, routeKeepOuts)
-    const leg = { a: roverDriveLine[1], b: roverDriveLine[2] }
-    const dx = leg.b.x - leg.a.x
-    const dz = leg.b.z - leg.a.z
-    const lengthSq = dx * dx + dz * dz
+    const gapToTrack = (x: number, z: number) => Math.min(...roverDriveLine.slice(1).map((b, i) => {
+      const a = roverDriveLine[i]
+      const dx = b.x - a.x
+      const dz = b.z - a.z
+      const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / (dx * dx + dz * dz)))
+      return Math.hypot(a.x + dx * t - x, a.z + dz * t - z)
+    }))
     let small = 0
     for (const rock of rocks) {
       const spec = rockAssets[rock.asset]
-      const t = Math.min(1, Math.max(0, ((rock.x - leg.a.x) * dx + (rock.z - leg.a.z) * dz) / lengthSq))
-      const gap = Math.hypot(leg.a.x + dx * t - rock.x, leg.a.z + dz * t - rock.z)
+      const gap = gapToTrack(rock.x, rock.z)
       const loose = spec.role === 'pebble' || spec.role === 'cobble'
       if (loose) {
         if (gap < roverTuning.corridorRadius) small += 1
@@ -1022,5 +1023,45 @@ describe('mission hold and pace', () => {
       findPlan,
     )
     expect(found.events.some((event) => event.kind === 'find' && event.id === 'pebbles')).toBe(true)
+  })
+})
+
+describe('Percy easing to a stop', () => {
+  // The last sliver of an ease-out asks for less road than the distance can hold. The drive
+  // used to retry it for ever, which froze the game as Percy stopped to open its pad.
+  it('always finishes the step, however slow the pace, wherever it is', () => {
+    let reads = 0
+    // Every turn of the drive loop reads the science list: count them instead of hanging.
+    const route = {
+      ...roverRoute,
+      get science() {
+        reads += 1
+        if (reads > 5000) throw new Error('the drive loop does not end')
+        return roverRoute.science
+      },
+    }
+    const now = (9 / 24) * timeTuning.solSeconds
+    for (let share = 0.02; share < 1; share += 0.05) {
+      const start = roverRoute.stopDistances[1] * share
+      const science = roverRoute.science.filter((site) => site.distance < start).length
+      for (let power = 0; power <= 18; power += 0.5) {
+        reads = 0
+        const pace = 10 ** -power
+        const plan = {
+          holdAt: roverRoute.stopDistances[1],
+          area: 'the flats',
+          stop: 0,
+          missionId: '',
+          pace: 'pace' as const,
+          science: 'usual' as const,
+          speed: roverTuning.speed * pace,
+          speedScale: pace,
+          canDepart: true,
+        }
+        const next = stepRover({ distance: start, stop: 0, science }, timeTuning.clockRate / 60, now, true, Infinity, route, roverTuning, timeTuning, plan)
+        expect(next.rover.distance, `pace ${pace} at ${start}`).toBeGreaterThanOrEqual(start)
+        expect(next.rover.distance - start).toBeLessThan(0.1)
+      }
+    }
   })
 })

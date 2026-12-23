@@ -1,4 +1,4 @@
-import { Color, Vector3 } from 'three'
+import { Color, Vector2, Vector3 } from 'three'
 import {
   Fn,
   cameraPosition,
@@ -19,8 +19,10 @@ import {
 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { skyLook } from '../config/graphics.ts'
+import { stormLook } from '../config/storm.ts'
 import type { SkyGrade } from '../game/time.ts'
-import { cloudOpacity } from './clouds.ts'
+import { cloudOpacity, dustChurn } from './clouds.ts'
+import { dustUniforms, hazePatches } from './dustNodes.ts'
 
 type Vec3Node = Node<'vec3'>
 
@@ -45,6 +47,10 @@ export const skyUniforms = {
   sunColor: uniform(new Color()),
   /** The ground as the environment light sees it from above: albedo times the light on it. */
   ground: uniform(new Color()),
+  /** 0..1 inside a dust storm: the sky churns with dust and hides the clouds and the sun. */
+  storm: uniform(0),
+  /** How far the dust overhead has blown. */
+  stormDrift: uniform(new Vector2()),
   fogNear: uniform(300),
   fogFar: uniform(1250),
 }
@@ -117,13 +123,16 @@ export const skyDome = Fn(([dir]: [Vec3Node]) => {
   const radius = skyLook.sunDiscRadius
   const mu = dot(dir, u.sunDirection)
   const disc = smoothstep(float(1 - (radius * 1.2) ** 2 / 2), float(1 - (radius * 0.8) ** 2 / 2), mu)
-  const color = skyBase(dir).add(u.sunColor.mul(disc.mul(u.sunDisc)))
+  // The disc is so bright that a trace of it would still show: it is gone well before the dust is at its thickest.
+  const shown = smoothstep(0, 0.6, u.storm).oneMinus()
+  const color = skyBase(dir).add(u.sunColor.mul(disc.mul(u.sunDisc).mul(shown)))
   // High ice still catches sunlight briefly after sunset, especially toward the sun.
   const lit = smoothstep(-0.17, 0.04, u.sunDirection.y)
   const forward = smoothstep(0.3, 1, mu)
   const ice = mix(vec3(0.98, 0.9, 0.85), u.aureole, forward.mul(0.55))
   const light = lit.mul(forward.mul(0.7).add(0.72)).add(0.009)
-  return dither(mix(color, ice.mul(light), cloudOpacity(dir)))
+  const churned = color.mul(mix(float(1), dustChurn(dir, u.stormDrift), u.storm))
+  return dither(mix(churned, ice.mul(light), cloudOpacity(dir).mul(u.storm.oneMinus())))
 })
 
 /**
@@ -142,8 +151,13 @@ export function viewDirection(): Vec3Node {
 
 /** Fog for scene.fogNode: the haze colour toward each point, by distance. */
 export function skyFog() {
-  const distance = length(positionWorld.sub(cameraPosition))
-  const factor = smoothstep(u.fogNear, u.fogFar, distance).pow(skyLook.fogCurve)
+  const distance = length(positionWorld.sub(cameraPosition)).mul(hazePatches())
+  const clear = smoothstep(u.fogNear, u.fogFar, distance).pow(skyLook.fogCurve)
+  // In a storm the dust starts at arm's length and thickens evenly.
+  const storm = float(1).sub(exp(distance.div(-stormLook.hazePath))).mul(u.storm)
+  // A gust hangs a thin veil of dust in the air.
+  const gust = float(1).sub(exp(distance.div(-stormLook.gustPath))).mul(dustUniforms.gust).mul(stormLook.gustVeil)
+  const factor = max(clear, max(storm, gust))
   return { color: hazeColor(viewDirection()), factor }
 }
 

@@ -6,7 +6,7 @@ import { focusedSearchArea, searchMark } from '../game/finding.ts'
 import { focusedMission, missions } from '../game/mission.ts'
 import { roverActivity, roverParkEtaSeconds, roverPose } from '../game/rover.ts'
 import { roverScienceText } from '../config/rover.ts'
-import { windAt } from '../game/wind.ts'
+import { airAt, percyWaitsOut, stormSunlight } from '../game/storm.ts'
 import { bearingTo } from '../game/compass.ts'
 import { Compass, type CompassMark } from './Compass.tsx'
 import { scannerStatus } from '../game/scanner.ts'
@@ -15,7 +15,7 @@ import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { chargeLinked, chargingFromPercy, waitingForGinny, type Campaign } from '../game/campaign.ts'
+import { chargeLinked, currentStorm, chargingFromPercy, waitingForGinny, type Campaign } from '../game/campaign.ts'
 import { percyChargeFor } from '../game/upgrades.ts'
 import { chargeReadout, type ChargeReadout } from './chargeReadout.ts'
 import {
@@ -49,7 +49,9 @@ export function Hud() {
   const panel = panelFactor(live.panelDust)
   const fraction = batteryFraction(live.batteryWh, power)
   const sunAmount = sunFactor(sun.elevation)
-  const rate = chargeRateWatts(fraction, sunAmount, campaignTuning.weather, panel, power)
+  const storm = currentStorm(live)
+  const weather = campaignTuning.weather * stormSunlight(storm)
+  const rate = chargeRateWatts(fraction, sunAmount, weather, panel, power)
   const spinning = !hud.crashed && hud.rotor > 0
   const parked = hud.grounded && !spinning
   const heating = parked ? heatingWatts(live.owned, live.absSeconds, { x: hud.craftX, z: hud.craftZ }) : 0
@@ -58,7 +60,7 @@ export function Hud() {
     panelWatts: rate,
     sun: sunAmount,
     panel,
-    air: campaignTuning.weather,
+    air: weather,
     grounded: hud.grounded,
     spinning,
     crashed: hud.crashed,
@@ -148,7 +150,7 @@ export function Hud() {
         mission={missionMark(live, hud.craftX, hud.craftZ)}
         waypoints={waypointMarks(live, hud.craftX, hud.craftZ)}
         scans={scanMarks(scan, hud.craftX, hud.craftZ)}
-        wind={windAt(live.absSeconds)}
+        wind={airAt(live.absSeconds, storm)}
       />
       {hud.crashed ? null : scannerLine(live, scan)}
       {hud.crashed ? null : roverLine(live, hud.grounded, hud.roverDistance, hud.onPad)}
@@ -180,6 +182,7 @@ function EnergyPerDistance({ value, best }: { value: number | null; best: number
  */
 function roverLine(live: Campaign, grounded: boolean, roverDistance: number, onPad: boolean) {
   const activity = roverActivity(live.rover)
+  if (percyWaitsOut(currentStorm(live))) return <p className="hud-meta hud-rover">Percy is waiting out the storm</p>
   if (waitingForGinny(live, roverDistance, grounded) && (activity || roverParkEtaSeconds(live) != null)) {
     const what = activity ? 'Percy has paused its work for you' : 'Percy is waiting for you'
     if (chargingFromPercy(live, onPad)) return <p className="hud-meta hud-rover">{what} while it charges you</p>

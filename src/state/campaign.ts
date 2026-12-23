@@ -6,6 +6,7 @@ import { saveConfig } from '../config/tuning.ts'
 import { beginInstall, powerFor } from '../game/upgrades.ts'
 import { sandboxOn } from './sandbox.ts'
 import {
+  callStorm,
   campaignFromSave,
   cleanPanel,
   cloneCampaign,
@@ -68,14 +69,17 @@ type CampaignStore = {
    * next stop or an analysis. The scene plays it with sleepTick.
    */
   startSleep: (goal: SleepGoal, roverDistance: number, onPad?: boolean) => void
-  /** One frame of the sleep: `realSeconds` of wall time, fast-forwarded. `onPad`: asleep on Percy's deck pad. */
-  sleepTick: (realSeconds: number, roverDistance: number, onPad: boolean, craft?: CraftNearRover) => void
+  /**
+   * One frame of the sleep: `realSeconds` of wall time, fast-forwarded. `onPad`: asleep on Percy's
+   * deck pad. `pace`: during an install, Percy's drive speed as a share of full (sleepStep).
+   */
+  sleepTick: (realSeconds: number, roverDistance: number, onPad: boolean, craft?: CraftNearRover, pace?: number) => void
   /** Skip the rest of the sleep at once. */
   wake: (roverDistance: number, onPad: boolean) => void
   /** Playtest: finish mission `id` and pay it now. */
   completeMission: (id: string, onPad: boolean) => void
   /**
-   * Workshop: pay for an upgrade and start Percy's arm fitting it. The install
+   * Workshop: pay for an upgrade and start Percy's arm fitting it, or its radio sending it. The install
    * plays like a short sleep and the upgrade goes on at its end, which commits the save.
    */
   buy: (id: string) => void
@@ -104,6 +108,8 @@ type CampaignStore = {
   toggleLight: () => void
   /** The Resources window: throw a unit of `material` out of Percy's store, to make room. */
   discard: (material: string) => void
+  /** Sandbox: a dust storm comes up now. */
+  callStorm: () => void
   /** The board showed the science team's messages. */
   readMessages: () => void
   /** Ginny is at (x, z), `agl` metres up: the map's explored mask grows round her. */
@@ -297,12 +303,12 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     if (!run) return
     set({ sleep: run, spoolDown: true })
   },
-  sleepTick: (realSeconds, roverDistance, onPad, craft) => {
+  sleepTick: (realSeconds, roverDistance, onPad, craft, pace) => {
     const run = get().sleep
     if (!run) return
     const dt = Math.min(Math.max(realSeconds, 0), 0.1)
     const playing = { ...run, played: (run.played ?? 0) + dt }
-    const step = sleepStep(get().live, playing, sleepSlice(run, dt), roverDistance, craft, onPad)
+    const step = sleepStep(get().live, playing, sleepSlice(run, dt), roverDistance, craft, onPad, pace)
     if (!step.done) {
       set({ live: step.campaign, sleep: step.run })
       return
@@ -330,8 +336,8 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
       return
     }
     const run = planInstall(started.campaign, id)
-    // The fitting waits for the arm to get to her (installArrived).
-    set({ live: started.campaign, sleep: run && { ...run, reaching: 0 }, spoolDown: true })
+    // The fitting waits for the arm to get to her (installArrived). An upload needs no arm.
+    set({ live: started.campaign, sleep: run && (run.software ? run : { ...run, reaching: 0 }), spoolDown: true })
   },
   installArrived: () => {
     const run = get().sleep
@@ -395,6 +401,9 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
   },
   discard: (material) => {
     set({ live: discardMaterial(get().live, material) })
+  },
+  callStorm: () => {
+    set({ live: callStorm(get().live) })
   },
   readMessages: () => {
     set({ live: readMessages(get().live) })

@@ -4,6 +4,7 @@
  */
 import { bearingTo } from './compass.ts'
 import { findingTuning } from '../config/finding.ts'
+import { mapLayout, plan } from '../config/map.ts'
 import { siteById, siteSize } from '../config/sites.ts'
 import { formatBriefingDist, roundMissionMetres } from './briefing.ts'
 import {
@@ -35,6 +36,11 @@ export function insideSearchArea(x: number, z: number, area: SearchArea): boolea
  * ground, not the moving rover. Percy already has his own compass mark.
  */
 export function searchAreaFor(shot: ShotDef, overrideRadius?: number): SearchArea | null {
+  if (shot.part) {
+    // Anywhere round the crater will do, so shade all of it, out past the rim.
+    const { at, radius } = mapLayout.quarry
+    return { ...plan(at), radius: radius + findingTuning.craterPadMetres }
+  }
   if (!shot.site || shot.site === roverSite) return null
   const site = siteById(shot.site)
   if (!site) return null

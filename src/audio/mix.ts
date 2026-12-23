@@ -81,6 +81,17 @@ export function windMix(strength: number, gust: number, tuning: SoundTuning['win
   }
 }
 
+/** The wind voice inside a dust storm: `strength` 0..1 over the gusts of the breeze, `swell` -1..1 the storm's own. */
+export function stormMix(breeze: WindMix, strength: number, swell: number, tuning: SoundTuning['wind'] = soundTuning.wind): WindMix {
+  const s = clamp(strength, 0, 1)
+  if (s <= 0) return breeze
+  const g = clamp(swell, -1, 1)
+  return {
+    gain: Math.max(breeze.gain, tuning.stormGain * s * (1 + tuning.stormSwing * g)),
+    hz: breeze.hz + (tuning.stormHz * (1 + 0.35 * g) - breeze.hz) * s,
+  }
+}
+
 export type ArmMix = { level: number; hz: number }
 
 /**

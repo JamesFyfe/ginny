@@ -50,7 +50,7 @@ export const sites = {
   // The hills through the volcano. Terrain features use the relief from config/map.ts.
   'pebble-flank-1': { id: 'pebble-flank-1', label: 'Pebble bed, west flank', kind: 'feature', x: -420, z: -740 },
   'pebble-flank-2': { id: 'pebble-flank-2', label: 'Pebble bed, east flank', kind: 'feature', x: -275, z: -725 },
-  // At the foot of the hill, 27 m east of Percy's track, so the pale patch shows from the drive.
+  // At the foot of the hill, 14 m from Percy's track.
   'knoll-top': { id: 'knoll-top', label: 'Pebble patch', kind: 'feature', x: -430, z: -720 },
   // Scout Percy's path (route-bend): Percy stops short of the butte, on the drive from stop 1,
   // where it can still go either way; the two ways round it.
@@ -60,8 +60,8 @@ export const sites = {
   'knoll-summit-1': { id: 'knoll-summit-1', label: 'North hill', kind: 'feature', x: -457, z: -978 },
   'knoll-summit-2': { id: 'knoll-summit-2', label: 'South-west hill', kind: 'feature', x: -724, z: -603 },
   'knoll-summit-3': { id: 'knoll-summit-3', label: 'East hill', kind: 'feature', x: -102.9, z: -638.3 },
-  'boulder-track-1': { id: 'boulder-track-1', label: 'Boulder track', kind: 'feature', x: -738, z: -634 },
-  'boulder-track-2': { id: 'boulder-track-2', label: 'Boulder track, lower', kind: 'feature', x: -708, z: -624 },
+  // Halfway down the steep north side of the south-west hill (boulderTrack).
+  'boulder-track-1': { id: 'boulder-track-1', label: 'Boulder track', kind: 'feature', x: -727, z: -642 },
   // The wall straight below Percy on the lip: stock radio reaches Percy from here.
   'quarry-east-wall': { id: 'quarry-east-wall', label: 'Crater wall', kind: 'feature', x: -975, z: -793 },
   'quarry-floor': { id: 'quarry-floor', label: 'Crater floor', kind: 'feature', x: -1180, z: -640 },
@@ -81,9 +81,9 @@ export const sites = {
   'butte-top': { id: 'butte-top', label: 'Mesa top', kind: 'feature', x: -643.1, z: -1562.7 },
   'the-gate': { id: 'the-gate', label: 'Canyon entrance', kind: 'feature', x: 100, z: -1660 },
   'gypsum-veins': { id: 'gypsum-veins', label: 'Gypsum veins', kind: 'vein', x: 157, z: -1696 },
-  'stair-1': { id: 'stair-1', label: 'Ramp foot', kind: 'feature', x: 330, z: -1265 },
-  'stair-2': { id: 'stair-2', label: 'Ramp middle', kind: 'feature', x: 180, z: -1375 },
-  'stair-3': { id: 'stair-3', label: 'Ramp top', kind: 'feature', x: 60, z: -1460 },
+  'stair-1': { id: 'stair-1', label: 'Ramp foot', kind: 'feature', x: -177, z: -1140 },
+  'stair-2': { id: 'stair-2', label: 'Ramp middle', kind: 'feature', x: 1, z: -1265 },
+  'stair-3': { id: 'stair-3', label: 'Ramp top', kind: 'feature', x: 140, z: -1457 },
   sunbar: { id: 'sunbar', label: 'Sand bar', kind: 'feature', x: 835, z: -1743 },
   'north-wall': { id: 'north-wall', label: 'North wall of the wide bend', kind: 'feature', x: 835, z: -1915 },
   alcove: { id: 'alcove', label: 'The alcove', kind: 'feature', x: 1044.9, z: -1863.1 },
@@ -107,9 +107,9 @@ export const sites = {
   'middle-eye': { id: 'middle-eye', label: 'Second skylight', kind: 'feature', x: 3000, z: -1155 },
   'dim-eye': { id: 'dim-eye', label: 'Ice patch', kind: 'feature', x: 3075, z: -1175 },
   'the-choke': { id: 'the-choke', label: 'Cave-in', kind: 'feature', x: 3110, z: -1200 },
-  'aa-1': { id: 'aa-1', label: 'A\'a track 1', kind: 'feature', x: 2900, z: -1450 },
-  'aa-2': { id: 'aa-2', label: 'A\'a track 2', kind: 'feature', x: 3150, z: -1520 },
-  'aa-3': { id: 'aa-3', label: 'A\'a track 3', kind: 'feature', x: 3400, z: -1600 },
+  'aa-1': { id: 'aa-1', label: 'A\'a track 1', kind: 'feature', x: 2901, z: -1567 },
+  'aa-2': { id: 'aa-2', label: 'A\'a track 2', kind: 'feature', x: 3160, z: -1660 },
+  'aa-3': { id: 'aa-3', label: 'A\'a track 3', kind: 'feature', x: 3404, z: -1666 },
   'lava-bench': { id: 'lava-bench', label: 'First ledge', kind: 'feature', x: 3953, z: -1515 },
   'spatter-rim': { id: 'spatter-rim', label: 'Second ledge', kind: 'feature', x: 4398, z: -1278 },
   'collapse-shelf': { id: 'collapse-shelf', label: 'Third ledge', kind: 'feature', x: 4752, z: -1270 },
@@ -154,8 +154,7 @@ const siteSizes: Partial<Record<SiteId, number>> = {
   'knoll-top': 14,
   'route-south': 60,
   'route-north': 50,
-  'boulder-track-1': 15,
-  'boulder-track-2': 15,
+  'boulder-track-1': 36,
   'ejecta-1': 80,
   'ejecta-2': 80,
   'vein-1': 6,
@@ -248,34 +247,22 @@ export const floatRock = {
   color: '#221d1b',
 } as const
 
-export const spherulePatch = {
-  count: 900,
-  /** Radius of the grain cloud, metres. */
-  radius: 2.6,
-  minSize: 0.012,
-  maxSize: 0.03,
-  color: '#2a2522',
-  /** Dark stain on the ground under the grains. */
-  stainRadius: 3.4,
-  stainStrength: 0.62,
-} as const
-
 /**
- * Impact spherules rain down over a wide area, so the mission's patch is one of
- * several dark stains on the flats; it is the biggest. Grains and stains are
- * visual only.
+ * Level spots kept smooth on the flats (game/map.ts), the first under the mission's
+ * spherules. Nothing is drawn at them: every patch of beads is a deposit
+ * (config/deposits.ts), so all of them look alike and all can be sampled.
  */
-export type SpheruleStain = { x: number; z: number; radius: number; stainRadius: number; count: number }
+export type SpheruleStain = { x: number; z: number; stainRadius: number }
 
 export const spheruleStains: readonly SpheruleStain[] = [
-  { x: sites.spherules.x, z: sites.spherules.z, radius: spherulePatch.radius, stainRadius: spherulePatch.stainRadius, count: spherulePatch.count },
-  { x: -105, z: -320, radius: 1.8, stainRadius: 2.4, count: 380 },
-  { x: -255, z: -300, radius: 1.5, stainRadius: 2.1, count: 300 },
-  { x: -260, z: -250, radius: 2, stainRadius: 2.7, count: 420 },
-  { x: -125, z: -240, radius: 1.3, stainRadius: 1.9, count: 260 },
-  { x: -75, z: -270, radius: 1.7, stainRadius: 2.3, count: 340 },
-  { x: -300, z: -280, radius: 1.9, stainRadius: 2.6, count: 400 },
-  { x: -60, z: -215, radius: 1.4, stainRadius: 2, count: 280 },
+  { x: sites.spherules.x, z: sites.spherules.z, stainRadius: 3.4 },
+  { x: -105, z: -320, stainRadius: 2.4 },
+  { x: -255, z: -300, stainRadius: 2.1 },
+  { x: -260, z: -250, stainRadius: 2.7 },
+  { x: -125, z: -240, stainRadius: 1.9 },
+  { x: -75, z: -270, stainRadius: 2.3 },
+  { x: -300, z: -280, stainRadius: 2.6 },
+  { x: -60, z: -215, stainRadius: 2 },
 ]
 
 /**
@@ -292,17 +279,11 @@ export type SiteScatter = {
   color: string
   /** Lay the stones along a line from `site` to this site instead of in a cloud. */
   toward?: SiteId
-  /** A boulder this big (radius, m) at `site`, where the track starts. */
-  boulder?: number
   /** Keep the cloud outside this radius, m, so a landing top stays clear. */
   inner?: number
 }
 
 export const siteScatters: readonly SiteScatter[] = [
-  // Rounded pebbles at the foot of the hill, on a pale stain (siteStains): big and light enough to see from Percy.
-  { site: 'knoll-top', count: 340, radius: 7.5, minSize: 0.12, maxSize: 0.36, color: '#e6d6c0' },
-  { site: 'boulder-track-1', toward: 'boulder-track-2', count: 90, radius: 0.6, minSize: 0.08, maxSize: 0.22, color: '#5a4436', boulder: 0.9 },
-  { site: 'hematite-nodules', count: 80, radius: 3.2, minSize: 0.08, maxSize: 0.18, color: '#6a6560' },
   { site: 'vein-1', toward: 'vein-3', count: 350, radius: 0.38, minSize: 0.1, maxSize: 0.23, color: '#e4d8c4' },
   { site: 'vein-1', count: 42, radius: 2.2, minSize: 0.12, maxSize: 0.28, color: '#e4d8c4' },
   { site: 'vein-2', count: 36, radius: 1.8, minSize: 0.12, maxSize: 0.28, color: '#e4d8c4' },
@@ -310,17 +291,17 @@ export const siteScatters: readonly SiteScatter[] = [
   { site: 'tone-1', count: 14, radius: 10, inner: 7.2, minSize: 0.22, maxSize: 0.5, color: '#4a3428' },
   { site: 'tone-3', count: 18, radius: 10.5, inner: 7.2, minSize: 0.18, maxSize: 0.42, color: '#3d4a38' },
   { site: 'the-choke', count: 22, radius: 8, inner: 5, minSize: 0.25, maxSize: 0.65, color: '#48352b' },
-  { site: 'gypsum-veins', count: 36, radius: 3.4, minSize: 0.07, maxSize: 0.16, color: '#efe6d4' },
   // Ejecta lobe: the 4 m swell is too broad to pick from cruise, so blocks mark the photo spot.
   { site: 'ejecta-1', count: 42, radius: 14, minSize: 0.35, maxSize: 1.05, color: '#4a3c32' },
-  // A'a photo points sit on the graded track; jagged blocks make each spot readable from above.
+  // A'a photo points sit on Percy's track; jagged blocks make each spot readable from above.
   { site: 'aa-1', count: 34, radius: 9, minSize: 0.28, maxSize: 0.8, color: '#2e241c' },
   { site: 'aa-2', count: 34, radius: 9, minSize: 0.28, maxSize: 0.8, color: '#2e241c' },
   { site: 'aa-3', count: 34, radius: 9, minSize: 0.28, maxSize: 0.8, color: '#2e241c' },
 ]
 
 /**
- * Mineral patches baked into the terrain colours in groundColor.ts.
+ * Mineral patches baked into the terrain colours in groundColor.ts. The patches missions
+ * send her to sample are ordinary deposits (config/deposits.ts), with no stain of their own.
  */
 export type SiteStain = {
   site: SiteId
@@ -331,26 +312,20 @@ export type SiteStain = {
 }
 
 export const siteStains: readonly SiteStain[] = [
-  { site: 'knoll-top', radius: 10, color: '#d9c6ac', opacity: 0.8 },
-  { site: 'basalt-sand', radius: 5.5, color: '#2c2826', opacity: 0.62 },
   { site: 'quarry-floor', radius: 12, color: '#807f77', opacity: 0.8 },
-  { site: 'hematite-nodules', radius: 4, color: '#534c4a', opacity: 0.62 },
   { site: 'bench-lower', radius: 9, color: '#756346', opacity: 0.8 },
   { site: 'bench-upper', radius: 9, color: '#d8cbb4', opacity: 0.72 },
   { site: 'butte-top', radius: 8, color: '#8e8987', opacity: 0.8 },
-  { site: 'gypsum-veins', radius: 8, color: '#faefda', opacity: 0.94, pattern: 'veins' },
   { site: 'sunbar', radius: 18, color: '#e7ba80', opacity: 0.6 },
   { site: 'plunge-pool', radius: 12, color: '#625648', opacity: 0.8 },
   { site: 'sinter', radius: 9, color: '#f4ead1', opacity: 0.9, pattern: 'ripples' },
   { site: 'dim-eye', radius: 8, color: '#bfd2db', opacity: 0.82 },
   { site: 'the-choke', radius: 9, color: '#3d2926', opacity: 0.95, pattern: 'ripples' },
-  { site: 'ripples-1', radius: 10, color: '#261c18', opacity: 0.95, pattern: 'ripples' },
-  { site: 'ripples-2', radius: 10, color: '#261c18', opacity: 0.95, pattern: 'ripples' },
+  { site: 'ripples-1', radius: 10, color: '#261c18', opacity: 0.6, pattern: 'ripples' },
+  { site: 'ripples-2', radius: 10, color: '#261c18', opacity: 0.6, pattern: 'ripples' },
   { site: 'frost-floor', radius: 7, color: '#d5dde4', opacity: 0.38 },
   { site: 'tone-2', radius: 5, color: '#c4b49a', opacity: 0.5 },
   { site: 'polygons', radius: 27, color: '#b7c0b4', opacity: 0.76, pattern: 'polygons' },
-  { site: 'carbonate-sample', radius: 5, color: '#ddd2be', opacity: 0.55 },
-  { site: 'olivine-sand', radius: 6, color: '#2f3a28', opacity: 0.55 },
   { site: 'ejecta-1', radius: 22, color: '#5a4638', opacity: 0.34 },
 ]
 
@@ -429,10 +404,31 @@ export const floatRockInstance: RockInstance = placed(
 )
 
 /**
+ * The furrow a boulder cut rolling down the south-west hill: a dark trench in the ground
+ * colour (game/siteGround.ts), the stones it threw out lying along both sides, and the
+ * boulder where it stopped, on the flat at the bottom.
+ */
+export const boulderTrack = {
+  points: [[-733, -624], [-730, -633], [-727, -642], [-724, -651], [-720, -660]] as readonly (readonly [number, number])[],
+  /** Trench width, and how strongly it darkens the ground at its middle, 0 to 1. */
+  width: 3.4,
+  strength: 0.92,
+  color: '#2a1d16',
+  /** Stones thrown out, lying this far either side of the middle, m. */
+  stones: 260,
+  stoneSpread: { from: 1.1, to: 2.4 },
+  minSize: 0.08,
+  maxSize: 0.34,
+  stoneColor: '#4a382d',
+} as const
+
+export const trackBoulder: RockInstance = placed('models/rocks/boulder_a.glb', -719.2, -661.8, 2.6, 1.1, 0.12, 0.1)
+
+/**
  * Solid site rocks, placed like scatter rocks so the collision world builds
  * them from the same hulls. The scene draws them in SiteFeatures.
  */
-export const siteRocks: readonly RockInstance[] = [...allVentifactRocks, floatRockInstance]
+export const siteRocks: readonly RockInstance[] = [...allVentifactRocks, floatRockInstance, trackBoulder]
 
 /** Horizontal footprint of a placed rock, metres. */
 export function siteRockRadius(rock: RockInstance): number {
@@ -512,7 +508,7 @@ export const plainTracks: readonly DustDevilTrack[] = plainTrackAnchors.map((anc
 
 export const dustDevilTracks: readonly DustDevilTrack[] = [...missionTracks, ...plainTracks]
 
-/** Rocks kept off mission landing sites and out of the ventifact cluster. */
+/** Rocks kept off mission landing sites, the boulder track, and out of the ventifact cluster. */
 export const siteKeepOuts: readonly RockKeepOut[] = [
   ...landingSites.map((site): RockKeepOut => ({
     kind: 'circle',
@@ -520,6 +516,7 @@ export const siteKeepOuts: readonly RockKeepOut[] = [
     z: sites[site.id].z,
     radius: site.clear,
   })),
+  ...boulderTrack.points.map(([x, z]): RockKeepOut => ({ kind: 'circle', x, z, radius: 5 })),
   ...allVentifactRocks.map((rock): RockKeepOut => ({
     kind: 'circle',
     x: rock.x,

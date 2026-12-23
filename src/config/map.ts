@@ -6,6 +6,7 @@
  * renders this layout to docs/map.svg.
  * Heights are metres above the flats datum. Radii and widths are metres.
  */
+import route from './route.json' with { type: 'json' }
 
 export type PlanPoint = readonly [number, number]
 
@@ -34,6 +35,8 @@ export type MapRegion = {
   /** Ground tint, mixed into the sand colour. */
   tint?: string
   tintStrength?: number
+  /** Metres the edge of the tint wanders in and out of the outline, so its straight sides do not show. */
+  tintWander?: number
   /** Jagged relief added inside, metres of ridged noise: lava flow fields. */
   rough?: { amplitude: number; wavelength: number }
 }
@@ -111,8 +114,22 @@ export type MapVolcano = {
   lava: readonly { name: string; points: readonly PlanPoint[]; halfWidths: readonly number[]; thickness: number }[]
 }
 
-/** A graded track: the ground is set to a straight grade between the levels at each point. */
-export type MapRamp = { points: readonly PlanPoint[]; levels: readonly number[]; halfWidth: number; feather: number }
+/**
+ * A debris fan: rock and dust shed off a scarp, spread below it in a broad cone.
+ * It buries whatever is lower than itself and leaves the rest alone, so the
+ * plateau stands above its head and its toe runs out into the plain.
+ */
+export type MapFan = {
+  name: string
+  /** Where it spills over the crest, and its height there. */
+  head: PlanPoint
+  top: number
+  /** Middle of the toe, and the height it has come down to there. */
+  toe: PlanPoint
+  floor: number
+  /** Radians either side of the middle before the fan's flanks fall away. */
+  spread: number
+}
 
 export type MapLayout = {
   /** World-space bounds of the meshed map, metres. */
@@ -131,7 +148,7 @@ export type MapLayout = {
   ridges: readonly MapLine[]
   /** Shallow troughs: the dry river, the lava channel. Height is depth. */
   troughs: readonly MapLine[]
-  ramps: readonly MapRamp[]
+  fans: readonly MapFan[]
   quarry: { at: PlanPoint; radius: number; floorRadius: number; rim: number; floor: number }
   fracture: { outline: readonly PlanPoint[]; spacing: number; depth: number; along: PlanPoint }
   canyons: readonly MapCanyon[]
@@ -253,8 +270,6 @@ export const mapLayout: MapLayout = {
       outline: [[2150, 2300], [3250, 2400], [3250, 950], [2150, 1050], [2100, 1500]],
       level: 305,
       feather: 60,
-      tint: '#5b4031',
-      tintStrength: 0.7,
     },
     {
       name: 'Olivine sand',
@@ -263,6 +278,7 @@ export const mapLayout: MapLayout = {
       feather: 30,
       tint: '#3e3129',
       tintStrength: 0.6,
+      tintWander: 55,
     },
     {
       // Jagged a'a flows climbing to the volcano: few flat spots, rocks that clip blades.
@@ -273,6 +289,7 @@ export const mapLayout: MapLayout = {
       feather: 120,
       tint: '#4a3428',
       tintStrength: 0.6,
+      tintWander: 170,
       rough: { amplitude: 4.5, wavelength: 58 },
     },
     {
@@ -282,6 +299,7 @@ export const mapLayout: MapLayout = {
       feather: 300,
       tint: '#4a3428',
       tintStrength: 0.5,
+      tintWander: 170,
     },
   ],
   mounds: [
@@ -413,26 +431,10 @@ export const mapLayout: MapLayout = {
     // Lava channel from the foothills toward the wash, beside it.
     { points: [[3300, 1900], [2950, 1960], [2600, 1960], [2300, 1940]], halfWidth: 12, height: 4 },
   ],
-  ramps: [
-    // A graded bench along the scarp foot, then the ramp climbs west from the broad
-    // shoulder to the South Rim and the road follows the rim east.
-    { points: [[-150, 1410], [-60, 1374], [120, 1262], [290, 1200], [391, 1198], [420, 1200], [395.7, 1217.6], [40, 1475], [56, 1474.4], [300, 1465], [560, 1420], [740, 1220], [920, 1230], [1150, 1420], [1350, 1640], [1540, 1770]], levels: [16, 13, 16, 33, 54, 54, 54, 80, 80, 128, 170, 187, 228, 274, 290, 287], halfWidth: 7, feather: 48 },
-    // From the canyon mouth to that bench, between the canyon's lip and the wind ridges.
-    { points: [[-250, 1505], [-150, 1410]], levels: [15, 16], halfWidth: 4, feather: 10 },
-    // Percy's scouted track through the foothills a'a, graded smooth.
-    {
-      points: [[2800, 1430], [3050, 1480], [3300, 1560], [3500, 1650], [3700, 1760]],
-      levels: [305, 307, 320, 336, 352],
-      halfWidth: 6,
-      feather: 20,
-    },
-    // Percy's way up to the crater's lip and back down its outer slope.
-    {
-      points: [[-790, 881], [-846, 862], [-893, 844.5], [-912, 837], [-917, 859], [-926, 900], [-922, 960]],
-      levels: [21, 32, 41, 41, 41, 33, 25],
-      halfWidth: 5,
-      feather: 14,
-    },
+  fans: [
+    // The scarp failed here and slid out over the shore. Its worn-down slope is the only
+    // ground between the lake and the plateau gentle enough for Percy.
+    { name: 'Ramp', head: [140, 1478], top: 103, toe: [70, 985], floor: 10, spread: 0.6 },
   ],
   quarry: { at: [-1320, 560], radius: 480, floorRadius: 210, rim: 34, floor: -34 },
   fracture: {
@@ -481,7 +483,7 @@ export const mapLayout: MapLayout = {
       name: 'Side canyon',
       axis: 'north',
       stations: [
-        { at: [830, 1300], floor: 210, halfWidth: 4, rimHalfWidth: 18, rim: 219 },
+        { at: [822, 1412], floor: 210, halfWidth: 4, rimHalfWidth: 18, rim: 219 },
         { at: [815, 1450], floor: 140, halfWidth: 10, rimHalfWidth: 40, rim: 216 },
         { at: [800, 1600], floor: 62, halfWidth: 18, rimHalfWidth: 60, rim: 214 },
         { at: [776, 1740], floor: 40, halfWidth: 9, rimHalfWidth: 49, rim: 210 },
@@ -603,8 +605,6 @@ export const mapLayout: MapLayout = {
     ],
   },
   pads: [
-    // The crater's lip where Percy parks, cut level with the crest so its mast sees the floor.
-    { name: 'Crater lip', at: [-907, 840], radius: 20, top: 41 },
     // The alcove: a notch in the Narrows' north wall at the entrance, 3 m above the floor.
     { name: 'Alcove', at: [1045.4, 1862.2], radius: 9, top: 51.9 },
     // A level spot on the inverted channel's crest, off Percy's track beside it.
@@ -634,89 +634,70 @@ export const mapLayout: MapLayout = {
   swell: { wavelength: 560, amplitude: 5.5 },
 }
 
-/** Rover route, docs/map.png's dark line, from the pad to Foothills camp. */
-export const roverRoutePlan: readonly PlanPoint[] = [
+/**
+ * What Percy's drive has to pass, in order: the stops, and a few points between
+ * them that say which way round to go. scripts/plan-route.ts finds the ground
+ * between them.
+ */
+export const routeWaypoints: readonly PlanPoint[] = [
   [0, 0],
   // West of the first hill (mission "Land on the hill"), clear of its side slope.
   [-30, 42],
   [-50, 82],
   // Stop 1, already on the way to the hills.
   [-215, 290],
-  [-410, 610],
-  // East of the butte, where Percy waits for the scout (route-bend), then north round it.
-  [-476, 759],
-  [-496, 870],
-  [-546, 939],
-  [-675, 941],
-  [-738, 887],
-  // Up the graded track to the crater's lip, then down its outer slope to the shore.
-  [-790, 881],
-  [-846, 862],
-  [-912, 837],
-  [-926, 900],
-  [-922, 960],
-  [-924.4, 1080.4],
+  [-397, 614],
+  // East of the butte, then north round it.
+  [-490, 850],
+  [-605, 950],
+  // On to the crater's lip, along it, and out through a gap in the raised rim to the shore.
+  [-888, 803],
+  [-904, 852],
+  [-893, 890],
   [-943.7, 1217],
   // Past the end of the inverted channel, not over it.
-  [-780, 1290],
+  [-810, 1265],
   [-522.5, 1458.2],
-  [-302.3, 1506.4],
   [-250, 1505],
-  // Along the scarp foot to the bottom of the ramp, then up it to the South Rim.
-  [-150, 1410],
-  [-60, 1374],
-  [120, 1262],
-  [290, 1200],
-  [420, 1200],
-  [40, 1475],
-  [300, 1465],
-  // Round the head of the side canyon, then the South Rim, clear of the edge.
-  [560, 1420],
-  [740, 1220],
-  [920, 1230],
-  [1150, 1420],
-  [1350, 1640],
-  // The overlook above the canyon head.
+  // Out between the canyon's lip and the wind ridges.
+  [-203, 1432],
+  // Up the debris fan, along the South Rim and round the side canyon to the overlook above the canyon head.
   [1540, 1770],
   [1750, 1720],
-  [1980, 1740],
   // The hot springs, then across the plateau north of the tube.
   [2200, 1750],
-  [2340, 1410],
-  [2500, 1390],
   // Lava tube camp, overlooking the approaches to the two skylights.
-  [2650, 1460],
+  [2664, 1448],
   // Through the foothills to the relay ridge.
-  [2800, 1430],
-  [3050, 1480],
-  [3300, 1560],
-  [3500, 1650],
-  [3700, 1760],
+  [3693, 1772],
 ]
+
+/** Percy's drive from the pad to Foothills camp, found over the natural ground by scripts/plan-route.ts. */
+export const roverRoutePlan = route as unknown as readonly PlanPoint[]
 
 /** Where the rover pauses, in drive order from docs/map.md. */
 export const routeStops: readonly { name: string; at: PlanPoint }[] = [
   { name: '1 · Flats', at: [-215, 290] },
-  { name: '2 · Hills', at: [-410, 610] },
-  { name: '3 · Crater rim', at: [-912, 837] },
+  { name: '2 · Hills', at: [-397, 614] },
+  { name: '3 · Crater rim', at: [-888, 803] },
   { name: '4 · Lake shore', at: [-943.7, 1217] },
   { name: '5 · Mesa', at: [-522.5, 1458.2] },
   { name: '6 · Canyon mouth', at: [-250, 1505] },
   { name: '7 · Canyon head', at: [1540, 1770] },
   { name: '8 · Hot springs', at: [2200, 1750] },
-  { name: '9 · Lava tube', at: [2650, 1460] },
-  { name: '10 · Foothills camp', at: [3700, 1760] },
+  { name: '9 · Lava tube', at: [2664, 1448] },
+  { name: '10 · Foothills camp', at: [3693, 1772] },
 ]
 
 /** Flight from the crater's rim down to the floor. Full terrain follows it; it is not painted in the world. */
 export const quarryFlight: readonly PlanPoint[] = [
-  [-912, 837],
+  [-888, 803],
   [-1180, 640],
 ]
 
 /** Dashed climb up the volcano by its ledges. */
 export const cinderMonsFlight: readonly PlanPoint[] = [
-  [3700, 1760],
+  [3693, 1772],
   [3953, 1515],
   [4398, 1278],
   [4752, 1270],

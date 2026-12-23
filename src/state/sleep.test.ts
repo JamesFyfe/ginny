@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { campaignTuning } from '../config/campaign.ts'
 import { timeTuning } from '../config/time.ts'
-import { createCampaign, type Campaign } from '../game/campaign.ts'
+import { createCampaign, planInstall, type Campaign } from '../game/campaign.ts'
 import { shortestOffer, sleepOffers } from '../game/sleep.ts'
 import { marsHourSeconds } from '../game/time.ts'
 import { batteryFraction } from '../game/power.ts'
@@ -97,5 +97,26 @@ describe('fitting an upgrade', () => {
     buy()
     expect(play()).toBeCloseTo(campaignTuning.installReachSeconds + campaignTuning.installSeconds, 0)
     expect(useCampaign.getState().live.owned).toContain('battery-pack')
+  })
+  it('sends software over the radio in about the same time, with Percy driving on', () => {
+    // Percy is on its way to the first mission of the drive.
+    const first = rich.missions.findIndex((state) => state.id === 'ventifacts')
+    const missions = rich.missions.map((state, i) => ({ ...state, status: i < first ? ('complete' as const) : i === first ? ('available' as const) : state.status }))
+    start({ ...rich, missions })
+    const before = useCampaign.getState().live
+    const run = planInstall(before, 'motor-tune')!
+    expect(run).toMatchObject({ software: true })
+    expect(run.reaching).toBeUndefined()
+    useCampaign.setState({ sleep: run })
+    const took = play()
+    expect(Math.abs(took - campaignTuning.installSeconds)).toBeLessThan(8)
+    const after = useCampaign.getState().live
+    expect(after.owned).toContain('motor-tune')
+    // The same time fitting a part by arm leaves it where it was.
+    expect(after.rover.distance).toBeGreaterThan(before.rover.distance + 5)
+    useCampaign.setState({ live: before, sleep: planInstall(before, 'battery-pack') })
+    play()
+    expect(useCampaign.getState().live.owned).toContain('battery-pack')
+    expect(useCampaign.getState().live.rover.distance).toBe(before.rover.distance)
   })
 })

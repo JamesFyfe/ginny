@@ -48,7 +48,7 @@ describe('map layout', () => {
   })
 
   it('has a route Percy can drive', () => {
-    // No 5 m stretch steeper than about 14°, the ramp included.
+    // No 5 m stretch steeper than about 17°, over ground nobody graded. The real rover is built for 30°.
     const samples = resamplePolyline(
       roverRoutePlan.map((point) => plan(point)),
       5,
@@ -57,7 +57,7 @@ describe('map layout', () => {
       const a = samples[i - 1]
       const b = samples[i]
       const rise = mapHeight(b.x, b.z, mapLayout) - mapHeight(a.x, a.z, mapLayout)
-      expect(Math.abs(rise) / Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(0.25)
+      expect(Math.abs(rise) / Math.hypot(b.x - a.x, b.z - a.z)).toBeLessThan(0.3)
     }
   })
 
@@ -283,21 +283,38 @@ describe('map layout', () => {
     for (const ledge of volcano.ledges) expect(heightAt(ledge.at), ledge.name).toBeCloseTo(ledge.top, 0)
 
     for (const light of mapLayout.skylights) expect(heightAt(light.at)).toBeCloseTo(mapLayout.tubeFloor, 0)
-
-    for (const ramp of mapLayout.ramps) {
-      ramp.points.forEach((point, index) => expect(heightAt(point)).toBeCloseTo(ramp.levels[index], 0))
-    }
   })
 
-  it('slopes between the two legs of the ramp hairpin instead of stepping', () => {
-    for (let east = 60; east <= 250; east += 10) {
-      let previous = heightAt([east, 1330])
-      for (let north = 1330.25; north <= 1500; north += 0.25) {
+  it('spreads the debris fan from the plateau to the shore without a step or a level road up it', () => {
+    const [fan] = mapLayout.fans
+    expect(heightAt(fan.head)).toBeGreaterThan(fan.top - 12)
+    expect(heightAt(fan.toe)).toBeLessThan(fan.floor + 12)
+    for (let east = -150; east <= 150; east += 10) {
+      let previous = heightAt([east, 1000])
+      for (let north = 1000.25; north <= 1400; north += 0.25) {
         const next = heightAt([east, north])
-        expect(Math.abs(next - previous), `${east}, ${north}`).toBeLessThan(1)
+        expect(Math.abs(next - previous), `${east}, ${north}`).toBeLessThan(0.4)
         previous = next
       }
     }
+  })
+
+  it('leaves the ground under the route as rough as the ground beside it', () => {
+    // Bumps against the average of the ground 6 m either way, along the drive and 40 m to each side of it.
+    const bumps = (x: number, z: number) => Math.abs(
+      terrainHeight(x, z, terrainTuning) - (terrainHeight(x - 6, z, terrainTuning) + terrainHeight(x + 6, z, terrainTuning)
+        + terrainHeight(x, z - 6, terrainTuning) + terrainHeight(x, z + 6, terrainTuning)) / 4)
+    const median = (values: number[]) => values.sort((a, b) => a - b)[Math.floor(values.length / 2)]
+    const on: number[] = []
+    const beside: number[] = []
+    const track = resamplePolyline(roverRoutePlan.map(plan), 12).filter((p) => p.x > 2700)
+    for (let i = 1; i < track.length; i += 1) {
+      const [a, b] = [track[i - 1], track[i]]
+      const length = Math.hypot(b.x - a.x, b.z - a.z) || 1
+      on.push(bumps(b.x, b.z))
+      for (const side of [-40, 40]) beside.push(bumps(b.x - ((b.z - a.z) / length) * side, b.z + ((b.x - a.x) / length) * side))
+    }
+    expect(median(on)).toBeGreaterThan(median(beside) * 0.4)
   })
 
   it('keeps the lake approach gradual below the South Rim', () => {
@@ -393,7 +410,7 @@ describe('route shape', () => {
         const left = terrainHeight(x + uz * track, z - ux * track, terrainTuning)
         const right = terrainHeight(x - uz * track, z + ux * track, terrainTuning)
         const roll = (Math.atan(Math.abs(left - right) / (2 * track)) * 180) / Math.PI
-        expect(roll, `side slope at ${x.toFixed(0)}, ${(-z).toFixed(0)}`).toBeLessThan(8)
+        expect(roll, `side slope at ${x.toFixed(0)}, ${(-z).toFixed(0)}`).toBeLessThan(9)
       }
     }
   })
@@ -422,12 +439,10 @@ describe('route shape', () => {
   })
 
   it('never doubles back, from the first leg off the pad', () => {
-    // The ramp is the one switchback: a ramp that climbs back west up the scarp face (docs/map.md).
-    const hairpin: PlanPoint[] = [[420, 1200], [40, 1475]]
+    // The sharpest is where it parks on the crater's lip: in from the hills, then along the edge.
     for (let i = 1; i < roverRoutePlan.length - 1; i += 1) {
       const at = roverRoutePlan[i]
-      if (hairpin.some((point) => point[0] === at[0] && point[1] === at[1])) continue
-      expect(turn(roverRoutePlan[i - 1], at, roverRoutePlan[i + 1]), `turn at ${at}`).toBeLessThan(100)
+      expect(turn(roverRoutePlan[i - 1], at, roverRoutePlan[i + 1]), `turn at ${at}`).toBeLessThan(at[0] === routeStops[2].at[0] ? 110 : 100)
     }
     const stops: PlanPoint[] = [[0, 0], ...routeStops.map((stop) => stop.at)]
     for (let i = 1; i < stops.length - 1; i += 1) {

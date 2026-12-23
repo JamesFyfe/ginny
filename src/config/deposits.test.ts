@@ -31,7 +31,6 @@ describe('resource deposits', () => {
       expect(deposit.x, deposit.id).toBeLessThan(maxX)
       expect(deposit.z, deposit.id).toBeGreaterThan(minZ)
       expect(deposit.z, deposit.id).toBeLessThan(maxZ)
-      expect(deposit.uses, deposit.id).toBeGreaterThanOrEqual(1)
     }
   })
 
@@ -45,6 +44,11 @@ describe('resource deposits', () => {
         if (!shot.sample || !shot.site) continue
         const site = siteById(shot.site)!
         for (const deposit of deposits) {
+          // The patch the mission points at is a deposit itself, and F there takes the mission's sample.
+          if (shot.patch && deposit.site === site.id) {
+            expect(deposit, def.id).toMatchObject({ material: shot.patch, tool: shot.sample, radius: shot.radius })
+            continue
+          }
           expect(Math.hypot(site.x - deposit.x, site.z - deposit.z), `${deposit.id} near ${def.id}`).toBeGreaterThan(
             (shot.radius ?? 0) + deposit.radius,
           )

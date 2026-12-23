@@ -3,7 +3,7 @@
  * config/map.ts. Everything here is in world metres; the layout is converted
  * once and cached.
  */
-import { plateauGrade, plateauProfile, roverRoutePlan, type MapLayout, type PlanPoint } from '../config/map.ts'
+import { plateauGrade, plateauProfile, type MapLayout, type PlanPoint } from '../config/map.ts'
 import { deposits } from '../config/deposits.ts'
 import { landingSites, sites, spheruleStains } from '../config/sites.ts'
 import { fbm, hash2 } from './noise.ts'
@@ -50,7 +50,7 @@ type Compiled = {
   quarry: { p: P; radius: number; floorRadius: number; rim: number; floor: number }
   fracture: { poly: Poly; spacing: number; depth: number; acrossX: number; acrossZ: number }
   canyons: { east: boolean; stations: CanyonStation[]; reach: Box }[]
-  ramps: { points: P[]; levels: number[]; halfWidth: number; feather: number; reach: Box }[]
+  fans: { p: P; top: number; angle: number; length: number; drop: number; spread: number }[]
   volcano: VolcanoShape
   pads: { p: P; radius: number; top: number }[]
   skylights: { p: P; radius: number }[]
@@ -272,14 +272,16 @@ export function compileMap(layout: MapLayout): Compiled {
       const widest = Math.max(...stations.map((station) => station.rimHalfWidth))
       return { east, stations, reach: box(stations.map((station) => station.p), widest * 1.5) }
     }),
-    ramps: layout.ramps.map((ramp) => {
-      const points = ramp.points.map((point) => toWorld(point))
+    fans: layout.fans.map((fan) => {
+      const p = toWorld(fan.head)
+      const toe = toWorld(fan.toe)
       return {
-        points,
-        levels: [...ramp.levels],
-        halfWidth: ramp.halfWidth,
-        feather: ramp.feather,
-        reach: box(points, ramp.halfWidth + ramp.feather),
+        p,
+        top: fan.top,
+        angle: Math.atan2(toe.z - p.z, toe.x - p.x),
+        length: Math.hypot(toe.x - p.x, toe.z - p.z),
+        drop: fan.top - fan.floor,
+        spread: fan.spread,
       }
     }),
     volcano: {
@@ -513,25 +515,6 @@ export function polylineDistance(
   return best
 }
 
-/**
- * Distance to a graded track and its level there. The level is shared between
- * the legs by distance: the nearest leg's alone would jump by metres halfway
- * between the two legs of a hairpin.
- */
-function rampLevel(x: number, z: number, points: readonly P[], levels: readonly number[]): { distance: number; level: number } {
-  let distance = Infinity
-  let level = 0
-  let total = 0
-  for (let i = 1; i < points.length; i += 1) {
-    const hit = segmentDistance(x, z, points[i - 1], points[i])
-    const share = (1 / (hit.distance ** 2 + 1)) ** 4
-    distance = Math.min(distance, hit.distance)
-    level += lerp(levels[i - 1], levels[i], hit.t) * share
-    total += share
-  }
-  return { distance, level: level / total }
-}
-
 const FIELD_CELL = 72
 
 function fieldKey(ix: number, iz: number): number {
@@ -568,7 +551,7 @@ function coverSpot(spots: Map<number, Spot[]>, spot: Spot): void {
   }
 }
 
-/** 0 on a route, landing or measured point; 1 out in the wild. */
+/** 0 on a landing or measured point; 1 out in the wild. */
 function shelterAt(x: number, z: number, field: Field): number {
   const bucket = field.spots.get(fieldKey(Math.floor(x / field.cell), Math.floor(z / field.cell)))
   if (!bucket) return 1
@@ -590,24 +573,18 @@ function featReach(feat: Feat): number {
 
 /**
  * Scattered craters, hummocks, wrinkle ridges and rocky patches.
- * Nothing is placed on the route, a landing, or a measured height point.
+ * Nothing is placed on a landing or a measured height point. Percy's route is not
+ * one: the ground knows nothing of it, and scripts/plan-route.ts finds a way over it.
  */
 function buildField(layout: MapLayout): Field {
   const feats = new Map<number, Feat[]>()
   const spots = new Map<number, Spot[]>()
-  const route = roverRoutePlan.map((point) => toWorld(point))
   const keeps: { x: number; z: number; r: number }[] = []
   const mark = (x: number, z: number, r: number, inner: number, outer: number) => {
     keeps.push({ x, z, r })
     coverSpot(spots, { x, z, inner, outer })
   }
 
-  const routeSamples = resamplePolyline(route, 14)
-  for (const p of routeSamples) mark(p.x, p.z, 26, 11, 34)
-  for (const ramp of layout.ramps) {
-    const points = ramp.points.map((point) => toWorld(point))
-    for (const p of resamplePolyline(points, 12)) mark(p.x, p.z, ramp.halfWidth + ramp.feather + 8, ramp.halfWidth, ramp.halfWidth + ramp.feather)
-  }
   for (const landing of landingSites) {
     const site = sites[landing.id]
     mark(site.x, site.z, landing.radius + 22, Math.max(landing.radius, 6), Math.max(landing.radius, 6) + 16)
@@ -669,6 +646,11 @@ function buildField(layout: MapLayout): Field {
     if (feat.k === 'w') {
       // Long thrust ridges cut straight across the volcanic flows and gullies.
       if (feat.x + feat.length / 2 > 3000) return
+      // A debris fan is younger than the ridges, and lies over them.
+      if (layout.fans.some((fan) => {
+        const head = toWorld(fan.head), toe = toWorld(fan.toe)
+        return segmentDistance(feat.x, feat.z, head, toe).distance < Math.hypot(toe.x - head.x, toe.z - head.z) * 0.6
+      })) return
       const c = Math.cos(feat.yaw)
       const s = Math.sin(feat.yaw)
       for (let t = -0.5; t <= 0.5; t += 0.25) {
@@ -852,6 +834,32 @@ export function mapRockiness(x: number, z: number, layout: MapLayout): number {
     if (d < 1) rock = Math.max(rock, 0.5 * (1 + Math.cos(Math.PI * d)))
   }
   return rock
+}
+
+/** Height of a debris fan's surface. It steepens gently toward its head and runs out in uneven lobes. */
+function fanHeight(x: number, z: number, fan: Compiled['fans'][number]): number {
+  if (Math.hypot(x - fan.p.x, z - fan.p.z) > fan.length * 1.8) return -Infinity
+  // Bend the whole outline, so neither the flanks nor the washes run straight.
+  const dx = x - fan.p.x + 62 * fbm(x, z, 210, 3, 731)
+  const dz = z - fan.p.z + 62 * fbm(x, z, 210, 3, 732)
+  const r = Math.hypot(dx, dz)
+  const turn = Math.atan2(dz, dx) - fan.angle
+  const off = Math.abs(Math.atan2(Math.sin(turn), Math.cos(turn)))
+  // A broad brow at the head instead of a point.
+  const t = (Math.hypot(r, 70) - 70) / (fan.length - 60)
+  // Slabs and hollows left by the slide, stretched downhill.
+  const slump = 5 * fbm(x, z, 150, 3, 733) * smoothstep(0.05, 0.35, t)
+  // Metres of arc past the flank. The head has none, so the fan leaves the crest narrow.
+  const flank = Math.max(0, off - fan.spread) * r
+  return fan.top - fan.drop * t * (1.16 - 0.16 * t) + slump - 0.26 * roundedRamp(flank - 50, 50)
+}
+
+/** The higher of two surfaces, with the crease between them filled in. */
+function buriedUnder(ground: number, cover: number, blend: number): number {
+  const gap = cover - ground
+  if (gap <= -blend) return ground
+  if (gap >= blend) return cover
+  return ground + (gap + blend) ** 2 / (4 * blend)
 }
 
 /** The higher eastern table sheds a much wider apron onto the lake bed.
@@ -1040,30 +1048,70 @@ function roundedRamp(d: number, radius: number): number {
   return (d + radius) ** 2 / (4 * radius)
 }
 
-/** A rounded crest, fractured face and continuous rubble slope. Heights
- * here are relative to the rim, before the broad bowl is applied. */
-function quarryProfile(x: number, z: number, u: number, v: number, inset: number, rim: number, map: Compiled): number {
+/** Where the cliff starts, metres inward from the crest, how far it runs before the rubble, and what shaped it. */
+function quarryFace(u: number, v: number, rim: number, map: Compiled) {
   const { radius, p } = map.quarry
-  const survey = smoothstep(0, 18, Math.hypot(u - radius, v))
   // Keep the approach wide at the existing sample sites. Project along
   // each bearing so the wall never fades out halfway down a face.
   const scale = (rim - 2) / radius
   const clear = smoothstep(0.2, 1, shelterAt(p.x + u * scale, p.z + v * scale, map.field))
-  const exposure = smoothstep(-0.48, -0.12, fbm(u, v, 67, 3, 241))
   const joint = fbm(u, v, 31, 3, 236)
   // Resistant blocks project beyond the softer, recessed stretches.
   const spur = smoothstep(-0.23, 0.31, fbm(u, v, 14, 2, 242))
   const edge = 4.1 + 4 * joint + 2.6 * spur + 9 * (1 - clear)
+  const run = 5.1 + 1.5 * fbm(u, v, 25, 2, 237)
+  return { clear, joint, edge, run }
+}
+
+/** Metres from the cliff's foot to where the fallen rubble has thinned out. */
+const talusRun = 47
+
+/** The parts of the big crater's edge, from the top down. */
+export const craterParts = ['cliff', 'talus', 'slope'] as const
+export type CraterPart = (typeof craterParts)[number]
+
+/**
+ * Which part of the big crater's edge (x, z) is on, all the way round: the cliff under
+ * the rim, the steep talus (fallen rubble) at its foot, or the gentler lower slope down
+ * to the floor. Null on the rim, outside, and on the floor.
+ */
+export function craterPartAt(x: number, z: number, layout: MapLayout): CraterPart | null {
+  const map = compileMap(layout)
+  const quarry = map.quarry
+  const dx = x - quarry.p.x, dz = z - quarry.p.z
+  const r = Math.hypot(dx, dz)
+  if (r < 1 || r > quarry.radius * 1.5) return null
+  const { u, v, offset } = quarryRim(dx, dz, r, quarry.radius)
+  const rim = quarry.radius + offset
+  const { edge, run } = quarryFace(u, v, rim, map)
+  const down = rim - r - edge
+  // The crest rounds over a little before the face proper.
+  if (down < -2.35) return null
+  if (down < run) return 'cliff'
+  if (down < run + talusRun) return 'talus'
+  return r > quarryToe(u, v, quarry.floorRadius) ? 'slope' : null
+}
+
+/** Radius at which the crater's slope meets its floor. */
+function quarryToe(u: number, v: number, floorRadius: number): number {
+  return floorRadius + 50 * fbm(u, v, 220, 2, 222)
+}
+
+/** A rounded crest, fractured face and continuous rubble slope. Heights
+ * here are relative to the rim, before the broad bowl is applied. */
+function quarryProfile(x: number, z: number, u: number, v: number, inset: number, rim: number, map: Compiled): number {
+  const survey = smoothstep(0, 18, Math.hypot(u - map.quarry.radius, v))
+  const { clear, joint, edge, run } = quarryFace(u, v, rim, map)
+  const exposure = smoothstep(-0.48, -0.12, fbm(u, v, 67, 3, 241))
   const d = inset - edge
   const grade = lerp(1.12, 2.04, exposure)
-  const run = 5.1 + 1.5 * fbm(u, v, 25, 2, 237)
   // Integrate changes in slope, rounding both ends of the steep face.
   const shoulder = roundedRamp(d, 2.35)
   const foot = roundedRamp(d - run, 1.95)
   const approach = 0.09 * (inset - shoulder)
   const cliff = grade * (shoulder - foot)
   // The rubble begins directly at the foot and gradually thins out.
-  const t = Math.min(1, foot / 47)
+  const t = Math.min(1, foot / talusRun)
   const rubble = 12 * t * (2 - t)
   const crown = survey * clear * (1.15 + 1.7 * fbm(u, v, 28, 3, 234))
   let rock = 0
@@ -1111,7 +1159,7 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     const rimH = quarry.rim + freedom * (12 * fbm(u, v, 213, 2, 220) + 3 * fbm(u, v, 92, 2, 221))
     const inset = rim - qr
     if (qr < rim) {
-      const toe = quarry.floorRadius + 50 * fbm(u, v, 220, 2, 222)
+      const toe = quarryToe(u, v, quarry.floorRadius)
       const t = smoothstep(toe, rim, qr)
       // Broken spurs and fans interrupt long, shallow lower slopes.
       const spurs = fbm(x, z, 125, 3, 223)
@@ -1206,6 +1254,9 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     h -= trough.height * lineProfile(polylineDistance(x, z, trough.points).distance, trough)
   }
 
+  // Before the canyons, so the river's walls cut through a fan like any other ground.
+  for (const fan of map.fans) h = buriedUnder(h, fanHeight(x, z, fan), 9)
+
   // Cut into the actual hillside so neither rim forms a lip across the outlet.
   // The east survey point controls only the incidental surface noise.
   let grain = Math.abs(dz) < 18 ? smoothstep(0, 18, Math.hypot(dx - quarry.radius, dz)) : 1
@@ -1295,14 +1346,6 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
       h += fbm(x, z, 150, 3, 860) * detailAmp
       h += ridged(x, z, 46, 861) * lerp(1.35, 0.28, silt) * shelter
     }
-  }
-
-  // Graded tracks sit on top of the carved ground, so a wall cannot eat the ramp.
-  for (const ramp of map.ramps) {
-    if (!inBox(x, z, ramp.reach)) continue
-    const { distance, level } = rampLevel(x, z, ramp.points, ramp.levels)
-    const w = 1 - smoothstep(ramp.halfWidth, ramp.halfWidth + ramp.feather, distance)
-    if (w > 0) h = lerp(h, level, w)
   }
 
   for (const pad of map.pads) {

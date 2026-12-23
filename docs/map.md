@@ -8,6 +8,7 @@ Updated Dec 22, 2026. `src/config/map.ts` holds the layout. `src/game/map.ts` bu
 - Heights are metres above the flats datum.
 - The wind is from the north on the whole map. Dune horns and yardang fins point south.
 - Map bounds: **8.55 × 3.9 km**, x from −2050 to 6500, north from −620 to 3300, plus 1 km of plain sand past every edge.
+- Percy's route never shapes the ground: nothing is graded, levelled or cleared along it. `scripts/plan-route.ts` finds the gentlest way over the finished terrain between the points in `routeWaypoints` and writes `src/config/route.json` (about 15 s). Run it again after changing the relief or a stop. A new route moves the metres to each stop, and saves store Percy's place in metres (`onCurrentRoute` in `src/state/save.ts`).
 - Everything from the crater to the canyon mouth keeps its world position: the crater, the dunes, the lake shore, the mesa. In December 2026 the start was shrunk so Percy reaches each stop in a few real minutes: stop 1, the hills and the crater rim stop moved, and the pad missions sit along Percy's first drive. The flats, the hills and the crater's rim are built at full detail.
 
 ## Layout, west to east
@@ -30,19 +31,19 @@ The route is Percy's drive. Named places below are geography. Each mission gives
 | --- | --- | --- | --- | --- |
 | 0 | Landing pad | [0, 0] | 0 | |
 | 1 | The flats | [−215, 290], about 370 m north-west of the pad | 0 | Open |
-| 2 | The hills | [−410, 610] | ~3 | Open, about 375 m. Percy stops at [−254, 354], where both ways round the butte are still open, until Ginny has scouted them |
-| 3 | The crater rim | [−912, 837], on the lip itself | ~41 | Open, about 755 m: north round the butte [−605, 644], then up a graded track to the lip. Percy parks level, about 15 m from the drop, with the floor in view |
-| 4 | The lake shore shore | [−944, 1217] | 14 | Open, along the dunes' west edge |
-| 5 | The mesa | [−523, 1458] | 18 | Open |
-| 6 | The canyon mouth | [−250, 1505], below the scarp | 16 | Open |
-| 7 | Canyon head | [1540, 1770], South Rim overlook 40 m from the edge | 290 | Rough: along the scarp foot, up the ramp, round the side canyon, along the South Rim (scouted) |
+| 2 | The hills | [−397, 614] | ~3 | Open, about 375 m. Percy stops at [−254, 354], where both ways round the butte are still open, until Ginny has scouted them |
+| 3 | The crater rim | [−888, 803], on the lip itself | ~38 | Open, about 760 m: north round the butte [−605, 644], then up the crater's outer slope to the lip, with the floor in view |
+| 4 | The lake shore shore | [−944, 1217] | 17 | Open, along the dunes' west edge |
+| 5 | The mesa | [−523, 1458] | 13 | Open |
+| 6 | The canyon mouth | [−250, 1505], below the scarp | 15 | Open |
+| 7 | Canyon head | [1540, 1770], South Rim overlook 40 m from the edge | 287 | Rough: past the wind ridges, up the ramp, along the South Rim, round the side canyon (scouted) |
 | 8 | The hot springs | [2200, 1750] | ~305 | Open plateau, south of the dry river |
-| 9 | The lava tube | The plateau north of the first skylight, [2650, 1460] | ~305 | Open |
-| 10 | Foothills camp | [3700, 1760], at the volcano's west foot, line of sight up the climb | ~352 | Rough a'a, on a graded track (scouted) |
+| 9 | The lava tube | The plateau north of the first skylight, [2664, 1448] | ~305 | Open |
+| 10 | Foothills camp | [3693, 1772], at the volcano's west foot, line of sight up the climb | ~358 | Rough a'a, winding between the outcrops (scouted) |
 
-Percy leaves the pad by swinging out west, away from the helicopter, then bends west of the first hill and heads for stop 1. `map.test.ts` measures the side slope along the whole drive: under 8° everywhere (the canyon-foot bench and the crater track are graded for it). Every turn on the route is under 100° except the ramp's switchback (`map.test.ts`). Percy parks on the plateau north of both skylights.
+Percy leaves the pad by swinging out west, away from the helicopter, then bends west of the first hill and heads for stop 1. `map.test.ts` measures the side slope along the whole drive: under 9° everywhere, on climbs of up to about 17°. Every turn on the route is under 100°, or 110° where it leaves the crater stop. Percy parks on the plateau north of both skylights.
 
-**The ramp**: Percy gains much of the height on the approach from the lake. A graded bench follows the scarp foot from the canyon mouth and climbs to +54 m. From there the 470 m switchback climbs west from +54 m to +80 m at about 3°. A graded road then follows the South Rim to the overlook. The rover's only way onto the plateau. The foothills leg is also a graded track (`ramps` in `map.ts`) so Percy can cross the a'a.
+**The ramp**: a debris fan (`fans` in `map.ts`) where the scarp once failed and slid out over the shore, spreading from +103 m at the rim to +10 m at its toe. It buries only what is lower than itself. Its worn slope is the rover's only way onto the plateau: Percy climbs about 90 m on it, then follows natural ground along the South Rim and round the head of the side canyon to the overlook.
 
 ## The canyon
 
@@ -54,7 +55,7 @@ The main flight follows about **2 km** of winding floor from the mouth at [−16
 | --- | --- | --- | --- | --- | --- |
 | The canyon entrance | 0–500 m | 120–140 m | 320–380 m | 75–105 m | Opens into a 220 m wide fan at +14 m |
 | The rock tower | ~700 m | 220 m | 500 m | ~125 m | North-bank butte about 130 m across at [480, 1910], cap +144 m, 15 m under the rim |
-| The wide bend | 900–1100 m | 280–310 m | 600–640 m | 160–185 m | Widest bowl, stepped terraces. Side canyon from the south. The sand bar |
+| The wide bend | 900–1100 m | 280–310 m | 600–640 m | 160–185 m | Widest bowl, stepped terraces. Short side canyon from the south. The sand bar |
 | The narrows | 1280–1750 m | 24–28 m | 188–216 m | 205–235 m | Inner gorge, stepped north wall, gusts and downdrafts. Alcove at the entrance |
 | The head | 1750–2000 m | 96–150 m | 288–300 m | ~205 m | A 25 m dry fall and a plunge pool 70 m across. A tributary cuts the north wall |
 
@@ -143,12 +144,12 @@ Deposits sit where the geology fits and the ground is level enough to land on. E
 - The dunes: barchan dunes in the lee of the hills; storms lift dust here.
 - The pad sits on bare lake silt. Low asymmetric ridges surround it, with a clear, level top on the first hill [−78, 34] for the first accuracy landing. The terrain shader uses a mipmapped height texture for centimetre-scale pebble relief. Sand collects between the exposed rock beds.
 - Loose rock scatter, including canyon rubble, stops above 38° (`maxRockSlopeDegrees` in `src/game/rocks.ts`). The renderer and physics share the placement list. On the butte and canyon walls, a normal map projected from three directions adds fractures over the finer chipped texture. Only the canyon uses horizontal bedding.
-- The butte rises to about +112 m. Its stepped cliffs and projecting spurs stand above a talus apron about 550 m north to south and 220 m east to west. Warm reddish rock shows through the dust in irregular patches. Percy pauses at [−254, 354], short of it, for the scout. The two scouting targets are about 565 m apart. The drive from the hills to the crater's lip is about 755 m through the north pass.
+- The butte rises to about +112 m. Its stepped cliffs and projecting spurs stand above a talus apron about 550 m north to south and 220 m east to west. Warm reddish rock shows through the dust in irregular patches. Percy pauses at [−254, 354], short of it, for the scout. The two scouting targets are about 565 m apart. The drive from the hills to the crater's lip is about 760 m through the north pass.
 - South of the butte, two sets of intersecting joints break the low pavement into tilted shelves. These are part of the collision surface. The north pass skirts the outcrops on the far side.
 - The hills have eroded shoulders with small level landing areas (`flat` on their mounds); the inverted channel, the side cone's rim and the alcove have level `pads`. Every landing site is checked level across its radius in `sites.test.ts`.
 - The wind ridges: yardangs in lake silt south-west of the canyon mouth.
 - Inverted channel: a ridge from the canyon mouth across the lake shore, the river's skeleton.
-- Transverse aeolian ridges in the wide bend; a gully and a landslide on the canyon walls; boulder tracks on the hillsides; the pale pebble patch at the foot of the hill [−342, 759], about 27 m east of Percy's track; dust-devil tracks on the flats. The tracks mission uses two tracks at least 50 m apart; six more seeded tracks (`plainTracks`) lie on flat plains at least 400 m from them.
+- Transverse aeolian ridges in the wide bend; a gully and a landslide on the canyon walls; a boulder track down the south-west hill [−727, 642]; the pebble patch at the foot of the hill [−430, 720], about 14 m from Percy's track; dust-devil tracks on the flats. The tracks mission uses two tracks at least 50 m apart; six more seeded tracks (`plainTracks`) lie on flat plains at least 400 m from them.
 - The North Rim: plateau the rover never reaches, the far wall in canyon photographs.
 
 ## Heights
@@ -158,7 +159,7 @@ Deposits sit where the geology fits and the ground is level enough to land on. E
 | 0–8 m | The flats; hummocks, pedestal crater +3 m |
 | 18–35 m | Hill tops |
 | ~112 m | The butte |
-| ~−34 to +41 m | The crater floor to Percy's lip |
+| ~−34 to +39 m | The crater floor to Percy's lip |
 | +14 / +18 m | Lower and upper benches on the lake shore; the mesa about +30 m |
 | +16 to +85 m | Canyon floor, mouth to head |
 | +95 to +290 m | Plateau rim, scarp to canyon head |

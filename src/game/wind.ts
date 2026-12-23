@@ -16,7 +16,7 @@ export type Wind = {
 }
 
 /** Smooth 1D noise in -1..1. */
-function noise1(t: number, seed: number): number {
+export function noise1(t: number, seed: number): number {
   const i = Math.floor(t)
   const f = t - i
   const u = f * f * (3 - 2 * f)

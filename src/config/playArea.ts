@@ -32,8 +32,8 @@ const canyon = mapLayout.canyons[0].stations.map((station) => station.at)
 
 export const playArea: PlayAreaLayout = {
   corridors: [
-    // Percy's whole drive. Flights leave it by a couple of hundred metres.
-    { points: roverRoutePlan, radius: 220 },
+    // Percy's whole drive. Flights leave it by a couple of hundred metres, so its small bends do not matter.
+    { points: roverRoutePlan.filter((_, i, all) => i % 5 === 0 || i === all.length - 1), radius: 220 },
     // Into the crater, and up the volcano by its ledges.
     ...offRouteFlights.map((points) => ({ points, radius: 220 })),
     // The canyon, both rims: the north rim is the far wall in every canyon picture.

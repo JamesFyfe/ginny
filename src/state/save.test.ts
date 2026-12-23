@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { saveConfig } from '../config/tuning.ts'
 import { campaignFromSave, createCampaign } from '../game/campaign.ts'
 import type { Waypoint } from '../game/waypoints.ts'
-import { saveFromCampaign, useSave } from './save.ts'
+import { roverRoute } from '../game/rover.ts'
+import { onCurrentRoute, saveFromCampaign, useSave } from './save.ts'
 
 describe('save store', () => {
   beforeEach(() => {
@@ -46,5 +47,37 @@ describe('save store', () => {
     // A deposit that no longer exists is dropped; a save from before waypoints has none.
     expect(campaignFromSave({ ...saved, waypoints: [{ deposit: 'gone', color: 0 }] }).waypoints).toEqual([])
     expect(campaignFromSave({ ...saved, waypoints: undefined }).waypoints).toEqual([])
+  })
+
+  describe('Percy in a save from the graded route', () => {
+    const d = roverRoute.stopDistances
+    const saved = (stop: number, distance: number) => {
+      const state = saveFromCampaign(createCampaign())
+      return { ...state, rover: { ...state.rover, stop, distance }, routeLength: undefined }
+    }
+
+    it('stays parked at its stop, or the same share of the way to the next', () => {
+      // Stop 7 was at 5674.98 m, further than it is now.
+      expect(onCurrentRoute(saved(7, 5674.981)).rover.distance).toBe(d[7])
+      expect(onCurrentRoute(saved(6, 2648.823)).rover.distance).toBe(d[6])
+      expect(onCurrentRoute(saved(0, 0)).rover.distance).toBe(0)
+      expect(onCurrentRoute(saved(10, 8154.404)).rover.distance).toBe(d[10])
+      expect(onCurrentRoute(saved(6, (2648.82 + 5674.98) / 2)).rover.distance).toBeCloseTo((d[6] + d[7]) / 2, 3)
+    })
+
+    it('moves once, and leaves a save from this route alone', () => {
+      const once = onCurrentRoute(saved(7, 5900))
+      expect(onCurrentRoute(once)).toBe(once)
+      expect(once.routeLength).toBe(d.at(-1))
+    })
+
+    it('is moved on loading the browser save', async () => {
+      const old = JSON.parse(JSON.stringify(saved(7, 5674.981)))
+      const options = useSave.persist.getOptions()
+      await options.storage?.setItem(saveConfig.key, { state: old, version: saveConfig.schemaVersion })
+      await useSave.persist.rehydrate()
+      expect(useSave.getState().rover).toMatchObject({ stop: 7, distance: d[7] })
+      expect(campaignFromSave(useSave.getState()).rover.distance).toBe(d[7])
+    })
   })
 })

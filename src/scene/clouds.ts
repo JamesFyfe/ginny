@@ -26,6 +26,15 @@ const tile = cloudNoise()
 const noise = (p: Node<'vec2'>) => texture(tile, p.div(cells)).r
 export const cloudDrift = uniform(0)
 
+/** Thick and thin patches in a dust storm overhead, as a share of its brightness round 1. Even at the horizon, where the haze takes over. */
+export const dustChurn = Fn(([dir, drift]: [Node<'vec3'>, Node<'vec2'>]) => {
+  const p = dir.xz.div(max(dir.y, 0).add(0.3)).sub(drift)
+  const bend = noise(p.mul(2.1)).sub(0.5)
+  const q = p.add(vec2(bend, bend.negate()).mul(0.5))
+  const dust = noise(q.mul(1.3).add(5)).mul(0.55).add(noise(q.mul(3.4)).mul(0.3)).add(noise(q.mul(8.6)).mul(0.15))
+  return dust.sub(0.5).mul(1.5).mul(smoothstep(0.03, 0.35, dir.y)).add(1)
+})
+
 export const cloudOpacity = Fn(([dir]: [Node<'vec3'>]) => {
   // Project onto a high layer. The offset limits compression near the horizon.
   const p = dir.xz.div(max(dir.y, 0).add(0.08)).sub(vec2(cloudDrift, cloudDrift.mul(0.22)))

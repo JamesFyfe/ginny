@@ -16,7 +16,7 @@ import { useWorkshop } from './workshop.ts'
  * The sleep prompt, top middle. The clock already runs fast awake, so there is no
  * sleep button: the prompt appears only when waiting would be long or there is
  * nothing to do (src/game/sleep.ts sleepOffers): once Percy has stopped for the day, while a charge or a send
- * has a while to go, or while Ginny waits on Percy with no mission to fly. In the
+ * has a while to go, while Ginny waits on Percy with no mission to fly, or in a dust storm. In the
  * sandbox it is always up while parked. Only one sleep is ever shown: the shortest.
  * Z or a click takes it. While a sleep plays the same card says what she sleeps
  * toward, and Z, Escape or a click wakes her where she is. An install shows only
@@ -83,7 +83,7 @@ export function SleepPrompt() {
     return (
       <div className="sleep-prompt installing" role="status">
         <span className="install-icon" aria-hidden="true" />
-        <span className="sleep-prompt-text">{sleeping.reaching != null ? 'Percy is reaching for Ginny' : `Fitting ${fitting?.name ?? 'the upgrade'}`}</span>
+        <span className="sleep-prompt-text">{sleeping.reaching != null ? 'Percy is reaching for Ginny' : `${sleeping.software ? 'Receiving' : 'Fitting'} ${fitting?.name ?? 'the upgrade'}`}</span>
         <span className="install-bar" aria-hidden="true">
           <span style={{ width: `${progress * 100}%` }} />
         </span>
@@ -137,6 +137,7 @@ const sleepingToward: Record<SleepGoal, string> = {
   send: 'Sleeping until sent',
   parked: 'Sleeping while Percy drives',
   analysis: 'Sleeping until the result',
+  storm: 'Sleeping through the storm',
   install: 'Fitting the upgrade',
 }
 

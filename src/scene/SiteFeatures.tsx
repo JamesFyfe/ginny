@@ -15,12 +15,12 @@ import { float, mix, normalWorld, smoothstep, vec3, vertexColor } from 'three/ts
 import { modelUrl } from '../config/models.ts'
 import { rockAssets } from '../config/rocks.ts'
 import {
+  boulderTrack,
   floatRock,
   floatRockInstance,
   siteScatters,
   sites,
-  spherulePatch,
-  spheruleStains,
+  trackBoulder,
   allVentifactRocks,
   type SiteScatter,
   ventifactShape,
@@ -28,6 +28,7 @@ import {
 import { terrainTuning } from '../config/tuning.ts'
 import { hash2 } from '../game/noise.ts'
 import { rockOrientation, type RockInstance } from '../game/rocks.ts'
+import { trackCurve } from '../game/siteGround.ts'
 import { heightTile, tileIndex, tileSurfaceHeight } from '../game/heightTiles.ts'
 import { createTerrain, terrainHeight } from '../game/terrain.ts'
 import { caveMaterial } from './basalt.ts'
@@ -44,18 +45,17 @@ function drawnHeight(x: number, z: number): number {
 }
 
 /**
- * What the missions point at: the ventifact cluster, the spherule grains and the
- * float rock, and local stone beds and trails. The dust-devil tracks, sand
- * drifts, mineral patches and stain under the spherules are in the ground colour
- * (game/siteGround.ts). The ventifacts and the float rock are also in the
- * collision world, from the same placements (config/sites.ts siteRocks). The
- * resource deposits' placeholder stones (config/deposits.ts)
- * are here too.
+ * What the missions point at: the ventifact cluster, the float rock, the boulder
+ * and its track, and local stone beds and trails. The dust-devil tracks, the boulder's
+ * furrow and the mineral patches are in the ground colour (game/siteGround.ts). The
+ * ventifacts and the two boulders are also in the collision world, from the same
+ * placements (config/sites.ts siteRocks). The resource deposits (config/deposits.ts),
+ * the patches missions sample among them, are here too.
  */
 export function SiteFeatures() {
   return (
     <group>
-      <Spherules />
+      <BoulderTrack />
       {siteScatters.map((scatter) => (
         <Scatter key={`${scatter.site}:${scatter.toward ?? ''}`} scatter={scatter} />
       ))}
@@ -67,17 +67,13 @@ export function SiteFeatures() {
   )
 }
 
-/** Every patch's grains. */
-const grainCount = spheruleStains.reduce((sum, stain) => sum + stain.count, 0)
+const furrow = trackCurve(boulderTrack.points)
 
-/** Tiny dark grains on every spherule stain, one instanced mesh. Visual only. */
-function Spherules() {
+/** The stones thrown out of the boulder's furrow, along both sides of it. The boulder itself is a solid site rock. */
+function BoulderTrack() {
   const mesh = useRef<InstancedMesh>(null)
   const geometry = useMemo(() => new IcosahedronGeometry(1, 1), [])
-  const material = useMemo(
-    () => new MeshStandardMaterial({ color: spherulePatch.color, roughness: 0.42, metalness: 0.3 }),
-    [],
-  )
+  const material = useMemo(() => new MeshStandardMaterial({ color: boulderTrack.stoneColor, roughness: 0.9 }), [])
   useEffect(
     () => () => {
       geometry.dispose()
@@ -87,33 +83,32 @@ function Spherules() {
   )
 
   useLayoutEffect(() => {
-    const grains = mesh.current
-    if (!grains) return
-    let index = 0
-    for (const [patch, stain] of spheruleStains.entries()) {
-      for (let k = 0; k < stain.count; k += 1, index += 1) {
-        // Denser in the middle, thinning to the edge.
-        const seed = 401 + patch * 37
-        const r = stain.radius * Math.pow(hash2(k, 1, seed), 0.7)
-        const angle = hash2(k, 2, seed) * Math.PI * 2
-        const size = spherulePatch.minSize + (spherulePatch.maxSize - spherulePatch.minSize) * hash2(k, 3, seed) ** 2
-        const x = stain.x + Math.cos(angle) * r
-        const z = stain.z + Math.sin(angle) * r
-        dummy.position.set(x, terrainHeight(x, z, terrainTuning) + size * 0.4, z)
-        dummy.rotation.set(0, 0, 0)
-        dummy.scale.setScalar(size)
-        dummy.updateMatrix()
-        grains.setMatrixAt(index, dummy.matrix)
-      }
+    const stones = mesh.current
+    if (!stones) return
+    const { from, to } = boulderTrack.stoneSpread
+    for (let k = 0; k < boulderTrack.stones; k += 1) {
+      const at = hash2(k, 1, 623) * (furrow.length - 1.001)
+      const a = furrow[Math.floor(at)]
+      const b = furrow[Math.floor(at) + 1]
+      const length = Math.hypot(b.x - a.x, b.z - a.z) || 1
+      const side = (hash2(k, 2, 623) < 0.5 ? -1 : 1) * (from + (to - from) * hash2(k, 3, 623) ** 1.6)
+      const size = boulderTrack.minSize + (boulderTrack.maxSize - boulderTrack.minSize) * hash2(k, 4, 623) ** 2
+      const x = a.x + (b.x - a.x) * (at % 1) - ((b.z - a.z) / length) * side
+      const z = a.z + (b.z - a.z) * (at % 1) + ((b.x - a.x) / length) * side
+      dummy.position.set(x, drawnHeight(x, z) + size * 0.3, z)
+      dummy.rotation.set(hash2(k, 5, 623) * 3, hash2(k, 6, 623) * 3, 0)
+      dummy.scale.set(size * 1.2, size * 0.8, size)
+      dummy.updateMatrix()
+      stones.setMatrixAt(k, dummy.matrix)
     }
-    grains.instanceMatrix.needsUpdate = true
-    grains.computeBoundingSphere()
+    stones.instanceMatrix.needsUpdate = true
+    stones.computeBoundingSphere()
   }, [])
 
-  return <instancedMesh ref={mesh} args={[geometry, material, grainCount]} receiveShadow />
+  return <instancedMesh ref={mesh} args={[geometry, material, boulderTrack.stones]} receiveShadow />
 }
 
-/** Placeholder stones at one site: a cloud, or a line toward another site with a boulder at its head. */
+/** Placeholder stones at one site: a cloud, or a line toward another site. */
 function Scatter({ scatter }: { scatter: SiteScatter }) {
   const mesh = useRef<InstancedMesh>(null)
   const geometry = useMemo(() => new IcosahedronGeometry(1, 1), [])
@@ -130,7 +125,7 @@ function Scatter({ scatter }: { scatter: SiteScatter }) {
     },
     [geometry, material],
   )
-  const total = scatter.count + (scatter.boulder ? 1 : 0)
+  const total = scatter.count
 
   useLayoutEffect(() => {
     const stones = mesh.current
@@ -164,14 +159,6 @@ function Scatter({ scatter }: { scatter: SiteScatter }) {
       dummy.updateMatrix()
       stones.setMatrixAt(index, dummy.matrix)
     }
-    if (scatter.boulder) {
-      const r = scatter.boulder
-      dummy.position.set(site.x, terrainHeight(site.x, site.z, terrainTuning) + r * 0.6, site.z)
-      dummy.rotation.set(0.3, 0.8, 0.1)
-      dummy.scale.set(r, r * 0.85, r * 1.1)
-      dummy.updateMatrix()
-      stones.setMatrixAt(scatter.count, dummy.matrix)
-    }
     stones.instanceMatrix.needsUpdate = true
     stones.computeBoundingSphere()
   }, [scatter])
@@ -201,7 +188,7 @@ function placeRock(rock: RockInstance) {
   dummy.updateMatrix()
 }
 
-/** Ventifacts, one instanced mesh per asset, and the float rock. Same poses as their colliders. */
+/** Ventifacts, one instanced mesh per asset, and the two lone boulders. Same poses as their colliders. */
 function SiteRocks() {
   const gltfs = useGLTF(siteUrls)
   const fulls = useMemo(() => gltfs.map((gltf) => rockFullGeometry(findMesh(gltf.scene))), [gltfs])
@@ -251,7 +238,8 @@ function SiteRocks() {
           rocks={allVentifactRocks.filter((rock) => rock.asset === asset)}
         />
       ))}
-      <FloatRock geometry={fulls[fulls.length - 1]} material={materials.boulder} />
+      <LoneBoulder rock={floatRockInstance} geometry={fulls[fulls.length - 1]} material={materials.boulder} />
+      <LoneBoulder rock={trackBoulder} geometry={fulls[fulls.length - 1]} material={materials.boulder} />
     </>
   )
 }
@@ -284,15 +272,15 @@ function VentifactBatch({
   return <instancedMesh ref={mesh} args={[geometry, material, rocks.length]} receiveShadow />
 }
 
-function FloatRock({ geometry, material }: { geometry: BufferGeometry; material: MeshStandardNodeMaterial }) {
+function LoneBoulder({ rock: placedRock, geometry, material }: { rock: RockInstance; geometry: BufferGeometry; material: MeshStandardNodeMaterial }) {
   const mesh = useRef<Mesh>(null)
   useLayoutEffect(() => {
     const rock = mesh.current
     if (!rock) return
-    placeRock(floatRockInstance)
+    placeRock(placedRock)
     rock.matrix.copy(dummy.matrix)
     rock.matrixWorldNeedsUpdate = true
-  }, [])
+  }, [placedRock])
   return <mesh ref={mesh} geometry={geometry} material={material} matrixAutoUpdate={false} receiveShadow />
 }
 

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { depositById, type Deposit } from '../config/deposits.ts'
+import { depositById, deposits, type Deposit } from '../config/deposits.ts'
 import { sites } from '../config/sites.ts'
-import { createCampaign, takeSampleNow, type Campaign } from './campaign.ts'
+import { campaignFromSave, createCampaign, takeSampleNow, type Campaign } from './campaign.ts'
+import { depositRemaining } from './deposits.ts'
+import { tubesFilled } from './lab.ts'
 import { missions, refreshAvailability, type ShutterContext } from './mission.ts'
 import { sampleTip } from './sampleTip.ts'
+import { saveFromCampaign } from '../state/save.ts'
 
 const glass = depositById('flats-glass-west') as Deposit
 
@@ -22,15 +25,18 @@ const box = { sampleId: 'basalt-sand', missionId: '', depositId: 'nowhere' }
 describe('the tip at a resource', () => {
   const scooped: Campaign = { ...createCampaign(), owned: ['scoop-1'] }
 
-  it('says F on a deposit, landed or hovering low, exactly when F would work', () => {
+  it('says F on a deposit exactly when F would work: landed for the scoop, hovering low too for the drill', () => {
     expect(sampleTip(scooped, landedAt(glass))).toEqual({ ready: true, tool: 'scoop', name: 'Spherule glass' })
     expect(takeSampleNow(scooped, landedAt(glass)).carried).toHaveLength(1)
     const hover = { ...landedAt(glass), grounded: false, airborne: true, agl: 0.4 }
-    expect(sampleTip(scooped, hover)).toMatchObject({ ready: true })
+    expect(sampleTip(scooped, hover)).toEqual({ ready: false, name: 'Spherule glass', message: 'Land to use the scoop.' })
+    const vein = depositById('gate-gypsum') as Deposit
+    const drilled: Campaign = { ...scooped, owned: ['scoop-1', 'sampler-1'] }
+    expect(sampleTip(drilled, { ...landedAt(vein), grounded: false, airborne: true, agl: 0.4 })).toEqual({ ready: true, tool: 'drill', name: 'Gypsum' })
     // Too high, too far, sampled out or crashed: nothing to say.
     expect(sampleTip(scooped, { ...hover, agl: 5 })).toBeNull()
     expect(sampleTip(scooped, landedAt({ x: glass.x + glass.radius + 2, z: glass.z }))).toBeNull()
-    expect(sampleTip({ ...scooped, deposits: { [glass.id]: glass.uses } }, landedAt(glass))).toBeNull()
+    expect(sampleTip({ ...scooped, deposits: { [glass.id]: 1 } }, landedAt(glass))).toBeNull()
     expect(sampleTip(scooped, { ...landedAt(glass), crashed: true })).toBeNull()
   })
 
@@ -60,10 +66,38 @@ describe('the tip at a resource', () => {
     ).states
     const campaign: Campaign = { ...scooped, missions: missionStates }
     expect(sampleTip(campaign, landedAt(sites['basalt-sand']))).toEqual({ ready: true, tool: 'scoop', name: 'Basalt sand' })
+    // Any other patch of it does for the mission too, and is used up by it.
+    const drift = depositById('pad-drift') as Deposit
+    const taken = takeSampleNow(campaign, landedAt(drift))
+    expect(taken.carried).toEqual([{ sampleId: 'basalt-sand', missionId: 'basalt-sand' }])
+    expect(taken.missions.find((state) => state.id === 'basalt-sand')?.status).toBe('captured')
+    expect(taken.deposits).toEqual({})
+    expect(taken.missionDeposits).toEqual([drift.id])
+    expect(depositRemaining(taken, drift)).toBe(false)
+    expect(sampleTip({ ...taken, carried: [] }, landedAt(drift))).toBeNull()
+    // Counted once, by the mission, and still gone after a save.
+    expect(tubesFilled(taken)).toBe(0)
+    expect(depositRemaining(campaignFromSave(JSON.parse(JSON.stringify(saveFromCampaign(taken)))), drift)).toBe(false)
+    // Another material is only itself.
+    expect(takeSampleNow(campaign, landedAt(glass)).carried[0]).toMatchObject({ missionId: '', depositId: glass.id })
     expect(sampleTip({ ...campaign, carried: [box, box, box, box] }, landedAt(sites['basalt-sand']))).toMatchObject({
       ready: false,
       name: 'Basalt sand',
       message: expect.stringMatching(/Hands full/),
     })
+  })
+
+  it("keeps the patch a mission points at in place until the mission has its sample, however much was taken", () => {
+    const home = deposits.find((deposit) => deposit.site === 'basalt-sand')!
+    const open = (status: 'available' | 'locked'): Campaign => ({
+      ...scooped,
+      deposits: { [home.id]: 1 },
+      missions: createCampaign().missions.map((state) => ({ ...state, status: state.id === 'basalt-sand' ? status : 'locked' })),
+    })
+    expect(depositRemaining(open('locked'), home)).toBe(false)
+    expect(depositRemaining(open('available'), home)).toBe(true)
+    const taken = takeSampleNow(open('available'), landedAt(home))
+    expect(taken.carried).toHaveLength(1)
+    expect(depositRemaining(taken, home)).toBe(false)
   })
 })

@@ -1,44 +1,81 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useFrame } from '@react-three/fiber'
 import { Color, IcosahedronGeometry, InstancedBufferAttribute, InstancedMesh, MeshStandardMaterial, Object3D, Quaternion, Vector3 } from 'three'
-import { depositForm, depositScatter, deposits } from '../config/deposits.ts'
+import { depositById, depositForm, depositScatter, deposits, storeTuning, type Deposit } from '../config/deposits.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { depositRemaining } from '../game/deposits.ts'
 import { materialById } from '../game/materials.ts'
+import { groundColor } from '../game/groundColor.ts'
 import { hash2 } from '../game/noise.ts'
 import { terrainHeight, terrainNormal } from '../game/terrain.ts'
 import { caveMaterial } from './basalt.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { useFlightHud } from './hud.ts'
 
 const dummy = new Object3D()
 
 /**
- * Instanced mineral beds, grains and veins. A deposit disappears once depleted.
+ * Instanced mineral beds, grains and veins. A deposit fades away once sampled; ones
+ * already used up when the game loads are simply not there.
  * Seed from its position so the other deposits stay put when the list shrinks.
  */
 export function Deposits() {
-  const taken = useCampaign((state) => state.live.deposits)
+  // The spent ones as one string, so the beds rebuild only when a deposit comes or goes.
+  const spent = useCampaign((state) => deposits.filter((deposit) => !depositRemaining(state.live, deposit)).map((deposit) => deposit.id).join())
   const { surface, underground } = useMemo(() => {
-    const shown = deposits.filter(deposit => depositRemaining({ deposits: taken }, deposit) > 0)
+    const gone = new Set(spent.split(','))
+    const shown = deposits.filter((deposit) => !gone.has(deposit.id))
     return {
       surface: shown.filter(d => d.material !== 'ice'),
       underground: shown.filter(d => d.material === 'ice'),
     }
-  }, [taken])
+  }, [spent])
+  const [last, setLast] = useState(spent)
+  const [fading, setFading] = useState<Deposit[]>([])
+  if (spent !== last) {
+    // Adjusted while rendering, so the stones never blink out for a frame first.
+    const before = new Set(last.split(','))
+    const now = new Set(spent.split(','))
+    const fresh = [...now].filter((id) => !before.has(id)).flatMap((id) => depositById(id) ?? [])
+    setLast(spent)
+    // A reset to the last save brings a bed back whole, and one sample uses up one bed:
+    // several at once is another campaign loading.
+    setFading([...fading.filter((deposit) => now.has(deposit.id)), ...(fresh.length === 1 ? fresh : [])])
+  }
   return <>
+    {fading.map((deposit) => (
+      <FadingBed key={deposit.id} deposit={deposit} onGone={() => setFading((list) => list.filter((item) => item !== deposit))} />
+    ))}
     <DepositBed shown={surface} underground={false} />
     <DepositBed shown={underground} underground />
   </>
 }
 
-function DepositBed({ shown, underground }: { shown: typeof deposits; underground: boolean }) {
+/** A bed just sampled: its stones slowly go see-through, then it is gone. Holds while the game is paused. */
+function FadingBed({ deposit, onGone }: { deposit: Deposit; onGone: () => void }) {
+  const shown = useMemo(() => [deposit], [deposit])
+  const opacity = useRef(1)
+  useFrame((_, dt) => {
+    if (useFlightHud.getState().paused || opacity.current <= 0) return
+    opacity.current = Math.max(0, opacity.current - Math.min(dt, 0.1) / storeTuning.fadeSeconds)
+    if (opacity.current === 0) onGone()
+  })
+  return <DepositBed shown={shown} underground={deposit.material === 'ice'} opacity={opacity} />
+}
+
+function DepositBed({ shown, underground, opacity }: { shown: readonly Deposit[]; underground: boolean; opacity?: { readonly current: number } }) {
   const total = shown.reduce((sum, deposit) => sum + depositScatter[depositForm(deposit.material)].count, 0)
   const mesh = useRef<InstancedMesh>(null)
   const geometry = useMemo(() => new IcosahedronGeometry(1, 0), [])
   const material = useMemo(() => {
     const stone = underground ? caveMaterial() : new MeshStandardMaterial()
     stone.roughness = 0.8
+    stone.transparent = opacity !== undefined
     return stone
-  }, [underground])
+  }, [underground, opacity])
+  useFrame(() => {
+    if (opacity) material.opacity = opacity.current
+  })
   useEffect(
     () => () => {
       geometry.dispose()
@@ -52,6 +89,8 @@ function DepositBed({ shown, underground }: { shown: typeof deposits; undergroun
     if (!stones || total === 0) return
     const tints = new Float32Array(total * 3)
     const tint = new Color()
+    const ground = new Color()
+    const around = new Float32Array(3)
     const normal = new Vector3()
     const slope = new Quaternion()
     let index = 0
@@ -59,6 +98,9 @@ function DepositBed({ shown, underground }: { shown: typeof deposits; undergroun
       const form = depositForm(deposit.material)
       const style = depositScatter[form]
       const base = new Color(materialById(deposit.material)?.colour ?? '#777777')
+      // The stones lean toward the ground they lie on, so a bed is there to find without shining.
+      groundColor(deposit.x, deposit.z, terrainNormal(deposit.x, deposit.z, terrainTuning), terrainTuning, around, 0, terrainHeight(deposit.x, deposit.z, terrainTuning))
+      base.lerp(ground.fromArray(around), storeTuning.groundBlends[deposit.material] ?? storeTuning.groundBlend)
       const seed = Math.round(37 * deposit.x + 53 * deposit.z)
       const yaw = hash2(0, 0, seed) * Math.PI
       const cos = Math.cos(yaw)

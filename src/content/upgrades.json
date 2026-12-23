@@ -3,7 +3,7 @@
     "id": "scoop-1",
     "name": "Sample scoop",
     "part": "scoop",
-    "description": "Press F while landed or hovering low to scoop loose material. Stop the rotors on Percy's pad to unload.",
+    "description": "Land and press F to scoop loose material. Stop the rotors on Percy's pad to unload.",
     "cost": 10,
     "effects": { "scoop": 1, "massKg": 0.01 }
   },
@@ -55,11 +55,11 @@
     "id": "scanner-1",
     "name": "Resource scanner I",
     "part": "scanner",
-    "description": "Press G from any view to mark every deposit within 400 m that still has samples.",
-    "howTo": "Resource scanner fitted. Press G, from any view, to mark every deposit within {range} that still has samples. Marks show in flight, on the compass and on the map.",
+    "description": "Press G from any view to mark every deposit in sight within 100 m. Hills hide what is behind them.",
+    "howTo": "Resource scanner fitted. Press G, from any view, to mark every deposit within {range} that Ginny has a clear line to. Hills hide what is behind them, so climb to find more. Marks show in flight, on the compass and on the map.",
     "cost": 20,
     "after": "basalt-sand",
-    "effects": { "scanRange": 400, "massKg": 0.005 }
+    "effects": { "scanRange": 100, "massKg": 0.005 }
   },
   {
     "id": "antenna-mast",
@@ -74,7 +74,7 @@
     "id": "camera-tele",
     "name": "Telephoto element",
     "part": "lens",
-    "description": "Zoom to 4× to photograph or tag distant deposits.",
+    "description": "Zoom to 4×. Mission photos count from up to 4 times as far, and deposits can be tagged from further away.",
     "cost": 22,
     "effects": { "maxZoom": 4 },
     "materials": { "spherule-glass": 1 }
@@ -83,7 +83,8 @@
     "id": "motor-tune",
     "name": "Motor tune",
     "part": "motorTune",
-    "description": "Cuts hover power by 5%. Adds no weight.",
+    "description": "A new motor program, sent over the radio while Percy drives on. Cuts hover power by 5%.",
+    "software": true,
     "cost": 25,
     "after": "float-rock",
     "effects": { "hoverPowerScale": 0.95 }
@@ -168,7 +169,7 @@
     "part": "chargeLink",
     "description": "Adds 5 W of charging on Percy's pad.",
     "cost": 28,
-    "after": "island-tops",
+    "after": "rounded-pebbles",
     "effects": { "percyChargeWatts": 5 }
   },
   {
@@ -184,7 +185,7 @@
     "id": "sampler-1",
     "name": "Drill sampler",
     "part": "scoop",
-    "description": "Press F to drill rock or ice. The sample box holds one more sample.",
+    "description": "Press F to drill rock or ice, landed or hovering low. The sample box holds one more sample.",
     "cost": 30,
     "needs": ["scoop-1"],
     "effects": { "drill": 1, "carryCapacity": 2, "massKg": 0.03 },
@@ -231,7 +232,7 @@
     "id": "camera-2",
     "name": "Camera II",
     "part": "camera",
-    "description": "Zoom to 8× to photograph or tag deposits from much further away.",
+    "description": "Zoom to 8×. Mission photos count from up to 8 times as far, and deposits can be tagged from much further away.",
     "cost": 40,
     "effects": { "maxZoom": 8, "massKg": 0.01 },
     "materials": { "spherule-glass": 1, "carbonate": 1 }
@@ -249,11 +250,11 @@
     "id": "scanner-2",
     "name": "Resource scanner II",
     "part": "scanner",
-    "description": "Extends the scan radius to 800 m with no extra weight. Requires Resource scanner I.",
-    "howTo": "Resource scanner II fitted. G now marks every deposit within {range} that still has samples.",
+    "description": "Extends the scan radius to 250 m with no extra weight. Requires Resource scanner I.",
+    "howTo": "Resource scanner II fitted. G now marks every deposit in sight within {range}.",
     "cost": 40,
     "needs": ["scanner-1"],
-    "effects": { "scanRange": 800 },
+    "effects": { "scanRange": 250 },
     "materials": { "magnetite": 1 }
   },
   {
@@ -336,12 +337,12 @@
     "id": "scanner-3",
     "name": "Resource scanner III",
     "part": "scanner",
-    "description": "Extends the scan radius to 1,500 m with no extra weight. Requires Resource scanner II.",
-    "howTo": "Resource scanner III fitted. G now marks every deposit within {range} that still has samples.",
+    "description": "Extends the scan radius to 500 m with no extra weight. Requires Resource scanner II.",
+    "howTo": "Resource scanner III fitted. G now marks every deposit in sight within {range}.",
     "cost": 60,
     "after": "alcove-organics",
     "needs": ["scanner-2"],
-    "effects": { "scanRange": 1500 },
+    "effects": { "scanRange": 500 },
     "materials": { "gypsum": 1 }
   },
   {

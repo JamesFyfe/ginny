@@ -58,7 +58,7 @@ function ReadingHint() {
     )
   }
   const ctx = hudShutterContext(hud, roverPose(campaign.rover), roverActivity(campaign.rover) != null, roverDriving())
-  // On a mission's sample or a deposit, landed or hovering low: F, or what is missing.
+  // On a mission's sample or a deposit: F, or what is missing.
   const tip = sampleTip(campaign, ctx)
   if (tip) {
     return (

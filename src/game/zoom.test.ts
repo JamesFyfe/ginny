@@ -28,11 +28,11 @@ describe('onboard camera zoom', () => {
     expect(zoomedOffAxis(0.2, 2)).toBeGreaterThan(0.38)
   })
 
-  it('stretches reach gently', () => {
+  it('stretches reach in step with the zoom', () => {
     expect(zoomReachScale(1)).toBe(1)
-    expect(zoomReachScale(2)).toBeCloseTo(1.19, 2)
-    expect(zoomReachScale(4)).toBeCloseTo(1.41, 2)
-    expect(zoomReachScale(8)).toBeCloseTo(1.68, 2)
+    expect(zoomReachScale(2)).toBe(2)
+    expect(zoomReachScale(4)).toBe(4)
+    expect(zoomReachScale(8)).toBe(8)
   })
 })
 
@@ -65,6 +65,13 @@ describe('framed pictures and zoom', () => {
   it('reaches farther zoomed in', () => {
     expect(judgeShot(shot, from(45, 0, 1))).toMatchObject({ ok: false, reason: 'too-far' })
     expect(judgeShot(shot, from(45, 0, 2))).toEqual({ ok: true })
+  })
+
+  it('counts a 10 m picture from 40 m at 4×, and from anywhere in between', () => {
+    const near = { ...shot, reach: 10 }
+    expect(judgeShot(near, from(39, 0, 1))).toMatchObject({ ok: false, reason: 'too-far' })
+    for (const metres of [5, 12, 20, 39]) expect(judgeShot(near, from(metres, 0, 4)), `${metres} m`).toEqual({ ok: true })
+    expect(judgeShot(near, from(42, 0, 4))).toMatchObject({ ok: false, reason: 'too-far' })
   })
 
   it('needs to stand farther back to fit the whole subject in when zoomed', () => {

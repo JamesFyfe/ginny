@@ -46,10 +46,11 @@ export function ResourceScanner() {
       const hud = useFlightHud.getState()
       const campaign = useCampaign.getState()
       const now = realSeconds()
-      const verdict = pulseScanner(campaign.live, hud.craftX, hud.craftZ, now, useScanner.getState().at, hud.crashed)
+      const ground = terrainHeight(hud.craftX, hud.craftZ, terrainTuning)
+      const eye = { x: hud.craftX, y: ground + hud.agl + scannerTuning.eyeHeight, z: hud.craftZ }
+      const verdict = pulseScanner(campaign.live, eye, now, useScanner.getState().at, hud.crashed)
       campaign.notify(verdict.message)
       if (!verdict.ok) return
-      const ground = terrainHeight(hud.craftX, hud.craftZ, terrainTuning)
       useScanner.setState({ at: now, x: hud.craftX, y: ground + Math.min(hud.agl, 20) + 0.5, z: hud.craftZ, range: verdict.range, hits: verdict.hits })
     }
     window.addEventListener('keydown', onKeyDown)

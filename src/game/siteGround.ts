@@ -1,9 +1,9 @@
 /**
  * Ground marks at mission sites, baked into the terrain's vertex colour: the
- * dust-devil tracks, spherules and the other local mineral patches. Pure maths; the
+ * dust-devil tracks, the boulder's furrow and the local mineral patches. Pure maths; the
  * colour is applied in groundColor.ts.
  */
-import { dustDevilTracks, spherulePatch, spheruleStains, sites, type SiteStain } from '../config/sites.ts'
+import { boulderTrack, dustDevilTracks, sites, type SiteStain } from '../config/sites.ts'
 import { fbm, hash2 } from './noise.ts'
 
 type P = { x: number; z: number }
@@ -109,16 +109,21 @@ export function trackShade(x: number, z: number): number {
   return shade * (0.72 + 0.28 * (fbm(x, z, 9, 2, 733) * 0.5 + 0.5))
 }
 
-/** 0..1: the dark stain under spherule grains, the mission's patch or any other. */
-export function spheruleShade(x: number, z: number): number {
-  let shade = 0
-  for (const stain of spheruleStains) {
-    const r = Math.hypot(x - stain.x, z - stain.z)
-    if (r >= stain.stainRadius) continue
-    const edge = stain.stainRadius * (0.85 + 0.15 * fbm(x, z, 1.6, 2, 911))
-    shade = Math.max(shade, (1 - smoothstep(edge * 0.45, edge, r)) * spherulePatch.stainStrength)
-  }
-  return shade
+const furrow = trackCurve(boulderTrack.points)
+const furrowReach = boulderTrack.width / 2
+const furrowBox = {
+  minX: Math.min(...furrow.map((p) => p.x)) - furrowReach,
+  maxX: Math.max(...furrow.map((p) => p.x)) + furrowReach,
+  minZ: Math.min(...furrow.map((p) => p.z)) - furrowReach,
+  maxZ: Math.max(...furrow.map((p) => p.z)) + furrowReach,
+}
+
+/** 0..1: how dark the furrow behind the rolled boulder is here. */
+export function furrowShade(x: number, z: number): number {
+  if (x < furrowBox.minX || x > furrowBox.maxX || z < furrowBox.minZ || z > furrowBox.maxZ) return 0
+  const d = distanceToCurve(x, z, furrow)
+  if (d >= furrowReach) return 0
+  return boulderTrack.strength * (1 - smoothstep(furrowReach * 0.45, furrowReach, d))
 }
 
 /** Distance from the cracks between frozen polygons, in cells. */

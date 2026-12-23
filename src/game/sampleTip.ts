@@ -6,12 +6,13 @@
 import { equipContext, shutterHit, type Campaign } from './campaign.ts'
 import { depositInView, judgeDeposit } from './deposits.ts'
 import { materialName } from './materials.ts'
+import { missionTuning } from '../config/campaign.ts'
 import { judgeShot, missions, openMissions, openShots, type ShutterContext } from './mission.ts'
 
 export type SampleTip =
   /** F takes `name` right now, with this tool. */
   | { ready: true; tool: 'scoop' | 'drill'; name: string }
-  /** She is over `name`, but Ginny lacks the tool or the room. */
+  /** She is over `name`, but Ginny lacks the tool or the room, or hovers where she has to land. */
   | { ready: false; name: string; message: string }
 
 export function sampleTip(campaign: Campaign, shutter: ShutterContext): SampleTip | null {
@@ -23,8 +24,9 @@ export function sampleTip(campaign: Campaign, shutter: ShutterContext): SampleTi
   const verdict = deposit ? judgeDeposit(campaign, deposit, ctx) : null
   if (deposit && verdict?.ok) return { ready: true, tool: deposit.tool, name: materialName(deposit.material) }
 
-  // Not now. With every tool and an empty box, would it work from here? Then only those are in the way.
-  const equipped: ShutterContext = { ...ctx, tools: ['scoop', 'drill'], freeSlots: 1 }
+  // Not now. With every tool, an empty box and her feet down, would it work from here? Then only those are in the way.
+  const low = ctx.airborne && ctx.agl <= missionTuning.sampleReachAgl
+  const equipped: ShutterContext = { ...ctx, tools: ['scoop', 'drill'], freeSlots: 1, ...(low ? { airborne: false, grounded: true } : {}) }
   for (const { def, state } of openMissions(campaign.missions, missions)) {
     for (const index of openShots(def, state)) {
       const shot = def.shots[index]

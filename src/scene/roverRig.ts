@@ -187,7 +187,8 @@ let resumeAt = 0
  * itself does not hold it.
  */
 export function roverTaskHeld(): boolean {
-  const busy = installing() != null || useRoverArm.getState().job != null
+  const fitting = installing()
+  const busy = (fitting != null && !fitting.software) || useRoverArm.getState().job != null
   const t = now()
   if (busy) resumeAt = t + roverTuning.resumeSeconds
   return busy || t < resumeAt
@@ -198,22 +199,23 @@ let stopping: { since: number; from: number } | null = null
 let lastPace = 1
 
 /**
- * Percy's drive speed this frame as a share of full, 0..1. After a hold for Ginny
- * (roverTaskHeld, or `waiting` for her beside it) it does not jump straight back to speed: it turns its head to face
- * ahead, then eases up to full over startRampSeconds. A science stop's work just
- * resumes, with no startup. While the pad is out for her (`padHold`) it eases
- * down to a stop over stopRampSeconds instead of freezing at once.
+ * Percy's drive speed this frame as a share of full, 0..1. Held for Ginny (a job for
+ * the arm, `waiting` for her beside it, or the pad out for her: `padHold`) it eases down
+ * to a stop over stopRampSeconds. After that it does not jump straight back to speed: it
+ * turns its head to face ahead, then eases up to full over startRampSeconds. At a science
+ * stop it already stands still: its work just stops and resumes.
  */
 export function roverPace(atScienceStop: boolean, waiting = false, padHold = false): number {
   const t = now()
-  if (roverTaskHeld() || waiting) {
+  const held = roverTaskHeld() || waiting
+  if (held && atScienceStop) {
     stopping = null
+    startup = null
     lastPace = 0
-    startup = atScienceStop ? null : { phase: 'face', since: t }
     roverLive.mastFaceAhead = false
     return 0
   }
-  if (padHold) {
+  if (held || padHold) {
     startup = atScienceStop ? null : { phase: 'face', since: t }
     roverLive.mastFaceAhead = false
     if (!stopping) stopping = { since: t, from: lastPace }
@@ -254,8 +256,9 @@ export function roverPace(atScienceStop: boolean, waiting = false, padHold = fal
  * The upgrade Percy's arm is fitting and how far along it is, 0..1, or null. A leg
  * repair works on the legs (`repair`), with nothing new to grow on the model.
  * `waiting`: the arm is still on its way to her, and the fitting has not begun.
+ * `software`: it comes over the radio, and the arm has nothing to do.
  */
-export function installing(): { id: string; part: UpgradePart; progress: number; waiting: boolean; repair?: boolean } | null {
+export function installing(): { id: string; part: UpgradePart; progress: number; waiting: boolean; repair?: boolean; software?: boolean } | null {
   const run = useCampaign.getState().sleep
   if (run?.goal !== 'install') return null
   const waiting = run.reaching != null
@@ -264,5 +267,5 @@ export function installing(): { id: string; part: UpgradePart; progress: number;
   if (!run.upgradeId) return null
   const def = upgradeById(run.upgradeId)
   if (!def) return null
-  return { id: def.id, part: def.part, progress, waiting }
+  return { id: def.id, part: def.part, progress, waiting, software: run.software }
 }
