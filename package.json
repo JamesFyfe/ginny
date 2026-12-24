@@ -8,7 +8,9 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "music": "vite --config vite.music.config.ts --open",
+    "music:build": "vite build --config vite.music.config.ts"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",

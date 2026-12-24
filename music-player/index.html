@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ginny music</title>
+    <meta name="claude:search" content="Music player for the Mars helicopter game Ginny. Plays all eight pieces of its soundtrack, synthesized live with recorded piano, with seek, shuffle, repeat, volume and new takes. Each piece has an illustrated Mars landscape where the melody hangs in the sky as lights and a small helicopter flies through it. Also: jukebox, soundtrack, sound test." />
+    <style>
+      :root { color-scheme: dark; --ground: #3b2116; --ink: #fff3e3; --light: #ffe2b0; }
+      * { box-sizing: border-box; min-width: 0; }
+      html, body { height: 100%; }
+      body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif; overflow-x: clip; transition: background-color 0.6s; }
+      header { position: relative; height: clamp(300px, 54vh, 600px); }
+      canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+      .now { position: absolute; inset: 0 0 auto; padding: clamp(16px, 3vw, 32px) max(4vw, 16px); pointer-events: none; }
+      h1 { margin: 0; font-size: 16px; font-weight: 500; }
+      h2 { margin: 2px 0 0; font-size: clamp(32px, 5vw, 52px); font-weight: 650; line-height: 1.05; letter-spacing: -0.02em; }
+      .now p { margin: 6px 0 0; }
+      main { padding: 12px max(4vw, 16px) 40px; max-width: 1400px; margin: auto; }
+      .seek { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center; font-variant-numeric: tabular-nums; }
+      .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; margin: 4px 0 24px; }
+      .keys { display: flex; align-items: center; gap: 6px; }
+      button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; border-radius: 999px; min-height: 44px; }
+      .keys button { width: 44px; height: 44px; display: grid; place-items: center; }
+      .keys button:hover, .text:hover { background: #ffffff1f; }
+      .keys #play { width: 60px; height: 60px; background: var(--light); color: #1d1210; }
+      .keys #play:hover { background: #fff; }
+      .keys [aria-pressed='true'] { background: var(--light); color: #1d1210; }
+      svg { width: 22px; height: 22px; fill: currentColor; display: block; }
+      #play svg { width: 28px; height: 28px; }
+      .text { padding: 0 18px; border: 1px solid #ffffff59; }
+      .dial { display: grid; grid-template-columns: auto minmax(90px, 150px) 4.2em; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
+      .dial:has(:disabled) { opacity: 0.55; }
+      input[type='range'] { width: 100%; height: 44px; margin: 0; accent-color: var(--light); cursor: pointer; }
+      :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+      ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 4px 20px; }
+      li button { width: 100%; padding: 8px 14px 8px 8px; border-radius: 12px; display: grid; grid-template-columns: 76px 1fr auto; gap: 14px; align-items: center; text-align: start; }
+      li button:hover { background: #ffffff14; }
+      li button[aria-current='true'] { background: var(--light); color: #1d1210; }
+      li canvas { position: static; width: 76px; height: 50px; border-radius: 7px; }
+      li b { display: block; font-weight: 600; line-height: 1.3; }
+      li span span { font-size: 14px; line-height: 1.35; display: block; opacity: 0.85; }
+      time { font-variant-numeric: tabular-nums; }
+      #note { margin: 20px 0 0; max-width: 68ch; font-size: 14px; opacity: 0.85; }
+      @media (prefers-reduced-motion: reduce) { body { transition: none; } }
+    </style>
+  </head>
+  <body>
+    <header>
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <div class="now">
+        <h1>Ginny music</h1>
+        <h2 id="name"></h2>
+        <p id="about"></p>
+      </div>
+    </header>
+    <main>
+      <div class="seek">
+        <time id="at">0:00</time>
+        <input id="seek" type="range" min="0" step="0.1" value="0" aria-label="Position" />
+        <time id="length">0:00</time>
+      </div>
+      <div class="bar">
+        <div class="keys">
+          <button id="shuffle" aria-label="Shuffle" title="Shuffle (S)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2.2l-2.6 3.3-1.3-1.6L14 6h3zM3 6h4.6l8 10H17v-3l4 4-4 4v-3h-2.9l-8-10H3zm0 10h3.6l2.2-2.8 1.3 1.6L7.6 18H3z" /></svg></button>
+          <button id="prev" aria-label="Previous" title="Previous (P)"><svg viewBox="0 0 24 24"><path d="M6 5h2.5v14H6zM20 5v14L9.5 12z" /></svg></button>
+          <button id="play" aria-label="Play" title="Play or pause (Space)"></button>
+          <button id="next" aria-label="Next" title="Next (N)"><svg viewBox="0 0 24 24"><path d="M15.5 5H18v14h-2.5zM4 5l10.5 7L4 19z" /></svg></button>
+          <button id="repeat" aria-label="Repeat this piece" title="Repeat this piece (R)" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M17 2l4 4-4 4V7H7v4H5V5h12zM7 22l-4-4 4-4v3h10v-4h2v6H7z" /></svg></button>
+        </div>
+        <button id="take" class="text" title="Have the game write this piece again (T)">New take</button>
+        <label class="dial">Volume <input id="volume" type="range" min="0" max="100" value="80" /><output id="volumeOut"></output></label>
+        <label class="dial" id="speedDial">Flight speed <input id="speed" type="range" min="0" max="15" value="10" /><output id="speedOut"></output></label>
+      </div>
+      <ol id="list"></ol>
+      <p id="note">The game writes its music as it plays, so each take is a little different. Flight speed brings in the plucked layer, as flying faster does in the game.</p>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

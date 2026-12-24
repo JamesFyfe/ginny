@@ -1,6 +1,6 @@
 import { musicTuning, type Mood } from '../config/music.ts'
 import { nearestNote, type PianoNote } from './piano.ts'
-import { createComposer, isCue, type NoteEvent } from './score.ts'
+import { createComposer, isCue, type Composer, type NoteEvent } from './score.ts'
 
 /**
  * Plays the score. The game sets a scene (where Ginny is, how fast she flies) and the
@@ -46,7 +46,7 @@ function reverbImpulse(ctx: BaseAudioContext, seconds: number): AudioBuffer {
   return buffer
 }
 
-export function createMusic(ctx: BaseAudioContext, output: AudioNode, volume: number, random: () => number = Math.random): MusicPlayer {
+export function createMusic(ctx: BaseAudioContext, output: AudioNode, volume: number, composer: Composer = createComposer()): MusicPlayer {
   const t = musicTuning
   const gain = (value: number, to: AudioNode) => {
     const node = ctx.createGain()
@@ -166,7 +166,6 @@ export function createMusic(ctx: BaseAudioContext, output: AudioNode, volume: nu
     }
   }
 
-  const composer = createComposer(random)
   let scene: MusicScene = { mood: null, motion: 0, level: 0, muffled: false }
   let nextAt = 0
 

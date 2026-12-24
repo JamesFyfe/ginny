@@ -12,6 +12,15 @@ npm test
 npm run build
 ```
 
+## Music player
+
+A page of its own, outside the game, that plays every piece of the score (`music-player/`). It uses the game's own score and sound code, so a change to the music shows up in both.
+
+```bash
+npm run music        # open it
+npm run music:build  # one file that opens from disk: music-player/dist/index.html
+```
+
 ## Controls
 
 - W/S pitch, Q/E yaw, A/D roll
