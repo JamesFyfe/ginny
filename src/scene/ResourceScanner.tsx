@@ -4,17 +4,16 @@ import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial } from 'th
 import { scannerTuning } from '../config/exploration.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { workshopTuning } from '../config/workshop.ts'
-import { goalPatch } from '../game/goal.ts'
+import { goalPatch, liveGoal } from '../game/goal.ts'
 import { materialById } from '../game/materials.ts'
-import { liveGoal } from './GoalCard.tsx'
-import { pulseScanner } from '../game/scanner.ts'
+import { pulseScanner, type ScanHit } from '../game/scanner.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { scannerOverlay } from './filterOverlay.ts'
 import { recordingNow } from './recording.ts'
 import { useFlightHud } from './hud.ts'
 import { useMenu } from './menu.ts'
-import { realSeconds, scanColor, shownScanHits, useScanner } from './scanner.ts'
+import { realSeconds, scanColor, scanHitAge, useScanner } from './scanner.ts'
 import { useWorkshop } from './workshop.ts'
 
 const look = {
@@ -30,15 +29,18 @@ const look = {
   /** The next upgrade's patch: quieter than a scan, and a beacon this share of a scan's height. */
   goalOpacity: 0.55,
   goalBeacon: 0.4,
-  /** Markers fade over the last this many seconds. */
+  /** The mark fades over the last this many seconds. */
   fadeSeconds: 6,
+  /** The other finds' ground rings, over scannerTuning.flashSeconds. */
+  flashOpacity: 0.7,
 }
 
 /**
  * The Resource scanner (docs/upgrades.md): G sends a pulse. A ring sweeps out from
- * Ginny to the fitted range; each deposit inside it with samples left gets a ring
- * on the ground and a faint beacon in its material's colour as the sweep passes, for
- * scannerTuning.showSeconds. Kept out of photos. Rules in src/game/scanner.ts.
+ * Ginny to the fitted range, and the ground lights up for a moment round each deposit
+ * it passes with samples left. Only the nearest one is marked, with a ring and a faint
+ * beacon in its material's colour, for scannerTuning.showSeconds. Kept out of photos.
+ * Rules in src/game/scanner.ts.
  */
 export function ResourceScanner() {
   const overlay = useRef<Group>(null)
@@ -90,12 +92,14 @@ export function ResourceScanner() {
         ;(ring.material as MeshBasicMaterial).opacity = look.sweepOpacity * (1 - t * 0.6)
       }
     }
-    const shown = new Set(shownScanHits(state).map((hit) => hit.deposit.id))
-    const fade = Math.min(1, (scannerTuning.showSeconds - age) / look.fadeSeconds)
     for (const child of root.children) {
-      const id = child.userData.deposit as string | undefined
-      if (!id) continue
-      child.visible = shown.has(id)
+      const hit = child.userData.hit as ScanHit | undefined
+      if (!hit) continue
+      const marked = hit === state.hits[0]
+      const since = scanHitAge(state, hit)
+      const fade =
+        since == null ? 0 : Math.max(0, marked ? Math.min(1, (scannerTuning.showSeconds - age) / look.fadeSeconds) : 1 - since / scannerTuning.flashSeconds)
+      child.visible = fade > 0
       child.traverse((part) => {
         if (part instanceof Mesh) {
           const material = part.material as MeshBasicMaterial
@@ -122,21 +126,25 @@ export function ResourceScanner() {
             toneMapped={false}
           />
         </mesh>
-        {pulse.hits.map((hit) => {
+        {pulse.hits.map((hit, index) => {
+          const marked = index === 0
+          const ringOpacity = marked ? look.markOpacity : look.flashOpacity
           const { deposit } = hit
           const ground = terrainHeight(deposit.x, deposit.z, terrainTuning)
           const color = scanColor(hit)
           const radius = Math.max(look.markMinRadius, deposit.radius * look.markRadiusTimes)
           return (
-            <group key={`${pulse.at}-${deposit.id}`} userData={{ deposit: deposit.id }} position={[deposit.x, ground, deposit.z]} visible={false}>
-              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.3, 0]} renderOrder={21} userData={{ base: look.markOpacity }}>
+            <group key={`${pulse.at}-${deposit.id}`} userData={{ hit }} position={[deposit.x, ground, deposit.z]} visible={false}>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.3, 0]} renderOrder={21} userData={{ base: ringOpacity }}>
                 <ringGeometry args={[radius * 0.85, radius, 48]} />
-                <meshBasicMaterial color={color} transparent opacity={look.markOpacity} depthTest={false} depthWrite={false} side={DoubleSide} toneMapped={false} />
+                <meshBasicMaterial color={color} transparent opacity={ringOpacity} depthTest={false} depthWrite={false} side={DoubleSide} toneMapped={false} />
               </mesh>
-              <mesh position={[0, scannerTuning.beaconHeight / 2, 0]} userData={{ base: look.beamOpacity }}>
-                <cylinderGeometry args={[look.beamRadius, look.beamRadius, scannerTuning.beaconHeight, 8, 1, true]} />
-                <meshBasicMaterial color={color} transparent opacity={look.beamOpacity} depthWrite={false} blending={AdditiveBlending} toneMapped={false} />
-              </mesh>
+              {marked ? (
+                <mesh position={[0, scannerTuning.beaconHeight / 2, 0]} userData={{ base: look.beamOpacity }}>
+                  <cylinderGeometry args={[look.beamRadius, look.beamRadius, scannerTuning.beaconHeight, 8, 1, true]} />
+                  <meshBasicMaterial color={color} transparent opacity={look.beamOpacity} depthWrite={false} blending={AdditiveBlending} toneMapped={false} />
+                </mesh>
+              ) : null}
             </group>
           )
         })}

@@ -23,6 +23,7 @@ import {
 import { breakPartIds, legIds, partPivotOffset, partScale, type BreakPartId } from '../game/craft.ts'
 import type { FlightState } from '../game/flight.ts'
 import { quatRotate } from '../game/quat.ts'
+import { shadowLayers } from '../config/graphics.ts'
 import { modelFiles, modelUrl, rotorNames } from '../config/models.ts'
 import { installAreas, installTuning, roverChargeArmTuning } from '../config/rover.ts'
 import { dustTuning } from '../config/campaign.ts'
@@ -166,7 +167,7 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
   }, [model])
 
   useLayoutEffect(() => {
-    markCraftShadows(model)
+    markCraftShadows(model, shadowLayers.ginny)
   }, [model, ownedKey, fittingKey, chargePort])
 
   useFrame((_, frameDt) => {
@@ -204,7 +205,6 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
       dt,
       state,
       rotorSpeed: speed,
-      span,
       whips: fit?.whips ?? noWhips,
       status: statusOf(state),
     })
@@ -1008,7 +1008,7 @@ function fitDust(model: Object3D, rotors: (Object3D | undefined)[]): DustLook {
     })
   }
 
-  // Body tint: every material outside the rotors, the panel cells and the blur discs.
+  // Body tint: every material outside the rotors, the panel cells and the dust overlays.
   const skip = new Set<Object3D>()
   for (const rotor of rotors) rotor?.traverse((child) => skip.add(child))
   for (const overlay of overlays) skip.add(overlay)

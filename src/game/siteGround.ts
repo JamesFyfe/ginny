@@ -9,6 +9,7 @@ import { fbm, hash2 } from './noise.ts'
 
 type P = { x: number; z: number }
 type Track = {
+  site?: string
   points: P[]
   /** Metres along the curve at each point. */
   along: number[]
@@ -63,6 +64,7 @@ function tracks() {
       along.push(along[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z))
     }
     return {
+      site: track.site,
       points,
       along,
       halfWidth,
@@ -83,7 +85,18 @@ function tracks() {
   return compiled
 }
 
-function distanceToCurve(x: number, z: number, points: readonly P[]): number {
+/** Centreline used by the terrain, mission camera and map. */
+export function trackForSite(site: string): readonly P[] | undefined {
+  return tracks().tracks.find((track) => track.site === site)?.points
+}
+
+export function nearestOnTrack(from: P, points: readonly P[]): P {
+  const nearest = { ...points[0] }
+  distanceToCurve(from.x, from.z, points, nearest)
+  return nearest
+}
+
+function distanceToCurve(x: number, z: number, points: readonly P[], nearest?: P): number {
   let best = Infinity
   for (let i = 1; i < points.length; i += 1) {
     const a = points[i - 1]
@@ -95,7 +108,12 @@ function distanceToCurve(x: number, z: number, points: readonly P[]): number {
     const ox = x - (a.x + dx * t)
     const oz = z - (a.z + dz * t)
     const d = ox * ox + oz * oz
-    if (d < best) best = d
+    if (d >= best) continue
+    best = d
+    if (nearest) {
+      nearest.x = a.x + dx * t
+      nearest.z = a.z + dz * t
+    }
   }
   return Math.sqrt(best)
 }

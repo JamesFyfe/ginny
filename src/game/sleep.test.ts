@@ -5,7 +5,7 @@ import { timeTuning } from '../config/time.ts'
 import { createCampaign, planSleep, sleepStep, sunriseWakeSeconds, type Campaign } from './campaign.ts'
 import { batteryFraction } from './power.ts'
 import { roverRoute } from './rover.ts'
-import { nothingToFly, realWait, shortestOffer, sleepOffers } from './sleep.ts'
+import { nothingToFly, shortestOffer, sleepOffers } from './sleep.ts'
 import { clockAt, marsHourSeconds, sunAt } from './time.ts'
 import { powerFor } from './upgrades.ts'
 
@@ -34,11 +34,10 @@ describe('the sleep prompt', () => {
     expect(goals(day, far)).toEqual([])
     const offers = sleepOffers(day, { ...far, anytime: true })
     expect(offers.map((offer) => offer.goal)).toContain('sunrise')
-    expect(offers.find((offer) => offer.goal === 'sunrise')?.reason).toBe('')
   })
 
   it('shows only the shortest sleep', () => {
-    const offer = (goal: 'sunrise' | 'charge', gameSeconds: number) => ({ goal, reason: '', action: goal, gameSeconds })
+    const offer = (goal: 'sunrise' | 'charge', gameSeconds: number) => ({ goal, action: goal, gameSeconds })
     expect(shortestOffer([offer('sunrise', 900), offer('charge', 300)])?.goal).toBe('charge')
     expect(shortestOffer([])).toBeNull()
   })
@@ -60,7 +59,6 @@ describe('the sleep prompt', () => {
     }
     const evening = { ...createCampaign(), absSeconds: at(offered + 0.01) }
     expect(goals(evening, far)).toEqual(['sunrise'])
-    expect(sleepOffers(evening, far)[0].reason).toBe('Evening · Percy has stopped driving for the day')
     expect(sunAt(evening.absSeconds, timeTuning).elevation).toBeGreaterThan(0)
     expect(goals({ ...createCampaign(), absSeconds: at(23) }, far)).toEqual(['sunrise'])
   })
@@ -132,11 +130,6 @@ describe('the sleep prompt', () => {
     expect(goals(wake.campaign, onPad)).not.toContain('parked')
     // Percy waits there for the camera, below the loose rock it gets stuck in.
     if (id === 'percy-stair') expect(wake.campaign.rover.stuck).toBeUndefined()
-  })
-
-  it('says waits in real time', () => {
-    expect(realWait(30 * timeTuning.clockRate)).toBe('under a minute')
-    expect(realWait(240 * timeTuning.clockRate)).toBe('about 4 min')
   })
 
   it.each([11, 17.9, 23])('gets her flying again from an empty pack at %s:00, far from Percy, under the thickest dust', (hour) => {

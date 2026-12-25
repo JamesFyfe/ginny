@@ -1,3 +1,4 @@
+import { planets } from '../config/skyBodies.ts'
 import { timeTuning } from '../config/time.ts'
 import { currentStorm, shutterHit, type Campaign } from '../game/campaign.ts'
 import { groundInView } from '../game/groundInView.ts'
@@ -20,16 +21,17 @@ function craterLabel(live: Campaign, view: CameraView | null): string | null {
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} · ${Math.ceil(seen.metres)} m`
 }
 
-/** The moon or planet in the middle of the picture, unless the ground or a storm is in the way. */
-function skyLabel(live: Campaign, view: CameraView | null): string | null {
+/** The moon or planet in the middle of the picture, unless the ground or a storm is in the way. `named`: the planets already carry their names (starChart.ts). */
+function skyLabel(live: Campaign, view: CameraView | null, named: boolean): string | null {
   if (!view || (currentStorm(live)?.haze ?? 0) > 0.3) return null
   const name = bodyInView(view, live.absSeconds, timeTuning)
+  if (named && planets.some((planet) => planet.name === name)) return null
   return name && !groundInView(view) ? name : null
 }
 
 /**
  * Onboard camera frame: corner brackets, the camera tilt, a red REC light with the time while it
- * records, and the shutter hint. The hint lights up when a press would count for a mission, by
+ * records, the keys, and over them the shutter hint. The hint lights up when a press would count for a mission, by
  * the shutter's rule (the focused mission first, then any other one on the
  * board), with the campaign's equipment, light and sun, and says what it does:
  * a picture, a scoop or drill sample, or an instrument reading.
@@ -50,7 +52,7 @@ export function Viewfinder() {
       ? film.text
       : still
         ? `${shutterVerb(still.def.shots[still.index])} · counts for ${still.def.title}`
-        : (craterLabel(live, hud.view) ?? skyLabel(live, hud.view) ?? (recording.on ? 'V to stop' : 'P to capture · V to record'))
+        : (craterLabel(live, hud.view) ?? skyLabel(live, hud.view, !recording.on))
   const tilt = Math.round(hud.cameraTiltDeg)
   const pan = Math.round(hud.cameraPanDeg)
   const filter = hasMineralFilter(live.owned)
@@ -71,11 +73,24 @@ export function Viewfinder() {
         ) : null}
         Nav cam · tilt {tilt <= 0 ? `${-tilt}° up` : `${tilt}° down`}
         {pan !== 0 ? ` · pan ${Math.abs(pan)}° ${pan > 0 ? 'right' : 'left'}` : ''}
-        {` · ${hud.cameraZoom.toFixed(1)}× of ${hud.maxZoom}×`}
+        {` · ${hud.cameraZoom.toFixed(1)}×`}
         {filter ? ' · Mineral filter' : ''}
       </span>
-      <span className={ready ? 'vf-hint ready' : 'vf-hint'}>
-        {hint} · T sets a waypoint
+      <span className="vf-foot">
+        {hint ? <span className={ready ? 'vf-hint ready' : 'vf-hint'}>{hint}</span> : null}
+        <span className="vf-keys">
+          {recording.on ? null : (
+            <span>
+              <kbd>P</kbd> Photo
+            </span>
+          )}
+          <span>
+            <kbd>V</kbd> {recording.on ? 'Stop' : 'Video'}
+          </span>
+          <span>
+            <kbd>T</kbd> Waypoint
+          </span>
+        </span>
       </span>
     </div>
   )

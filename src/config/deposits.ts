@@ -95,7 +95,9 @@ export const storeTuning = {
    * pack's cruise range, out and back (docs/plan.md).
    */
   reachMetres: 550,
-  /** Real seconds a deposit's stones take to fade away once sampled. */
+  /** Real seconds a deposit's stones stay whole after it is sampled, before they start to fade. */
+  fadeDelaySeconds: 30,
+  /** Real seconds they then take to fade away. */
   fadeSeconds: 12,
   /** Height of a deposit's subject point above its ground, m, for framing and line-of-sight checks. */
   subjectHeight: 0.2,

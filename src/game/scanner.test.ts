@@ -3,7 +3,7 @@ import { depositById, depositDistance, deposits } from '../config/deposits.ts'
 import { scannerTuning } from '../config/exploration.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { createCampaign } from './campaign.ts'
-import { depositInSight, pulseScanner, scanDeposits, scannerCooldownLeft, scannerStatus } from './scanner.ts'
+import { depositInSight, pulseScanner, scanDeposits, scannerCooldownLeft, scannerReady } from './scanner.ts'
 import { terrainHeight } from './terrain.ts'
 import { buyCheck, howToUse, scanRangeFor, upgradeById } from './upgrades.ts'
 
@@ -70,17 +70,19 @@ describe('resource scanner', () => {
     expect(pulseScanner(fitted, above, 100, -Infinity, true).ok).toBe(false)
   })
 
-  it('tells the player how it works: when it is fitted, and on the HUD', () => {
+  it('explains the scanner when fitted', () => {
     expect(howToUse('scanner-1')).toMatch(/Press G.*within 150 m.*clear line/)
     expect(howToUse('scoop-1')).toBeNull()
-    const never = { at: -Infinity, range: 0, hits: [] }
-    expect(scannerStatus([], 0, never)).toBeNull()
-    expect(scannerStatus(['scanner-1'], 0, never)).toEqual({ ready: true, text: 'Scanner ready · finds deposits in sight within 150 m' })
-    const hits = scanDeposits(createCampaign(), above, 100)
-    const after = scannerStatus(['scanner-1'], 103, { at: 100, range: 100, hits })!
-    expect(after.ready).toBe(false)
-    expect(after.text).toMatch(new RegExp(`recharging 5 s · ${hits.length} deposit`))
-    // The marks have faded: back to what it does.
-    expect(scannerStatus(['scanner-1'], 101 + scannerTuning.showSeconds, { at: 100, range: 100, hits })!.text).toMatch(/ready · finds/)
+  })
+
+  it('hides Scan until fitted and marks it ready when the cooldown ends', () => {
+    const owned = ['scanner-1']
+    const pulse = 100
+    const readyAt = pulse + scannerTuning.cooldownSeconds
+    expect(scannerReady([], 0, -Infinity)).toBeNull()
+    expect(scannerReady(owned, 0, -Infinity)).toBe(true)
+    expect(scannerReady(owned, pulse, pulse)).toBe(false)
+    expect(scannerReady(owned, readyAt - 0.01, pulse)).toBe(false)
+    expect(scannerReady(owned, readyAt, pulse)).toBe(true)
   })
 })

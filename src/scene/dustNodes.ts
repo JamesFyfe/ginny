@@ -19,7 +19,7 @@ export const dustUniforms = {
   gust: uniform(0),
   /** 0..1 dust in the air: a storm's. */
   haze: uniform(0),
-  /** Daylight on it. */
+  /** What a storm leaves of the light on it (airLight.ts). */
   light: uniform(1),
 }
 

@@ -518,7 +518,7 @@ describe('stop 1 sites', () => {
   })
 
   it('stays clear of the pad missions and the crater chain', () => {
-    const pad = ['first-hop', 'ventifacts', 'tracks-2'] as const
+    const pad = ['first-hop', 'ventifacts', 'tracks-1', 'tracks-2'] as const
     const chain = mapLayout.craters.slice(0, 5)
     for (const id of ['spherules', 'pedestal-crater', 'float-rock'] as const) {
       const site = sites[id]

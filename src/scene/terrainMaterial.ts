@@ -1,6 +1,6 @@
 import type { Texture } from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
-import { cameraViewMatrix, float, materialColor, max, mix, normalView, normalWorld, positionWorld, sin, smoothstep, texture, vec2, vec3, vec4 } from 'three/tsl'
+import { cameraViewMatrix, float, materialColor, max, mix, normalView, normalWorld, positionWorld, sin, smoothstep, specularColor, specularColorBlended, specularF90, texture, vec2, vec3, vec4 } from 'three/tsl'
 import { mapLayout, plan, plateauGrade, plateauProfile } from '../config/map.ts'
 import { sandStreamers } from './dustNodes.ts'
 import { devilShadow } from './dustDevilColumn.ts'
@@ -11,10 +11,22 @@ import { hillMap } from './hillTexture.ts'
 import { lavaMap, lavaTexture } from './lavaTexture.ts'
 import { driftTexture, lakeTexture, sandTexture } from './lakeTexture.ts'
 
+/**
+ * Dust and sand hardly shine. The standard material gives everything the gloss of smooth
+ * stone, which seen low toward the sun turned the ground into a pale sheet.
+ */
+class DustyMaterial extends MeshStandardNodeMaterial {
+  setupSpecular() {
+    specularColor.assign(vec3(0.018))
+    specularColorBlended.assign(vec3(0.018))
+    specularF90.assign(0.3)
+  }
+}
+
 /** Fine bedding follows world elevation even on near-vertical triangles.
  * The broad beds and the map view share the vertex colours in groundColor. */
 export function terrainMaterial(grain: Texture) {
-  const material = new MeshStandardNodeMaterial()
+  const material = new DustyMaterial()
   material.vertexColors = true
   material.roughness = 0.98
   const p = positionWorld

@@ -18,10 +18,11 @@ describe('graphics presets', () => {
     expect(defaultGraphicsQuality).toBe('performance')
   })
 
-  it('keeps the terrain shadow layers off the default layer', () => {
+  it('keeps the shadow layers of the terrain and Ginny off the default layer', () => {
     expect(shadowLayers.terrain).not.toBe(0)
     expect(shadowLayers.near).not.toBe(0)
-    expect(shadowLayers.near).not.toBe(shadowLayers.terrain)
+    expect(new Set(Object.values(shadowLayers)).size).toBe(Object.keys(shadowLayers).length)
+    expect(shadowLayers.ginny).not.toBe(0)
   })
 
   it('covers the ground out past the daytime haze', () => {

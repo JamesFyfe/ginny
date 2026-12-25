@@ -20,6 +20,7 @@ import {
   smoothstep,
   texture,
   uniform,
+  varying,
   vec2,
   vec3,
   vec4,
@@ -27,6 +28,7 @@ import {
 } from 'three/tsl'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import { stormLook } from '../config/storm.ts'
+import { airLight, lampOnDust } from './airLight.ts'
 import { dustUniforms } from './dustNodes.ts'
 import { wisps } from './dustNoise.ts'
 
@@ -108,7 +110,7 @@ export function dustClouds(): Mesh {
   const amount = max(dustUniforms.haze.mul(0.85), dustUniforms.gust.mul(lifted(look.gustUp.clouds)))
   const thick = mix(uniform(new Color('#643d25')), uniform(new Color('#c8946a')), corner.w)
   const sunny = uniform(new Color(look.gustDust)).mul(corner.w.mul(0.3).add(0.7))
-  material.colorNode = mix(sunny, thick, smoothstep(0, 0.4, dustUniforms.haze)).mul(dustUniforms.light)
+  material.colorNode = mix(sunny, thick, smoothstep(0, 0.4, dustUniforms.haze)).mul(airLight.sky.mul(dustUniforms.light).add(varying(lampOnDust(cameraPosition.add(centre)))))
   material.opacityNode = shape.mul(fade).mul(clearance).mul(amount)
   return mesh(quads(look.clouds), material, 2.5)
 }
@@ -132,7 +134,7 @@ export function blownSand(): Mesh {
   const fade = smoothstep(1.4, 3.6, away).mul(float(1).sub(smoothstep(box * 0.24, box * 0.5, away)))
   const amount = max(dustUniforms.haze, dustUniforms.gust.mul(lifted(look.gustUp.sand)))
   // Dark grains against the glow and paler ones against the ground, none far from the dust's own colour.
-  material.colorNode = mix(uniform(new Color('#5c3821')), uniform(new Color('#b07c52')), corner.w).mul(dustUniforms.light)
+  material.colorNode = mix(uniform(new Color('#5c3821')), uniform(new Color('#b07c52')), corner.w).mul(airLight.sky.mul(dustUniforms.light).add(varying(lampOnDust(cameraPosition.add(centre)))))
   material.opacityNode = soft.mul(fade).mul(amount).mul(0.6)
   return mesh(quads(look.grit), material, 3)
 }

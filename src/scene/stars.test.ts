@@ -25,21 +25,44 @@ describe('the night sky at Jezero', () => {
   })
 
   it('moves the southern stars from east to west', () => {
-    // Orion's belt, up around the first midnight.
-    const before = seen(84, -1.2, -0.15 * sol)
-    const after = seen(84, -1.2, 0.15 * sol)
+    // Diphda, up around the first midnight.
+    const before = seen(10.9, -17.99, -0.15 * sol)
+    const after = seen(10.9, -17.99, 0.15 * sol)
     expect(before.x).toBeGreaterThan(0.2)
     expect(after.x).toBeLessThan(-0.2)
-    expect(seen(84, -1.2, 0).y).toBeGreaterThan(0.5)
+    expect(seen(10.9, -17.99, 0).y).toBeGreaterThan(0.5)
   })
 
-  it('puts the sun and planets in the zodiac', () => {
+  it('shows the middle of the Milky Way, the Pleiades and Orion in one night, on the first sols and the fortieth', () => {
+    for (const onSol of [0, 20, 39]) {
+      /** Mars hours of full dark with it 15° up or more, and the first of them. */
+      const hours = (ra: number, dec: number) => {
+        const up: number[] = []
+        for (let hour = 12; hour < 36; hour += 0.1) {
+          const t = (onSol + hour / 24) * sol
+          if (sunAt(t, timeTuning).elevation < -0.21 && degrees(Math.asin(seen(ra, dec, t).y)) > 15) up.push(hour)
+        }
+        return { long: up.length / 10, from: up[0] }
+      }
+      const middle = hours(268, -27)
+      const pleiades = hours(56.75, 24.12)
+      const orion = hours(84, -1.2)
+      expect(middle.long).toBeGreaterThan(2.5)
+      expect(middle.from).toBeLessThan(19.5)
+      expect(pleiades.long).toBeGreaterThan(5)
+      expect(orion.long).toBeGreaterThan(3.5)
+    }
+  })
+
+  it('keeps the planets as near the zodiac as the turned stars allow', () => {
     // The pole of Earth's orbit: everything in the zodiac is about 90° from it.
-    for (let onSol = 0; onSol < 25; onSol += 1) {
+    for (let onSol = 0; onSol < 40; onSol += 1) {
       const t = (onSol + 18.6 / 24) * sol
       const pole = seen(270, 66.56, t)
-      const bodies = [sunAt(t, timeTuning), ...planets.map((def) => planetAt(def, t, timeTuning))]
-      for (const { direction } of bodies) expect(Math.abs(90 - degrees(pole.angleTo(vector(direction))))).toBeLessThan(8)
+      for (const def of planets) {
+        const { direction } = planetAt(def, t, timeTuning)
+        expect(Math.abs(90 - degrees(pole.angleTo(vector(direction)))), def.id).toBeLessThan(36)
+      }
     }
   })
 

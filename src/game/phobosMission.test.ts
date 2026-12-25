@@ -101,7 +101,7 @@ describe('sleeping before the crossing', () => {
 
   it('offers a sleep that ends about 20 real seconds before it', () => {
     const offer = sleepOffers(opened, { roverDistance: 100 }).find((item) => item.goal === 'crossing')!
-    expect(offer.reason).toMatch(/Phobos crosses the sun at \d\d:\d\d/)
+    expect(offer.note).toMatch(/Phobos crosses the sun at \d\d:\d\d/)
     const run = planSleep(opened, 'crossing', 100)!
     const slept = sleepStep(opened, run, run.seconds, 100)
     expect(slept.done).toBe(true)

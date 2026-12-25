@@ -12,7 +12,7 @@ Each part is a **line** of one to four levels (`upgradeLines`), fitted in order.
 
 A level opens when its `after` mission is complete. **Missing materials never hide it:** the card says what to bring, how much is in the store, and how far the nearest patch is from Percy. A **tool** goes on offer 3 missions before the one that needs it (`workshopTuning.toolMissionsAhead`), so the player sees it coming.
 
-An update names each new offer ("New in the workshop: …", `logOffers`). Older saves keep what they own; parts that no longer exist are paid back (`retiredParts`).
+The mission complete window shows what the mission opened. An offer that opens any other way comes as an update ("New in the workshop: …", `logOffers`). Older saves keep what they own; parts that no longer exist are paid back (`retiredParts`).
 
 Walked along the live mission path by `src/game/upgradeOffers.test.ts`:
 
@@ -23,7 +23,7 @@ Walked along the live mission path by `src/game/upgradeOffers.test.ts`:
 
 ## The next upgrade
 
-`src/game/goal.ts`. Once the first patch of basalt sand is home, a card under the mission shows one upgrade, what it still needs, and how far the nearest patch is. The compass and the map mark that patch, and it has a ring on the ground within 300 m. It is the upgrade the player **tracks** in the workshop, else a tool a coming mission needs, else the one nearest to done.
+`src/game/goal.ts`. Once the first patch of basalt sand is home, the compass and the map mark the nearest patch of what one upgrade still needs, and that patch has a ring on the ground within 300 m. The workshop has the rest. It is the upgrade the player **tracks** in the workshop, else a tool a coming mission needs, else the one nearest to done.
 
 When Percy is driving and no mission is open, the mission card reads **Free flying** and suggests the material to collect.
 
@@ -58,9 +58,9 @@ Stock legs break at a 3 m/s vertical touchdown (`flightTuning.hardLandingSpeed`)
 
 ## Resource scanner
 
-Separate from the camera: **G** works from any view. A ring sweeps out from Ginny, and **every** deposit within range **and in sight** that still has samples is marked for 90 s, whether or not the player has met its material: a ground ring and a tall beacon in the material's colour, a ring on the compass, and a ring on the map. It recharges for 8 s. Hills, crater walls and the roof of the lava tube hide what is behind them, so a scan from higher up finds more. The Resource scanner reaches 150 m, the Long-range scanner 400 m.
+Separate from the camera: **G** works from any view. A ring sweeps out from Ginny, and **every** deposit within range **and in sight** that still has samples flashes a ring on the ground for 5 s, whether or not the player has met its material. Only the **nearest** is marked for 90 s: a ground ring and a tall beacon in the material's colour, a ring on the compass, and a ring on the map. It recharges for 8 s. Hills, crater walls and the roof of the lava tube hide what is behind them, so a scan from higher up finds more. The Resource scanner reaches 150 m, the Long-range scanner 400 m.
 
-The player is told how it works by an update when it is fitted (`howTo`), its workshop card, and a line on the HUD that stays while a scanner is fitted: G, ready or recharging, and what the last scan found. Rules in `src/game/scanner.ts`, tuning in `scannerTuning` (`src/config/exploration.ts`), the scene in `src/scene/ResourceScanner.tsx`. The Long-range scanner also outlines deposits in the drone camera (`mineralFilter`).
+The player is told how it works by an update when it is fitted (`howTo`), its workshop card, and a line on the HUD that stays while a scanner is fitted: G Scan, grayed out while it recharges. Rules in `src/game/scanner.ts`, tuning in `scannerTuning` (`src/config/exploration.ts`), the scene in `src/scene/ResourceScanner.tsx`. The Long-range scanner also outlines deposits in the drone camera (`mineralFilter`).
 
 ## Built list
 
@@ -70,7 +70,7 @@ The player is told how it works by an update when it is fitted (`howTo`), its wo
 |  | Drill sampler | `sampler-1` | 30 | 1 hematite nodules | `butte-lookout` | Drills rock and ice, landed or from a low hover. The box holds one more sample. |
 | Sample box | Bigger sample box | `sample-box-1` | 20 |  | `basalt-sand` | Carries 1 extra sample each trip. |
 |  | Double sample box | `sample-box-2` | 30 | 2 river pebbles | `rounded-pebbles` | Carries 2 extra samples each trip: 4 at once with the drill. |
-| Scanner | Resource scanner | `scanner-1` | 15 |  | `basalt-sand` | Press G from any view to mark every deposit in sight within 150 m. Hills hide what is behind them, so climb first. |
+| Scanner | Resource scanner | `scanner-1` | 15 |  | `basalt-sand` | Press G from any view to find the deposits in sight within 150 m and mark the nearest. Hills hide what is behind them, so climb first. |
 |  | Long-range scanner | `scanner-2` | 45 | 1 magnetite sand, 1 spherule glass | `ripples` | A new program for the scanner: it reaches 400 m, and the drone camera outlines deposits in their own colours. Percy sends it by radio, so there is no need to wait on the pad. |
 | Camera | Telephoto lens | `camera-tele` | 22 | 1 spherule glass | `spherule-patch` | Zooms to 4×, so mission photos count from 4 times as far away. |
 |  | Long lens | `camera-2` | 45 | 1 spherule glass, 1 carbonate | `shore-hill` | Zooms to 8×, so mission photos count from 8 times as far away. |

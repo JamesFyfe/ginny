@@ -4,7 +4,6 @@
  * patch. The scene poses the model from these (src/scene/ginnyMotion.ts).
  */
 import { droneVisual, flightTuning } from '../config/tuning.ts'
-import { smooth } from './motion.ts'
 
 const tuning = droneVisual.motion
 
@@ -38,17 +37,6 @@ export function rotorShake(rotorSpeed: number): number {
   const { at, width, trace } = tuning.shake
   if (rotorSpeed <= 0) return 0
   return Math.exp(-(((rotorSpeed - at) / width) ** 2)) + trace * rotorSpeed
-}
-
-/** How much of a blur the spinning blades have become, 0 at rest to 1. */
-export function rotorBlur(rotorSpeed: number): number {
-  const { from, to } = tuning.blur
-  return smooth((rotorSpeed - from) / (to - from))
-}
-
-/** How solid the blades themselves still look, 1 at rest, down to `bladeSolid` in the blur. */
-export function bladeSolid(rotorSpeed: number): number {
-  return 1 - (1 - tuning.blur.bladeSolid) * rotorBlur(rotorSpeed)
 }
 
 /** The turn at the hip that lets the foot stay down while the body moves by `rise` metres. `reach` is how far out the foot is from the hip. */

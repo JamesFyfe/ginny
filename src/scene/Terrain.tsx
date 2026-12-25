@@ -17,7 +17,7 @@ const cameraAt = new Vector3()
 
 /**
  * The whole map as streamed chunks: fine near the camera, coarse far off,
- * hidden past the fog. The nearest level is the same surface the physics
+ * hidden past the last hazed silhouettes. The nearest level is the same surface the physics
  * collides with.
  */
 export function Terrain({ color }: { color: string }) {

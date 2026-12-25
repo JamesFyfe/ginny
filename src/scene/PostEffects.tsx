@@ -6,6 +6,7 @@ import { MaterialBlending, Vector2 } from 'three'
 import { BlendMode, RenderPipeline, type WebGPURenderer } from 'three/webgpu'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
+import { photoLevel } from './photoShade.ts'
 import { skyUniforms } from './skyNodes.ts'
 import { exposureTuning, postTuning, type QualityPreset } from '../config/graphics.ts'
 
@@ -30,8 +31,8 @@ export const softShoulder = Fn(([color]: [Node<'vec3'>]) => {
 
 /**
  * Quality adds ambient occlusion and bloom before the highlight roll-off
- * shared by both presets. The renderer itself does no tone mapping, so photos
- * (src/scene/photo.ts) keep the painted colours too.
+ * shared by both presets. The renderer itself does no tone mapping. Photos and
+ * clips are copies of the finished frame, so they carry all of this too.
  */
 export function PostEffects({ preset }: { preset: QualityPreset }) {
   const gl = useThree((state) => state.gl) as unknown as WebGPURenderer
@@ -65,6 +66,8 @@ export function PostEffects({ preset }: { preset: QualityPreset }) {
       const resolved = smoothstep(postTuning.aoGonePixels, postTuning.aoFullPixels, aoPixelsAtMetre.div(depth))
       color = color.mul(mix(float(1), aoPass.getTextureNode().r, local.mul(resolved).mul(postTuning.aoStrength)))
     }
+    // A night photo's exposure, before the bloom: the sky comes in brighter by as much (photoShade.ts).
+    color = color.mul(photoLevel())
     if (preset.bloom) {
       color = color.add(bloom(vec4(color.x, color.y, color.z, float(1)), postTuning.bloomStrength, postTuning.bloomRadius, postTuning.bloomThreshold).rgb)
     }

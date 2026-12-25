@@ -4,7 +4,7 @@
  * the open pad and Ginny. Pure maths in the rover's frame (x right, y up, z back), so tests
  * can check a move without the model.
  */
-import { armPenetration, type ArmObstacles, type Capsule, type Vec } from './armClearance.ts'
+import { armPenetration, capsuleDistance, penetration, type ArmObstacles, type Capsule, type Vec } from './armClearance.ts'
 
 /** Shoulder turn, shoulder lift, elbow and wrist. The turret only twists the tool, so it moves nothing here. */
 export const armPathJoints = 4
@@ -76,8 +76,8 @@ export function armPoints(chain: ArmChain, angles: ArmAngles): Vec[] {
   return out
 }
 
-/** How far the links cut into each other and the obstacles at these angles, metres summed. */
-export function armOverlap(chain: ArmChain, angles: ArmAngles, obstacles: ArmObstacles): number {
+/** How far each link cuts into the obstacles and the links beyond its neighbour at these angles, metres. */
+function linkOverlaps(chain: ArmChain, angles: ArmAngles, obstacles: ArmObstacles): number[] {
   const [shoulder, upper, elbow, wrist, tool] = armPoints(chain, angles)
   const { radii } = chain
   const links: Capsule[] = [
@@ -86,7 +86,14 @@ export function armOverlap(chain: ArmChain, angles: ArmAngles, obstacles: ArmObs
     { a: elbow, b: wrist, r: radii.forearm },
     { a: wrist, b: tool, r: radii.turret },
   ]
-  return armPenetration(links, obstacles)
+  return links.map((link, i) =>
+    links.slice(i + 2).reduce((sum, other) => sum + penetration(capsuleDistance(link, other)), armPenetration([link], obstacles)),
+  )
+}
+
+/** The same for the whole arm, metres summed. */
+export function armOverlap(chain: ArmChain, angles: ArmAngles, obstacles: ArmObstacles): number {
+  return linkOverlaps(chain, angles, obstacles).reduce((sum, link) => sum + link, 0)
 }
 
 /** A point on the path, `t` 0..1. */
@@ -126,14 +133,17 @@ const order = Array.from({ length: samples - 1 }, (_, k) => k + 1).sort((a, b) =
 /**
  * Mean overlap along the path, metres, or Infinity once it costs more than `enough`. The end
  * poses may touch something (the stow rests on the body, a job reaches under the rotors), so
- * near each end only what is worse than that counts.
+ * near each end only what is worse than that counts, link by link: the turret resting on the
+ * body is no reason to let the upper arm through it.
  */
-function overlapAlong(chain: ArmChain, points: readonly ArmAngles[], obstacles: ArmObstacles, ends: readonly [number, number], enough: number): number {
+function overlapAlong(chain: ArmChain, points: readonly ArmAngles[], obstacles: ArmObstacles, ends: readonly (readonly number[])[], enough: number): number {
   let sum = 0
   for (const k of order) {
     const t = k / samples
-    const allowed = ends[0] * Math.max(0, 1 - t / 0.25) + ends[1] * Math.max(0, 1 - (1 - t) / 0.25)
-    sum += Math.max(0, armOverlap(chain, armPathAt({ points }, t), obstacles) - allowed)
+    linkOverlaps(chain, armPathAt({ points }, t), obstacles).forEach((overlap, link) => {
+      const allowed = ends[0][link] * Math.max(0, 1 - t / 0.25) + ends[1][link] * Math.max(0, 1 - (1 - t) / 0.25)
+      sum += Math.max(0, overlap - allowed)
+    })
     if ((sum / samples) * overlapCost > enough) return Infinity
   }
   return sum / samples
@@ -186,7 +196,7 @@ export const armPlanTries = 700
 /** Plan a move from `from` to the pose `to`. The curve found touches as little and turns as little as it can. */
 export function planArmPath(chain: ArmChain, from: ArmAngles, to: ArmAngles, obstacles: ArmObstacles, tries = armPlanTries): ArmPlan {
   const random = randoms(20817)
-  const ends: [number, number] = [armOverlap(chain, from, obstacles), armOverlap(chain, to, obstacles)]
+  const ends = [linkOverlaps(chain, from, obstacles), linkOverlaps(chain, to, obstacles)]
   const starts: ArmAngles[][] = []
   for (const goal of windings(chain, to)) {
     const blend = (t: number, lean: ArmAngles) => from.map((v, i) => v + (goal[i] - v) * t + lean[i])

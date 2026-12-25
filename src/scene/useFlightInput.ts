@@ -35,7 +35,7 @@ export type InputFrame = {
   tagEdge: boolean
   /** B or the gamepad's right bumper held: pay the winch's line out. Let go, it winds in. */
   lower: boolean
-  /** Mouse wheel notches since the last read, positive zooms the onboard camera in. */
+  /** Mouse wheel notches since the last read, positive (scrolling down) zooms the onboard camera in. */
   zoomSteps: number
   /** = held zooms in (+1), - out (-1), neither 0. */
   zoomHeld: number
@@ -157,7 +157,7 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       if (useMapView.getState().open) return
       if (document.pointerLockElement === null && !(event.target instanceof HTMLCanvasElement)) return
       const lines = event.deltaMode === 1 ? event.deltaY / 3 : event.deltaMode === 2 ? event.deltaY * 10 : event.deltaY / 100
-      wheel.current -= lines
+      wheel.current += lines
     }
     window.addEventListener('keydown', onKeyDown)
     window.addEventListener('keyup', onKeyUp)

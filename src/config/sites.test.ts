@@ -61,6 +61,9 @@ function circleCovers(zone: RockKeepOut, x: number, z: number, radius: number): 
   return zone.kind === 'circle' && Math.hypot(zone.x - x, zone.z - z) + radius <= zone.radius
 }
 
+/** The first hill keeps its rocks but for a spot in the middle; every other landing is bare all over. */
+const bareRadius = ({ radius, clear }: (typeof landingSites)[number]) => Math.min(radius, clear)
+
 describe('mission sites', () => {
   it('are all inside the map', () => {
     const { minX, maxX, minZ, maxZ } = mapLayout.bounds
@@ -118,8 +121,9 @@ describe('mission sites', () => {
   it('keep the scatter off every landing radius', () => {
     for (const landing of landingSites) {
       const site = sites[landing.id]
-      expect(siteKeepOuts.some((zone) => circleCovers(zone, site.x, site.z, landing.radius))).toBe(true)
-      expect(rockKeepOuts.some((zone) => circleCovers(zone, site.x, site.z, landing.radius))).toBe(true)
+      const bare = bareRadius(landing)
+      expect(siteKeepOuts.some((zone) => circleCovers(zone, site.x, site.z, bare))).toBe(true)
+      expect(rockKeepOuts.some((zone) => circleCovers(zone, site.x, site.z, bare))).toBe(true)
     }
   })
 
@@ -130,7 +134,7 @@ describe('mission sites', () => {
       const bounds = { minX: site.x - reach, maxX: site.x + reach, minZ: site.z - reach, maxZ: site.z + reach }
       for (const rock of scatterRocks(terrainTuning, rockAssets, bounds, rockKeepOuts)) {
         const radius = rockAssets[rock.asset].radius * rock.scale
-        expect(Math.hypot(rock.x - site.x, rock.z - site.z) - radius, landing.id).toBeGreaterThanOrEqual(landing.radius)
+        expect(Math.hypot(rock.x - site.x, rock.z - site.z) - radius, landing.id).toBeGreaterThanOrEqual(bareRadius(landing))
       }
     }
     const v = sites.ventifacts
@@ -201,20 +205,22 @@ describe('site features', () => {
     expect(maxSlopeDeg(site.x, site.z, 4)).toBeLessThan(2)
   })
 
-  it('runs a dust-devil track through the mission site, south with the wind, and scatters the rest far out on the plains', () => {
-    const streak = sites['tracks-2']
-    expect(trackShade(streak.x, streak.z)).toBeGreaterThan(0.3)
-    const [first, last] = [dustDevilTracks[0].points[0], dustDevilTracks[0].points.at(-1)!]
-    expect(last[1] - first[1]).toBeGreaterThan(2 * Math.abs(last[0] - first[0]))
+  it('runs a separate dark track through each mission site and scatters older tracks out on the plains', () => {
+    for (const id of ['tracks-1', 'tracks-2'] as const) {
+      const site = sites[id]
+      const track = dustDevilTracks.find((item) => item.site === id)!
+      expect(trackShade(site.x, site.z)).toBeGreaterThan(0.3)
+      const [first, last] = [track.points[0], track.points.at(-1)!]
+      expect(last[1] - first[1]).toBeGreaterThan(2 * Math.abs(last[0] - first[0]))
+    }
     expect(trackShade(0, 0)).toBe(0)
     expect(trackShade(sites['first-hop'].x, sites['first-hop'].z)).toBe(0)
-    // Only the one the mission needs near Percy's first drive; the others 400 m or more away, on flat ground.
-    expect(dustDevilTracks).toHaveLength(1 + plainTracks.length)
+    expect(dustDevilTracks).toHaveLength(2 + plainTracks.length)
     expect(plainTracks.length).toBeGreaterThanOrEqual(5)
     expect(plainTracks).toEqual(plainTrackAnchors.map((_, i) => plainTracks[i]))
     for (const track of plainTracks) {
       for (const [x, z] of track.points) {
-        expect(Math.hypot(x - streak.x, z - streak.z)).toBeGreaterThan(400)
+        expect(Math.hypot(x - sites['tracks-2'].x, z - sites['tracks-2'].z)).toBeGreaterThan(400)
         expect(maxSlopeDeg(x, z, 2)).toBeLessThan(6)
       }
     }

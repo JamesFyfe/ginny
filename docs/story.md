@@ -23,8 +23,8 @@ Impacts and wind → a river → a lake → organics → hot water → a warm se
 
 | Area | What the player learns | How |
 | --- | --- | --- |
-| Pad | Windblown sand carves grooves that line up with fresh streaks in the dust | Read the wind |
-| The flats | The dark beads are impact glass from the big crater to the west. A meteorite with hardly a spot of rust, even where sand covered it: this ground has been dry since it fell. Rounded pebbles cemented in rock: a river | Spherule analysis; the black boulder; Percy's find and Ginny's pebbles |
+| Pad | The two dark lines are dust devil tracks. Swirling air lifted pale dust and exposed darker sand. | Lines in the sand |
+| The flats | The glass beads may have formed in a meteorite impact. A meteorite with hardly a spot of rust, even where sand covered it: this ground has been dry since it fell. Rounded pebbles cemented in rock: a river | Spherule analysis; the black boulder; Percy's find and Ginny's pebbles |
 | The hills | From the top of the butte: a gap in the scarp to the north. If a river came from there, this plain was its lake | The view from the butte |
 | The crater | A cross-section of the plain: layers all the way down, the lowest of them fine mud that settles only in still water | Wall photos; floor sample analysis |
 | The lake shore | Clay at the foot of the Shore hill, carbonate on its cap: deep water, then shallow. The science team concludes that a lake filled the basin. You landed on its floor | Spectrometer readings; science team message |
@@ -35,7 +35,7 @@ Impacts and wind → a river → a lake → organics → hot water → a warm se
 | Foothills | Rough lava over small hollow tubes, some fallen in. Percy's last drive. The tone is strongest toward the summit | Radar survey and relay ridge |
 | The volcano | The longest, hardest climb, in stages, sleeping on ledges. Warm air rises from a vent in the summit crater. Following the tone down the vent ends the game | The climb; the source |
 
-Dust-devil tracks by the pad give a first look at the wind. The later dust devil shows the same wind at work. Each area's missions explore a shared question through their **why** lines and debriefs. Collection missions teach workshop materials and add story beats only through their analyses ([resources.md](resources.md)).
+Dust-devil tracks by the pad give a first look at the wind. The later encounter shows a dust devil in motion. Each area's missions explore a shared question through their **why** lines and debriefs. Collection missions teach workshop materials and add story beats only through their analyses ([resources.md](resources.md)).
 
 ## The tone
 

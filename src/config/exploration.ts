@@ -27,7 +27,7 @@ export const exploreTuning = {
 export const waypointTuning = {
   /** At most this many at once; another is refused until one is removed (T on it, or the map). */
   max: 3,
-  /** One colour per slot: on the compass, the map and the filter outline. Clear of Percy's orange, the mission blue and urgent pink. */
+  /** One colour per slot: on the compass, the map and the filter outline. Clear of Percy's blue, the mission orange and urgent pink. */
   colors: ['#c58cff', '#5ee0c2', '#ece35a'],
   /** T marks ground up to this far along the line of sight, m. */
   maxMetres: 2000,
@@ -91,12 +91,14 @@ export const scannerTuning = {
   eyeHeight: 0.6,
   /** Real seconds before the next pulse. */
   cooldownSeconds: 8,
-  /** Real seconds the found deposits stay marked: long enough to fly to one. */
+  /** Real seconds the nearest find stays marked: long enough to fly to it. */
   showSeconds: 90,
+  /** Real seconds the other finds light up on the ground as the sweep passes them. */
+  flashSeconds: 5,
   /** Real seconds the ring takes to sweep out to full range. */
   sweepSeconds: 1.6,
   /** Ring and marker colour where a material has none. */
   color: '#7fe3ff',
-  /** Height of the beacon over each found deposit, m, so it reads from far off. */
+  /** Height of the beacon over the marked deposit, m, so it reads from far off. */
   beaconHeight: 45,
 } as const

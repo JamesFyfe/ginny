@@ -6,7 +6,6 @@ import {
   exp,
   float,
   interleavedGradientNoise,
-  length,
   max,
   min,
   mix,
@@ -23,7 +22,7 @@ import { skyBodyLook } from '../config/skyBodies.ts'
 import { stormLook } from '../config/storm.ts'
 import type { SkyGrade } from '../game/time.ts'
 import { cloudOpacity, dustChurn } from './clouds.ts'
-import { dustUniforms, hazePatches } from './dustNodes.ts'
+import { dustUniforms } from './dustNodes.ts'
 
 type Vec3Node = Node<'vec3'>
 
@@ -89,7 +88,11 @@ export function paintSky(grade: SkyGrade, fogNear: number, fogFar: number) {
 
 const u = skyUniforms
 
-/** Sky radiance in direction `dir` (unit, world space): gradient, dusk shading and the dust glow round the sun. */
+/**
+ * Sky radiance in direction `dir` (unit, world space): gradient, dusk shading and the dust glow round the sun.
+ * Haze takes this colour in its own direction, however high: taken from lower down, where the sky is
+ * brighter, it would make hazed cliffs and peaks glow against the sky behind them, most of all at night.
+ */
 export const skyBase = Fn(([dir]: [Vec3Node]) => {
   const h = max(dir.y, 0)
   const sun = u.sunDirection
@@ -121,8 +124,8 @@ const dither = Fn(([color]: [Vec3Node]) => {
   return color.mul(noise.mul(skyLook.dither).add(1))
 })
 
-/** The sky and the sun’s disc. */
-export const skyDome = Fn(([dir]: [Vec3Node]) => {
+/** The sky and the sun’s disc. `beyond`: light from past the air, which clouds hide (milkyWay.ts). */
+export const skyDome = Fn(([dir, beyond]: [Vec3Node, Vec3Node]) => {
   const radius = skyLook.sunDiscRadius
   const mu = dot(dir, u.sunDirection)
   const disc = smoothstep(float(1 - (radius * 1.2) ** 2 / 2), float(1 - (radius * 0.8) ** 2 / 2), mu)
@@ -136,17 +139,8 @@ export const skyDome = Fn(([dir]: [Vec3Node]) => {
   const forward = smoothstep(0.3, 1, mu)
   const ice = mix(vec3(0.98, 0.9, 0.85), u.aureole, forward.mul(0.55))
   const light = lit.mul(forward.mul(0.7).add(0.72)).add(0.009)
-  const churned = color.mul(mix(float(1), dustChurn(dir, u.stormDrift), u.storm))
+  const churned = color.mul(mix(float(1), dustChurn(dir, u.stormDrift), u.storm)).add(beyond)
   return dither(mix(churned, ice.mul(light), cloudOpacity(dir).mul(u.storm.oneMinus())))
-})
-
-/**
- * Limit how high haze samples the sky. Below the horizon, keep the actual
- * direction so fully fogged chunks match the darker dome behind their edges.
- */
-export const hazeColor = Fn(([dir]: [Vec3Node]) => {
-  const level = normalize(vec3(dir.x, min(dir.y, skyLook.hazeLift), dir.z))
-  return skyBase(level)
 })
 
 /** World direction from the camera to the shaded point. */
@@ -162,12 +156,6 @@ export function hazeShare(distance: Node<'float'>): Node<'float'> {
   // A gust hangs a thin veil of dust in the air.
   const gust = float(1).sub(exp(distance.div(-stormLook.gustPath))).mul(dustUniforms.gust).mul(stormLook.gustVeil)
   return max(clear, max(storm, gust))
-}
-
-/** Fog for scene.fogNode: the haze colour toward each point, by distance. */
-export function skyFog() {
-  const distance = length(positionWorld.sub(cameraPosition)).mul(hazePatches())
-  return { color: hazeColor(viewDirection()), factor: hazeShare(distance) }
 }
 
 /** The environment light's view: the sky above, the lit ground below, no stars or disc. */

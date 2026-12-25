@@ -38,8 +38,8 @@ export const sites = {
   'first-hop': { id: 'first-hop', label: 'The first hill', kind: 'hill', x: -78, z: -34 },
   // Beside Percy's first drive, so each pad-leg mission sits ahead of where Percy is heading.
   ventifacts: { id: 'ventifacts', label: 'Ventifacts', kind: 'ventifacts', x: -15, z: -118 },
-  // A dust-devil track west of them, across the drive.
-  'tracks-2': { id: 'tracks-2', label: 'Dark streak', kind: 'tracks', x: -92.5, z: -167 },
+  'tracks-1': { id: 'tracks-1', label: 'First dark line', kind: 'tracks', x: 15, z: -119 },
+  'tracks-2': { id: 'tracks-2', label: 'Second dark line', kind: 'tracks', x: -92.5, z: -167 },
   'basalt-sand': { id: 'basalt-sand', label: 'Basalt sand drift', kind: 'stain', x: -202, z: -211 },
   spherules: { id: 'spherules', label: 'Spherule patch', kind: 'spherules', x: -150, z: -285 },
   'pedestal-crater': { id: 'pedestal-crater', label: 'Pedestal crater', kind: 'crater', x: -95, z: -510 },
@@ -125,7 +125,7 @@ const kindSizes: Record<SiteKind, number> = {
   landing: 6,
   hill: 10,
   ventifacts: 8,
-  tracks: 12,
+  tracks: 3,
   spherules: 7,
   crater: 30,
   'float-rock': 3,
@@ -168,11 +168,11 @@ export function siteSize(site: Site): number {
  * docs/missions.md), with the radius the mission allows (see missions.json) and
  * the rock-free circle kept around it, metres. The ground is level across each
  * radius (sites.test.ts). Sites past stop 1 use 4 m until their missions are built.
- * The first hill (`first-hop`) keeps a clear top, so the first accuracy landing
- * is on the hill and not a hunt through scattered rocks.
+ * The first hill (`first-hop`) has rocks on top like the ground round it, with a
+ * small bare spot in the middle so there is always somewhere to set down.
  */
 export const landingSites: readonly { id: SiteId; radius: number; clear: number }[] = [
-  { id: 'first-hop', radius: 9, clear: 10.5 },
+  { id: 'first-hop', radius: 9, clear: 2 },
   { id: 'spherules', radius: 4, clear: 6 },
   { id: 'float-rock', radius: 6, clear: 9 },
   ...(
@@ -414,12 +414,21 @@ export function siteRockRadius(rock: RockInstance): number {
 
 /**
  * Dust-devil tracks: dark lines where the surface dust was lifted. Control points
- * are joined by a smooth curve, so each passes through its points. The mission's
- * runs south with the wind through tracks-2, west of the ventifacts. More lie out
- * on the plains (plainTracks), all well away from it.
+ * are joined by a smooth curve. The two named tracks straddle Percy's first
+ * drive. Their sites anchor the directions and the map search areas.
  */
 const missionTracks: readonly DustDevilTrack[] = [
   {
+    site: 'tracks-1',
+    width: 3,
+    strength: 0.58,
+    points: [
+      [-5, -177], [2, -165], [0, -150], [10, -136], [sites['tracks-1'].x, sites['tracks-1'].z],
+      [12, -105], [17, -92], [29, -81], [31, -67], [38, -57],
+    ],
+  },
+  {
+    site: 'tracks-2',
     width: 3.2,
     strength: 0.58,
     points: [
@@ -429,12 +438,11 @@ const missionTracks: readonly DustDevilTrack[] = [
   },
 ]
 
-export type DustDevilTrack = { points: readonly (readonly [number, number])[]; width: number; strength: number }
+export type DustDevilTrack = { site?: SiteId; points: readonly (readonly [number, number])[]; width: number; strength: number }
 
 /**
  * Flat, dusty plains (plan [east, north]) where older tracks lie: the lake floor
- * round the flats and the hills. Each is 400 m or more from the
- * mission's tracks (sites.test.ts).
+ * round the flats and the hills, outside the mission search areas.
  */
 export const plainTrackAnchors: readonly { at: readonly [number, number]; seed: number }[] = [
   { at: [345, 110], seed: 0 },

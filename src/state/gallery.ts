@@ -82,7 +82,7 @@ type GalleryStore = {
   photos: GalleryPhoto[] | null
   /** Bumps on every press of the shutter, for the flash. */
   shots: number
-  /** The shutter was pressed: flash now, before the picture is rendered, encoded or stored. */
+  /** The shutter was pressed: flash now, before the picture is encoded or stored. */
   flash: () => void
   load: () => Promise<void>
   /**

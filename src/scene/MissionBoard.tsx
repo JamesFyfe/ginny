@@ -55,7 +55,7 @@ import { createPortal } from 'react-dom'
 import { presentation } from '../config/tuning.ts'
 import { celebrateCompletion, clearInsightFlight, holdInsight, landInsight, useInsightFlight } from './insightFlight.ts'
 import { missionStory } from '../game/debrief.ts'
-import { liveGoal } from './GoalCard.tsx'
+import { liveGoal } from '../game/goal.ts'
 import { workReadout } from './workReadout.ts'
 
 type Step = {
@@ -640,7 +640,7 @@ function sampleSteps(def: MissionDef, live: Campaign): Step[] {
   return [
     {
       key: 'hand-over',
-      label: stage === 'carried' && collecting(live) ? 'Percy is collecting the sample' : "Deliver the sample to Percy's pad",
+      label: stage === 'carried' && collecting(live) ? 'Percy is collecting the sample' : "Deliver to Percy",
       done: stage === 'analysing' || stage === 'analysed',
     },
     {
@@ -688,7 +688,7 @@ function shotReadout(
   const devil = shot.frame === dustDevilFrame ? dustDevilSubject(dustDevilAt(live.missions, live.absSeconds)) : undefined
   if (shot.frame === dustDevilFrame && !devil) return { text: 'Broken up', good: false }
   const rendezvous = shot.frame === 'rover' && shot.site ? siteById(shot.site) : undefined
-  const target = rendezvous ?? shotTarget(shot, rover, devil)
+  const target = rendezvous ?? shotTarget(shot, rover, devil, { x: hud.craftX, z: hud.craftZ })
   const scale = zoomReachScale(clampZoom(hud.view?.zoom ?? 1, maxZoomFor(live.owned)))
   const radius = rendezvous ? shot.radius : shotRadius(shot, scale)
   const distance = target ? Math.hypot(hud.craftX - target.x, hud.craftZ - target.z) : 0

@@ -30,6 +30,12 @@ export type UpgradeGoal = {
   ready: boolean
 }
 
+/** The goal once the first patch is home: before that the missions are lesson enough. */
+export function liveGoal(campaign: Campaign): UpgradeGoal | null {
+  if (!campaign.missions.some((state) => state.id === workshopTuning.goalFrom && state.status === 'complete')) return null
+  return upgradeGoal(campaign)
+}
+
 /** How much is left to earn and collect for `def`, for putting the nearest first. */
 export function effortLeft(campaign: Pick<Campaign, 'insight' | 'store'>, def: UpgradeDef): number {
   const units = Object.values(missingMaterials(campaign, def)).reduce((sum, count) => sum + count, 0)

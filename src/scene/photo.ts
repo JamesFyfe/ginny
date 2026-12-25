@@ -1,5 +1,4 @@
-import { PerspectiveCamera, type Camera, type Object3D, type Scene } from 'three'
-import { shadowLayers } from '../config/graphics.ts'
+import { PerspectiveCamera, type Camera } from 'three'
 import { cameraTuning } from '../config/tuning.ts'
 import { timeTuning } from '../config/time.ts'
 import { lightShining } from '../game/campaign.ts'
@@ -7,6 +6,7 @@ import { axesFromQuat } from '../game/quat.ts'
 import { sunAt } from '../game/time.ts'
 import { clamp } from '../game/vec.ts'
 import { useCampaign } from '../state/campaign.ts'
+import type { PhotoMeta } from '../state/gallery.ts'
 
 /** Saved pictures: the full image and the gallery thumbnail, in pixels across. JPEG quality 0..1. */
 export const photoTuning = {
@@ -34,6 +34,9 @@ export const nightPhotoTuning = {
   poolOuter: 0.55,
 } as const
 
+/** The picture pressed this frame. PhotoCapture.tsx keeps the frame as it, once drawn. Set it only with the onboard camera on screen. */
+export const shutter: { pressed: PhotoMeta | null } = { pressed: null }
+
 export type PhotoExposure = {
   /** 1 by day; falls to `starlight` in full dark. */
   level: number
@@ -54,12 +57,9 @@ export function currentExposure(): PhotoExposure {
   return photoExposure(sunAt(live.absSeconds, timeTuning).elevation, lightShining(live))
 }
 
-/** Ginny's onboard camera, posed every frame whichever view is on screen. Photos and the frame check use it. */
+/** Ginny's onboard camera, posed every frame whichever view is on screen, for the frame check. Nothing is drawn with it. */
 export function createOnboardCamera(): PerspectiveCamera {
-  const camera = new PerspectiveCamera(cameraTuning.fov, 16 / 9, cameraTuning.near, cameraTuning.far)
-  // The terrain's own layer (see src/scene/sunShadowNode.ts).
-  camera.layers.enable(shadowLayers.terrain)
-  return camera
+  return new PerspectiveCamera(cameraTuning.fov, 16 / 9, cameraTuning.near, cameraTuning.far)
 }
 
 /**
@@ -101,36 +101,6 @@ export function aimOnboard(
     camera.position.z + axes.forward.z * cos - axes.up.z * sin,
   )
   camera.updateMatrixWorld()
-}
-
-type Renderer = { render(scene: Scene, camera: Camera): unknown; domElement: HTMLCanvasElement }
-
-/**
- * Render the scene once from the onboard camera and copy it out, sized for the
- * gallery. Runs inside a frame, before the normal render paints over it, so the
- * screen never shows it. `hide` (Ginny's own body) is left out of the shot.
- */
-export function capturePhoto(
-  gl: Renderer,
-  scene: Scene,
-  camera: PerspectiveCamera,
-  hide: Object3D | null,
-  exposure: PhotoExposure = currentExposure(),
-): { image: HTMLCanvasElement; thumb: HTMLCanvasElement } | null {
-  const source = gl.domElement
-  if (!source.width || !source.height) return null
-  camera.aspect = source.width / source.height
-  camera.updateProjectionMatrix()
-  const wasVisible = hide?.visible ?? false
-  if (hide) hide.visible = false
-  try {
-    gl.render(scene, camera)
-  } finally {
-    if (hide) hide.visible = wasVisible
-  }
-  const image = copyCanvas(source, Math.min(photoTuning.width, source.width), exposure)
-  // The thumbnail comes from the small copy, already darkened: reading the screen back twice is slow.
-  return { image, thumb: copyCanvas(image, photoTuning.thumbWidth) }
 }
 
 export function copyCanvas(source: HTMLCanvasElement, width: number, exposure: PhotoExposure = { level: 1, lit: false }): HTMLCanvasElement {

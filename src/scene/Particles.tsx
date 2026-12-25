@@ -5,8 +5,9 @@ import { Sprite, SpriteNodeMaterial } from 'three/webgpu'
 import { cameraPosition, cameraViewMatrix, cameraWorldMatrix, dot, float, instancedDynamicBufferAttribute, length, mix, normalize, positionView, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
 import { terrainTuning } from '../config/tuning.ts'
 import { terrainHeight } from '../game/terrain.ts'
+import { airLight, lampOnDust } from './airLight.ts'
 import { wisps } from './dustNoise.ts'
-import { particleLight, particleWind, pool, removeParticle } from './particlePool.ts'
+import { particleWind, pool, removeParticle } from './particlePool.ts'
 import { useFlightHud } from './hud.ts'
 import { skyUniforms } from './skyNodes.ts'
 
@@ -17,7 +18,7 @@ const softLeast = 0.15
 
 /** Draws and steps the shared puff pool (particlePool.ts) as one instanced sprite. */
 export function Particles() {
-  const { sprite, offsets, looks, kinds, grounds, light, sun } = useMemo(() => {
+  const { sprite, offsets, looks, kinds, grounds, sun } = useMemo(() => {
     const attributes = (each = 4) => {
       const made = new InstancedBufferAttribute(new Float32Array(max * each), each)
       made.setUsage(DynamicDrawUsage)
@@ -27,13 +28,13 @@ export function Particles() {
     const looks = attributes()
     const kinds = attributes()
     const grounds = attributes(1)
-    const light = uniform(1)
     const sun = uniform(new Vector3(0, 1, 0))
     const material = new SpriteNodeMaterial({ transparent: true, depthWrite: false })
     const place = instancedDynamicBufferAttribute<'vec4'>(offsets, 'vec4')
     const look = instancedDynamicBufferAttribute<'vec4'>(looks, 'vec4')
-    // Its piece of the noise, how far through its life it is, its height as a share of its width, and whether it is dust.
+    // Its piece of the noise, how far through its life it is, its height as a share of its width, and its kind (particlePool.ts).
     const kind = instancedDynamicBufferAttribute<'vec4'>(kinds, 'vec4')
+    const dusty = kind.w.max(0)
     material.positionNode = place.xyz
     // Low puffs lie along the ground: thin from the side, round from above.
     const down = normalize(cameraPosition.sub(place.xyz)).y.abs()
@@ -59,7 +60,9 @@ export function Particles() {
     const facing = dot(face, toSun).mul(0.5).add(0.5)
     const through = dot(normalize(positionView), toSun).max(0).pow(6).mul(0.55)
     const shade = facing.mul(0.62).add(0.56).add(through)
-    material.colorNode = look.xyz.mul(light).mul(mix(1, shade, kind.w))
+    // The sun's side of it matters only as far as there is sun; the landing light reaches all of it.
+    const lit = airLight.sky.mul(airLight.puffs).mul(mix(1, shade, dusty)).add(varying(lampOnDust(place.xyz)))
+    material.colorNode = look.xyz.mul(mix(lit, 1, kind.w.negate().max(0)))
     // Fade where the puff meets the ground, so the flat sprite never shows a hard line where
     // it cuts into the terrain: how far the line of sight still runs to the ground under the
     // puff. Reading the depth buffer instead would copy the whole screen every frame, which
@@ -69,12 +72,12 @@ export function Particles() {
     const clearance = varying(over.div(down.max(0.1)).div(place.w.mul(softShare).add(softLeast))).clamp(0, 1)
     // And where it would fill the screen, right against the camera.
     const close = smoothstep(0.25, 1.1, positionView.z.negate())
-    material.opacityNode = mix(disc, ragged, kind.w).mul(clearance).mul(mix(1, close, kind.w)).mul(look.w)
+    material.opacityNode = mix(disc, ragged, dusty).mul(clearance).mul(mix(1, close, dusty)).mul(look.w)
     const sprite = new Sprite(material)
     sprite.count = 0
     sprite.frustumCulled = false
     sprite.renderOrder = 2
-    return { sprite, offsets, looks, kinds, grounds, light, sun }
+    return { sprite, offsets, looks, kinds, grounds, sun }
   }, [])
 
   useEffect(
@@ -122,14 +125,13 @@ export function Particles() {
       d[k * 4] = pool.seed[k]
       d[k * 4 + 1] = t
       d[k * 4 + 2] = pool.flat[k]
-      d[k * 4 + 3] = pool.dusty[k]
+      d[k * 4 + 3] = pool.kind[k]
       g[k] = terrainHeight(pool.px[k], pool.pz[k], terrainTuning)
     }
     offsets.needsUpdate = true
     looks.needsUpdate = true
     kinds.needsUpdate = true
     grounds.needsUpdate = true
-    light.value = particleLight.value
     sun.value.copy(skyUniforms.sunDirection.value)
     sprite.count = pool.count
     sprite.visible = pool.count > 0

@@ -173,7 +173,7 @@ export function Menu() {
                   Restart game
                 </button>
                 <p className="credit">Helicopter and rover models: NASA/JPL-Caltech<br />
-                  <a href="/stars.txt" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Stars from HYG · CC BY-SA 4.0</a>
+                  <a href="/stars.txt" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Stars from HYG · CC BY-SA 4.0, constellations from d3-celestial, Milky Way from NASA/Goddard SVS</a>
                 </p>
               </nav>
             ) : null}

@@ -24,11 +24,18 @@ export function realSeconds(): number {
   return performance.now() / 1000
 }
 
-/** The hits still shown at real time `now`: each after the sweep reaches it, until showSeconds have passed. */
-export function shownScanHits(pulse: ScanPulse, now = realSeconds()): ScanHit[] {
-  const age = now - pulse.at
-  if (age < 0 || age > scannerTuning.showSeconds || pulse.range <= 0) return []
-  return pulse.hits.filter((hit) => age >= (hit.metres / pulse.range) * scannerTuning.sweepSeconds)
+/** Real seconds since the sweep reached `hit`, or null before it does. */
+export function scanHitAge(pulse: ScanPulse, hit: ScanHit, now = realSeconds()): number | null {
+  if (pulse.range <= 0) return null
+  const age = now - pulse.at - (hit.metres / pulse.range) * scannerTuning.sweepSeconds
+  return age >= 0 ? age : null
+}
+
+/** The one find a pulse marks, the nearest to Ginny when it went out, while its mark shows. */
+export function markedScanHit(pulse: ScanPulse, now = realSeconds()): ScanHit | null {
+  const hit = pulse.hits[0]
+  if (!hit || now - pulse.at > scannerTuning.showSeconds) return null
+  return scanHitAge(pulse, hit, now) == null ? null : hit
 }
 
 /** A hit's marker colour: its material's. */

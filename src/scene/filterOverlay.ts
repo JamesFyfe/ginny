@@ -12,5 +12,8 @@ export const scannerOverlay: { group: Group | null } = { group: null }
 /** The radar's dashes on the ground (RadarMarks.tsx), also left out of photos. */
 export const radarOverlay: { group: Group | null } = { group: null }
 
+/** The star names and constellation lines (starChart.ts), also left out of photos. */
+export const starChartOverlay: { group: Group | null } = { group: null }
+
 /** Where the load on the winch will land (Winch.tsx), also left out of photos. */
 export const winchOverlay: { group: Group | null } = { group: null }

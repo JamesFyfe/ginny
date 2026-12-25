@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { completeMissionNow, createCampaign, stepCampaign, type Campaign } from './campaign.ts'
+import { completeMissionNow, createCampaign, logOffers, stepCampaign, type Campaign } from './campaign.ts'
 import { closeDebrief, fileDebriefs, spendBattery, spendText, waitsForDebrief } from './debrief.ts'
+import { newlyOffered } from './upgrades.ts'
 
 const open = (campaign: Campaign) => campaign.missions.filter((m) => m.status === 'available' || m.status === 'active').map((m) => m.id)
 
@@ -34,6 +35,23 @@ describe('debrief', () => {
     expect(filed.log.at(-1)).toMatchObject({ text: 'Check on Percy complete. Insight +3.', read: true })
     expect(filed.missionSpend['test-flight']).toBeUndefined()
     expect(closeDebrief(filed).debriefs).toHaveLength(0)
+  })
+
+  it('shows the upgrades a mission opened, and files their update as read', () => {
+    // Mission after mission, until one opens something.
+    let start: Campaign = { ...createCampaign(), owned: ['scoop-1', 'backup-cell'] }
+    let done = completeMissionNow(start, open(start)[0])
+    for (let k = 0; k < 20 && newlyOffered(start, done).length === 0; k += 1) {
+      start = done
+      done = completeMissionNow(start, open(start)[0])
+    }
+    const offered = newlyOffered(start, done).map((def) => def.id)
+    const filed = logOffers(start, fileDebriefs(start, done))
+    expect(offered.length).toBeGreaterThan(0)
+    expect(filed.debriefs.at(-1)!.upgrades).toEqual(offered)
+    expect(filed.log.find((item) => item.text.startsWith('New in the workshop'))).toMatchObject({ read: true })
+    // A mission that opens nothing says nothing.
+    expect(fileDebriefs(createCampaign(), completeMissionNow(createCampaign(), 'test-flight')).debriefs[0].upgrades).toBeUndefined()
   })
 
   it('formats the battery used', () => {

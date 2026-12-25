@@ -8,7 +8,7 @@
  * both are up on the first evenings.
  *
  * One thing is not real: Phobos's orbit is tilted (`tiltDeg`), where the real one keeps within
- * 2° of the equator. The game stays in one season, with the sun 10° north, and there the real
+ * 2° of the equator. The game stays in one season, late northern summer with the sun 10° north, and there the real
  * Phobos never comes nearer the sun than 17°: its real crossings come in other seasons. Tilted
  * toward the sun, it crosses the disc every few sols, which the mission "Phobos crosses the
  * sun" needs (src/config/phobosSun.ts), and it still goes through Mars' shadow at night.
@@ -30,6 +30,14 @@ export const marsBody = {
   orbitPerDay: 0.52403,
   pole: [317.681, 52.887],
   equinox: [264.555, -24.42],
+  /**
+   * Where the sun stands among the stars as sol 1 starts: right ascension on Mars, degrees. Not
+   * real: with the sun 10° north it would be about 157. The stars are turned so that one night
+   * shows it all: the middle of the Milky Way from dusk to about 23:30, the Pleiades from about
+   * 23:40 and Orion from about 01:10, each two minutes earlier every sol. The sun, the moons and
+   * the planets do not follow, so the planets stand up to 35° from their own constellations.
+   */
+  sunAmongStars: 265,
 } as const
 
 export type MoonDef = {
@@ -87,9 +95,18 @@ export const skyBodyLook = {
    */
   silhouette: 0.1,
   coveredDisc: 1.4,
-  /** A planet's disc across, as a share of the sky dome's radius, and how much brighter than a star of the same magnitude. */
+  /**
+   * A planet's disc is drawn in a square this wide, as a share of the sky dome's radius, for the
+   * brightest, Venus. It shrinks by `planetShrink` with each magnitude fainter, as the stars do.
+   */
   planetSize: 0.0072,
+  planetShrink: 0.15,
+  /** How much brighter than a star of the same magnitude, and the faintest one's light: enough to glow. */
   planetGain: 0.8,
+  planetLeast: 6,
+  /** The glow round a planet, in every Graphics setting: how many of its squares wide, and its brightness by the disc. */
+  haloSize: 7,
+  haloLight: 0.028,
   /** Earth's Moon beside it: this far off, radians (wider than real, so a zoom can split them), and this share of its light. */
   lunaOffset: 0.0085,
   lunaLight: 0.12,

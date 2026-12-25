@@ -1,62 +1,40 @@
 /**
- * Silhouettes for the horizon ring (config/horizon.ts). Pure: builds unit-ring
- * vertices and the per-vertex values the scene repaints from as the sky changes.
+ * Relief of the mountains on the horizon (config/horizon.ts). Pure: a heightfield
+ * laid out by bearing and distance, seen from the middle of the ring. Every column
+ * of the picture holds the slopes in view there, from the horizon up to the crest.
  */
-import type { HorizonRange, HorizonShield } from '../config/horizon.ts'
+import type { HorizonMassif, HorizonShield } from '../config/horizon.ts'
+import { hash2 } from './noise.ts'
 
 export type HorizonSpec = {
-  radius: number
-  below: number
-  step: number
-  taper: number
-  ranges: readonly HorizonRange[]
-  shields: readonly HorizonShield[]
+  columns: number
+  rows: number
+  steps: number
+  depth: number
+  wavelength: number
+  octaves: number
+  seed: number
+  swell: number
+  swellDepth: number
+  peak: number
+  massifs: readonly HorizonMassif[]
+  shield: HorizonShield
 }
 
-export type HorizonMesh = {
-  /** xyz per vertex, metres, around the origin. */
-  positions: Float32Array
-  /** Per vertex: 0 haze-free rock .. 1 lost in the horizon colour. */
-  haze: Float32Array
-  /** Per vertex: bearing, radians clockwise from north. For sunlit and shaded sides. */
-  bearing: Float32Array
-  indices: Uint32Array
+export type HorizonRelief = {
+  columns: number
+  rows: number
+  /** Elevation of the crest in each column, degrees. Column `i` is centred on bearing (i + 0.5) · 360 / columns. */
+  crest: Float32Array
+  /**
+   * Four values per texel, rows from the horizon up: the slope's normal, x and z in
+   * world space; how far back in the belt it stands, 0..1; the column's crest, as the
+   * tangent of its elevation.
+   */
+  texels: Float32Array
 }
 
 const degrees = Math.PI / 180
-
-function hash1(i: number, seed: number): number {
-  const s = Math.sin(i * 127.1 + seed * 311.7) * 43758.5453
-  return s - Math.floor(s)
-}
-
-/** Smooth noise along the ring, 0..1, with a whole number of cells so it closes up at 360°. */
-function ringNoise(bearing: number, wavelength: number, seed: number): number {
-  const cells = Math.max(3, Math.round(360 / wavelength))
-  const u = (((bearing % 360) + 360) % 360) / (360 / cells)
-  const i = Math.floor(u)
-  const f = u - i
-  const a = hash1(i % cells, seed)
-  const b = hash1((i + 1) % cells, seed)
-  const t = f * f * (3 - 2 * f)
-  return a + (b - a) * t
-}
-
-/** Sharp-crested ridges: folded noise, several octaves. */
-function ridges(bearing: number, wavelength: number, seed: number): number {
-  let sum = 0
-  let weight = 0
-  let amplitude = 1
-  let length = wavelength
-  for (let octave = 0; octave < 4; octave += 1) {
-    const n = ringNoise(bearing, length, seed + octave * 17)
-    sum += (1 - Math.abs(2 * n - 1)) * amplitude
-    weight += amplitude
-    amplitude *= 0.5
-    length *= 0.5
-  }
-  return sum / weight
-}
 
 function smoothstep(edge0: number, edge1: number, value: number): number {
   const t = Math.min(1, Math.max(0, (value - edge0) / (edge1 - edge0)))
@@ -69,96 +47,130 @@ function bearingGap(a: number, b: number): number {
   return d > 180 ? 360 - d : d
 }
 
-/** Peak elevation of a range at a bearing, degrees, or null where the range is absent. */
-export function rangeElevation(range: HorizonRange, bearing: number, taper: number): number | null {
-  let share = 1
-  if (range.arcs) {
-    share = 0
-    for (const arc of range.arcs) {
-      // Unwrap so the bearing falls in [from, from + 360).
-      const b = bearing < arc.from ? bearing + 360 : bearing
-      if (b > arc.to) continue
-      share = Math.max(share, smoothstep(0, taper, Math.min(b - arc.from, arc.to - b)))
-    }
-    if (share <= 0) return null
+/** Gradient noise, about -1..1, that repeats every `period` cells of x. */
+function ringNoise(x: number, y: number, period: number, seed: number): number {
+  const x0 = Math.floor(x)
+  const y0 = Math.floor(y)
+  const fx = x - x0
+  const fy = y - y0
+  const corner = (dx: number, dy: number) => {
+    const turn = 2 * Math.PI * hash2((((x0 + dx) % period) + period) % period, y0 + dy, seed)
+    return Math.cos(turn) * (fx - dx) + Math.sin(turn) * (fy - dy)
   }
-  const crest = ridges(bearing, range.wavelength, range.seed) ** 1.6
-  return (range.base + (range.peak - range.base) * crest) * share
+  const ease = (t: number) => t * t * t * (t * (t * 6 - 15) + 10)
+  const u = ease(fx)
+  const low = corner(0, 0) + (corner(1, 0) - corner(0, 0)) * u
+  const high = corner(0, 1) + (corner(1, 1) - corner(0, 1)) * u
+  return (low + (high - low) * ease(fy)) * 1.5
 }
 
-/** A broad shield volcano: a cliff round its foot, long gentle flanks and a caldera on top. */
-export function shieldElevation(shield: HorizonShield, bearing: number): number | null {
+/** Sharp crests with spurs running off them, 0..1. The small ridges ride on the big ones and leave the valleys smooth. */
+function ridges(bearing: number, away: number, spec: HorizonSpec): number {
+  let sum = 0
+  let weight = 0
+  let amplitude = 1
+  let carried = 1
+  let cells = Math.max(3, Math.round(360 / spec.wavelength))
+  for (let octave = 0; octave < spec.octaves; octave += 1) {
+    const scale = cells / 360
+    const fold = 1 - Math.min(1, Math.abs(ringNoise(bearing * scale, (away / degrees) * scale, cells, spec.seed + octave)))
+    const ridge = fold * fold * carried
+    sum += ridge * amplitude
+    weight += amplitude
+    carried = Math.min(1, ridge * 1.6)
+    amplitude *= 0.42
+    cells *= 2
+  }
+  return sum / weight
+}
+
+/** Elevation of the highest peaks at a bearing, degrees. */
+export function peakAt(spec: HorizonSpec, bearing: number): number {
+  let peak = spec.peak
+  for (const massif of spec.massifs) {
+    const t = bearingGap(bearing, massif.bearing) / massif.halfWidth
+    peak += (massif.peak - spec.peak) * (1 - smoothstep(0.35, 1, t))
+  }
+  return peak
+}
+
+/** A broad shield volcano: long flanks that ease out into the plain, and a caldera on top. */
+export function shieldElevation(shield: HorizonShield, bearing: number): number {
   const t = bearingGap(bearing, shield.bearing) / shield.halfWidth
-  const foot = 0.035
-  if (t >= 1 + foot) return null
-  if (t >= 1) return shield.scarp * (1 - (t - 1) / foot)
-  let e = shield.scarp + (shield.top - shield.scarp) * (1 - t ** 2.2)
-  if (t < shield.caldera) e -= shield.calderaDepth * (1 - (t / shield.caldera) ** 2)
-  // A little roughness so the flanks are not a ruled curve.
-  e += (ringNoise(bearing, 1.6, 71) - 0.5) * 0.05
-  return e
+  if (t >= 1) return 0
+  const dip = t < shield.caldera ? shield.calderaDepth * (1 - (t / shield.caldera) ** 2) : 0
+  return shield.top * (1 - t ** 2.2) * (1 - smoothstep(0.7, 1, t) * 0.6) - dip
 }
 
-/**
- * One strip per range or shield, far ones first: drawn in index order with no
- * depth test, nearer silhouettes cover farther ones. Each column has three
- * vertices: under the horizon, at it, and at the crest.
- */
-export function buildHorizon(spec: HorizonSpec): HorizonMesh {
-  const positions: number[] = []
-  const haze: number[] = []
-  const bearings: number[] = []
-  const indices: number[] = []
-  const columns = Math.round(360 / spec.step)
+/** Elevation of the ground, degrees, `back` of the way through the belt. */
+function elevationAt(spec: HorizonSpec, bearing: number, back: number, peak: number, shield: number): number {
+  const rise = smoothstep(0, 0.2, back) * (0.4 + 0.6 * smoothstep(0.1, 0.75, back))
+  const under = Math.min(1, shield / spec.shield.top)
+  const swells = Math.round(360 / spec.swell)
+  const away = 1 + back * spec.depth
+  const swell = 1 - spec.swellDepth * smoothstep(-0.45, 0.55, ringNoise((bearing * swells) / 360, (away / degrees) * (swells / 360), swells, spec.seed + 40))
+  const range = peak * swell * rise * (0.12 + 0.88 * ridges(bearing, away, spec)) * (1 - 0.55 * under)
+  const flank = shield * smoothstep(0.35, 0.95, back)
+  // A soft maximum: the foothills run up into the flanks without a crease.
+  const blend = 0.25 * Math.min(1, shield)
+  const over = Math.max(0, blend - Math.abs(range - flank))
+  return Math.max(range, flank) + (blend > 0 ? (over * over) / (4 * blend) : 0)
+}
 
-  const strip = (elevationAt: (bearing: number) => number | null, layerHaze: number) => {
-    let previous = -1
-    for (let k = 0; k <= columns; k += 1) {
-      const bearing = k * spec.step
-      const e = elevationAt(bearing % 360)
-      if (e == null || e <= 0) {
-        previous = -1
-        continue
-      }
-      // Fade the foot along with the crest at the ends of partial ranges.
-      // Otherwise their below-horizon strips end in a visible vertical edge.
-      const hazeAtCrest = 1 - (1 - layerHaze) * smoothstep(0, 0.35, e)
-      const first = positions.length / 3
-      const b = bearing * degrees
-      const sx = Math.sin(b)
-      const sz = -Math.cos(b)
-      for (const [elevation, mist] of [
-        [-spec.below, 1],
-        [0, Math.min(1, hazeAtCrest + 0.22)],
-        [e, hazeAtCrest],
-      ] as const) {
-        const a = elevation * degrees
-        const flat = Math.cos(a) * spec.radius
-        positions.push(sx * flat, Math.sin(a) * spec.radius, sz * flat)
-        haze.push(mist)
-        bearings.push(b)
-      }
-      if (previous >= 0) {
-        for (let level = 0; level < 2; level += 1) {
-          const a = previous + level
-          const c = first + level
-          // Wound to face the centre, where the camera is.
-          indices.push(a, a + 1, c, a + 1, c + 1, c)
-        }
-      }
-      previous = first
+export function buildHorizon(spec: HorizonSpec): HorizonRelief {
+  const { columns, rows, steps } = spec
+  const line = steps + 1
+  const across = 360 / columns
+  /** Heights and distances in ring radii. */
+  const heights = new Float32Array(columns * line)
+  const distance = (step: number) => 1 + (step / steps) * spec.depth
+  for (let i = 0; i < columns; i += 1) {
+    const bearing = (i + 0.5) * across
+    const peak = peakAt(spec, bearing)
+    const shield = shieldElevation(spec.shield, bearing)
+    for (let k = 0; k < line; k += 1) {
+      heights[i * line + k] = Math.tan(elevationAt(spec, bearing, k / steps, peak, shield) * degrees) * distance(k)
     }
   }
 
-  const [farthest, ...nearer] = spec.ranges
-  if (farthest) strip((bearing) => rangeElevation(farthest, bearing, spec.taper), farthest.haze)
-  for (const shield of spec.shields) strip((bearing) => shieldElevation(shield, bearing), shield.haze)
-  for (const range of nearer) strip((bearing) => rangeElevation(range, bearing, spec.taper), range.haze)
-
-  return {
-    positions: new Float32Array(positions),
-    haze: new Float32Array(haze),
-    bearing: new Float32Array(bearings),
-    indices: new Uint32Array(indices),
+  const crest = new Float32Array(columns)
+  const texels = new Float32Array(columns * rows * 4)
+  const normal = { x: 0, z: 0 }
+  const normalAt = (i: number, k: number) => {
+    const left = heights[((i + columns - 1) % columns) * line + k]!
+    const right = heights[((i + 1) % columns) * line + k]!
+    const front = Math.max(0, k - 1)
+    const behind = Math.min(steps, k + 1)
+    const along = (right - left) / (2 * across * degrees * distance(k))
+    const away = (heights[i * line + behind]! - heights[i * line + front]!) / (distance(behind) - distance(front))
+    const size = Math.hypot(along, away, 1)
+    const b = (i + 0.5) * across * degrees
+    // East of the bearing is (cos, sin) and straight out is (sin, -cos), in x and z.
+    normal.x = (-along * Math.cos(b) - away * Math.sin(b)) / size
+    normal.z = (-along * Math.sin(b) + away * Math.cos(b)) / size
   }
+
+  for (let i = 0; i < columns; i += 1) {
+    let top = 0
+    for (let k = 0; k < line; k += 1) top = Math.max(top, heights[i * line + k]! / distance(k))
+    crest[i] = Math.atan(top) / degrees
+    // Up the column, the first ground from the front that reaches each row is what shows there.
+    let k = 1
+    for (let j = 0; j < rows; j += 1) {
+      const aim = (top * (j + 0.5)) / rows
+      while (k < steps && heights[i * line + k]! / distance(k) < aim) k += 1
+      const low = heights[i * line + k - 1]! / distance(k - 1)
+      const high = heights[i * line + k]! / distance(k)
+      const share = high > low ? Math.min(1, Math.max(0, (aim - low) / (high - low))) : 1
+      normalAt(i, k - 1)
+      const { x, z } = normal
+      normalAt(i, k)
+      const at = (j * columns + i) * 4
+      texels[at] = x + (normal.x - x) * share
+      texels[at + 1] = z + (normal.z - z) * share
+      texels[at + 2] = (k - 1 + share) / steps
+      texels[at + 3] = top
+    }
+  }
+  return { columns, rows, crest, texels }
 }

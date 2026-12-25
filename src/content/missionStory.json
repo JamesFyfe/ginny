@@ -1,10 +1,10 @@
 {
   "test-flight": {
-    "why": "Percy came down hard. The drivers want to see all six wheels before they try to move.",
-    "learned": "Six wheels, mast and arm all look sound. Percy is fit to drive."
+    "why": "We need a test photo from Ginny's camera. A picture of Percy will also let us check for landing damage.",
+    "learned": "The picture came through sharp and clear. Percy's wheels, mast and arm all look good."
   },
   "five-metre-hop": {
-    "why": "Percy can't see past the next rise. Can Ginny fly in air a hundredth as thick as Earth's?",
+    "why": "The air on Mars is about a hundredth as dense as Earth's. Can Ginny get off the ground?",
     "learned": "Up and down again without a wobble. Ginny flies."
   },
   "first-hop": {
@@ -13,11 +13,11 @@
   },
   "land-on-pad": {
     "why": "Percy's deck has a charger, a workshop and a sample drop-off. Can Ginny land on such a small target?",
-    "learned": "The charger connected. Ginny charges much faster here than on sunlight alone."
+    "learned": "Ginny landed squarely on the pad. Percy's charger can top up the battery much faster than sunlight alone."
   },
   "ventifacts": {
-    "why": "Windblown sand slowly carves grooves in rock. Does a fresh streak in the dust point the same way?",
-    "learned": "The grooves line up with the streak. Wind from the north sweeps dust off the plain and drives sand against the rocks, slowly wearing them down."
+    "why": "Two dark lines wind across the sand ahead. What left those marks?",
+    "learned": "They're dust devil tracks. Spinning columns of air lifted the pale surface dust and exposed the darker sand underneath."
   },
   "backup-cell": {
     "why": "Percy packed a spare battery cell. With a little more charge, Ginny can explore farther from the pad.",
@@ -25,14 +25,14 @@
   },
   "basalt-sand": {
     "why": "Percy's workshop can turn local rock into parts. Let's see what we can make from the black sand on the flats.",
-    "learned": "The workshop can use this sand to make battery cells and landing legs."
+    "learned": "The workshop can use this sand to make battery cells and stronger landing legs."
   },
   "spherule-patch": {
-    "why": "Dark beads lie in drifts across the flats. What made so many of them round?",
-    "learned": "The glass matches rock from the crater to the west. The impact scattered molten rock all the way out here. The workshop can melt the beads into lenses."
+    "why": "Dark beads lie in drifts across the flats. Take a sample back to Percy for analysis.",
+    "learned": "We think a meteorite impact melted the rock and sprayed droplets across the plain. The workshop can melt the beads into lenses."
   },
   "route-bend": {
-    "why": "The butte blocks Percy's view of both routes to the crater. Which side has room for six wheels?",
+    "why": "The butte blocks Percy's route to the crater. Scout ahead to find the safer route.",
     "learned": "Cracks on the south side could trap a wheel. The drivers are taking the north route."
   },
   "float-rock": {
@@ -64,8 +64,8 @@
     "learned": "Even the oldest layers are flat and fine. The mud settled in deep, quiet water."
   },
   "dust-devil": {
-    "why": "A dust devil is crossing Percy's track. What happens to the ground as the column passes?",
-    "learned": "The spinning air lifts pale dust and exposes darker ground. That's how the plain gets its streaks."
+    "why": "We saw the tracks near the landing site. Now we can watch a dust devil at work. Where does the dust rise fastest?",
+    "learned": "Dust races upwards near the base of the column. Higher up, the wind carries the dust sideways across the plain."
   },
   "shore-hill": {
     "why": "How deep was the lake? Minerals at different heights on this hill could tell us where the shoreline was.",

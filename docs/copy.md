@@ -9,6 +9,7 @@ Use this guide for all player-facing text, including missions, menus, the HUD, u
 - **Keep the science credible.** Distinguish observations from possible explanations. A trace of carbon is a finding. Whether life was present is a question.
 - **Use the unnamed science team for story text.** “We” can mean the team and “you” can mean the player. Only name NASA or JPL in factual contexts such as real mission history, credits or an affiliation disclaimer. Never imply endorsement or attribute fictional dialogue or findings to either organisation.
 - **Match the interface.** Start mission cards with the title. Only urgent events get an **Urgent** label above it. Omit location and chapter headings, including during free flight. Workshop cards show the full price in **Insight**. Leave out “X more” and keep the affordability highlight.
+- Never tell the player where we are on Mars or what time of year it is.
 
 ## Mission copy
 
@@ -17,22 +18,22 @@ Give each piece of text one job. Read the card from top to bottom and cut repeat
 | Field | What belongs here |
 | --- | --- |
 | Title | A short name for the task or subject. “A night in the canyon” leaves the morning's finding open. |
-| Why (`why`) | Why the team picked this job now. Aim for one or two sentences. Start with an observation, a question or a practical need. |
+| Why (`why`) | Why the team picked this job now. Use regular type and aim for one or two sentences. Start with an observation, a question or a practical need. |
 | Briefing (`briefing`) | Optional directions, identifying features or a useful tip. Omit the field when the steps are enough. |
 | Steps (`shots[].label`) | Lead with a verb. Name the target and any essential condition the board won't add. Teach unfamiliar controls where needed. |
 | Objective (`objective`) | A one-sentence summary for the mission log. Make it understandable without the checklist. |
 | Analysis (`sample.result`) | What Percy's lab found in the sample. |
 | Debrief (`learned`) | What the evidence means. Answer the opening question as far as the evidence allows. |
 
+Write the analysis and debrief as one short paragraph. Sample missions show both sentences together under **Percy's analysis**. Other missions show the finding without a heading. Never claim a sample matches a site the team hasn't examined.
+
 Use `{dist:site}` and `{dir:site}` for map directions. Give the next location relative to the previous one with `{dist:first>second}` and `{dir:first>second}`. Check the rendered card before adding height bands, live readings, delivery, analysis or sending steps. The board supplies these where applicable.
 
-### Example — Read the wind
+### Example — Lines in the sand
 
-The question is how wind shapes the plain. A warning about an approaching storm would give away a later event.
+> Two dark lines wind across the sand ahead. What left those marks?
 
-> Windblown sand slowly carves grooves in rock. Does a fresh streak in the dust point the same way?
-
-The briefing locates the rocks and the streak. The steps specify where to take each photo. Only after both photos arrive does the team compare the marks and explain the wind direction.
+The briefing locates each line and the steps give the photo requirements. Save the name “dust devil tracks” and the explanation of how the marks formed for the debrief. The player makes a discovery without a warning about future weather.
 
 ## Recommendations for short text
 

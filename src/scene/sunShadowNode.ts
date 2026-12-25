@@ -25,10 +25,29 @@ export type FarShadowOptions = {
   bias: number
   normalBias: number
   radius: number
-  /** The only layer the far map draws: the terrain's. */
-  layer: number
-  /** A layer nothing uses, so the near map keeps its own mask instead of copying the camera's. */
-  nearLayer: number
+}
+
+export type GinnyShadowOptions = {
+  mapSize: number
+  lightDistance: number
+  /** Metres. */
+  bias: number
+  normalBias: number
+  radius: number
+}
+
+/** `near` is a layer nothing uses, so the near map keeps its own mask instead of copying the camera's. */
+export type ShadowLayers = { terrain: number; ginny: number; near: number }
+
+/** A shadow like `shadow` with its own map, drawing only `layer`. */
+function copyShadow(shadow: LightShadow, options: { mapSize: number; bias: number; normalBias: number; radius: number }, layer: number): LightShadow {
+  const copy = shadow.clone()
+  copy.mapSize.set(options.mapSize, options.mapSize)
+  copy.bias = options.bias
+  copy.normalBias = options.normalBias
+  copy.radius = options.radius
+  copy.camera.layers.set(layer)
+  return copy
 }
 
 const corner = new Vector3()
@@ -36,39 +55,57 @@ const lookAt = new Matrix4()
 const toLight = new Matrix4()
 
 /**
- * The sun's shadow from two maps. The near map is the light's own shadow, kept
- * round Ginny every frame (MarsSky.tsx followSunShadow) for her, Percy and the
- * rocks. The far map holds only the terrain over a wide square and is drawn
- * again only when the camera or the sun has moved enough, so ridges, crater rims
+ * The sun's shadow from up to three maps. The near map is the light's own shadow, kept
+ * round the camera every frame (MarsSky.tsx followSunShadow) for Percy and the rocks.
+ * Ginny has a small, fine map of her own, so her thin legs and blades draw a clear
+ * shadow on the pad. The far map (Quality) holds only the terrain over a wide square and
+ * is drawn again only when the camera or the sun has moved enough, so ridges, crater rims
  * and canyon walls cast long shadows for the cost of an occasional extra pass.
- * Each point takes the darker of the two.
+ * Each point takes the darkest of them.
  */
 export class SunShadowNode extends ShadowBaseNode {
   private readonly near: ShadowCaster
-  private readonly far: ShadowCaster
-  private readonly nearNode: Node<'vec4'>
-  private readonly farNode: Node<'vec4'>
-  private readonly options: FarShadowOptions
+  private readonly ginny: ShadowCaster
+  private readonly far: ShadowCaster | null
+  private readonly nodes: Node<'vec4'>[]
+  private readonly farOptions: FarShadowOptions | null
+  private readonly ginnyOptions: GinnyShadowOptions
   private readonly lastCentre = new Vector3(Number.NaN, 0, 0)
   private readonly lastSun = new Vector3()
 
-  constructor(light: DirectionalLight, options: FarShadowOptions) {
+  constructor(light: DirectionalLight, layers: ShadowLayers, ginny: GinnyShadowOptions, far: FarShadowOptions | null) {
     super(light)
-    this.options = options
+    this.farOptions = far
+    this.ginnyOptions = ginny
     this.near = new ShadowCaster(light.shadow)
-    // Terrain draws only into the far map.
+    // The terrain and Ginny draw only into their own maps.
     light.shadow.camera.layers.set(0)
-    light.shadow.camera.layers.enable(options.nearLayer)
-    const farShadow = light.shadow.clone()
-    farShadow.mapSize.set(options.mapSize, options.mapSize)
-    farShadow.bias = options.bias
-    farShadow.normalBias = options.normalBias
-    farShadow.radius = options.radius
-    farShadow.autoUpdate = false
-    farShadow.camera.layers.set(options.layer)
-    this.far = new ShadowCaster(farShadow)
-    this.nearNode = shadow(this.near as unknown as DirectionalLight, light.shadow) as unknown as Node<'vec4'>
-    this.farNode = shadow(this.far as unknown as DirectionalLight, farShadow) as unknown as Node<'vec4'>
+    light.shadow.camera.layers.enable(layers.near)
+    this.ginny = new ShadowCaster(copyShadow(light.shadow, ginny, layers.ginny))
+    this.far = far && new ShadowCaster(copyShadow(light.shadow, far, layers.terrain))
+    if (this.far) this.far.shadow.autoUpdate = false
+    this.nodes = this.casters().map((caster) => shadow(caster as unknown as DirectionalLight, caster.shadow) as unknown as Node<'vec4'>)
+  }
+
+  private casters(): ShadowCaster[] {
+    return this.far ? [this.near, this.ginny, this.far] : [this.near, this.ginny]
+  }
+
+  /** Keep Ginny's map round `centre`, her middle, for the sun in `sunDirection`. It reaches `drop` metres past her, to the ground. */
+  followGinny(centre: Vector3, sunDirection: Vector3, halfSize: number, drop: number) {
+    const o = this.ginnyOptions
+    const { ginny } = this
+    ginny.target.position.copy(centre)
+    ginny.position.copy(centre).addScaledVector(sunDirection, o.lightDistance)
+    ginny.updateMatrixWorld()
+    ginny.target.updateMatrixWorld()
+    const camera = ginny.shadow.camera as OrthographicCamera
+    camera.left = camera.bottom = -halfSize
+    camera.right = camera.top = halfSize
+    camera.near = 1
+    camera.far = o.lightDistance + halfSize + drop
+    camera.updateProjectionMatrix()
+    ginny.shadow.bias = -o.bias / (camera.far - camera.near)
   }
 
   /**
@@ -76,13 +113,13 @@ export class SunShadowNode extends ShadowBaseNode {
    * `sunDirection`, and draw it again, if either has moved past the limits.
    */
   follow(centre: Vector3, sunDirection: Vector3, moveBy: number, turnBy: number, force = false) {
+    const { far, farOptions: o } = this
+    if (!far || !o) return
     const moved = !(this.lastCentre.distanceTo(centre) < moveBy)
     const turned = this.lastSun.dot(sunDirection) < Math.cos(turnBy)
     if (!force && !moved && !turned) return
     this.lastCentre.copy(centre)
     this.lastSun.copy(sunDirection)
-    const o = this.options
-    const far = this.far
     far.target.position.copy(centre)
     far.position.copy(centre).addScaledVector(sunDirection, o.lightDistance)
     far.updateMatrixWorld()
@@ -122,12 +159,12 @@ export class SunShadowNode extends ShadowBaseNode {
     // With no parameters, TSL hands the function the builder.
     return Fn((inner: unknown) => {
       this.setupShadowPosition(inner as NodeBuilder)
-      return min(this.nearNode, this.farNode)
+      return this.nodes.reduce((darkest, node) => min(darkest, node))
     })()
   }
 
   build(builder: NodeBuilder, output?: string | null) {
-    // Run updateBefore ahead of the two shadow nodes.
+    // Run updateBefore ahead of the shadow nodes.
     ;(builder as NodeBuilder & { addSequentialNode(node: object): void }).addSequentialNode(this)
     return super.build(builder, output)
   }
@@ -136,7 +173,7 @@ export class SunShadowNode extends ShadowBaseNode {
     const light = this.light as DirectionalLight
     const parent = light.parent
     if (!parent) return undefined
-    for (const caster of [this.near, this.far]) {
+    for (const caster of this.casters()) {
       if (caster.parent === null) {
         parent.add(caster.target)
         parent.add(caster)
@@ -151,11 +188,12 @@ export class SunShadowNode extends ShadowBaseNode {
   }
 
   dispose() {
-    for (const caster of [this.near, this.far]) {
+    for (const caster of this.casters()) {
       caster.parent?.remove(caster.target)
       caster.parent?.remove(caster)
     }
-    this.far.shadow.dispose()
+    this.ginny.shadow.dispose()
+    this.far?.shadow.dispose()
     super.dispose()
   }
 }

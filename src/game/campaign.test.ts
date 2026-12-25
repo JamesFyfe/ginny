@@ -221,7 +221,7 @@ describe('test flight loop', () => {
 
 describe('missions in general', () => {
   const tracksReady = () => focusMission(withComplete(createCampaign(), padToTracks), 'ventifacts')
-  const over = (id: 'ventifacts' | 'tracks-2', back?: number) => trackView(id, back)
+  const over = (id: 'tracks-1' | 'tracks-2', back?: number) => trackView(id, back)
 
   it('pays a survey only when the last of its files reaches the rover', () => {
     let campaign = tracksReady()
@@ -229,10 +229,10 @@ describe('missions in general', () => {
     // Out of order: just a picture, counted for nothing.
     expect(takePhoto(campaign, over('tracks-2')).files).toEqual([])
     // Beyond the reach for a subject that size: the hint says why, for the mission it was lined up for.
-    const far = takePhoto(campaign, over('ventifacts', 25))
+    const far = takePhoto(campaign, over('tracks-1', 125))
     expect(far.files).toEqual([])
-    expect(far.hint).toMatch(/^Read the wind: Ventifacts is .* away/)
-    campaign = takePhoto(campaign, over('ventifacts'))
+    expect(far.hint).toMatch(/^Lines in the sand: First dark line is .* away/)
+    campaign = takePhoto(campaign, over('tracks-1'))
     expect(campaign.files).toHaveLength(1)
     // Pictures wait until every shot for the mission is in.
     expect(campaign.outbound).toHaveLength(0)
@@ -255,7 +255,7 @@ describe('missions in general', () => {
   })
 
   it('keeps the current mission\'s pictures and will not focus a locked one', () => {
-    let campaign = takePhoto(tracksReady(), over('ventifacts'))
+    let campaign = takePhoto(tracksReady(), over('tracks-1'))
     expect(status(campaign, 'ventifacts')).toBe('active')
     expect(focusMission(campaign, 'backup-cell')).toBe(campaign)
     expect(campaign.missions.find((mission) => mission.id === 'ventifacts')?.taken).toEqual([0])
@@ -264,7 +264,7 @@ describe('missions in general', () => {
 
   it('counts a picture for the current chain mission', () => {
     const campaign = tracksReady()
-    const shot = takePhoto(campaign, over('ventifacts'))
+    const shot = takePhoto(campaign, over('tracks-1'))
     expect(status(shot, 'ventifacts')).toBe('active')
     expect(status(shot, 'backup-cell')).toBe('locked')
   })
@@ -403,10 +403,10 @@ describe('played sleep', () => {
   })
 })
 
-/** Both photos of Read the wind queued, as if taken and the craft then parked far from the rover. */
+/** Both photos of Lines in the sand queued, as if taken and the craft then parked far from the rover. */
 function tracksReadyFar(): Campaign {
   let campaign = focusMission(withComplete(createCampaign(), ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad']), 'ventifacts')
-  for (const id of ['ventifacts', 'tracks-2'] as const) campaign = takePhoto(campaign, trackView(id))
+  for (const id of ['tracks-1', 'tracks-2'] as const) campaign = takePhoto(campaign, trackView(id))
   expect(campaign.outbound).toHaveLength(2)
   return campaign
 }
@@ -555,9 +555,9 @@ describe('unsaved progress', () => {
 })
 
 /** `back` m south of a track site and trackAgl up, the camera on the tracks. */
-/** Lined up on one of Read the wind's subjects: low beside the rocks, or high over the streak. */
-function trackView(id: 'ventifacts' | 'tracks-2', back = id === 'ventifacts' ? 6 : 20): ShutterContext {
-  const trackAgl = id === 'ventifacts' ? 4 : 22
+/** Lined up on the middle of either dark line. */
+function trackView(id: 'tracks-1' | 'tracks-2', back = 20): ShutterContext {
+  const trackAgl = 22
   const site = sites[id]
   const ground = terrainHeight(site.x, site.z, terrainTuning)
   return shotAt(trackAgl, {
@@ -601,10 +601,10 @@ describe('departure news', () => {
 
 describe('a picture that does not count', () => {
   it('names the mission whose shot Ginny was lining up, not the one on the board', () => {
-    // Read the wind on the board; Ginny is lining up the grooved rocks, too far off.
+    // Lines in the sand on the board; Ginny is lining up the first dark line, too far off.
     const campaign = focusMission(withComplete(createCampaign(), ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad']), 'ventifacts')
-    const far = takePhoto(campaign, trackView('ventifacts', 25))
-    expect(far.hint).toMatch(/^Read the wind: /)
+    const far = takePhoto(campaign, trackView('tracks-1', 125))
+    expect(far.hint).toMatch(/^Lines in the sand: /)
     // A casual picture far from any shot says nothing.
     const casual = takePhoto(campaign, shotAt(20, { x: 400, z: 400 }))
     expect(casual.hintId).toBe(campaign.hintId)

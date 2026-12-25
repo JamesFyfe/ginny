@@ -7,3 +7,30 @@ https://creativecommons.org/licenses/by-sa/4.0/
 Ginny keeps stars through apparent magnitude 6 that rise at Jezero crater on
 Mars (18.4 degrees north), excluding the Sun. Coordinates are rounded in degrees and B-V
 colour indices are rounded with a default of 0.4 for missing values.
+
+The constellation lines and the places of their names are adapted from d3-celestial.
+https://github.com/ofrohn/d3-celestial
+
+Ginny keeps the better known constellations that rise at Jezero crater. Licence:
+
+Copyright (c) 2015, Olaf Frohn
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+The Milky Way is adapted from Deep Star Maps 2020, NASA/Goddard Space Flight Center
+Scientific Visualization Studio. Gaia DR2: ESA/Gaia/DPAC.
+https://svs.gsfc.nasa.gov/4851/
+
+Ginny's copy is smaller and keeps only the band, with single stars and the even glow of the rest
+of the sky taken out and the colours strengthened. A second picture, from the largest of the
+maps, holds the fine detail a zoom shows. The faint stars drawn over it are not a
+catalog: they are scattered by how bright the picture is.

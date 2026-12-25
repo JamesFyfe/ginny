@@ -19,9 +19,9 @@ function fromEquator(hour: number, declination: number, latitude: number): Vec3 
   }
 }
 
-/** How far along its yearly path the sun is: its declination says. Radians from the spring equinox. */
+/** How far along its yearly path the sun is: its declination says, in late northern summer. Radians from the spring equinox. */
 function sunAlongPath(config: TimeConfig): number {
-  return Math.asin(clamp(Math.sin(config.declination) / Math.sin(marsBody.tiltDeg * rad), -1, 1))
+  return Math.PI - Math.asin(clamp(Math.sin(config.declination) / Math.sin(marsBody.tiltDeg * rad), -1, 1))
 }
 
 /** Right ascension on Mars of a place `along` the sun's path, radians. */
@@ -49,8 +49,8 @@ export function marsPlace(ra: number, dec: number): { ascension: number; declina
 }
 
 /** The right ascension on Mars that is due south, radians. Sol 1 starts with the sun due north, below ground. */
-export function starsTurn(absSeconds: number, config: TimeConfig): number {
-  return ascensionOf(sunAlongPath(config)) - Math.PI + ((marsBody.spinPerDay * absSeconds) / daySeconds) * rad
+export function starsTurn(absSeconds: number): number {
+  return (marsBody.sunAmongStars - 180 + (marsBody.spinPerDay * absSeconds) / daySeconds) * rad
 }
 
 /** The sun's hour angle, radians west of south. */

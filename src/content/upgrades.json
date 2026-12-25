@@ -30,10 +30,10 @@
     "id": "scanner-1",
     "name": "Resource scanner",
     "part": "scanner",
-    "description": "Press G from any view to mark every deposit in sight within 150 m. Hills hide what is behind them, so climb first.",
+    "description": "Press G from any view to find the deposits in sight within 150 m and mark the nearest. Hills hide what is behind them, so climb first.",
     "cost": 15,
     "after": "basalt-sand",
-    "howTo": "Resource scanner fitted. Press G, from any view, to mark every deposit within {range} that Ginny has a clear line to. Hills hide what is behind them, so climb to find more. Marks show in flight, on the compass and on the map.",
+    "howTo": "Resource scanner fitted. Press G, from any view, to find every deposit within {range} that Ginny has a clear line to. Hills hide what is behind them, so climb to find more. The nearest one stays marked in flight, on the compass and on the map.",
     "effects": {
       "scanRange": 150,
       "massKg": 0.005
@@ -47,7 +47,7 @@
     "cost": 45,
     "after": "ripples",
     "software": true,
-    "howTo": "Long-range scanner fitted. G now marks every deposit in sight within {range}, and the onboard camera (C) outlines deposits by colour.",
+    "howTo": "Long-range scanner fitted. G now finds every deposit in sight within {range}, and the onboard camera (C) outlines deposits by colour.",
     "effects": {
       "scanRange": 400,
       "mineralFilter": 1

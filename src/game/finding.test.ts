@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { sites } from '../config/sites.ts'
 import { formatBriefingDist, formatCompassDist, insideSearchArea, roundMissionMetres, searchAreaFor, searchMark } from './finding.ts'
 import type { ShotDef } from './mission.ts'
+import { trackForSite } from './siteGround.ts'
 
 describe('coarse mission distance', () => {
   it('shows <50 inside 50 m, nearest 50 m from 50–300 m, nearest 100 m above 300 m', () => {
@@ -38,6 +39,11 @@ describe('search area', () => {
     expect(area!.radius).toBeGreaterThan(3)
     expect(insideSearchArea(sites['first-hop'].x, sites['first-hop'].z, area!)).toBe(true)
     expect(insideSearchArea(sites['first-hop'].x + area!.radius + 1, sites['first-hop'].z, area!)).toBe(false)
+  })
+
+  it.each(['tracks-1', 'tracks-2'])('includes the full length of %s in the search area', (site) => {
+    const area = searchAreaFor({ label: 'Line', site, landed: false, bytes: 1, frame: 'site' })!
+    expect(trackForSite(site)!.every(({ x, z }) => insideSearchArea(x, z, area))).toBe(true)
   })
 
   it('grows with a large subject, and skips Percy', () => {

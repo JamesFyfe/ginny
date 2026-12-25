@@ -14,6 +14,7 @@ import {
   isNight,
   lockReasons,
   shotRadius,
+  shotDistance,
   markComplete,
   missionById,
   missions,
@@ -27,6 +28,7 @@ import {
   type ShotDef,
   type ShutterContext,
 } from './mission.ts'
+import { trackForSite } from './siteGround.ts'
 
 const rover = { x: -2, z: -3 }
 
@@ -206,7 +208,7 @@ describe('parseMissions', () => {
         expect(shot.bytes).toBeGreaterThan(0)
       }
     }
-    expect(def('ventifacts').shots.map((shot) => shot.site)).toEqual(['ventifacts', 'tracks-2'])
+    expect(def('ventifacts').shots.map((shot) => shot.site)).toEqual(['tracks-1', 'tracks-2'])
     expect(def('butte-lookout')).toMatchObject({ stop: 2, requires: ['rounded-pebbles'], upgrades: [] })
     // The float rock is cleared by the rotor wash, then a picture from the ground or the air; the spherules are a sample only.
     expect(def('float-rock')).toMatchObject({ upgrades: [], requires: ['route-bend'] })
@@ -217,7 +219,7 @@ describe('parseMissions', () => {
     expect(def('ventifacts').shots[1]).toMatchObject({ minAgl: 20, reach: 35 })
     expect(def('spherule-patch').shots).toEqual([expect.objectContaining({ sample: 'scoop' })])
     expect(def('land-on-pad').shots[0]).toMatchObject({ arrive: true, fromPad: true })
-    expect(def('land-on-pad').shots[1]).toMatchObject({ check: 'charge', chargeFraction: 0.9 })
+    expect(def('land-on-pad').shots[1]).toMatchObject({ check: 'charge', chargeFraction: 0.8 })
     expect(def('five-metre-hop').shots).toEqual([
       expect.objectContaining({ check: 'reach', reachAgl: 5 }),
       expect.objectContaining({ arrive: true, ground: true }),
@@ -414,7 +416,7 @@ describe('mission flow', () => {
     let states = active()
     expect(openShots(tracks, stateOf(states))).toEqual([0])
     const early = judgeMissionShot(tracks, stateOf(states), facing('tracks-2', 22))
-    expect(early).toMatchObject({ ok: false, message: expect.stringMatching(/^Ventifacts is/) })
+    expect(early).toMatchObject({ ok: false, message: expect.stringMatching(/^First dark line is/) })
     states = recordShot(states, tracks, 0)
     expect(judgeMissionShot(tracks, stateOf(states), facing('tracks-2', 22))).toEqual({
       ok: true,
@@ -591,12 +593,32 @@ describe('framing a site: in the picture, close up or whole', () => {
     expect(judgeShot(chain, away)).toMatchObject({ reason: 'not-in-frame' })
   })
 
-  it('counts a ventifact picture only from within 10 m in 3D', () => {
-    const ventifacts = def('ventifacts').shots[0]
-    expect(ventifacts.maxAgl).toBeUndefined()
-    expect(ventifacts.reach).toBe(10)
-    expect(judgeShot(ventifacts, facing('ventifacts', 4, 6))).toEqual({ ok: true })
-    expect(judgeShot(ventifacts, facing('ventifacts', 8, 20))).toMatchObject({ reason: 'too-far' })
+  it.each(def('ventifacts').shots)('accepts a photo anywhere along $site, including both ends', (shot) => {
+    const points = trackForSite(shot.site!)!
+    const a = points[5]
+    const b = points[6]
+    const between = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 }
+    for (const { x, z } of [points[0], between, points[Math.floor(points.length / 2)], points.at(-1)!]) {
+      const ground = terrainHeight(x, z, terrainTuning)
+      const down = (agl: number) => ctx({ x, z, agl, view: { x, y: ground + agl, z, dx: 0, dy: -1, dz: 0 } })
+      expect(shotDistance(shot, down(25))).toBeCloseTo(0)
+      expect(judgeShot(shot, down(20))).toEqual({ ok: true })
+      expect(judgeShot(shot, down(34.9))).toEqual({ ok: true })
+      expect(judgeShot(shot, down(19))).toMatchObject({ reason: 'too-low' })
+      expect(judgeShot(shot, down(37))).toMatchObject({ reason: 'too-far' })
+      const away = down(25)
+      away.view = { ...away.view!, dy: 1 }
+      expect(judgeShot(shot, away)).toMatchObject({ reason: 'not-in-frame' })
+    }
+  })
+
+  it('counts a tilted view of a different stretch when the nearest point is outside the picture', () => {
+    const shot = def('ventifacts').shots[0]
+    const points = trackForSite(shot.site!)!
+    const { x, z } = points[0]
+    const aim = points[18]
+    const view = lookAt(x, terrainHeight(x, z, terrainTuning) + 22, z, aim.x, terrainHeight(aim.x, aim.z, terrainTuning), aim.z)
+    expect(judgeShot(shot, ctx({ x, z, agl: 22, view }))).toEqual({ ok: true })
   })
 
   it('wants the whole subject when the shot says so', () => {

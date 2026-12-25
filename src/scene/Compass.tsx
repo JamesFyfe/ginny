@@ -3,11 +3,11 @@ import { formatCompassDist } from '../game/finding.ts'
 
 /**
  * A heading-up compass. The top of the dial is where the camera is looking; the
- * card turns underneath. Ginny's craft mark turns to her nose. An orange tick
- * on the rim points at Percy when she is more than 5 m away, a blue one at the
+ * card turns underneath. Ginny's craft mark turns to her nose. A blue tick
+ * on the rim points at Percy when she is more than 5 m away, an orange one at the
  * board's mission target when it has a place to go, and a dot in its own colour
- * at each waypoint, a diamond at the patch the next upgrade needs, and a hollow ring at each deposit the
- * last Resource scanner pulse found. Mission distance is coarse; the pip hides
+ * at each waypoint, a diamond at the patch the next upgrade needs, and a hollow ring at the deposit the
+ * last Resource scanner pulse marked. Mission distance is coarse; the pip hides
  * once Ginny is inside the search area.
  */
 
@@ -29,8 +29,8 @@ type CompassProps = {
   waypoints?: readonly (CompassMark & { color: string; label: string })[]
   /** The nearest patch the next upgrade needs, in its material's colour. */
   goal?: (CompassMark & { color: string; label: string }) | null
-  /** Deposits the last scanner pulse found, each in its material's colour, nearest first. */
-  scans?: readonly (CompassMark & { color: string; label: string })[]
+  /** The deposit the last scanner pulse marked, in its material's colour. */
+  scan?: (CompassMark & { color: string; label: string }) | null
   /** Where the wind blows from, degrees clockwise from north, and its speed. */
   wind: { fromDeg: number; speed: number }
 }
@@ -69,7 +69,12 @@ function GoalPip({ mark, heading }: { mark: CompassMark & { color: string }; hea
   return <path className="compass-patch" d={`M${at.x} ${at.y - 4.5}L${at.x + 4.5} ${at.y}L${at.x} ${at.y + 4.5}L${at.x - 4.5} ${at.y}Z`} style={{ fill: mark.color }} />
 }
 
-export function Compass({ headingDeg, craftHeadingDeg, percy, mission, waypoints = [], goal = null, scans = [], wind }: CompassProps) {
+function ScanPip({ mark, heading }: { mark: CompassMark & { color: string }; heading: number }) {
+  const at = polar(mark.bearing - heading, rim + 1)
+  return <circle className="compass-scan" cx={at.x} cy={at.y} r={2.6} style={{ stroke: mark.color }} />
+}
+
+export function Compass({ headingDeg, craftHeadingDeg, percy, mission, waypoints = [], goal = null, scan = null, wind }: CompassProps) {
   const heading = ((headingDeg % 360) + 360) % 360
   const craftTurn = ((((craftHeadingDeg - heading) % 360) + 360) % 360)
   const ticks = Array.from({ length: 24 }, (_, i) => i * 15)
@@ -104,10 +109,7 @@ export function Compass({ headingDeg, craftHeadingDeg, percy, mission, waypoints
           const at = polar(mark.bearing - heading, rim + 1)
           return <circle key={index} className="compass-waypoint" cx={at.x} cy={at.y} r={3.2} style={{ fill: mark.color }} />
         })}
-        {scans.map((mark, index) => {
-          const at = polar(mark.bearing - heading, rim + 1)
-          return <circle key={`scan-${index}`} className="compass-scan" cx={at.x} cy={at.y} r={2.6} style={{ stroke: mark.color }} />
-        })}
+        {scan ? <ScanPip mark={scan} heading={heading} /> : null}
         {goal ? <GoalPip mark={goal} heading={heading} /> : null}
         {mission ? <Pip mark={mission} heading={heading} className="compass-pip goal" /> : null}
         {percy ? <Pip mark={percy} heading={heading} className="compass-pip percy" /> : null}
@@ -135,10 +137,9 @@ export function Compass({ headingDeg, craftHeadingDeg, percy, mission, waypoints
             {mark.label} {formatMetres(mark.metres)}
           </span>
         ))}
-        {scans.length > 0 ? (
-          <span className="compass-key scan" style={{ ['--waypoint' as string]: scans[0].color }}>
-            Scan: {scans[0].label} {formatMetres(scans[0].metres)}
-            {scans.length > 1 ? ` +${scans.length - 1}` : ''}
+        {scan ? (
+          <span className="compass-key scan" style={{ ['--waypoint' as string]: scan.color }}>
+            Scan: {scan.label} {formatMetres(scan.metres)}
           </span>
         ) : null}
         <span className="compass-key wind">

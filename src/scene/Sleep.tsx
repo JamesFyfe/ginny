@@ -1,9 +1,7 @@
 import { useEffect, useMemo } from 'react'
-import { timeTuning } from '../config/time.ts'
 import { shortestOffer, sleepOffers } from '../game/sleep.ts'
 import type { SleepGoal } from '../game/campaign.ts'
 import { upgradeById } from '../game/upgrades.ts'
-import { clockAt, formatLocalTime } from '../game/time.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useSandbox } from '../state/sandbox.ts'
 import { useFlightHud } from './hud.ts'
@@ -101,18 +99,13 @@ export function SleepPrompt() {
         aria-label="Wake up"
       >
         <span className="sleep-moon" aria-hidden="true" />
-        <span className="sleep-card-lines">
-          <span className="sleep-card-action">{sleepingToward[sleeping.goal]}</span>
-          <span className="sleep-card-reason">Click to wake</span>
-        </span>
+        <span className="sleep-card-action">{sleepingToward[sleeping.goal]}</span>
         <kbd className="sleep-card-key">Z</kbd>
       </button>
     )
   }
 
   if (!first) return null
-  const wakeAt = first.goal === 'sunrise' || first.goal === 'dark' ? formatLocalTime(clockAt(live.absSeconds + first.gameSeconds, timeTuning)) : null
-  const reason = first.reason || (wakeAt ? `Wake at ${wakeAt}` : '')
   return (
     <button
       type="button"
@@ -124,7 +117,7 @@ export function SleepPrompt() {
       <span className="sleep-moon" aria-hidden="true" />
       <span className="sleep-card-lines">
         <span className="sleep-card-action">{first.action}</span>
-        {reason ? <span className="sleep-card-reason">{reason}</span> : null}
+        {first.note ? <span className="sleep-card-note">{first.note}</span> : null}
       </span>
       <kbd className="sleep-card-key">Z</kbd>
     </button>
@@ -135,9 +128,9 @@ const sleepingToward: Record<SleepGoal, string> = {
   sunrise: 'Sleeping until morning',
   dark: 'Sleeping until dark',
   charge: 'Sleeping until charged',
-  send: 'Sleeping until sent',
+  send: 'Sleeping until the files are sent',
   parked: 'Sleeping while Percy drives',
-  analysis: 'Sleeping until the result',
+  analysis: "Sleeping until Percy's analysis is done",
   storm: 'Sleeping through the storm',
   crossing: 'Sleeping until Phobos is near the sun',
   install: 'Fitting the upgrade',

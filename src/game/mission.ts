@@ -10,6 +10,7 @@ import { terrainTuning } from '../config/tuning.ts'
 import { resolveBriefing, roundMissionMetres } from './briefing.ts'
 import { groundInView } from './groundInView.ts'
 import { craterPartAt, craterParts, type CraterPart } from './map.ts'
+import { nearestOnTrack, trackForSite } from './siteGround.ts'
 import { terrainHeight } from './terrain.ts'
 import { parseWork, type WorkStep } from './workSteps.ts'
 import { nextCrossing, sunHidden } from './phobosSun.ts'
@@ -1092,23 +1093,28 @@ function defaultReach(shot: ShotDef): number {
 
 /**
  * Where a shot has to be taken from or of, or null for anywhere. A framed picture's
- * target is its subject (Percy, wherever it is), and its radius is the reach.
+ * target is its subject. For long tracks, pass the observer's position to get
+ * the closest point along the line instead of the map anchor.
  */
 export function shotTarget(
   shot: ShotDef,
   rover: { x: number; z: number },
   dustDevil?: { x: number; z: number },
+  from?: { x: number; z: number },
 ): ShotTarget | null {
   if (shot.frame === roverSite) return { x: rover.x, z: rover.z, label: 'The rover' }
   if (shot.frame === dustDevilFrame) return dustDevil ? { x: dustDevil.x, z: dustDevil.z, label: 'The dust devil' } : null
   if (!shot.site) return null
   if (shot.site === roverSite) return { x: rover.x, z: rover.z, label: 'The rover' }
   const site = siteById(shot.site)
-  return site ? { x: site.x, z: site.z, label: site.label } : null
+  if (!site) return null
+  const track = site.kind === 'tracks' && trackForSite(site.id)
+  const point = track && from ? nearestOnTrack(from, track) : site
+  return { x: point.x, z: point.z, label: site.label }
 }
 
 export function shotDistance(shot: ShotDef, ctx: Pick<ShutterContext, 'x' | 'z' | 'rover' | 'dustDevil'>): number | null {
-  const target = shotTarget(shot, ctx.rover, ctx.dustDevil)
+  const target = shotTarget(shot, ctx.rover, ctx.dustDevil, ctx)
   return target ? Math.hypot(ctx.x - target.x, ctx.z - target.z) : null
 }
 
@@ -1176,7 +1182,7 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   if (!shot.landed && !shot.orLanded && !shot.sample && !ctx.airborne) {
     return { ok: false, reason: 'lift-off', message: `Lift off first. ${what} is taken in the air.` }
   }
-  const target = shotTarget(shot, ctx.rover, ctx.dustDevil)
+  const target = shotTarget(shot, ctx.rover, ctx.dustDevil, ctx)
   const radius = shotRadius(shot, ctx.radiusScale)
   // Any deposit of the mission's material will do, wherever it is.
   const onPatch = shot.patch !== undefined && ctx.patch?.material === shot.patch
@@ -1308,7 +1314,7 @@ function judgePart(shot: ShotDef, part: CraterPart, ctx: ShutterContext): ShotVe
 
 /** Whether the camera points at a shot's place: its bearing within the frame, as it looks on screen. */
 export function aimedAt(shot: ShotDef, ctx: ShutterContext): boolean {
-  const target = shotTarget(shot, ctx.rover, ctx.dustDevil)
+  const target = shotTarget(shot, ctx.rover, ctx.dustDevil, ctx)
   const view = ctx.view
   if (!target || !view) return false
   const x = target.x - view.x
@@ -1444,8 +1450,38 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   const view = ctx.view
   const subject = shotSubject(shot, ctx)
   if (!subject) return { ok: true }
+  if (!view) return { ok: false, reason: 'not-in-frame', message: `Put ${subject.label} in the picture.` }
+  const track = shot.site && siteById(shot.site)?.kind === 'tracks' && trackForSite(shot.site)
+  if (!track) return judgePoint(shot, ctx, view, subject)
+
+  // The nearest stretch can lie between samples or outside a tilted camera's view.
+  const height = shot.subjectHeight ?? missionTuning.subjectHeight
+  const nearestPoint = nearestOnTrack(view, track)
+  const nearest = judgePoint(shot, ctx, view, {
+    ...nearestPoint, y: terrainHeight(nearestPoint.x, nearestPoint.z, terrainTuning) + height, label: subject.label,
+  })
+  if (nearest.ok) return nearest
+  const reach = shotRadius(shot, ctx.radiusScale) ?? Infinity
+  for (const point of track) {
+    if (Math.hypot(point.x - view.x, point.z - view.z) > reach) continue
+    const y = trackGround(point) + height
+    if (judgePoint(shot, ctx, view, { ...point, y, label: subject.label }).ok) return { ok: true }
+  }
+  return nearest
+}
+
+// The HUD and saved-photo checks repeatedly scan the same terrain samples.
+const trackHeights = new WeakMap<{ x: number; z: number }, number>()
+function trackGround(point: { x: number; z: number }): number {
+  const cached = trackHeights.get(point)
+  if (cached !== undefined) return cached
+  const y = terrainHeight(point.x, point.z, terrainTuning)
+  trackHeights.set(point, y)
+  return y
+}
+
+function judgePoint(shot: ShotDef, ctx: ShutterContext, view: CameraView, subject: ShotTarget & { y: number }): ShotVerdict {
   const name = subject.label
-  if (!view) return { ok: false, reason: 'not-in-frame', message: `Put ${name} in the picture.` }
   const tx = subject.x - view.x
   const ty = subject.y - view.y
   const tz = subject.z - view.z

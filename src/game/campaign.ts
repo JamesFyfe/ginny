@@ -565,7 +565,7 @@ export function cloneWork(from: Pick<Campaign, 'work' | 'surveys' | 'cargo' | 'p
 }
 
 function cloneDebrief(item: Debrief): Debrief {
-  return { ...item, materials: { ...item.materials }, team: [...item.team] }
+  return { ...item, materials: { ...item.materials }, team: [...item.team], ...(item.upgrades ? { upgrades: [...item.upgrades] } : {}) }
 }
 
 export function formatDuration(seconds: number): string {
@@ -1893,11 +1893,14 @@ export function logNotice(before: Campaign, after: Campaign): Campaign {
 /**
  * Files an update naming the upgrades the workshop offers since `before`, whatever
  * opened them: a new material, a finished mission or a fitted part. The store calls it
- * after logNotice, so it follows the news of what happened.
+ * after logNotice, so it follows the news of what happened. When a mission's debrief
+ * shows them it goes to the log only.
  */
 export function logOffers(before: Campaign, after: Campaign): Campaign {
   const news = offerNews(before, after)
-  return news ? logNotice(after, say(after, news)) : after
+  if (!news) return after
+  const inDebrief = after.debriefs.some((item) => item.upgrades != null && !before.debriefs.includes(item))
+  return logNotice(after, say(after, news, inDebrief ? 'log' : 'alert'))
 }
 
 /** Dismisses update `id`, or every unread one when id is 'all'. */

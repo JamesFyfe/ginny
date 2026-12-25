@@ -9,7 +9,7 @@ import { timeTuning } from '../config/time.ts'
 import { windTuning } from '../config/wind.ts'
 import type { FlightConfig } from './flight.ts'
 import type { DevilAir } from './dustDevil.ts'
-import { gustAt, gustWind } from './gusts.ts'
+import { gustAt, gustWind, type Gust } from './gusts.ts'
 import { hash2 } from './noise.ts'
 import { clockAt } from './time.ts'
 import { clamp } from './vec.ts'
@@ -144,14 +144,20 @@ export function stormDust(dust: number, storm: Storm | null, seconds: number, sh
   return 1 - (1 - clamp(dust, 0, 1)) * Math.exp(-rate * seconds)
 }
 
-/** The air at `absSeconds`: the breeze and its gusts, and the storm over them. */
-export function airAt(absSeconds: number, storm: Storm | null, devil: DevilAir | null = null, tuning: Tuning = stormTuning): Wind {
-  const breeze = gustWind(windAt(absSeconds), gustAt(absSeconds, storm, devil))
+/** The air at `absSeconds`: the breeze and its gusts (`gust`: another one, or null for none), and the storm over them. */
+export function airAt(
+  absSeconds: number,
+  storm: Storm | null,
+  devil: DevilAir | null = null,
+  gust: Gust | null = gustAt(absSeconds, storm, devil),
+  tuning: Tuning = stormTuning,
+): Wind {
+  const breeze = gustWind(windAt(absSeconds), gust)
   if (!storm || storm.strength <= 0) return breeze
-  const gust = stormGust(storm, tuning)
-  const speed = breeze.speed + (Math.max(0, tuning.speed + gust.swell * tuning.gustSpeed) - breeze.speed) * storm.strength
+  const blast = stormGust(storm, tuning)
+  const speed = breeze.speed + (Math.max(0, tuning.speed + blast.swell * tuning.gustSpeed) - breeze.speed) * storm.strength
   // The storm blows from where the breeze did when it came up: ease over to its own direction.
-  const turn = ((storm.fromDeg + gust.turnDeg - breeze.fromDeg + 540) % 360) - 180
+  const turn = ((storm.fromDeg + blast.turnDeg - breeze.fromDeg + 540) % 360) - 180
   const fromDeg = (((breeze.fromDeg + turn * storm.strength) % 360) + 360) % 360
   const to = (fromDeg * Math.PI) / 180
   return { x: -Math.sin(to) * speed, z: Math.cos(to) * speed, speed, fromDeg }

@@ -6,7 +6,7 @@
  *
  * When a chain or urgent mission completes, a debrief is queued on the campaign:
  * Insight and materials gained, the battery Ginny spent while it was open, Percy's
- * analysis and any science-team message that came with it. The award line goes
+ * analysis, any science-team message that came with it and the upgrades it opened. The award line goes
  * to the log (read), so the corner toasts do not repeat what the window says.
  */
 import storyJson from '../content/missionStory.json'
@@ -17,7 +17,7 @@ import type { MaterialCounts } from './materials.ts'
 import { missionById, missions, type MissionState } from './mission.ts'
 import { fullBattery } from './power.ts'
 import { messageDefs } from './story.ts'
-import { powerFor } from './upgrades.ts'
+import { newlyOffered, powerFor } from './upgrades.ts'
 
 export type MissionStory = { why: string; learned: string }
 
@@ -37,6 +37,8 @@ export type Debrief = {
   analysis?: string
   /** Science-team messages that came with it, oldest first. */
   team: string[]
+  /** Upgrades the workshop offers from now on because of it, by id. Absent when there are none. */
+  upgrades?: string[]
 }
 
 export function parseMissionStory(raw: unknown): Record<string, MissionStory> {
@@ -110,6 +112,8 @@ export function fileDebriefs(before: Campaign, after: Campaign): Campaign {
   let { notice, log, messages } = after
   const debriefs = [...after.debriefs]
   const packWh = fullBattery(powerFor(after))
+  // Told once, in the first of the windows, when several missions finish together.
+  let offers = newlyOffered(before, after).map((def) => def.id)
   for (const state of fresh) {
     const def = missionById(missions, state.id)
     if (!def || def.ending) continue
@@ -128,7 +132,9 @@ export function fileDebriefs(before: Campaign, after: Campaign): Campaign {
       packWh,
       ...(def.sample ? { analysis: def.sample.result } : {}),
       team,
+      ...(offers.length > 0 ? { upgrades: offers } : {}),
     })
+    offers = []
     if (after.noticeId !== before.noticeId) {
       const award = new RegExp(`${escapeRegExp(def.title)} complete( \\(playtest\\))?\\.( Insight \\+\\d+\\.)?`, 'g')
       notice = notice.replace(award, '').replace(/\s+/g, ' ').trim()

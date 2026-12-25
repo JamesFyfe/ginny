@@ -31,11 +31,13 @@ import {
 } from '../game/flight.ts'
 import { framing, missionById, missions, type CameraView, type ShotDef, type ShutterContext } from '../game/mission.ts'
 import { canCollect } from '../game/lab.ts'
+import { chaseLook, gimbalToward, heldPitch, onboardLook } from '../game/chaseLook.ts'
 import { chargeLinkProgress, currentStorm, landOnPadHint, shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
 import { initialPadDeploy, initialPadHold, padHoldsRover, padOpen, padUnlocked, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from '../game/padDeploy.ts'
 import { askRescue, createRescue, padMayClose, rescueSpawn, stepRescue, type Rescue, type RescueWorld } from '../game/unstick.ts'
 import { unstickText } from '../config/unstick.ts'
 import { onRoverPad, overRoverPad, padDistance, yawOnPad, type RoverBody } from '../game/roverPad.ts'
+import { airNow, gustNow } from './air.ts'
 import { startSampleArm } from './sampleArm.ts'
 import { showPickup } from './pickup.ts'
 import { createWorldObstacles, type ObstacleIndex } from '../game/obstacles.ts'
@@ -55,9 +57,9 @@ import { headingFromLook, headingFromYaw, wrapDegrees } from '../game/compass.ts
 import { focusPoint, tearApart } from '../game/wreck.ts'
 import { devilAirAt, devilLean, dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from '../game/dustDevil.ts'
 import { clearingNow } from '../game/rotorWash.ts'
-import { sunAt, sunFactor } from '../game/time.ts'
-import { gustAt, withGust } from '../game/gusts.ts'
-import { airAt, buffetStick, percyWaitsOut, stormFelt, withStorm } from '../game/storm.ts'
+import { skyAt } from '../game/time.ts'
+import { withGust } from '../game/gusts.ts'
+import { buffetStick, percyWaitsOut, stormFelt, withStorm } from '../game/storm.ts'
 import { windAt, windHeightFactor, withWind } from '../game/wind.ts'
 import {
   roverActivity,
@@ -75,7 +77,8 @@ import { LandingLight } from './LandingLight.tsx'
 import { DustDevil } from './DustDevil.tsx'
 import { DustStorm } from './DustStorm.tsx'
 import { shelterNow } from './shelter.ts'
-import { particleLight, particleWind } from './particlePool.ts'
+import { airLight, skyOnDust } from './airLight.ts'
+import { particleWind } from './particlePool.ts'
 import { createRotorWash } from './rotorWash.ts'
 import { Particles } from './Particles.tsx'
 import { liftFrom, roverBumps } from './roverGround.ts'
@@ -86,7 +89,6 @@ import { useFlightHud, type CameraMode } from './hud.ts'
 import { Rover } from './Rover.tsx'
 import { RoverRoute } from './RoverRoute.tsx'
 import { DepositFilter } from './DepositFilter.tsx'
-import { filterOverlay, radarOverlay, scannerOverlay, waypointOverlay, winchOverlay } from './filterOverlay.ts'
 import { ResourceScanner } from './ResourceScanner.tsx'
 import { RadarMarks } from './RadarMarks.tsx'
 import { cameraDetached } from './freeFly.ts'
@@ -104,7 +106,7 @@ import { takeResetRequest, takeUnstickRequest, useMenu } from './menu.ts'
 import { creditClip, recordingNow, startRecording, stepRecording, stopRecording } from './recording.ts'
 import { wakingClockRate } from '../game/phobosMission.ts'
 import { easeRate } from '../game/phobosSun.ts'
-import { aimOnboard, canvasToJpeg, capturePhoto, createOnboardCamera, currentExposure, type PhotoExposure } from './photo.ts'
+import { aimOnboard, createOnboardCamera, shutter } from './photo.ts'
 import { useGallery, type PhotoMeta } from '../state/gallery.ts'
 import { sandboxOn } from '../state/sandbox.ts'
 import { clockAt as solClockAt, formatLocalTime } from '../game/time.ts'
@@ -220,8 +222,6 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   const wash = useMemo(() => createRotorWash(), [])
   useEffect(() => () => wash.dispose(), [wash])
   const camera = useThree((state) => state.camera)
-  const gl = useThree((state) => state.gl)
-  const scene = useThree((state) => state.scene)
   const onboard = useRef(createOnboardCamera())
 
   useEffect(() => {
@@ -263,11 +263,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const loaded = useLoading.getState().open
     const dt = loaded ? frameDt : 0
     const frame = loaded ? read : idleFrame
+    let cutToChase = false
     const campaign = useCampaign.getState()
     // The survey view or free fly has the camera: Ginny holds and the keys are theirs.
     const surveying = cameraDetached()
-    // Pictures taken a moment ago, once their flash is on screen. Even while paused: they are already taken.
-    developPictures(gl, scene, drone.current)
     // Only the menu pauses. With the cursor free (Escape) the world runs on and the
     // sticks are idle, so assisted flight holds a hover.
     const paused = useMenu.getState().page != null
@@ -277,7 +276,31 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       stopRecording(true)
       return
     }
-    if (frame.cameraEdge) bag.cameraMode = bag.cameraMode === 'chase' ? 'drone' : 'chase'
+    if (frame.cameraEdge) {
+      bag.cameraMode = bag.cameraMode === 'chase' ? 'drone' : 'chase'
+      const distance = view.chaseDistance + bag.lineOut * cameraTuning.winchBack
+      const above = view.chaseHeight + bag.lineOut * (cameraTuning.winchUp + cameraTuning.winchDown) - cameraTuning.lookHeight
+      // Each view opens looking the way the other did.
+      if (bag.cameraMode === 'drone' && !surveying) {
+        const aim = gimbalToward(onboardLook(camera.getWorldDirection(lookDir), distance, above), axesFromQuat(bag.state.orientation))
+        bag.cameraPan = aim.pan
+        bag.cameraTilt = clamp(aim.tilt, cameraTuning.droneTiltMin, cameraTuning.droneTiltMax)
+      }
+      if (bag.cameraMode === 'chase') {
+        const look = chaseLook(onboard.current.getWorldDirection(lookDir), bag.state.yaw, bag.cameraPan, distance, above)
+        bag.lookYaw = look.yaw
+        const { position } = bag.state
+        const lineUp = bag.lineOut * cameraTuning.winchUp
+        // The ground may hold that orbit up: then the one that looks the same way from where it ends.
+        const pitch = heldPitch(look.pitch, distance, above, (pitch) => {
+          const aimY = placeChase(position, bag.state.yaw + look.yaw, pitch, distance, view.chaseHeight + lineUp, bag.lineOut * cameraTuning.winchDown)
+          return Math.atan2(desiredCam.y - aimY, Math.hypot(desiredCam.x - position.x, desiredCam.z - position.z))
+        })
+        bag.lookPitch = clamp(pitch, cameraTuning.lookPitchMin, cameraTuning.lookPitchMax)
+        bag.lookIdle = 0
+        cutToChase = true
+      }
+    }
     if (frame.modeEdge) bag.controlMode = bag.controlMode === 'assisted' ? 'manual' : 'assisted'
     if (frame.resetEdge || takeResetRequest()) {
       campaign.restore()
@@ -319,11 +342,9 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         cameraTuning.droneTiltMin,
         cameraTuning.droneTiltMax,
       )
-      bag.cameraPan = clamp(
-        bag.cameraPan + frame.lookX * aim,
-        -cameraTuning.dronePanMax,
-        cameraTuning.dronePanMax,
-      )
+      // Pan goes all the way round, kept within half a turn either side of the nose for the readout.
+      const pan = bag.cameraPan + frame.lookX * aim
+      bag.cameraPan = Math.atan2(Math.sin(pan), Math.cos(pan))
     }
 
     // A light breeze from the campaign clock, weaker near the ground. It only moves Ginny in the air.
@@ -352,14 +373,14 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const breeze = withWind(upgraded, wind, aglNow, windScaleFor(owned))
     const felt = windHeightFactor(aglNow) * windScaleFor(owned)
     // Big gusts, in spells, round a storm and round the dust devil.
-    const gusty = withGust(breeze, gustAt(useCampaign.getState().live.absSeconds, storm, devilAir), felt)
+    const gusty = withGust(breeze, gustNow(storm, devilAir), felt)
     const blown = withPush(withStorm(withDustDevil(gusty, swirl, felt), storm, stormy), airOver(bag.state.position, useCampaign.getState().live))
     // What hangs on the winch weighs on her and tugs a little.
     const config = { ...loadedFlight(blown, bag.load, useCampaign.getState().live), invulnerable: sandbox }
     if (!sandbox && bag.state.airborne && !bag.state.crashed && insideDustDevil(devil, bag.state.position.x, bag.state.position.z, aglNow)) {
       tearApart(bag.state, 'wind')
     }
-    const air = airAt(useCampaign.getState().live.absSeconds, storm, devilAir)
+    const air = airNow(storm, devilAir)
     particleWind.x = air.x
     particleWind.z = air.z
     // Past the sand at the edge of the world, NASA ends the flight: the rotors stop and Ginny falls.
@@ -565,9 +586,11 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       const carrying = useCampaign.getState().live.carried.length > 0
       // E: parked on Percy's pad with the rotors stopped, open the workshop; Escape or its × closes it.
       // E also yaws, so with the rotors turning it does nothing here. The gamepad's X opens it on the pad.
+      // Not from the onboard view, which is for the camera.
       const workshopPressed = stopped && (frame.workshopEdge || (padInteract && parkedByRover))
       if (workshopPressed && !useWorkshop.getState().open && !surveying) {
-        if (parkedByRover) setWorkshopOpen(true)
+        if (parkedByRover && onboardView) useCampaign.getState().notify('Press C to leave the camera view first.')
+        else if (parkedByRover) setWorkshopOpen(true)
         else if (besideOnGround) useCampaign.getState().notify(landOnPadHint)
       }
       // F: the side arm scoops a sample once landed, or drills one landed or hovering low.
@@ -620,8 +643,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     roverLive.craftQuat.y = state.orientation.y
     roverLive.craftQuat.z = state.orientation.z
     roverLive.craftQuat.w = state.orientation.w
-    particleLight.value = 0.3 + 0.7 * sunFactor(sunAt(live.absSeconds, timeTuning).elevation)
-    particleLight.value *= 1 - (1 - stormLook.puffLight) * (storm?.haze ?? 0)
+    skyOnDust(skyAt(live.absSeconds, timeTuning), airLight.sky.value)
+    airLight.puffs.value = 1 - (1 - stormLook.puffLight) * (storm?.haze ?? 0)
     wash.update(state, terrain, dt, clearingNow(live, { ...craftNear, rotorSpeed: state.rotorSpeed, airborne: state.airborne && !state.crashed }))
     const drawn = drawnPose(bag)
     const focus = state.damage.apart ? focusPoint(state) : drawn.position
@@ -643,7 +666,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       { orientation: drawn.orientation, yaw: drawn.yaw, damage: state.damage },
       focus,
       bag.cameraMode,
-      dt,
+      // A cut, not a swing round from her nose.
+      cutToChase ? Infinity : dt,
       view.chaseDistance + bag.lineOut * cameraTuning.winchBack,
       view.chaseHeight + bag.lineOut * cameraTuning.winchUp,
       bag.lineOut * cameraTuning.winchDown,
@@ -652,16 +676,16 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       bag.cameraTilt,
       bag.cameraPan,
     )
-    // Ginny's own camera, whichever view is on screen: photos and the frame check use it.
+    // Ginny's own camera, whichever view is on screen: the frame check uses it.
     aimOnboard(onboard.current, focus, drawn.orientation, bag.cameraTilt, bag.cameraPan)
-    // Zoom: the onboard camera always (photos come from it), the screen only in the onboard view.
+    // Zoom: the onboard camera always (shots are judged by it), the screen only in the onboard view.
     setFov(onboard.current, zoomedFov(cameraTuning.fov, bag.zoom))
     if (!surveying && camera instanceof PerspectiveCamera) {
       const onboardOnScreen = bag.cameraMode === 'drone' && !state.damage.apart
       setFov(camera, onboardOnScreen ? zoomedFov(cameraTuning.fov, bag.zoom) : cameraTuning.fov)
     }
     if (shutterPressed) {
-      takePicture(onboard.current, shutterContext(state, config, onboard.current, bag.zoom), shutterOnboard)
+      takePicture(shutterContext(state, config, onboard.current, bag.zoom), shutterOnboard)
     }
     const roverPoint = roverMiddle(useCampaign.getState().live.rover)
     bag.cameraHeadingDeg = viewHeadingDeg(camera, bag, drawn.yaw)
@@ -797,7 +821,6 @@ function isReading(shot: ShotDef | undefined): boolean {
  * If it fits a shot on the board, it also counts for that mission and starts sending.
  */
 function takePicture(
-  onboardCamera: PerspectiveCamera,
   context: ShutterContext,
   onboardView: boolean,
 ) {
@@ -830,9 +853,7 @@ function takePicture(
     ...pictureMeta(photoId, context),
     ...(def ? { mission: def.title, shot: def.shots[shotIndex]?.label } : {}),
   }
-  const camera = onboardCamera.clone()
-  camera.updateMatrixWorld()
-  exposed.push({ camera, exposure: currentExposure(), meta, frames: flashLeadFrames })
+  shutter.pressed = meta
 }
 
 function newPictureId(): string {
@@ -857,37 +878,6 @@ function toggleRecording(ready: boolean, context: ShutterContext) {
   if (recordingNow()) stopRecording()
   else if (ready) startRecording(pictureMeta(newPictureId(), context))
   else if (!cameraDetached() && !useWorkshop.getState().open) useCampaign.getState().notify('Press C for the onboard camera, then V to record.')
-}
-
-/**
- * Pictures pressed and not yet rendered. Rendering one holds the frame up (the first can
- * take a good part of a second while the graphics card gets ready), so the flash goes on
- * screen first and the picture follows from the camera as it was at the press.
- */
-const exposed: { camera: PerspectiveCamera; exposure: PhotoExposure; meta: PhotoMeta; frames: number }[] = []
-
-/** Frames between the press and rendering its picture: enough for the flash to be painted. */
-const flashLeadFrames = 2
-
-/** Renders the oldest waiting picture once its flash is up, at most one a frame, and sends it to the gallery. */
-function developPictures(
-  gl: Parameters<typeof capturePhoto>[0],
-  scene: Parameters<typeof capturePhoto>[1],
-  body: Group | null,
-) {
-  if (exposed.length === 0) return
-  for (const item of exposed) item.frames -= 1
-  if (exposed[0].frames > 0) return
-  const { camera, exposure, meta } = exposed.shift()!
-  // The filter's outlines, the scanner's rings, the waypoints, the radar's dashes and the winch's marks are overlays on the screen, not in the picture.
-  const overlays = [filterOverlay.group, scannerOverlay.group, waypointOverlay.group, radarOverlay.group, winchOverlay.group].flatMap((group) => (group ? [{ group, visible: group.visible }] : []))
-  for (const { group } of overlays) group.visible = false
-  const shot = capturePhoto(gl, scene, camera, body, exposure)
-  for (const { group, visible } of overlays) group.visible = visible
-  if (!shot) return
-  void Promise.all([canvasToJpeg(shot.image), canvasToJpeg(shot.thumb)]).then(([image, thumb]) => {
-    if (image && thumb) void useGallery.getState().add(meta, image, thumb)
-  })
 }
 
 /**
@@ -1171,14 +1161,30 @@ function placeCamera(
     return
   }
 
-  const orbitYaw = state.yaw + lookYaw
+  const aimY = placeChase(focus, state.yaw + lookYaw, lookPitch, chaseDistance, chaseHeight, lower)
+  camera.up.set(0, 1, 0)
+  camera.position.lerp(desiredCam, 1 - Math.exp(-dt * cameraTuning.follow))
+  // Never below the ground, even while catching up.
+  const floor = terrainHeight(camera.position.x, camera.position.z, terrainTuning) + cameraTuning.groundClearance
+  if (camera.position.y < floor) camera.position.y = floor
+  camera.lookAt(focus.x, aimY, focus.z)
+}
+
+/** Puts `desiredCam` where the chase orbit has the camera, held up by the ground, and returns the height it looks at over Ginny. */
+function placeChase(
+  focus: { x: number; y: number; z: number },
+  orbitYaw: number,
+  lookPitch: number,
+  chaseDistance: number,
+  chaseHeight: number,
+  lower: number,
+): number {
   const horizontal = chaseDistance * Math.cos(lookPitch)
   desiredCam.set(
     focus.x + Math.sin(orbitYaw) * horizontal,
     focus.y + chaseHeight + Math.sin(lookPitch) * chaseDistance,
     focus.z + Math.cos(orbitYaw) * horizontal,
   )
-  const lookY = focus.y + cameraTuning.lookHeight - lower
   // Where the orbit would put the camera, before the ground holds it up.
   aimFrom.copy(desiredCam)
   const sunk = terrainHeight(desiredCam.x, desiredCam.z, terrainTuning) + cameraTuning.groundClearance - desiredCam.y
@@ -1190,11 +1196,6 @@ function placeCamera(
     desiredCam.z = focus.z + (desiredCam.z - focus.z) * keep
     desiredCam.y = terrainHeight(desiredCam.x, desiredCam.z, terrainTuning) + cameraTuning.groundClearance
   }
-  camera.up.set(0, 1, 0)
-  camera.position.lerp(desiredCam, 1 - Math.exp(-dt * cameraTuning.follow))
-  // Never below the ground, even while catching up.
-  const floor = terrainHeight(camera.position.x, camera.position.z, terrainTuning) + cameraTuning.groundClearance
-  if (camera.position.y < floor) camera.position.y = floor
   // Held up by the ground, the aim rises by as much as the camera was lifted: looking up past Ginny.
-  camera.lookAt(focus.x, lookY + Math.max(0, desiredCam.y - aimFrom.y), focus.z)
+  return focus.y + cameraTuning.lookHeight - lower + Math.max(0, desiredCam.y - aimFrom.y)
 }

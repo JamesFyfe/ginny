@@ -10,7 +10,7 @@ The board shows one chain mission at a time.
 - **Every mission has a purpose.** Each mission advances the area's science question, gets Percy further or teaches the next tool. The `purpose` field records which.
 - **Nothing is staged.** No feature is on the map only because a mission wants it, and nothing is photographed twice for the sake of two shots.
 - The mission card shows the title, **why**, optional **briefing** and **checklist**. The briefing stays visible during the mission. Height bands are added automatically. Only the current step shows a live reading. The send step reads "Send to Percy". See [Writing for Ginny](copy.md#mission-copy) for what goes in each field.
-- A chain or urgent mission that completes opens the **debrief window** in the middle of the screen (`src/scene/Debrief.tsx`, logic `src/game/debrief.ts`): Insight gained, materials added to Percy's store, the battery Ginny spent while the mission was on the board (Wh and % of the pack; `missionSpend` in the campaign, saved, rewound with the battery by a crash), Percy's analysis for sample missions, the mission's **learned** line and any science-team message that came with it. Several queue up; in the air a small note waits until she lands. Its button, Enter or Escape closes it; the clock keeps running. On close its Insight flies to the counter top left, which holds it back until then. The ending mission has no debrief.
+- A chain or urgent mission that completes opens the **debrief window** in the middle of the screen (`src/scene/Debrief.tsx`, logic `src/game/debrief.ts`): Insight gained, materials added to Percy's store, the battery Ginny spent while the mission was on the board (Wh and % of the pack; `missionSpend` in the campaign, saved, rewound with the battery by a crash), one result combining any sample analysis with the mission's **learned** line, any science-team message, and the upgrades it opened in the workshop. Debriefs queue until Ginny lands. Its button, Enter or Escape closes it; the clock keeps running. On close its Insight flies to the counter top left, which holds it back until then. The ending mission has no debrief.
 - Finished missions fold into the **Mission log** under the board; each opens to its why and objective. A fleeting event that ends before its shots are in also goes to the log.
 - **Updates are toasts.** The board, the HUD and the checklist show progress, so updates are few: Percy moving on or holding, new upgrades on offer, deposit first analyses, finds and science-team messages between missions. Awards, mission analyses and messages tied to a completion go to the debrief window instead. Nothing the player clearly just did themselves (an upgrade bought, a sample handed over, one step of a mission) gets an update. Toasts stack bottom left (`updateTuning.visible`, 4) and fade after their reading time (`updateTuning`, 6–40 s); a click or X clears the oldest. A find that opens a mission stays until dismissed (× or X). Every line stays in **Menu · Log** with its sol and time (`log` in the campaign, saved; `logNotice` files each new notice; awards are filed read). A key press that did nothing ("Land first", "too far") gets a short **hint** bottom centre instead: it fades after a few seconds and is not logged.
 - A mission has one or more **shots**, optionally **ordered**. Photos use the drone camera (C, then P; mouse tilts it). Similar repeats of the same kind of thing drop to one or two shots. Multi-shot stays when each picture is a different subject, a different height, or a clearly located second target.
@@ -24,6 +24,7 @@ The board shows one chain mission at a time.
 
 When a target needs directions, the briefing says what the thing looks like, the rough direction and distance, and where it sits relative to nearby features. For a second target, the briefing says where it is relative to the first.
 
+- **Lines in the sand** keeps the mission ID `ventifacts` for saved games. The map covers the full length of each line. The board measures horizontal distance to the nearest point on the drawn curve. The camera checks distance in 3D to any visible part, including the ends.
 - **No in-world mission circles.** Internal radii still decide "close enough" for a landing, sample or reading. The player sees the hill, pad, stain, rocks, wall or vein.
 - **Compass.** The current dial stays. Mission distance rounds to the nearest 100 m above 300 m, the nearest 50 m from 50–300 m, and shows `<50` inside 50 m. The mission card uses the same coarse steps. The mission pip points at the middle of the search area; its distance stays coarse. Once Ginny is inside the search area, the pip hides. A larger minimap can wait for playtest.
 - **Map (M).** A shaded search area, larger than the true target. No mission circle and no centre pip. Search radius is derived from the shot radius and site size: at least 35 m, or the inner radius plus 25 m, or three times the inner radius, whichever is larger. Content may set `searchRadius`.
@@ -58,7 +59,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 
 **Phobos crosses the sun** (`src/game/phobosSun.ts` finds the crossings, `src/game/phobosMission.ts` runs the mission, tuning `src/config/phobosSun.ts`). Phobos passes in front of the sun every few sols, round midday, and a clip of it is the job.
 
-- **The orbit is tilted for this.** The game stays in one season, with the sun 10° north, and there the real Phobos misses the sun by 17° or more. Its drawn orbit is tilted 13.2° (`tiltDeg`), which gives a good crossing about every two sols and never more than about four apart.
+- **The orbit is tilted for this.** The game stays in one season, late northern summer with the sun 10° north, and there the real Phobos misses the sun by 17° or more. Its drawn orbit is tilted 13.2° (`tiltDeg`), which gives a good crossing about every two sols and never more than about four apart.
 - **Which crossings.** The next one is worked out from the clock alone: the sun at least 15° up and Phobos passing within 0.75 of the sun's radius of its middle.
 - **Opens** up to 8 real minutes before a crossing and at least 75 s before it, from stop 8 on, with Ginny landed between missions and no storm in the sky or coming. No storm comes up while it is on the board. The announcement gives the local time.
 - **Missed**, it is locked again and opens for a later crossing, as often as it takes. Filmed, it is done for good.
@@ -79,7 +80,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | `frame` | Subject within 21° of the middle of the view (more for a big subject close up: up to half its angular radius outside), judged as it looks on screen, so zooming in narrows it. Air photos with a site frame that site by default (`"frame": "none"` turns it off, for walls shot at set heights); `"rover"` frames Percy. The site's subject point is `subjectHeight` above its ground (default `missionTuning.subjectHeight`) | Built |
 | reach, close-up or whole | A framed picture has **no zone to stand in**. It counts from anywhere the subject is in frame, in sight (the ground does not rise across the line to it) and within reach: `missionTuning.reachMetres` base + per-size × the subject's size (`siteSize` in `src/config/sites.ts`; Percy 3 m), or the shot's `maxRange`, times the zoom (`zoomReachScale` in `src/game/zoom.ts`): a 10 m picture counts from 40 m at the Telephoto element's 4× and from 80 m at Camera II's 8×. Close up (within 4 m + its size, times the zoom) or far enough back to fit it all in (1.07 × its size × the zoom) both count; `"whole": true` takes only the latter (the pedestal crater, the rock tower cap, the first skylight). A picture of Percy with a `site` and `radius` (Percy on the ramp) needs Percy within that radius of the site | Built |
 | `part` | A part of the big crater's edge in the middle of the picture, anywhere round the crater: `cliff`, `talus` (the steep rubble under it) or `slope` (the gentler lower slope down to the floor). `craterPartAt` in `src/game/map.ts` tells them apart. Needs `maxRange`, measured along the line of sight and multiplied by the zoom; takes no `site` or `frame`. The viewfinder names the part it is on and how far off it is, and the map shades the whole crater | Built |
-| `standOff` | With a framed site: the camera stays at least this far from the centre of every solid rock at the site (Ventifacts, 5 m) | Built |
+| `standOff` | With a framed site: the camera stays at least this far from the centre of every solid rock at the site | Built |
 | `overhead` | With a frame, looking down at least 50° | Built |
 | `arrive` | No picture: landing inside the radius completes the shot, no file. The landing place is a visible hill, pad, ledge or shelf | Built |
 | `reach` / `charge` / `install` | A step with no picture and no landing, done the moment it holds: climb to a height, the pack at a fraction, an upgrade fitted. Only a label besides | Built |
@@ -164,7 +165,7 @@ The Winch (`winch-1`) lowers a load on a line of up to 12 m. The rules are in `s
 
 ### Night and cold
 
-- At night the ground is dark and photos come out black without the **landing light** (L toggles it once fitted; it lights the ground ahead and below). Below about -4° sun a picture without it keeps only faint starlight; with it, the lit middle of the frame shows. Flying at night is allowed; nothing charges until sunrise.
+- At night the ground is dark and it comes out black in photos without the **landing light** (L toggles it once fitted; it lights the ground ahead and below). Below about -4° sun the ground in a picture without it keeps only faint starlight; with it, the lit middle of the frame shows. The sky, with its stars, planets and moons, comes out as seen (`src/scene/photoShade.ts`); clips darken all of it. Flying at night is allowed; nothing charges until sunrise.
 - Parked at night the pack stays warm with no battery drain. The panel still charges only after sunrise.
 - Parked on Percy's pad, Percy's RTG tops Ginny up (`percyChargeWatts`), day or night. When the next step needs the night, the sleep prompt offers "until dark"; otherwise only the morning.
 
@@ -176,15 +177,15 @@ Allow about three and a half real hours for the 40 chain missions, with long wai
 
 ## 0 · Landing site: get Ginny flying
 
-Percy is parked beside the landing pad, and Ginny starts on the ground next to it ([percy.md](percy.md#deck-pad)). Camera, a hop, a landing on a hill, then a landing on Percy's pad. Grooves and dust tracks show how the wind shapes the plain. The pad pays for the Backup cell and the Sample scoop.
+Percy is parked beside the landing pad, and Ginny starts on the ground next to it ([percy.md](percy.md#deck-pad)). Camera, a hop, a landing on a hill, then a landing on Percy's pad. The first science mission investigates two dark lines in the sand. The pad pays for the Backup cell and the Sample scoop.
 
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
 | Check on Percy | `test-flight` | Photograph Percy |  | 3 |
 | First hop | `five-metre-hop` | Climb to 5 m; Land on the ground |  | 2 |
 | Land on the hill | `first-hop` | Land on the hill |  | 4 |
-| Percy's Pad | `land-on-pad` | Land on Percy's pad; Charge to 90% |  | 5 |
-| Read the wind | `ventifacts` | Photograph the grooved rocks; Photograph the dark streak |  | 18 |
+| Percy's pad | `land-on-pad` | Land on Percy's pad with at least 80% charge or charge to 80% after landing |  | 5 |
+| Lines in the sand | `ventifacts` | Photograph both dark lines in order, at least 20 m up and within 35 m of each line |  | 18 |
 | Spare cell | `backup-cell` | Fit the Backup cell |  | 0 |
 | Basalt sand | `basalt-sand` | Scoop basalt sand; analysis: basalt sand | Sample scoop | 12 |
 
@@ -257,7 +258,7 @@ From the shade at the narrows to the plunge pool, then 205 m up to Percy on the 
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
 | Out of the sun | `alcove-organics` | Inside the alcove, light on; Drill the alcove floor; analysis: alcove mudstone | Landing light, Drill sampler | 60 |
-| A night in the canyon | `night-frost` | Set the weather station; Leave it out for the night; Hook the station again; Bring it to Percy's pad | Winch | 36 |
+| A night in the canyon | `night-frost` | Set the weather station; Leave it out for the night; Hook the station again; Bring it to Percy | Winch | 36 |
 | The dry waterfall | `narrows` | Narrows entrance; The dry fall from below; Scoop in the plunge pool; analysis: plunge pool sediment | Sample scoop | 55 |
 
 ## 8 · Hot springs: Where did the heat come from?

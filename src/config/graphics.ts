@@ -106,19 +106,38 @@ export const skyLook = {
   sunDiscFullAt: 1.2,
   /** Relative dither against banding. */
   dither: 0.012,
-  /** Haze takes the sky's colour from at most this height (direction y) above the horizon. */
-  hazeLift: 0.08,
   /** Fog factor curve: above 1 keeps the middle distance clearer. */
   fogCurve: 1.3,
   /** The ground's colour as the environment light sees it from above (sRGB). */
   groundAlbedo: '#8a5a3e',
 } as const
 
-/** Layers: terrain draws into the far shadow map only (src/scene/sunShadowNode.ts). */
+/** Layers: terrain draws into the far shadow map only, Ginny into her own (src/scene/sunShadowNode.ts). */
 export const shadowLayers = {
   terrain: 4,
   /** Unused by any object; marks the near map's mask as its own. */
   near: 5,
+  ginny: 6,
+} as const
+
+/**
+ * Ginny's own shadow map. A pixel of the near map is as wide as her legs, so there her shadow on
+ * the pad is a smudge; this one follows her alone, at a few millimetres a pixel.
+ */
+export const ginnyShadowTuning = {
+  mapSize: 512,
+  /** Half-width of the box round her, metres: her rotors and what is fitted. In pieces she needs more. */
+  halfSize: 1,
+  brokenHalfSize: 6,
+  /** Middle of the box above her feet, metres. */
+  middle: 0.3,
+  /** Metres from her to the stand-in light, along the sun. */
+  lightDistance: 15,
+  /** Metres. */
+  bias: 0.004,
+  normalBias: 0.004,
+  /** PCF blur radius, pixels: the sun is small and sharp. */
+  radius: 2.5,
 } as const
 
 /** The far terrain shadow map for Quality. */

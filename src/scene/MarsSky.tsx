@@ -15,21 +15,29 @@ import {
 } from 'three'
 import { fog, normalize, positionLocal } from 'three/tsl'
 import { MeshBasicNodeMaterial, PMREMGenerator, type CubeRenderTarget, type WebGPURenderer } from 'three/webgpu'
-import { exposureTuning, qualityPresets, shadowLayers, terrainShadowTuning } from '../config/graphics.ts'
+import { exposureTuning, ginnyShadowTuning, qualityPresets, shadowLayers, terrainShadowTuning } from '../config/graphics.ts'
 import { shadowTuning } from '../config/sky.ts'
 import { timeTuning } from '../config/time.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { skyAt } from '../game/time.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { currentStorm } from '../game/campaign.ts'
-import { airAt } from '../game/storm.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useGraphics } from '../state/graphics.ts'
+import { airNow } from './air.ts'
 import { cloudDrift } from './clouds.ts'
-import { freeFlyTuning, useFreeFly } from './freeFly.ts'
-import { paintSky, skyDome, skyEnvironment, skyFog, skyUniforms } from './skyNodes.ts'
+import { starChartOverlay } from './filterOverlay.ts'
+import { cameraDetached, freeFlyTuning, useFreeFly } from './freeFly.ts'
+import { useFlightHud } from './hud.ts'
+import { createMilkyWay } from './milkyWay.ts'
+import { paintReach, skyFog } from './mountains.ts'
+import { skyLift } from './photoShade.ts'
+import { recordingNow } from './recording.ts'
+import { roverLive } from './roverRig.ts'
+import { paintSky, skyDome, skyEnvironment, skyUniforms } from './skyNodes.ts'
 import { createSkyBodies } from './skyBodies.ts'
-import { createStars, starRotation } from './stars.ts'
+import { createStarChart } from './starChart.ts'
+import { createStars, starRotation, starZoom } from './stars.ts'
 import { stormGrade } from './stormSky.ts'
 import { SunShadowNode } from './sunShadowNode.ts'
 
@@ -45,13 +53,24 @@ type SkyProps = {
 export function MarsSky() {
   const mesh = useRef<Mesh>(null)
   const stars = useMemo(() => createStars(skyRadius), [])
+  const chart = useMemo(() => createStarChart(skyRadius), [])
   const bodies = useMemo(() => createSkyBodies(skyRadius), [])
+  const milkyWay = useMemo(() => createMilkyWay(skyRadius), [])
   const geometry = useMemo(() => new SphereGeometry(skyRadius, skyWidthSegments, skyHeightSegments), [])
   const material = useMemo(() => {
     const next = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false })
-    next.colorNode = skyDome(normalize(positionLocal))
+    const direction = normalize(positionLocal)
+    next.colorNode = skyDome(direction, milkyWay.light(direction)).mul(skyLift())
     return next
-  }, [])
+  }, [milkyWay])
+
+  useEffect(() => {
+    starChartOverlay.group = chart.group
+    return () => {
+      if (starChartOverlay.group === chart.group) starChartOverlay.group = null
+      chart.dispose()
+    }
+  }, [chart])
 
   useEffect(
     () => () => {
@@ -61,21 +80,30 @@ export function MarsSky() {
       bodies.dispose()
       geometry.dispose()
       material.dispose()
+      milkyWay.dispose()
     },
-    [bodies, geometry, material, stars],
+    [bodies, geometry, material, milkyWay, stars],
   )
 
-  useFrame(({ camera }) => {
+  useFrame(({ camera, size, viewport }) => {
     mesh.current?.position.copy(camera.position)
     const seconds = useCampaign.getState().live.absSeconds
     starRotation(seconds, stars.rotation)
+    // The names and lines are Ginny's camera's, at night.
+    const hud = useFlightHud.getState()
+    chart.group.visible = hud.cameraMode === 'drone' && !hud.crashed && skyUniforms.stars.value > 0.01 && !cameraDetached() && !recordingNow()
+    if (chart.group.visible) chart.update(seconds, stars.rotation, size, camera)
+    starZoom.value = hud.cameraMode === 'drone' ? Math.max(1, hud.cameraZoom) : 1
+    milkyWay.update(stars.rotation, size, viewport.dpr, starZoom.value)
     bodies.update(seconds)
     cloudDrift.value = seconds * 0.00014
   })
 
   return (
     <mesh ref={mesh} geometry={geometry} material={material} frustumCulled={false} renderOrder={-2}>
+      <primitive object={milkyWay.stars} />
       <primitive object={stars} />
+      <primitive object={chart.group} />
       <primitive object={bodies.group} />
     </mesh>
   )
@@ -138,6 +166,7 @@ export function SkyEnvironment() {
 const sunTarget = new Vector3()
 const sunDirection = new Vector3()
 const groundUnder = new Vector3()
+const ginnyMiddle = new Vector3()
 
 /** The sun, the night floor of light, the haze and the sky uniforms, all from the clock. */
 export function SolLight({ dayHorizon }: SkyProps) {
@@ -162,22 +191,18 @@ export function SolLight({ dayHorizon }: SkyProps) {
     }
   }, [scene])
 
-  // Quality: a far map of the terrain alone, so ridges and canyon walls cast long shadows.
-  const terrainShadows = useRef<SunShadowNode | null>(null)
+  // Ginny's own fine map, and with Quality a far map of the terrain alone, so ridges and canyon walls cast long shadows.
+  const shadows = useRef<SunShadowNode | null>(null)
   useEffect(() => {
     const light = sun.current
-    if (!light || !preset.terrainShadowMapSize) return
-    const node = new SunShadowNode(light, {
-      ...terrainShadowTuning,
-      mapSize: preset.terrainShadowMapSize,
-      layer: shadowLayers.terrain,
-      nearLayer: shadowLayers.near,
-    })
+    if (!light) return
+    const mapSize = preset.terrainShadowMapSize
+    const node = new SunShadowNode(light, shadowLayers, ginnyShadowTuning, mapSize ? { ...terrainShadowTuning, mapSize } : null)
     light.shadow.shadowNode = node
-    terrainShadows.current = node
+    shadows.current = node
     rebuildMaterials(scene)
     return () => {
-      terrainShadows.current = null
+      shadows.current = null
       node.dispose()
       rebuildMaterials(scene)
     }
@@ -191,20 +216,21 @@ export function SolLight({ dayHorizon }: SkyProps) {
     const grade = stormGrade(skyAt(live.absSeconds, timeTuning, dayHorizon), storm)
     skyUniforms.storm.value = storm?.haze ?? 0
     if (storm) {
-      const air = airAt(live.absSeconds, storm)
+      const air = airNow(storm)
       skyUniforms.stormDrift.value.x += air.x * dt * 0.006
       skyUniforms.stormDrift.value.y += air.z * dt * 0.006
     }
     const fogNear = freeFly ? freeFlyTuning.fogNear : grade.fogNear
     const fogFar = freeFly ? freeFlyTuning.fogFar : grade.fogFar
     paintSky(grade, fogNear, fogFar)
+    const reach = paintReach(fogFar)
     color.set(grade.zenith)
     if (scene.background instanceof Color) scene.background.copy(color)
-    // Kept for the terrain streamer, which hides chunks past the haze.
+    // Kept for the terrain streamer, which hides chunks past where any ground shows.
     if (scene.fog instanceof Fog) {
       scene.fog.color.set(grade.horizon)
       scene.fog.near = fogNear
-      scene.fog.far = fogFar
+      scene.fog.far = reach
     }
     scene.environmentIntensity = grade.skyLight * exposureTuning.environmentIntensity
     if (typeof document !== 'undefined') document.body.style.background = grade.horizon
@@ -215,10 +241,15 @@ export function SolLight({ dayHorizon }: SkyProps) {
       sunLight.intensity = grade.sunIntensity
       // Left on at night: switching it would rebuild every material at dusk and dawn.
       const ground = followSunShadow(sunLight, target, camera.position, grade.direction, preset.shadowMapSize)
-      const far = terrainShadows.current
-      if (far) {
+      const maps = shadows.current
+      if (maps) {
         groundUnder.set(camera.position.x, ground, camera.position.z)
-        far.follow(groundUnder, sunDirection, terrainShadowTuning.moveBy, terrainShadowTuning.turnBy)
+        maps.follow(groundUnder, sunDirection, terrainShadowTuning.moveBy, terrainShadowTuning.turnBy)
+        const { craft } = roverLive
+        ginnyMiddle.set(craft.x, craft.y + ginnyShadowTuning.middle, craft.z)
+        const height = Math.max(0, craft.y - terrainHeight(craft.x, craft.z, terrainTuning))
+        const drop = (height + shadowTuning.ginnyDrop) / Math.max(shadowTuning.lowSun, sunDirection.y)
+        maps.followGinny(ginnyMiddle, sunDirection, useFlightHud.getState().crashed ? ginnyShadowTuning.brokenHalfSize : ginnyShadowTuning.halfSize, drop)
       }
     }
     const ambientLight = ambient.current
@@ -264,7 +295,7 @@ function followSunShadow(
   sunDirection.set(direction.x, direction.y, direction.z).normalize()
   const ground = terrainHeight(camera.x, camera.z, terrainTuning)
   const altitude = Math.max(0, camera.y - ground)
-  const sunUp = Math.max(0.14, sunDirection.y)
+  const sunUp = Math.max(shadowTuning.lowSun, sunDirection.y)
   const reach = altitude / sunUp
   const extent = Math.min(shadowTuning.maxExtent, shadowTuning.extent + altitude * shadowTuning.extentPerMetre)
   // Sit the frustum between the camera and where a high shadow lands.

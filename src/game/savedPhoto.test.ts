@@ -6,6 +6,7 @@ import { applySavedPhoto, createCampaign, takePhoto, type Campaign } from './cam
 import { missionById, missions, parseMissions, type MissionState, type ShutterContext } from './mission.ts'
 import { keepPhoto, photoRecord, savedPhotoFits, savedPhotoFor, takesSavedPhoto } from './savedPhoto.ts'
 import { terrainHeight } from './terrain.ts'
+import { trackForSite } from './siteGround.ts'
 
 /** Hovering `agl` m straight over the pedestal crater, camera looking down at it. */
 function overCrater(agl: number, crater: { x: number; z: number } = sites['pedestal-crater']): ShutterContext {
@@ -42,7 +43,7 @@ describe('saved photos', () => {
   it('a site photo taken before the mission opened meets it, once', () => {
     const before = createCampaign()
     expect(before.missions.find((state) => state.id === 'ventifacts')?.status).toBe('locked')
-    const shot = takePhoto(before, overCrater(7, sites.ventifacts), 'g1')
+    const shot = takePhoto(before, overCrater(24, trackForSite('tracks-1')!.at(-1)!), 'g1')
     // Nothing counted, but the picture is remembered.
     expect(shot.files).toHaveLength(0)
     expect(shot.photos?.map((item) => item.id)).toEqual(['g1'])

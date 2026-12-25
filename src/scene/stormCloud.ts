@@ -39,7 +39,7 @@ import {
 import { MeshBasicNodeMaterial, NodeMaterial, QuadMesh, RenderTarget, type Node, type WebGPURenderer } from 'three/webgpu'
 import { stormLook } from '../config/storm.ts'
 import { sharedBillows } from './dustNoise.ts'
-import { hazeColor, skyUniforms, viewDirection } from './skyNodes.ts'
+import { skyBase, skyUniforms, viewDirection } from './skyNodes.ts'
 
 /**
  * The storm's cloud: a bank of dust kilometres deep, marched through for each direction
@@ -204,7 +204,7 @@ function layMaterial(u: CloudUniforms, picture: Node<'vec4'>) {
   const veil = smoothstep(u.clearFar.mul(0.25), u.clearFar.mul(2.3), away)
     .mul(exp(dir.y.max(0).mul(-7)).mul(0.5).add(0.42))
   const air = max(veil.mul(float(1).sub(u.haze)), u.haze.mul(exp(dir.y.max(0).mul(-6)).mul(0.72).add(0.22)))
-  material.colorNode = mix(own, hazeColor(dir), air)
+  material.colorNode = mix(own, skyBase(dir), air)
 
   // Metres to whatever is drawn there. Things in the dust sink into it bit by bit.
   const behind = perspectiveDepthToViewZ(viewportDepthTexture(), cameraNear, cameraFar)

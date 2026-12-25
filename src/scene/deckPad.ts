@@ -18,7 +18,7 @@ import { roverLive } from './roverRig.ts'
  * from public/models/deck_pad.glb (scripts/generate-pad.py), each with its origin at its
  * pivot: a mount on the deck, a turntable, the arm hinged in the turntable's yoke, and
  * the tube hinged at the arm's top. The cloth is built here, since it fans out with the
- * tube: twelve fixed ribs from a seam behind the arm, the tube the leading edge.
+ * tube: twelve fixed ribs from a seam behind the arm, on both faces, the tube the leading edge.
  * Its pose follows the deploy share (roverLive.padShare, src/game/padDeploy.ts).
  * Built once into Percy's model root, which is the rover's frame.
  */
@@ -97,6 +97,10 @@ export function fitDeckPad(root: Object3D, parts: Object3D): DeckPad {
   const lightRibs: readonly number[] = pad.lightRibs
   const ribs = Array.from({ length: pad.ribs }, (_, index) => {
     const rib = part('pad_rib')
+    // The same bar under the cloth, turned over so it hangs from it.
+    const under = part('pad_rib')
+    under.rotation.z = Math.PI
+    rib.add(under)
     if (lightRibs.includes(index)) {
       const light = part('pad_light')
       light.position.z = clothRadius - 0.006

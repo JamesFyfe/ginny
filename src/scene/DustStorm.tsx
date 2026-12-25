@@ -10,12 +10,12 @@ import { terrainTuning } from '../config/tuning.ts'
 import { gustTuning } from '../config/wind.ts'
 import { currentStorm } from '../game/campaign.ts'
 import { devilAirAt } from '../game/dustDevil.ts'
-import { gustAt } from '../game/gusts.ts'
-import { airAt, dustSpeed } from '../game/storm.ts'
+import { dustSpeed } from '../game/storm.ts'
 import { terrainHeight, terrainNormal } from '../game/terrain.ts'
 import { skyAt } from '../game/time.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useGraphics } from '../state/graphics.ts'
+import { airNow, gustNow } from './air.ts'
 import { blownSand, blownUniforms, dustClouds } from './blownDust.ts'
 import { dustRunWrap, dustUniforms } from './dustNodes.ts'
 import { cameraDetached } from './freeFly.ts'
@@ -64,7 +64,7 @@ export function DustStorm() {
     const storm = cameraDetached() ? null : currentStorm(live)
     const craft = roverLive.craft
     const devil = devilAirAt(live.missions, live.absSeconds, craft)
-    const gust = cameraDetached() ? null : gustAt(live.absSeconds, storm, devil)
+    const gust = cameraDetached() ? null : gustNow(storm, devil)
     const dt = useFlightHud.getState().paused ? 0 : Math.min(Math.max(frameDt, 0), 0.1)
 
     const u = dustUniforms
@@ -84,7 +84,7 @@ export function DustStorm() {
       const from = (fromDeg * Math.PI) / 180
       if (storm || settled) u.toward.value.set(-Math.sin(from), Math.cos(from))
       day = dustLight(skyAt(live.absSeconds, timeTuning))
-      u.light.value = day * (1 + (look.dustLight - 1) * haze)
+      u.light.value = 1 + (look.dustLight - 1) * haze
     }
     const toward = u.toward.value
 
@@ -97,7 +97,7 @@ export function DustStorm() {
     }
 
     if (near.visible) {
-      const air = airAt(live.absSeconds, storm, devil)
+      const air = airNow(storm, devil)
       const speed = dustSpeed(air.speed, memory.downwind)
       u.run.value = (u.run.value + speed * dt) % dustRunWrap
       const drift = blownUniforms.drift.value

@@ -12,16 +12,19 @@ import {
   Vector3,
   type BufferGeometry,
 } from 'three'
-import { dot, float, length, max, mix, normalWorld, smoothstep, uniform, uv, vec3, vertexColor } from 'three/tsl'
+import { clamp, dot, float, length, max, mix, normalWorld, smoothstep, uniform, uv, vec3, vertexColor } from 'three/tsl'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import { skyLook } from '../config/graphics.ts'
-import { moons, planets, skyBodyLook, type MoonDef } from '../config/skyBodies.ts'
+import { starLook } from '../config/sky.ts'
+import { moons, planets, skyBodyLook, type MoonDef, type PlanetDef } from '../config/skyBodies.ts'
 import { timeTuning } from '../config/time.ts'
 import { hash2 } from '../game/noise.ts'
 import { moonAt, planetAt } from '../game/skyBodies.ts'
 import { sunAt } from '../game/time.ts'
 import { cloudOpacity } from './clouds.ts'
+import { skyLift } from './photoShade.ts'
 import { skyBase, skyUniforms, viewDirection } from './skyNodes.ts'
+import { starDisc, starLight, starZoom } from './stars.ts'
 
 /** A lump of rock with craters. Its long axis is z, which `lookAt` turns to Mars. Colours hold a little shade per crater. */
 export function moonGeometry(def: MoonDef, seed: number): BufferGeometry {
@@ -110,7 +113,7 @@ export function createSkyBodies(radius: number): SkyBodies {
     const dark = smoothstep(-0.14, 0.05, skyUniforms.sunDirection.y).oneMinus()
     const light = mix(float(skyBodyLook.moonDay), float(skyBodyLook.moonNight), dark)
     const tint = new Color(def.color)
-    material.colorNode = vec3(tint.r, tint.g, tint.b).mul(vertexColor().r).mul(lit).mul(light).mul(sunlight)
+    material.colorNode = vec3(tint.r, tint.g, tint.b).mul(vertexColor().r).mul(lit).mul(light).mul(sunlight).mul(skyLift())
     material.opacityNode = seen()
     const mesh = new Mesh(moonGeometry(def, index + 3), material)
     mesh.name = def.id
@@ -119,7 +122,7 @@ export function createSkyBodies(radius: number): SkyBodies {
     group.add(mesh)
     // Dark over the disc, fading to the sky's own colour just off it, where the moon cannot be told from the sky.
     const shade = new MeshBasicNodeMaterial({ fog: false, transparent: true, depthWrite: false })
-    shade.colorNode = skyBase(viewDirection()).mul(mix(float(1), float(skyBodyLook.silhouette), nearSun(1.35, 1.05)))
+    shade.colorNode = skyBase(viewDirection()).mul(mix(float(1), float(skyBodyLook.silhouette), nearSun(1.35, 1.05))).mul(skyLift())
     shade.opacityNode = nearSun(1.8, 1.35).mul(seen())
     const silhouette = new Mesh(mesh.geometry, shade)
     silhouette.name = `${def.id}-silhouette`
@@ -133,12 +136,18 @@ export function createSkyBodies(radius: number): SkyBodies {
 
   // Earth's Moon rides in the last slot.
   const material = new MeshBasicNodeMaterial({ fog: false, transparent: true, blending: AdditiveBlending, depthWrite: false })
-  material.opacityNode = smoothstep(0.06, 0.45, length(uv().sub(0.5))).oneMinus().mul(seen()).mul(skyUniforms.stars)
+  material.colorNode = vec3(skyLift())
+  // The halo draws in with the disc as the camera zooms (starDisc), and is gone by the square's edge.
+  const off = clamp(length(uv().sub(0.5)).mul(2).mul(starZoom.pow(starLook.zoomShrink)), 0, 1)
+  const halo = off.oneMinus().pow(5).mul(skyBodyLook.haloLight)
+  material.opacityNode = max(starDisc(skyBodyLook.haloSize), halo).mul(seen()).mul(skyUniforms.stars)
   const points = new InstancedMesh(new PlaneGeometry(), material, planets.length + 1)
   points.name = 'planets'
   points.frustumCulled = false
   points.renderOrder = -1
-  const brightness = (magnitude: number) => skyBodyLook.planetGain * 0.1 * 2 ** ((6 - magnitude) * 0.85)
+  const brightness = (magnitude: number) => Math.max(skyBodyLook.planetLeast, skyBodyLook.planetGain * starLight(magnitude))
+  const brightest = Math.min(...planets.map((def) => def.magnitude))
+  const sizeOf = (def: PlanetDef) => skyBodyLook.planetSize * (1 - skyBodyLook.planetShrink) ** (def.magnitude - brightest)
   planets.forEach((def, i) => points.setColorAt(i, new Color(def.color).multiplyScalar(brightness(def.magnitude))))
   points.setColorAt(planets.length, new Color('#e8e2da').multiplyScalar(brightness(planets[0].magnitude) * skyBodyLook.lunaLight))
   group.add(points)
@@ -151,7 +160,7 @@ export function createSkyBodies(radius: number): SkyBodies {
   const put = (index: number, x: number, y: number, z: number, size: number) => {
     plane.position.set(x, y, z).normalize().multiplyScalar(radius)
     plane.lookAt(0, 0, 0)
-    plane.scale.setScalar(radius * size)
+    plane.scale.setScalar(radius * size * skyBodyLook.haloSize)
     plane.updateMatrix()
     points.setMatrixAt(index, matrix.copy(plane.matrix))
   }
@@ -184,7 +193,7 @@ export function createSkyBodies(radius: number): SkyBodies {
       if (!points.visible) return
       planets.forEach((def, i) => {
         const { direction } = planetAt(def, absSeconds, timeTuning)
-        put(i, direction.x, direction.y, direction.z, skyBodyLook.planetSize)
+        put(i, direction.x, direction.y, direction.z, sizeOf(def))
         // The Moon swings round the Earth in 27 days: across and a little up, as its orbit is seen nearly edge on.
         if (def.id !== 'earth') return
         const turn = (absSeconds / 86400 / 27.32) * 2 * Math.PI + 0.9

@@ -763,6 +763,8 @@ type Goal = {
   install?: { hold: Vector3; spot: Vector3; waiting: boolean; holding: boolean; dummy: boolean; welding: boolean; arc: boolean }
   /** Collecting a sample: the turret holds off while the gripper goes in. */
   grip?: boolean
+  /** Work on Ginny on the pad, which the arm stays bent for. */
+  onPad?: boolean
 }
 
 const goalTarget = new Vector3()
@@ -1056,7 +1058,7 @@ function handOverGoal(rig: Rig): Goal | null {
   const box = sampleBox(rig)
   goalAim.copy(boxSide).multiplyScalar(-0.92).addScaledVector(up, -0.4).normalize()
   goalTarget.copy(box).addScaledVector(goalAim, -gripperTuning.standoff)
-  return { target: goalTarget, aim: goalAim, tool: 'center', twist: 0, speed: roverArmTuning.cleanSpeed, grit: 0, grip: true }
+  return { target: goalTarget, aim: goalAim, tool: 'center', twist: 0, speed: roverArmTuning.cleanSpeed, grit: 0, grip: true, onPad: true }
 }
 
 /** Cleaning Ginny: reach toward the panel, blow, then let go. */
@@ -1070,7 +1072,7 @@ function cleaningGoal(rig: Rig, time: number): Goal | null {
   goalAim.addScaledVector(up, -goalAim.dot(up))
   goalAim.normalize().multiplyScalar(0.6).addScaledVector(up, -0.8).normalize()
   const wobble = Math.sin(time * 5) * 0.05
-  return { target: panel, aim: goalAim, tool: 'center', twist: wobble, speed: roverArmTuning.cleanSpeed, grit: 0 }
+  return { target: panel, aim: goalAim, tool: 'center', twist: wobble, speed: roverArmTuning.cleanSpeed, grit: 0, onPad: true }
 }
 
 const installSpot = new Vector3()
@@ -1101,6 +1103,7 @@ function installGoal(rig: Rig, time: number): Goal | null {
     twist: 0,
     speed: roverArmTuning.installSpeed,
     grit: 0,
+    onPad: true,
     install: {
       hold: installHold,
       spot: installSpot,
@@ -1306,6 +1309,7 @@ function emitWeld(rig: Rig, spot: Vector3, dt: number) {
       alpha: 1,
       drag: 0.4,
       rise: -3.7,
+      glows: true,
     })
   }
   // A wisp of fume now and then.
@@ -1497,7 +1501,7 @@ function moveObstacles(rig: Rig): ArmObstacles {
     for (const part of keep.craft) cylinders.push({ x: localA.x, z: localA.z, y0: localA.y + part.from, y1: localA.y + part.to, r: part.radius })
   }
   const ground = { min: { x: -4, y: -1, z: -4 }, max: { x: 4, y: 0.03, z: 4 } }
-  return { capsules, spheres: [], cylinders, boxes: [...local.boxes, ground] }
+  return { capsules, spheres: [], cylinders, boxes: [...local.boxes, ...roverArmTuning.frontBoxes, ground] }
 }
 
 function liftGoal(goal: Goal, height: number): Goal {
@@ -1623,7 +1627,7 @@ function solvePose(rig: Rig, arm: Arm, goal: Goal, memo?: SolveMemo): number {
   const L1 = flat(U, worldOf(elbow, E))
   const L2 = flat(E, worldOf(wrist, W))
   let D = flat(U, wristGoal)
-  const maxD = (L1 + L2) * 0.97
+  const maxD = (L1 + L2) * (goal.onPad ? roverArmTuning.padReach : roverArmTuning.reach)
   const minD = Math.abs(L1 - L2) + 0.05
   if (D > maxD) {
     // Out of reach: stretch toward it and point the tool at it from there.
@@ -1672,7 +1676,10 @@ function solvePose(rig: Rig, arm: Arm, goal: Goal, memo?: SolveMemo): number {
     alignWrist()
     const error = worldOf(wrist, W).distanceTo(wristGoal)
     const height = worldOf(elbow, E).dot(up)
-    const hit = posePenetration(rig, arm)
+    // At Ginny, a bend that lands off the wrist's spot counts as clipping by as much, or it
+    // could win by leaning back over the deck. The wrist's own offset to the side is no miss.
+    const missed = goal.onPad ? Math.max(0, inPlane(b.copy(W).sub(wristGoal), normal).length() - 0.04) : 0
+    const hit = posePenetration(rig, arm) + missed
     const clear = hit <= 1e-4
     const bestClear = best != null && best.hit <= 1e-4
     if (

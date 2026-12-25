@@ -1,9 +1,9 @@
 /**
  * The Resource scanner (docs/upgrades.md): G sends a pulse from Ginny, from any
- * camera view, and every deposit within the fitted tier's range that still gives
- * samples and that she has a clear line to is marked for a while, whether or not the
- * player has met its material. Hills and crater walls hide what is behind them, so
- * climbing finds more.
+ * camera view, and finds every deposit within the fitted tier's range that still gives
+ * samples and that she has a clear line to, whether or not the player has met its
+ * material. The nearest one is marked for a while (src/scene/ResourceScanner.tsx).
+ * Hills and crater walls hide what is behind them, so climbing finds more.
  * Tuning in src/config/exploration.ts (scannerTuning).
  */
 import { deposits as allDeposits, depositDistance, depositSize, type Deposit } from '../config/deposits.ts'
@@ -77,25 +77,9 @@ export function scanSummary(count: number, range: number, nearest?: ScanHit): st
   return `${what} in sight within ${formatScanRange(range)}, nearest ${materialName(nearest.deposit.material)} at ${Math.round(nearest.metres)} m`
 }
 
-/** The HUD's scanner line, or null without a scanner fitted. */
-export type ScannerStatus = { ready: boolean; text: string }
-
-/**
- * What the HUD says beside G: ready or recharging, and what the last pulse found
- * while its marks still show. `last` is that pulse: when, how far and what.
- */
-export function scannerStatus(
-  owned: readonly string[],
-  now: number,
-  last: { at: number; range: number; hits: readonly ScanHit[] },
-): ScannerStatus | null {
-  const range = scanRangeFor(owned)
-  if (range <= 0) return null
-  const wait = scannerCooldownLeft(now, last.at)
-  const state = wait > 0 ? `recharging ${Math.ceil(wait)} s` : 'ready'
-  const showing = now - last.at <= scannerTuning.showSeconds
-  const detail = showing ? scanSummary(last.hits.length, last.range, last.hits[0]) : `finds deposits in sight within ${formatScanRange(range)}`
-  return { ready: wait <= 0, text: `Scanner ${state} · ${detail}` }
+/** Whether a press of G would pulse now, for the HUD's scanner line. Null without a scanner fitted. */
+export function scannerReady(owned: readonly string[], now: number, lastPulse: number): boolean | null {
+  return scanRangeFor(owned) > 0 ? scannerCooldownLeft(now, lastPulse) <= 0 : null
 }
 
 /** Real seconds until the scanner can pulse again, 0 when ready. */

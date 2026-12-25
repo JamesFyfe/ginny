@@ -30,8 +30,8 @@ import { loadingCargo, waitsFor } from './winch.ts'
 
 export type SleepOffer = {
   goal: SleepGoal
-  /** Why the prompt is up: "Sending to Percy · 2 min left". Empty when the button says it all (a charge done by sunset). */
-  reason: string
+  /** Under the action, only when the player needs it to choose: when Phobos crosses, or a charge that runs into tomorrow. */
+  note?: string
   /** The button: "Sleep until charged". */
   action: string
   /** Game seconds the sleep should take, as estimated now. */
@@ -98,13 +98,6 @@ export function nothingToFly(campaign: Pick<Campaign, 'missions'>): boolean {
   return !campaign.missions.some((mission) => mission.status === 'available' || mission.status === 'active')
 }
 
-/** "about 4 min", "under a minute": real time, as the player will wait it. */
-export function realWait(gameSeconds: number, clockRate: number = timeTuning.clockRate): string {
-  const real = gameSeconds / Math.max(clockRate, 1e-6)
-  if (real < 60) return 'under a minute'
-  return `about ${Math.round(real / 60)} min`
-}
-
 /**
  * The sleeps worth offering now, most useful first, for Ginny parked on the ground.
  * Empty most of the time: the clock is already fast.
@@ -123,7 +116,6 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
   if (storm) {
     offers.push({
       goal: 'storm',
-      reason: 'Wake when the air clears',
       action: 'Sleep through the storm',
       gameSeconds: storm.gameSecondsLeft,
     })
@@ -137,7 +129,7 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
   if (crossing != null && film && long(crossing)) {
     offers.push({
       goal: 'crossing',
-      reason: `Phobos crosses the sun at ${crossingTime(film)}`,
+      note: `Phobos crosses the sun at ${crossingTime(film)}`,
       action: 'Sleep until just before the crossing',
       gameSeconds: crossing,
     })
@@ -147,27 +139,13 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
   const waits = waitsFor(campaign)
   const untilDark = waits === 'dark' ? darkWakeSeconds(now) : null
   if (untilDark != null && long(untilDark)) {
-    offers.push({ goal: 'dark', reason: 'The next step needs the night', action: 'Sleep until dark', gameSeconds: untilDark })
+    offers.push({ goal: 'dark', action: 'Sleep until dark', gameSeconds: untilDark })
   }
 
   const evening = eveningOrNight(now)
   const morning = sunriseWakeSeconds(now)
   if (anytime || waits === 'morning' || (evening && long(morning))) {
-    const dark = sunAt(now, timeTuning).elevation <= 0
-    offers.push({
-      goal: 'sunrise',
-      reason: waits === 'morning'
-        ? 'The gear on the ground needs a night'
-        : !evening
-        ? ''
-        : dark
-          ? 'Night · nothing charges from the sun until morning'
-          : clockAt(now, timeTuning).hour < roverTuning.driveStartHour
-            ? 'Dawn · Percy sets off soon'
-            : 'Evening · Percy has stopped driving for the day',
-      action: 'Sleep until morning',
-      gameSeconds: morning,
-    })
+    offers.push({ goal: 'sunrise', action: 'Sleep until morning', gameSeconds: morning })
   }
 
   const plan = roverDrivePlan(campaign.rover, campaign.missions, now)
@@ -181,33 +159,20 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
     if (park) {
       offers.push({
         goal: 'parked',
-        reason: rendezvous ? 'Waiting for Percy to reach the photo site' : park.arrives
-          ? `Nothing to fly until Percy reaches ${park.area}`
-          : 'Nothing to fly while Percy drives',
         action: park.arrives ? `Sleep until Percy reaches ${park.area}` : 'Sleep until Percy parks',
         gameSeconds: park.seconds,
       })
     } else {
       const analysis = analysisEtaSeconds(campaign)
       if (analysis != null && analysis > 0) {
-        offers.push({
-          goal: 'analysis',
-          reason: `Waiting on Percy's analysis · ${realWait(analysis, rate)}`,
-          action: 'Sleep until the result',
-          gameSeconds: analysis,
-        })
+        offers.push({ goal: 'analysis', action: "Sleep until Percy's analysis is done", gameSeconds: analysis })
       }
     }
   }
 
   const send = campaign.outbound.length > 0 ? sendRemainingSeconds(campaign, context.roverDistance) : null
   if (send != null && send > 0 && long(send)) {
-    offers.push({
-      goal: 'send',
-      reason: `Sending to Percy · ${realWait(send, rate)} left`,
-      action: 'Sleep until sent',
-      gameSeconds: send,
-    })
+    offers.push({ goal: 'send', action: 'Sleep until the files are sent', gameSeconds: send })
   }
 
   // At night the morning is the answer; a charge is offered by day, or on Percy's pad.
@@ -218,11 +183,8 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
     const nights = context.onPad === true ? 0 : full.sol - clockAt(now, timeTuning).sol
     offers.push({
       goal: 'charge',
-      reason:
-        nights > 0
-          ? `Not full before sunset · ready about ${formatLocalTime(full)} ${nights === 1 ? 'tomorrow' : `on sol ${full.sol}`}`
-          : '',
       action: 'Sleep until charged',
+      ...(nights > 0 ? { note: `Not full before sunset · ready about ${formatLocalTime(full)} ${nights === 1 ? 'tomorrow' : `on sol ${full.sol}`}` } : {}),
       gameSeconds: charge,
     })
   }

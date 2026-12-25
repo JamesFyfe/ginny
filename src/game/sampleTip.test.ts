@@ -29,7 +29,9 @@ describe('the tip at a resource', () => {
     expect(sampleTip(scooped, landedAt(glass))).toEqual({ ready: true, tool: 'scoop', name: 'Spherule glass' })
     expect(takeSampleNow(scooped, landedAt(glass)).carried).toHaveLength(1)
     const hover = { ...landedAt(glass), grounded: false, airborne: true, agl: 0.4 }
-    expect(sampleTip(scooped, hover)).toEqual({ ready: false, name: 'Spherule glass', message: 'Land to use the scoop.' })
+    // Only landing is left: nothing to say. A missing tool still is, from the air too.
+    expect(sampleTip(scooped, hover)).toBeNull()
+    expect(sampleTip(createCampaign(), hover)?.ready).toBe(false)
     const vein = depositById('gate-gypsum') as Deposit
     const drilled: Campaign = { ...scooped, owned: ['scoop-1', 'sampler-1'] }
     expect(sampleTip(drilled, { ...landedAt(vein), grounded: false, airborne: true, agl: 0.4 })).toEqual({ ready: true, tool: 'drill', name: 'Gypsum' })

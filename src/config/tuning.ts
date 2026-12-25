@@ -201,8 +201,6 @@ export const cameraTuning = {
   droneTilt: 0,
   droneTiltMin: -Math.PI / 2,
   droneTiltMax: Math.PI / 2,
-  /** Onboard camera pan either side of the nose, radians. Rest is straight ahead. */
-  dronePanMax: Math.PI / 2,
   /** Radians of orbit per pixel of mouse movement. */
   lookSensitivity: 0.0022,
   /**
@@ -284,8 +282,6 @@ export const droneVisual = {
     disc: { lean: 0.06, rate: 14 },
     /** Shaking on the ground as the rotors run up: at this rotor speed, this wide, metres and radians at its worst. */
     shake: { at: 0.2, width: 0.1, trace: 0.05, metres: 0.0011, tilt: 0.0045 },
-    /** Between these rotor speeds the blades turn into a blur, keeping `bladeSolid` of themselves. */
-    blur: { from: 0.18, to: 0.62, bladeSolid: 0.2, opacity: 0.5, exposure: 0.022 },
     /**
      * Her legs are springs. `hang` is how far they stretch with no weight on them; a landing
      * squashes them by `kick` of its speed, at most `most`; the swing is `rate`, rad/s, and

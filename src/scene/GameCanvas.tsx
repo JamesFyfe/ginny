@@ -13,6 +13,7 @@ import { Horizon } from './Horizon.tsx'
 import { useFlightHud } from './hud.ts'
 import { MarsSky, SkyEnvironment, SolLight } from './MarsSky.tsx'
 import { ClipRecorder } from './ClipRecorder.tsx'
+import { PhotoCapture } from './PhotoCapture.tsx'
 import { PostEffects } from './PostEffects.tsx'
 
 type GameCanvasProps = {
@@ -57,8 +58,9 @@ export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCa
         return renderer
       }}
       onCreated={({ gl, camera }) => {
-        // The terrain sits on its own layer so only the far shadow map draws it (sunShadowNode.ts).
+        // The terrain and Ginny sit on layers of their own, each drawn by its own shadow map (sunShadowNode.ts).
         camera.layers.enable(shadowLayers.terrain)
+        camera.layers.enable(shadowLayers.ginny)
         useFlightHud.setState({ backend: rendererBackendName(gl) })
       }}
     >
@@ -74,6 +76,7 @@ export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCa
       <Horizon dayHorizon={background} />
       <FlightWorld groundColor={groundColor} view={view} />
       <PostEffects key={quality} preset={preset} />
+      <PhotoCapture />
       <ClipRecorder />
       <FirstFrames />
     </Canvas>

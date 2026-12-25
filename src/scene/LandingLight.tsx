@@ -1,10 +1,11 @@
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { AdditiveBlending, Color, ConeGeometry, DoubleSide, Object3D, type Mesh, type MeshBasicMaterial, type SpotLight } from 'three'
 import { winchTuning } from '../config/winch.ts'
 import { lightShining } from '../game/campaign.ts'
 import { approach } from '../game/motion.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { airLight } from './airLight.ts'
 import { winchLive } from './winch.ts'
 
 /**
@@ -30,6 +31,8 @@ const landingLightTuning = {
   /** The visible glow cone: length, m, and opacity at the lamp. */
   coneLength: 6,
   coneOpacity: 0.09,
+  /** Brightness on dust in the beam a metre from the lamp, noon being 1. */
+  onDust: 2,
   /** How quickly the filament heats and cools, 1/s, and its colour while still dull. */
   warm: 5,
   cool: 14,
@@ -48,6 +51,10 @@ export function LandingLight() {
   const shown = useRef(1)
   const target = useMemo(() => new Object3D(), [])
   const t = landingLightTuning
+  useEffect(() => {
+    airLight.lampEdge.value = Math.cos(t.angle)
+    airLight.lampCore.value = Math.cos(t.angle * (1 - t.penumbra))
+  }, [t])
   const aim = useMemo(() => [0, -Math.sin(t.dip) * 10, -Math.cos(t.dip) * 10] as const, [t.dip])
   // A cone with its tip at the lamp, opening along -y, then pitched onto the aim.
   const cone = useMemo(() => {
@@ -59,6 +66,10 @@ export function LandingLight() {
 
   useFrame((_, dt) => {
     const on = lightShining(useCampaign.getState().live)
+    if (spot.current && heat.current > 0) {
+      spot.current.getWorldPosition(airLight.lampAt.value)
+      target.getWorldPosition(airLight.lampAim.value).sub(airLight.lampAt.value).normalize()
+    }
     const goal = on ? 1 : 0
     // The glow would hide the load hanging in it: it fades as the winch pays out.
     const out = winchLive.load && winchLive.cargo ? winchLive.load.length - winchTuning.stowed : 0
@@ -73,6 +84,7 @@ export function LandingLight() {
     glow.copy(dull).lerp(white, heat.current ** 2)
     spot.current.intensity = t.intensity * lit
     spot.current.color.copy(glow)
+    airLight.lamp.value.copy(glow).multiplyScalar(t.onDust * lit)
     const haze = beam.current.material as MeshBasicMaterial
     haze.opacity = t.coneOpacity * lit * clear
     haze.color.copy(glow)

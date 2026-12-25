@@ -51,13 +51,15 @@ export function Deposits() {
   </>
 }
 
-/** A bed just sampled: its stones slowly go see-through, then it is gone. Holds while the game is paused. */
+/** A bed just sampled: it stays a while, then its stones slowly go see-through and it is gone. Holds while the game is paused. */
 function FadingBed({ deposit, onGone }: { deposit: Deposit; onGone: () => void }) {
   const shown = useMemo(() => [deposit], [deposit])
   const opacity = useRef(1)
+  const age = useRef(0)
   useFrame((_, dt) => {
     if (useFlightHud.getState().paused || opacity.current <= 0) return
-    opacity.current = Math.max(0, opacity.current - Math.min(dt, 0.1) / storeTuning.fadeSeconds)
+    age.current += Math.min(dt, 0.1)
+    opacity.current = Math.min(1, Math.max(0, 1 - (age.current - storeTuning.fadeDelaySeconds) / storeTuning.fadeSeconds))
     if (opacity.current === 0) onGone()
   })
   return <DepositBed shown={shown} underground={deposit.material === 'ice'} opacity={opacity} />

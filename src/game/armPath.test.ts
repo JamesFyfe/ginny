@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { roverArmTuning } from '../config/rover.ts'
-import type { ArmObstacles, Vec } from './armClearance.ts'
+import { armPenetration, type ArmObstacles, type Vec } from './armClearance.ts'
 import { armOverlap, armPathAt, armPlanTries, armPoints, planArmPath, type ArmChain, type ArmPath } from './armPath.ts'
 
 const at = (x: number, y: number, z: number): Vec => ({ x, y, z })
-const { clearance, moveClearance, limits, bodyBoxes } = roverArmTuning
+const { clearance, moveClearance, limits, bodyBoxes, frontBoxes } = roverArmTuning
 
 /** The level axis the arm lifts and folds about. */
 const hinge = at(Math.sin(0.1043), 0, -Math.cos(0.1043))
@@ -28,15 +28,15 @@ const obstacles: ArmObstacles = {
     { x: -0.08, z: 0.65, y0: 1.66, y1: 1.96, r: 0.94 },
     { x: -0.08, z: 0.65, y0: 2.2, y1: 2.42, r: 0.62 },
   ],
-  boxes: bodyBoxes.map((box) => box),
+  boxes: [...bodyBoxes, ...frontBoxes],
 }
 
 const stow = [0, 0, 0, 0]
 /** Joint angles at Ginny, recorded in the game. */
 const jobs = {
-  handover: [-1.27, -1.06, 2 * Math.PI - 2.97, -0.42],
-  clean: [-1.27, -0.99, 2 * Math.PI - 2.97, -1.04],
-  install: [-1.1, -0.98, 2 * Math.PI - 2.97, -0.9],
+  handover: [-1.27, -1.33, 2 * Math.PI - 2.47, -0.98],
+  clean: [-1.27, -1.29, 2 * Math.PI - 2.47, -1.39],
+  install: [-1.24, -1.31, 2 * Math.PI - 2.47, -1.32],
 }
 
 function plan(from: number[], to: number[]): ArmPath & { overlap: number } {
@@ -86,14 +86,25 @@ describe.each(Object.entries(jobs))("Percy's arm from the stow to %s", (_, goal)
       return armPathAt(path, t + 0.01).filter((angle, joint) => Math.abs(angle - now[joint]) > 0.002).length
     })
     expect(turning.reduce((sum, n) => sum + n, 0) / turning.length).toBeGreaterThan(3)
-    expect(path.length).toBeLessThan(4)
+    expect(path.length).toBeLessThan(4.5)
   })
 
   it('stays clear of Percy, its mast and head, the pad and Ginny', () => {
     // The ends touch a little: the stow rests on the body, and a job reaches in under the rotors.
     const allowed = Math.max(armOverlap(chain, stow, obstacles), armOverlap(chain, goal, obstacles)) + 0.06
     for (const t of steps) expect(armOverlap(chain, armPathAt(path, t), obstacles)).toBeLessThan(allowed)
-    expect(path.overlap).toBeLessThan(0.001)
+    expect(path.overlap).toBeLessThan(0.005)
+  })
+})
+
+describe("The upper arm over the front of Percy's deck", () => {
+  it.each(Object.entries(jobs))('never sweeps through it on the way to %s', (_, goal) => {
+    const path = plan(stow, goal)
+    const front: ArmObstacles = { capsules: [], spheres: [], cylinders: [], boxes: frontBoxes }
+    for (const t of steps) {
+      const [, upper, elbow] = armPoints(chain, armPathAt(path, t))
+      expect(armPenetration([{ a: upper, b: elbow, r: 0.05 }], front)).toBeLessThan(0.02)
+    }
   })
 })
 

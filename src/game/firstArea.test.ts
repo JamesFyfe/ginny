@@ -12,7 +12,7 @@ import { createCampaign, landAt, meetChecks, refreshMissions, stepCampaign, take
 import { missionById, missions, shotSubject, subjectSize, type ShutterContext } from './mission.ts'
 import { missionTuning } from '../config/campaign.ts'
 import { roverPose } from './rover.ts'
-import { availableUpgrades, buyCheck, buyUpgrade, upgrades } from './upgrades.ts'
+import { availableUpgrades, buyCheck, buyUpgrade, powerFor, upgrades } from './upgrades.ts'
 import { terrainHeight } from './terrain.ts'
 
 const beside = 4
@@ -161,10 +161,15 @@ describe('first area playthrough', () => {
     const besidePercy = landAt(game, rover.x + 1, rover.z, false)
     expect(status(besidePercy, 'land-on-pad')).toBe('available')
     const onPad = landAt(game, rover.x, rover.z, true)
-    // Landing is the first step; charging to 90% is the second.
     expect(status(onPad, 'land-on-pad')).toBe('active')
-    const charged = meetChecks({ ...onPad, batteryWh: 1000 }, false, 0)
-    expect(status(charged, 'land-on-pad')).toBe('complete')
+    const capacity = powerFor(game).capacityWh
+    const landWith = (fraction: number) => stepCampaign({ ...game, batteryWh: capacity * fraction }, {
+      dt: 0.01, drawWatts: 0, grounded: true, onPad: true, rotorSpeed: 0, roverDistance: 0, craft: { x: rover.x, z: rover.z, agl: 0 },
+    })
+    const low = landWith(0.79)
+    expect(status(low, 'land-on-pad')).toBe('active')
+    expect(status(meetChecks({ ...low, batteryWh: capacity * 0.8 }, false, 0), 'land-on-pad')).toBe('complete')
+    for (const level of [0.8, 0.85, 1]) expect(status(landWith(level), 'land-on-pad')).toBe('complete')
   })
 
   it('runs from the pad to the rover leaving for the hills', () => {

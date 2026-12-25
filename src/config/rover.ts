@@ -356,11 +356,23 @@ export const roverArmTuning = {
       { from: 0.3, to: 0.52, radius: 0.62 },
     ],
   },
-  /** Body volumes in the rover's frame. The front of the lab is left open so science can still reach the ground ahead. */
+  /** Body volumes in the rover's frame. The front is left out, so science can still reach the ground ahead. */
   bodyBoxes: [
     { min: { x: -0.74, y: 0.72, z: -0.42 }, max: { x: 0.74, y: 1.5, z: 1.16 } },
     { min: { x: -0.54, y: 0.78, z: 0.82 }, max: { x: 0.54, y: 1.62, z: 1.72 } },
   ],
+  /** That front, for planned moves only: the nose of the body up to the deck, and what stands on its front edge. */
+  frontBoxes: [
+    { min: { x: -0.77, y: 0.7, z: -0.88 }, max: { x: 0.77, y: 1.22, z: -0.42 } },
+    { min: { x: -0.3, y: 1.12, z: -1.12 }, max: { x: 0.34, y: 1.45, z: -0.72 } },
+  ],
+  /**
+   * How much of its full length the arm uses, and for work on Ginny on the pad: bent, the
+   * elbow stands over the shoulder instead of leaning back across the deck's front edge.
+   * The gripper, welder and air jet make up the difference.
+   */
+  reach: 0.97,
+  padReach: 0.88,
 } as const
 
 /**
@@ -691,10 +703,10 @@ export const installTuning = {
   moveShare: 0.3,
   standoff: 0.46,
   /** The gripper has the part in place, and the welding starts, from this share of the install. */
-  weldFrom: 0.1,
+  weldFrom: 0.14,
   /** The real part shows in the gripper's fingers from this share, small, and is in its place, full size, by `seated`. */
-  showFrom: 0.07,
-  seated: 0.17,
+  showFrom: 0.11,
+  seated: 0.24,
   /** From this share the part is on: the gripper lets go, and both tools draw back. */
   fitFrom: 0.85,
   /** The fitting starts once the tool is this near its spot, metres, or as near as it will get. */

@@ -29,6 +29,8 @@ export type Puff = {
   rise: number
   /** A ragged cloud of dust lit by the sun, rather than a plain soft disc. */
   dusty?: boolean
+  /** Bright by itself, like a spark: the light on it makes no difference. */
+  glows?: boolean
   /** Height as a share of width, seen from the side. 1 when left out. */
   flat?: number
 }
@@ -53,7 +55,8 @@ export const pool = {
   r: new Float32Array(max),
   g: new Float32Array(max),
   b: new Float32Array(max),
-  dusty: new Float32Array(max),
+  /** 1 for dust, 0 for a plain puff, -1 for one that glows. */
+  kind: new Float32Array(max),
   flat: new Float32Array(max),
   /** Picks each puff's own piece of the noise. */
   seed: new Float32Array(max),
@@ -61,9 +64,6 @@ export const pool = {
 
 /** The air the puffs drift in, m/s. FlightWorld writes the current wind here. */
 export const particleWind = { x: 0, z: 0 }
-
-/** Scene brightness for the puffs, 0..1. Night dust is dim. */
-export const particleLight = { value: 1 }
 
 export function emitParticle(p: Puff) {
   let i = pool.count
@@ -89,7 +89,7 @@ export function emitParticle(p: Puff) {
   pool.r[i] = p.r
   pool.g[i] = p.g
   pool.b[i] = p.b
-  pool.dusty[i] = p.dusty ? 1 : 0
+  pool.kind[i] = p.glows ? -1 : p.dusty ? 1 : 0
   pool.flat[i] = p.flat ?? 1
   pool.seed[i] = Math.random()
 }
@@ -105,7 +105,7 @@ export function emitCount(rate: number, dt: number, carry: { value: number }): n
 export function removeParticle(i: number) {
   const last = pool.count - 1
   if (i !== last) {
-    for (const key of ['px', 'py', 'pz', 'vx', 'vy', 'vz', 'age', 'life', 'size', 'grow', 'alpha', 'drag', 'rise', 'r', 'g', 'b', 'dusty', 'flat', 'seed'] as const) {
+    for (const key of ['px', 'py', 'pz', 'vx', 'vy', 'vz', 'age', 'life', 'size', 'grow', 'alpha', 'drag', 'rise', 'r', 'g', 'b', 'kind', 'flat', 'seed'] as const) {
       pool[key][i] = pool[key][last]
     }
   }

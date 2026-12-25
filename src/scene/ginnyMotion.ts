@@ -1,30 +1,25 @@
 import {
   BufferAttribute,
   Color,
-  DoubleSide,
   Matrix4,
   Mesh,
   MeshBasicMaterial,
   Quaternion,
-  RingGeometry,
   SphereGeometry,
   Vector3,
   type BufferGeometry,
   type Material,
   type Object3D,
 } from 'three'
-import { MeshBasicNodeMaterial } from 'three/webgpu'
-import { atan, float, mix, positionLocal, smoothstep, uniform, vec3 } from 'three/tsl'
 import { droneVisual } from '../config/tuning.ts'
 import { legIds, type BreakPartId } from '../game/craft.ts'
-import { bladeBend, bladeSolid, legSwing, liftShare, rotorBlur, rotorCoast, rotorShake } from '../game/craftMotion.ts'
+import { bladeBend, legSwing, liftShare, rotorCoast, rotorShake } from '../game/craftMotion.ts'
 import type { FlightState } from '../game/flight.ts'
 import { approach, stepSpring, type Spring } from '../game/motion.ts'
 import { softGlow } from './glow.ts'
-import { particleLight } from './particlePool.ts'
 
 /**
- * The motions that make Ginny a machine rather than a model: rotors that bend, lean and blur,
+ * The motions that make Ginny a machine rather than a model: rotors that bend and lean,
  * legs that give, a frame that shakes as the rotors run up, whip antennas that sway, and a
  * status light. All of it is drawing only: the flight model never reads it.
  *
@@ -40,18 +35,7 @@ type Rotor = {
   id: BreakPartId
   node: Object3D
   rest: Quaternion
-  /** The file scales its rotors up inside a small body. */
-  scale: number
-  /** Its own x points up (1) or down (-1): the lower rotor is upside down, so the same turn spins it the other way. */
-  up: number
   blades: Mesh
-  /** The blades' material as loaded. */
-  own: Mesh['material']
-  disc: Mesh
-  smear: { value: number }
-  amount: { value: number }
-  light: { value: number }
-  bend: { value: number }
 }
 
 type Leg = { id: BreakPartId; node: Object3D; rest: Quaternion; axis: Vector3; reach: number }
@@ -70,14 +54,11 @@ export type MotionInput = {
   state: FlightState
   /** The flight model's rotor speed, 0..1. */
   rotorSpeed: number
-  /** How much longer than stock the blades are. */
-  span: number
   /** Antennas fitted since. */
   whips: readonly Whip[]
   status: StatusLight
 }
 
-const discGeometry = new RingGeometry(0.07, radius, 56, 4).rotateY(Math.PI / 2)
 const ledGeometry = new SphereGeometry(1, 12, 9)
 
 const ledColours: Record<StatusLight, Color> = {
@@ -111,7 +92,7 @@ export function createGinnyMotion(model: Object3D, upper: Object3D | undefined, 
   let clock = 0
 
   return {
-    update({ dt, state, rotorSpeed, span, whips, status }) {
+    update({ dt, state, rotorSpeed, whips, status }) {
       const speed = state.crashed ? 0 : rotorSpeed
       // In a crash they hit something: they stop in a turn or two, not at once.
       shown = state.crashed ? shown * (1 - approach(tuning.coast.struck, dt)) : rotorCoast(shown, speed, dt)
@@ -124,11 +105,7 @@ export function createGinnyMotion(model: Object3D, upper: Object3D | undefined, 
       leanPitch += (state.pitchCommand * tuning.disc.lean * steering - leanPitch) * settle
       leanRoll += (state.rollCommand * tuning.disc.lean * steering - leanRoll) * settle
       for (let i = 0; i < rotors.length; i += 1) {
-        const whole = !isBroken(state, rotors[i].id)
-        if (whole) poseRotor(rotors[i], turn, shown, state.collective, leanPitch, leanRoll, span)
-        // A rotor that has come off is slowing down with the rest: solid blades again, not a ghost of them.
-        else (rotors[i].blades.material as Material).opacity = bladeSolid(state.crashed ? shown : 0)
-        rotors[i].disc.visible = whole && rotors[i].amount.value > 0.005
+        if (!isBroken(state, rotors[i].id)) poseRotor(rotors[i], turn, shown, state.collective, leanPitch, leanRoll)
       }
 
       // Legs: stretched when nothing rests on them, squashed as she comes down.
@@ -184,10 +161,7 @@ export function createGinnyMotion(model: Object3D, upper: Object3D | undefined, 
     dispose() {
       for (const rotor of rotors) {
         rotor.node.quaternion.copy(rotor.rest)
-        rotor.blades.material = rotor.own
         rotor.blades.morphTargetInfluences?.fill(0)
-        rotor.disc.removeFromParent()
-        ;(rotor.disc.material as Material).dispose()
       }
       for (const leg of legs) leg.node.quaternion.copy(leg.rest)
       if (stock) poseWhip(stock, 0, 0)
@@ -213,43 +187,12 @@ function clampTo(value: number, limit: number): number {
 function rigRotor(node: Object3D, up: number): Rotor | null {
   let blades: Mesh | null = null
   node.traverse((child) => {
-    if (child instanceof Mesh && (child.userData.own ?? child.material as Material).name === 'blades') blades = child
+    if (child instanceof Mesh && (child.material as Material).name === 'blades') blades = child
   })
   if (!blades) return null
   const mesh = blades as Mesh
   bendable(mesh, up)
-  // A copy of its own that can fade: see-through from the start, since switching costs a new shader mid-flight.
-  const own = (mesh.userData.own ??= mesh.material) as Material
-  const faded = own.clone()
-  faded.transparent = true
-  faded.forceSinglePass = true
-  mesh.material = faded
-
-  const smear = uniform(0)
-  const amount = uniform(0)
-  const light = uniform(1)
-  const bend = uniform(0)
-  const material = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false, side: DoubleSide })
-  material.forceSinglePass = true
-  // The two blades lie along z and sweep from y toward z. How far behind the nearer one is this point, radians?
-  const far = positionLocal.yz.length().div(radius)
-  const behind = float(Math.PI / 2).sub(atan(positionLocal.z, positionLocal.y)).add(Math.PI * 2).mod(Math.PI)
-  const fan = float(1).sub(smoothstep(smear.mul(0.5), smear.mul(1.25), behind))
-  // Blades cover less of the circle the farther out they are, and narrow at the tip.
-  const cover = mix(1, 0.42, far).mul(smoothstep(0.14, 0.32, far)).mul(float(1).sub(smoothstep(0.93, 1, far)))
-  material.colorNode = vec3(0.1, 0.076, 0.06).mul(light)
-  material.opacityNode = mix(0.42, 1, fan).mul(cover).mul(amount)
-  material.positionNode = positionLocal.add(vec3(far.mul(far).mul(bend).mul(up), 0, 0))
-  const disc = new Mesh(discGeometry, material)
-  disc.name = 'rotor_blur'
-  disc.renderOrder = 1
-  disc.position.copy(node.position)
-  // Level with the blades, which sit a little off the rotor's own origin.
-  disc.userData.lift = -0.036 * up
-  disc.frustumCulled = false
-  disc.visible = false
-  node.parent?.add(disc)
-  return { id: up > 0 ? 'rotor_upper' : 'rotor_lower', node, rest: node.quaternion.clone(), scale: node.scale.x, up, blades: mesh, own, disc, smear, amount, light, bend }
+  return { id: up > 0 ? 'rotor_upper' : 'rotor_lower', node, rest: node.quaternion.clone(), blades: mesh }
 }
 
 /** Two shapes the blades can be pushed toward: tips bent up a metre, and turned a radian about their length. Scaled down in use. */
@@ -279,27 +222,16 @@ const spinQ = new Quaternion()
 const leanQ = new Quaternion()
 const xAxis = new Vector3(1, 0, 0)
 
-function poseRotor(rotor: Rotor, turn: number, speed: number, collective: number, pitch: number, roll: number, span: number) {
+function poseRotor(rotor: Rotor, turn: number, speed: number, collective: number, pitch: number, roll: number) {
   // In the body's frame x is up, z is the craft's x (pitch), and y its z (roll).
   leanQ.set(0, -roll / 2, pitch / 2, 1).normalize()
   spinQ.setFromAxisAngle(xAxis, turn)
   rotor.node.quaternion.copy(leanQ).multiply(rotor.rest).multiply(spinQ)
-  const bend = bladeBend(speed)
   const pushed = rotor.blades.morphTargetInfluences
   if (pushed) {
-    pushed[0] = bend
+    pushed[0] = bladeBend(speed)
     pushed[1] = collective * tuning.blades.pitch
   }
-  ;(rotor.blades.material as Material).opacity = bladeSolid(speed)
-  const { disc } = rotor
-  disc.quaternion.copy(rotor.node.quaternion)
-  disc.position.copy(rotor.node.position)
-  disc.translateX((disc.userData.lift as number) * rotor.scale)
-  disc.scale.set(rotor.scale, rotor.scale * span, rotor.scale * span)
-  rotor.amount.value = rotorBlur(speed) * tuning.blur.opacity
-  rotor.smear.value = Math.max(0.05, speed * droneVisual.spin * tuning.blur.exposure)
-  rotor.light.value = particleLight.value
-  rotor.bend.value = bend
 }
 
 // ---------------------------------------------------------------------------

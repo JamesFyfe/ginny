@@ -151,7 +151,7 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     missionSpend: { ...campaign.missionSpend },
     storms: campaign.storms ? { ...campaign.storms } : undefined,
     gustsTold: campaign.gustsTold,
-    debriefs: campaign.debriefs.map((item) => ({ ...item, materials: { ...item.materials }, team: [...item.team] })),
+    debriefs: campaign.debriefs.map((item) => ({ ...item, materials: { ...item.materials }, team: [...item.team], ...(item.upgrades ? { upgrades: [...item.upgrades] } : {}) })),
     ...cloneWork(campaign),
   }
 }

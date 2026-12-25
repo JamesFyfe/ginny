@@ -8,13 +8,13 @@ import { focusedMission, missions } from '../game/mission.ts'
 import { roverActivity, roverParkEtaSeconds, roverPose } from '../game/rover.ts'
 import { roverScienceText } from '../config/rover.ts'
 import { devilAirAt } from '../game/dustDevil.ts'
-import { airAt, percyWaitsOut, stormSunlight } from '../game/storm.ts'
+import { percyWaitsOut, stormSunlight } from '../game/storm.ts'
 import { bearingTo } from '../game/compass.ts'
-import { goalPatch } from '../game/goal.ts'
-import { liveGoal } from './GoalCard.tsx'
+import { goalPatch, liveGoal } from '../game/goal.ts'
+import { airNow } from './air.ts'
 import { Compass, type CompassMark } from './Compass.tsx'
-import { scannerStatus } from '../game/scanner.ts'
-import { realSeconds, scanColor, shownScanHits, useScanner, type ScanPulse } from './scanner.ts'
+import { scannerReady } from '../game/scanner.ts'
+import { markedScanHit, realSeconds, scanColor, useScanner, type ScanPulse } from './scanner.ts'
 import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { toneAt, toneClarity, toneHeard, toneKnown } from '../game/tone.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
@@ -155,8 +155,8 @@ export function Hud() {
         mission={missionMark(live, hud.craftX, hud.craftZ)}
         waypoints={waypointMarks(live, hud.craftX, hud.craftZ)}
         goal={goalMark(live, hud.craftX, hud.craftZ)}
-        scans={scanMarks(scan, hud.craftX, hud.craftZ)}
-        wind={airAt(live.absSeconds, storm, devilAirAt(live.missions, live.absSeconds, { x: hud.craftX, z: hud.craftZ }))}
+        scan={scanMark(scan, hud.craftX, hud.craftZ)}
+        wind={airNow(storm, devilAirAt(live.missions, live.absSeconds, { x: hud.craftX, z: hud.craftZ }))}
       />
       {hud.crashed ? null : toneLine(live, hud)}
       {hud.crashed ? null : winchLine(hud)}
@@ -260,27 +260,27 @@ function toneLine(live: Campaign, hud: HudState) {
   )
 }
 
-/** G and what it does: ready or recharging, and what the last pulse found. Nothing without a scanner. */
+/** The scanner's key, gray while it recharges. Nothing without a scanner. */
 function scannerLine(live: Campaign, pulse: ScanPulse) {
-  const status = scannerStatus(live.owned, realSeconds(), pulse)
-  if (!status) return null
+  const ready = scannerReady(live.owned, realSeconds(), pulse.at)
+  if (ready == null) return null
   return (
-    <p className={status.ready ? 'hud-meta hud-scanner ready' : 'hud-meta hud-scanner'}>
-      <kbd>G</kbd> {status.text}
+    <p className={ready ? 'hud-meta hud-scanner ready' : 'hud-meta hud-scanner'}>
+      <kbd>G</kbd> Scan
     </p>
   )
 }
 
-/** Deposits the last scanner pulse found and still shows, nearest to Ginny first, for the compass. */
-function scanMarks(pulse: ScanPulse, x: number, z: number) {
-  return shownScanHits(pulse)
-    .map((hit) => ({
-      bearing: bearingTo(x, z, hit.deposit.x, hit.deposit.z),
-      metres: Math.hypot(hit.deposit.x - x, hit.deposit.z - z),
-      color: scanColor(hit),
-      label: materialName(hit.deposit.material),
-    }))
-    .sort((a, b) => a.metres - b.metres)
+/** The deposit the last scanner pulse marked, for the compass. */
+function scanMark(pulse: ScanPulse, x: number, z: number) {
+  const hit = markedScanHit(pulse)
+  if (!hit) return null
+  return {
+    bearing: bearingTo(x, z, hit.deposit.x, hit.deposit.z),
+    metres: Math.hypot(hit.deposit.x - x, hit.deposit.z - z),
+    color: scanColor(hit),
+    label: materialName(hit.deposit.material),
+  }
 }
 
 /** The nearest patch the next upgrade needs, in its material's colour. Nothing right beside it. */

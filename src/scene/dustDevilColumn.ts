@@ -35,7 +35,7 @@ import {
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu'
 import { dustDevilLook, dustDevilTuning } from '../config/urgent.ts'
 import { sharedBillows } from './dustNoise.ts'
-import { hazeColor, hazeShare, skyUniforms, viewDirection } from './skyNodes.ts'
+import { hazeShare, skyBase, skyUniforms, viewDirection } from './skyNodes.ts'
 
 /**
  * The dust devil's column: a slender funnel of dust, hollow down the middle, marched
@@ -245,7 +245,7 @@ function columnMaterial(steps: number): MeshBasicNodeMaterial {
     // Fine dust glows with the sun behind it.
     const through = exp(dot(dir, skyUniforms.sunDirection).sub(1).mul(5)).mul(0.45).mul(float(1).sub(seen.a.mul(0.5))).add(1)
     const own = body.mul(through).mul(u.light)
-    const color = mix(own, hazeColor(dir), hazeShare(seen.b.div(hidden)))
+    const color = mix(own, skyBase(dir), hazeShare(seen.b.div(hidden)))
     return vec4(color, seen.a.clamp(0, 1))
   })()
 

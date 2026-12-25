@@ -8,12 +8,11 @@ import { focusedSearchArea } from '../game/finding.ts'
 import { focusedMission, missions } from '../game/mission.ts'
 import { toneBearings } from '../game/toneBearings.ts'
 import { roverPose } from '../game/rover.ts'
-import { goalPatch } from '../game/goal.ts'
+import { goalPatch, liveGoal } from '../game/goal.ts'
 import { materialById, materialName } from '../game/materials.ts'
-import { liveGoal } from './GoalCard.tsx'
 import { liveWaypoints, waypointColor, waypointKey, waypointLabel, waypointPoint } from '../game/waypoints.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { scanColor, shownScanHits, useScanner } from './scanner.ts'
+import { markedScanHit, scanColor, useScanner } from './scanner.ts'
 import { useEscapeLayer } from './escape.ts'
 import { useFlightHud } from './hud.ts'
 import { buildMapImages, useMapImages, type MapCanvases } from './mapImage.ts'
@@ -24,7 +23,7 @@ import { openTrace } from './radarScope.ts'
 import { keepFlightKeys } from './ui.ts'
 import { useWorkshop } from './workshop.ts'
 
-const colors = { percy: '#f0a46a', ginny: '#ffffff', stop: '#1a1a1a', label: 'rgba(255, 250, 240, 0.85)' }
+const colors = { percy: '#5aa9ff', ginny: '#ffffff', stop: '#1a1a1a', label: 'rgba(255, 250, 240, 0.85)' }
 const bounds = exploreTuning.bounds
 /** Waypoints answer a click within this many pixels. */
 const hitPixels = 12
@@ -270,12 +269,15 @@ function MapCanvas() {
       const area = open ? focusedSearchArea(open.def, open.state) : null
       if (area) {
         const p = toScreen(area.x, area.z)
-        const radius = Math.max(12, area.radius * v.scale)
-        const shade = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius)
-        shade.addColorStop(0.76, 'rgba(90, 169, 255, 0.35)')
-        shade.addColorStop(1, 'rgba(90, 169, 255, 0)')
-        ctx.fillStyle = shade
-        ctx.fillRect(p.x - radius, p.y - radius, 2 * radius, 2 * radius)
+        const size = Math.max(12, area.radius * v.scale)
+        // Over a soft dark patch, or the orange is lost on the orange ground.
+        for (const [radius, core, color] of [[size * 1.35, 0.5, '30, 14, 6'], [size, 0.76, '255, 160, 84']] as const) {
+          const shade = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, radius)
+          shade.addColorStop(core, `rgba(${color}, 0.6)`)
+          shade.addColorStop(1, `rgba(${color}, 0)`)
+          ctx.fillStyle = shade
+          ctx.fillRect(p.x - radius, p.y - radius, 2 * radius, 2 * radius)
+        }
       }
 
       // What the ground radar has drawn, and Percy's track past the hollows while she looks for them.
@@ -318,8 +320,9 @@ function MapCanvas() {
         ctx.fillText(materialName(wanted.deposit.material), p.x, p.y - 14)
       }
 
-      // The last Resource scanner pulse: a ring round each deposit it found, in the material's colour.
-      for (const hit of shownScanHits(useScanner.getState())) {
+      // The last Resource scanner pulse: a ring round the deposit it marked, in the material's colour.
+      const hit = markedScanHit(useScanner.getState())
+      if (hit) {
         const p = toScreen(hit.deposit.x, hit.deposit.z)
         ctx.beginPath()
         ctx.arc(p.x, p.y, 7, 0, Math.PI * 2)

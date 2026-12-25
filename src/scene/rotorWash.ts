@@ -1,13 +1,14 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, Vector3 } from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
-import { attribute, float, mix, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { attribute, float, mix, positionWorld, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { particleTuning } from '../config/particles.ts'
 import { siteDustLook } from '../config/rotorWash.ts'
 import type { FlightState } from '../game/flight.ts'
 import { bodyAxes } from '../game/flight.ts'
 import type { TerrainSampler } from '../game/terrain.ts'
+import { airLight, lampOnDust } from './airLight.ts'
 import { wisps } from './dustNoise.ts'
-import { emitCount, emitParticle, particleLight } from './particlePool.ts'
+import { emitCount, emitParticle } from './particlePool.ts'
 
 /**
  * The dust Ginny's downwash lifts. The air comes down through the rotor, meets the ground
@@ -56,7 +57,6 @@ export function createRotorWash(): RotorWash {
   const run = uniform(0)
   const strength = uniform(0)
   const radius = uniform(1)
-  const light = uniform(1)
   const { dust } = particleTuning
   const polar = attribute<'vec2'>('polar', 'vec2')
   const metres = polar.y.mul(radius)
@@ -68,7 +68,7 @@ export function createRotorWash(): RotorWash {
   const flow = streaks.mul(0.45).add(threads.mul(0.2)).add(surges.mul(0.45))
   // Nothing right under the hub, thickest where the flow speeds up, thinning as it spreads.
   const ring = smoothstep(0.04, 0.26, polar.y).mul(float(1).sub(smoothstep(0.38, 1, polar.y)))
-  material.colorNode = vec3(dust.r, dust.g, dust.b).mul(mix(0.8, 1.08, streaks)).mul(light)
+  material.colorNode = vec3(dust.r, dust.g, dust.b).mul(mix(0.8, 1.08, streaks)).mul(airLight.sky.mul(airLight.puffs).add(lampOnDust(positionWorld)))
   material.opacityNode = smoothstep(0.4, 0.78, flow).mul(ring).mul(strength).mul(wash.sheet.alpha)
   const mesh = new Mesh(geometry, material)
   mesh.frustumCulled = false
@@ -90,7 +90,6 @@ export function createRotorWash(): RotorWash {
       strength.value = amount
       mesh.visible = amount > 0.02
       if (amount <= 0) return
-      light.value = particleLight.value
       run.value = (run.value + wash.sheet.speed * (0.5 + 0.5 * amount) * dt) % runWrap
       radius.value = wash.sheet.radius * (0.55 + 0.45 * amount)
 

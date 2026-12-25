@@ -15,6 +15,7 @@ import {
   type ShotDef,
 } from './mission.ts'
 import { surveyById } from './survey.ts'
+import { trackForSite } from './siteGround.ts'
 
 export { formatBriefingDist, roundMissionMetres }
 
@@ -50,6 +51,13 @@ export function searchAreaFor(shot: ShotDef, overrideRadius?: number): SearchAre
   if (!shot.site || shot.site === roverSite) return null
   const site = siteById(shot.site)
   if (!site) return null
+  if (site.kind === 'tracks') {
+    const points = trackForSite(site.id)
+    if (points) {
+      const extent = Math.max(...points.map((p) => Math.hypot(p.x - site.x, p.z - site.z)))
+      return { x: site.x, z: site.z, radius: extent + findingTuning.padMetres }
+    }
+  }
   const inner = Math.max(shot.radius ?? 0, siteSize(site) / 2)
   const { minSearchMetres, innerScale, padMetres } = findingTuning
   const radius = overrideRadius != null && overrideRadius > inner

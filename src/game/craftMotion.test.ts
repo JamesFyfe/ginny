@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bladeBend, bladeSolid, legSwing, liftShare, rotorBlur, rotorCoast, rotorShake } from './craftMotion.ts'
+import { bladeBend, legSwing, liftShare, rotorCoast, rotorShake } from './craftMotion.ts'
 
 describe('rotors', () => {
   it('follow the power up at once and coast down in a few seconds', () => {
@@ -24,15 +24,6 @@ describe('rotors', () => {
     expect(liftShare(0)).toBe(0)
     expect(liftShare(0.5)).toBeLessThan(0.5)
     expect(liftShare(0.95)).toBe(1)
-  })
-
-  it('fade from blades to a blur without a jump', () => {
-    expect(rotorBlur(0)).toBe(0)
-    expect(bladeSolid(0)).toBe(1)
-    expect(rotorBlur(1)).toBe(1)
-    for (let speed = 0.01; speed <= 1; speed += 0.01) {
-      expect(Math.abs(bladeSolid(speed) - bladeSolid(speed - 0.01))).toBeLessThan(0.04)
-    }
   })
 
   it('shake her most on the way up to speed', () => {

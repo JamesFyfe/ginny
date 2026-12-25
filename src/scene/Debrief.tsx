@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { missionStory, spendText, type Debrief } from '../game/debrief.ts'
 import { materialById } from '../game/materials.ts'
 import { missionById, missions } from '../game/mission.ts'
+import { upgradeById } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useEscapeLayer } from './escape.ts'
 import { useFlightHud } from './hud.ts'
@@ -12,11 +13,13 @@ import { captureMouse, releaseMouse, usePointer } from './pointer.ts'
 import { MaterialArt } from './Resources.tsx'
 import { useResources } from './resources.ts'
 import { keepFlightKeys } from './ui.ts'
+import { UpgradeArt } from './UpgradeArt.tsx'
 import { useWorkshop } from './workshop.ts'
 
 /**
  * The debrief window (docs/missions.md): a finished mission's Insight, materials,
- * battery used, Percy's analysis, what it told us and any science-team message.
+ * battery used, Percy's analysis, what it told us, any science-team message and the
+ * upgrades it opened in the workshop.
  * It waits for Ginny to be on the ground, queues several completions, and closes
  * with its button, Enter or Escape. The clock keeps running. The cursor is free while
  * it is up; closing the last one goes back to flying, unless another window is open.
@@ -66,6 +69,7 @@ export function DebriefWindow() {
   if (!debrief || menuOpen || crashed) return null
   const def = missionById(missions, debrief.missionId)
   const title = def?.title ?? 'Mission'
+  const result = [debrief.analysis, missionStory(debrief.missionId)?.learned].filter(Boolean).join(' ')
   // In the air the window would cover the view: a small note waits until she lands.
   if (airborne) {
     return (
@@ -88,19 +92,19 @@ export function DebriefWindow() {
           </button>
         </header>
         <Gains debrief={debrief} insightRef={insightRef} />
-        {debrief.analysis ? (
-          <section className="debrief-section">
-            <h3 className="label">Percy's analysis{def?.sample ? ` · ${def.sample.name}` : ''}</h3>
-            <p>{debrief.analysis}</p>
-          </section>
+        {result ? (
+          <div className="debrief-section">
+            {debrief.analysis ? <h3 className="label">Percy's analysis</h3> : null}
+            <p>{result}</p>
+          </div>
         ) : null}
-        <Learned id={debrief.missionId} />
         {debrief.team.map((text, index) => (
           <section key={index} className="debrief-section debrief-team">
             <h3 className="label">Science team</h3>
             <p>{text}</p>
           </section>
         ))}
+        <NewUpgrades ids={debrief.upgrades ?? []} />
         <footer className="debrief-foot">
           <span className="hud-meta">{queued > 1 ? `${queued - 1} more waiting` : ''}</span>
           <button type="button" className="debrief-close" onMouseDown={keepFlightKeys} onClick={close}>
@@ -137,7 +141,7 @@ function Gains({ debrief, insightRef }: { debrief: Debrief; insightRef: React.Re
         <div key={def.id} className="debrief-gain debrief-material">
           <MaterialArt def={def} found />
           <span>
-            <span className="label">To Percy's store</span>
+            <span className="label">Resources</span>
             <strong>
               {def.name} ×{count}
             </strong>
@@ -153,13 +157,24 @@ function Gains({ debrief, insightRef }: { debrief: Debrief; insightRef: React.Re
   )
 }
 
-function Learned({ id }: { id: string }) {
-  const learned = missionStory(id)?.learned
-  if (!learned) return null
+/** What the workshop offers from now on because of the mission. */
+function NewUpgrades({ ids }: { ids: readonly string[] }) {
+  const defs = ids.flatMap((id) => upgradeById(id) ?? [])
+  if (defs.length === 0) return null
   return (
-    <section className="debrief-section debrief-learned">
-      <h3 className="label">What we learned</h3>
-      <p>{learned}</p>
+    <section className="debrief-section">
+      <h3 className="label">New in the workshop</h3>
+      <ul className="debrief-upgrades">
+        {defs.map((def) => (
+          <li key={def.id}>
+            <UpgradeArt id={def.id} part={def.part} />
+            <span>
+              <strong>{def.name}</strong>
+              <small>{def.description}</small>
+            </span>
+          </li>
+        ))}
+      </ul>
     </section>
   )
 }

@@ -68,7 +68,7 @@
   },
   {
     "id": "land-on-pad",
-    "title": "Percy's Pad",
+    "title": "Percy's pad",
     "stop": 0,
     "purpose": [
       "capability"
@@ -77,23 +77,23 @@
       "first-hop"
     ],
     "briefing": "Percy's rear deck is {dist:first-hop>pad} {dir:first-hop>pad} of the hill.",
-    "objective": "Land on Percy's deck pad and charge to 90%.",
+    "objective": "Land on Percy's pad and reach at least 80% charge.",
     "shots": [
       {
-        "label": "Land between the green lights",
+        "label": "Land on Percy's pad",
         "arrive": true,
         "fromPad": true
       },
       {
-        "label": "Stop rotors (hold Left Shift) and charge to 90%",
-        "charge": 0.9
+        "label": "Charge to 80% (hold Left Shift to stop the rotors)",
+        "charge": 0.8
       }
     ],
     "insight": 5
   },
   {
     "id": "ventifacts",
-    "title": "Read the wind",
+    "title": "Lines in the sand",
     "stop": 0,
     "holdAt": 0.42,
     "minutes": 4,
@@ -103,22 +103,23 @@
     "requires": [
       "land-on-pad"
     ],
-    "briefing": "Look for grooved rocks {dist:ventifacts} {dir:ventifacts} of Percy's next stop. The dark streak lies {dist:ventifacts>tracks-2} {dir:ventifacts>tracks-2} of the rocks.",
-    "objective": "Photograph the grooved rocks from 5–10 m away, then the dark streak from at least 20 m up.",
+    "briefing": "The first line is {dist:tracks-1} {dir:tracks-1} of Percy's next stop. The second is {dist:tracks-1>tracks-2} {dir:tracks-1>tracks-2} of the first. Get within 35 m of any part of each line.",
+    "objective": "Photograph both dark lines in the sand from at least 20 m up.",
     "shots": [
       {
-        "label": "Photograph the rocks from 5–10 m away",
-        "site": "ventifacts",
-        "maxRange": 10,
-        "standOff": 5,
-        "bytes": 2400000,
-        "subjectHeight": 0.7
+        "label": "Photograph the first line",
+        "site": "tracks-1",
+        "minAgl": 20,
+        "maxRange": 35,
+        "subjectHeight": 0,
+        "bytes": 2400000
       },
       {
-        "label": "Photograph the dark streak",
+        "label": "Photograph the second line",
         "site": "tracks-2",
         "minAgl": 20,
         "maxRange": 35,
+        "subjectHeight": 0,
         "bytes": 1100000
       }
     ],
@@ -137,7 +138,6 @@
     "requires": [
       "ventifacts"
     ],
-    "briefing": "On Percy's pad, stop the rotors and press E for the workshop.",
     "objective": "Land on Percy's pad, press E and fit the Backup cell.",
     "shots": [
       {
@@ -164,7 +164,7 @@
       "scoop-1"
     ],
     "briefing": "Look for black grains {dist:basalt-sand} {dir:basalt-sand} of Percy's next stop. Any patch of basalt sand will do.",
-    "objective": "Scoop basalt sand and deliver it to Percy's pad.",
+    "objective": "Scoop basalt sand and deliver it to Percy.",
     "shots": [
       {
         "label": "Land and scoop basalt sand (F)",
@@ -235,7 +235,7 @@
     "finds": [
       "route-split"
     ],
-    "briefing": "The south route is {dist:route-south} {dir:route-south} of Percy. The north route is {dist:route-south>route-north} {dir:route-south>route-north} of the first. Altitude is measured from the landing site.",
+    "briefing": "The south route is {dist:route-south} {dir:route-south} of Percy. The north route is {dist:route-south>route-north} {dir:route-south>route-north} of the first.",
     "objective": "Photograph the south route, then the north, from an altitude of at least 50 m.",
     "shots": [
       {

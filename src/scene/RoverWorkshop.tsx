@@ -52,6 +52,8 @@ import { setWorkshopOpen, setWorkshopTab, toggleWorkshopSection, useWorkshop } f
 export function RoverWorkshop() {
   const parked = useFlightHud((state) => state.onPad && state.grounded && !state.crashed)
   const spinning = useFlightHud((state) => state.rotor > 0)
+  // The onboard view is for the camera: C goes back to the chase view, and the workshop.
+  const filming = useFlightHud((state) => state.cameraMode === 'drone')
   const open = useWorkshop((state) => state.open)
   const job = useRoverArm((state) => state.job?.kind ?? null)
   const fitting = useCampaign((state) =>
@@ -73,7 +75,7 @@ export function RoverWorkshop() {
   }, [queued, parked, job, fitting])
   if (!parked) return null
   if (!open) {
-    if (fitting) return null
+    if (fitting || filming) return null
     const busyLine = queued
       ? ` · ${upgradeById(queued)?.name ?? 'Upgrade'} waits for the arm`
       : job === 'clean'
