@@ -1,26 +1,62 @@
-import { Euler } from 'three'
+import { Euler, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
+import { marsBody, planets } from '../config/skyBodies.ts'
 import { timeTuning } from '../config/time.ts'
 import stars from '../content/stars.json'
+import { planetAt } from '../game/skyBodies.ts'
+import { sunAt } from '../game/time.ts'
 import { starDirection, starRotation } from './stars.ts'
 
-describe('northern night sky', () => {
-  it('keeps Polaris within a degree of the pole at 45° above north', () => {
-    const [ra, dec] = stars.find(([, dec]) => dec > 89)!
+const sol = timeTuning.solSeconds
+const degrees = (radians: number) => (radians * 180) / Math.PI
+/** Where a place on the star chart, degrees, stands in Ginny's sky. */
+const seen = (ra: number, dec: number, seconds: number) =>
+  starDirection(ra, dec).applyEuler(starRotation(seconds, new Euler()))
+const vector = ({ x, y, z }: { x: number; y: number; z: number }) => new Vector3(x, y, z)
+
+describe('the night sky at Jezero', () => {
+  it("turns round Mars' pole, due north and as high as the sun's latitude", () => {
     for (const fraction of [0, 0.25, 0.5, 0.75]) {
-      const pole = starDirection(ra, dec).applyEuler(starRotation(fraction * timeTuning.solSeconds, new Euler()))
-      expect(Math.abs(pole.x)).toBeLessThan(0.018)
-      expect(pole.y).toBeCloseTo(Math.SQRT1_2, 1)
-      expect(pole.z).toBeCloseTo(-Math.SQRT1_2, 1)
+      const pole = seen(marsBody.pole[0], marsBody.pole[1], fraction * sol)
+      expect(pole.x).toBeCloseTo(0)
+      expect(pole.y).toBeCloseTo(Math.sin(timeTuning.latitude))
+      expect(pole.z).toBeLessThan(0)
     }
   })
 
-  it('moves equatorial stars from east through south to west', () => {
-    const at = (fraction: number) =>
-      starDirection(90, 0).applyEuler(starRotation(fraction * timeTuning.solSeconds, new Euler()))
-    expect(at(-0.25).x).toBeCloseTo(1)
-    expect(at(0).y).toBeCloseTo(Math.SQRT1_2)
-    expect(at(0).z).toBeCloseTo(Math.SQRT1_2)
-    expect(at(0.25).x).toBeCloseTo(-1)
+  it('moves the southern stars from east to west', () => {
+    // Orion's belt, up around the first midnight.
+    const before = seen(84, -1.2, -0.15 * sol)
+    const after = seen(84, -1.2, 0.15 * sol)
+    expect(before.x).toBeGreaterThan(0.2)
+    expect(after.x).toBeLessThan(-0.2)
+    expect(seen(84, -1.2, 0).y).toBeGreaterThan(0.5)
+  })
+
+  it('puts the sun and planets in the zodiac', () => {
+    // The pole of Earth's orbit: everything in the zodiac is about 90° from it.
+    for (let onSol = 0; onSol < 25; onSol += 1) {
+      const t = (onSol + 18.6 / 24) * sol
+      const pole = seen(270, 66.56, t)
+      const bodies = [sunAt(t, timeTuning), ...planets.map((def) => planetAt(def, t, timeTuning))]
+      for (const { direction } of bodies) expect(Math.abs(90 - degrees(pole.angleTo(vector(direction))))).toBeLessThan(8)
+    }
+  })
+
+  it('keeps each planet by the same stars all night', () => {
+    // A star's angle to the planet, dusk against dawn: only the planet's own slow orbit is left.
+    for (const def of planets) {
+      const [dusk, dawn] = [0.78 * sol, 1.22 * sol]
+      for (const [ra, dec] of [[84, -1.2], [310, 45], [152, 12]]) {
+        const apart = (t: number) => degrees(seen(ra, dec, t).angleTo(vector(planetAt(def, t, timeTuning).direction)))
+        expect(Math.abs(apart(dawn) - apart(dusk)), def.id).toBeLessThan(0.7)
+      }
+    }
+  })
+
+  it('charts every part of the sky that rises, down to the southern horizon', () => {
+    const lowest = Math.max(...stars.map(([ra, dec]) => degrees(starDirection(ra, dec).angleTo(new Vector3(0, 0, -1)))))
+    expect(lowest).toBeGreaterThan(161)
+    expect(lowest).toBeLessThan(161.7)
   })
 })

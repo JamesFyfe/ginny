@@ -15,6 +15,7 @@ import { depositsOf } from '../config/deposits.ts'
 import { siteById } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { timeTuning } from '../config/time.ts'
+import { toneTuning } from '../config/tone.ts'
 import {
   createCampaign,
   stepCampaign,
@@ -113,6 +114,17 @@ function park(campaign: Campaign): Campaign {
   })
 }
 
+/** Sits at a listening stop with the rotors stopped for as long as it takes. */
+function listen(campaign: Campaign, at: { x: number; z: number }): Campaign {
+  let next = campaign
+  for (let t = 0; t <= toneTuning.listenSeconds; t += 0.5) {
+    next = stepCampaign(next, {
+      dt: 0.5, drawWatts: 0, roverDistance: 100, grounded: true, onPad: false, rotorSpeed: 0, craft: { x: at.x, z: at.z, agl: 0 },
+    })
+  }
+  return next
+}
+
 /** Takes every open shot of `def` in turn, then waits beside Percy until it completes. */
 function fly(campaign: Campaign, def: MissionDef): Campaign {
   let next = campaign
@@ -140,6 +152,7 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
       const rover = roverPose(next.rover)
       const onPad = shot.fromPad === true || shot.site === 'rover'
       next = landAt(next, onPad ? rover.x : at.x + 0.5, onPad ? rover.z : at.z, onPad)
+      if (shot.listen) next = listen(next, at)
     } else {
       const low = shot.minAgl ?? 0
       const high = shot.maxAgl ?? low + 20

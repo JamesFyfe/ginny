@@ -1,6 +1,6 @@
 # Ginny: story
 
-Updated Dec 22, 2026. Mission details are in [missions.md](missions.md); places in [map.md](map.md).
+Updated Dec 24, 2026. Mission details are in [missions.md](missions.md); places in [map.md](map.md).
 
 ## The rule
 
@@ -44,6 +44,7 @@ Dust-devil tracks on the flats are the first look at the process; the later dust
 The one mystery thread. It must have a natural explanation the player believes until the end.
 
 - **First heard** by Percy's SuperCam microphone at the hot springs: a narrow, repeating tone under the laser clicks. The team's first guess is instrument noise.
+- **It can be heard.** From that find on, Ginny's radio plays it whenever she is parked with the rotors stopped: a low note every 1.6 s in a wash of static, louder with the view turned toward it. A Faint tone / Clear tone meter on the HUD shows the same with the sound off. It comes from two places that add up, the lava tube's far end and the summit vent (`src/config/tone.ts`, `src/game/tone.ts`), so it grows and loses its static on the way to each. The rotors drown it out except in the tube and near the summit. Parked in one place for a while, it sinks into the background. The ending uses the same note and beat.
 - **It repeats.** Ginny's radio picks up the same pattern as faint interference, stronger to the east. The team's working explanation: wind resonating in an underground cavity, like a bottle. Orbital images already suggest a lava tube there. This is plausible and it sends the player to the lava tube.
 - **In the tube** each chamber makes it cleaner, which fits a resonance getting closer to its source. The sinter-like texture on the walls grows more regular on the same path. The team stays excited about life, not about the tone.
 - **At the cave-in** the tube is blocked, but the tone carries on beyond it, and the tube's flow marks point up to the volcano. The source is in the volcano.

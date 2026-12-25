@@ -13,6 +13,7 @@ import { Compass, type CompassMark } from './Compass.tsx'
 import { scannerStatus } from '../game/scanner.ts'
 import { realSeconds, scanColor, shownScanHits, useScanner, type ScanPulse } from './scanner.ts'
 import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
+import { toneAt, toneClarity, toneHeard, toneKnown } from '../game/tone.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -31,7 +32,7 @@ import {
 } from './HudIcons.tsx'
 import { heatingWatts } from '../game/cold.ts'
 import { efficiencyTone } from '../game/efficiency.ts'
-import { useFlightHud } from './hud.ts'
+import { useFlightHud, type HudState } from './hud.ts'
 import { materialName } from '../game/materials.ts'
 import { liveWaypoints, waypointColor, waypointLabel, waypointPoint } from '../game/waypoints.ts'
 import { useInsightFlight } from './insightFlight.ts'
@@ -153,6 +154,7 @@ export function Hud() {
         scans={scanMarks(scan, hud.craftX, hud.craftZ)}
         wind={airAt(live.absSeconds, storm, devilAirAt(live.missions, live.absSeconds, { x: hud.craftX, z: hud.craftZ }))}
       />
+      {hud.crashed ? null : toneLine(live, hud)}
       {hud.crashed ? null : scannerLine(live, scan)}
       {hud.crashed ? null : roverLine(live, hud.grounded, hud.roverDistance, hud.onPad)}
       {sampleLines(live)}
@@ -219,6 +221,27 @@ function sampleLines(live: Campaign) {
 function missionMark(live: Campaign, x: number, z: number): CompassMark | null {
   const open = focusedMission(live.missions, missions, live.focus)
   return open ? searchMark(x, z, focusedSearchArea(open.def, open.state)) : null
+}
+
+/**
+ * The tone on the radio as a meter, so it can be followed with the sound off: it rises as the
+ * view turns toward the source. Nothing before Percy finds it, or while the rotors drown it out.
+ */
+function toneLine(live: Campaign, hud: HudState) {
+  if (!toneKnown(live.finds)) return null
+  const field = toneAt(hud.craftX, hud.craftZ)
+  const heard = toneHeard(field, hud.rotor, hud.cameraHeadingDeg)
+  if (heard <= 0) return null
+  // By the square root, as it sounds: the first faint signals still move the bar.
+  const share = Math.round(Math.sqrt(heard) * 100)
+  return (
+    <p className="hud-meta hud-tone" title="The repeating tone on Ginny's radio. Turn the view to find where it is strongest.">
+      <span>{toneClarity(field.strength) > 0.7 ? 'Clear tone' : 'Faint tone'}</span>
+      <span className="hud-gauge-bar" role="meter" aria-label="Tone signal" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share}>
+        <span style={{ width: `${share}%` }} />
+      </span>
+    </p>
+  )
 }
 
 /** G and what it does: ready or recharging, and what the last pulse found. Nothing without a scanner. */

@@ -1074,24 +1074,26 @@
   {
     "id": "the-tone",
     "title": "The tone",
-    "briefing": "Land among the brown stones {dist:tone-1} {dir:tone-1} of Percy, then the green stones {dist:tone-1>tone-3} {dir:tone-1>tone-3} of the first clearing. Ginny records the signal at each stop.",
-    "objective": "Land in the brown clearing, then the green one.",
+    "briefing": "Land among the brown stones {dist:tone-1} {dir:tone-1} of Percy, then the green stones {dist:tone-1>tone-3} {dir:tone-1>tone-3} of the first clearing. At each stop, stop the rotors and listen on the radio. Turn the view to find where the tone is strongest.",
+    "objective": "Listen in the brown clearing, then in the green one.",
     "stop": 8,
     "purpose": ["story"],
     "requires": ["sinter-texture"],
     "finds": ["the-tone"],
     "shots": [
       {
-        "label": "Brown stones",
+        "label": "Listen among the brown stones",
         "site": "tone-1",
         "radius": 10,
-        "arrive": true
+        "arrive": true,
+        "listen": true
       },
       {
-        "label": "Green stones",
+        "label": "Listen among the green stones",
         "site": "tone-3",
         "radius": 10,
-        "arrive": true
+        "arrive": true,
+        "listen": true
       }
     ],
     "insight": 40

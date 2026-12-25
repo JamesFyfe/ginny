@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { soundTuning } from '../config/sound.ts'
-import { armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, windMix, windStrength } from './mix.ts'
+import { armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, toneMix, windMix, windStrength } from './mix.ts'
 
 describe('distanceGain', () => {
   it('is full inside the reference distance and falls off past it', () => {
@@ -110,3 +110,24 @@ describe('mastMix', () => {
 })
 
 
+
+describe('toneMix', () => {
+  const note = (strength: number, pulse = 1, parked = 0) => toneMix(strength, strength, 0, pulse, parked)
+
+  it('is silent with nothing heard, and between beats leaves only static', () => {
+    expect(toneMix(0, 0.5, 0, 1, 0)).toEqual({ note: 0, static: 0, pan: 0 })
+    expect(note(0.2, 0).note).toBe(0)
+    expect(note(0.2, 0).static).toBeGreaterThan(0)
+  })
+
+  it('trades static for a clean note toward the source', () => {
+    expect(note(1).note).toBeGreaterThan(note(0.25).note * 2)
+    expect(note(1).static).toBe(0)
+  })
+
+  it('sits on the side it comes from and sinks back after a while', () => {
+    expect(toneMix(0.5, 0.5, 90, 1, 0).pan).toBeGreaterThan(0.5)
+    expect(toneMix(0.5, 0.5, -90, 1, 0).pan).toBeLessThan(-0.5)
+    expect(note(0.5, 1, 1000).note).toBeCloseTo(note(0.5).note * soundTuning.tone.settled)
+  })
+})

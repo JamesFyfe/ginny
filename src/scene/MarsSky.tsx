@@ -28,6 +28,7 @@ import { useGraphics } from '../state/graphics.ts'
 import { cloudDrift } from './clouds.ts'
 import { freeFlyTuning, useFreeFly } from './freeFly.ts'
 import { paintSky, skyDome, skyEnvironment, skyFog, skyUniforms } from './skyNodes.ts'
+import { createSkyBodies } from './skyBodies.ts'
 import { createStars, starRotation } from './stars.ts'
 import { stormGrade } from './stormSky.ts'
 import { SunShadowNode } from './sunShadowNode.ts'
@@ -44,6 +45,7 @@ type SkyProps = {
 export function MarsSky() {
   const mesh = useRef<Mesh>(null)
   const stars = useMemo(() => createStars(skyRadius), [])
+  const bodies = useMemo(() => createSkyBodies(skyRadius), [])
   const geometry = useMemo(() => new SphereGeometry(skyRadius, skyWidthSegments, skyHeightSegments), [])
   const material = useMemo(() => {
     const next = new MeshBasicNodeMaterial({ side: BackSide, depthWrite: false, fog: false })
@@ -56,22 +58,25 @@ export function MarsSky() {
       stars.geometry.dispose()
       stars.material.dispose()
       stars.dispose()
+      bodies.dispose()
       geometry.dispose()
       material.dispose()
     },
-    [geometry, material, stars],
+    [bodies, geometry, material, stars],
   )
 
   useFrame(({ camera }) => {
     mesh.current?.position.copy(camera.position)
     const seconds = useCampaign.getState().live.absSeconds
     starRotation(seconds, stars.rotation)
+    bodies.update(seconds)
     cloudDrift.value = seconds * 0.00014
   })
 
   return (
     <mesh ref={mesh} geometry={geometry} material={material} frustumCulled={false} renderOrder={-2}>
       <primitive object={stars} />
+      <primitive object={bodies.group} />
     </mesh>
   )
 }

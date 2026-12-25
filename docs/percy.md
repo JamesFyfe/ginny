@@ -1,6 +1,6 @@
 # Percy
 
-Updated Dec 22, 2026. Percy is Perseverance: the rover Ginny works with. Built behaviour is in `src/config/rover.ts` and `src/game/rover.ts`; this doc marks what is **(target)**.
+Updated Dec 24, 2026. Percy is Perseverance: the rover Ginny works with. Built behaviour is in `src/config/rover.ts` and `src/game/rover.ts`; this doc marks what is **(target)**.
 
 Goals: the player sees Percy **moving** for a fair share of the time they are awake (aim for 30–40% of waking daytime), Percy **finds things itself**, Percy **analyses** what Ginny brings back, and Percy stays near the active mission so the player can use it as a landmark.
 
@@ -41,6 +41,10 @@ Switches back to the old behaviour, kept in the code: `roverPadTuning.useFromPad
 
 - **Waiting for Ginny** (off: `holdForGinny`). Landed near Percy (`roverVisitTuning.radius`, 6 m), Ginny stops Percy where it is, driving or mid-science, and its mast watches her. It waits while she uses it (workshop, the arm's jobs, the few seconds after) or charges from it, and for `besideWaitSeconds` (30 real seconds) whenever she is not, before she calls it over or after she finishes; then it drives on or goes back to its rock, turning its head and easing off as after the workshop. Asleep beside it, it waits only while it charges her. The HUD counts the wait down ("Percy is waiting for you · drives on in 20 s").
 - **Coming over** (off: `comeOver`). Only once she has opened the workshop, while it waits for her with the rotors stopped, Percy turns its nose to Ginny and drives up until she is `standoff` (2.8 m) ahead, so the robotic arm and the pad charger reach her from the front. Closer than `turnClear` it backs off before turning; it strays at most `maxOffset` from its route, and drives back onto it before it drives on (a sleep skips that drive). Going to her or leaving waits until the change has lasted `settleSeconds` (2.5 s), so spinning the rotors up and down leaves it sitting still; opening the workshop sends it at once. Turning in place, the corner wheels steer round its centre and every wheel rolls. Not at a science stop, where its arm is on the rock (`src/game/roverVisit.ts`).
+
+## Wheel tracks
+
+Percy leaves two ruts behind it, up to its front wheels (`src/game/wheelTracks.ts`, `src/scene/wheelTrackNodes.ts`). It drives one fixed line, so they follow from its distance alone: nothing is saved, and a restart that puts Percy back takes them back. The terrain's vertices say where they lie along and across the line and the ground's shader draws them: packed dark soil, cleat marks close up, two thin lines from the air, fainter on bare rock and a little fainter with age. They lead to Percy, so they are worth following.
 
 ## Science stops
 

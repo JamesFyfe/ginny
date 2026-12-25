@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, Vector3 } from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
-import { attribute, cameraFar, cameraNear, float, mix, perspectiveDepthToViewZ, positionView, smoothstep, texture, uniform, vec2, vec3, viewportDepthTexture } from 'three/tsl'
+import { attribute, float, mix, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { particleTuning } from '../config/particles.ts'
 import type { FlightState } from '../game/flight.ts'
 import { bodyAxes } from '../game/flight.ts'
@@ -62,10 +62,8 @@ export function createRotorWash(): RotorWash {
   const flow = streaks.mul(0.45).add(threads.mul(0.2)).add(surges.mul(0.45))
   // Nothing right under the hub, thickest where the flow speeds up, thinning as it spreads.
   const ring = smoothstep(0.04, 0.26, polar.y).mul(float(1).sub(smoothstep(0.38, 1, polar.y)))
-  const behind = perspectiveDepthToViewZ(viewportDepthTexture(), cameraNear, cameraFar)
-  const clear = positionView.z.sub(behind).div(0.04).clamp(0, 1)
   material.colorNode = vec3(dust.r, dust.g, dust.b).mul(mix(0.8, 1.08, streaks)).mul(light)
-  material.opacityNode = smoothstep(0.4, 0.78, flow).mul(ring).mul(strength).mul(clear).mul(wash.sheet.alpha)
+  material.opacityNode = smoothstep(0.4, 0.78, flow).mul(ring).mul(strength).mul(wash.sheet.alpha)
   const mesh = new Mesh(geometry, material)
   mesh.frustumCulled = false
   mesh.renderOrder = 1.9

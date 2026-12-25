@@ -1,6 +1,7 @@
 import type { RadioConfig } from '../config/radio.ts'
 import { missionTuning } from '../config/campaign.ts'
 import { siteById } from '../config/sites.ts'
+import { toneTuning } from '../config/tone.ts'
 import {
   collecting,
   equipContext,
@@ -722,6 +723,10 @@ function shotReadout(
   if (shot.check === 'install') return { text: hud.onPad ? 'E' : "Land on Percy's pad", good: hud.onPad }
   if (shot.ground && hud.onPad) return { text: 'Land on the ground', good: false }
   if (shot.arrive) {
+    if (shot.listen && hud.grounded) {
+      if (hud.rotor > 0) return { text: 'Stop rotors', good: false }
+      return { text: `Listening ${Math.max(1, Math.ceil(toneTuning.listenSeconds - (live.listened ?? 0)))} s`, good: true }
+    }
     const climbing = shot.climb !== undefined && live.peakAgl < shot.climb
     const text = climbing ? (hud.grounded ? `Climb to ${shot.climb} m` : `${hud.agl.toFixed(1)} / ${shot.climb} m`) : 'Land'
     return { text, good: !climbing }

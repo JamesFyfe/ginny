@@ -1,4 +1,5 @@
 import { soundTuning, type SoundTuning } from '../config/sound.ts'
+import { toneClarity } from '../game/tone.ts'
 import { clamp } from '../game/vec.ts'
 
 /**
@@ -116,6 +117,40 @@ export function mastMix(headSpeed: number, distance: number, tuning: SoundTuning
   return {
     level: motion < 0.02 ? 0 : tuning.mast * Math.sqrt(motion) * near,
     hz: tuning.mastLowHz + (tuning.mastHighHz - tuning.mastLowHz) * motion,
+  }
+}
+
+export type ToneMix = {
+  /** The note's level, already on the beat. */
+  note: number
+  /** The static that comes and goes with it. */
+  static: number
+  /** -1 left .. 1 right. */
+  pan: number
+}
+
+/**
+ * The tone on the radio from what is `heard` (tone.ts toneHeard), the signal's own
+ * `strength` there (how clean it is), how far right of the view it lies, degrees, the
+ * beat (0..1), and the real seconds Ginny has sat with it.
+ */
+export function toneMix(
+  heard: number,
+  strength: number,
+  offDeg: number,
+  pulse: number,
+  parkedSeconds: number,
+  tuning: SoundTuning['tone'] = soundTuning.tone,
+): ToneMix {
+  if (!(heard > 0)) return { note: 0, static: 0, pan: 0 }
+  const clean = toneClarity(strength)
+  const settle = clamp((parkedSeconds - tuning.settleAfter) / tuning.settleOver, 0, 1)
+  // Loudness by the square root, so a faint signal is faint and not silent.
+  const level = Math.sqrt(clamp(heard, 0, 1)) * (1 - (1 - tuning.settled) * settle)
+  return {
+    note: tuning.level * level * (0.6 + 0.4 * clean) * pulse,
+    static: tuning.static * level * (1 - clean) * (0.3 + 0.7 * pulse),
+    pan: 0.8 * Math.sin((offDeg * Math.PI) / 180),
   }
 }
 

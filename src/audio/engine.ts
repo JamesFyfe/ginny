@@ -1,5 +1,5 @@
 import { soundTuning } from '../config/sound.ts'
-import type { ArmMix, RotorMix, WindMix } from './mix.ts'
+import type { ArmMix, RotorMix, ToneMix, WindMix } from './mix.ts'
 import { createMusic, type MusicPlayer, type MusicScene } from './music.ts'
 import { loadPiano } from './piano.ts'
 import { toggleMute, useSoundSettings } from './settings.ts'
@@ -24,6 +24,8 @@ export type WorldMix = {
   weld: number
   /** Rover mast head servos. */
   mast: ArmMix
+  /** The tone on Ginny's radio. */
+  tone: ToneMix
 }
 
 export type OneShot =
@@ -69,6 +71,7 @@ type Voices = {
   puff: GainNode
   weld: GainNode
   mast: { gain: GainNode; gears: BiquadFilterNode; tone: OscillatorNode }
+  signal: { note: GainNode; static: GainNode; pan: StereoPannerNode }
 }
 
 /** Parameter smoothing for continuous voices, seconds. */
@@ -269,6 +272,15 @@ function build(): Voices | null {
   mastTone.connect(gain(ctx, 0.08)).connect(mastTexture)
   mastTexture.connect(mastGain).connect(world)
 
+  // The tone on the radio: a pure note and its octave, and static through a narrow band.
+  const signal = { note: gain(ctx), static: gain(ctx), pan: ctx.createStereoPanner() }
+  osc(ctx, 'sine', soundTuning.tone.hz).connect(signal.note)
+  osc(ctx, 'sine', soundTuning.tone.hz * 2).connect(gain(ctx, soundTuning.tone.overtone)).connect(signal.note)
+  loopNoise(ctx, noise).connect(filter(ctx, 'bandpass', soundTuning.tone.staticHz, 1.4)).connect(signal.static)
+  signal.note.connect(signal.pan)
+  signal.static.connect(signal.pan)
+  signal.pan.connect(ui)
+
   return {
     ctx,
     master,
@@ -284,6 +296,7 @@ function build(): Voices | null {
     puff,
     weld,
     mast: { gain: mastGain, gears: mastGears, tone: mastTone },
+    signal,
   }
 }
 
@@ -334,6 +347,9 @@ export function setWorldMix(mix: WorldMix) {
   set(v.mast.gain.gain, mix.mast.level, ctx)
   set(v.mast.gears.frequency, mix.mast.hz, ctx)
   set(v.mast.tone.frequency, mix.mast.hz / 5, ctx)
+  set(v.signal.note.gain, mix.tone.note, ctx)
+  set(v.signal.static.gain, mix.tone.static, ctx)
+  set(v.signal.pan.pan, mix.tone.pan, ctx, 0.12)
 }
 
 /** Where the music is. Cheap to call every frame. */
@@ -346,7 +362,7 @@ export function setMusicScene(scene: MusicScene) {
 export function silenceWorld() {
   const v = ready()
   if (!v) return
-  for (const param of [v.rotor.hum.gain, v.rotor.chop.gain, v.rotor.whine.gain, v.wind.gain.gain, v.drive.gain, v.arm.gain.gain, v.puff.gain, v.weld.gain, v.mast.gain.gain]) {
+  for (const param of [v.rotor.hum.gain, v.rotor.chop.gain, v.rotor.whine.gain, v.wind.gain.gain, v.drive.gain, v.arm.gain.gain, v.puff.gain, v.weld.gain, v.mast.gain.gain, v.signal.note.gain, v.signal.static.gain]) {
     set(param, 0, v.ctx)
   }
 }

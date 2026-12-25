@@ -204,6 +204,7 @@ export class TerrainStreamer {
     geometry.setAttribute('normal', new BufferAttribute(chunk.normals, 3))
     geometry.setAttribute('color', new BufferAttribute(chunk.colors, 3))
     geometry.setAttribute('track', new BufferAttribute(chunk.tracks, 3))
+    geometry.setAttribute('wheels', new BufferAttribute(chunk.wheels, 3))
     geometry.setIndex(new BufferAttribute(chunk.indices, 1))
     geometry.computeBoundingBox()
     geometry.computeBoundingSphere()

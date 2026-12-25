@@ -1,6 +1,6 @@
 # Missions
 
-Updated Dec 22, 2026. Rules and every mission, by area. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`, urgent events in `src/config/urgent.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md). Materials: [resources.md](resources.md).
+Updated Dec 24, 2026. Rules and every mission, by area. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`, urgent events in `src/config/urgent.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md). Materials: [resources.md](resources.md).
 
 The board shows one chain mission at a time. Purpose replaces Required/Optional. Insight follows the tables. Finding no longer uses blue circles.
 
@@ -69,6 +69,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | `overhead` | With a frame, looking down at least 50° | Built |
 | `arrive` | No picture: landing inside the radius completes the shot, no file. The landing place is a visible hill, pad, ledge or shelf | Built |
 | `reach` / `charge` / `install` | A step with no picture and no landing, done the moment it holds: climb to a height, the pack at a fraction, an upgrade fitted. Only a label besides | Built |
+| `listen` | With `arrive` and a site: landing there is not enough. She sits there with the rotors stopped for `toneTuning.listenSeconds` (8 real seconds), which starts over if they turn. The board reads "Stop rotors", then "Listening 5 s" | Built |
 | `ground` | With `arrive`: the landing must be on the ground, not Percy's pad | Built |
 | `climb` | With `arrive`: the flight that ends in the landing must first reach this height (`peakAgl`, reset on the ground). With no site it lands anywhere | Built |
 | `roverWorking` | Percy is at a science stop with its arm on a rock | Built |
@@ -215,7 +216,7 @@ Long exposed flights; storms matter here.
 | Mission | id | Purpose | Shots | Needs | Insight |
 | --- | --- | --- | --- | --- | --- |
 | Sinter texture | `sinter-texture` | Story, resource | Close-up landed, then drill. Analysis: hot-spring silica; on Earth this layering is built by microbial mats. Also the opal teaching sample | Meet Percy | 50 |
-| The tone | `the-tone` | Story | Percy's microphone records a repeating tone. Compare two clearings, one among brown stones and the other among green. Strongest to the east, over a suspected lava tube | Sinter texture | 40 |
+| The tone | `the-tone` | Story | Percy's microphone records a repeating tone. Listen at two clearings (`listen`), one among brown stones and the other among green. Strongest to the east, over a suspected lava tube | Sinter texture | 40 |
 | Olivine sand | `olivine-sand` | Resource, upgrade | Scoop the dark sand between the flows | The tone | 16 |
 | Two channels | `two-channels` | Science | Lava channel and the dry river side by side, from high up | Olivine sand | 24 |
 | Polygonal ground | `polygons` | Science, capability | Radar pass over the polygons: shallow ice | Two channels, Ground radar | 32 |

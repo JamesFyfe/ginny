@@ -7,13 +7,14 @@ import { soundTuning } from '../config/sound.ts'
 import { timeTuning } from '../config/time.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { play, secondsSinceShot, setMusicScene, setWorldMix, silenceWorld } from '../audio/engine.ts'
-import { stormMix, armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, windMix, windStrength } from '../audio/mix.ts'
+import { stormMix, armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, toneMix, windMix, windStrength } from '../audio/mix.ts'
 import { moodAt, motionLevel } from '../audio/score.ts'
 import type { FlightState } from '../game/flight.ts'
 import { batteryFraction } from '../game/power.ts'
 import { roverPose } from '../game/rover.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { sunAt } from '../game/time.ts'
+import { toneAt, toneHeard, toneKnown, tonePulse } from '../game/tone.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { clamp } from '../game/vec.ts'
 import { currentStorm, pressingStorm } from '../game/campaign.ts'
@@ -61,6 +62,9 @@ type Memory = {
   mood: Mood | null
   nextMood: Mood | null
   moodHeld: number
+  /** The tone's beat, real seconds, and how long Ginny has sat still with it. */
+  toneAt: number
+  toneParked: number
 }
 
 /**
@@ -100,6 +104,8 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     mood: null,
     nextMood: null,
     moodHeld: 0,
+    toneAt: 0,
+    toneParked: 0,
   })
 
   useEffect(
@@ -196,6 +202,12 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     const nearness = storm ? Math.max(storm.strength, 0.35 * storm.haze, storm.phase === 'approaching' ? 0.35 * (1 - storm.hitsIn / stormTuning.leadSeconds) ** 3 : 0) : 0
     const swell = storm ? (airAt(live.absSeconds, storm).speed - stormTuning.speed) / stormTuning.gustSpeed : 0
 
+    // The tone on the radio, once Percy has found it: louder with the view on it, drowned by the rotors.
+    m.toneAt += step
+    m.toneParked = rotorSpeed > 0 ? 0 : m.toneParked + step
+    const field = toneAt(state.position.x, state.position.z)
+    const heard = toneKnown(live.finds) && !state.crashed ? toneHeard(field, rotorSpeed, hud.cameraHeadingDeg) : 0
+
     setWorldMix({
       rotor: rotorMix(rotorSpeed, load, craftDistance),
       wind: stormMix(windMix(windFelt, gust), nearness, storm?.phase === 'overhead' ? swell : 0),
@@ -204,6 +216,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
       puff: puffing ? rt.puff * roverNear : 0,
       weld: welding ? rt.weld * roverNear : 0,
       mast: mastMix(roverLive.mastSpeed, roverListener),
+      tone: toneMix(heard, field.strength, field.bearing - hud.cameraHeadingDeg, tonePulse(m.toneAt), m.toneParked),
     })
 
     // Music follows the place, once Ginny has been there a few seconds.

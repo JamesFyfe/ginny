@@ -2,28 +2,31 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { DynamicDrawUsage, InstancedBufferAttribute, Vector3 } from 'three'
 import { Sprite, SpriteNodeMaterial } from 'three/webgpu'
-import { cameraFar, cameraNear, cameraPosition, cameraViewMatrix, dot, float, instancedDynamicBufferAttribute, length, mix, normalize, perspectiveDepthToViewZ, positionView, smoothstep, texture, uniform, uv, vec2, vec3, vec4, viewportDepthTexture } from 'three/tsl'
+import { cameraPosition, cameraViewMatrix, cameraWorldMatrix, dot, float, instancedDynamicBufferAttribute, length, mix, normalize, positionView, smoothstep, texture, uniform, uv, varying, vec2, vec3, vec4 } from 'three/tsl'
+import { terrainTuning } from '../config/tuning.ts'
+import { terrainHeight } from '../game/terrain.ts'
 import { wisps } from './dustNoise.ts'
 import { particleLight, particleWind, pool, removeParticle } from './particlePool.ts'
 import { useFlightHud } from './hud.ts'
 import { skyUniforms } from './skyNodes.ts'
 
 const max = pool.px.length
-/** A puff fades out over this share of its size as it reaches whatever is behind it, and at least this many metres. */
+/** A puff fades out over this share of its size as it reaches the ground, and at least this many metres. */
 const softShare = 0.3
 const softLeast = 0.15
 
 /** Draws and steps the shared puff pool (particlePool.ts) as one instanced sprite. */
 export function Particles() {
-  const { sprite, offsets, looks, kinds, light, sun } = useMemo(() => {
-    const attributes = () => {
-      const made = new InstancedBufferAttribute(new Float32Array(max * 4), 4)
+  const { sprite, offsets, looks, kinds, grounds, light, sun } = useMemo(() => {
+    const attributes = (each = 4) => {
+      const made = new InstancedBufferAttribute(new Float32Array(max * each), each)
       made.setUsage(DynamicDrawUsage)
       return made
     }
     const offsets = attributes()
     const looks = attributes()
     const kinds = attributes()
+    const grounds = attributes(1)
     const light = uniform(1)
     const sun = uniform(new Vector3(0, 1, 0))
     const material = new SpriteNodeMaterial({ transparent: true, depthWrite: false })
@@ -57,10 +60,13 @@ export function Particles() {
     const through = dot(normalize(positionView), toSun).max(0).pow(6).mul(0.55)
     const shade = facing.mul(0.62).add(0.56).add(through)
     material.colorNode = look.xyz.mul(light).mul(mix(1, shade, kind.w))
-    // Soft particles: fade where the puff meets the ground or a body behind it, so the
-    // flat sprite never shows a hard line where it cuts into the terrain.
-    const behind = perspectiveDepthToViewZ(viewportDepthTexture(), cameraNear, cameraFar)
-    const clearance = positionView.z.sub(behind).div(place.w.mul(softShare).add(softLeast)).clamp(0, 1)
+    // Fade where the puff meets the ground, so the flat sprite never shows a hard line where
+    // it cuts into the terrain: how far the line of sight still runs to the ground under the
+    // puff. Reading the depth buffer instead would copy the whole screen every frame, which
+    // costs more than all the dust.
+    const ground = instancedDynamicBufferAttribute<'float'>(grounds, 'float')
+    const over = cameraWorldMatrix.mul(vec4(positionView, 1)).y.sub(ground)
+    const clearance = varying(over.div(down.max(0.1)).div(place.w.mul(softShare).add(softLeast))).clamp(0, 1)
     // And where it would fill the screen, right against the camera.
     const close = smoothstep(0.25, 1.1, positionView.z.negate())
     material.opacityNode = mix(disc, ragged, kind.w).mul(clearance).mul(mix(1, close, kind.w)).mul(look.w)
@@ -68,7 +74,7 @@ export function Particles() {
     sprite.count = 0
     sprite.frustumCulled = false
     sprite.renderOrder = 2
-    return { sprite, offsets, looks, kinds, light, sun }
+    return { sprite, offsets, looks, kinds, grounds, light, sun }
   }, [])
 
   useEffect(
@@ -84,6 +90,7 @@ export function Particles() {
     const o = offsets.array as Float32Array
     const l = looks.array as Float32Array
     const d = kinds.array as Float32Array
+    const g = grounds.array as Float32Array
     let i = 0
     while (i < pool.count) {
       pool.age[i] += dt
@@ -116,10 +123,12 @@ export function Particles() {
       d[k * 4 + 1] = t
       d[k * 4 + 2] = pool.flat[k]
       d[k * 4 + 3] = pool.dusty[k]
+      g[k] = terrainHeight(pool.px[k], pool.pz[k], terrainTuning)
     }
     offsets.needsUpdate = true
     looks.needsUpdate = true
     kinds.needsUpdate = true
+    grounds.needsUpdate = true
     light.value = particleLight.value
     sun.value.copy(skyUniforms.sunDirection.value)
     sprite.count = pool.count

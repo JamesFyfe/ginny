@@ -10,6 +10,7 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshPhysicalMaterial,
   Object3D,
   PropertyBinding,
   Quaternion,
@@ -244,6 +245,7 @@ function rigFor(root: Object3D, padParts: Object3D): Rig {
   const cached = root.userData.percyRig as Rig | undefined
   if (cached) return cached
   root.updateMatrixWorld(true)
+  plainGlass(root)
   const rig: Rig = {
     root,
     wheels: splitWheels(root),
@@ -262,6 +264,24 @@ function rigFor(root: Object3D, padParts: Object3D): Rig {
   }
   root.userData.percyRig = rig
   return rig
+}
+
+/**
+ * The model's lenses and covers are refracting glass, and drawing any of it makes the renderer
+ * copy the whole screen twice a frame. They are a few centimetres across, so clear glass with
+ * the same reflections does.
+ */
+function plainGlass(root: Object3D) {
+  root.traverse((child) => {
+    if (!(child instanceof Mesh)) return
+    for (const material of [child.material].flat()) {
+      if (!(material instanceof MeshPhysicalMaterial) || material.transmission === 0) continue
+      material.transmission = 0
+      material.transparent = true
+      material.opacity = 0.3
+      material.depthWrite = false
+    }
+  })
 }
 
 /** A node by its name in the file. The loader drops dots from names (arm.001 becomes arm001), so try both. */

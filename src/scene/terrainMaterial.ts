@@ -5,6 +5,7 @@ import { mapLayout, plan, plateauGrade, plateauProfile } from '../config/map.ts'
 import { sandStreamers } from './dustNodes.ts'
 import { devilShadow } from './dustDevilColumn.ts'
 import { dustDevilTracks } from './trackNodes.ts'
+import { wheelTracks } from './wheelTrackNodes.ts'
 import { cliffTexture } from './cliffTexture.ts'
 import { lavaMap, lavaTexture } from './lavaTexture.ts'
 import { driftTexture, lakeTexture, sandTexture } from './lakeTexture.ts'
@@ -181,7 +182,11 @@ export function terrainMaterial(grain: Texture) {
   // red of the underlying soil, leaving warmer patches where it blows away.
   const powder = vec3(-0.16, 0.2, 0.58).mul(dust).mul(cover).add(1)
   const sandTint = mix(mix(vec3(1), vec3(0.63, 0.71, 0.79), pavement), vec3(0.42, 0.53, 0.65), dark)
-  material.colorNode = devilShadow(sandStreamers(dustDevilTracks(materialColor.xyz.mul(mix(sandTint, vec3(1), max(canyon.mul(0.64), mons))).mul(vec3(0.71, 0.69, 0.68)).mul(tint).mul(powder).mul(brightness.clamp(0.35, 1.75)), footprint)))
+  const groundTint = materialColor.xyz.mul(mix(sandTint, vec3(1), max(canyon.mul(0.64), mons))).mul(vec3(0.71, 0.69, 0.68)).mul(tint).mul(powder).mul(brightness.clamp(0.35, 1.75))
+  // Percy's wheels press into sand and only scuff bare rock.
+  const softness = float(1).sub(max(max(pavement, melt), slope.mul(0.6)).mul(0.55))
+  const wheels = wheelTracks(dustDevilTracks(groundTint, footprint), softness, footprint)
+  material.colorNode = devilShadow(sandStreamers(wheels.color))
 
   // Combine slopes in world space before projecting onto the terrain.
   const gx = sideX.rg.mul(2).sub(1).mul(1.35).add(bedX.rg.sub(128 / 255).mul(2).mul(bedDetail))
@@ -201,7 +206,7 @@ export function terrainMaterial(grain: Texture) {
       .add(vec3(nearZ.r, nearZ.g, 0).sub(vec3(128 / 255, 128 / 255, 0)).mul(weights.z.mul(0.9))).mul(rubble))
   const outward = flow.ba.div(flow.ba.length().max(0.001))
   const ropeSlope = rope.rg.add(ropeFar.rg).sub(1).mul(2.1).mul(melt)
-  const wrinkled = perturb.mul(float(1).sub(melt.mul(0.8)))
+  const wrinkled = perturb.mul(float(1).sub(melt.mul(0.8))).add(wheels.slope)
     .add(vec3(outward.x.mul(ropeSlope.x).sub(outward.y.mul(ropeSlope.y)), 0, outward.y.mul(ropeSlope.x).add(outward.x.mul(ropeSlope.y))))
   const tangent = wrinkled.sub(normalWorld.mul(wrinkled.dot(normalWorld)))
   const viewSlope = cameraViewMatrix.mul(vec4(tangent, 0)).xyz

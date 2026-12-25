@@ -130,6 +130,8 @@ export type ShotDef = {
   climb?: number
   /** An arrive shot that refuses Percy's deck pad: the landing must be on the ground. */
   ground?: boolean
+  /** An arrive shot done by sitting there with the rotors stopped, listening for the tone (toneTuning.listenSeconds). */
+  listen?: boolean
   /**
    * A step with no picture and no landing: done the moment its condition holds.
    * `reach`: climb to `reachAgl` m above the ground. `charge`: the pack at or above
@@ -452,6 +454,10 @@ function parseShot(raw: unknown, label: string, material?: string): ShotDef {
     }
   } else if (raw.radius !== undefined) {
     throw new Error(`${label}: "radius" needs a "site"`)
+  }
+  if (raw.listen !== undefined) {
+    if (raw.listen !== true || !arrive || raw.site === undefined) throw new Error(`${label}: "listen" is true on an arrive shot with a site`)
+    shot.listen = true
   }
   const climb = optionalNumber(raw, 'climb', label)
   if (climb !== undefined) {
@@ -1461,12 +1467,14 @@ export function arrivalsAt(
   rover: { x: number; z: number },
   peakAgl = 0,
   onPad = false,
+  /** Only the shots done by listening there, which a landing alone does not complete. */
+  listening = false,
 ): { def: MissionDef; index: number }[] {
   const found: { def: MissionDef; index: number }[] = []
   for (const { def, state } of openMissions(states, defs)) {
     for (const index of openShots(def, state)) {
       const shot = def.shots[index]
-      if (!shot.arrive || shot.check) continue
+      if (!shot.arrive || shot.check || (shot.listen === true) !== listening) continue
       if (shot.climb !== undefined && peakAgl < shot.climb) continue
       if (shot.ground && onPad) continue
       const padLanding = shot.fromPad === true || shot.site === roverSite

@@ -112,6 +112,25 @@ export const soundTuning = {
     tickRange: 14,
   },
 
+  /**
+   * The tone on Ginny's radio (docs/story.md, src/config/tone.ts): a low pure note that beats
+   * out of a wash of static. It comes through the headset, so the thin air does not muffle it.
+   */
+  tone: {
+    /** The note, Hz, the same as in the ending, and the share of its octave that small speakers can carry. */
+    hz: 196,
+    overtone: 0.22,
+    /** Levels of the clean note at full strength, and of the static round a poor one. */
+    level: 0.22,
+    static: 0.09,
+    /** The static's centre, Hz. */
+    staticHz: 780,
+    /** Parked on in one place it sinks into the background: to this share, over this many seconds, after a while. */
+    settled: 0.3,
+    settleAfter: 40,
+    settleOver: 25,
+  },
+
   /** One-shot levels. */
   shot: {
     uiClick: 0.12,

@@ -695,6 +695,30 @@ body {
   font-size: 11px;
 }
 
+.hud-tone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* On the tone's beat (toneTuning.period) */
+.hud-tone .hud-gauge-bar > span {
+  background: var(--ui-text);
+  animation: hud-tone 1.6s ease-in-out infinite;
+}
+
+@keyframes hud-tone {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-tone .hud-gauge-bar > span {
+    animation: none;
+  }
+}
+
 .hud-scanner.ready {
   color: var(--ui-text);
 }

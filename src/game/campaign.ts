@@ -6,6 +6,7 @@
 import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { radioTuning, type RadioConfig } from '../config/radio.ts'
 import { roverTuning } from '../config/rover.ts'
+import { toneTuning } from '../config/tone.ts'
 import { timeTuning } from '../config/time.ts'
 import { gustTuning } from '../config/wind.ts'
 import { rotorsTurning } from './flight.ts'
@@ -218,6 +219,8 @@ export type Campaign = {
   focus: string | null
   /** The highest Ginny has climbed since she last stood on the ground, m. Not saved. */
   peakAgl: number
+  /** Real seconds Ginny has listened for the tone at the mission's stop. Not saved. */
+  listened?: number
   /**
    * The latest update (an award, Percy's news, a result). Every new one goes into
    * the log. Routine news stays there without interrupting flight.
@@ -1062,6 +1065,7 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
     tick.airborne || spinning ? refreshMissions(stepped) : advanceOutbound(stepped, gameDt, tick.roverDistance)
   // On the ground the climb so far is spent: the next arrive shot with a climb needs a new flight.
   if (tick.grounded && tick.craft) next = { ...landAt(next, tick.craft.x, tick.craft.z, tick.onPad === true), peakAgl: 0 }
+  next = listenStep(next, tick, spinning)
   next = meetChecks(next, tick.airborne === true, tick.agl ?? 0)
   next = labStep(next)
   // On the pad with the rotors stopped, Percy takes a carried sample with no key press.
@@ -1146,6 +1150,18 @@ function labStep(campaign: Campaign): Campaign {
 export function landAt(campaign: Campaign, x: number, z: number, onPad = false): Campaign {
   const hits = arrivalsAt(campaign.missions, missions, x, z, roverPose(campaign.rover), campaign.peakAgl, onPad)
   return recordNoFileSteps(campaign, hits)
+}
+
+/** Sitting at a listening stop with the rotors stopped: after toneTuning.listenSeconds the step is done. */
+function listenStep(campaign: Campaign, tick: CampaignTick, spinning: boolean): Campaign {
+  const hits =
+    tick.grounded && tick.craft && !spinning
+      ? arrivalsAt(campaign.missions, missions, tick.craft.x, tick.craft.z, roverPose(campaign.rover), 0, tick.onPad === true, true)
+      : []
+  if (hits.length === 0) return campaign.listened ? { ...campaign, listened: 0 } : campaign
+  const listened = (campaign.listened ?? 0) + tick.dt
+  if (listened < toneTuning.listenSeconds) return { ...campaign, listened }
+  return recordNoFileSteps({ ...campaign, listened: 0 }, hits)
 }
 
 /** Condition steps (reach a height, charge, fit an upgrade) that hold now complete on the spot. */

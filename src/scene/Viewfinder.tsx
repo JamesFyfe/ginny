@@ -1,4 +1,7 @@
-import { shutterHit, type Campaign } from '../game/campaign.ts'
+import { timeTuning } from '../config/time.ts'
+import { currentStorm, shutterHit, type Campaign } from '../game/campaign.ts'
+import { groundInView } from '../game/groundInView.ts'
+import { bodyInView } from '../game/skyBodies.ts'
 import { craterPartInView, craterPartName, missions, openMissions, openShots, type CameraView } from '../game/mission.ts'
 import { roverActivity, roverPose } from '../game/rover.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -13,6 +16,13 @@ function craterLabel(live: Campaign, view: CameraView | null): string | null {
   if (!seen) return null
   const name = craterPartName[seen.part]
   return `${name.charAt(0).toUpperCase()}${name.slice(1)} · ${Math.ceil(seen.metres)} m`
+}
+
+/** The moon or planet in the middle of the picture, unless the ground or a storm is in the way. */
+function skyLabel(live: Campaign, view: CameraView | null): string | null {
+  if (!view || (currentStorm(live)?.haze ?? 0) > 0.3) return null
+  const name = bodyInView(view, live.absSeconds, timeTuning)
+  return name && !groundInView(view) ? name : null
 }
 
 /**
@@ -31,7 +41,7 @@ export function Viewfinder() {
   // Any picture can be taken; the hint only says when one would count, and for what.
   const hit = shutterHit(live, ctx)
   const ready = hit != null
-  const hint = hit ? `${shutterVerb(hit.def.shots[hit.index])} · counts for ${hit.def.title}` : (craterLabel(live, hud.view) ?? 'P to capture')
+  const hint = hit ? `${shutterVerb(hit.def.shots[hit.index])} · counts for ${hit.def.title}` : (craterLabel(live, hud.view) ?? skyLabel(live, hud.view) ?? 'P to capture')
   const tilt = Math.round(hud.cameraTiltDeg)
   const pan = Math.round(hud.cameraPanDeg)
   const filter = hasMineralFilter(live.owned)

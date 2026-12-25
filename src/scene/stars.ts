@@ -3,20 +3,20 @@ import { length, smoothstep, uv } from 'three/tsl'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import { timeTuning } from '../config/time.ts'
 import stars from '../content/stars.json'
+import { marsPlace, starsTurn } from '../game/skyBodies.ts'
 import { cloudOpacity } from './clouds.ts'
 import { skyUniforms, viewDirection } from './skyNodes.ts'
 
-/** Equatorial frame at zero sidereal time on the equator. East is +X and north is -Z. */
+/** A star of the chart (degrees) as seen from Mars' equator before any turn. East is +X and north is -Z. */
 export function starDirection(ra: number, dec: number) {
-  const angle = MathUtils.degToRad(ra)
-  const latitude = MathUtils.degToRad(dec)
-  return new Vector3(Math.sin(angle) * Math.cos(latitude), Math.cos(angle) * Math.cos(latitude), -Math.sin(latitude))
+  const { ascension, declination } = marsPlace(ra, dec)
+  const flat = Math.cos(declination)
+  return new Vector3(Math.sin(ascension) * flat, Math.cos(ascension) * flat, -Math.sin(declination))
 }
 
-/** 45° N, 6h sidereal time at first midnight. Advance one Earth day per sol. */
+/** Turns the stars with Mars, at the sun's latitude, so the sun, moons, planets and stars share one sky. */
 export function starRotation(seconds: number, rotation: Euler) {
-  const days = seconds / timeTuning.solSeconds
-  return rotation.set(Math.PI / 4, 0, Math.PI / 2 + 2 * Math.PI * (days + days / 365.25), 'XYZ')
+  return rotation.set(timeTuning.latitude, 0, starsTurn(seconds, timeTuning), 'XYZ')
 }
 
 /** One draw call for the HYG catalog. Each tiny plane faces the centre of the dome. */
