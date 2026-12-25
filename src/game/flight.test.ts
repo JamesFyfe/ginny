@@ -655,22 +655,22 @@ describe('assisted flight', () => {
 
   it('descends while power down is held, with the rotor capped at 80%', () => {
     const next = simulateFlight(
-      flying({ position: { x: 0, y: 80, z: 0 } }),
+      flying({ position: { x: 0, y: 150, z: 0 } }),
       { ...assisted, collective: -1 },
-      5,
+      2.5,
       calm(),
       terrain,
     )
     expect(next.airborne).toBe(true)
     expect(next.velocity.y).toBeLessThan(-flightTuning.assistedDescent)
     expect(next.collective).toBeLessThanOrEqual(flightTuning.descentRotorMax + 1e-6)
-    expect(next.collective).toBeGreaterThan(0.3)
+    expect(next.collective).toBeGreaterThan(0.2)
   })
 
   it('caps the rotor at 90% in a hover and 80% while holding power down', () => {
     const falling = flying({
       position: { x: 0, y: 80, z: 0 },
-      velocity: { x: 0, y: -6, z: 0 },
+      velocity: { x: 0, y: -3.4, z: 0 },
       collective: 1,
       rotorSpeed: 1,
     })
@@ -689,7 +689,7 @@ describe('assisted flight', () => {
     const diving = simulateFlight(
       flying({ position: { x: 0, y: 250, z: 0 } }),
       { ...assisted, collective: -1 },
-      4.5,
+      1.8,
       config,
       terrain,
     )
@@ -714,7 +714,7 @@ describe('assisted flight', () => {
     }
   })
 
-  it('never holds a descent faster than assistedDescent once power down is released', () => {
+  it('never holds a descent faster than assistedDescentMax once power down is released', () => {
     for (const height of [3, 10, 60]) {
       let state = flying({ position: { x: 0, y: height + 20, z: 0 } })
       for (let step = 0; step < 2 / flightFixedDt; step += 1) {
@@ -725,8 +725,42 @@ describe('assisted flight', () => {
         state = stepFlight(state, assisted, flightFixedDt, calm(), terrain)
         if (state.velocity.y < 0) fastest = Math.max(fastest, -state.velocity.y)
       }
-      expect(fastest).toBeLessThan(8)
+      expect(fastest).toBeLessThan(flightTuning.assistedDescentMax)
     }
+  })
+
+  it('drops quickly from height with power down held, then eases to the landing descent by itself', () => {
+    const drop = (height: number) => {
+      let state = flying({ position: { x: 0, y: height, z: 0 } })
+      let seconds = 0
+      let fastest = 0
+      while (state.position.y > 2 && seconds < 40) {
+        state = stepFlight(state, { ...assisted, collective: -1 }, flightFixedDt, calm(), terrain)
+        seconds += flightFixedDt
+        fastest = Math.max(fastest, -state.velocity.y)
+      }
+      return { seconds, fastest, arrival: -state.velocity.y }
+    }
+    const high = drop(60)
+    expect(high.fastest).toBeGreaterThan(10)
+    expect(high.fastest).toBeLessThan(flightTuning.assistedDescentMax + 0.5)
+    expect(high.seconds).toBeLessThan(9.5)
+    for (const height of [10, 25, 60, 120]) {
+      const { arrival } = drop(height)
+      expect(arrival, `from ${height} m`).toBeGreaterThan(flightTuning.assistedDescent * 0.9)
+      expect(arrival, `from ${height} m`).toBeLessThan(flightTuning.assistedDescent + 0.8)
+    }
+  })
+
+  it('a tap of power down high up is only a small step down', () => {
+    const tapped = simulateFlight(flying({ position: { x: 0, y: 60, z: 0 } }), { ...assisted, collective: -1 }, 0.3, calm(), terrain)
+    let state = tapped
+    let fastest = 0
+    for (let step = 0; step < 4 / flightFixedDt; step += 1) {
+      state = stepFlight(state, assisted, flightFixedDt, calm(), terrain)
+      fastest = Math.max(fastest, -state.velocity.y)
+    }
+    expect(fastest).toBeLessThan(1.6)
   })
 
   it('slows a fast descent once power down is released, though a low release can still hit hard', () => {

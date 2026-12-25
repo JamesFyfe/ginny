@@ -51,7 +51,7 @@ A battery part comes charged: its watt-hours are added to the charge when it is 
 
 ## Legs
 
-Stock legs break at a 3 m/s vertical touchdown (`flightTuning.hardLandingSpeed`). **Thicker legs** raise it to 5 m/s, with light shock damping. **Sturdy legs** raise it to 7 m/s, add strong damping (bounces and tipping die out), and their wide pads bleed half the horizontal speed on the first touch. Fitted together, Sturdy's 7 m/s wins and the damping adds. The airframe's break-up speed rises with the legs, so they stay the weak point. The altitude readout turns orange low down when sinking faster than 70% of the fitted legs' speed (`legTuning`). There is no separate safe-touchdown speed: any landing under the limit is fine.
+Stock legs break at a 3 m/s vertical touchdown (`flightTuning.hardLandingSpeed`). **Thicker legs** raise it to 5 m/s, with light shock damping. **Sturdy legs** raise it to 7 m/s, add strong damping, and their wide pads take 85% of the horizontal speed on the first touch and stop what is left within centimetres. Damped legs kill the bounce and the slide but leave Ginny free to rock down flat: with a foot down and no power held the rotor eases off, so a landing at an angle is level in under a second. Fitted together, Sturdy's 7 m/s wins and the damping adds. The airframe's break-up speed rises with the legs, so they stay the weak point. The altitude readout turns orange low down when sinking faster than 70% of the fitted legs' speed (`legTuning`). There is no separate safe-touchdown speed: any landing under the limit is fine.
 
 ## Resource scanner
 
@@ -79,7 +79,7 @@ In workshop order, roughly the order they open.
 | Edge cells | `solar-trim` | 24 |  | after `pedestal-crater` | Panel +3 W |
 | Panel wiper | `panel-wiper` | 16 |  | after `secondary-chain` | 30% less panel dust; +0.005 kg |
 | Smooth fairing | `fairing-1` | 30 |  | after `secondary-chain` | 15% less drag |
-| Sturdy legs | `legs-1` | 45 | 1 river pebbles | materials | Max landing speed 7 m/s, strong damping, pads bleed drift on touchdown |
+| Sturdy legs | `legs-1` | 45 | 1 river pebbles | materials | Max landing speed 7 m/s, strong damping, pads stop sideways drift on touchdown |
 | Double sample box | `sample-box-2` | 35 | 1 river pebbles | Bigger sample box fitted | Carries 2 extra samples (in place of 1) |
 | Efficient blades | `rotors-1` | 45 | 1 olivine sand | materials | 15% less hover power, 6% more thrust |
 | Sample rack | `rack-1` | 12 | 2 basalt sand | after `boulder-tracks` | Store 8 → 12 |

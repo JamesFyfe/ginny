@@ -77,6 +77,27 @@ export const gustTuning = {
   /** Their strength far off, as the front arrives, and as they stop, `squallAfter` seconds after the storm. */
   squallStrength: { far: 0.55, near: 1.25, gone: 0.4 },
   squallAfter: 80,
+  /**
+   * Round the dust devil (src/game/dustDevil.ts): short, shifty gusts one after another, from
+   * just after it forms until `after` seconds past its end. Every other one is felt anywhere, at
+   * least at the share `far`; the rest only near it, so they come twice as often there.
+   */
+  devil: {
+    /** To the first gust: longer than a gust lasts, so one already blowing dies down first. */
+    lead: 19,
+    every: 13,
+    jitter: 2.2,
+    seconds: { min: 4.5, max: 8.5 },
+    strength: { min: 0.6, max: 1 },
+    /** How far either way of the breeze each one may blow from, degrees. */
+    veerDeg: 45,
+    /** Metres from the devil: full within the first, only the far share past the second. */
+    near: { full: 130, gone: 480 },
+    far: 0.6,
+    after: 60,
+    /** Share of their strength left by then. */
+    gone: 0.35,
+  },
   /** At full strength, against a storm's 1: sand swept over the ground, and dust in the air. */
   ground: 0.3,
   air: 0.95,

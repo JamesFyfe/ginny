@@ -12,6 +12,7 @@ import { compileMap, openingEdge, rimNormal, tubeFloorAt } from './map.ts'
 import { openingRim } from './rim.ts'
 import { groundColor } from './groundColor.ts'
 import { tileSize, tileSpacing, type HeightTile } from './heightTiles.ts'
+import { writeTrackFrame } from './siteGround.ts'
 import { fineSpacing, isSandChunk, terrainChunkSize, terrainHeight, type TerrainConfig } from './terrain.ts'
 
 /** Chunk edge, metres. Two height tiles across. */
@@ -65,7 +66,8 @@ export type ChunkArrays = {
   positions: Float32Array
   normals: Float32Array
   colors: Float32Array
-  uvs: Float32Array
+  /** Three per vertex: where it lies on a dust-devil track (writeTrackFrame). */
+  tracks: Float32Array
   indices: Uint32Array
   minY: number
   maxY: number
@@ -218,7 +220,7 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
   const positions = new Float32Array(vertexCount * 3)
   const normals = new Float32Array(vertexCount * 3)
   const colors = new Float32Array(vertexCount * 3)
-  const uvs = new Float32Array(vertexCount * 2)
+  const tracks = new Float32Array(vertexCount * 3)
   let minY = Number.POSITIVE_INFINITY
   let maxY = Number.NEGATIVE_INFINITY
   const normal = { x: 0, y: 1, z: 0 }
@@ -246,9 +248,8 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
       normals[v * 3] = normal.x
       normals[v * 3 + 1] = normal.y
       normals[v * 3 + 2] = normal.z
-      groundColor(x, z, normal, config, colors, v * 3, y)
-      uvs[v * 2] = x / 3.5
-      uvs[v * 2 + 1] = z / 3.5
+      groundColor(x, z, normal, config, colors, v * 3, y, false)
+      writeTrackFrame(x, z, spacing, tracks, v * 3)
     }
   }
 
@@ -269,9 +270,8 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
     for (let c = 0; c < 3; c += 1) {
       normals[v * 3 + c] = normals[top * 3 + c]
       colors[v * 3 + c] = colors[top * 3 + c]
+      tracks[v * 3 + c] = tracks[top * 3 + c]
     }
-    uvs[v * 2] = uvs[top * 2]
-    uvs[v * 2 + 1] = uvs[top * 2 + 1]
   })
 
   const clip = edge && openingRim(edge, vertexCount)
@@ -323,7 +323,7 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
     indices[n++] = low0
   }
 
-  const result: ChunkArrays = { ix, iz, lod, positions, normals, colors, uvs, indices: indices.subarray(0, n), minY, maxY, error }
+  const result: ChunkArrays = { ix, iz, lod, positions, normals, colors, tracks, indices: indices.subarray(0, n), minY, maxY, error }
   if (clip && map && clip.indices.length) {
     result.positions = clip.extend(positions, 3)
     result.normals = clip.extend(normals, 3)
@@ -332,9 +332,9 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
       const x = result.positions[i], z = result.positions[i + 2]
       const rim = rimNormal(x, z, map)
       result.normals.set([rim.x, rim.y, rim.z], i)
-      groundColor(x, z, rim, config, result.colors, i, result.positions[i + 1])
+      groundColor(x, z, rim, config, result.colors, i, result.positions[i + 1], false)
     }
-    result.uvs = clip.extend(uvs, 2)
+    result.tracks = clip.extend(tracks, 3)
     result.indices = new Uint32Array(n + clip.indices.length)
     result.indices.set(indices.subarray(0, n))
     result.indices.set(clip.indices, n)
@@ -373,7 +373,7 @@ function sliceTiles(at: (i: number, j: number) => number, ix: number, iz: number
 
 /** Buffers to hand to postMessage without copying. */
 export function chunkTransfer(chunk: ChunkArrays): ArrayBuffer[] {
-  const buffers = [chunk.positions, chunk.normals, chunk.colors, chunk.uvs, chunk.indices].map(
+  const buffers = [chunk.positions, chunk.normals, chunk.colors, chunk.tracks, chunk.indices].map(
     (array) => array.buffer as ArrayBuffer,
   )
   for (const tile of chunk.tiles ?? []) buffers.push(tile.heights.buffer as ArrayBuffer)

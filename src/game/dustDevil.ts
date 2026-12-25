@@ -7,7 +7,7 @@
 import { dustDevilTuning, urgentEvents } from '../config/urgent.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { timeTuning } from '../config/time.ts'
-import { windTuning } from '../config/wind.ts'
+import { gustTuning, windTuning } from '../config/wind.ts'
 import type { FlightConfig } from './flight.ts'
 import { missionById, missions, type MissionState } from './mission.ts'
 import { roverPoseAt, roverRoute, type RoverRoute } from './rover.ts'
@@ -20,6 +20,17 @@ export type DustDevil = {
   strength: number
   /** Seconds since it formed (game clock). The scene spins its column by it. */
   age: number
+  /** Unit vector the way it travels, which its top leans ahead. */
+  toward: { x: number; z: number }
+}
+
+/** The dust devil as the gusts round it need it (src/game/gusts.ts). Real seconds. */
+export type DevilAir = {
+  /** Since it formed, and how long it lasts. The age runs on after it breaks up. */
+  age: number
+  life: number
+  /** Metres from it, or from where it broke up. */
+  distance: number
 }
 
 type Tuning = typeof dustDevilTuning
@@ -34,28 +45,74 @@ export function dustDevilAt(
   route: RoverRoute = roverRoute,
   tuning: Tuning = dustDevilTuning,
 ): DustDevil | null {
+  const course = devilCourse(states, absSeconds, route, tuning)
+  if (!course || course.age >= course.life) return null
+  const { x, z, age, life, toward } = course
+  const t = age / life
+  const fade = Math.max(1e-6, tuning.fadeShare)
+  return { x, z, strength: Math.min(1, t / fade, (1 - t) / fade), age, toward }
+}
+
+/** What the gusts at (x, z) need of the dust devil, from when it forms until well after it is gone, or null. */
+export function devilAirAt(states: readonly MissionState[], absSeconds: number, at: { x: number; z: number }): DevilAir | null {
+  const course = devilCourse(states, absSeconds, roverRoute, dustDevilTuning)
+  if (!course) return null
+  const age = course.age / timeTuning.clockRate
+  const life = course.life / timeTuning.clockRate
+  // Long enough for the last gust that began in its air.
+  if (age > life + gustTuning.devil.after + gustTuning.seconds.max) return null
+  return { age, life, distance: Math.hypot(at.x - course.x, at.z - course.z) }
+}
+
+/** Where it is on its path from when its mission opened, or null before. Past its life it stays where it ended. Game seconds. */
+function devilCourse(
+  states: readonly MissionState[],
+  absSeconds: number,
+  route: RoverRoute,
+  tuning: Tuning,
+): { x: number; z: number; age: number; life: number; toward: { x: number; z: number } } | null {
   const def = missionById(missions, tuning.mission)
   const state = states.find((item) => item.id === tuning.mission)
   if (!def || !state || state.status === 'locked' || state.availableAt == null) return null
   const life = (def.lifeSols ?? 0) * timeTuning.solSeconds
   const age = absSeconds - state.availableAt
-  if (!(life > 0) || age < 0 || age >= life) return null
+  if (!(life > 0) || age < 0) return null
   const origin = devilOrigin(def.finds, route)
   if (!origin) return null
-  const t = age / life
-  const fade = Math.max(1e-6, tuning.fadeShare)
-  const strength = Math.min(1, t / fade, (1 - t) / fade)
+  const t = Math.min(1, age / life)
   const ahead = tuning.from.ahead + (tuning.to.ahead - tuning.from.ahead) * t
   const left = tuning.from.left + (tuning.to.left - tuning.from.left) * t
   // Wanders either side of its straight path.
-  const wander = Math.sin((age / tuning.wanderSeconds) * Math.PI * 2) * tuning.wander
+  const wander = Math.sin(((t * life) / tuning.wanderSeconds) * Math.PI * 2) * tuning.wander
   const forward = { x: -Math.sin(origin.yaw), z: -Math.cos(origin.yaw) }
   const leftward = { x: -Math.cos(origin.yaw), z: Math.sin(origin.yaw) }
+  const along = tuning.to.ahead - tuning.from.ahead
+  const across = tuning.to.left - tuning.from.left
+  const length = Math.hypot(along, across) || 1
   return {
     x: origin.x + forward.x * (ahead + wander) + leftward.x * left,
     z: origin.z + forward.z * (ahead + wander) + leftward.z * left,
-    strength,
     age,
+    life,
+    toward: {
+      x: (forward.x * along + leftward.x * across) / length,
+      z: (forward.z * along + leftward.z * across) / length,
+    },
+  }
+}
+
+/**
+ * How far the column's middle has moved from over its foot, `up` metres above the ground:
+ * it leans the way it travels, and snakes a little. src/scene/dustDevilColumn.ts draws the same.
+ */
+export function devilLean(devil: Pick<DustDevil, 'age' | 'toward'>, up: number, tuning: Tuning = dustDevilTuning): { x: number; z: number } {
+  const { sway } = tuning
+  const share = Math.min(1, Math.max(0, up / tuning.height))
+  const turn = (devil.age / timeTuning.clockRate) * sway.pace
+  const lean = tuning.lean * share
+  return {
+    x: devil.toward.x * lean + Math.sin(up / sway.length - turn) * sway.metres * share,
+    z: devil.toward.z * lean + Math.sin(up / (sway.length * 1.37) - turn * 0.83 + 1.7) * sway.metres * share,
   }
 }
 
@@ -115,5 +172,6 @@ export function withDustDevil(flight: FlightConfig, gust: { x: number; z: number
 /** Ginny in the air inside the core, under the column's top: the devil tears her apart. */
 export function insideDustDevil(devil: DustDevil | null, x: number, z: number, agl: number, tuning: Tuning = dustDevilTuning): boolean {
   if (!devil || devil.strength < 0.3) return false
-  return agl < tuning.height && Math.hypot(x - devil.x, z - devil.z) <= tuning.coreRadius * devil.strength
+  const lean = devilLean(devil, agl, tuning)
+  return agl < tuning.height && Math.hypot(x - devil.x - lean.x, z - devil.z - lean.z) <= tuning.coreRadius * devil.strength
 }

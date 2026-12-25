@@ -18,6 +18,7 @@ import { powerConfigFor } from '../game/upgrades.ts'
 import { clamp } from '../game/vec.ts'
 import { currentStorm, pressingStorm } from '../game/campaign.ts'
 import { stormTuning } from '../config/storm.ts'
+import { devilAirAt } from '../game/dustDevil.ts'
 import { gustAt, gustWind } from '../game/gusts.ts'
 import { windAt, windHeightFactor } from '../game/wind.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -149,7 +150,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     const load = rotorSpeed ** 3 + Math.max(0, state.collective - rotorSpeed) * 2
     const ground = terrainHeight(state.position.x, state.position.z, terrainTuning)
     const storm = currentStorm(live)
-    const blast = gustAt(live.absSeconds, storm)
+    const blast = gustAt(live.absSeconds, storm, devilAirAt(live.missions, live.absSeconds, state.position))
     const wind = gustWind(windAt(live.absSeconds), blast)
 
     const roverStep = live.rover.distance - m.roverDistance

@@ -106,13 +106,29 @@ export const flightTuning = {
   hoverVerticalGain: 1.3,
   assistedVerticalBand: 1.4,
   /**
-   * Assisted power-down descent, and the fastest descent assisted holds, m/s. Held into
-   * the ground it is faster than a survivable touchdown, so a landing needs the power
-   * eased off before the feet arrive.
+   * Assisted power-down descent near the ground, m/s. Held into the ground it is faster
+   * than a survivable touchdown on stock legs, so a landing needs the power eased off
+   * before the feet arrive.
    */
   assistedDescent: 4,
+  /**
+   * Higher up, holding power down sinks up to this fast, m/s. The limit eases back to
+   * assistedDescent by descentSlowHeight, braking at descentBrake, m/s²: the full 14 m/s
+   * from about 60 m up, about 8 m/s at 20 m, 6 m/s at 10 m.
+   */
+  assistedDescentMax: 14,
+  descentSlowHeight: 4,
+  descentBrake: 1.6,
+  /** Metres above descentSlowHeight over which the quicker descent response below comes in. Lower, the gentle one lands her. */
+  descentQuickSpan: 8,
   assistedDescentSlew: 3.2,
-  /** How quickly releasing Shift arrests the 4 m/s descent, m/s². */
+  /** Up high: how fast holding power down builds the descent, m/s², the rotor's rate toward it, per second, and the speed error it acts on, m/s. */
+  descentQuickSlew: 7,
+  descentQuickRate: 1.8,
+  descentQuickBand: 2.5,
+  /** Lift the rotor gains from the air rushing up through it, per m/s of sink past assistedDescent: it catches the faster descent. */
+  descentLift: 0.08,
+  /** How quickly releasing Shift arrests a descent, m/s². */
   assistedRecoverSlew: 3.5,
   horizontalBleedTau: 8,
   manualAttitudeRate: 0.95,

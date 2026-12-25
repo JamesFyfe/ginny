@@ -5,30 +5,44 @@
 export const particleTuning = {
   maxParticles: 1400,
   /** Mars regolith in sunlight. */
-  dust: { r: 0.66, g: 0.45, b: 0.31 },
+  dust: { r: 0.6, g: 0.335, b: 0.18 },
+  /** Ginny's downwash near the ground (scene/rotorWash.ts): a sheet of dust racing out along it, and puffs rolling up off its edge. */
   rotorWash: {
     /** Metres above ground where the downwash stops lifting dust. A little above the panel-dust height. */
-    height: 4,
-    /** Puffs per second at full rotor speed on the ground. */
-    rate: 95,
+    height: 4.5,
+    /** Puffs per second at full rotor speed on the ground. Few and large: what costs is the screen they cover. */
+    rate: 34,
     /** Radius of the ring the puffs start on, metres, and its spread. */
-    ring: 0.35,
-    ringSpread: 0.55,
+    ring: 0.55,
+    ringSpread: 0.75,
     /** Outward speed at full strength, m/s, and its spread. */
-    speed: 2.6,
-    speedSpread: 1.6,
-    lift: 0.55,
-    life: 1.6,
-    lifeSpread: 0.9,
-    size: 0.28,
-    grow: 2.6,
-    alpha: 0.2,
-    drag: 1.3,
+    speed: 4.2,
+    speedSpread: 2.6,
+    /** Upward speed, m/s, and the acceleration as the flow curls up, m/s². */
+    lift: 0.22,
+    rise: 0.16,
+    life: 1.3,
+    lifeSpread: 1.7,
+    size: 0.62,
+    grow: 2.9,
+    alpha: 0.38,
+    drag: 1.9,
+    /** Height of a puff as a share of its width: it hugs the ground. */
+    flat: 0.5,
+    sheet: {
+      /** Radius of the sheet at full strength, m. */
+      radius: 3.4,
+      /** Height over the ground, m. */
+      lift: 0.05,
+      /** Outward speed of its streaks, m/s. */
+      speed: 5,
+      alpha: 0.5,
+    },
   },
   /** The arm's compressed-gas jet: faint and fast. */
   airJet: { rate: 90, speed: 7, size: 0.035, grow: 5, alpha: 0.14, colour: { r: 0.92, g: 0.9, b: 0.86 } },
   /** Dust blown off Ginny's panel. Per second at a fully coated panel. */
   panelDust: { rate: 110, speed: 1.6, size: 0.05, grow: 3.2, alpha: 0.38, life: 1.6 },
-  /** Grit from the abrasion tool and the drill. */
-  rockDust: { rate: 18, speed: 0.35, size: 0.05, grow: 3, alpha: 0.35, life: 2 },
+  /** Grit from the abrasion tool and the drill: many faint puffs, so they run together as a haze. */
+  rockDust: { rate: 30, speed: 0.35, size: 0.08, grow: 5, alpha: 0.14, life: 2 },
 } as const

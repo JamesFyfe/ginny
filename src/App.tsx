@@ -29,12 +29,15 @@ import { Pickup } from './scene/Pickup.tsx'
 import { DebriefWindow } from './scene/Debrief.tsx'
 import { Hint, Updates } from './scene/Updates.tsx'
 import { Viewfinder } from './scene/Viewfinder.tsx'
+import { useLoading } from './state/loading.ts'
 import { useSave } from './state/save.ts'
 
 const view = viewConfigFromLeva(defaultFlightLeva)
 
 export default function App() {
   useSave((state) => state.schemaVersion)
+  // The loading screen (index.html) covers the page until then. The HUD waits too, so its messages are not timed out unseen.
+  const loaded = useLoading((state) => state.open)
   useEffect(() => installSound(), [])
   useEffect(() => installPointer(), [])
   // Escape with nothing open opens the menu.
@@ -75,28 +78,32 @@ export default function App() {
         forceWebGL={sceneTuning.forceWebGL}
         view={view}
       />
-      <SleepVeil />
-      <Viewfinder />
-      <ShutterFlash />
-      <div className="top-centre">
-        <StormCard />
-        <SleepPrompt />
-        <FlyPrompt />
-      </div>
-      <Hud />
-      <div className="side">
-        <Menu />
-        <MissionBoard />
-      </div>
-      <RoverWorkshop />
-      <ResourcesWindow />
-      <MapWindow />
-      <DebriefWindow />
-      <Updates />
-      <Pickup />
-      <Hint />
-      <Boundary />
-      <FpsCounter />
+      {loaded ? (
+        <>
+          <SleepVeil />
+          <Viewfinder />
+          <ShutterFlash />
+          <div className="top-centre">
+            <StormCard />
+            <SleepPrompt />
+            <FlyPrompt />
+          </div>
+          <Hud />
+          <div className="side">
+            <Menu />
+            <MissionBoard />
+          </div>
+          <RoverWorkshop />
+          <ResourcesWindow />
+          <MapWindow />
+          <DebriefWindow />
+          <Updates />
+          <Pickup />
+          <Hint />
+          <Boundary />
+          <FpsCounter />
+        </>
+      ) : null}
     </main>
   )
 }

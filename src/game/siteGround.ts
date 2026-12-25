@@ -1,7 +1,8 @@
 /**
  * Ground marks at mission sites, baked into the terrain's vertex colour: the
  * dust-devil tracks, the boulder's furrow and the local mineral patches. Pure maths; the
- * colour is applied in groundColor.ts.
+ * colour is applied in groundColor.ts. On the ground itself the tracks are finer than the
+ * vertices, so there the shader draws them (scene/trackNodes.ts); the map keeps the colour.
  */
 import { boulderTrack, dustDevilTracks, sites, type SiteStain } from '../config/sites.ts'
 import { fbm, hash2 } from './noise.ts'
@@ -9,6 +10,8 @@ import { fbm, hash2 } from './noise.ts'
 type P = { x: number; z: number }
 type Track = {
   points: P[]
+  /** Metres along the curve at each point. */
+  along: number[]
   halfWidth: number
   strength: number
   minX: number
@@ -55,8 +58,13 @@ function tracks() {
   const list = dustDevilTracks.map((track): Track => {
     const points = trackCurve(track.points)
     const halfWidth = track.width / 2
+    const along = [0]
+    for (let i = 1; i < points.length; i += 1) {
+      along.push(along[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z))
+    }
     return {
       points,
+      along,
       halfWidth,
       strength: track.strength,
       minX: Math.min(...points.map((p) => p.x)) - halfWidth,
@@ -107,6 +115,50 @@ export function trackShade(x: number, z: number): number {
   if (shade === 0) return 0
   // Scoured dust comes off unevenly, so the line is patchy along its length.
   return shade * (0.72 + 0.28 * (fbm(x, z, 9, 2, 733) * 0.5 + 0.5))
+}
+
+/** How far from its middle a track is drawn, in half widths: room for the thin strands beside it (scene/trackNodes.ts). */
+export const trackReach = 3.4
+/** Metres over which a track fades in and out at its ends. */
+const trackEnds = 14
+
+/**
+ * Where (x, z) lies on the nearest dust-devil track, for the ground's shader to draw it in
+ * finer detail than the vertices hold: half widths across it (signed), metres along it, and
+ * its strength, 0 off every track. `spacing` is the vertex grid's: strength runs on one
+ * cell past the reach and the position three, so no triangle blends in a made-up value.
+ */
+export function writeTrackFrame(x: number, z: number, spacing: number, out: Float32Array, offset: number): void {
+  out[offset] = 1e3
+  out[offset + 1] = 0
+  out[offset + 2] = 0
+  const all = tracks()
+  const slack = spacing * 4.5
+  let nearest = Infinity
+  for (const track of all.tracks) {
+    const reach = track.halfWidth * trackReach
+    const far = reach + slack
+    if (x < track.minX - far || x > track.maxX + far || z < track.minZ - far || z > track.maxZ + far) continue
+    for (let i = 1; i < track.points.length; i += 1) {
+      const a = track.points[i - 1]
+      const b = track.points[i]
+      const dx = b.x - a.x
+      const dz = b.z - a.z
+      const lengthSq = dx * dx + dz * dz
+      if (lengthSq === 0) continue
+      const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / lengthSq))
+      const ox = x - (a.x + dx * t)
+      const oz = z - (a.z + dz * t)
+      const d = Math.hypot(ox, oz)
+      if (d >= nearest || d > far) continue
+      nearest = d
+      const s = track.along[i - 1] + (track.along[i] - track.along[i - 1]) * t
+      const total = track.along[track.along.length - 1]
+      out[offset] = (dx * oz - dz * ox < 0 ? -d : d) / track.halfWidth
+      out[offset + 1] = s
+      out[offset + 2] = d > reach + spacing * 1.5 ? 0 : track.strength * smoothstep(0, trackEnds, s) * smoothstep(0, trackEnds, total - s)
+    }
+  }
 }
 
 const furrow = trackCurve(boulderTrack.points)

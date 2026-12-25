@@ -27,6 +27,10 @@ export type Puff = {
   drag: number
   /** Upward acceleration, m/s². Negative falls. */
   rise: number
+  /** A ragged cloud of dust lit by the sun, rather than a plain soft disc. */
+  dusty?: boolean
+  /** Height as a share of width, seen from the side. 1 when left out. */
+  flat?: number
 }
 
 const max = particleTuning.maxParticles
@@ -49,6 +53,10 @@ export const pool = {
   r: new Float32Array(max),
   g: new Float32Array(max),
   b: new Float32Array(max),
+  dusty: new Float32Array(max),
+  flat: new Float32Array(max),
+  /** Picks each puff's own piece of the noise. */
+  seed: new Float32Array(max),
 }
 
 /** The air the puffs drift in, m/s. FlightWorld writes the current wind here. */
@@ -81,6 +89,9 @@ export function emitParticle(p: Puff) {
   pool.r[i] = p.r
   pool.g[i] = p.g
   pool.b[i] = p.b
+  pool.dusty[i] = p.dusty ? 1 : 0
+  pool.flat[i] = p.flat ?? 1
+  pool.seed[i] = Math.random()
 }
 
 /** Emit `rate` per second over `dt` on average, keeping the fractional remainder. */
@@ -94,7 +105,7 @@ export function emitCount(rate: number, dt: number, carry: { value: number }): n
 export function removeParticle(i: number) {
   const last = pool.count - 1
   if (i !== last) {
-    for (const key of ['px', 'py', 'pz', 'vx', 'vy', 'vz', 'age', 'life', 'size', 'grow', 'alpha', 'drag', 'rise', 'r', 'g', 'b'] as const) {
+    for (const key of ['px', 'py', 'pz', 'vx', 'vy', 'vz', 'age', 'life', 'size', 'grow', 'alpha', 'drag', 'rise', 'r', 'g', 'b', 'dusty', 'flat', 'seed'] as const) {
       pool[key][i] = pool[key][last]
     }
   }

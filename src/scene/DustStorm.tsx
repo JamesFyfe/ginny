@@ -9,6 +9,7 @@ import { timeTuning } from '../config/time.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { gustTuning } from '../config/wind.ts'
 import { currentStorm } from '../game/campaign.ts'
+import { devilAirAt } from '../game/dustDevil.ts'
 import { gustAt } from '../game/gusts.ts'
 import { airAt, dustSpeed } from '../game/storm.ts'
 import { terrainHeight, terrainNormal } from '../game/terrain.ts'
@@ -61,8 +62,9 @@ export function DustStorm() {
   useFrame((_, frameDt) => {
     const live = useCampaign.getState().live
     const storm = cameraDetached() ? null : currentStorm(live)
-    const gust = cameraDetached() ? null : gustAt(live.absSeconds, storm)
     const craft = roverLive.craft
+    const devil = devilAirAt(live.missions, live.absSeconds, craft)
+    const gust = cameraDetached() ? null : gustAt(live.absSeconds, storm, devil)
     const dt = useFlightHud.getState().paused ? 0 : Math.min(Math.max(frameDt, 0), 0.1)
 
     const u = dustUniforms
@@ -95,7 +97,7 @@ export function DustStorm() {
     }
 
     if (near.visible) {
-      const air = airAt(live.absSeconds, storm)
+      const air = airAt(live.absSeconds, storm, devil)
       const speed = dustSpeed(air.speed, memory.downwind)
       u.run.value = (u.run.value + speed * dt) % dustRunWrap
       const drift = blownUniforms.drift.value
@@ -165,9 +167,9 @@ function emitWisps(camera: Vector3, dust: { x: number; z: number }, rate: number
       life: 1.6 + Math.random() * 1.3,
       size: 1.8 + Math.random() * 3,
       grow: 1.4,
-      r: tint.r * shade,
-      g: tint.g * shade * 0.8,
-      b: tint.b * shade * 0.6,
+      r: tint.r * shade * 1.1,
+      g: tint.g * shade * 1.07,
+      b: tint.b * shade * 1.03,
       alpha: 0.17,
       drag: 0.1,
       rise: 0.1,

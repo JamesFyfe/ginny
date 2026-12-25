@@ -6,6 +6,7 @@ import { focusedSearchArea, searchMark } from '../game/finding.ts'
 import { focusedMission, missions } from '../game/mission.ts'
 import { roverActivity, roverParkEtaSeconds, roverPose } from '../game/rover.ts'
 import { roverScienceText } from '../config/rover.ts'
+import { devilAirAt } from '../game/dustDevil.ts'
 import { airAt, percyWaitsOut, stormSunlight } from '../game/storm.ts'
 import { bearingTo } from '../game/compass.ts'
 import { Compass, type CompassMark } from './Compass.tsx'
@@ -150,7 +151,7 @@ export function Hud() {
         mission={missionMark(live, hud.craftX, hud.craftZ)}
         waypoints={waypointMarks(live, hud.craftX, hud.craftZ)}
         scans={scanMarks(scan, hud.craftX, hud.craftZ)}
-        wind={airAt(live.absSeconds, storm)}
+        wind={airAt(live.absSeconds, storm, devilAirAt(live.missions, live.absSeconds, { x: hud.craftX, z: hud.craftZ }))}
       />
       {hud.crashed ? null : scannerLine(live, scan)}
       {hud.crashed ? null : roverLine(live, hud.grounded, hud.roverDistance, hud.onPad)}

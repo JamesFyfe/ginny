@@ -4,8 +4,10 @@ import { WebGPURenderer } from 'three/webgpu'
 import { qualityPresets, shadowLayers } from '../config/graphics.ts'
 import { skyTuning, skyZenith } from '../config/sky.ts'
 import { useGraphics } from '../state/graphics.ts'
+import { failLoading, reportLoading } from '../state/loading.ts'
 import { cameraTuning, type FlightViewConfig } from '../config/tuning.ts'
 import { rendererBackendName } from './backend.ts'
+import { FirstFrames } from './FirstFrames.tsx'
 import { FlightWorld } from './FlightWorld.tsx'
 import { Horizon } from './Horizon.tsx'
 import { useFlightHud } from './hud.ts'
@@ -44,7 +46,13 @@ export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCa
           powerPreference: props.powerPreference === 'default' ? undefined : props.powerPreference,
           forceWebGL,
         })
-        await renderer.init()
+        try {
+          await renderer.init()
+        } catch (error) {
+          failLoading()
+          throw error
+        }
+        reportLoading('renderer')
         return renderer
       }}
       onCreated={({ gl, camera }) => {
@@ -65,6 +73,7 @@ export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCa
       <Horizon dayHorizon={background} />
       <FlightWorld groundColor={groundColor} view={view} />
       <PostEffects key={quality} preset={preset} />
+      <FirstFrames />
     </Canvas>
   )
 }

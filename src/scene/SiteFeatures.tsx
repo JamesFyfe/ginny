@@ -32,6 +32,7 @@ import { trackCurve } from '../game/siteGround.ts'
 import { heightTile, tileIndex, tileSurfaceHeight } from '../game/heightTiles.ts'
 import { createTerrain, terrainHeight } from '../game/terrain.ts'
 import { caveMaterial } from './basalt.ts'
+import { reportLoading } from '../state/loading.ts'
 import { Deposits } from './Deposits.tsx'
 import { rockFullGeometry } from './rockLodGeometry.ts'
 import { ventifactGeometry } from './ventifactGeometry.ts'
@@ -191,6 +192,7 @@ function placeRock(rock: RockInstance) {
 /** Ventifacts, one instanced mesh per asset, and the two lone boulders. Same poses as their colliders. */
 function SiteRocks() {
   const gltfs = useGLTF(siteUrls)
+  useEffect(() => reportLoading('sites'), [])
   const fulls = useMemo(() => gltfs.map((gltf) => rockFullGeometry(findMesh(gltf.scene))), [gltfs])
 
   const fluted = useMemo(

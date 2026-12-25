@@ -8,6 +8,7 @@ import { stormFrontSpeed, stormGameSeconds, stormLook, stormTuning } from '../co
 import { timeTuning } from '../config/time.ts'
 import { windTuning } from '../config/wind.ts'
 import type { FlightConfig } from './flight.ts'
+import type { DevilAir } from './dustDevil.ts'
 import { gustAt, gustWind } from './gusts.ts'
 import { hash2 } from './noise.ts'
 import { clockAt } from './time.ts'
@@ -142,8 +143,8 @@ export function stormDust(dust: number, storm: Storm | null, seconds: number, sh
 }
 
 /** The air at `absSeconds`: the breeze and its gusts, and the storm over them. */
-export function airAt(absSeconds: number, storm: Storm | null, tuning: Tuning = stormTuning): Wind {
-  const breeze = gustWind(windAt(absSeconds), gustAt(absSeconds, storm))
+export function airAt(absSeconds: number, storm: Storm | null, devil: DevilAir | null = null, tuning: Tuning = stormTuning): Wind {
+  const breeze = gustWind(windAt(absSeconds), gustAt(absSeconds, storm, devil))
   if (!storm || storm.strength <= 0) return breeze
   const gust = stormGust(storm, tuning)
   const speed = breeze.speed + (Math.max(0, tuning.speed + gust.swell * tuning.gustSpeed) - breeze.speed) * storm.strength

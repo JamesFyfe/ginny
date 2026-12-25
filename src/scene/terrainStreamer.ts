@@ -4,6 +4,7 @@ import { playArea } from '../config/playArea.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { storeHeightTile } from '../game/heightTiles.ts'
 import { createTerrain, isSandChunk } from '../game/terrain.ts'
+import { failLoading } from '../state/loading.ts'
 import {
   buildChunk,
   chunkDistance,
@@ -92,6 +93,7 @@ export class TerrainStreamer {
         this.receive(event.data)
         this.dispatch()
       }
+      worker.onerror = failLoading
       this.workers.push(entry)
     }
   }
@@ -201,7 +203,7 @@ export class TerrainStreamer {
     geometry.setAttribute('position', new BufferAttribute(chunk.positions, 3))
     geometry.setAttribute('normal', new BufferAttribute(chunk.normals, 3))
     geometry.setAttribute('color', new BufferAttribute(chunk.colors, 3))
-    geometry.setAttribute('uv', new BufferAttribute(chunk.uvs, 2))
+    geometry.setAttribute('track', new BufferAttribute(chunk.tracks, 3))
     geometry.setIndex(new BufferAttribute(chunk.indices, 1))
     geometry.computeBoundingBox()
     geometry.computeBoundingSphere()
@@ -233,6 +235,18 @@ export class TerrainStreamer {
     slot.mesh.geometry.dispose()
     slot.mesh = null
     slot.lod = -1
+  }
+
+  /** Share of the chunks in sight that show the level the camera asks for, 0..1. 0 before the first update. */
+  progress(): number {
+    let wanted = 0
+    let shown = 0
+    for (const slot of this.slots.values()) {
+      if (slot.wanted < 0) continue
+      wanted += 1
+      if (slot.lod === slot.wanted) shown += 1
+    }
+    return wanted > 0 ? shown / wanted : 0
   }
 
   /** Chunks drawn now, per level. For the HUD and tests. */

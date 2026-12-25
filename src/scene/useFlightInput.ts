@@ -71,7 +71,8 @@ const blockedKeys = new Set([
 const zoomInKeys = ['Equal', 'NumpadAdd'] as const
 const zoomOutKeys = ['Minus', 'NumpadSubtract'] as const
 
-const idleFrame: InputFrame = {
+/** Nothing pressed. */
+export const idleFrame: InputFrame = {
   stick: zeroStick,
   gamepad: false,
   modeEdge: false,

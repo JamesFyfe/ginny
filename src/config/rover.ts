@@ -265,47 +265,32 @@ export const roverArmTuning = {
   /** Joint speed while doing science, rad/s: slow and deliberate. */
   scienceSpeed: 0.35,
   /**
-   * Slowest joint speed while folding or unfolding, rad/s: the elbow's long way round is
-   * most of a turn. Only science uses it; jobs on Ginny fold at their own, faster speed.
+   * Slowest joint speed on the way to a job and home, rad/s. Only science is slower than
+   * this; jobs on Ginny move at their own, faster speed.
    */
   foldSpeed: 0.7,
   /** Joint speed while cleaning Ginny or collecting her sample, rad/s, so the whole job takes seconds. */
   cleanSpeed: 2.2,
   /** Joints slow down over their last this-many radians, so moves settle rather than stop dead. */
   easeAngle: 0.25,
+  /** The same at both ends of a planned move, for its busiest joint, radians. */
+  moveEaseAngle: 0.5,
   /**
-   * The ready pose every unfold and fold passes through: the tool over the ground in
-   * front, in the rover's frame (x right, y up from the wheels' contact, z back).
+   * How far the shoulder turn, shoulder lift, elbow and wrist may go from the stow, radians.
+   * Minus lifts the arm at the shoulder. Plus opens the elbow, lifting the turret up off the
+   * shoulder it is stowed on; the other way would drag it down through the shoulder.
+   */
+  limits: [[-3.4, 3.4], [-3.3, 0.5], [-0.1, 5.6], [-3.4, 3.4]] as readonly (readonly [number, number])[],
+  /**
+   * Where the arm waits while a science stop is set aside for Ginny: the tool over the
+   * ground in front, in the rover's frame (x right, y up from the wheels' contact, z back).
    */
   ready: { x: -0.45, y: 0.85, z: -2.3 },
-  /**
-   * Jobs on Ginny on the deck pad unfold to this pose instead (and fold from it): the
-   * tool up on the left side, ahead of the deck, well clear of the mast on the right.
-   * The arm swings between the front and the pad only through here, round the left.
-   */
-  sideReady: { x: -1.1, y: 1.75, z: -1.45 },
-  /**
-   * Last waypoint before a job on Ginny: the tool up over the deck, left of the mast
-   * head, pointing back toward her.
-   */
-  rearReady: { x: -0.18, y: 2.28, z: -0.42 },
   /**
    * A solve keeps last frame's elbow bend unless the other bend clips this much less
    * (summed penetration, metres): swapping bends mid-move swings the whole arm.
    */
   keepBendSlack: 0.03,
-  /**
-   * Joint groups, by index into armJoints (shoulder turn, shoulder lift, elbow, wrist,
-   * turret), moved one group at a time between the stow and the ready pose. Folding
-   * runs the unfold backwards. The stowed turret sits over the shoulder, so the arm
-   * first swings out from the body, then lifts and opens the elbow together (the
-   * forearm rolling up over the top), and turns the wrist last. Any other start
-   * drags the turret or forearm through the shoulder.
-   */
-  unfoldOrder: [[0], [1, 2], [3, 4]] as readonly (readonly number[])[],
-  /** Seconds a fold or unfold stage may run before its joints are set to the goal, so it can never hang. */
-  stageTimeout: 8,
-  foldOrder: [[3, 4], [1, 2], [0]] as readonly (readonly number[])[],
   /** Where the tool works the ground, in the rover's frame: x right, z back (nose is -z). */
   workSpot: { x: -0.5, z: -2.05 },
   /** Close-up spots WATSON visits in turn, metres from workSpot, and seconds at each. */
@@ -335,9 +320,21 @@ export const roverArmTuning = {
     padPad: 0.06,
   },
   /**
-   * Body volumes in the rover's frame, used once the arm is unfolding. The front
-   * of the lab is left open so science can still reach the ground ahead.
+   * More a planned move (game/armPath.ts) keeps clear of, in metres: the mast from the deck
+   * up, the space its head sweeps as it turns, measured from the pan joint, and Ginny on
+   * the pad, measured from her feet (her body, then her rotors). The turret counts at its
+   * full size, since there is room on the way.
    */
+  moveClearance: {
+    turret: 0.3,
+    mastFoot: 1.15,
+    head: { radius: 0.36, below: 0.07, above: 0.48 },
+    craft: [
+      { from: 0.05, to: 0.3, radius: 0.14 },
+      { from: 0.3, to: 0.52, radius: 0.62 },
+    ],
+  },
+  /** Body volumes in the rover's frame. The front of the lab is left open so science can still reach the ground ahead. */
   bodyBoxes: [
     { min: { x: -0.74, y: 0.72, z: -0.42 }, max: { x: 0.74, y: 1.5, z: 1.16 } },
     { min: { x: -0.54, y: 0.78, z: 0.82 }, max: { x: 0.54, y: 1.62, z: 1.72 } },

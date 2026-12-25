@@ -99,7 +99,7 @@ const mons = volcanoTone()
 const monsColor = new Color()
 const lava = lavaSample()
 
-/** Linear RGB written into `out` at `offset`. `normal` must be unit length. */
+/** Linear RGB written into `out` at `offset`. `normal` must be unit length. `tracks`: dust-devil tracks too (the ground's shader draws its own). */
 export function groundColor(
   x: number,
   z: number,
@@ -108,6 +108,7 @@ export function groundColor(
   out: Float32Array,
   offset: number,
   height = 0,
+  tracks = true,
 ): void {
   const slope = Math.acos(Math.min(1, Math.max(-1, normal.y)))
   const edge = Math.max(Math.abs(x), Math.abs(z))
@@ -136,7 +137,7 @@ export function groundColor(
       const bare = smoothstep(0.16, 0.53, slope + ledge * 0.21)
       patchColor.lerp(tints.bedrock, lake * bare * (0.63 + 0.21 * ledge))
     }
-    const track = trackShade(x, z)
+    const track = tracks ? trackShade(x, z) : 0
     if (track > 0) patchColor.lerp(tints.scoured, track)
     const furrow = furrowShade(x, z)
     if (furrow > 0) patchColor.lerp(tints.furrow, furrow)

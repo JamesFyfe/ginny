@@ -137,6 +137,8 @@ export const stormLook = {
   /** The veil a full gust hangs in the air: how far through it things fade, m, and the most it hides. */
   gustPath: 70,
   gustVeil: 0.5,
+  /** Moving dust shows on the ground only near the camera: it thins out between these distances, m. */
+  groundReach: { from: 25, to: 80 },
   /** The dust always overtakes Ginny by at least this much, m/s, however fast she is carried. */
   overtake: 15,
   /** Puffs of dust along the ground, a second. */

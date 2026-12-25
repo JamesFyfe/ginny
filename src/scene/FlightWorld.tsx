@@ -1,11 +1,10 @@
 import { roverRange } from '../game/roverRange.ts'
 import { useFrame, useThree } from '@react-three/fiber'
-import { Suspense, useEffect, useLayoutEffect, useRef } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { PerspectiveCamera, Quaternion, Vector3, type Camera, type Group } from 'three'
 import { rockArea, rockAssets } from '../config/rocks.ts'
 import { siteRocks } from '../config/sites.ts'
 import { campaignTuning } from '../config/campaign.ts'
-import { particleTuning } from '../config/particles.ts'
 import { cleanTiming, roverArmTuning, roverPadTuning } from '../config/rover.ts'
 import { stormLook } from '../config/storm.ts'
 import { timeTuning } from '../config/time.ts'
@@ -50,7 +49,7 @@ import { zeroStick } from '../game/input.ts'
 import { clamp } from '../game/vec.ts'
 import { headingFromLook, headingFromYaw, wrapDegrees } from '../game/compass.ts'
 import { focusPoint, tearApart } from '../game/wreck.ts'
-import { dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from '../game/dustDevil.ts'
+import { devilAirAt, devilLean, dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from '../game/dustDevil.ts'
 import { sunAt, sunFactor } from '../game/time.ts'
 import { gustAt, withGust } from '../game/gusts.ts'
 import { airAt, buffetStick, percyWaitsOut, stormFelt, withStorm } from '../game/storm.ts'
@@ -71,11 +70,13 @@ import { LandingLight } from './LandingLight.tsx'
 import { DustDevil } from './DustDevil.tsx'
 import { DustStorm } from './DustStorm.tsx'
 import { shelterNow } from './shelter.ts'
-import { emitCount, emitParticle, particleLight, particleWind } from './particlePool.ts'
+import { particleLight, particleWind } from './particlePool.ts'
+import { createRotorWash } from './rotorWash.ts'
 import { Particles } from './Particles.tsx'
 import { liftFrom, roverBumps } from './roverGround.ts'
 import { armReport, cancelCleaning, cleaningElapsed, finishHandOverArm, tickArmClock, markCleaningApplied, roverLive, roverPace, roverTaskHeld, startHandOverArm, useRoverArm, noteRoverDistance, roverDriving } from './roverRig.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { failLoading, reportLoading, useLoading } from '../state/loading.ts'
 import { useFlightHud, type CameraMode } from './hud.ts'
 import { Rover } from './Rover.tsx'
 import { RoverRoute } from './RoverRoute.tsx'
@@ -87,7 +88,7 @@ import { FreeFlyCamera } from './FreeFlyCamera.tsx'
 import { SiteFeatures } from './SiteFeatures.tsx'
 import { Soundscape } from './Soundscape.tsx'
 import { Terrain } from './Terrain.tsx'
-import { useFlightInput } from './useFlightInput.ts'
+import { idleFrame, useFlightInput } from './useFlightInput.ts'
 import { WaypointMarkers } from './WaypointMarkers.tsx'
 import { setWorkshopOpen, useWorkshop } from './workshop.ts'
 import { takeResetRequest, useMenu } from './menu.ts'
@@ -189,7 +190,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     visitRoll: 0,
     body: null,
   })
-  const washCarry = useRef({ value: 0 })
+  const wash = useMemo(() => createRotorWash(), [])
+  useEffect(() => () => wash.dispose(), [wash])
   const camera = useThree((state) => state.camera)
   const gl = useThree((state) => state.gl)
   const scene = useThree((state) => state.scene)
@@ -203,6 +205,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         return
       }
       obstacles.current = index
+      reportLoading('collision')
+    }).catch((error: unknown) => {
+      failLoading()
+      throw error
     })
     return () => {
       live = false
@@ -223,9 +229,13 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     camera.lookAt(position.x, position.y + cameraTuning.lookHeight, position.z)
   }, [camera])
 
-  useFrame((_, dt) => {
+  useFrame((_, frameDt) => {
     const bag = sim.current
-    const frame = readInput.current()
+    const read = readInput.current()
+    // Behind the loading screen everything is put in place, but no time passes and nothing is steered.
+    const loaded = useLoading.getState().open
+    const dt = loaded ? frameDt : 0
+    const frame = loaded ? read : idleFrame
     const campaign = useCampaign.getState()
     // The survey view or free fly has the camera: Ginny holds and the keys are theirs.
     const surveying = cameraDetached()
@@ -288,7 +298,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const sandbox = sandboxOn()
     // Near the dust devil (an urgent event) the wind swirls hard; inside its core it tears her apart.
     const devil = dustDevilAt(useCampaign.getState().live.missions, useCampaign.getState().live.absSeconds)
-    const swirl = dustDevilWind(devil, bag.state.position.x, bag.state.position.z)
+    // The column leans, so its wind circles a point off to one side of its foot higher up.
+    const lean = devil ? devilLean(devil, aglNow) : { x: 0, z: 0 }
+    const swirl = dustDevilWind(devil, bag.state.position.x - lean.x, bag.state.position.z - lean.z)
+    const devilAir = devilAirAt(useCampaign.getState().live.missions, useCampaign.getState().live.absSeconds, bag.state.position)
     // A dust storm: how much of it reaches her where she is, behind shelter or not.
     const storm = currentStorm(useCampaign.getState().live)
     const shelter = shelterNow(
@@ -303,8 +316,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const upgraded = flightConfigFor(view.flight, owned)
     const breeze = withWind(upgraded, wind, aglNow, windScaleFor(owned))
     const felt = windHeightFactor(aglNow) * windScaleFor(owned)
-    // Big gusts, in spells and round a storm.
-    const gusty = withGust(breeze, gustAt(useCampaign.getState().live.absSeconds, storm), felt)
+    // Big gusts, in spells, round a storm and round the dust devil.
+    const gusty = withGust(breeze, gustAt(useCampaign.getState().live.absSeconds, storm, devilAir), felt)
     const config = {
       ...withStorm(withDustDevil(gusty, swirl, felt), storm, stormy),
       invulnerable: sandbox,
@@ -312,7 +325,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (!sandbox && bag.state.airborne && !bag.state.crashed && insideDustDevil(devil, bag.state.position.x, bag.state.position.z, aglNow)) {
       tearApart(bag.state, 'wind')
     }
-    const air = airAt(useCampaign.getState().live.absSeconds, storm)
+    const air = airAt(useCampaign.getState().live.absSeconds, storm, devilAir)
     particleWind.x = air.x
     particleWind.z = air.z
     // Past the sand at the edge of the world, NASA ends the flight: the rotors stop and Ginny falls.
@@ -538,7 +551,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     roverLive.craftQuat.w = state.orientation.w
     particleLight.value = 0.3 + 0.7 * sunFactor(sunAt(live.absSeconds, timeTuning).elevation)
     particleLight.value *= 1 - (1 - stormLook.puffLight) * (storm?.haze ?? 0)
-    if (!state.crashed) emitRotorWash(state, dt, washCarry.current)
+    wash.update(state, terrain, dt)
     const drawn = drawnPose(bag)
     const focus = state.damage.apart ? focusPoint(state) : drawn.position
     const group = drone.current
@@ -623,6 +636,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <DustStorm />
       <Soundscape flight={flight} />
       <Particles />
+      <primitive object={wash.mesh} />
       <group ref={drone}>
         <Suspense fallback={null}>
           <Drone rotorSpeed={rotorSpeed} flight={flight} />
@@ -804,43 +818,6 @@ function superviseArm(allowed: boolean, onPad: boolean): boolean {
     return false
   }
   return true
-}
-
-/** Dust the downwash lifts off the ground under Ginny, stronger low down and spooled up. */
-function emitRotorWash(state: FlightState, dt: number, carry: { value: number }) {
-  const wash = particleTuning.rotorWash
-  const ground = terrain.height(state.position.x, state.position.z)
-  const agl = state.position.y - ground
-  if (agl > wash.height || state.rotorSpeed <= 0.15) return
-  const strength = state.rotorSpeed * state.rotorSpeed * (1 - Math.max(0, agl) / wash.height)
-  const dust = particleTuning.dust
-  for (let i = emitCount(wash.rate * strength, dt, carry); i > 0; i -= 1) {
-    const angle = Math.random() * Math.PI * 2
-    const ring = wash.ring + Math.random() * wash.ringSpread
-    const cos = Math.cos(angle)
-    const sin = Math.sin(angle)
-    const x = state.position.x + cos * ring
-    const z = state.position.z + sin * ring
-    const speed = (wash.speed + Math.random() * wash.speedSpread) * (0.4 + 0.6 * strength)
-    const shade = 0.85 + Math.random() * 0.25
-    emitParticle({
-      x,
-      y: terrain.height(x, z) + 0.06,
-      z,
-      vx: cos * speed,
-      vy: wash.lift * (0.4 + Math.random()),
-      vz: sin * speed,
-      life: wash.life + Math.random() * wash.lifeSpread,
-      size: wash.size * (0.7 + Math.random() * 0.6),
-      grow: wash.grow,
-      r: dust.r * shade,
-      g: dust.g * shade,
-      b: dust.b * shade,
-      alpha: wash.alpha * (0.5 + 0.5 * strength),
-      drag: wash.drag,
-      rise: 0.05,
-    })
-  }
 }
 
 type RoverSync = {

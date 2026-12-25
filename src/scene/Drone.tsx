@@ -1,6 +1,6 @@
 import { useGLTF } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useLayoutEffect, useRef, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react'
 import {
   BoxGeometry,
   BufferAttribute,
@@ -30,6 +30,7 @@ import { dustTuning } from '../config/campaign.ts'
 import { droneVisual, terrainTuning } from '../config/tuning.ts'
 import { type UpgradePart } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { reportLoading } from '../state/loading.ts'
 import { makeDustTextures } from './dustTexture.ts'
 import { useFlightHud } from './hud.ts'
 import { cleaningRemoved, installing } from './roverRig.ts'
@@ -66,6 +67,7 @@ const pivotOffsets = Object.fromEntries(breakPartIds.map((id) => [id, partPivotO
 export function Drone({ rotorSpeed, flight }: DroneProps) {
   const { scene: model } = useGLTF(ingenuityUrl)
   const { scene: chargePort } = useGLTF(chargePortUrl)
+  useEffect(() => reportLoading('ginny'), [])
   const world = useThree((state) => state.scene)
   const parts = useRef(new Map<BreakPartId, PartRest>())
   const upper = model.getObjectByName(rotorNames.upper)

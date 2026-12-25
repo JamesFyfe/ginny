@@ -14,6 +14,7 @@ import {
   type RockTier,
 } from '../game/rockChunks.ts'
 import type { RockBounds } from '../game/rocks.ts'
+import { failLoading } from '../state/loading.ts'
 import { buildVariants, keepRoles, type RockVariantData } from './rockInstances.ts'
 import type { RockChunkReply, RockChunkRequest } from './rockWorker.ts'
 
@@ -74,6 +75,7 @@ export class RockStreamer {
   private readonly workers: { worker: Worker; busy: Slot | null }[] = []
   private changed = false
   private needsDispatch = false
+  private picked = false
   private disposed = false
 
   /** `area` is for tests without workers; the workers always scatter the whole rock area. */
@@ -90,6 +92,7 @@ export class RockStreamer {
         this.receive({ ix, iz, tier, rocks: unpackRocks(rocks) }, variants)
         this.dispatch()
       }
+      worker.onerror = failLoading
       this.workers.push(entry)
     }
   }
@@ -98,6 +101,7 @@ export class RockStreamer {
   repick(camera: Point): void {
     if (this.disposed) return
     this.needsDispatch = true
+    this.picked = true
     for (const { ix, iz } of rockChunksAround(this.field, camera.x, camera.z, tiers[lastTier].reach)) {
       const key = rockChunkKey(ix, iz)
       if (!this.slots.has(key)) this.slots.set(key, { ix, iz, distance: 0, wanted: lastTier, pending: -1, loaded: null })
@@ -131,6 +135,14 @@ export class RockStreamer {
     const out: LoadedRockChunk[] = []
     for (const slot of this.slots.values()) if (slot.loaded) out.push(slot.loaded)
     return out
+  }
+
+  /** Share of the chunks in range that are loaded, 0..1. 0 before the first pick. */
+  progress(): number {
+    if (!this.picked) return 0
+    let loaded = 0
+    for (const slot of this.slots.values()) if (this.satisfied(slot)) loaded += 1
+    return this.slots.size > 0 ? loaded / this.slots.size : 1
   }
 
   /** Loaded chunks per tier, and how many are being scattered. For the HUD and tests. */

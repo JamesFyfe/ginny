@@ -129,9 +129,9 @@
     "id": "legs-1",
     "name": "Sturdy legs",
     "part": "legs",
-    "description": "Allows landings up to 7 m/s. Wide feet reduce bouncing and sliding.",
+    "description": "Allows landings up to 7 m/s. Wide feet stop bouncing and sideways sliding on touchdown.",
     "cost": 45,
-    "effects": { "landingSpeed": 7, "legStrengthScale": 1.3, "legDamping": 40, "touchdownBrake": 0.5, "massKg": 0.01 },
+    "effects": { "landingSpeed": 7, "legStrengthScale": 1.3, "legDamping": 40, "touchdownBrake": 0.85, "massKg": 0.01 },
     "materials": { "river-pebbles": 1 }
   },
   {

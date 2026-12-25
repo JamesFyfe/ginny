@@ -103,4 +103,57 @@ describe('landings with the rigid-body solver', () => {
     expect(sturdy.slideAfter).toBeLessThan(thick.slideAfter * 0.7)
     expect(sturdy.rebound).toBeLessThanOrEqual(thick.rebound + 1e-9)
   })
+
+  /** Comes down at 1.2 m/s holding `tilt` degrees of roll until the first foot touches; seconds from there to parked, and metres slid. */
+  function landTilted(tilt: number, owned: string[], collective: number, drift = 0, at = site) {
+    const config = flightConfigFor(calm, owned)
+    const solids = createPrimitiveSolids([])
+    const world = { query: () => [], solids }
+    const roll = (tilt * Math.PI) / 180
+    const rotor = Math.sqrt(1 / config.thrustToWeight) * 0.95
+    let state: FlightState = createFlightState({
+      airborne: true,
+      collective: rotor,
+      rotorSpeed: rotor,
+      assistedClimb: -1.2,
+      velocity: { x: drift, y: -1.2, z: 0 },
+      roll,
+      position: { x: at.x, y: terrainHeight(at.x, at.z, terrainTuning) + 0.35, z: at.z },
+    })
+    let touchedAt: { x: number; z: number } | null = null
+    let seconds = 0
+    for (let step = 0; step < 10 / flightFixedDt && state.airborne && !state.crashed; step += 1) {
+      if (!touchedAt) state = { ...state, roll, rollRate: 0 }
+      state = stepFlight(state, { pitch: 0, roll: 0, yaw: 0, collective, controlMode: 'assisted' }, flightFixedDt, config, terrain, world)
+      if (touchedAt) seconds += flightFixedDt
+      else if (state.touching) touchedAt = { x: state.position.x, z: state.position.z }
+    }
+    solids.free()
+    const slid = touchedAt ? Math.hypot(state.position.x - touchedAt.x, state.position.z - touchedAt.z) : Infinity
+    return { state, seconds, slid }
+  }
+
+  it('damped legs drop a tilted landing flat in under a second, with power down or let go', () => {
+    for (const owned of [['legs-thick'], ['legs-1'], ['legs-thick', 'legs-1']]) {
+      for (const tilt of [-20, -12, 6, 12, 20]) {
+        for (const collective of [-1, 0]) {
+          const { state, seconds } = landTilted(tilt, owned, collective)
+          const name = `${owned.join('+')} at ${tilt}°, collective ${collective}`
+          expect(state.crashed, name).toBe(false)
+          expect(state.airborne, name).toBe(false)
+          expect(seconds, name).toBeLessThan(1)
+        }
+      }
+    }
+  })
+
+  it('Sturdy legs stop a drifting landing where it touches', () => {
+    for (const collective of [-1, 0]) {
+      const { state, seconds, slid } = landTilted(8, ['legs-1'], collective, 3)
+      expect(state.crashed).toBe(false)
+      expect(state.airborne).toBe(false)
+      expect(seconds).toBeLessThan(1)
+      expect(slid).toBeLessThan(0.08)
+    }
+  })
 })

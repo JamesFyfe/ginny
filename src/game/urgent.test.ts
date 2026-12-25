@@ -464,7 +464,7 @@ describe('The dust devil', () => {
   })
 
   it('blows hard near the core, nothing far off, and tears Ginny apart inside it', () => {
-    const devil = { x: 0, z: 0, strength: 1, age: 0 }
+    const devil = { x: 0, z: 0, strength: 1, age: 0, toward: { x: 1, z: 0 } }
     const edge = dustDevilWind(devil, dustDevilTuning.coreRadius, 0)
     expect(Math.hypot(edge.x, edge.z)).toBeGreaterThan(dustDevilTuning.swirl * 0.9)
     const far = dustDevilWind(devil, dustDevilTuning.reach + 1, 0)

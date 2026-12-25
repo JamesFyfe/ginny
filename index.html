@@ -5,9 +5,89 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Ginny</title>
+    <!-- The loading screen is inline so it shows before the game's code arrives. src/scene/loadingScreen.ts drives it. -->
+    <style>
+      #loading {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 18px;
+        padding: 24px;
+        color: #f3ece4;
+        background: linear-gradient(#1c1310, #3d261b 62%, #6e4530);
+        font: 13px/1.4 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+        -webkit-font-smoothing: antialiased;
+        text-align: center;
+        user-select: none;
+        transition: opacity 0.7s ease;
+      }
+      #loading.done {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #loading h1 {
+        margin: 0;
+        font-size: 44px;
+        font-weight: 600;
+        line-height: 1;
+        letter-spacing: -0.01em;
+      }
+      #loading p {
+        margin: 0;
+        color: rgba(243, 236, 228, 0.75);
+      }
+      .loading-bar {
+        width: min(240px, 70vw);
+        height: 3px;
+        overflow: hidden;
+        border-radius: 2px;
+        background: rgba(255, 255, 255, 0.16);
+      }
+      .loading-fill {
+        height: 100%;
+        background: #f0a46a;
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 0.3s ease-out;
+      }
+      #loading.failed .loading-bar {
+        display: none;
+      }
+      .loading-reload {
+        padding: 9px 18px;
+        border: 0;
+        border-radius: 6px;
+        font: inherit;
+        font-weight: 600;
+        color: #1c120c;
+        background: #f0a46a;
+        cursor: pointer;
+      }
+      .loading-reload[hidden] {
+        display: none;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #loading,
+        .loading-fill {
+          transition: none;
+        }
+      }
+    </style>
   </head>
   <body>
     <div id="root"></div>
+    <div id="loading">
+      <h1>Ginny</h1>
+      <div class="loading-bar" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="loading-fill"></div>
+      </div>
+      <p class="loading-label" role="status">Loading</p>
+      <button class="loading-reload" type="button" hidden>Reload</button>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

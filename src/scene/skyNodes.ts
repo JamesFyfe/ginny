@@ -149,16 +149,20 @@ export function viewDirection(): Vec3Node {
   return normalize(positionWorld.sub(cameraPosition))
 }
 
-/** Fog for scene.fogNode: the haze colour toward each point, by distance. */
-export function skyFog() {
-  const distance = length(positionWorld.sub(cameraPosition)).mul(hazePatches())
+/** 0..1: how much of a thing `distance` metres off the haze hides. */
+export function hazeShare(distance: Node<'float'>): Node<'float'> {
   const clear = smoothstep(u.fogNear, u.fogFar, distance).pow(skyLook.fogCurve)
   // In a storm the dust starts at arm's length and thickens evenly.
   const storm = float(1).sub(exp(distance.div(-stormLook.hazePath))).mul(u.storm)
   // A gust hangs a thin veil of dust in the air.
   const gust = float(1).sub(exp(distance.div(-stormLook.gustPath))).mul(dustUniforms.gust).mul(stormLook.gustVeil)
-  const factor = max(clear, max(storm, gust))
-  return { color: hazeColor(viewDirection()), factor }
+  return max(clear, max(storm, gust))
+}
+
+/** Fog for scene.fogNode: the haze colour toward each point, by distance. */
+export function skyFog() {
+  const distance = length(positionWorld.sub(cameraPosition)).mul(hazePatches())
+  return { color: hazeColor(viewDirection()), factor: hazeShare(distance) }
 }
 
 /** The environment light's view: the sky above, the lit ground below, no stars or disc. */

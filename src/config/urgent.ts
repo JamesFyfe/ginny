@@ -58,6 +58,9 @@ export const dustDevilTuning = {
   height: 260,
   /** Radius of the column's top, m: it flares out as it rises. */
   topRadius: 26,
+  /** How far its top leans ahead of its foot, m, and how it snakes: metres at the top, metres of height to a bend, and how fast the bends climb. */
+  lean: 34,
+  sway: { metres: 9, length: 30, pace: 0.5 },
   /** Peak swirl at the core's edge, m/s. Falls off as (core / r)^falloff outside it. */
   swirl: 24,
   falloff: 1.2,
@@ -75,4 +78,26 @@ export const dustDevilTuning = {
   /** What a picture of it frames: this far above the ground, m, and this big across. */
   subjectHeight: 25,
   size: 20,
+} as const
+
+/** How the dust devil looks (src/scene/dustDevilColumn.ts). Colours are sRGB. */
+export const dustDevilLook = {
+  /** Sunlit dust, dust in its own shade, and the thick red dust at its foot. */
+  lit: '#e0b386',
+  shade: '#8a5c3d',
+  foot: '#b9764a',
+  /** How thick the dust is at the foot of the column, per metre. It thins as the column widens. */
+  thick: 0.3,
+  /** How fast it turns, radians a second: at the foot, and high up where it is wide. */
+  spin: { low: 2.5, high: 0.75 },
+  /** How fast the dust climbs, m/s. */
+  climb: { low: 5, high: 7 },
+  /** The billows' size, m, at the foot and high up. */
+  billows: { low: 19, high: 58 },
+  /** Turns the billows into slanted bands, radians per metre of height. */
+  twist: 0.035,
+  /** The cloud of dust round its foot: how far out and how high it reaches, m, and how thick it is. */
+  skirt: { radius: 30, height: 5, thick: 0.13 },
+  /** The most of the sunlight its shadow takes from the ground. */
+  shadow: 0.5,
 } as const

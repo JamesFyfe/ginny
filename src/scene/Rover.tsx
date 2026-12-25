@@ -39,6 +39,7 @@ import { roverActivity } from '../game/rover.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
+import { armPathAt, armPathJoints, planArmPath, type ArmChain, type ArmPath, type ArmPlan } from '../game/armPath.ts'
 import type { UpgradePart } from '../game/upgrades.ts'
 import { animateGripper, createGripper, type Gripper } from './gripper.ts'
 import { animateWelder, createWelder, type Welder } from './welder.ts'
@@ -46,6 +47,7 @@ import { cleaningElapsed, handOverGrip, installing, markArmReached, roverLive, r
 import { animateChargeArm, createChargeArm, type ChargeArm } from './chargeArm.ts'
 import { animateDeckPad, fitDeckPad, type DeckPad } from './deckPad.ts'
 import { markCraftShadows } from './craftShadows.ts'
+import { reportLoading } from '../state/loading.ts'
 
 const perseveranceUrl = modelUrl(modelFiles.perseverance)
 const deckPadUrl = modelUrl(modelFiles.deckPad)
@@ -65,6 +67,7 @@ useGLTF.preload(deckPadUrl)
 export function Rover() {
   const { scene } = useGLTF(perseveranceUrl)
   const { scene: padParts } = useGLTF(deckPadUrl)
+  useEffect(() => reportLoading('percy'), [])
   const world = useThree((state) => state.scene)
   const rig = useMemo(() => rigFor(scene, padParts), [scene, padParts])
   useLayoutEffect(() => {
@@ -160,46 +163,27 @@ type Arm = {
   welder: Welder
   /** Smoothed pose the joints are actually in. */
   current: Quaternion[]
-  /**
-   * Past the ready pose: working, or moving between jobs out in front. The arm only
-   * folds or unfolds through the ready pose, a joint group at a time, so the folded
-   * links never sweep through each other or the body.
-   */
+  /** Off its stow: working, or on the way there or back. */
   out: boolean
-  /** Joint group of the fold or unfold under way, an index into the sequence. */
-  stage: number
-  /** Where the last fold or unfold was headed, so a change of mind restarts the sequence. */
-  folding: boolean | null
   /** Joint speed of the last job, rad/s. */
   speed: number
-  /**
-   * The elbow's long way round, once started: a fixed axis (in its own frame) and the
-   * radians still to turn. Fixed so it cannot flip direction as it passes half a turn.
-   */
-  elbowSweep: { axis: Vector3; left: number } | null
-  /** Seconds the current fold or unfold stage has run, so a stage that never settles is finished off. */
-  stageSeconds: number
-  /** Seconds out in front with no job, heading back to ready: one that never settles there still folds. */
-  idleSeconds: number
-  /** Last job was on Ginny on the pad: unfold and fold through the side ready pose, left of the mast. */
-  rear: boolean
-  /**
-   * The job the arm's route was planned for (null: heading back to fold), the
-   * waypoints still to pass on the way, and where the arm is now. The route is
-   * planned once per job and only ever moves forward, so the arm never turns back.
-   */
-  route: string | null
-  waypoints: Waypoint[]
-  waypointSeconds: number
-  zone: Zone
-  /** Elbow pick and lift kept from frame to frame for the job, and for the waypoint poses. */
+  /** The stowed arm as plain geometry, for planning a move (game/armPath.ts), and each joint's axis in its own frame. */
+  chain: ArmChain
+  axes: Vector3[]
+  /** Angles the first four joints are at, radians from the stow. */
+  angles: number[]
+  /** What the arm was last sent to do: a job (jobKey), 'ready' or 'stow'. */
+  route: string
+  /** The move being worked out, a little each frame, or null. */
+  plan: ArmPlan | null
+  /** The move under way, or the last one made, and how far along it the arm is, radians of its busiest joint. */
+  move: ArmMove | null
+  /** Elbow pick and lift kept from frame to frame for the job. */
   goalMemo: SolveMemo
-  wayMemo: SolveMemo
 }
 
-/** Poses the arm passes through: in front, up on the left side clear of the mast, and over the deck by the pad. */
-type Waypoint = 'ready' | 'side' | 'rear'
-type Zone = 'front' | 'side' | 'rear'
+/** A planned move, with the distance covered at even steps along the curve, and the turret's twist at each end. */
+type ArmMove = { path: ArmPath; reached: Float32Array; at: number; from: string; to: string; twist: [Quaternion, Quaternion] }
 
 /** Kept between solves of one goal so the elbow and lift do not flip between frames. */
 type SolveMemo = { pick: number | null; lift: number; lowerClearSince: number | null }
@@ -422,6 +406,7 @@ function rigArm(root: Object3D): Arm | null {
   const metres = new Vector3().setFromMatrixScale(relativeMatrix(root, turret)).x
   const across = turretBox.getSize(new Vector3())
   const exit = Math.min(across.x, across.y, across.z) / 2
+  const geometry = armGeometry(root, chain, center)
   return {
     joints: chain,
     rest: chain.map((joint) => joint.quaternion.clone()),
@@ -431,19 +416,36 @@ function rigArm(root: Object3D): Arm | null {
     welder: createWelder(turret, center, ahead, metres, exit),
     current: chain.map((joint) => joint.quaternion.clone()),
     out: false,
-    stage: 0,
-    folding: null,
     speed: roverArmTuning.scienceSpeed,
-    elbowSweep: null,
-    stageSeconds: 0,
-    idleSeconds: 0,
-    rear: false,
-    route: null,
-    waypoints: [],
-    waypointSeconds: 0,
-    zone: 'front',
+    ...geometry,
+    angles: [0, 0, 0, 0],
+    route: 'stow',
+    plan: null,
+    move: null,
     goalMemo: freshMemo(),
-    wayMemo: freshMemo(),
+  }
+}
+
+/** The stowed arm in the rover's frame. It turns about the rover's up at the shoulder, and about one level axis at the rest. */
+function armGeometry(root: Object3D, joints: Object3D[], center: Vector3): { chain: ArmChain; axes: Vector3[] } {
+  const inRoot = joints.map((joint) => relativeMatrix(root, joint))
+  const pivots = inRoot.map((matrix) => new Vector3().setFromMatrixPosition(matrix))
+  const out = pivots[elbowIndex].clone().sub(pivots[0]).setY(0).normalize()
+  const upward = new Vector3(0, 1, 0)
+  const hinge = new Vector3().crossVectors(upward, out)
+  const turns = [upward, hinge, hinge, hinge]
+  const plain = (v: Vector3) => ({ x: v.x, y: v.y, z: v.z })
+  const { shoulder, upper, forearm } = roverArmTuning.clearance
+  const { turret } = roverArmTuning.moveClearance
+  return {
+    chain: {
+      pivots: pivots.slice(0, armPathJoints).map(plain),
+      axes: turns.map(plain),
+      tool: plain(center.clone().applyMatrix4(inRoot[4])),
+      radii: { shoulder, upper, forearm, turret },
+      limits: roverArmTuning.limits,
+    },
+    axes: turns.map((axis, index) => axis.clone().applyQuaternion(new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(inRoot[index])).invert())),
   }
 }
 
@@ -658,9 +660,14 @@ const goalTarget = new Vector3()
 const goalAim = new Vector3()
 const local = new Vector3()
 
-const readyPose = [new Quaternion(), new Quaternion(), new Quaternion(), new Quaternion(), new Quaternion()]
 const readyTarget = new Vector3()
 const readyAim = new Vector3()
+
+/** Real milliseconds a frame the arm may spend working out its next move. The whole of it takes 10 to 50. */
+const planBudget = 5
+const planChunk = 12
+/** Steps a move's curve is measured in. */
+const moveSteps = 64
 
 function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   rig.root.updateWorldMatrix(true, false)
@@ -673,90 +680,34 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
     installGoal(rig, time) ?? cleaningGoal(rig, time) ?? handOverGoal(rig) ?? (sciencePaused ? null : scienceGoal(rig, time))
   // Folding away runs at the pace of the job it finished.
   if (goal) arm.speed = goal.speed
-  // Folded, the next job picks which ready pose to unfold to; out, the route decides.
-  if (goal && !arm.out) arm.rear = goal.tool === 'center'
-  const speed = arm.speed
 
-  // Out, the arm follows a route planned once per job: through fixed waypoints, then
-  // straight to the job, never back. Between the ready pose and the stow it folds or
-  // unfolds one joint group at a time. Nothing here holds the arm back from a pose that
-  // grazes the head or the pad: a slight pass-through beats stopping and jittering.
-  let target: readonly Quaternion[]
-  let joints: readonly number[] | null = null
-  // Past its waypoints and moving onto the job itself, so slowing down means it is there.
-  let onGoal = false
-  if (arm.out) {
-    const key = goal ? jobKey(goal) : null
-    if (key !== arm.route) planRoute(rig, arm, goal, key)
-    if (arm.waypoints.length > 0) {
-      const next = arm.waypoints[0]
-      target = waypointPose(rig, arm, next)
-      arm.waypointSeconds += dt
-      // A waypoint a hair out of reach is passed anyway after the timeout.
-      if (arrived(arm, target, allJoints) || arm.waypointSeconds > roverArmTuning.stageTimeout) {
-        arm.waypoints.shift()
-        arm.waypointSeconds = 0
-        arm.elbowSweep = null
-        arm.zone = next === 'ready' ? 'front' : next
-        arm.wayMemo = freshMemo()
-      }
-      arm.idleSeconds = 0
-    } else if (goal) {
-      target = solveArm(rig, arm, goal, arm.goalMemo)
-      onGoal = true
-      arm.zone = goal.tool === 'center' ? 'rear' : 'front'
-      arm.idleSeconds = 0
-    } else {
-      target = solveReady(rig, arm, arm.rear)
-      arm.idleSeconds = sciencePaused ? 0 : arm.idleSeconds + dt
-      // The ready pose can be a hair out of reach (Percy on a slope, a joint easing in
-      // forever): past the timeout, snap the last bit and fold anyway, so the arm never stays out.
-      const stuck = arm.idleSeconds > roverArmTuning.stageTimeout
-      if (stuck) for (const index of allJoints) arm.current[index].copy(target[index])
-      if (!sciencePaused && (stuck || arrived(arm, target, allJoints))) {
-        arm.out = false
-        arm.idleSeconds = 0
-        arm.elbowSweep = null
-        arm.route = null
-      }
-    }
-  } else {
-    const unfolding = goal != null
-    if (arm.folding !== unfolding) {
-      arm.folding = unfolding
-      arm.stage = 0
-      arm.stageSeconds = 0
-      arm.wayMemo = freshMemo()
-    }
-    // Both ready poses unfold and fold the same way: out in front first, then up.
-    const order = unfolding ? roverArmTuning.unfoldOrder : roverArmTuning.foldOrder
-    target = unfolding ? solveReady(rig, arm, arm.rear) : arm.rest
-    // A stage that has not settled in time is finished off, so the arm can never hang
-    // mid-fold. Not while the elbow is still on its long way round: that always ends.
-    if (arm.stage < order.length && arm.stageSeconds > roverArmTuning.stageTimeout && !arm.elbowSweep) {
-      for (const index of order[arm.stage]) arm.current[index].copy(target[index])
-      arm.elbowSweep = null
-    }
-    const stageBefore = arm.stage
-    while (arm.stage < order.length && arrived(arm, target, order[arm.stage])) arm.stage += 1
-    arm.stageSeconds = arm.stage === stageBefore ? arm.stageSeconds + dt : 0
-    if (arm.stage >= order.length) {
-      arm.elbowSweep = null
-      if (unfolding) {
-        arm.out = true
-        arm.zone = arm.rear ? 'side' : 'front'
-        arm.route = null
-        arm.waypoints = []
-      }
-      arm.folding = null
-    } else {
-      joints = order[arm.stage]
-    }
+  // Each new job (or the way home from it) is one move, with every joint turning at once,
+  // planned clear of Percy, the mast, the pad and Ginny before it starts. At its end the
+  // arm follows the job itself, whose spot shifts a little.
+  const key = goal ? jobKey(goal) : sciencePaused && arm.out ? 'ready' : 'stow'
+  if (key !== arm.route) {
+    // Home from a finished job is the way it came.
+    const back = key === 'stow' && arm.move?.from === 'stow' && arm.move.to === arm.route && arm.move.at >= arm.move.path.length
+    arm.move = back && arm.move ? reversed(arm.move) : null
+    arm.route = key
+    arm.goalMemo = freshMemo()
+    arm.plan = null
   }
-
-  // Folding and unfolding go at least foldSpeed, so a slow science arm is not half a minute unpacking.
-  const moveSpeed = arm.out ? speed : Math.max(speed, roverArmTuning.foldSpeed)
-  const turned = moveJoints(arm, target, joints ?? allJoints, moveSpeed, dt)
+  const target = key === 'stow' ? arm.rest : goal ? solveArm(rig, arm, goal, arm.goalMemo) : solveReady(rig, arm)
+  // Arrived, and holding the tool on the job.
+  let onGoal = false
+  let turned = 0
+  // A slow science arm still does not take half a minute to unpack.
+  const moveSpeed = Math.max(arm.speed, roverArmTuning.foldSpeed)
+  if (!arm.move && (arm.out || key !== 'stow')) planMove(rig, arm, target, key)
+  if (arm.move && arm.move.at < arm.move.path.length) {
+    arm.out = true
+    turned = followMove(arm, arm.move, moveSpeed, dt)
+  } else if (arm.move) {
+    onGoal = goal != null
+    turned = moveJoints(arm, target, onGoal ? arm.speed : moveSpeed, dt)
+    if (key === 'stow' && turned === 0) arm.out = false
+  }
   setChain(arm, arm.current)
   roverLive.armSpeed = dt > 0 ? turned / dt : 0
   // A job on Ginny starts its puff, grab or fitting once the tool is there, or as close as it will get.
@@ -768,7 +719,7 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
       else if (goal.install.waiting) useCampaign.getState().installArrived()
     }
   }
-  roverLive.armStowed = !arm.out && arm.folding == null && goal == null
+  roverLive.armStowed = !arm.out && goal == null
   let fromRest = 0
   arm.joints.forEach((joint, index) => {
     fromRest = Math.max(fromRest, arm.current[index].angleTo(arm.rest[index]))
@@ -835,65 +786,102 @@ function showLeds(arm: Arm, goal: Goal | null, time: number) {
   ;(ledFx.pool.material as MeshBasicMaterial).opacity = tuning.poolOpacity
 }
 
-const allJoints = [0, 1, 2, 3, 4] as const
-
-function arrived(arm: Arm, target: readonly Quaternion[], joints: readonly number[]): boolean {
-  return joints.every((index) => arm.current[index].angleTo(target[index]) < 0.01)
-}
-
-/**
- * Turn `joints` toward `target` together, so they all arrive at once and the arm
- * moves along a straight line between poses. Slows near the end. Returns the largest
- * angle turned this frame, radians.
- */
-function moveJoints(arm: Arm, target: readonly Quaternion[], joints: readonly number[], speed: number, dt: number): number {
-  let longest = 0
-  const movesElbow = joints.includes(elbowIndex)
-  if (!movesElbow) arm.elbowSweep = null
-  // The elbow turns the long way round (opening through straight) when the short way
-  // would fold it tighter than the stow, which passes the forearm through the upper arm.
-  // Once started, the sweep keeps its axis and counts down its own angle: measuring the
-  // remaining angle afresh each frame flips direction past half a turn and never settles.
-  if (movesElbow && !arm.elbowSweep && foldsThrough(arm, arm.current[elbowIndex], target[elbowIndex])) {
-    const axis = rotationAxis(arm.current[elbowIndex], target[elbowIndex])
-    const angle = arm.current[elbowIndex].angleTo(target[elbowIndex])
-    if (axis) arm.elbowSweep = { axis: axis.negate(), left: Math.PI * 2 - angle }
-  }
-  const sweep = movesElbow ? arm.elbowSweep : null
-  const remaining = (index: number) => (index === elbowIndex && sweep ? sweep.left : arm.current[index].angleTo(target[index]))
-  for (const index of joints) longest = Math.max(longest, remaining(index))
-  if (longest < 1e-5) return 0
-  const ease = Math.min(1, Math.max(0.2, longest / roverArmTuning.easeAngle))
-  const step = Math.min(longest, speed * ease * dt)
-  for (const index of joints) {
-    const share = (step * remaining(index)) / longest
-    if (index === elbowIndex && sweep) {
-      const turn = Math.min(share, sweep.left)
-      arm.current[index].multiply(stepQ.setFromAxisAngle(sweep.axis, turn)).normalize()
-      sweep.left -= turn
-      // Done: the short way covers whatever the target has moved since (no snap).
-      if (sweep.left <= 1e-3) arm.elbowSweep = null
-    } else turnToward(arm.current[index], target[index], share)
-  }
-  return step
-}
-
-/** The unit axis, in `from`'s own frame, of the short rotation onto `to`, or null when they match. */
-function rotationAxis(from: Quaternion, to: Quaternion): Vector3 | null {
-  relQ.copy(from).invert().multiply(to)
-  if (relQ.w < 0) relQ.set(-relQ.x, -relQ.y, -relQ.z, -relQ.w)
-  const sine = Math.sqrt(Math.max(0, 1 - relQ.w * relQ.w))
-  if (sine < 1e-6) return null
-  return new Vector3(relQ.x / sine, relQ.y / sine, relQ.z / sine)
-}
-
 const elbowIndex = 2
 const relQ = new Quaternion()
 const stepQ = new Quaternion()
 const stepAxis = new Vector3()
-const bendQ = new Quaternion()
-const towardUpper = new Vector3()
-const towardWrist = new Vector3()
+
+/**
+ * The first four joints' angles from the stow in a pose, radians. The elbow's is the one
+ * within its limits, since it opens one way only; the rest are within half a turn.
+ */
+function anglesOf(arm: Arm, pose: readonly Quaternion[]): number[] {
+  return arm.axes.map((axis, index) => {
+    relQ.copy(arm.rest[index]).invert().multiply(pose[index])
+    const angle = wrapAngle(2 * Math.atan2(relQ.x * axis.x + relQ.y * axis.y + relQ.z * axis.z, relQ.w))
+    return index === elbowIndex && angle < arm.chain.limits[index][0] ? angle + Math.PI * 2 : angle
+  })
+}
+
+/** Work on the way to `target` for a few milliseconds, and set off once it is found. */
+function planMove(rig: Rig, arm: Arm, target: readonly Quaternion[], key: string) {
+  arm.plan ??= planArmPath(arm.chain, arm.angles, anglesOf(arm, target), moveObstacles(rig))
+  const until = performance.now() + planBudget
+  let done = false
+  while (!done && performance.now() < until) done = arm.plan.work(planChunk)
+  if (!done) return
+  const atRest = arm.angles.every((angle) => Math.abs(angle) < 1e-3)
+  arm.move = {
+    path: arm.plan.best(),
+    reached: new Float32Array(moveSteps + 1),
+    at: 0,
+    from: atRest ? 'stow' : 'out',
+    to: key,
+    twist: [arm.current[4].clone(), target[4].clone()],
+  }
+  measureMove(arm.move)
+  arm.plan = null
+}
+
+/** Fill in how far the busiest joint has turned by each step along the curve. */
+function measureMove(move: ArmMove) {
+  let last = armPathAt(move.path, 0)
+  for (let step = 1; step <= moveSteps; step += 1) {
+    const next = armPathAt(move.path, step / moveSteps)
+    move.reached[step] = move.reached[step - 1] + Math.max(...next.map((angle, joint) => Math.abs(angle - last[joint])))
+    last = next
+  }
+  move.path = { ...move.path, length: move.reached[moveSteps] }
+}
+
+function reversed(move: ArmMove): ArmMove {
+  const back: ArmMove = {
+    path: { ...move.path, points: [...move.path.points].reverse() },
+    reached: new Float32Array(moveSteps + 1),
+    at: 0,
+    from: move.to,
+    to: move.from,
+    twist: [move.twist[1], move.twist[0]],
+  }
+  measureMove(back)
+  return back
+}
+
+/** Carry on along the move, easing off the mark and into its end. Returns the busiest joint's turn, radians. */
+function followMove(arm: Arm, move: ArmMove, speed: number, dt: number): number {
+  const { length } = move.path
+  const ease = Math.min(1, Math.max(0.12, Math.min(move.at, length - move.at) / roverArmTuning.moveEaseAngle))
+  const step = Math.min(length - move.at, speed * ease * dt)
+  move.at = length - move.at - step < 1e-4 ? length : move.at + step
+  let k = 1
+  while (k < moveSteps && move.reached[k] < move.at) k += 1
+  const span = move.reached[k] - move.reached[k - 1]
+  const t = (k - 1 + (span > 0 ? Math.min(1, (move.at - move.reached[k - 1]) / span) : 1)) / moveSteps
+  arm.angles = armPathAt(move.path, t)
+  arm.axes.forEach((axis, index) => arm.current[index].copy(arm.rest[index]).multiply(stepQ.setFromAxisAngle(axis, arm.angles[index])))
+  arm.current[4].copy(move.twist[0]).slerp(move.twist[1], t)
+  return step
+}
+
+/**
+ * Turn the joints toward `target` together, so they all arrive at once: following a job
+ * whose spot shifts a little. Slows near the end. Returns the largest angle turned, radians.
+ */
+function moveJoints(arm: Arm, target: readonly Quaternion[], speed: number, dt: number): number {
+  let longest = 0
+  arm.current.forEach((q, index) => { longest = Math.max(longest, q.angleTo(target[index])) })
+  if (longest < 1e-4) {
+    arm.current.forEach((q, index) => q.copy(target[index]))
+    return 0
+  }
+  const ease = Math.min(1, Math.max(0.2, longest / roverArmTuning.easeAngle))
+  const step = Math.min(longest, speed * ease * dt)
+  arm.current.forEach((q, index) => turnToward(q, target[index], (step * q.angleTo(target[index])) / longest))
+  // The same turn of each joint it was on, so the next move starts from here.
+  const now = anglesOf(arm, arm.current)
+  arm.angles = arm.angles.map((angle, index) => angle + wrapAngle(now[index] - angle))
+  return step
+}
 
 /** Turn `current` toward `target` by `step` radians about the short rotation between them. */
 function turnToward(current: Quaternion, target: Quaternion, step: number) {
@@ -908,89 +896,17 @@ function turnToward(current: Quaternion, target: Quaternion, step: number) {
   current.multiply(stepQ.setFromAxisAngle(stepAxis, Math.min(step, angle))).normalize()
 }
 
-/** Angle between upper arm and forearm at the elbow for an elbow rotation, radians: small is folded shut. */
-function elbowBend(arm: Arm, elbowQ: Quaternion): number {
-  const elbow = arm.joints[elbowIndex]
-  towardUpper.copy(elbow.position).negate()
-  towardWrist.copy(arm.joints[elbowIndex + 1].position).multiply(elbow.scale).applyQuaternion(elbowQ)
-  return towardUpper.angleTo(towardWrist)
-}
-
-/** Whether the short way from one elbow rotation to another folds tighter than either end. */
-function foldsThrough(arm: Arm, from: Quaternion, to: Quaternion): boolean {
-  const floor = Math.min(elbowBend(arm, from), elbowBend(arm, to)) - 0.02
-  for (let k = 1; k < 8; k += 1) {
-    if (elbowBend(arm, bendQ.copy(from).slerp(to, k / 8)) < floor) return true
-  }
-  return false
-}
-
-/**
- * The ready pose the arm unfolds to and folds from: the turret over the ground in
- * front for science, or up on the left side, clear of the mast, for jobs on Ginny.
- */
-function solveReady(rig: Rig, arm: Arm, rear = false): readonly Quaternion[] {
-  return waypointPose(rig, arm, rear ? 'side' : 'ready')
-}
-
-/** A waypoint's pose, solved with the waypoint memo so its elbow cannot flip mid-move. */
-function waypointPose(rig: Rig, arm: Arm, which: Waypoint): readonly Quaternion[] {
-  const spot = which === 'rear' ? roverArmTuning.rearReady : which === 'side' ? roverArmTuning.sideReady : roverArmTuning.ready
+/** Where the arm waits while a science stop is set aside for Ginny: the turret over the ground in front. */
+function solveReady(rig: Rig, arm: Arm): readonly Quaternion[] {
+  const spot = roverArmTuning.ready
   readyTarget.set(spot.x, spot.y, spot.z).applyMatrix4(rig.root.matrixWorld)
-  if (which === 'rear') {
-    // Aim back and a little down, toward Ginny on the pad.
-    readyAim.set(0, -0.35, 1).normalize().applyQuaternion(rootQ)
-  } else {
-    readyAim.copy(up).negate()
-  }
-  const pose = solveArm(rig, arm, { target: readyTarget, aim: readyAim, tool: 'center', twist: 0, speed: 0, grit: 0 }, arm.wayMemo)
-  pose.forEach((q, index) => readyPose[index].copy(q))
-  return readyPose
+  readyAim.copy(up).negate()
+  return solveArm(rig, arm, { target: readyTarget, aim: readyAim, tool: 'center', twist: 0, speed: 0, grit: 0 }, arm.goalMemo)
 }
 
 /** Which job a goal belongs to: a change of job plans a new route. */
 function jobKey(goal: Goal): string {
   return goal.install ? 'install' : goal.tool === 'center' ? 'pad' : `science-${goal.tool}`
-}
-
-/**
- * Plan the way to a new job (or back to the fold, with no goal) from where the arm
- * is. Front and rear are joined only through the side pose, up on the left, so the
- * arm swings round away from the mast and head instead of across them. Within one
- * side it goes straight when the straight joint blend is clear, else via that side's
- * waypoint.
- */
-function planRoute(rig: Rig, arm: Arm, goal: Goal | null, key: string | null) {
-  const heading = arm.waypoints[0]
-  routeFor(rig, arm, goal, key)
-  // Already on the way to a waypoint the new route also passes: carry on from there
-  // rather than turning back.
-  const ahead = heading ? arm.waypoints.indexOf(heading) : -1
-  if (ahead > 0) arm.waypoints = arm.waypoints.slice(ahead)
-}
-
-function routeFor(rig: Rig, arm: Arm, goal: Goal | null, key: string | null) {
-  arm.route = key
-  arm.goalMemo = freshMemo()
-  arm.wayMemo = freshMemo()
-  arm.waypointSeconds = 0
-  const from = arm.zone
-  if (!goal) {
-    arm.waypoints = from === 'rear' ? ['rear', 'side'] : []
-    arm.rear = from !== 'front'
-    return
-  }
-  const toRear = goal.tool === 'center'
-  arm.rear = toRear
-  if (toRear) {
-    if (from === 'front') arm.waypoints = ['ready', 'side', 'rear']
-    else if (from === 'side') arm.waypoints = ['rear']
-    else arm.waypoints = pathClear(rig, arm, arm.current, solveArm(rig, arm, goal, arm.goalMemo)) ? [] : ['rear']
-  } else {
-    if (from === 'rear') arm.waypoints = ['rear', 'side', 'ready']
-    else if (from === 'side') arm.waypoints = ['ready']
-    else arm.waypoints = pathClear(rig, arm, arm.current, solveArm(rig, arm, goal, arm.goalMemo)) ? [] : ['ready']
-  }
 }
 
 const boxAt = new Vector3()
@@ -1196,6 +1112,7 @@ function emitArmEffects(rig: Rig, arm: Arm, goal: Goal, dt: number) {
         alpha: blown.alpha,
         drag: 1.1,
         rise: -0.25,
+        dusty: true,
       })
     }
     return
@@ -1223,6 +1140,7 @@ function emitArmEffects(rig: Rig, arm: Arm, goal: Goal, dt: number) {
       alpha: grit.alpha,
       drag: 1.5,
       rise: -0.05,
+      dusty: true,
     })
   }
 }
@@ -1349,7 +1267,6 @@ const invRoot = new Matrix4()
 const localA = new Vector3()
 const localB = new Vector3()
 const headBox = new Box3()
-const pathPose = [new Quaternion(), new Quaternion(), new Quaternion(), new Quaternion(), new Quaternion()]
 
 function armCapsules(arm: Arm): Capsule[] {
   arm.joints.forEach((joint, index) => joint.getWorldPosition(jointAt[index]))
@@ -1397,15 +1314,13 @@ function roverObstacles(rig: Rig): ArmObstacles {
   return obstaclePack
 }
 
-function roverLocalObstacles(includeBody: boolean): ArmObstacles {
+function roverLocalObstacles(): ArmObstacles {
   const radii = roverArmTuning.clearance
   localPack.capsules.length = 0
   localPack.spheres.length = 0
   localPack.cylinders.length = 0
   localPack.boxes.length = 0
-  if (includeBody) {
-    for (const box of roverArmTuning.bodyBoxes) localPack.boxes.push(box)
-  }
+  for (const box of roverArmTuning.bodyBoxes) localPack.boxes.push(box)
   if (roverLive.padShare > 0.45) {
     localPack.cylinders.push({
       x: roverPadTuning.x,
@@ -1422,29 +1337,36 @@ function posePenetration(rig: Rig, arm: Arm): number {
   arm.joints[0].updateMatrixWorld(true)
   const world = armCapsules(arm)
   let hit = armPenetration(world, roverObstacles(rig))
-  const includeBody = arm.out || arm.folding != null
   invRoot.copy(rig.root.matrixWorld).invert()
   hit += armPenetration(
     world.map((capsule) => capsuleInRoot(capsule, invRoot)),
-    roverLocalObstacles(includeBody),
+    roverLocalObstacles(),
     true,
     false,
   )
   return hit
 }
 
-function pathClear(rig: Rig, arm: Arm, from: readonly Quaternion[], to: readonly Quaternion[]): boolean {
-  for (let step = 1; step <= 6; step += 1) {
-    const t = step / 6
-    from.forEach((q, index) => pathPose[index].copy(q).slerp(to[index], t))
-    setChain(arm, pathPose)
-    if (posePenetration(rig, arm) > 1e-4) {
-      setChain(arm, arm.current)
-      return false
-    }
+/** What a move keeps clear of, in the rover's frame: Percy, the mast and its head whichever way it turns, the open pad, Ginny on it, and the ground. */
+function moveObstacles(rig: Rig): ArmObstacles {
+  const { mast } = rig
+  const keep = roverArmTuning.moveClearance
+  const local = roverLocalObstacles()
+  const capsules: Capsule[] = []
+  const cylinders = [...local.cylinders]
+  invRoot.copy(rig.root.matrixWorld).invert()
+  if (mast) {
+    mast.pan.getWorldPosition(mastBase).applyMatrix4(invRoot)
+    const { x, y, z } = mastBase
+    capsules.push({ a: { x, y: keep.mastFoot, z }, b: { x, y, z }, r: roverArmTuning.clearance.mast })
+    cylinders.push({ x, z, y0: y - keep.head.below, y1: y + keep.head.above, r: keep.head.radius })
   }
-  setChain(arm, arm.current)
-  return true
+  localA.set(roverLive.craft.x, roverLive.craft.y, roverLive.craft.z).applyMatrix4(invRoot)
+  if (Math.hypot(localA.x, localA.z) < 3) {
+    for (const part of keep.craft) cylinders.push({ x: localA.x, z: localA.z, y0: localA.y + part.from, y1: localA.y + part.to, r: part.radius })
+  }
+  const ground = { min: { x: -4, y: -1, z: -4 }, max: { x: 4, y: 0.03, z: 4 } }
+  return { capsules, spheres: [], cylinders, boxes: [...local.boxes, ground] }
 }
 
 function liftGoal(goal: Goal, height: number): Goal {

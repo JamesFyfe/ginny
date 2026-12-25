@@ -21,7 +21,7 @@ import { legTuning } from '../config/legs.ts'
 import { noObstacles, type ObstacleIndex } from './obstacles.ts'
 import { eulerToQuat, type Quat } from './quat.ts'
 import type { TerrainSampler } from './terrain.ts'
-import { angleBetween, clamp, length, type Vec3 } from './vec.ts'
+import { angleBetween, clamp, cross, dot, length, type Vec3 } from './vec.ts'
 import { applyImpact, stepWreck, type DamageTuning } from './wreck.ts'
 
 /**
@@ -134,11 +134,24 @@ export type FlightConfig = SurfaceTuning &
   /** Largest vertical-speed error, m/s, that the power loop is allowed to chase at once. */
   assistedVerticalBand: number
   /**
-   * Descent speed at full power-down in assisted mode, m/s, and the fastest descent
-   * assisted ever holds. Holding it into the ground is faster than a survivable
-   * touchdown, so a landing needs the power eased off.
+   * Descent speed at full power-down in assisted mode near the ground, m/s. Holding it
+   * into the ground is faster than a survivable touchdown, so a landing needs the power
+   * eased off.
    */
   assistedDescent: number
+  /** The same high up, m/s: the fastest descent assisted ever holds (descentLimit). */
+  assistedDescentMax: number
+  /** Height, m, by which the limit is back to assistedDescent, and how hard it brakes on the way down to it, m/s². */
+  descentSlowHeight: number
+  descentBrake: number
+  /** Metres above descentSlowHeight over which the quicker response to power down comes in. */
+  descentQuickSpan: number
+  /** Up high, holding power down: climb-target slew, m/s²; collective rate, per second; speed error it acts on, m/s. */
+  descentQuickSlew: number
+  descentQuickRate: number
+  descentQuickBand: number
+  /** Lift gained from the air rushing up through the rotor, share per m/s of sink past assistedDescent. */
+  descentLift: number
   /** How fast assisted mode speeds up a descent, m/s². */
   assistedDescentSlew: number
   /** How fast it eases back toward a hover after you release power, m/s². */
@@ -180,7 +193,9 @@ export type FlightConfig = SurfaceTuning &
   bladeToughness?: number
   /**
    * Shock absorbers in the legs (Sturdy legs): while a foot is down, upward rebound
-   * and tumbling die away at this rate, 1/s, so a landing settles instead of bouncing.
+   * and sliding of the feet die away at this rate, 1/s, and tipping further over is held
+   * back (up to legTuning.tipDampingMax). Rocking down flat is left free, so a tilted
+   * landing settles at once.
    * Absent or 0 for the stock legs.
    */
   legDamping?: number
@@ -510,7 +525,7 @@ export function stepFlight(
     s.groundIdle = 0
     applyCollective(s, pitchIn, rollIn, collectiveIn, dt, config, agl, input.controlMode)
     // Not while powering up to leave: that rise is wanted.
-    if (config.legDamping && collectiveIn <= 0) dampTouchdown(s, dt, config.legDamping)
+    if (config.legDamping && collectiveIn <= 0) dampTouchdown(s, dt, config.legDamping, terrain)
     // Rapier integrates spin itself. Doing it here as well would turn the craft twice.
     if (!obstacles.solids) integrateOrientation(s, dt)
   } else if (input.controlMode === 'assisted') {
@@ -525,17 +540,23 @@ export function stepFlight(
       s.collective = clamp(s.collective + collectiveIn * config.groundCollectiveDrop * dt, 0, 1)
       s.assistedClimb = s.velocity.y
     } else {
-      const targetClimb = collectiveIn * config.assistedDescent
-      const floor = -config.assistedDescent
-      s.assistedClimb = Math.max(floor, slewClimb(s.assistedClimb, targetClimb, dt, config))
+      // High up, power down drops her quickly; the limit eases off as the ground comes up.
+      // Taken a moment ahead, since the rotor lags.
+      const limit = descentLimit(agl + Math.min(0, s.velocity.y) * 0.3, config)
+      // Letting go, the rotor comes back as quickly as it dropped, so a tap is only a small step down.
+      const quick = descentQuickness(agl, config)
+      const floor = -limit
+      const slew = lerp(config.assistedDescentSlew, config.descentQuickSlew, quick)
+      s.assistedClimb = Math.max(floor, slewClimb(s.assistedClimb, collectiveIn * limit, dt, config, slew))
       // A pitch or roll spends lift sideways. Power makes up part of it, so a turn sinks only a little.
       const assist = tilting && collectiveIn >= 0 ? config.tiltLiftAssist : 0
       const sinkingFast = s.velocity.y < floor
+      const band = collectiveIn < 0 ? lerp(config.assistedVerticalBand, config.descentQuickBand, quick) : config.assistedVerticalBand
       const target = tilting && collectiveIn >= 0
         ? Math.max(tiltHoverCollective(s, agl, assist, config), sinkingFast ? hoverCollective(s, agl, floor, config) : 0)
-        : hoverCollective(s, agl, s.assistedClimb, config)
-      const cap = assistedRotorCap(collectiveIn, s.velocity.y, config)
-      const step = config.hoverCollectiveRate * dt
+        : hoverCollective(s, agl, s.assistedClimb, config, band)
+      const cap = assistedRotorCap(collectiveIn, s.velocity.y, limit, config)
+      const step = lerp(config.hoverCollectiveRate, config.descentQuickRate, quick) * dt
       const delta = clamp(Math.min(target, cap) - s.collective, -step, step)
       s.collective = clamp(s.collective + delta, 0, cap)
     }
@@ -557,7 +578,7 @@ export function stepFlight(
 
   if (!s.touching) syncOrientation(s)
   const axes = bodyAxes(s.pitch, s.roll, s.yaw)
-  const thrust = thrustNewtons(s.rotorSpeed, agl, config)
+  const thrust = thrustNewtons(s.rotorSpeed, agl, config) * descentLiftFactor(s.velocity.y, config)
 
   if (!s.airborne) {
     // Ground effect would hop a hover-power landing straight back up. Lift off on surplus thrust.
@@ -602,7 +623,7 @@ export function stepFlight(
     s.velocity.y >= -0.05 && lift > config.mass * config.gravity * config.liftoffFactor && axes.up.y > 0.5
   if (obstacles.solids) {
     const impact = obstacles.solids.step(s, dt, config, terrain, s.touching ? 'dynamic' : 'locked')
-    return finishContact(s, impact, config, terrain, obstacles, climbing)
+    return finishContact(s, impact, dt, config, terrain, obstacles, climbing)
   }
 
   s.position.x += s.velocity.x * dt
@@ -625,12 +646,13 @@ export function stepFlight(
   }
 
   const impact = resolveContacts(s, dt, config, terrain, obstacles, !climbing)
-  return finishContact(s, impact, config, terrain, obstacles, climbing)
+  return finishContact(s, impact, dt, config, terrain, obstacles, climbing)
 }
 
 function finishContact(
   s: FlightState,
   impact: ReturnType<typeof resolveContacts>,
+  dt: number,
   config: FlightConfig,
   terrain: TerrainSampler,
   obstacles: ObstacleIndex,
@@ -655,6 +677,8 @@ function finishContact(
       s.velocity.x *= keep
       s.velocity.z *= keep
     }
+    // Sprung legs swallow the rebound as the contact makes it, before she can leave the ground on it.
+    if (config.legDamping && !s.crashed && !climbing && s.velocity.y > 0) s.velocity.y *= Math.exp(-config.legDamping * dt)
     s.touching = true
     if (!climbing) {
       const speed = length(s.velocity)
@@ -730,12 +754,15 @@ function applyCollective(
     state.assistedClimb = state.velocity.y
     return
   }
-  state.assistedClimb = slewClimb(state.assistedClimb, 0, dt, config)
+  // Sprung legs take her weight as soon as a foot is down: the rotor eases off, so she
+  // drops onto the other feet rather than hanging tilted on hover power.
+  const sprung = Boolean(config.legDamping)
+  state.assistedClimb = slewClimb(state.assistedClimb, sprung ? -legTuning.settleSink : 0, dt, config)
   if (!tilting) {
     // With a foot down the assist only lowers power. A cut rotor stays cut until power up.
     const target = hoverCollective(state, agl, state.assistedClimb, config)
-    const cap = assistedRotorCap(0, state.velocity.y, config)
-    const step = config.hoverCollectiveRate * dt
+    const cap = assistedRotorCap(0, state.velocity.y, config.assistedDescent, config)
+    const step = (sprung ? config.groundCollectiveDrop : config.hoverCollectiveRate) * dt
     const delta = clamp(Math.min(target, cap) - state.collective, -step, 0)
     state.collective = clamp(state.collective + delta, 0, cap)
   }
@@ -783,21 +810,54 @@ export function simulateFlight(
 }
 
 /**
- * Assisted rotor ceiling: 80% while holding power down, 90% while hovering and
- * falling, otherwise full. Holding Space still opens to 1, and a tilt can still
- * ask for more than 90% to hold height.
+ * Fastest assisted descent at this height, m/s: assistedDescentMax high up, easing to
+ * assistedDescent by descentSlowHeight at a braking the rotor can hold.
  */
-function assistedRotorCap(collectiveIn: number, verticalSpeed: number, config: FlightConfig): number {
-  if (collectiveIn < 0) return config.descentRotorMax
-  if (collectiveIn <= 0 && verticalSpeed < -1) return config.hoverRotorMax
-  return 1
+export function descentLimit(agl: number, config: FlightConfig): number {
+  const low = config.assistedDescent
+  const room = Math.max(0, agl - config.descentSlowHeight)
+  return Math.min(Math.max(low, config.assistedDescentMax), Math.sqrt(low * low + 2 * config.descentBrake * room))
 }
 
-function hoverCollective(state: FlightState, agl: number, climb: number, config: FlightConfig): number {
+/** 0 near the ground, where power down answers gently for landing, to 1 higher up. */
+function descentQuickness(agl: number, config: FlightConfig): number {
+  const t = clamp((agl - config.descentSlowHeight) / Math.max(config.descentQuickSpan, 1e-3), 0, 1)
+  return t * t * (3 - 2 * t)
+}
+
+/** Air rushing up through the rotor in a fast descent adds lift. 1 at up to assistedDescent. */
+function descentLiftFactor(verticalSpeed: number, config: FlightConfig): number {
+  return 1 + config.descentLift * clamp(-verticalSpeed - config.assistedDescent, 0, 8)
+}
+
+function lerp(from: number, to: number, t: number): number {
+  return from + (to - from) * t
+}
+
+/**
+ * Assisted rotor ceiling: 80% while holding power down, 90% while hovering and
+ * falling, otherwise full. Sinking past `limit` (holding power down) or past
+ * assistedDescent (letting go of it) opens it to full, to bring the descent back.
+ * Holding Space still opens to 1, and a tilt can still ask for more than 90% to hold height.
+ */
+function assistedRotorCap(collectiveIn: number, verticalSpeed: number, limit: number, config: FlightConfig): number {
+  if (collectiveIn >= 0 && verticalSpeed >= -1) return 1
+  const ceiling = collectiveIn < 0 ? config.descentRotorMax : config.hoverRotorMax
+  const over = -verticalSpeed - (collectiveIn < 0 ? limit : config.assistedDescent)
+  return lerp(ceiling, 1, clamp(over / 0.5 + 0.5, 0, 1))
+}
+
+function hoverCollective(
+  state: FlightState,
+  agl: number,
+  climb: number,
+  config: FlightConfig,
+  band = config.assistedVerticalBand,
+): number {
   // Level-flight thrust for the climb target. Tilt is left out on purpose:
   // pitching spends lift sideways, and power stays put until the player adds it.
-  const ge = groundEffectFactor(agl, config)
-  const error = clamp(state.velocity.y - climb, -config.assistedVerticalBand, config.assistedVerticalBand)
+  const ge = groundEffectFactor(agl, config) * descentLiftFactor(state.velocity.y, config)
+  const error = clamp(state.velocity.y - climb, -band, band)
   const neededAccel = config.gravity - error * config.hoverVerticalGain
   const rotor2 = neededAccel / (config.thrustToWeight * config.gravity * ge)
   if (rotor2 <= 0) return 0
@@ -816,20 +876,39 @@ function tiltHoverCollective(state: FlightState, agl: number, assist: number, co
   return clamp(Math.sqrt(rotor2), 0, 1)
 }
 
-/** Leg shock absorbers: bleed off rebound and tumbling while a foot is down. */
-function dampTouchdown(s: FlightState, dt: number, rate: number) {
+/** Height of her centre of mass over the feet, m (physics.ts uses the same). The solver's velocity is measured there. */
+const massHeight = 0.2
+
+/**
+ * Leg shock absorbers and wide feet while a foot is down. They hold the rebound and the
+ * feet's slide over the ground, and hold back a tip that carries her further from flat.
+ * Rolling down onto the other feet is left free: damping that too made a tilted landing
+ * hang on one foot. The slide is measured at the feet, so the sideways swing of her body
+ * as she pivots flat does not count as one.
+ */
+function dampTouchdown(s: FlightState, dt: number, rate: number, terrain: TerrainSampler) {
   const keep = Math.exp(-rate * dt)
   if (s.velocity.y > 0) s.velocity.y *= keep
-  s.velocity.x *= Math.sqrt(keep)
-  s.velocity.z *= Math.sqrt(keep)
-  s.spin.x *= keep
-  s.spin.y *= keep
-  s.spin.z *= keep
+  const up = bodyAxes(s.pitch, s.roll, s.yaw).up
+  const swing = cross(s.spin, { x: -up.x * massHeight, y: -up.y * massHeight, z: -up.z * massHeight })
+  s.velocity.x -= (s.velocity.x + swing.x) * (1 - keep)
+  s.velocity.z -= (s.velocity.z + swing.z) * (1 - keep)
+
+  const normal = terrain.normal(s.position.x, s.position.z)
+  const level = cross(up, normal)
+  const size = length(level)
+  // Turning about `level` brings her flat; what is left of the spin is tipping or twisting.
+  const settling = size > 1e-4 ? Math.max(0, dot(s.spin, level) / size) : 0
+  const free = size > 1e-4 ? settling / size : 0
+  const hold = Math.exp(-Math.min(rate, legTuning.tipDampingMax) * dt)
+  s.spin.x = level.x * free + (s.spin.x - level.x * free) * hold
+  s.spin.y = level.y * free + (s.spin.y - level.y * free) * hold
+  s.spin.z = level.z * free + (s.spin.z - level.z * free) * hold
 }
 
-function slewClimb(current: number, target: number, dt: number, config: FlightConfig): number {
+function slewClimb(current: number, target: number, dt: number, config: FlightConfig, descentSlew = config.assistedDescentSlew): number {
   const easingOff = Math.abs(target) < Math.abs(current)
-  const rate = easingOff ? config.assistedRecoverSlew : config.assistedDescentSlew
+  const rate = easingOff ? config.assistedRecoverSlew : descentSlew
   const step = rate * dt
   return current + clamp(target - current, -step, step)
 }

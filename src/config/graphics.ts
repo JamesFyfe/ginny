@@ -31,6 +31,8 @@ export type QualityPreset = {
   /** The dust storm's cloud: its picture of the whole sky, pixels. */
   stormWidth: number
   stormHeight: number
+  /** Steps through the dust devil's column for each pixel. */
+  devilSteps: number
 }
 
 export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
@@ -48,6 +50,7 @@ export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
     environmentEvery: 3,
     stormWidth: 1280,
     stormHeight: 360,
+    devilSteps: 36,
   },
   quality: {
     label: 'Quality',
@@ -63,6 +66,7 @@ export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
     environmentEvery: 0.75,
     stormWidth: 1792,
     stormHeight: 512,
+    devilSteps: 48,
   },
 }
 

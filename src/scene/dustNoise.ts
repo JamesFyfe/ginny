@@ -48,10 +48,10 @@ function puffs(size: number, cells: number, seed: number): Float32Array {
 const smoothCells = 4
 
 /**
- * A repeating cube of billows for the storm's cloud: red big puffs with smaller ones on
+ * A repeating cube of billows for clouds of dust: red big puffs with smaller ones on
  * them, green finer puffs, blue smooth noise to bend them.
  */
-export function billowVolume(size = 64): Data3DTexture {
+function billowVolume(size = 64): Data3DTexture {
   const big = puffs(size, 4, 71)
   const middle = puffs(size, 8, 72)
   const small = puffs(size, 16, 73)
@@ -81,6 +81,14 @@ export function billowVolume(size = 64): Data3DTexture {
   volume.magFilter = volume.minFilter = LinearFilter
   volume.needsUpdate = true
   return volume
+}
+
+let billows: Data3DTexture | undefined
+
+/** The billows shared by the storm's cloud and the dust devil. Made when first wanted; lives as long as the page. */
+export function sharedBillows(): Data3DTexture {
+  billows ??= billowVolume()
+  return billows
 }
 
 /** A repeating tile of soft, wispy noise: red and green are two unrelated fields, about 0.5 on average. */

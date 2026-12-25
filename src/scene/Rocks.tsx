@@ -25,6 +25,7 @@ import type { RockVariantData } from './rockInstances.ts'
 import { rockFullGeometry, rockLodGeometries } from './rockLodGeometry.ts'
 import { RockVisibility } from './rockVisibility.ts'
 import { RockStreamer, type LoadedRockChunk } from './rockStreamer.ts'
+import { failLoading, reportLoading, useLoading } from '../state/loading.ts'
 
 const urls = rockAssets.map((asset) => modelUrl(asset.file))
 for (const url of urls) useGLTF.preload(url)
@@ -65,7 +66,7 @@ export function Rocks({ quality, dustMap }: RocksProps) {
     )
     void Promise.all(pending).then((next) => {
       if (live) setLevels(next)
-    })
+    }, failLoading)
     return () => {
       live = false
     }
@@ -150,6 +151,8 @@ export function Rocks({ quality, dustMap }: RocksProps) {
       stream.repick(eye)
     }
     const changed = stream.update()
+    // The simplified meshes count too: without them every rock in range is drawn in full.
+    if (!useLoading.getState().open) reportLoading('rocks', stream.progress() * (levels ? 1 : 0.9))
     const sun = shadows ? state.scene.getObjectByName('sun') : null
     if (!visibility.update(state.camera, sun instanceof DirectionalLight ? sun : null, changed || dirty.current)) return
     dirty.current = false

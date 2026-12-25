@@ -1,6 +1,7 @@
 import { Vector2 } from 'three'
-import { Fn, If, dot, float, max, mix, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, vec2, vec3, vertexColor } from 'three/tsl'
+import { Fn, If, cameraPosition, dot, float, max, mix, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, vec2, vec3, vertexColor } from 'three/tsl'
 import type { Node } from 'three/webgpu'
+import { stormLook } from '../config/storm.ts'
 import { wisps } from './dustNoise.ts'
 
 /**
@@ -32,21 +33,29 @@ function blown(p: Node<'vec3'>): Node<'vec2'> {
   return vec2(p.x.mul(u.toward.y).sub(p.z.mul(u.toward.x)), dot(p.xz, u.toward).sub(u.run))
 }
 
-/** How thick the dust in the air is toward the shaded point, round 1: clouds of it blow through, in a storm or a gust. */
+/** 1 near the camera, 0 out where moving dust would read as a pattern sliding over the ground. */
+function nearby(): Node<'float'> {
+  const { from, to } = stormLook.groundReach
+  return float(1).sub(smoothstep(from, to, positionWorld.distance(cameraPosition)))
+}
+
+/**
+ * How thick the dust in the air is toward the shaded point, round 1: clouds of it blow through, in a
+ * storm or a gust. A gust's haze is too thin to hide far ground, so out there it is even.
+ */
 export const hazePatches = Fn(() => {
   const thick = float(1).toVar()
-  const up = max(u.haze, u.gust).toVar()
-  If(up.greaterThan(0.001), () => {
+  If(max(u.haze, u.gust).greaterThan(0.001), () => {
     const p = blown(positionWorld).add(vec2(positionWorld.y.mul(1.7), positionWorld.y.mul(0.8)))
     const big = texture(wisps, p.div(vec2(280, 420))).r
     const small = texture(wisps, p.div(vec2(70, 126))).g
     const patch = smoothstep(0.32, 0.68, big.mul(0.62).add(small.mul(0.38)))
-    thick.assign(mix(float(1), patch.mul(1.25).add(0.45), up))
+    thick.assign(mix(float(1), patch.mul(1.25).add(0.45), max(u.haze, u.gust.mul(nearby()))))
   })
   return thick
 })
 
-/** Snaking streamers of sand racing over the ground, laid over its colour. */
+/** Snaking streamers of sand racing over the ground near the camera, laid over its colour. */
 export const sandStreamers = Fn(([ground]: [Node<'vec3'>]) => {
   const color = vec3(ground).toVar()
   If(u.blow.greaterThan(0.001), () => {
@@ -61,7 +70,7 @@ export const sandStreamers = Fn(([ground]: [Node<'vec3'>]) => {
     const sand = vec3(0.42, 0.272, 0.172).div(vertexColor().xyz.max(0.03))
     // It runs over open ground; on a steep side little of it holds, and the pattern would smear down the face.
     const level = smoothstep(0.8, 0.96, normalWorldGeometry.y).mul(0.92).add(0.08)
-    color.assign(mix(color, sand, stream.mul(level).mul(u.blow).mul(0.8)))
+    color.assign(mix(color, sand, stream.mul(level).mul(nearby()).mul(u.blow).mul(0.8)))
   })
   return color
 })

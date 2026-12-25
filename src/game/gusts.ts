@@ -1,11 +1,12 @@
 /**
  * Big gusts of wind. They come in gusty spells with long quiet gaps between, all through
- * the game, and round a dust storm. Like the breeze they are a pure function of the
+ * the game, round a dust storm, and round the dust devil. Like the breeze they are a pure function of the
  * campaign clock, so a reload lands on the same gust.
  */
 import { stormTuning } from '../config/storm.ts'
 import { timeTuning } from '../config/time.ts'
 import { gustTuning } from '../config/wind.ts'
+import type { DevilAir } from './dustDevil.ts'
 import type { FlightConfig } from './flight.ts'
 import { hash2 } from './noise.ts'
 import type { Storm } from './storm.ts'
@@ -70,16 +71,57 @@ function spellGust(absSeconds: number, tuning: Tuning): { strength: number; bega
   return null
 }
 
-/** The big gust blowing now, or null. A storm brings its own, and has none while it is full on. */
-export function gustAt(absSeconds: number, storm: Storm | null = null, tuning: Tuning = gustTuning): Gust | null {
-  const gust = spellGust(absSeconds, tuning)
+/** A gust, and when it began. */
+type Blowing = Gust & { began: number }
+
+/** The gust with no storm about: a spell's, or in the dust devil's air one of its own. */
+function calmGust(absSeconds: number, devil: DevilAir | null, tuning: Tuning): Blowing | null {
+  const spell = spellGust(absSeconds, tuning)
+  if (devil) {
+    const formed = (absSeconds - start) / timeTuning.clockRate - devil.age
+    // One already blowing as it forms blows itself out, and a spell goes on once the devil's own have stopped.
+    const own = !spell || (spell.began >= formed && spell.began < formed + devil.life + tuning.devil.after)
+    if (own) return devilGust(devil, formed, tuning)
+  }
+  return spell && { ...spell, fromDeg: breezeFrom(spell.began) }
+}
+
+/** Where the breeze blew from, `t` real seconds since the game started. */
+const breezeFrom = (t: number) => windAt(start + t * timeTuning.clockRate).fromDeg
+
+/** The gusts round the dust devil, which formed at `formed`: quick, shifty, and closer together and harder near it. */
+function devilGust(devil: DevilAir, formed: number, tuning: Tuning): Blowing | null {
+  const { lead, every, jitter, near, far, after, gone, veerDeg, ...own } = tuning.devil
+  const nearest = Math.round((devil.age - lead) / every)
+  for (let k = Math.max(0, nearest - 1); k <= nearest + 1; k += 1) {
+    const random = (what: number) => hash2(k, what, tuning.seed + 1)
+    const began = about(lead + k * every, jitter, random(0))
+    const length = within(own.seconds, random(1))
+    // One that would outlast its air does not come.
+    if (began + length > devil.life + after) continue
+    const s = swell(devil.age - began, length, tuning.rise)
+    if (s <= 0) continue
+    const close = 1 - clamp((devil.distance - near.full) / (near.gone - near.full), 0, 1)
+    const reach = k % 2 === 0 ? far + (1 - far) * close : close
+    const fading = 1 + (gone - 1) * clamp((began - devil.life) / after, 0, 1)
+    const strength = s * reach * fading * within(own.strength, random(2))
+    if (strength <= 0) return null
+    const fromDeg = (about(breezeFrom(formed + began), veerDeg, random(3)) + 360) % 360
+    return { strength, fromDeg, began: formed + began }
+  }
+  return null
+}
+
+/** The big gust blowing now, or null. A storm brings its own, and has none while it is full on; so does the dust devil (devilAirAt). */
+export function gustAt(absSeconds: number, storm: Storm | null = null, devil: DevilAir | null = null, tuning: Tuning = gustTuning): Gust | null {
+  const gust = calmGust(absSeconds, devil, tuning)
   if (storm) {
     // One already blowing as the storm is sighted blows itself out, and a spell goes on once the storm's own have stopped.
     const age = gust ? storm.age - ((absSeconds - start) / timeTuning.clockRate - gust.began) : 0
     const over = stormTuning.leadSeconds + stormTuning.blowSeconds + tuning.squallAfter
     if (!gust || (age >= 0 && age < over)) return squall(storm, tuning)
   }
-  return gust && { strength: gust.strength, fromDeg: windAt(start + gust.began * timeTuning.clockRate).fromDeg }
+  return gust && { strength: gust.strength, fromDeg: gust.fromDeg }
 }
 
 /** The gusts round a storm: closer together and harder as it nears, and dying away behind it. */

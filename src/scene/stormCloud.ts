@@ -38,7 +38,7 @@ import {
 } from 'three/tsl'
 import { MeshBasicNodeMaterial, NodeMaterial, QuadMesh, RenderTarget, type Node, type WebGPURenderer } from 'three/webgpu'
 import { stormLook } from '../config/storm.ts'
-import { billowVolume } from './dustNoise.ts'
+import { sharedBillows } from './dustNoise.ts'
 import { hazeColor, skyUniforms, viewDirection } from './skyNodes.ts'
 
 /**
@@ -99,7 +99,7 @@ const placeOf = Fn(([dir]: [Node<'vec3'>]) => {
   return vec2(atan(dir.x, dir.z.negate()).div(Math.PI * 2), w.mul(1 - below).add(below).clamp(0.003, 0.997))
 })
 
-function marchMaterial(u: CloudUniforms, volume: ReturnType<typeof billowVolume>, before: Node<'vec4'>) {
+function marchMaterial(u: CloudUniforms, volume: ReturnType<typeof sharedBillows>, before: Node<'vec4'>) {
   const billows = (p: Node<'vec3'>) => texture3DLevel(volume, p, 0)
 
   /** How deep a point is inside the bank, about -1 outside .. 1 well in, before its billows. `s` is metres behind the front. */
@@ -225,7 +225,7 @@ export type StormCloud = {
 
 export function createStormCloud(width: number, height: number): StormCloud {
   const u = cloudUniforms()
-  const volume = billowVolume()
+  const volume = sharedBillows()
   const target = () => {
     const made = new RenderTarget(width, height, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false })
     made.texture.wrapS = RepeatWrapping
@@ -262,7 +262,6 @@ export function createStormCloud(width: number, height: number): StormCloud {
     dispose() {
       now.dispose()
       before.dispose()
-      volume.dispose()
       march.dispose()
       material.dispose()
       mesh.geometry.dispose()
