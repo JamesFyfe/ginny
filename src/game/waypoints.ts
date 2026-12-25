@@ -199,7 +199,7 @@ export function tagDeposit(campaign: Campaign, view: CameraView | undefined): Ca
 }
 
 /**
- * The Multispectral filter: deposits the onboard camera at `view` outlines, those
+ * The mineral filter (Long-range scanner): deposits the onboard camera at `view` outlines, those
  * with samples left, within identify range at its zoom and in sight. Whether each
  * is on screen is left to the renderer.
  */

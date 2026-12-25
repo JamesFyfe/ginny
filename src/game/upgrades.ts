@@ -117,7 +117,7 @@ export type UpgradeEffects = {
   spectrometer?: number
   /** 1: the ground radar is fitted. */
   radar?: number
-  /** The onboard camera's top zoom, target (Telephoto element, Camera II). Default cameraTuning.zoomStockMax. */
+  /** The onboard camera's top zoom, target (Telephoto lens, Long lens). Default cameraTuning.zoomStockMax. */
   maxZoom?: number
   /** 1: the mineral filter is fitted: the onboard camera outlines deposits in range, by material. */
   mineralFilter?: number
@@ -1086,7 +1086,7 @@ export function carryCapacityFor(owned: readonly string[], defs: readonly Upgrad
   return capacity + extra
 }
 
-/** The onboard camera's top zoom: cameraTuning.zoomStockMax, or the highest owned target (Telephoto element, Camera II). */
+/** The onboard camera's top zoom: cameraTuning.zoomStockMax, or the highest owned target (Telephoto lens, Long lens). */
 export function maxZoomFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
   let zoom: number = cameraTuning.zoomStockMax
   for (const id of owned) zoom = Math.max(zoom, upgradeById(id, defs)?.effects.maxZoom ?? 0)

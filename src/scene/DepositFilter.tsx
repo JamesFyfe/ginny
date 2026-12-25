@@ -26,7 +26,7 @@ const look = {
 }
 
 /**
- * The Multispectral filter (docs/upgrades.md): in the onboard camera, a ring in the
+ * The mineral filter, part of the Long-range scanner (docs/upgrades.md): in the onboard camera, a ring in the
  * material's colour round every deposit in identify range and in sight. Drawn over
  * the ground, kept off photos. Which deposits is re-judged a few times a second.
  */

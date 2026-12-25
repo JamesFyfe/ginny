@@ -58,7 +58,7 @@ export function Viewfinder() {
         REC · Nav cam · tilt {tilt <= 0 ? `${-tilt}° up` : `${tilt}° down`}
         {pan !== 0 ? ` · pan ${Math.abs(pan)}° ${pan > 0 ? 'right' : 'left'}` : ''}
         {` · ${hud.cameraZoom.toFixed(1)}× of ${hud.maxZoom}×`}
-        {filter ? ' · Multispectral' : ''}
+        {filter ? ' · Mineral filter' : ''}
       </span>
       <span className={ready ? 'vf-hint ready' : 'vf-hint'}>
         {hint} · T sets a waypoint

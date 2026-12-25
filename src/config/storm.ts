@@ -57,7 +57,7 @@ export const stormTuning = {
   buffetSeconds: 0.7,
   /** Share of the storm felt right at the ground; all of it from windTuning.boundaryHeight up. */
   surfaceFraction: 0.25,
-  /** The tail fin and the gust damper still help, but never cut a storm below this share. */
+  /** The Gust damper still helps, but never cut a storm below this share. */
   leastWindScale: 0.8,
 
   /** Share of the sunlight a storm at full strength takes from the panel. */

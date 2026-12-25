@@ -1,6 +1,6 @@
 /**
  * The onboard camera's zoom (docs/missions.md, "Shot conditions"). 1× is the
- * stock 50° lens, which does not zoom; the Telephoto element and Camera II raise
+ * stock 50° lens, which does not zoom; the Telephoto lens and the Long lens raise
  * the top (`maxZoom`). Zooming narrows the picture, so the frame check
  * narrows with it, and stretches how far a picture or a tag still counts from.
  */
