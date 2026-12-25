@@ -7,7 +7,7 @@ import { soundTuning } from '../config/sound.ts'
 import { timeTuning } from '../config/time.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { play, secondsSinceShot, setMusicScene, setWorldMix, silenceWorld } from '../audio/engine.ts'
-import { stormMix, armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, toneMix, windMix, windStrength } from '../audio/mix.ts'
+import { stormMix, armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, toneMix, winchMix, windMix, windStrength } from '../audio/mix.ts'
 import { moodAt, motionLevel } from '../audio/score.ts'
 import type { FlightState } from '../game/flight.ts'
 import { batteryFraction } from '../game/power.ts'
@@ -24,6 +24,7 @@ import { gustAt, gustWind } from '../game/gusts.ts'
 import { windAt, windHeightFactor } from '../game/wind.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { airAt } from '../game/storm.ts'
+import { takeKnock, winchLive } from './winch.ts'
 import { useFlightHud } from './hud.ts'
 import { armJobKind, cleaningElapsed, installing, roverLive } from './roverRig.ts'
 
@@ -65,6 +66,8 @@ type Memory = {
   /** The tone's beat, real seconds, and how long Ginny has sat still with it. */
   toneAt: number
   toneParked: number
+  /** Pieces of winch cargo standing on the ground. */
+  standing: number
 }
 
 /**
@@ -106,6 +109,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     moodHeld: 0,
     toneAt: 0,
     toneParked: 0,
+    standing: 0,
   })
 
   useEffect(
@@ -216,8 +220,17 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
       puff: puffing ? rt.puff * roverNear : 0,
       weld: welding ? rt.weld * roverNear : 0,
       mast: mastMix(roverLive.mastSpeed, roverListener),
+      winch: winchMix(winchLive.load?.rate ?? 0, winchLive.cargo != null, craftDistance),
       tone: toneMix(heard, field.strength, field.bearing - hud.cameraHeadingDeg, tonePulse(m.toneAt), m.toneParked),
     })
+
+    // The load knocking on the ground or a wall, and the click of the hook letting go or catching.
+    const knock = takeKnock()
+    const { knockFrom, knockFull } = soundTuning.winch
+    if (knock > knockFrom) play('landing', 0.5 * clamp(knock / knockFull, 0, 1) * distanceGain(craftDistance, soundTuning.winch.refDistance))
+    const standing = live.placed?.length ?? 0
+    if (m.ready && standing !== m.standing) play('roverTick', 1)
+    m.standing = standing
 
     // Music follows the place, once Ginny has been there a few seconds.
     const place = moodAt(state.position, ground, sunAt(live.absSeconds, timeTuning).elevation, mapLayout)

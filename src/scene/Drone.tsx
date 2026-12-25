@@ -318,6 +318,8 @@ const upgradeLook = {
   flashlight: { radius: 0.012, height: 0.018, offset: [-0.034, -0.012, 0.004], color: '#3a3632', lens: '#fff6d8' },
   /** A short coring drill hanging under the body, toward the back, clear of the battery packs. */
   sampler: { offset: [-0.078, 0.088, 0.03], body: [0.026, 0.03, 0.026], bit: 0.045, bitRadius: 0.005, color: '#9aa1a8', bitColor: '#5b5f66' },
+  /** The winch's drum under the front of the belly, wound with line, between two cheeks. */
+  winch: { offset: [0, -0.104, -0.03], radius: 0.014, width: 0.05, color: '#8d939a', line: '#d8d2c4' },
   /** A flat radar plate under the body, below the battery packs. */
   radar: { size: [0.1, 0.005, 0.07], offset: [0.01, 0.066, 0.02], color: '#c7c2b6', edge: '#e08a4c' },
   /**
@@ -484,6 +486,12 @@ const radarEdgeGeometry = new BoxGeometry(radarLook.size[0] + 0.004, radarLook.s
 radarEdgeGeometry.translate(0, -radarLook.size[1] * 0.3, radarLook.size[2] / 2)
 const radarMaterial = new MeshStandardMaterial({ color: radarLook.color, metalness: 0.3, roughness: 0.6 })
 const radarEdgeMaterial = new MeshStandardMaterial({ color: radarLook.edge, metalness: 0.3, roughness: 0.6 })
+const winchLook = upgradeLook.winch
+const drumGeometry = new CylinderGeometry(winchLook.radius, winchLook.radius, winchLook.width, 16)
+drumGeometry.rotateZ(Math.PI / 2)
+const drumCheekGeometry = new BoxGeometry(0.005, winchLook.radius * 2.5, winchLook.radius * 2.3)
+const drumMaterial = new MeshStandardMaterial({ color: winchLook.line, metalness: 0.1, roughness: 0.8 })
+const drumCheekMaterial = new MeshStandardMaterial({ color: winchLook.color, metalness: 0.7, roughness: 0.35 })
 const tintColors: Partial<Record<UpgradePart, Color>> = {
   rotors: new Color(upgradeLook.rotors.color),
 }
@@ -833,6 +841,14 @@ function fitUpgrades(
     sampleAnchor.add(pivot)
     joints.push(knob, pivot)
     arm = { anchor: sampleAnchor, pivot, sections, tip, bit, carry: { value: 0 } }
+  }
+  if (has('winch-1')) {
+    const drum = fit('winch-1', 'attach_battery', new Mesh(drumGeometry, drumMaterial), winchLook.offset)
+    for (const end of [-1, 1]) {
+      const cheek = new Mesh(drumCheekGeometry, drumCheekMaterial)
+      cheek.position.x = (end * winchLook.width) / 2
+      drum?.add(cheek)
+    }
   }
   if (has('radar-1')) {
     const plate = fit('radar-1', 'attach_radar', new Mesh(radarGeometry, radarMaterial), radarLook.offset)

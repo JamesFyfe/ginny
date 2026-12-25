@@ -317,10 +317,15 @@ export function roverStopName(stop: number, route: RoverRoute = roverRoute): str
   return route.stops[stop]?.name ?? ''
 }
 
-/** The first unfinished job in chain order. A driving photo can be partway along a leg. */
+/**
+ * The first unfinished job in chain order. A driving picture can be partway along a leg: Percy
+ * waits short of its site, and rolls on to it while Ginny films (`filmed`), so the clip is of
+ * Percy driving.
+ */
 export function currentHold(
   missions: readonly MissionHoldState[],
   route: RoverRoute = roverRoute,
+  filmed = false,
 ): { stop: number; area: string; distance: number; missionId: string | null; waitAt?: number; stopAt?: number; timed?: boolean } {
   const states = new Map(missions.map(({ id, status }) => [id, status]))
   const last = route.stopDistances.length - 1
@@ -343,7 +348,8 @@ export function currentHold(
       return { stop: stop + 1, area: areaName(stop + 1), distance: route.stopDistances[stop], missionId: id }
     }
     const site = hold.rendezvous
-    const distance = driveDistance({ site, leg: stop }, route.points, route.cumulative, route.stopVertices)
+    const there = driveDistance({ site, leg: stop }, route.points, route.cumulative, route.stopVertices)
+    const distance = filmed ? there : Math.max(route.stopDistances[stop], there - roverTuning.photoWaitMetres)
     return { stop, area: siteById(site)!.label, distance, waitAt: distance, missionId: id }
   }
   return { stop: last, area: areaName(last), distance: route.stopDistances[last], missionId: null }
@@ -442,8 +448,9 @@ export function roverDrivePlan(
   missions: readonly MissionHoldState[],
   now?: number,
   route: RoverRoute = roverRoute,
+  filmed = false,
 ): RoverDrivePlan {
-  const hold = currentHold(missions, route)
+  const hold = currentHold(missions, route, filmed)
   const state = missions.find((mission) => mission.id === hold.missionId)
   const status = state?.status
   const waiting = status === 'available' || status === 'active' || status === 'captured'

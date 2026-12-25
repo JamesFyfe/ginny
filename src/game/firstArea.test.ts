@@ -7,6 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { holdPoint } from '../config/holds.ts'
 import { siteById, sites } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
+import { doWork } from '../test/work.ts'
 import { createCampaign, landAt, meetChecks, refreshMissions, stepCampaign, takePhoto, takeSampleNow, waitSeconds, type Campaign } from './campaign.ts'
 import { missionById, missions, shotSubject, subjectSize, type ShutterContext } from './mission.ts'
 import { missionTuning } from '../config/campaign.ts'
@@ -28,7 +29,7 @@ function fly(campaign: Campaign, id: string): Campaign {
   let next = campaign
   expect(status(next, id), `${id} should be on the board`).toBe('available')
   const def = missionById(missions, id)!
-  for (const shot of def.shots) {
+  for (const [index, shot] of def.shots.entries()) {
     const rover = roverPose(next.rover)
     const at = shot.site === 'rover' ? rover : shot.site ? siteById(shot.site)! : { x: 30, z: 30 }
     if (shot.check === 'reach') {
@@ -41,6 +42,10 @@ function fly(campaign: Campaign, id: string): Campaign {
     }
     if (shot.check === 'install') {
       next = meetChecks(refreshMissions(buyUpgrade(next, shot.installId!)), false, 0)
+      continue
+    }
+    if (shot.work) {
+      next = doWork(next, def, index)
       continue
     }
     if (shot.arrive) {

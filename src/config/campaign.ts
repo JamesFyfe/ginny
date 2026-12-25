@@ -43,6 +43,8 @@ export const campaignTuning = {
    * (3 Mars minutes, about 6 real seconds): the sun is up and Percy is about to set off.
    */
   morningLeadHours: 0.05,
+  /** "Until dark" wakes this long after the sun is down, game seconds. */
+  afterDarkSeconds: 300,
   /**
    * "Until morning" is offered this many Mars hours after Percy's drive window closes
    * (about 6 real seconds): Percy has visibly stopped for the day first.

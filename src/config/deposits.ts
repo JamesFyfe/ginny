@@ -225,6 +225,8 @@ export const deposits: readonly Deposit[] = [
   { id: 'gate-opal', material: 'opal', label: 'Canyon mouth opal', x: 60, z: -1640, radius: 4, tool: drill, stop: 6 },
   { id: 'gate-gypsum', material: 'gypsum', label: 'Canyon mouth veins', x: 133, z: -1683, radius: 4, tool: drill, stop: 6 },
   { id: 'fin-yard-drift', material: 'basalt-sand', label: 'Canyon mouth drift', x: -300, z: -1380, radius: 4, tool: scoop, stop: 6 },
+  // Close by Percy, so the winch's magnets can always be had here (content.test.ts).
+  { id: 'mouth-magnetite', material: 'magnetite', label: 'Dark ripples by the canyon mouth', x: -380, z: -1580, radius: 4, tool: scoop, stop: 6 },
   { id: 'amphitheater-magnetite', material: 'magnetite', label: 'Wide canyon ripples', x: 760, z: -1780, radius: 4, tool: scoop, stop: 6 },
   { id: 'amphitheater-gypsum', material: 'gypsum', label: 'Wide canyon veins', x: 599, z: -1832, radius: 4, tool: drill, stop: 6 },
   // Lake silt, river gravel on the outlet fan and the floor by the rock tower.

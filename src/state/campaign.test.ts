@@ -81,6 +81,25 @@ describe('campaign save point', () => {
     expect(useCampaign.getState().live.waypoints).toEqual([])
   })
 
+  it('a crash puts winch cargo back as it was at liftoff, and a reload finds it hanging and standing', () => {
+    const cargo = { kind: 'marker', missionId: 'stair-scout', left: 2 } as const
+    useCampaign.setState({ live: { ...useCampaign.getState().live, cargo } })
+    // Percy hanging it on is worth a save by itself.
+    useCampaign.getState().noteVisit(true, true, { x: 3, z: -2, yaw: 0 })
+    expect(useSave.getState().cargo).toEqual(cargo)
+    useCampaign.getState().noteLiftoff({ x: 12, z: -7, yaw: 0.5 })
+    const placed = [{ kind: 'marker' as const, missionId: 'stair-scout', index: 0, x: 1, z: -1265, at: 5 }]
+    useCampaign.setState({ live: { ...useCampaign.getState().live, cargo: { ...cargo, left: 1 }, placed } })
+    useCampaign.getState().restore()
+    expect(useCampaign.getState().live.cargo).toEqual(cargo)
+    expect(useCampaign.getState().live.placed).toEqual([])
+    // Landed after setting one: the resume point has one of each.
+    useCampaign.setState({ live: { ...useCampaign.getState().live, cargo: { ...cargo, left: 1 }, placed } })
+    forgetResumeMark()
+    useCampaign.getState().autosave({ x: 40, z: -60, yaw: 0.5 })
+    expect(readResume()).toMatchObject({ state: { cargo: { left: 1 }, placed } })
+  })
+
   it('never goes back past a save made parked after the liftoff', () => {
     useCampaign.getState().noteLiftoff({ x: 12, z: -7, yaw: 0.5 })
     const shot = takePhoto(useCampaign.getState().live, unsaved)

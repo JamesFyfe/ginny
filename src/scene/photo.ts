@@ -130,10 +130,10 @@ export function capturePhoto(
   }
   const image = copyCanvas(source, Math.min(photoTuning.width, source.width), exposure)
   // The thumbnail comes from the small copy, already darkened: reading the screen back twice is slow.
-  return { image, thumb: copyCanvas(image, photoTuning.thumbWidth, { level: 1, lit: false }) }
+  return { image, thumb: copyCanvas(image, photoTuning.thumbWidth) }
 }
 
-function copyCanvas(source: HTMLCanvasElement, width: number, exposure: PhotoExposure): HTMLCanvasElement {
+export function copyCanvas(source: HTMLCanvasElement, width: number, exposure: PhotoExposure = { level: 1, lit: false }): HTMLCanvasElement {
   const out = document.createElement('canvas')
   out.width = Math.round(width)
   out.height = Math.round((width * source.height) / source.width)
@@ -145,7 +145,7 @@ function copyCanvas(source: HTMLCanvasElement, width: number, exposure: PhotoExp
 }
 
 /** Black laid over the picture: even without the light, a pool left clear with it. */
-function darken(context: CanvasRenderingContext2D, width: number, height: number, exposure: PhotoExposure) {
+export function darken(context: CanvasRenderingContext2D, width: number, height: number, exposure: PhotoExposure) {
   const dark = 1 - exposure.level
   if (dark <= 0.001) return
   context.save()

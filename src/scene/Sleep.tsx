@@ -37,16 +37,16 @@ export function SleepPrompt() {
   const distance = Math.round(hud.roverDistance * 2) / 2
   const asleep = sleeping != null
   const onPad = hud.onPad
-  const { outbound, analyses, missions, owned, carried } = live
+  const { outbound, analyses, missions, owned, carried, cargo, placed, focus } = live
   const offers = useMemo(
     () =>
       parked && !asleep && minute >= 0
         ? sleepOffers(
-            { ...useCampaign.getState().live, outbound, analyses, missions, owned, carried },
+            { ...useCampaign.getState().live, outbound, analyses, missions, owned, carried, cargo, placed, focus },
             { roverDistance: distance, onPad, craft: { x: craftX, z: craftZ }, anytime },
           )
         : [],
-    [parked, asleep, minute, distance, onPad, craftX, craftZ, outbound, analyses, missions, owned, carried, anytime],
+    [parked, asleep, minute, distance, onPad, craftX, craftZ, outbound, analyses, missions, owned, carried, cargo, placed, focus, anytime],
   )
   const first = workshop || menu ? null : shortestOffer(offers)
 
@@ -111,7 +111,7 @@ export function SleepPrompt() {
   }
 
   if (!first) return null
-  const wakeAt = first.goal === 'sunrise' ? formatLocalTime(clockAt(live.absSeconds + first.gameSeconds, timeTuning)) : null
+  const wakeAt = first.goal === 'sunrise' || first.goal === 'dark' ? formatLocalTime(clockAt(live.absSeconds + first.gameSeconds, timeTuning)) : null
   const reason = first.reason || (wakeAt ? `Wake at ${wakeAt}` : '')
   return (
     <button
@@ -133,11 +133,13 @@ export function SleepPrompt() {
 
 const sleepingToward: Record<SleepGoal, string> = {
   sunrise: 'Sleeping until morning',
+  dark: 'Sleeping until dark',
   charge: 'Sleeping until charged',
   send: 'Sleeping until sent',
   parked: 'Sleeping while Percy drives',
   analysis: 'Sleeping until the result',
   storm: 'Sleeping through the storm',
+  crossing: 'Sleeping until Phobos is near the sun',
   install: 'Fitting the upgrade',
 }
 

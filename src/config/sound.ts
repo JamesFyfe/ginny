@@ -111,6 +111,20 @@ export const soundTuning = {
     tickSeconds: { min: 4, max: 11 },
     tickRange: 14,
   },
+  /** The winch's little motor: higher as it turns faster, and lower and louder with a load going up. */
+  winch: {
+    level: 0.05,
+    refDistance: 3,
+    lowHz: 90,
+    highHz: 210,
+    /** Line speed for the top note, m/s. */
+    fullSpeed: 1.9,
+    /** How much of the note a full load takes off it, winding in. */
+    strain: 0.25,
+    /** A knock softer than this, m/s, is not heard; this one is as loud as it gets. */
+    knockFrom: 0.8,
+    knockFull: 7,
+  },
 
   /**
    * The tone on Ginny's radio (docs/story.md, src/config/tone.ts): a low pure note that beats
@@ -136,6 +150,7 @@ export const soundTuning = {
     uiClick: 0.12,
     notice: 0.1,
     shutter: 0.32,
+    record: 0.18,
     delivered: 0.16,
     landing: 0.5,
     crash: 0.65,
@@ -146,6 +161,7 @@ export const soundTuning = {
     toggle: 0.09,
     waypoint: 0.13,
     waypointOff: 0.07,
+    radarPing: 0.05,
     roverTick: 0.09,
     roverChirp: 0.07,
   },

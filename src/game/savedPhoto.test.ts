@@ -41,24 +41,24 @@ function open(campaign: Campaign, id: string): Campaign {
 describe('saved photos', () => {
   it('a site photo taken before the mission opened meets it, once', () => {
     const before = createCampaign()
-    expect(before.missions.find((state) => state.id === 'stair-scout')?.status).toBe('locked')
-    const shot = takePhoto(before, overCrater(40, sites['stair-2']), 'g1')
+    expect(before.missions.find((state) => state.id === 'ventifacts')?.status).toBe('locked')
+    const shot = takePhoto(before, overCrater(7, sites.ventifacts), 'g1')
     // Nothing counted, but the picture is remembered.
     expect(shot.files).toHaveLength(0)
     expect(shot.photos?.map((item) => item.id)).toEqual(['g1'])
 
-    const later = open(shot, 'stair-scout')
-    const state = later.missions.find((item) => item.id === 'stair-scout')!
-    expect(savedPhotoFor(missionById(missions, 'stair-scout')!, state, 0, later.photos)?.id).toBe('g1')
+    const later = open(shot, 'ventifacts')
+    const state = later.missions.find((item) => item.id === 'ventifacts')!
+    expect(savedPhotoFor(missionById(missions, 'ventifacts')!, state, 0, later.photos)?.id).toBe('g1')
 
-    const used = applySavedPhoto(later, 'stair-scout', 0, 'g1')
-    const after = used.missions.find((item) => item.id === 'stair-scout')!
+    const used = applySavedPhoto(later, 'ventifacts', 0, 'g1')
+    const after = used.missions.find((item) => item.id === 'ventifacts')!
     expect(after.taken).toEqual([0])
     expect(after.status).toBe('active')
-    expect(used.files.map((file) => file.id)).toEqual(['photo-stair-scout-0'])
-    expect(used.photos?.[0].used).toEqual(['stair-scout'])
+    expect(used.files.map((file) => file.id)).toEqual(['photo-ventifacts-0'])
+    expect(used.photos?.[0].used).toEqual(['ventifacts'])
     // Applying again does nothing.
-    expect(applySavedPhoto(used, 'stair-scout', 0, 'g1')).toBe(used)
+    expect(applySavedPhoto(used, 'ventifacts', 0, 'g1')).toBe(used)
   })
 
   it('fails a photo outside the height band', () => {
@@ -73,7 +73,7 @@ describe('saved photos', () => {
     expect(savedPhotoFits(percy.shots[0], record)).toBe(false)
     for (const def of missions) {
       for (const shot of def.shots) {
-        if (shot.frame === 'rover' || shot.frame === 'dust-devil' || shot.roverDriving || shot.roverWorking || shot.side || shot.sample || shot.instrument || shot.arrive) {
+        if (shot.frame === 'rover' || shot.frame === 'dust-devil' || shot.roverDriving || shot.roverWorking || shot.side || shot.sample || shot.instrument || shot.arrive || shot.work) {
           expect(takesSavedPhoto(shot), `${def.id}: ${shot.label}`).toBe(false)
         }
       }

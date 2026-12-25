@@ -11,7 +11,7 @@ The findings build one expectation: **this place could have held microbial life*
 ## How the story is told
 
 - **Why** lines open each briefing (`src/content/missionStory.json`): why the team picked this job now (a flight test, orbital imaging flagged it, Percy's find, the route needs scouting, the workshop needs the material).
-- **Briefings** on the board: how to find the thing: what it looks like, rough direction and distance, and where it sits relative to nearby features or Percy. A scientist's voice.
+- **Briefings** are optional. Keep directions and practical tips here, actions in the checklist and discoveries in the debrief. Leave later events a surprise.
 - **Debriefs** when a mission completes: a centred window with what it paid and its **learned** line (same file): what this told us, one more step toward "this place could have held microbial life". For samples it complements Percy's analysis and never repeats it.
 - **Percy's analysis results** on samples Ginny brings back, minutes later. These carry most of the discoveries. See [percy.md](percy.md#lab).
 - **Percy's own finds** at its science stops, which open missions.
@@ -25,16 +25,16 @@ Impacts and wind → a river → a lake → organics → hot water → a warm se
 
 | Area | What the player learns | How |
 | --- | --- | --- |
-| Pad | The wind cuts the rocks and leaves tracks: storms come from the north | Read the wind |
-| The flats | The dark beads are impact glass from the big crater to the west. A meteorite has rusted: there was damp here once. Rounded pebbles cemented in rock: a river | Spherule analysis; the black boulder; Percy's find and Ginny's pebbles |
+| Pad | Windblown sand carves grooves that line up with fresh streaks in the dust | Read the wind |
+| The flats | The dark beads are impact glass from the big crater to the west. A meteorite with hardly a spot of rust, even where sand covered it: this ground has been dry since it fell. Rounded pebbles cemented in rock: a river | Spherule analysis; the black boulder; Percy's find and Ginny's pebbles |
 | The hills | From the top of the butte: a gap in the scarp to the north. If a river came from there, this plain was its lake | The view from the butte |
 | The crater | A cross-section of the plain: layers all the way down, the lowest of them fine mud that settles only in still water | Wall photos; floor sample analysis |
 | The lake shore | Clay at the foot of the Shore hill, carbonate on its cap: deep water, then shallow. The science team concludes that a lake filled the basin. You landed on its floor | Spectrometer readings; science team message |
 | The delta | Tilted beds: the river met the lake here. A weak organic signal in the mudstone that could still have come from meteorites | The old delta |
 | The canyon | The river at full size: hundreds of floods in the walls with quiet years between, and salt water in the rock long after. Organics in the shaded alcove are better kept, and more varied than meteorite material | Canyon section; veins; rock tower; alcove and plunge pool analyses |
 | The hot springs | Hot-spring silica where lava met water. On Earth this layered texture is built by microbial mats. **Percy's microphone records a faint repeating tone** during a laser shot | Sinter analysis; Percy's find |
-| The lava tube | Skylights stay warm at night and breathe vapour: a warm, humid cave. Ice inside with salts and traces of organics, the best place yet for life. The tube is blocked at its far end under the foothills; its flow marks show it drained from the volcano | Night flight; the lava tube ice sample; the cave-in |
-| Foothills | Rough lava. Percy's last drive. The tone is strongest toward the summit | Scout and relay ridge |
+| The lava tube | Skylights stay warm at night and breathe vapour (Ginny's probe): a warm, humid cave. Ice inside with salts and traces of organics, the best place yet for life. The tube is blocked at its far end under the foothills; its flow marks show it drained from the volcano | Night flight; the lava tube ice sample; the cave-in; the three microphones |
+| Foothills | Rough lava over small hollow tubes, some fallen in. Percy's last drive. The tone is strongest toward the summit | Radar survey and relay ridge |
 | The volcano | The longest, hardest climb, in stages, sleeping on ledges. Warm air rises from a vent in the summit crater. Following the tone down the vent ends the game | The climb; the source |
 
 Dust-devil tracks by the pad are the first look at the wind; the later dust devil is the same wind at work. Each area asks one question on the mission card (`src/content/chapters.json`), and its last mission answers it or hands it on. Collection missions teach workshop materials; they do not add story beats unless the analysis already does ([resources.md](resources.md)).
@@ -48,13 +48,14 @@ The one mystery thread. It must have a natural explanation the player believes u
 - **It repeats.** Ginny's radio picks up the same pattern as faint interference, stronger to the east. The team's working explanation: wind resonating in an underground cavity, like a bottle. Orbital images already suggest a lava tube there. This is plausible and it sends the player to the lava tube.
 - **In the tube** each chamber makes it cleaner, which fits a resonance getting closer to its source. The sinter-like texture on the walls grows more regular on the same path. The team stays excited about life, not about the tone.
 - **At the cave-in** the tube is blocked, but the tone carries on beyond it, and the tube's flow marks point up to the volcano. The source is in the volcano.
+- **Three ears.** Three microphones on the plateau round the cave-in each give a bearing. On the map the three lines cross on the volcano's summit. If there is another way into the hollow, it is at the top. Still only a cave with wind in it.
 - **On the summit** warm air rises from a vent in the crater floor, like the skylights. The tone is loudest there.
 
 ## Music
 
 The music keeps the rule too: it may be lonely, curious or awed, but it never hints at anyone being there.
 
-- It plays in pieces of about two minutes with 35–80 s of silence between them.
+- It plays about half the time: pieces of about two minutes, each followed by a silence of roughly the same length.
 - Each area has its own mood (lake, canyon, plateau, tube, volcano), with a night mood on open ground. A pluck layer comes in with airspeed.
 - Before the ending it only quotes the opening of the theme: a rising fourth, then two steps up.
 - In the ending it is silent on the way down, so the tone stands alone, and in the dark. One held chord plays as the light lifts Ginny, and it resolves onto the city, the first time the whole theme is heard.

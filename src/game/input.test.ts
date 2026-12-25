@@ -63,9 +63,13 @@ describe('gamepad stick', () => {
       camera: false,
       reset: false,
       interact: false,
+      record: false,
+      winch: false,
     })
     expect(gamepadButtons(buttons(3))).toMatchObject({ camera: true })
     expect(gamepadButtons(buttons(2)).interact).toBe(true)
+    expect(gamepadButtons(buttons(4)).record).toBe(true)
+    expect(gamepadButtons(buttons(5))).toMatchObject({ winch: true, record: false })
     expect(gamepadButtons(buttons(1)).reset).toBe(true)
     expect(gamepadButtons(buttons(9)).reset).toBe(true)
   })

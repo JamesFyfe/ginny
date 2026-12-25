@@ -187,7 +187,7 @@ describe('the tool the next mission needs', () => {
   it('will not sell something that leaves a tool out of reach', () => {
     // The Landing light (50) is needed one mission on, and this one pays less than that.
     const rich = at('percy-stair', {
-      owned: ['scoop-1', 'backup-cell', 'sampler-1', 'spectrometer', 'charge-lead'],
+      owned: ['scoop-1', 'backup-cell', 'sampler-1', 'spectrometer', 'winch-1', 'charge-lead'],
       insight: 100,
       store: { magnetite: 2, clay: 1, opal: 1 },
     })

@@ -71,6 +71,8 @@ export function createComposer(random: () => number = Math.random): Composer {
   let left = 0
   let melody = -1
   let lastMelody = -1
+  /** Seconds of music since the last rest, through any change of mood. */
+  let sounded = 0
 
   const between = ({ min, max }: { min: number; max: number }) => min + random() * (max - min)
 
@@ -85,15 +87,17 @@ export function createComposer(random: () => number = Math.random): Composer {
   }
 
   const openPiece = (mood: Mood) => {
+    // A change of mood part-way plays out what was left of the piece, so moving about cannot put off the rest.
+    left = current ? Math.max(1, left - 1) : Math.round(between(musicTuning.sectionsPerPiece))
     current = mood
     section = 0
-    left = Math.round(between(musicTuning.sectionsPerPiece))
     openSection(score[mood], true)
   }
 
   return {
     restart() {
       current = null
+      sounded = 0
     },
     next(mood) {
       if (mood !== current) openPiece(mood)
@@ -103,7 +107,9 @@ export function createComposer(random: () => number = Math.random): Composer {
         // The ending's music does not stop until the player leaves it.
         if (left <= 0 && !isCue(mood)) {
           current = null
-          return { events: [], seconds: between(musicTuning.restSeconds) }
+          const rest = sounded * between(musicTuning.restShare)
+          sounded = 0
+          return { events: [], seconds: rest }
         }
         section = (section + 1) % part.sections.length
         openSection(part, false)
@@ -133,6 +139,7 @@ export function createComposer(random: () => number = Math.random): Composer {
         if (step == null) continue
         add('pluck', noteHz(ladder[step] + 12), (i * beat) / 2, beat / 2, part.pluck * (i % 4 === 0 ? 1 : 0.75))
       }
+      sounded += seconds
       return { events, seconds }
     },
   }

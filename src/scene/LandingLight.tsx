@@ -1,9 +1,11 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import { AdditiveBlending, Color, ConeGeometry, DoubleSide, Object3D, type Mesh, type MeshBasicMaterial, type SpotLight } from 'three'
+import { winchTuning } from '../config/winch.ts'
 import { lightShining } from '../game/campaign.ts'
 import { approach } from '../game/motion.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { winchLive } from './winch.ts'
 
 /**
  * Ginny's landing light: a spot under the body, aimed ahead and down, with a
@@ -43,6 +45,7 @@ export function LandingLight() {
   const beam = useRef<Mesh>(null)
   const bulb = useRef<Mesh>(null)
   const heat = useRef(0)
+  const shown = useRef(1)
   const target = useMemo(() => new Object3D(), [])
   const t = landingLightTuning
   const aim = useMemo(() => [0, -Math.sin(t.dip) * 10, -Math.cos(t.dip) * 10] as const, [t.dip])
@@ -57,7 +60,11 @@ export function LandingLight() {
   useFrame((_, dt) => {
     const on = lightShining(useCampaign.getState().live)
     const goal = on ? 1 : 0
-    if (heat.current === goal && beam.current?.visible === on) return
+    // The glow would hide the load hanging in it: it fades as the winch pays out.
+    const out = winchLive.load && winchLive.cargo ? winchLive.load.length - winchTuning.stowed : 0
+    const clear = 1 - Math.min(1, Math.max(0, out))
+    if (heat.current === goal && beam.current?.visible === on && clear === shown.current) return
+    shown.current = clear
     heat.current += (goal - heat.current) * approach(on ? t.warm : t.cool, dt)
     if (Math.abs(goal - heat.current) < 0.004) heat.current = goal
     if (!spot.current || !beam.current || !bulb.current) return
@@ -67,7 +74,7 @@ export function LandingLight() {
     spot.current.intensity = t.intensity * lit
     spot.current.color.copy(glow)
     const haze = beam.current.material as MeshBasicMaterial
-    haze.opacity = t.coneOpacity * lit
+    haze.opacity = t.coneOpacity * lit * clear
     haze.color.copy(glow)
     ;(bulb.current.material as MeshBasicMaterial).color.copy(glow).multiplyScalar(0.05 + 0.95 * heat.current)
     beam.current.visible = heat.current > 0

@@ -4,11 +4,11 @@ Updated Dec 24, 2026. Built upgrades are in `src/content/upgrades.json`. Rules a
 
 An upgrade costs Insight and usually a few units of **materials** from Percy's store, which the install uses up. Buying it changes the model and the stats.
 
-Upgrades help; they do not gate. Only true tools are required by missions: the scoop, the drill, the spectrometer, the landing light and the ground radar. On stock hardware the long flights are split by charging stops ([missions.md](missions.md)).
+Upgrades help; they do not gate. Only true tools are required by missions: the scoop, the drill, the spectrometer, the winch, the landing light and the ground radar. On stock hardware the long flights are split by charging stops ([missions.md](missions.md)).
 
 ## Lines and levels
 
-Each part is a **line** of one to four levels (`upgradeLines`), fitted in order. The workshop shows the next level of each line, with a dot for each level. So there are 31 upgrades and never more than 17 cards, usually five to nine.
+Each part is a **line** of one to four levels (`upgradeLines`), fitted in order. The workshop shows the next level of each line, with a dot for each level. So there are 32 upgrades and never more than 18 cards, usually five to nine.
 
 A level opens when its `after` mission is complete. **Missing materials never hide it:** the card says what to bring, how much is in the store, and how far the nearest patch is from Percy. A **tool** goes on offer 3 missions before the one that needs it (`workshopTuning.toolMissionsAhead`), so the player sees it coming.
 
@@ -19,7 +19,7 @@ Walked along the live mission path by `src/game/upgradeOffers.test.ts`:
 - **Always something to save for**, from the first patch of sand to the last offer.
 - **Few at once.** One event opens at most 2; 3 is the hard limit, twice in the game. `after` never names an urgent event.
 
-**Balance.** All upgrades cost 1463 Insight and missions pay 1261. Samples pay the rest: 10 for a new material, 5 for each one after. Mission samples bring one unit of a material; most levels past the first take two, so the good parts need trips of their own. Every level has to be felt in flight or save a wait. A small percentage is not a level.
+**Balance.** All upgrades cost 1498 Insight and missions pay 1307. Samples pay the rest: 10 for a new material, 5 for each one after. Mission samples bring one unit of a material; most levels past the first take two, so the good parts need trips of their own. Every level has to be felt in flight or save a wait. A small percentage is not a level.
 
 ## The next upgrade
 
@@ -66,7 +66,7 @@ The player is told how it works by an update when it is fitted (`howTo`), its wo
 
 | Line | Upgrade | id | Cost | Materials | Opens after | What the card says |
 | --- | --- | --- | --- | --- | --- | --- |
-| Sampling tools | Sample scoop | `scoop-1` | 10 |  | start | Land and press F to scoop loose material. Stop the rotors on Percy's pad to unload. |
+| Sampling tools | Sample scoop | `scoop-1` | 10 |  | start | Land and press F to scoop loose material. Land on Percy's pad to unload. |
 |  | Drill sampler | `sampler-1` | 30 | 1 hematite nodules | `butte-lookout` | Drills rock and ice, landed or from a low hover. The box holds one more sample. |
 | Sample box | Bigger sample box | `sample-box-1` | 20 |  | `basalt-sand` | Carries 1 extra sample each trip. |
 |  | Double sample box | `sample-box-2` | 30 | 2 river pebbles | `rounded-pebbles` | Carries 2 extra samples each trip: 4 at once with the drill. |
@@ -75,8 +75,9 @@ The player is told how it works by an update when it is fitted (`howTo`), its wo
 | Camera | Telephoto lens | `camera-tele` | 22 | 1 spherule glass | `spherule-patch` | Zooms to 4×, so mission photos count from 4 times as far away. |
 |  | Long lens | `camera-2` | 45 | 1 spherule glass, 1 carbonate | `shore-hill` | Zooms to 8×, so mission photos count from 8 times as far away. |
 | Spectrometer | Spectrometer | `spectrometer` | 45 | 1 clay | `quarry-floor` | Reads what a rock is made of: land beside it and press P. |
+| Winch | Winch | `winch-1` | 35 | 1 magnetite sand | `ripples` | Hold B to lower a load on a 12 m line. Let go to wind it in. |
 | Light | Landing light | `light-1` | 50 | 1 opal | `percy-stair` | Press L to light the ground. Needed in caves and at night. |
-| Radar | Ground radar | `radar-1` | 75 | 1 opal | `sinter-texture` | Sees ice and hollows underground on low, slow passes. |
+| Radar | Ground radar | `radar-1` | 75 | 1 opal | `sinter-texture` | Draws the ground below as she flies low and slow: ice as a bright band, hollows as dark arches. It switches on by itself ([missions.md](missions.md#ground-radar-surveys)). |
 | Battery | Backup cell | `backup-cell` | 15 |  | start | Adds 2 Wh of battery capacity. |
 |  | Extra battery pack | `battery-pack` | 18 | 2 basalt sand | `basalt-sand` | Adds 3 Wh: a quarter more flying time on each charge. |
 |  | Dense cells | `battery-dense` | 50 | 2 hematite nodules | `quarry-floor` | Adds 5 Wh in a small pack. |
@@ -89,7 +90,7 @@ The player is told how it works by an update when it is fitted (`howTo`), its wo
 | Rotors | Steeper blades | `blade-pitch` | 20 |  | `route-bend` | 15% more thrust: faster climbs, and room for heavier parts. |
 |  | Efficient blades | `rotors-1` | 45 | 2 olivine sand | `butte-lookout` | Hovering takes 18% less power, so every flight lasts longer. |
 |  | Stronger motors | `rotors-motors` | 75 | 2 magnetite sand, 1 hematite nodules | `delta-front` | 12% more thrust for 15% less hover power. |
-|  | Carbon blades | `rotors-carbon` | 150 | 2 carbonate, 2 olivine sand | `two-channels` | 15% more thrust for another 15% less hover power. |
+|  | Carbon blades | `rotors-carbon` | 150 | 2 carbonate, 2 olivine sand | `polygons` | 15% more thrust for another 15% less hover power. |
 | Body | Smooth fairing | `fairing-1` | 30 | 2 spherule glass | `float-rock` | Cuts drag by 28%: a higher top speed for the same power. |
 | Wind control | Gust damper | `gyro-1` | 40 | 1 river pebbles, 1 basalt sand | `wall-strata` | Wind pushes Ginny around less than half as much. |
 | Legs | Thicker legs | `legs-thick` | 18 | 1 basalt sand | `route-bend` | Raises the safe landing speed from 3 to 5 m/s. |
@@ -108,4 +109,4 @@ A stock pack cruises about 1.15 km. Extra battery pack, Dense cells and Stronger
 
 ## Required purchases on the main path
 
-Backup cell → Sample scoop → Drill sampler → Spectrometer → Landing light → Ground radar. Everything else is optional help.
+Backup cell → Sample scoop → Drill sampler → Spectrometer → Winch → Landing light → Ground radar. Everything else is optional help.

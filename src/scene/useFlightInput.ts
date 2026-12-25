@@ -10,6 +10,7 @@ import {
   type RawStick,
 } from '../game/input.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { cameraDetached } from './freeFly.ts'
 import { notePad, usePointer } from './pointer.ts'
 import { toggleMap, useMapView } from './mapView.ts'
 import { toggleResources } from './resources.ts'
@@ -22,6 +23,8 @@ export type InputFrame = {
   resetEdge: boolean
   /** P: take a photo with the onboard camera. */
   photoEdge: boolean
+  /** V, or the gamepad's left bumper: start or stop recording with the onboard camera. */
+  recordEdge: boolean
   /** F: take a sample on the ground. Hand-over on Percy's pad needs no key. */
   sampleEdge: boolean
   /** E: parked on Percy's pad with the rotors stopped, open the workshop. (E also yaws in flight.) */
@@ -30,6 +33,8 @@ export type InputFrame = {
   padInteractEdge: boolean
   /** T: tag the deposit in the middle of the onboard camera's picture. */
   tagEdge: boolean
+  /** B or the gamepad's right bumper held: pay the winch's line out. Let go, it winds in. */
+  lower: boolean
   /** Mouse wheel notches since the last read, positive zooms the onboard camera in. */
   zoomSteps: number
   /** = held zooms in (+1), - out (-1), neither 0. */
@@ -40,7 +45,7 @@ export type InputFrame = {
 }
 
 /** Keys that fly the craft. They only work while the mouse is captured. */
-const flightKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'Space', 'ShiftLeft'])
+const flightKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyB', 'Space', 'ShiftLeft'])
 
 const blockedKeys = new Set([
   'KeyW',
@@ -59,6 +64,7 @@ const blockedKeys = new Set([
   'KeyL',
   'KeyT',
   'KeyM',
+  'KeyB',
   'Equal',
   'Minus',
   'NumpadAdd',
@@ -79,10 +85,12 @@ export const idleFrame: InputFrame = {
   cameraEdge: false,
   resetEdge: false,
   photoEdge: false,
+  recordEdge: false,
   sampleEdge: false,
   workshopEdge: false,
   padInteractEdge: false,
   tagEdge: false,
+  lower: false,
   zoomSteps: 0,
   zoomHeld: 0,
   lookX: 0,
@@ -91,8 +99,8 @@ export const idleFrame: InputFrame = {
 
 export function useFlightInput(): RefObject<() => InputFrame> {
   const held = useRef(new Set<string>())
-  const edges = useRef({ mode: false, camera: false, reset: false, interact: false })
-  const pending = useRef({ mode: false, camera: false, reset: false, photo: false, sample: false, workshop: false, tag: false })
+  const edges = useRef({ mode: false, camera: false, reset: false, interact: false, record: false })
+  const pending = useRef({ mode: false, camera: false, reset: false, photo: false, record: false, sample: false, workshop: false, tag: false })
   const look = useRef({ x: 0, y: 0 })
   const wheel = useRef(0)
   const read = useRef<() => InputFrame>(() => idleFrame)
@@ -111,6 +119,8 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       // C switches cameras; ignored while the workshop is open.
       if (event.code === 'KeyC' && !useWorkshop.getState().open) pending.current.camera = true
       if (event.code === 'KeyP') pending.current.photo = true
+      // V is free fly's in the sandbox (FreeFlyCamera.tsx), from the chase view and to come back.
+      if (event.code === 'KeyV' && !browserShortcut && !event.defaultPrevented && !cameraDetached()) pending.current.record = true
       if (event.code === 'KeyF') pending.current.sample = true
       if (event.code === 'KeyE') pending.current.workshop = true
       if (event.code === 'Backspace') pending.current.reset = true
@@ -181,7 +191,7 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       const stick = mergeSticks(usePointer.getState().locked ? keyboardStick(held.current) : zeroStick, padStick)
       const buttons = buttonValues
         ? gamepadButtons(buttonValues)
-        : { mode: false, camera: false, reset: false, interact: false }
+        : { mode: false, camera: false, reset: false, interact: false, record: false, winch: false }
       const previous = edges.current
       const frame: InputFrame = {
         stick,
@@ -190,10 +200,12 @@ export function useFlightInput(): RefObject<() => InputFrame> {
         cameraEdge: pending.current.camera || (buttons.camera && !previous.camera),
         resetEdge: pending.current.reset || (buttons.reset && !previous.reset),
         photoEdge: pending.current.photo,
+        recordEdge: pending.current.record || (buttons.record && !previous.record),
         sampleEdge: pending.current.sample,
         workshopEdge: pending.current.workshop,
         padInteractEdge: buttons.interact && !previous.interact,
         tagEdge: pending.current.tag,
+        lower: buttons.winch || (usePointer.getState().locked && held.current.has('KeyB')),
         zoomSteps: wheel.current,
         zoomHeld:
           (zoomInKeys.some((key) => held.current.has(key)) ? 1 : 0) - (zoomOutKeys.some((key) => held.current.has(key)) ? 1 : 0),
@@ -204,6 +216,7 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       pending.current.camera = false
       pending.current.reset = false
       pending.current.photo = false
+      pending.current.record = false
       pending.current.sample = false
       pending.current.workshop = false
       pending.current.tag = false
@@ -214,6 +227,7 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       previous.camera = buttons.camera
       previous.reset = buttons.reset
       previous.interact = buttons.interact
+      previous.record = buttons.record
       return frame
     }
   }, [])

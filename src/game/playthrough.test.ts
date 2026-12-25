@@ -16,7 +16,9 @@ import { siteById } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { timeTuning } from '../config/time.ts'
 import { toneTuning } from '../config/tone.ts'
+import { stormGameSeconds, stormTuning } from '../config/storm.ts'
 import {
+  callStorm,
   createCampaign,
   stepCampaign,
   isEnded,
@@ -40,9 +42,10 @@ import { depositRemaining } from './deposits.ts'
 import { discardMaterial } from './lab.ts'
 import { buyCheck, buyUpgrade, hasLandingLight, missingMaterials, powerFor, toolsFor, upgradeById } from './upgrades.ts'
 import { collectDeposit } from '../test/campaigns.ts'
+import { doWork } from '../test/work.ts'
 
 /** docs/upgrades.md, "Required purchases on the main path", in order. */
-const requiredUpgrades = ['scoop-1', 'sampler-1', 'spectrometer', 'light-1', 'radar-1']
+const requiredUpgrades = ['scoop-1', 'sampler-1', 'spectrometer', 'winch-1', 'light-1', 'radar-1']
 
 /** Metres from Percy while waiting: inside the arm's reach and the radio link. */
 const beside = 4
@@ -104,7 +107,8 @@ function waitForPercy(campaign: Campaign, def: MissionDef, shot: ShotDef): Campa
     const rover = roverPose(next.rover)
     expect(Math.hypot(rover.x - site.x, rover.z - site.z), def.id).toBeLessThanOrEqual(shot.radius!)
   }
-  if (def.id === 'percy-stair') expect(next.rover.stuck).toBe('stuck-stair')
+  // Short of the loose rock until the camera runs: it gets stuck further up, after the clip.
+  expect(next.rover.stuck, def.id).toBeUndefined()
   return next
 }
 
@@ -144,7 +148,8 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
       expect(hasLandingLight(next.owned), `${label}: needs the landing light`).toBe(true)
       next = toggleLight(next)
     }
-    if (shot.check === 'reach') next = meetChecks(next, true, shot.reachAgl!)
+    if (shot.work) next = doWork(next, def, index)
+    else if (shot.check === 'reach') next = meetChecks(next, true, shot.reachAgl!)
     else if (shot.check === 'charge') next = meetChecks({ ...next, batteryWh: powerFor(next).capacityWh }, false, 0)
     else if (shot.check === 'install') next = meetChecks(refreshMissions(buyUpgrade(next, shot.installId!)), false, 0)
     else if (shot.arrive) {
@@ -313,13 +318,27 @@ describe('The path', () => {
     const flown: string[] = []
     let idleHours = 0
     let sleptHours = 0
+    let stormed = false
+    let crossingHours = 0
     for (let step = 0; step < 4000 && !isEnded(game); step += 1) {
+      // Storms only come up in waking play: call the first, and wait it out. It dusts Percy's cameras.
+      if (!stormed && game.rover.stop >= stormTuning.minStop) {
+        stormed = true
+        game = waitSeconds(callStorm(game), stormGameSeconds + 60, beside)
+        expect(game.rover.stuck).toBe('dusty-cameras')
+      }
       game = shop(game, bought)
       const wanted = requiredUpgrades.find((id) => !game.owned.includes(id))
       if (wanted && buyCheck(game, wanted) === 'material') {
         const before = progress(game)
         game = gather(game, wanted)
         if (progress(game) !== before) continue
+      }
+      // The next crossing can be some sols off: this run waits for it at the hot springs, between missions.
+      if (game.rover.stop >= 8 && state(game, 'phobos-sun').status === 'locked') {
+        expect((crossingHours += 1), 'Phobos never crossed the sun').toBeLessThan(24 * 8)
+        game = waitSeconds(game, 3600, beside)
+        continue
       }
       const open = path.filter((item) => ['available', 'active'].includes(state(game, item.id).status))
       expect(open.filter((def) => !def.urgent).length).toBeLessThanOrEqual(1)
@@ -343,7 +362,7 @@ describe('The path', () => {
     expect(game.rover.stop).toBe(routeStops.length)
     // Every remaining mission done. A fleeting event may expire if the run missed it.
     for (const def of path) {
-      if (def.urgent === 'fleeting') expect(['complete', 'expired'], def.id).toContain(state(game, def.id).status)
+      if (def.urgent === 'fleeting' && def.id !== 'phobos-sun') expect(['complete', 'expired'], def.id).toContain(state(game, def.id).status)
       else expect(state(game, def.id).status, def.id).toBe('complete')
     }
     const sols = clockAt(game.absSeconds, timeTuning).sol - clockAt(createCampaign().absSeconds, timeTuning).sol

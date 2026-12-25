@@ -60,8 +60,23 @@ describe('createComposer', () => {
       step = composer.next('lake')
     }
     expect(seconds).toBeGreaterThan(60)
-    expect(step.seconds).toBeGreaterThanOrEqual(musicTuning.restSeconds.min)
+    expect(step.seconds).toBeGreaterThanOrEqual(seconds * musicTuning.restShare.min)
     expect(composer.next('lake').events.length).toBeGreaterThan(0)
+  })
+
+  it('plays about half the time, in one place or moving between them', () => {
+    for (const places of [['lake'], ['tube'], ['volcano'], ['lake', 'canyon', 'ember']] as Mood[][]) {
+      const composer = createComposer(seeded(7))
+      let playing = 0
+      let total = 0
+      for (let i = 0; i < 5000; i++) {
+        const { events, seconds } = composer.next(places[Math.floor(i / 10) % places.length])
+        total += seconds
+        if (events.length > 0) playing += seconds
+      }
+      expect(playing / total, places.join()).toBeGreaterThan(0.45)
+      expect(playing / total, places.join()).toBeLessThan(0.55)
+    }
   })
 
   it('opens every piece with a melody', () => {

@@ -1,11 +1,17 @@
 /**
  * What else is in the sky: Mars' two moons and the planets that can be seen from it.
  *
- * The moons go round on their real orbits. Phobos is so low that it laps the planet: it rises in
+ * The moons go round at their real heights and speeds. Phobos is so low that it laps the planet: it rises in
  * the west, crosses in about four hours (eight real minutes at the game's clock) and sets in the
  * east, two or three times a sol, and it goes dark in Mars' shadow in the middle of the night.
  * Deimos hangs nearly still and takes over two sols to cross. Where they start is chosen so that
  * both are up on the first evenings.
+ *
+ * One thing is not real: Phobos's orbit is tilted (`tiltDeg`), where the real one keeps within
+ * 2° of the equator. The game stays in one season, with the sun 10° north, and there the real
+ * Phobos never comes nearer the sun than 17°: its real crossings come in other seasons. Tilted
+ * toward the sun, it crosses the disc every few sols, which the mission "Phobos crosses the
+ * sun" needs (src/config/phobosSun.ts), and it still goes through Mars' shadow at night.
  *
  * The planets keep their real orbits and speeds; only their starting places are chosen, so that
  * Earth and Venus are evening stars, the pair low in the west after sunset.
@@ -34,6 +40,8 @@ export type MoonDef = {
   perDay: number
   /** Hour angle at the start of sol 1, degrees west of south. */
   startDeg: number
+  /** Tilt of its orbit to the equator, degrees, highest on the sun's side. Not real for Phobos: see the note above. */
+  tiltDeg: number
   /** Half its long axis, km, and its other two axes as shares of that: toward Mars, along the orbit, up. */
   radiusKm: number
   shape: readonly [number, number, number]
@@ -45,8 +53,8 @@ export type MoonDef = {
 }
 
 export const moons: readonly MoonDef[] = [
-  { id: 'phobos', name: 'Phobos', orbitKm: 9376, perDay: 1128.8447, startDeg: 219, radiusKm: 13, shape: [1, 0.86, 0.7], drawScale: 3.8, color: '#c4b5a6', craters: { count: 22, largest: 0.42 } },
-  { id: 'deimos', name: 'Deimos', orbitKm: 23463, perDay: 285.1618, startDeg: -111.5, radiusKm: 7.8, shape: [1, 0.8, 0.72], drawScale: 5, color: '#d8c6b0', craters: { count: 14, largest: 0.24 } },
+  { id: 'phobos', name: 'Phobos', orbitKm: 9376, perDay: 1128.8447, startDeg: 219, tiltDeg: 13.2, radiusKm: 13, shape: [1, 0.86, 0.7], drawScale: 3.8, color: '#c4b5a6', craters: { count: 22, largest: 0.42 } },
+  { id: 'deimos', name: 'Deimos', orbitKm: 23463, perDay: 285.1618, startDeg: -111.5, tiltDeg: 0, radiusKm: 7.8, shape: [1, 0.8, 0.72], drawScale: 5, color: '#d8c6b0', craters: { count: 14, largest: 0.24 } },
 ]
 
 export type PlanetDef = {
@@ -72,6 +80,13 @@ export const skyBodyLook = {
   /** Brightness of a moon's sunlit side: over a bright sky by day, and at night. */
   moonDay: 0.28,
   moonNight: 1.15,
+  /**
+   * A moon in front of the sun: its dark side, as a share of the sky's light there. The disc
+   * itself is drawn this bright while it is covered, not sunDiscBrightness, or its glow would
+   * wash the dark shape out.
+   */
+  silhouette: 0.1,
+  coveredDisc: 1.4,
   /** A planet's disc across, as a share of the sky dome's radius, and how much brighter than a star of the same magnitude. */
   planetSize: 0.0072,
   planetGain: 0.8,

@@ -24,6 +24,8 @@ export type WorldMix = {
   weld: number
   /** Rover mast head servos. */
   mast: ArmMix
+  /** Ginny's winch motor. */
+  winch: ArmMix
   /** The tone on Ginny's radio. */
   tone: ToneMix
 }
@@ -33,6 +35,8 @@ export type OneShot =
   | 'uiTick'
   | 'notice'
   | 'shutter'
+  | 'recordStart'
+  | 'recordStop'
   | 'delivered'
   | 'landing'
   | 'crash'
@@ -46,6 +50,7 @@ export type OneShot =
   | 'toggle'
   | 'waypoint'
   | 'waypointOff'
+  | 'radarPing'
   | 'roverTick'
   | 'roverChirp'
 
@@ -71,6 +76,7 @@ type Voices = {
   puff: GainNode
   weld: GainNode
   mast: { gain: GainNode; gears: BiquadFilterNode; tone: OscillatorNode }
+  winch: { gain: GainNode; motor: OscillatorNode; grit: BiquadFilterNode }
   signal: { note: GainNode; static: GainNode; pan: StereoPannerNode }
 }
 
@@ -249,6 +255,16 @@ function build(): Voices | null {
   loopNoise(ctx, noise).connect(grit).connect(gain(ctx, 0.5)).connect(armGain)
   armGain.connect(world)
 
+  // The winch: a small geared motor like the arm's, with the tick of the drum's ratchet in it.
+  const winchGain = gain(ctx)
+  const winchRatchet = gain(ctx, 0.7)
+  const winchMotor = osc(ctx, 'triangle', soundTuning.winch.lowHz)
+  winchMotor.connect(filter(ctx, 'lowpass', 900)).connect(gain(ctx, 0.7)).connect(winchRatchet)
+  const winchGrit = filter(ctx, 'bandpass', soundTuning.winch.lowHz * 5, 3)
+  loopNoise(ctx, noise).connect(winchGrit).connect(gain(ctx, 0.6)).connect(winchRatchet)
+  osc(ctx, 'square', 17).connect(gain(ctx, 0.25)).connect(winchRatchet.gain)
+  winchRatchet.connect(winchGain).connect(world)
+
   // Welding while an upgrade is fitted: arc crackle with a faint electric buzz under it.
   const weld = gain(ctx)
   loopNoise(ctx, arc).connect(filter(ctx, 'bandpass', 1700, 0.8)).connect(weld)
@@ -293,6 +309,7 @@ function build(): Voices | null {
     wind: { filter: windLow, gain: windGain },
     drive,
     arm: { gain: armGain, motor, grit },
+    winch: { gain: winchGain, motor: winchMotor, grit: winchGrit },
     puff,
     weld,
     mast: { gain: mastGain, gears: mastGears, tone: mastTone },
@@ -342,6 +359,9 @@ export function setWorldMix(mix: WorldMix) {
   set(v.arm.gain.gain, mix.arm.level, ctx)
   set(v.arm.motor.frequency, mix.arm.hz, ctx)
   set(v.arm.grit.frequency, mix.arm.hz * 3, ctx)
+  set(v.winch.gain.gain, mix.winch.level, ctx)
+  set(v.winch.motor.frequency, mix.winch.hz, ctx)
+  set(v.winch.grit.frequency, mix.winch.hz * 5, ctx)
   set(v.puff.gain, mix.puff, ctx)
   set(v.weld.gain, mix.weld, ctx, 0.02)
   set(v.mast.gain.gain, mix.mast.level, ctx)
@@ -362,7 +382,7 @@ export function setMusicScene(scene: MusicScene) {
 export function silenceWorld() {
   const v = ready()
   if (!v) return
-  for (const param of [v.rotor.hum.gain, v.rotor.chop.gain, v.rotor.whine.gain, v.wind.gain.gain, v.drive.gain, v.arm.gain.gain, v.puff.gain, v.weld.gain, v.mast.gain.gain, v.signal.note.gain, v.signal.static.gain]) {
+  for (const param of [v.rotor.hum.gain, v.rotor.chop.gain, v.rotor.whine.gain, v.wind.gain.gain, v.drive.gain, v.arm.gain.gain, v.winch.gain.gain, v.puff.gain, v.weld.gain, v.mast.gain.gain, v.signal.note.gain, v.signal.static.gain]) {
     set(param, 0, v.ctx)
   }
 }
@@ -431,7 +451,7 @@ export function play(name: OneShot, strength = 1) {
   const v = ready()
   if (!v) return
   // Ambient ticks are not events: they should not hold back a notice.
-  const ambient = name === 'uiClick' || name === 'uiTick' || name === 'roverTick'
+  const ambient = name === 'uiClick' || name === 'uiTick' || name === 'roverTick' || name === 'radarPing'
   if (!ambient && typeof performance !== 'undefined') lastShotAt = performance.now() / 1000
   const s = soundTuning.shot
   const { world, ui } = v
@@ -457,6 +477,11 @@ export function play(name: OneShot, strength = 1) {
       tone(v, ui, { hz: 1480, seconds: 0.07, level: s.waypointOff, type: 'triangle' })
       tone(v, ui, { hz: 988, to: 880, seconds: 0.14, level: s.waypointOff, type: 'triangle', delay: 0.06 })
       return
+    case 'radarPing':
+      // A sounding coming back: one soft low note and its fainter echo.
+      tone(v, ui, { hz: 620, to: 560, seconds: 0.09, level: s.radarPing, attack: 0.008 })
+      tone(v, ui, { hz: 620, to: 540, seconds: 0.16, level: s.radarPing * 0.35, attack: 0.02, delay: 0.13 })
+      return
     case 'notice':
       tone(v, ui, { hz: 784, seconds: 0.16, level: s.notice })
       tone(v, ui, { hz: 1175, seconds: 0.22, level: s.notice * 0.8, delay: 0.09 })
@@ -466,6 +491,17 @@ export function play(name: OneShot, strength = 1) {
       burst(v, ui, { seconds: 0.03, level: s.shutter, type: 'highpass', hz: 2500 })
       burst(v, ui, { seconds: 0.045, level: s.shutter * 0.7, type: 'bandpass', hz: 1400, q: 2, delay: 0.06 })
       tone(v, ui, { hz: 1760, seconds: 0.05, level: s.shutter * 0.25, delay: 0.13 })
+      return
+    case 'recordStart':
+      // The shutter's click, softer, and a tone going up: the camera is running.
+      burst(v, ui, { seconds: 0.03, level: s.record, type: 'highpass', hz: 2500 })
+      tone(v, ui, { hz: 880, seconds: 0.06, level: s.record * 0.4, delay: 0.05 })
+      tone(v, ui, { hz: 1320, seconds: 0.07, level: s.record * 0.4, delay: 0.12 })
+      return
+    case 'recordStop':
+      burst(v, ui, { seconds: 0.03, level: s.record, type: 'highpass', hz: 2500 })
+      tone(v, ui, { hz: 1320, seconds: 0.06, level: s.record * 0.35, delay: 0.05 })
+      tone(v, ui, { hz: 880, seconds: 0.07, level: s.record * 0.35, delay: 0.12 })
       return
     case 'delivered':
       // Data in at the rover, Insight awarded: a rising three-note chime.

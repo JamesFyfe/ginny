@@ -13,7 +13,6 @@ import { volcanoFoot, volcanoHeight, type VolcanoShape } from './volcano.ts'
 
 type P = { x: number; z: number }
 type Poly = { points: P[]; minX: number; maxX: number; minZ: number; maxZ: number }
-type Line = { points: P[]; halfWidth: number; height: number; flat: number; reach: Box }
 type Box = { minX: number; maxX: number; minZ: number; maxZ: number }
 type Rise = { from: P; dirX: number; dirZ: number; length: number; toLevel: number }
 type CanyonStation = { p: P; along: number; across: number; floor: number; halfWidth: number; rimHalfWidth: number; rim: number }
@@ -47,7 +46,6 @@ type Compiled = {
   mesas: { p: P; radius: number; top: number; terraced?: boolean; eastRadius?: number }[]
   craters: { p: P; radius: number; depth: number; rim: number; pedestal: number; floorRadius: number }[]
   dunes: { p: P; radius: number; height: number }[]
-  troughs: Line[]
   quarry: { p: P; radius: number; floorRadius: number; rim: number; floor: number }
   fracture: { poly: Poly; spacing: number; depth: number; acrossX: number; acrossZ: number }
   canyons: { east: boolean; stations: CanyonStation[]; reach: Box }[]
@@ -115,18 +113,6 @@ function inBox(x: number, z: number, b: Box): boolean {
 function compilePoly(points: readonly PlanPoint[]): Poly {
   const world = points.map((point) => toWorld(point))
   return { points: world, ...box(world, 0) }
-}
-
-function compileLine(line: { points: readonly PlanPoint[]; halfWidth: number; height: number; flat?: number }): Line {
-  const points = line.points.map((point) => toWorld(point))
-  return { points, halfWidth: line.halfWidth, height: line.height, flat: line.flat ?? 0, reach: box(points, line.halfWidth * 2) }
-}
-
-/** Raised-cosine profile across a line: 1 on the flat crest, 0 at the half-width. */
-function lineProfile(d: number, line: Line): number {
-  if (d >= line.halfWidth) return 0
-  if (d <= line.flat) return 1
-  return 0.5 * (1 + Math.cos((Math.PI * (d - line.flat)) / (line.halfWidth - line.flat)))
 }
 
 function compileTube(tube: MapLayout['tube'], levelZ: number): CompiledTube {
@@ -246,7 +232,6 @@ export function compileMap(layout: MapLayout): Compiled {
       floorRadius: crater.floorRadius ?? 0,
     })),
     dunes: layout.dunes.map((dune) => ({ p: toWorld(dune.at), radius: dune.radius, height: dune.height })),
-    troughs: layout.troughs.map((line) => compileLine(line)),
     quarry: {
       p: toWorld(layout.quarry.at),
       radius: layout.quarry.radius,
@@ -1364,12 +1349,6 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     // The bite is offset downwind (south, +z), which leaves horns pointing south.
     const bite = Math.max(0, 1 - Math.hypot(x - dune.p.x, z - dune.p.z - dune.radius * 0.7) / (dune.radius * 0.85))
     h += dune.height * Math.max(0, body - bite * 1.2)
-  }
-
-  // Cut the wash first so it meets the last dry fall without double excavation.
-  for (const trough of map.troughs) {
-    if (!inBox(x, z, trough.reach)) continue
-    h -= trough.height * lineProfile(polylineDistance(x, z, trough.points).distance, trough)
   }
 
   // Before the canyons, so the river's walls cut through a fan like any other ground.

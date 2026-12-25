@@ -42,8 +42,8 @@ export const playArea: PlayAreaLayout = {
     { points: mapLayout.tube.points, radius: 150 },
     // The plateau's south edge: its scarp is steeper than the softened one on the plain sand, so all of it is whole.
     { points: [[330, 1180], [900, 940], [1500, 690], [2540, 660]], radius: 330 },
-    // The dry river to the canyon head.
-    { points: mapLayout.troughs[0].points, radius: 200 },
+    // From the hot springs to the canyon head.
+    { points: [[2150, 1800], [1900, 1880]], radius: 200 },
   ],
   circles: [
     // The start: the flats and the first missions, out past the old south edge.

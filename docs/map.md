@@ -18,7 +18,7 @@ One dried lake, a scarp, and a plateau rising east to a volcano. Percy drives ab
 1. **Lake floor** (south-west): the flats, the hills, the crater, the dunes. Low ground between layered hills.
 2. **Lake shore** (north-west): the Shore hill, the Delta hill, more remnants toward the scarp.
 3. **Scarp and canyon**: a rolling slope rises from the shore to the South Rim. It widens eastward as the plateau climbs. The canyon opens west onto the lake bed.
-4. **Plateau, west part**: rises east from +95 m at the scarp (x = 100) to +290 m at x = 1250, then stays level. The dry river runs on it.
+4. **Plateau, west part**: rises east from +95 m at the scarp (x = 100) to +290 m at x = 1250, then stays level.
 5. **Plateau, east part**: volcanic ground at about +300–310 m. The hot springs on its west edge, the lava tube under it.
 6. **Foothills**: about 1 km of rough lava ground climbing from +320 m to +400 m toward the volcano.
 7. **The volcano**: summit about +1000 m.
@@ -37,7 +37,7 @@ The route is Percy's drive. Named places below are geography. Each mission gives
 | 5 | The delta | [−523, 1458] | 13 | Open |
 | 6 | The canyon mouth | [−250, 1505], below the scarp | 15 | Open |
 | 7 | Canyon head | [1540, 1770], South Rim overlook 40 m from the edge | 287 | Rough: up the ramp, along the South Rim, round the side canyon (scouted) |
-| 8 | The hot springs | [2200, 1750] | ~305 | Open plateau, south of the dry river |
+| 8 | The hot springs | [2200, 1750] | ~305 | Open plateau, east of the canyon head |
 | 9 | The lava tube | The plateau north of the first skylight, [2664, 1448] | ~305 | Open |
 | 10 | Foothills camp | [3693, 1772], at the volcano's west foot, line of sight up the climb | ~358 | Rough a'a, winding between the outcrops (scouted) |
 
@@ -47,7 +47,7 @@ Percy leaves the pad by swinging out west, away from the helicopter, then bends 
 
 ## The canyon
 
-Water once ran west from the dry river through a staircase of dry falls, past the rock tower and out into the lake. The outlet fans across the shore. Dark gravel traces the former riverbed between sand bars.
+Water once ran west off the plateau through a staircase of dry falls, past the rock tower and out into the lake. The outlet fans across the shore. Dark gravel traces the former riverbed between sand bars.
 
 The main flight follows about **2 km** of winding floor from the mouth at [−160, 1600] to the plunge basin near [1500, 1950]. Stacked packs and rotor parts can make the floor about one flight; the section landings are what split the trip. No mission needs those upgrades: a stock pack (about 1.15 km) flies mouth → foot of the rock tower → sand bar, charging at each. Percy cannot sit on the floor; floor missions use Percy at the mouth or on the rim as the landmark.
 
@@ -59,7 +59,7 @@ The main flight follows about **2 km** of winding floor from the mouth at [−16
 | The narrows | 1280–1750 m | 24–28 m | 188–216 m | 205–235 m | Inner gorge, stepped north wall, gusts and downdrafts. Alcove at the entrance |
 | The head | 1750–2000 m | 96–150 m | 288–300 m | ~205 m | A 25 m dry fall and a plunge pool 70 m across. A tributary cuts the north wall |
 
-The floor rises from +16 m at the mouth through +40 m in the wide bend to +60 m below the dry fall and +85 m in the basin. Beyond the basin, the channel narrows over another 260 m eastward and meets the dry river at [1900, 1880], about +285 m.
+The floor rises from +16 m at the mouth through +40 m in the wide bend to +60 m below the dry fall and +85 m in the basin. Beyond the basin, the channel narrows over another 260 m eastward and opens onto the plateau at [1900, 1880], about +285 m.
 
 In the wide reaches, a nearly level strip about 20–35 m across follows the channel. Floor missions and deposits use gentle stretches of the existing channel without cutting circular pads into the banks. Fallen blocks and slabs collect on both sides, building rough slopes that steepen toward the cliffs. The rock tower has a tilted, fractured summit with a small level landing patch at its highest point.
 
@@ -73,16 +73,16 @@ Three resistant beds form cliffs separated by sloping terraces. The dusty terrac
 
 ## The plateau and the lava tube
 
-- **The hot springs**: a pale silica mound on the plateau's west edge where the last lava met the wet inlet. Rootless cones cluster nearby.
+- **The hot springs**: a pale silica mound on the plateau's west edge where the last lava met wet ground. Rootless cones cluster nearby.
 - **The lava tube** winds southwest from the foothills under the plateau. The passage pinches and widens around a roughly 18 m span. Its floor descends from +285 m at the first skylight to +237 m where lava once poured toward the lake.
   - **Lake outlet** [2540, 770] opens south into a flared channel on the slope.
-  - **First skylight** [2705, 1020] is the lower one and the overhead photo target, about 16 m across.
+  - **First skylight** [2705, 1020] is the lower one, about 16 m across. Ginny hangs a probe in both at night.
   - **Second skylight** [3000, 1155] is the upstream one, about 14 m across. Descend here to reach the ice.
   - **Ice patch** [3075, 1175]: shaded ice under intact rock.
   - **The cave-in** [3155, 1232] blocks the upstream passage beneath the foothills. The floor rises over the last 40 m. The photo site is on level ground 55 m before the collapse.
 - **Construction** — The streamed plateau spans the tube except at the two broken skylights and the outlet. The banks slope into a fan of debris at the mouth, and both skylights have slumped rims. The height field follows the floor. `game/tube.ts` builds a variable arch and the skylight walls on the same metre grid as the terrain. Rapier uses the arch for ceiling strikes and the plateau surface for landings above. `scene/basalt.ts` shades the pitted rock, low flow marks and ice. Sun and sky light fall off under cover. The landing lamp still lights the rock at night.
 - Skylights stay warmer than the ground at night and breathe vapour (the night mission).
-- Also on the plateau: patterned polygonal ground (shallow ice, the radar lesson), a lava channel from the foothills toward the dry river beside the river channel, dark olivine sand between flows.
+- Also on the plateau: patterned polygonal ground over a buried sheet of ice about 90 m across (the radar lesson) and dark olivine sand between flows. The river and the last lava left no channel up here: only gravel and the rootless cones mark them.
 
 ## Foothills
 
@@ -134,7 +134,7 @@ Broad sheets of dark sand, orange gravel and patches of fractured rock cover the
 - **The crater**: about 960 m across, with an uneven rim near +34 m. Broad spurs and shallow gullies rise to a steeper upper wall. Broken bedrock and loose blocks line the lip, with faint beds visible on short stretches of exposed rock. The outer approach rises gently and rounds over a rough crest. Fractured rock drops about 10 m at roughly 65° on exposed sections, with lower, softer stretches between projecting blocks. The face runs directly into darker talus that eases down to the floor. Nearby terrain and collision tiles use a half-metre grid to resolve these faces. Low rolls cross the −34 m floor. Fractured peaks rise about 20 m near the centre. A small impact crater about 40 m across sits 135 m east of centre at [−1185, 550]. Randomly scattered ridges and craters stay clear of the bowl. Lobate ejecta to the south-east (the ground was icy or muddy when it formed). The crater floor mission's landing is on the floor's east side, about 335 m from Percy on the lip, so a stock pack makes the trip with a charge on the floor. The stock radio (280 m) reaches Percy from the wall below the lip, where the wall photos are taken, but not from the floor; the floor missions there bring samples, not files.
 - **Pad features**, along Percy's first drive: ventifacts and the mission's dust-devil track within about 200 m of the pad, the basalt drift about 290 m out just short of stop 1.
 - **Features on the flats**, around Percy's first science area: the spherule patch beside the stop-1 hummock, then, well east of the drive toward the hills, the float rock [−130, 400] and a pedestal crater [−95, 510]. Mission sites sit within about 160 m of where Percy waits for them (`holdAt`). The flats region reaches north-west to cover them; the hills start just north. Neither the ventifacts nor the spherules are one-offs: smaller wind-cut clusters dot the pad area (`outcropVentifactRocks`, solid) and smaller dark spherule stains the flats (`spheruleStains`, visual only); the mission's are the biggest. The float rock stays alone: a meteorite is the odd one out.
-- **Finding landmarks.** Mission targets have a readable look: the first hill for the first accuracy landing, Percy's pad, a dust-devil track, stains, rocks, veins, walls, ledges and the plunge pool. The a'a photo points carry drawn blocks. Drawn looks live in `src/config/sites.ts` (`siteStains`, `siteScatters`) and `src/scene/SiteFeatures.tsx`.
+- **Finding landmarks.** Mission targets have a readable look: the first hill for the first accuracy landing, Percy's pad, a dust-devil track, stains, rocks, veins, walls, ledges and the plunge pool. Clusters of black blocks mark Percy's track through the a'a. Stains stay near the colour of the ground round them, with ragged edges: a pale or round one reads as paint. Drawn looks live in `src/config/sites.ts` (`siteStains`, `siteScatters`) and `src/scene/SiteFeatures.tsx`.
 
 ## Resource deposits
 

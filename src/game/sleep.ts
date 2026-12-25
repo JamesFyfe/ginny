@@ -11,6 +11,7 @@ import { timeTuning } from '../config/time.ts'
 import { heatingWatts } from './cold.ts'
 import {
   chargingFromPercy,
+  darkWakeSeconds,
   percyChargeWatts,
   sendRemainingSeconds,
   pressingStorm,
@@ -20,10 +21,12 @@ import {
 } from './campaign.ts'
 import { panelFactor } from './dust.ts'
 import { analysisEtaSeconds, canCollect } from './lab.ts'
+import { crossingTime, crossingToFilm, crossingWakeSeconds } from './phobosMission.ts'
 import { batteryFraction, stepBattery } from './power.ts'
 import { roverDrivePlan, roverNextPark, type CraftNearRover } from './rover.ts'
 import { clockAt, formatLocalTime, sunAt, sunFactor } from './time.ts'
 import { powerFor } from './upgrades.ts'
+import { loadingCargo, waitsFor } from './winch.ts'
 
 export type SleepOffer = {
   goal: SleepGoal
@@ -112,8 +115,8 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
   const long = (gameSeconds: number) => anytime || gameSeconds / Math.max(rate, 1e-6) >= campaignTuning.promptMinRealSeconds
   const now = campaign.absSeconds
   const offers: SleepOffer[] = []
-  // Percy's arm is collecting a sample: a few seconds, not to be slept through.
-  if (context.onPad === true && canCollect(campaign)) return offers
+  // Percy's arm is collecting a sample, or it is hanging cargo on the winch: a few seconds, not to be slept through.
+  if (context.onPad === true && (canCollect(campaign) || loadingCargo(campaign))) return offers
 
   // A dust storm: nothing else is worth waiting for, and nothing can be flown until it is over.
   const storm = pressingStorm(campaign)
@@ -127,13 +130,35 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
     return offers
   }
 
+  // Phobos is about to cross the sun: every sleep would end at once.
+  const crossing = crossingWakeSeconds(campaign)
+  if (crossing === 0) return offers
+  const film = crossingToFilm(campaign)
+  if (crossing != null && film && long(crossing)) {
+    offers.push({
+      goal: 'crossing',
+      reason: `Phobos crosses the sun at ${crossingTime(film)}`,
+      action: 'Sleep until just before the crossing',
+      gameSeconds: crossing,
+    })
+  }
+
+  // The mission on the board wants the night: until dark for its next step, or until morning for gear left out.
+  const waits = waitsFor(campaign)
+  const untilDark = waits === 'dark' ? darkWakeSeconds(now) : null
+  if (untilDark != null && long(untilDark)) {
+    offers.push({ goal: 'dark', reason: 'The next step needs the night', action: 'Sleep until dark', gameSeconds: untilDark })
+  }
+
   const evening = eveningOrNight(now)
   const morning = sunriseWakeSeconds(now)
-  if (anytime || (evening && long(morning))) {
+  if (anytime || waits === 'morning' || (evening && long(morning))) {
     const dark = sunAt(now, timeTuning).elevation <= 0
     offers.push({
       goal: 'sunrise',
-      reason: !evening
+      reason: waits === 'morning'
+        ? 'The gear on the ground needs a night'
+        : !evening
         ? ''
         : dark
           ? 'Night · nothing charges from the sun until morning'

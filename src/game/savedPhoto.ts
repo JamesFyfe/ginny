@@ -168,6 +168,8 @@ export function savedPhotoFor(
   photos: readonly PhotoRecord[] | undefined,
 ): PhotoRecord | undefined {
   const shot = def.shots[index]
+  // A picture of what the rotor wash has just uncovered cannot have been taken before it did.
+  if (def.shots.slice(0, index).some((earlier) => earlier.work?.kind === 'clear')) return undefined
   if (!photos?.length || !shot || !takesSavedPhoto(shot) || !openShots(def, state).includes(index)) return undefined
   for (let i = photos.length - 1; i >= 0; i--) {
     const photo = photos[i]

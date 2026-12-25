@@ -30,6 +30,8 @@ export type StormState = {
   at: number | null
   /** Where the one under way blows from, degrees clockwise from north. */
   fromDeg: number
+  /** One has blown over Percy and dusted its cameras, and the rescue has yet to open (campaign.ts dustCameras). */
+  dusted?: boolean
 }
 
 /** The storm right now. */

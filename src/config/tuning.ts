@@ -211,6 +211,15 @@ export const cameraTuning = {
    */
   lookPitchMin: -1.4,
   lookPitchMax: 1.05,
+  /**
+   * With a load out on the winch, the chase camera goes back and up, and aims lower, by these
+   * shares of the line, so Ginny, the load and the ground under it stay in the picture.
+   */
+  winchBack: 0.75,
+  winchUp: 0.45,
+  winchDown: 0.45,
+  /** How fast it makes room for the line, 1/s. */
+  winchEase: 3,
   /** Lowest the chase camera sits above the ground, metres. */
   groundClearance: 0.25,
   /** Metres the chase camera moves in toward Ginny per metre the orbit would put it underground. */

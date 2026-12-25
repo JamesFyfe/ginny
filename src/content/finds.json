@@ -1,13 +1,15 @@
 [
-  { "id": "route-split", "text": "Percy has stopped short of the butte. The drivers can't see which side is safe." },
-  { "id": "pebbles", "text": "Percy's abrasion shows rounded pebbles cemented in the rock." },
-  { "id": "shore-carbonate", "text": "Percy's core has a pale crust of carbonate, the kind that forms along a shore." },
+  { "id": "route-split", "text": "Percy has stopped at the fork below the butte." },
+  { "id": "pebbles", "text": "Percy ground through the surface of a rock and found rounded pebbles inside." },
+  { "id": "shore-carbonate", "text": "Percy's core has a pale crust of carbonate." },
   { "id": "sinter-texture", "text": "Percy's close-up shows fine, wrinkled layers in the pale rock." },
   { "id": "the-tone", "text": "Percy's microphone picked up a faint tone every few seconds between laser clicks." },
   { "id": "tone-summit", "text": "The tone is strongest towards the summit of the volcano." },
   { "id": "olivine-sand", "text": "Percy found green olivine crystals in the rock.", "material": "olivine-sand" },
   { "id": "hematite", "text": "Percy uncovered grey hematite nodules.", "material": "hematite" },
   { "id": "opal", "text": "Percy's core contains bands of opal.", "material": "opal" },
-  { "id": "stuck-stair", "text": "Percy is stuck on the ramp. Photograph the front-left wheel and both ends of the rover." },
-  { "id": "dust-devil", "text": "Dust devil near Percy. Photograph it before it fades. Keep clear of the column." }
+  { "id": "stuck-stair", "text": "Percy's front-left wheel is stuck on the ramp." },
+  { "id": "dust-devil", "text": "Dust devil near Percy. Keep clear of the column." },
+  { "id": "dusty-cameras", "text": "The storm coated Percy's cameras with dust. The drivers have stopped the rover." },
+  { "id": "phobos-sun", "text": "Phobos will cross the sun at {time}. The crossing lasts about 20 seconds." }
 ]

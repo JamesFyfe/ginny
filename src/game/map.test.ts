@@ -326,12 +326,11 @@ describe('map layout', () => {
     }
   })
 
-  it('drains through the canyon entrance onto the lake bed and joins the wash above the falls', () => {
+  it('drains through the canyon entrance onto the lake bed and climbs to the plateau above the falls', () => {
     for (let x = -360; x <= 100; x += 5) {
       expect(heightAt([x, 1560 + 0.21 * (x + 360)])).toBeLessThan(21)
     }
     const { stations } = mapLayout.canyons[0]
-    expect(stations.at(-1)!.at).toEqual(mapLayout.troughs[0].points.at(-1))
     let previous = heightAt([1640, 1990])
     for (const station of stations.filter((s) => s.at[0] > 1640)) {
       const height = heightAt(station.at)
@@ -372,7 +371,6 @@ describe('map layout', () => {
         expect(station.at[axis]).toBeGreaterThan(previous)
         expect(station.rimHalfWidth).toBeGreaterThan(station.halfWidth)
         previous = station.at[axis]
-        // Troughs such as the dry river may dip a little into the floor where they meet it.
         expect(Math.abs(heightAt(station.at) - station.floor), `${canyon.name} at ${station.at}`).toBeLessThan(1)
         expect(station.rim).toBeGreaterThan(station.floor)
       }

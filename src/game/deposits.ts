@@ -100,7 +100,7 @@ export function takeDepositSample(campaign: Campaign, deposit: Deposit): Campaig
     ...campaign,
     carried: [...campaign.carried, { sampleId: deposit.material, missionId: '', depositId: deposit.id }],
     deposits: { ...campaign.deposits, [deposit.id]: (campaign.deposits[deposit.id] ?? 0) + 1 },
-    hint: `${materialName(deposit.material)} in the sample box. Stop the rotors on Percy's pad for automatic pickup.`,
+    hint: `${materialName(deposit.material)} in the sample box. Land on Percy's pad for automatic pickup.`,
     hintId: campaign.hintId + 1,
   }
 }

@@ -12,6 +12,7 @@ import { UpdateLog } from './Updates.tsx'
 import { closeMenu, openMenu, requestReset, requestUnstick, useMenu, type MenuPage } from './menu.ts'
 import { captureMouse } from './pointer.ts'
 import { keepFlightKeys } from './ui.ts'
+import { toggleWinchTrial, useWinchTrial } from './winch.ts'
 
 const keyboard: ReadonlyArray<[string, string]> = [
   ['W / S', 'Pitch forward / back'],
@@ -21,7 +22,9 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['Left Shift', 'Reduce power or stop rotors on the ground'],
   ['C', 'Switch chase / onboard camera'],
   ['P', 'Take an onboard photo or an instrument reading'],
+  ['V', 'In the onboard camera, start / stop recording a clip (up to 30 s)'],
   ['F', 'Scoop while landed, or drill while landed or hovering low'],
+  ['B', 'Hold to lower what hangs on the winch, let go to wind it in (once fitted)'],
   ['E', "Open the workshop on Percy's pad with the rotors stopped"],
   ['L', 'Landing light on / off (once fitted)'],
   ['R', "Open Percy's store and material guide. Time keeps running."],
@@ -32,7 +35,7 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['G', 'Mark every resource deposit in range (needs a Resource scanner)'],
   ['Wheel or = / -', 'Zoom the onboard camera (4× with the Telephoto lens, 8× with the Long lens)'],
   ['N', 'Mute / unmute sound and music'],
-  ['V', 'Sandbox: free fly camera on / off (WASD, Space/E up, Q down, Shift faster, wheel sets speed)'],
+  ['V', 'Sandbox, from the chase camera: free fly camera on / off (WASD, Space/E up, Q down, Shift faster, wheel sets speed)'],
   ['Click the view', 'Capture the mouse and fly'],
   ['Mouse', 'Orbit the chase camera / tilt the onboard camera'],
   ['↑ / ↓', 'Switch missions'],
@@ -46,7 +49,9 @@ const gamepad: ReadonlyArray<[string, string]> = [
   ['Triggers', 'Power up / down'],
   ['Y', 'Switch camera'],
   ['X', "Onboard camera takes a photo. Chase view samples or opens the workshop on the pad with rotors stopped."],
+  ['Left bumper', 'Onboard camera starts / stops recording a clip'],
   ['A', 'Assisted / manual flight'],
+  ['Right bumper', 'Hold to lower the winch, let go to wind it in'],
   ['D-pad up / down', 'Switch missions'],
   ['B', 'Restart from before the last flight'],
 ]
@@ -148,7 +153,6 @@ export function Menu() {
                 </button>
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={unstick}>
                   Unstick Ginny
-                  <small className="menu-sub"> · moves her to clear ground</small>
                 </button>
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('gallery')}>
                   Gallery
@@ -164,6 +168,7 @@ export function Menu() {
                 <SandboxToggle />
                 <FreeFlyToggle onPick={resume} />
                 <StormButton onPick={resume} />
+                <WinchButton onPick={resume} />
                 <button type="button" className="secondary danger" onMouseDown={keepFlightKeys} onClick={() => setPage('restart')}>
                   Restart game
                 </button>
@@ -251,6 +256,26 @@ function FreeFlyToggle({ onPick }: { onPick: () => void }) {
     >
       {on ? 'Free fly camera: on' : 'Free fly camera: off'}
       <small className="menu-sub"> · move the camera anywhere, no fog (V)</small>
+    </button>
+  )
+}
+
+/** Sandbox: hangs a load on Ginny wherever she is, to try the winch, and drops it again. */
+function WinchButton({ onPick }: { onPick: () => void }) {
+  const sandbox = useSandbox((state) => state.on)
+  const on = useWinchTrial((state) => state.on)
+  if (!sandbox) return null
+  return (
+    <button
+      type="button"
+      className="secondary"
+      onMouseDown={keepFlightKeys}
+      onClick={() => {
+        toggleWinchTrial()
+        onPick()
+      }}
+    >
+      {on ? 'Drop the load' : 'Try the winch'}
     </button>
   )
 }

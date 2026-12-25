@@ -1,5 +1,6 @@
 import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { timeTuning } from '../config/time.ts'
+import { cargoTuning, winchTuning } from '../config/winch.ts'
 import { panelFactor } from '../game/dust.ts'
 import { batteryFraction, chargeRateWatts } from '../game/power.ts'
 import { focusedSearchArea, searchMark } from '../game/finding.ts'
@@ -158,6 +159,7 @@ export function Hud() {
         wind={airAt(live.absSeconds, storm, devilAirAt(live.missions, live.absSeconds, { x: hud.craftX, z: hud.craftZ }))}
       />
       {hud.crashed ? null : toneLine(live, hud)}
+      {hud.crashed ? null : winchLine(hud)}
       {hud.crashed ? null : scannerLine(live, scan)}
       {hud.crashed ? null : roverLine(live, hud.grounded, hud.roverDistance, hud.onPad)}
       {sampleLines(live)}
@@ -201,6 +203,18 @@ function roverLine(live: Campaign, grounded: boolean, roverDistance: number, onP
   }
   if (activity) return <p className="hud-meta hud-rover">Percy is {roverScienceText[activity.site.kind].doing}</p>
   return null
+}
+
+/** With something on the winch or the line out: what hangs there, how much line is out and how high the load is. */
+function winchLine({ winch }: Pick<HudState, 'winch'>) {
+  if (!winch || (!winch.cargo && winch.length < winchTuning.slungLength)) return null
+  const { cargo } = winch
+  const what = cargo ? (cargo.left > 1 ? `${cargo.left} ${cargoTuning[cargo.kind].plural}` : cargoTuning[cargo.kind].name) : 'hook'
+  return (
+    <p className="hud-meta hud-winch" title="Hold B to lower it. Let go to wind it in.">
+      <kbd>B</kbd> {what[0].toUpperCase() + what.slice(1)} · line {winch.length.toFixed(1)} m · {winch.resting ? 'on the ground' : `${winch.height.toFixed(1)} m up`}
+    </p>
+  )
 }
 
 /** The sample box, and what Percy's lab is working on. */

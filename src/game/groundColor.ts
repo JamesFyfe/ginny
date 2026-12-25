@@ -257,7 +257,11 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
 
   for (const mound of tone.mounds) {
     const t = Math.hypot((x - mound.p.x) / mound.rx, (z - mound.p.z) / mound.ry)
-    if (t < 1.2) vertex.lerp(mound.color, Math.min(1, (1.2 - t) * 2) * 0.7)
+    if (t >= 1.5) continue
+    // The crust has worn through in places and thins out unevenly round the foot.
+    const wear = fbm(x, z, 38, 3, 915)
+    const crust = 1 - smoothstep(0.3, 1.15, t + 0.45 * wear + 0.2 * fbm(x, z, 9, 2, 916))
+    vertex.lerp(mound.color, crust * (1 - smoothstep(1.1, 1.5, t)) * 0.5)
   }
 
   for (const crater of map.craters) {
@@ -267,7 +271,7 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
 
   if (slope < 0.28) vertex.lerp(tints.scoured, 0.68 * channelGravel(x, z, height, map))
 
-  // The sedimentary layers disappear under the volcanic table east of the wash.
+  // The sedimentary layers disappear under the volcanic table east of the canyon head.
   const head = map.canyons[0]?.stations.at(-1)
   plateau *= head ? 1 - smoothstep(head.p.x, head.p.x + 230, x) : 0
   // The layered hills are the same beds, left standing out on the plain.

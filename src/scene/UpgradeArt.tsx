@@ -134,6 +134,16 @@ const drawings: Record<UpgradePart, ReactNode> = {
       <path d="M14 54h12M32 52h18" stroke={dim} />
     </>
   ),
+  winch: (
+    <>
+      <path d="M12 12h40" />
+      <rect x="22" y="14" width="20" height="10" rx="2" fill={accent} stroke={accent} />
+      <path d="M27 14v10M32 14v10M37 14v10" />
+      <path d="M32 24v16" stroke={accent} />
+      <path d="M27 40h10l4 12H23z" />
+      <path d="M14 58h36" stroke={dim} />
+    </>
+  ),
   flashlight: (
     <>
       <path d="M10 14h44" />

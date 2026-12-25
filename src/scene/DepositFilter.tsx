@@ -10,6 +10,7 @@ import { filterOutlines } from '../game/waypoints.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { cameraDetached } from './freeFly.ts'
 import { filterOverlay } from './filterOverlay.ts'
+import { recordingNow } from './recording.ts'
 import { useFlightHud } from './hud.ts'
 
 /** What each ring mesh carries in userData. */
@@ -74,7 +75,7 @@ export function DepositFilter() {
     if (!root) return
     const hud = useFlightHud.getState()
     const live = useCampaign.getState().live
-    const on = hud.cameraMode === 'drone' && !hud.crashed && !cameraDetached() && hasMineralFilter(live.owned) && hud.view != null
+    const on = hud.cameraMode === 'drone' && !hud.crashed && !cameraDetached() && !recordingNow() && hasMineralFilter(live.owned) && hud.view != null
     root.visible = on
     if (!on || !hud.view) return
     const now = clock.elapsedTime

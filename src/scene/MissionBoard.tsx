@@ -23,6 +23,7 @@ import {
   judgeSide,
   sideName,
   expiresAt,
+  makesFile,
   shotRadius,
   missionById,
   missions,
@@ -56,6 +57,7 @@ import { celebrateCompletion, clearInsightFlight, holdInsight, landInsight, useI
 import { missionStory } from '../game/debrief.ts'
 import chapters from '../content/chapters.json'
 import { liveGoal } from './GoalCard.tsx'
+import { workReadout } from './workReadout.ts'
 
 type Step = {
   key: string
@@ -209,8 +211,9 @@ function listRank(def: MissionDef): number {
 }
 
 /** The chapter the job belongs to: the place, and the question the team is after there. */
-function cardLabel(def: MissionDef): string {
-  const chapter = chapters[def.stop]
+function cardLabel(def: MissionDef, state: MissionState): string {
+  // An urgent event can come up anywhere: the place is where Percy was when it did.
+  const chapter = chapters[def.urgent ? (state.availableStop ?? def.stop) : def.stop]
   return def.urgent ? `Urgent · ${chapter.place}` : `${chapter.place} · ${chapter.question}`
 }
 
@@ -326,7 +329,7 @@ function MissionWhy({ id }: { id: string }) {
 }
 
 /**
- * Finished and expired missions, folded away; each opens to its briefing and
+ * Finished and expired missions, folded away; each opens to its objective and
  * what it paid.
  */
 function MissionHistory({ items }: { items: { state: MissionState; def: MissionDef }[] }) {
@@ -349,7 +352,7 @@ function MissionHistory({ items }: { items: { state: MissionState; def: MissionD
                 </span>
               </summary>
               <MissionWhy id={def.id} />
-              <p>{def.briefing}</p>
+              <p>{def.objective}</p>
             </details>
           </li>
         ))}
@@ -402,11 +405,11 @@ function MissionCard({
   return (
     <div className={def.urgent ? 'mission-urgent-card' : undefined}>
       <header className="mission-head">
-        <span className="label">{cardLabel(def)}</span>
+        <span className="label">{cardLabel(def, state)}</span>
         <h2>{def.title}</h2>
       </header>
       <MissionWhy id={def.id} />
-      <p className="mission-brief">{def.briefing}</p>
+      {def.briefing && <p className="mission-brief">{def.briefing}</p>}
       {def.urgent === 'rescue' ? <p className="mission-expiry">Percy will wait. No time limit.</p> : null}
       {expiry != null ? (
         <p className="mission-expiry">{`Gone in ${formatDuration(expiry)}`}</p>
@@ -581,7 +584,7 @@ function checklist(
   })
   if (def.sample) steps.push(...sampleSteps(def, live))
   // Arrive shots and samples make no file, so a mission of only those has nothing to send.
-  if (!def.shots.every((shot) => shot.arrive || shot.sample)) {
+  if (def.shots.some(makesFile)) {
     steps.push({
       key: 'send',
       label: 'Send to Percy',
@@ -593,7 +596,7 @@ function checklist(
   const current = steps[next]
   if (current && !current.done && current.key.startsWith('shot-')) {
     const index = Number(current.key.slice(5))
-    if (open.has(index)) current.value = shotReadout(def.shots[index]!, hud, rover, live)
+    if (open.has(index)) current.value = shotReadout(def.shots[index]!, hud, rover, live) ?? workReadout(def, index, hud, live)
     // Any order round the crater: the reading goes on the part she is looking at.
     const seen = def.shots[index].part && hud.cameraMode === 'drone' ? craterPartInView(hud.view ?? undefined)?.part : undefined
     const looking = seen ? def.shots.findIndex((shot, i) => shot.part === seen && open.has(i)) : -1
@@ -642,11 +645,10 @@ function SavedPhotoOffer({ missionId, index, photoId }: { missionId: string; ind
 function sampleSteps(def: MissionDef, live: Campaign): Step[] {
   const stage = sampleStage(live, def)
   const analysis = live.analyses.find((item) => item.missionId === def.id)
-  const name = def.sample?.name ?? 'sample'
   return [
     {
       key: 'hand-over',
-      label: stage === 'carried' && collecting(live) ? 'Percy is collecting the sample' : `Deliver ${name.toLowerCase()} to Percy`,
+      label: stage === 'carried' && collecting(live) ? 'Percy is collecting the sample' : "Deliver the sample to Percy's pad",
       done: stage === 'analysing' || stage === 'analysed',
     },
     {
@@ -689,6 +691,8 @@ function shotReadout(
   rover: { x: number; z: number },
   live: Campaign,
 ): Step['value'] {
+  // Worked steps read out through workReadout.ts once she is there.
+  if (shot.work) return undefined
   const devil = shot.frame === dustDevilFrame ? dustDevilSubject(dustDevilAt(live.missions, live.absSeconds)) : undefined
   if (shot.frame === dustDevilFrame && !devil) return { text: 'Broken up', good: false }
   const rendezvous = shot.frame === 'rover' && shot.site ? siteById(shot.site) : undefined
@@ -706,7 +710,7 @@ function shotReadout(
   }
   if (shot.check === 'reach') {
     const height = shot.reachAgl ?? 0
-    return hud.airborne ? { text: `${hud.agl.toFixed(1)} / ${height} m`, good: hud.agl >= height } : { text: `Climb to ${height} m`, good: false }
+    return hud.airborne ? { text: `${hud.agl.toFixed(1)} / ${height} m`, good: hud.agl >= height } : undefined
   }
   if (shot.check === 'charge') {
     const percent = Math.round(batteryFraction(live.batteryWh, powerFor(live)) * 100)

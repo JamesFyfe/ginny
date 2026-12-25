@@ -28,6 +28,7 @@ import { StormCard } from './scene/StormCard.tsx'
 import { SleepPrompt, SleepVeil } from './scene/Sleep.tsx'
 import { Pickup } from './scene/Pickup.tsx'
 import { DebriefWindow } from './scene/Debrief.tsx'
+import { RadarScope } from './scene/RadarScope.tsx'
 import { Hint, Updates } from './scene/Updates.tsx'
 import { Viewfinder } from './scene/Viewfinder.tsx'
 import { useLoading } from './state/loading.ts'
@@ -88,6 +89,7 @@ export default function App() {
             <StormCard />
             <SleepPrompt />
             <FlyPrompt />
+            <RadarScope />
           </div>
           <Hud />
           <div className="side">

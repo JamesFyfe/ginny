@@ -30,6 +30,13 @@ export const roverTuning = {
    */
   speed: 0.75 / timeTuning.clockRate,
   /**
+   * For a driving picture Percy waits this far short of its site, metres along the route, and
+   * rolls on to it only while Ginny films it: about 40 s of driving, for a clip of 8.
+   */
+  photoWaitMetres: 40,
+  /** Ginny is filming Percy, for that, within this many metres of it. */
+  filmedWithin: 150,
+  /**
    * Local hours, from time.ts clockAt. The rover only rolls inside this window.
    * Sleep-until-morning wakes just before the window opens (campaignTuning.morningLeadHours);
    * it closes at 18:00, a little before sunset (about 18:15), and the sleep is offered
@@ -652,7 +659,7 @@ export const roverChassisTuning = {
    * front-left wheel, dug in, slips `slipSpeed`, m/s at the tread, the others `othersShare` of it.
    * Real seconds and metres. Only in drive hours, and only seen from within `seenWithin`.
    */
-  stuck: { every: 8, on: 2.6, ramp: 0.7, slipSpeed: 0.9, othersShare: 0.12, sink: 0.07, heave: 0.01, seenWithin: 90 },
+  stuck: { every: 6, on: 2.6, ramp: 0.7, slipSpeed: 0.9, othersShare: 0.12, sink: 0.07, heave: 0.01, seenWithin: 90 },
   /** Puffs a second off each driving wheel at cruise, and off the slipping one. */
   dust: { driving: 2.2, slipping: 42, seenWithin: 45 },
 } as const
@@ -738,6 +745,7 @@ export const installAreas: Record<UpgradePart, InstallArea> = {
   spectrometer: 'body',
   scoop: 'body',
   radar: 'body',
+  winch: 'body',
   flashlight: 'body',
   // The Sample rack goes on Percy's own deck; the arm still makes its passes over Ginny for now.
   rack: 'body',

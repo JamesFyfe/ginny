@@ -31,6 +31,25 @@ export const urgentEvents: readonly UrgentEventDef[] = [
   { find: 'dust-devil', leg: 3, at: 0.7 },
 ]
 
+/**
+ * Urgent events that follow the weather or the sky instead of a place on the drive
+ * (docs/missions.md). `minStop`: not before Percy has reached this stop.
+ */
+export type ConditionEventDef = {
+  find: string
+  when: 'storm-passed' | 'phobos-crossing'
+  minStop: number
+  /** A rescue: Percy stops where it is until every rescue mission the find opens is complete. */
+  stuck?: boolean
+}
+
+export const conditionEvents: readonly ConditionEventDef[] = [
+  // The first storm to blow over Percy leaves dust on its cameras (campaign.ts dustCameras).
+  { find: 'dusty-cameras', when: 'storm-passed', minStop: 2, stuck: true },
+  // Phobos crosses the sun some minutes from now (src/game/phobosMission.ts).
+  { find: 'phobos-sun', when: 'phobos-crossing', minStop: 8 },
+]
+
 /** Wind is felt in real seconds on screen; the devil's drift is in game seconds, so speeds divide by this. */
 const realSecond = timeTuning.clockRate
 

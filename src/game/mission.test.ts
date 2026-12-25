@@ -79,6 +79,14 @@ const minimal = {
 }
 
 describe('parseMissions', () => {
+  it('allows steps without a briefing and keeps an objective for the log', () => {
+    const [stepsOnly] = parseMissions([{ ...minimal, briefing: undefined }])
+    expect(stepsOnly.briefing).toBeUndefined()
+    expect(stepsOnly.objective).toBe(minimal.objective)
+    expect(parseMissions([{ ...minimal, objective: undefined }])[0].objective).toBe(minimal.briefing)
+    expect(() => parseMissions([{ ...minimal, briefing: undefined, objective: undefined }])).toThrow(/objective/)
+  })
+
   it('fills defaults: stop 0, no requirements, ordered, airborne shots', () => {
     const [parsed] = parseMissions([minimal])
     expect(parsed).toMatchObject({ stop: 0, requires: [], upgrades: [], ordered: true })
@@ -180,7 +188,7 @@ describe('parseMissions', () => {
   })
 
   it('ships every mission against real sites', () => {
-    expect(missions).toHaveLength(42)
+    expect(missions).toHaveLength(44)
     for (const mission of missions) {
       expect(mission.purpose.length, mission.id).toBeGreaterThan(0)
       for (const shot of mission.shots) {
@@ -190,14 +198,22 @@ describe('parseMissions', () => {
           expect(shot).toMatchObject({ landed: Boolean(shot.arrive && !shot.check), bytes: 0 })
           continue
         }
+        // The rotor wash and the winch leave nothing to send.
+        if (shot.work?.kind === 'clear' || shot.work?.kind === 'winch') {
+          expect(shot).toMatchObject({ landed: false, bytes: 0 })
+          continue
+        }
         expect(shot.bytes).toBeGreaterThan(0)
       }
     }
     expect(def('ventifacts').shots.map((shot) => shot.site)).toEqual(['ventifacts', 'tracks-2'])
     expect(def('butte-lookout')).toMatchObject({ stop: 2, requires: ['rounded-pebbles'], upgrades: [] })
-    // The float rock is a picture only, from the ground or the air; the spherules are a sample only.
+    // The float rock is cleared by the rotor wash, then a picture from the ground or the air; the spherules are a sample only.
     expect(def('float-rock')).toMatchObject({ upgrades: [], requires: ['route-bend'] })
-    expect(def('float-rock').shots).toEqual([expect.objectContaining({ orLanded: true, landed: false, reach: 10 })])
+    expect(def('float-rock').shots).toEqual([
+      expect.objectContaining({ work: { kind: 'clear', seconds: 10 } }),
+      expect.objectContaining({ orLanded: true, landed: false, reach: 10 }),
+    ])
     expect(def('ventifacts').shots[1]).toMatchObject({ minAgl: 20, reach: 35 })
     expect(def('spherule-patch').shots).toEqual([expect.objectContaining({ sample: 'scoop' })])
     expect(def('land-on-pad').shots[0]).toMatchObject({ arrive: true, fromPad: true })
@@ -337,7 +353,7 @@ describe('judgeShot', () => {
   it('never takes a picture for an arrive shot: landing in the circle is the shot', () => {
     const hop = def('first-hop')
     const site = sites['first-hop']
-    expect(hop.shots).toEqual([{ label: 'Land on the hill', site: 'first-hop', radius: 9, landed: true, arrive: true, bytes: 0 }])
+    expect(hop.shots).toEqual([{ label: 'Land on the flat summit', site: 'first-hop', radius: 9, landed: true, arrive: true, bytes: 0 }])
     expect(judgeShot(hop.shots[0], landedCtx(site.x + 1, site.z))).toMatchObject({ reason: 'arrive' })
   })
 
@@ -449,7 +465,7 @@ describe('framing', () => {
     const parsed = parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'rover', overhead: true }] }])
     expect(parsed[0]?.shots[0]).toMatchObject({ frame: 'rover', overhead: true })
     expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, overhead: true }] }])).toThrow(/needs a framed subject/)
-    expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'flag' }] }])).toThrow(/must be "rover", "site", "dust-devil" or "none"/)
+    expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'flag' }] }])).toThrow(/must be "rover", "site", "dust-devil", "phobos" or "none"/)
   })
 
 })

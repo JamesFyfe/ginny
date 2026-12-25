@@ -19,6 +19,7 @@ import {
 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { skyLook } from '../config/graphics.ts'
+import { skyBodyLook } from '../config/skyBodies.ts'
 import { stormLook } from '../config/storm.ts'
 import type { SkyGrade } from '../game/time.ts'
 import { cloudOpacity, dustChurn } from './clouds.ts'
@@ -44,6 +45,8 @@ export const skyUniforms = {
   stars: uniform(0),
   /** HDR brightness of the sun's disc; 0 once it has set. */
   sunDisc: uniform(0),
+  /** 0..1: how far a moon is over the disc (skyBodies.ts). */
+  sunCovered: uniform(0),
   sunColor: uniform(new Color()),
   /** The ground as the environment light sees it from above: albedo times the light on it. */
   ground: uniform(new Color()),
@@ -125,7 +128,9 @@ export const skyDome = Fn(([dir]: [Vec3Node]) => {
   const disc = smoothstep(float(1 - (radius * 1.2) ** 2 / 2), float(1 - (radius * 0.8) ** 2 / 2), mu)
   // The disc is so bright that a trace of it would still show: it is gone well before the dust is at its thickest.
   const shown = smoothstep(0, 0.6, u.storm).oneMinus()
-  const color = skyBase(dir).add(u.sunColor.mul(disc.mul(u.sunDisc).mul(shown)))
+  // With Phobos across it the disc is dimmed, so the dark shape is not lost in the glare.
+  const bright = mix(u.sunDisc, min(u.sunDisc, float(skyBodyLook.coveredDisc)), u.sunCovered)
+  const color = skyBase(dir).add(u.sunColor.mul(disc.mul(bright).mul(shown)))
   // High ice still catches sunlight briefly after sunset, especially toward the sun.
   const lit = smoothstep(-0.17, 0.04, u.sunDirection.y)
   const forward = smoothstep(0.3, 1, mu)

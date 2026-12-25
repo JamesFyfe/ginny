@@ -32,13 +32,16 @@ npm run music:build  # one file that opens from disk: music-player/dist/index.ht
 - G pulses the Resource scanner, once Percy has fitted one, from any view: a ring sweeps out from Ginny, and every deposit with samples left within its range (150 m, or 400 m with the Long-range scanner) and in sight, not behind a hill, is marked in the world, on the compass and on the map for 90 s. It recharges for 8 s. A line on the HUD shows whether it is ready and what the last scan found.
 - M opens the map: the whole area from above, sharp where Ginny has been and blurred elsewhere, with Ginny, Percy, the stops it has reached, a shaded mission search area and waypoints. Drag to pan, wheel to zoom, click a waypoint to remove it. The clock keeps running.
 - P takes a photo, only in the onboard camera view, so what is on screen is what is shot. Parked on the pad on the rover's deck with the rotors stopped, E opens the rover workshop; Esc or its × closes it. Opening the workshop does not stop Percy. F takes samples (a mission's, or a resource deposit's). Parked on Percy's pad with the rotors stopped, Percy takes a carried sample on its own. Percy (Perseverance) carries Ginny on its pad as it drives, and its arm blows the dust off Ginny's panel in a few seconds. Arrow Up / Down (or the d-pad) switch between the current job and urgent events.
+- V in the onboard camera view starts and stops recording a clip, up to 30 s. Clips are kept in the gallery with the photos, and some missions ask for one.
+- B held lowers the winch, once Percy has fitted one; let go and it winds in. Percy hangs a mission's cargo on it while Ginny stands on the pad with the rotors stopped.
+- Hover low to blow dust off rocks, the ground and Percy's cameras. The ground radar has no key: fly low and slow near a survey, and it draws what is underground.
 - L switches the landing light on and off, once Percy has fitted one. At night photos come out black without it.
 - R opens Resources anywhere: Percy's store against its slots, every material, where it is found and which upgrades use it, and a discard button to make room. The clock keeps running, so read it while charging. In the workshop it is a tab.
-- Z takes the sleep prompt's offer when one shows top middle (at night, during a long charge or send, while waiting on Percy, or in a dust storm), and wakes. The game clock runs 30× while you are awake.
+- Z takes the sleep prompt's offer when one shows top middle (at night, before a mission that needs the dark, during a long charge or send, while waiting on Percy, before Phobos crosses the sun, or in a dust storm), and wakes. The game clock runs 30× while you are awake, and 5× while Phobos crosses the sun if you are there to film it.
 - N mutes and unmutes the sound and music. The menu has a volume slider for each.
 - Esc frees the mouse without pausing; only the menu pauses. Esc again opens the menu.
-- Menu → Sandbox mode: unlimited battery, no crashes or damage, a Skip button on each mission, and a button that calls a dust storm.
-- Gamepad: left stick pitch and roll, right stick yaw, triggers power, A flight mode, Y camera, X photo (drone view) / workshop (chase view), B reset, d-pad up / down to step the mission board
+- Menu → Sandbox mode: unlimited battery, no crashes or damage, a Skip button on each mission, a button that calls a dust storm, and Try the winch, which hangs a load on Ginny anywhere. V from the chase camera flies a free camera.
+- Gamepad: left stick pitch and roll, right stick yaw, triggers power, A flight mode, Y camera, X photo (drone view) / workshop (chase view), B reset, left bumper records (onboard view), right bumper held lowers the winch, d-pad up / down to step the mission board
 
 Pushes to `main` deploy to GitHub Pages.
 

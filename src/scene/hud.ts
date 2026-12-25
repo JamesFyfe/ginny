@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { ControlMode, FlightReadout } from '../game/flight.ts'
 import type { CameraView, ShotDef, ShutterContext } from '../game/mission.ts'
+import type { Cargo, WinchReport } from '../game/winch.ts'
 
 export type CameraMode = 'chase' | 'drone'
 
@@ -39,6 +40,8 @@ export type HudState = FlightReadout & {
   paused: boolean
   /** Near the edge of the world, or shut down for flying past it. */
   boundary: 'clear' | 'warn' | 'terminated'
+  /** The load on the winch, or the bare hook, with the winch fitted (src/game/winch.ts). */
+  winch: (WinchReport & { height: number; cargo: Pick<Cargo, 'kind' | 'left'> | null }) | null
   /** Smoothed energy per distance, Wh/km, or null while hovering or parked (src/game/efficiency.ts). */
   whPerKm: number | null
   /** The best steady-cruise Wh/km for the fitted upgrades. */
@@ -83,6 +86,7 @@ export const useFlightHud = create<HudState>(() => ({
   shelter: 0,
   paused: false,
   boundary: 'clear',
+  winch: null,
   whPerKm: null,
   bestWhPerKm: 0,
 }))
@@ -113,8 +117,9 @@ export function hudShutterContext(
   }
 }
 
-/** "P to scoop", "P to take a spectrometer reading": what a counting press of P does for `shot`. */
+/** "V to film", "P to take a spectrometer reading": which key counts for `shot`, and what it does. */
 export function shutterVerb(shot: ShotDef): string {
+  if (shot.work?.kind === 'film') return 'V to film'
   if (shot.sample === 'scoop') return 'F to scoop'
   if (shot.sample === 'drill') return 'F to drill'
   if (shot.instrument === 'spectrometer') return 'P to take a spectrometer reading'

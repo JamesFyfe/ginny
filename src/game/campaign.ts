@@ -54,6 +54,7 @@ import {
   shotDistance,
   shotRadius,
   markComplete,
+  makesFile,
   missionById,
   missions,
   normalizeMissions,
@@ -92,8 +93,15 @@ import {
   type RoverState,
 } from './rover.ts'
 import { stepVisit } from './roverVisit.ts'
+import { stepWork } from './work.ts'
+import { filmingPercy, type FilmReport } from './video.ts'
+import { crossingDue, crossingNews, crossingWakeSeconds, forgetMissedCrossing, phobosSubject, sleepReach } from './phobosMission.ts'
+import { phobosSunTuning } from '../config/phobosSun.ts'
+import type { SurveyState } from './radar.ts'
+import { stepNights, type Cargo, type PlacedCargo, type WinchReport } from './winch.ts'
 import { stepCollect, type ArmReport } from './collect.ts'
 import { roverVisitTuning } from '../config/rover.ts'
+import { conditionEvents } from '../config/urgent.ts'
 import { addSeconds, clockAt, formatLocalTime, marsHourSeconds, startSeconds, sunAt, sunFactor } from './time.ts'
 import {
   beginTransfer,
@@ -224,6 +232,14 @@ export type Campaign = {
   peakAgl: number
   /** Real seconds Ginny has listened for the tone at the mission's stop. Not saved. */
   listened?: number
+  /** How far along the worked steps are, by "mission/step" (work.ts). Saved. */
+  work?: Record<string, number>
+  /** What each radar survey has drawn, by survey id (radar.ts). Saved. */
+  surveys?: Record<string, SurveyState>
+  /** What hangs on the winch (winch.ts). Saved. */
+  cargo?: Cargo | null
+  /** Cargo Ginny has set on the ground (winch.ts). Saved. */
+  placed?: PlacedCargo[]
   /**
    * The latest update (an award, Percy's news, a result). Every new one goes into
    * the log. Routine news stays there without interrupting flight.
@@ -277,6 +293,8 @@ export type CampaignTick = {
   roverDistance: number
   /** Height above ground, m. With rotorSpeed, drives panel dust; both default to no dust. */
   agl?: number
+  /** Speed over the ground, m/s: the ground radar wants her slow. Default 0. */
+  speed?: number
   /** 0 stopped … 1 full. */
   rotorSpeed?: number
   /** Where Ginny is, so the rover stops short of it. Omitted, the rover ignores it. */
@@ -303,6 +321,10 @@ export type CampaignTick = {
   callPercy?: boolean
   /** Share of full drive speed this tick, 0..1, while Percy eases off the mark. Default full. */
   roverPace?: number
+  /** The onboard camera's recording (video.ts). */
+  film?: FilmReport
+  /** Where the load on the winch hangs (winch.ts). */
+  winch?: WinchReport
 }
 
 export function createCampaign(): Campaign {
@@ -389,6 +411,10 @@ export function campaignFromSave(saved: {
   storms?: StormState
   gustsTold?: number
   debriefs?: Debrief[]
+  work?: Record<string, number>
+  surveys?: Record<string, SurveyState>
+  cargo?: Cargo | null
+  placed?: PlacedCargo[]
 }): Campaign {
   const { owned, refund } = normalizeOwned(saved.owned ?? [])
   const rover = onRoute(saved.rover ?? initialRover())
@@ -448,6 +474,7 @@ export function campaignFromSave(saved: {
     storms: saved.storms ? { ...saved.storms } : undefined,
     gustsTold: saved.gustsTold,
     debriefs: (saved.debriefs ?? []).map(cloneDebrief),
+    ...cloneWork(saved),
     hint: '',
     hintId: 0,
     landed: true,
@@ -523,6 +550,17 @@ export function cloneCampaign(campaign: Campaign): Campaign {
     log: campaign.log.map((item) => ({ ...item })),
     missionSpend: { ...campaign.missionSpend },
     debriefs: campaign.debriefs.map(cloneDebrief),
+    ...cloneWork(campaign),
+  }
+}
+
+/** The worked steps' own state, copied for a snapshot, a save or a load. */
+export function cloneWork(from: Pick<Campaign, 'work' | 'surveys' | 'cargo' | 'placed'>): Pick<Campaign, 'work' | 'surveys' | 'cargo' | 'placed'> {
+  return {
+    work: { ...from.work },
+    surveys: Object.fromEntries(Object.entries(from.surveys ?? {}).map(([id, item]) => [id, { ...item, stations: [...item.stations] }])),
+    cargo: from.cargo ? { ...from.cargo } : null,
+    placed: (from.placed ?? []).map((item) => ({ ...item })),
   }
 }
 
@@ -624,7 +662,7 @@ export function applySavedPhoto(campaign: Campaign, missionId: string, index: nu
 function countShot(campaign: Campaign, def: MissionDef, index: number, agl: number): Campaign {
   const shot = def.shots[index]
   const file: StoredFile = {
-    id: `${shot.instrument ? 'reading' : 'photo'}-${def.id}-${index}`,
+    id: `${shot.instrument ? 'reading' : shot.work?.kind === 'film' ? 'clip' : 'photo'}-${def.id}-${index}`,
     missionId: def.id,
     bytes: shot.bytes,
     agl,
@@ -738,7 +776,7 @@ export function wantsSample(campaign: Campaign): boolean {
 export type ShotUse = 'shutter' | 'sample'
 
 function usesShot(use: ShotUse, shot: MissionDef['shots'][number]): boolean {
-  return use === 'sample' ? shot.sample != null : shot.sample == null && !shot.arrive
+  return use === 'sample' ? shot.sample != null : shot.sample == null && !shot.arrive && !shot.work
 }
 
 /** How far Ginny can be from a shot and still be "lining it up", so a miss says why. */
@@ -786,7 +824,7 @@ export function wantsReading(campaign: Campaign): boolean {
   const focused = focusedMission(campaign.missions, missions, campaign.focus)
   if (!focused) return false
   const next = openShots(focused.def, focused.state).map((index) => focused.def.shots[index])
-  return next.length > 0 && next.every((shot) => shot.instrument != null)
+  return next.length > 0 && next.every((shot) => shot.instrument != null && !shot.work)
 }
 
 /**
@@ -832,6 +870,7 @@ export function equipContext(campaign: Campaign, ctx: ShutterContext): ShutterCo
     // Percy's heading for pictures from one side of it, and the dust devil while it lasts.
     rover: { ...ctx.rover, yaw: ctx.rover.yaw ?? roverPose(campaign.rover).yaw },
     dustDevil: ctx.dustDevil ?? dustDevilSubject(dustDevilAt(campaign.missions, campaign.absSeconds)),
+    phobos: phobosSubject(campaign),
   }
 }
 
@@ -863,7 +902,7 @@ function announceFleeting(campaign: Campaign, before: readonly MissionState[]): 
       const id = `find-${find}`
       const text = findById(find)?.text
       if (text && !messages.some((message) => message.id === id)) {
-        messages = [...messages, { id, text, at: campaign.absSeconds, read: false }]
+        messages = [...messages, { id, text: crossingNews(text, campaign), at: campaign.absSeconds, read: false }]
       }
     }
   }
@@ -888,7 +927,35 @@ export function freeRover(campaign: Campaign): Campaign {
   const done = rescues.every((def) => campaign.missions.find((state) => state.id === def.id)?.status === 'complete')
   if (!done) return campaign
   const { stuck: _free, ...rover } = campaign.rover
-  return say({ ...campaign, rover }, 'Percy is free and moving again.', 'log')
+  const news = find === cameraDust?.find ? "Percy's cameras are clean. It can drive again." : 'Percy is free and moving again.'
+  return say({ ...campaign, rover }, news, 'log')
+}
+
+const cameraDust = conditionEvents.find((event) => event.when === 'storm-passed')
+
+/**
+ * The first storm to blow over Percy (from the event's stop on) leaves its cameras coated: the
+ * find opens the rescue, and Percy stays where it is until that is done. Once a game. Percy
+ * already stuck on the ramp, or with its arm on a rock, is left to finish that first: the
+ * storm is remembered (StormState.dusted) and the rescue opens after. `before` is the
+ * campaign ahead of the weather's step.
+ */
+function dustCameras(campaign: Campaign, before: Campaign): Campaign {
+  const { storms, rover } = campaign
+  if (!cameraDust || !storms || campaign.finds.includes(cameraDust.find)) return campaign
+  const passed = before.storms?.at != null && before.storms.wait == null && storms.wait != null
+  if (!storms.dusted && !(passed && rover.stop >= cameraDust.minStop)) return campaign
+  if (rover.stuck || roverAtScience(rover)) return storms.dusted ? campaign : { ...campaign, storms: { ...storms, dusted: true } }
+  const { dusted: _told, ...rest } = storms
+  const { find } = cameraDust
+  const text = findById(find)?.text
+  return refreshMissions({
+    ...campaign,
+    storms: rest,
+    rover: { ...rover, stuck: find },
+    finds: [...campaign.finds, find],
+    messages: text ? [...campaign.messages, { id: `find-${find}`, text, at: campaign.absSeconds, read: false }] : campaign.messages,
+  })
 }
 
 /** When Percy is next at work with its arm on a rock, for the board and the shutter. */
@@ -1003,7 +1070,8 @@ export function stepCampaign(campaign: Campaign, tick: CampaignTick): Campaign {
  * now, inside the drive window, or at the window's start on a later sol.
  */
 export function departureNews(before: Campaign, after: Campaign): Campaign {
-  if (after.rover.stop !== before.rover.stop) return after
+  // A rescue holds it: it says so itself when Percy can go.
+  if (after.rover.stop !== before.rover.stop || after.rover.stuck) return after
   if (departureReady(before.rover.stop, before.missions, before.absSeconds)) return after
   if (!departureReady(after.rover.stop, after.missions, after.absSeconds)) return after
   const where = roverDrivePlan(after.rover, after.missions, after.absSeconds).area
@@ -1072,6 +1140,7 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   if (tick.grounded && tick.craft) next = { ...landAt(next, tick.craft.x, tick.craft.z, tick.onPad === true), peakAgl: 0 }
   next = listenStep(next, tick, spinning)
   next = meetChecks(next, tick.airborne === true, tick.agl ?? 0)
+  next = stepWork(next, tick, finishWork)
   next = labStep(next)
   // On the pad with the rotors stopped, Percy takes a carried sample with no key press.
   next = tick.arm ? collectStep(next, onPad, !spinning, tick.arm, tick.dt) : autoHandOver(next, onPad, !spinning)
@@ -1083,8 +1152,8 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
     rover.visit != null ||
     visitLatch.on
   // Riding on its pad she is never in its way.
-  next = advanceRover(next, campaign.absSeconds, gameDt, onPad ? undefined : tick.craft, hold, tick.roverPace)
-  next = stepWeather(next, tick.dt, campaign)
+  next = advanceRover(next, campaign.absSeconds, gameDt, onPad ? undefined : tick.craft, hold, tick.roverPace, filmingPercy(next, tick))
+  next = stepPhobos(dustCameras(stepWeather(next, tick.dt, campaign), next))
   // What the battery lost this tick counts against every mission on the board (the debrief shows it).
   next = spendBattery(next, campaign.batteryWh - batteryWh)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
@@ -1178,6 +1247,17 @@ export function meetChecks(campaign: Campaign, airborne: boolean, agl: number): 
     owned: campaign.owned,
   })
   return recordNoFileSteps(campaign, hits)
+}
+
+/** Files a finished clip or survey like a picture, and records the steps that make none. */
+function finishWork(campaign: Campaign, done: readonly { def: MissionDef; index: number }[]): Campaign {
+  let next = campaign
+  for (const item of done) {
+    next = makesFile(item.def.shots[item.index])
+      ? countShot(next, item.def, item.index, 0)
+      : recordNoFileSteps({ ...next, focus: item.def.id }, [item])
+  }
+  return next
 }
 
 /** Steps with no file: record them; a mission whose last step that was, with nothing left to send, pays at once. */
@@ -1286,7 +1366,7 @@ export function completeMissionNow(campaign: Campaign, id: string): Campaign {
  * upgrade: Percy stays put and the upgrade goes on when it ends. The sleep prompt
  * (src/game/sleep.ts) says when each is worth offering.
  */
-export type SleepGoal = 'charge' | 'send' | 'parked' | 'analysis' | 'sunrise' | 'storm' | 'install'
+export type SleepGoal = 'charge' | 'send' | 'parked' | 'analysis' | 'sunrise' | 'dark' | 'storm' | 'crossing' | 'install'
 
 /** A sleep under way. The scene plays it forward a slice per frame so the world can be seen moving. */
 export type SleepRun = {
@@ -1359,6 +1439,15 @@ export function sunriseWakeSeconds(now: number): number {
   return wait > 1 ? wait : wait + sol
 }
 
+/** Game seconds from `now` until just after the sun is down, or null when it already is. */
+export function darkWakeSeconds(now: number): number | null {
+  const dark = (wait: number) => sunAt(addSeconds(now, wait), timeTuning).elevation <= 0
+  if (dark(0)) return null
+  const step = 60
+  for (let wait = step; wait < timeTuning.solSeconds; wait += step) if (dark(wait)) return wait + campaignTuning.afterDarkSeconds
+  return null
+}
+
 /**
  * How long a sleep toward `goal` should run from here, or null when there is
  * nothing to wait for. Percy keeps driving while Ginny sleeps, so the send and
@@ -1373,8 +1462,12 @@ export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: nu
     }
   } else if (goal === 'sunrise') {
     length = sunriseWakeSeconds(campaign.absSeconds)
+  } else if (goal === 'dark') {
+    length = darkWakeSeconds(campaign.absSeconds)
   } else if (goal === 'storm') {
     length = pressingStorm(campaign)?.gameSecondsLeft ?? null
+  } else if (goal === 'crossing') {
+    length = crossingWakeSeconds(campaign)
   } else if (goal === 'send') {
     const remaining = campaign.outbound.length > 0 ? sendRemainingSeconds(campaign, roverDistance) : null
     // A second over, so float error does not leave the last byte for the next frame.
@@ -1428,10 +1521,20 @@ export function sleepStep(
   // she charges from it; on the pad it drives on with her aboard.
   const hold = pace <= 0 || (roverVisitTuning.holdForGinny && chargingFromPercy(campaign, onPad))
   // Fitting a part, the arm has no hand free for a sample.
-  const next = step > 0 ? advanceWait(campaign, step, roverDistance, craft, hold, onPad, run.goal !== 'install', pace) : campaign
-  const elapsed = run.elapsed + step
-  // An urgent mission wakes Ginny: a fleeting event would be over by the morning.
-  const woken = run.goal !== 'install' && urgentMissions(next).length > urgentMissions(campaign).length
+  const sleeping = run.goal !== 'install'
+  let next = campaign
+  let left = step
+  let woken = false
+  // Phobos crossing the sun ends any sleep in time to film it. Played in long steps, a sleep still
+  // stops where the mission could open and where she has to wake.
+  while (left > 0 && !woken) {
+    const part = sleeping ? Math.min(left, sleepReach(next)) : left
+    if (part > 0) next = advanceWait(next, part, roverDistance, craft, hold, onPad, sleeping, pace)
+    left -= part
+    // An urgent mission wakes Ginny: a fleeting event would be over by the morning.
+    woken = sleeping && (urgentMissions(next).length > urgentMissions(campaign).length || crossingWakeSeconds(next) === 0)
+  }
+  const elapsed = run.elapsed + step - left
   // So does a storm warning: she may want to do something other than sleep through it.
   const warned = run.goal !== 'install' && pressingStorm(campaign) == null && pressingStorm(next) != null
   const done = elapsed >= run.seconds - 1e-6 || sleepGoalMet(next, run, roverDistance) || woken || warned
@@ -1469,6 +1572,7 @@ export function wakeFromSleep(campaign: Campaign, run: SleepRun, roverDistance: 
   if (campaign.outbound.length > 0 && sendRemainingSeconds(campaign, roverDistance) == null) {
     return say(campaign, 'No link to the rover from here. Fly closer to send.')
   }
+  if (crossingWakeSeconds(campaign) === 0) return say(campaign, 'Phobos is about to cross the sun.')
   if (campaign.noticeId !== run.noticeId && campaign.notice) return campaign
   return { ...campaign, notice: '' }
 }
@@ -1509,18 +1613,17 @@ function advanceWait(
   // Percy waits a storm out.
   if (currentStorm(campaign)?.phase === 'overhead') holdRover = true
   // Step in two so an analysis that returns part way through can pay before the rest.
-  const next = stepWeather(
-    labStep(advanceOutbound({ ...campaign, batteryWh, absSeconds, panelDust, chargeLink, landed: true }, seconds, roverDistance)),
-    0,
-    campaign,
-  )
+  const rested = labStep(advanceOutbound({ ...campaign, batteryWh, absSeconds, panelDust, chargeLink, landed: true }, seconds, roverDistance))
+  const next = stepPhobos(dustCameras(stepWeather(rested, 0, campaign), rested))
   // Asleep and not held, Percy is back on its route at once: no drive back to see.
   const onRoute =
     holdRover || !next.rover.visit
       ? next
       : { ...next, rover: withoutVisit(next.rover), visitLatch: { on: false, pending: 0 } }
   // Riding on its pad she is never in its way.
-  return departureNews(campaign, tellStory(campaign, advanceRover(onRoute, campaign.absSeconds, seconds, onPad ? undefined : craft, holdRover, pace)))
+  const moved = tellStory(campaign, advanceRover(onRoute, campaign.absSeconds, seconds, onPad ? undefined : craft, holdRover, pace))
+  // Gear out for the night has seen it through, awake or asleep.
+  return departureNews(campaign, finishWork(moved, stepNights(moved)))
 }
 
 /**
@@ -1536,13 +1639,14 @@ function advanceRover(
   craft?: CraftNearRover,
   hold = false,
   pace = 1,
+  filmed = false,
 ): Campaign {
   if (hold || !(pace > 0)) return campaign
   // A span that runs into the stop's departure sol drives only from the start of that sol.
   const opens = departureOpensAt(campaign.rover.stop)
   const from = opens != null && start < opens && start + dt > opens ? opens : start
   const span = start + dt - from
-  const plan = roverDrivePlan(campaign.rover, campaign.missions, from)
+  const plan = roverDrivePlan(campaign.rover, campaign.missions, from, roverRoute, filmed)
   const canDepart = plan.canDepart
   // Asleep, one frame can be tens of metres of driving: look at least that far for her.
   const reach = (span * roverPaceTuning.timedMaxSpeed) / timeTuning.clockRate
@@ -1737,6 +1841,19 @@ function stepWeather(campaign: Campaign, realSeconds: number, before: Campaign):
   const told = { ...next, gustsTold: spell.i }
   // Round a storm the player already knows.
   return currentStorm(next) ? told : say(told, `${lead}${windReport}`)
+}
+
+/**
+ * Phobos crossing the sun: the mission opens some minutes before one, by the same rule as any
+ * fleeting event (landed, between missions), and after a missed one it waits for another.
+ */
+function stepPhobos(campaign: Campaign): Campaign {
+  const again = forgetMissedCrossing(campaign)
+  if (again !== campaign) return say(again, 'Phobos has crossed the sun. It will cross again in a few sols.')
+  if (!crossingDue(campaign)) return campaign
+  const opened = refreshMissions({ ...campaign, finds: [...campaign.finds, phobosSunTuning.find] })
+  // Not between missions yet: the find waits too, or it would open for a crossing already over.
+  return opened.missions.find((state) => state.id === phobosSunTuning.mission)?.status === 'available' ? opened : campaign
 }
 
 /** Sandbox: a dust storm comes up now. */

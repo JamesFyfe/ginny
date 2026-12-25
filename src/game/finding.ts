@@ -14,6 +14,7 @@ import {
   type MissionState,
   type ShotDef,
 } from './mission.ts'
+import { surveyById } from './survey.ts'
 
 export { formatBriefingDist, roundMissionMetres }
 
@@ -40,6 +41,11 @@ export function searchAreaFor(shot: ShotDef, overrideRadius?: number): SearchAre
     // Anywhere round the crater will do, so shade all of it, out past the rim.
     const { at, radius } = mapLayout.quarry
     return { ...plan(at), radius: radius + findingTuning.craterPadMetres }
+  }
+  if (shot.work?.kind === 'trace') {
+    // The whole survey: what is buried shows only from over it, so all of it is searched.
+    const survey = surveyById(shot.work.survey)
+    if (survey) return { ...survey.centre, radius: Math.max(findingTuning.minSearchMetres, survey.reach + findingTuning.padMetres) }
   }
   if (!shot.site || shot.site === roverSite) return null
   const site = siteById(shot.site)

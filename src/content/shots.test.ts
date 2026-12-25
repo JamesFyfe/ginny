@@ -13,6 +13,7 @@ function actionKind(shot: ShotDef): string {
   if (shot.sample) return 'sample'
   if (shot.arrive) return 'arrive'
   if (shot.instrument) return 'reading'
+  if (shot.work?.kind === 'winch') return `winch ${shot.work.job}`
   return 'photo'
 }
 
@@ -20,7 +21,6 @@ describe('multi-shot sites', () => {
   it.each([
     ['ventifacts', 50],
     ['butte-lookout', 900],
-    ['foothills-scout', 50],
     ['the-tone', 50],
   ] as const)('separates the two targets actually assigned to %s', (id, minimum) => {
     const sites = targets(id)
@@ -37,7 +37,7 @@ describe('multi-shot sites', () => {
   })
 
   it('briefs each second site relative to the first and opens the sites in order', () => {
-    for (const { id, briefing } of raw) {
+    for (const { id, briefing = '' } of raw) {
       const def = byId.get(id)!
       const places = [...new Set(def.shots.map((shot) => shot.site).filter((site) => site && site !== 'rover'))]
       if (places.length < 2) continue
@@ -92,14 +92,14 @@ describe('multi-shot missions', () => {
       { site: 'temple', landed: true, instrument: 'spectrometer' },
     ])
     expect(byId.get('warm-skylights')!.shots).toMatchObject([
-      { site: 'first-light', night: true, light: true },
-      { site: 'middle-eye', night: true, light: true },
+      { site: 'first-light', night: true, light: true, work: { kind: 'winch', job: 'probe' } },
+      { site: 'middle-eye', night: true, light: true, work: { kind: 'winch', job: 'probe' } },
       { site: 'rover', arrive: true },
     ])
   })
 
   it('reserves longer sequences of one action for routes, wall heights and rescue views', () => {
     const longer = missions.filter((def) => def.shots.length > 2 && new Set(def.shots.map(actionKind)).size === 1)
-    expect(longer.map((def) => def.id).sort()).toEqual(['stuck-stair', 'the-climb'])
+    expect(longer.map((def) => def.id).sort()).toEqual(['stuck-stair', 'the-climb', 'three-ears'])
   })
 })

@@ -990,7 +990,7 @@ body {
   border-radius: 3px;
 }
 
-/* Mission log: finished and expired missions, each opening to its briefing */
+/* Mission log: finished and expired missions, each opening to its objective */
 
 .mission-history {
   margin-top: 8px;
@@ -1945,6 +1945,128 @@ body {
   }
 }
 
+/* Ground radar, top centre: over the sky, so the ground ahead stays clear */
+
+.radar-scope {
+  box-sizing: border-box;
+  /* What the HUD and the mission card leave between them. */
+  width: clamp(13rem, calc(100vw - 36rem), 21rem);
+  padding: 8px 10px 9px;
+  background: var(--ui-bg-strong);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.radar-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.radar-share {
+  font-weight: 600;
+}
+
+.radar-pictures {
+  display: grid;
+  grid-template-columns: auto minmax(0, 7fr) minmax(0, 4fr);
+  gap: 5px;
+  height: 92px;
+  margin-top: 6px;
+}
+
+.radar-pictures canvas {
+  width: 100%;
+  height: 100%;
+  border-radius: 3px;
+}
+
+.radar-depth {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: var(--ui-dim);
+  font-size: 10px;
+  line-height: 1;
+  text-align: right;
+}
+
+.radar-across {
+  position: relative;
+  min-height: 0;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px var(--ui-dim);
+}
+
+/* Where Ginny is over it: a small arrow at the top and a faint line down. */
+.radar-across::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  border: 5px solid transparent;
+  border-top-color: var(--ui-text);
+  transform: translateX(-50%);
+}
+
+.radar-across::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  bottom: 0;
+  left: 50%;
+  border-left: 1px dashed rgba(255, 255, 255, 0.35);
+}
+
+.radar-side {
+  position: absolute;
+  bottom: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  line-height: 1;
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+
+.radar-side.left {
+  left: 4px;
+}
+
+.radar-side.right {
+  right: 4px;
+}
+
+.radar-caption {
+  margin: 6px 0 0;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.radar-caption.warn {
+  color: var(--ui-warn);
+}
+
+.radar-caption.cue {
+  color: var(--ui-mission);
+}
+
+.radar-caption.done {
+  color: var(--ui-good);
+}
+
+/* No room left between the two columns: under them instead, above the hints. */
+@media (max-width: 760px) {
+  .radar-scope {
+    position: absolute;
+    top: calc(100vh - 18rem);
+    left: 50%;
+    width: min(20rem, calc(100vw - 2rem));
+    transform: translateX(-50%);
+  }
+}
+
 /* Sample just taken: swatch and name, then it fades like a hint. */
 .pickup {
   position: absolute;
@@ -2334,6 +2456,20 @@ button.danger:hover {
   letter-spacing: 0.14em;
   text-transform: uppercase;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.4);
+  white-space: nowrap;
+}
+
+.vf-rec {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  color: var(--ui-text);
+  text-shadow: none;
+  background: rgba(16, 13, 12, 0.6);
+  font-variant-numeric: tabular-nums;
 }
 
 .vf-dot {
@@ -2774,6 +2910,29 @@ button.danger:hover {
   background: linear-gradient(transparent, rgba(8, 6, 5, 0.75));
 }
 
+/* A clip among the pictures: a play mark over its poster. */
+.gallery-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 34px;
+  height: 34px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: rgba(8, 6, 5, 0.6);
+  pointer-events: none;
+}
+
+.gallery-play::after {
+  content: '';
+  position: absolute;
+  top: 10px;
+  left: 13px;
+  border-left: 11px solid var(--ui-text);
+  border-top: 7px solid transparent;
+  border-bottom: 7px solid transparent;
+}
+
 .gallery-mission {
   width: 7px;
   height: 7px;
@@ -2788,7 +2947,8 @@ button.danger:hover {
   margin-top: 12px;
 }
 
-.gallery-photo img {
+.gallery-photo img,
+.gallery-photo video {
   display: block;
   width: 100%;
   max-height: 62vh;

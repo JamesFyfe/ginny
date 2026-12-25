@@ -14,6 +14,10 @@ export type GamepadButtons = {
   reset: boolean
   /** Photo, or the rover workshop when parked beside it. */
   interact: boolean
+  /** Start or stop recording, in the onboard view. */
+  record: boolean
+  /** Held: pay the winch's line out. */
+  winch: boolean
 }
 
 export const zeroStick: RawStick = {
@@ -84,6 +88,8 @@ export function gamepadButtons(buttons: ArrayLike<number>): GamepadButtons {
     camera: down(3),
     reset: down(1) || down(9),
     interact: down(2),
+    record: down(4),
+    winch: down(5),
   }
 }
 

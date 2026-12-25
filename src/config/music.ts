@@ -227,9 +227,10 @@ export const score: Record<Mood, MoodScore> = {
 export const musicTuning = {
   /** Default music volume, 0..1, under the master volume. The menu slider changes it. */
   volume: 0.6,
-  /** Sections in a piece, and the silence after it, seconds. A section is about half a minute. */
+  /** Sections in a piece. A section is about half a minute. */
   sectionsPerPiece: { min: 3, max: 5 },
-  restSeconds: { min: 35, max: 80 },
+  /** The silence after a piece, as a share of how long the music just played: around 1, it plays half the time. */
+  restShare: { min: 0.7, max: 1.3 },
   /** Seconds before the first piece, and after waking. */
   startDelay: 2.5,
   /** An area must hold this long before the music follows, so skimming a rim does not flip it. */

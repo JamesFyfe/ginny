@@ -2,7 +2,9 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { Euler, PerspectiveCamera, Vector3 } from 'three'
 import { cameraTuning } from '../config/tuning.ts'
+import { useSandbox } from '../state/sandbox.ts'
 import { freeFlyTuning, toggleFreeFly, useFreeFly } from './freeFly.ts'
+import { useFlightHud } from './hud.ts'
 import { useMenu } from './menu.ts'
 
 const forward = new Vector3()
@@ -14,7 +16,7 @@ const pitchLimit = Math.PI / 2 - 0.01
 /**
  * Sandbox free fly camera. With the mouse captured: the mouse looks, W/A/S/D move,
  * Space or E climbs, Q descends, Shift goes faster and the wheel sets the speed.
- * V toggles it (sandbox only).
+ * V toggles it (sandbox only), except in the onboard view, where V records.
  */
 export function FreeFlyCamera() {
   const on = useFreeFly((state) => state.on)
@@ -28,7 +30,12 @@ export function FreeFlyCamera() {
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
-      if (event.code === 'KeyV' && !event.repeat) toggleFreeFly()
+      if (event.code !== 'KeyV' || event.repeat || !useSandbox.getState().on) return
+      // Through the onboard camera V records (useFlightInput.ts); it still brings free fly back from anywhere.
+      if (!useFreeFly.getState().on && useFlightHud.getState().cameraMode === 'drone') return
+      toggleFreeFly()
+      // Used up: the same press must not start a recording as well.
+      event.preventDefault()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

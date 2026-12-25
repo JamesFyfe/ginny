@@ -2,6 +2,7 @@ import { BufferAttribute, BufferGeometry, DoubleSide, DynamicDrawUsage, Mesh, Ve
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import { attribute, float, mix, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
 import { particleTuning } from '../config/particles.ts'
+import { siteDustLook } from '../config/rotorWash.ts'
 import type { FlightState } from '../game/flight.ts'
 import { bodyAxes } from '../game/flight.ts'
 import type { TerrainSampler } from '../game/terrain.ts'
@@ -42,7 +43,12 @@ function drape(): BufferGeometry {
   return geometry
 }
 
-export type RotorWash = { mesh: Mesh; update: (state: FlightState, terrain: TerrainSampler, dt: number) => void; dispose: () => void }
+export type RotorWash = {
+  mesh: Mesh
+  /** `clearing`: how fast she is clearing dust for a mission, 0..1 (game/rotorWash.ts). Loose dust lifts from higher up, and more of it. */
+  update: (state: FlightState, terrain: TerrainSampler, dt: number, clearing?: number) => void
+  dispose: () => void
+}
 
 export function createRotorWash(): RotorWash {
   const geometry = drape()
@@ -73,11 +79,14 @@ export function createRotorWash(): RotorWash {
 
   return {
     mesh,
-    update(state, terrain, dt) {
+    update(state, terrain, dt, clearing = 0) {
       const { x, y, z } = state.position
       const agl = Math.max(0, y - terrain.height(x, z))
       const near = 1 - agl / wash.height
-      const amount = state.crashed || near <= 0 || state.rotorSpeed <= 0.15 ? 0 : state.rotorSpeed * state.rotorSpeed * near
+      const plain = state.crashed || near <= 0 || state.rotorSpeed <= 0.15 ? 0 : state.rotorSpeed * state.rotorSpeed * near
+      const { least, most } = siteDustLook.wash
+      const amount = clearing > 0 && !state.crashed ? Math.max(plain, least + (most - least) * clearing) : plain
+      const rate = wash.rate * amount * (clearing > 0 ? siteDustLook.puffs : 1)
       strength.value = amount
       mesh.visible = amount > 0.02
       if (amount <= 0) return
@@ -109,7 +118,7 @@ export function createRotorWash(): RotorWash {
         spots.needsUpdate = true
       }
 
-      for (let i = emitCount(wash.rate * amount, dt, carry); i > 0; i -= 1) {
+      for (let i = emitCount(rate, dt, carry); i > 0; i -= 1) {
         const angle = Math.random() * Math.PI * 2
         const ring = wash.ring + Math.random() * wash.ringSpread
         const cos = Math.cos(angle)

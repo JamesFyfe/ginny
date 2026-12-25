@@ -14,7 +14,7 @@ Eleven materials. Each sits where the geology fits. Names, look, formation and h
 | Spherule glass | `spherule-glass` | Scoop | Beds of black beads across the flats and round the hills; impact glass round the crater, on the canyon rim and in the foothills | Long-range scanner, Telephoto lens, Long lens, Wider cells, Smooth fairing, Bigger mast |
 | River pebbles | `river-pebbles` | Scoop | On and round the hills; old channels in the flats, by the dunes and the Delta hill; the canyon floor | Double sample box, Gust damper, Sturdy legs |
 | Hematite nodules | `hematite` | Scoop | Old lake floor: the crater floor and rim, the lake shore, round the Delta hill | Drill sampler, Dense cells, Layered cells, Stronger motors |
-| Magnetite sand | `magnetite` | Scoop | Dune crests; dark ripples by the Delta hill and in the canyon; dark sand on the plateau and in the foothills | Long-range scanner, Charge lead, Charge converter, Stronger motors |
+| Magnetite sand | `magnetite` | Scoop | Dune crests; dark ripples by the Delta hill and in the canyon; dark sand on the plateau and in the foothills | Long-range scanner, Winch, Charge lead, Charge converter, Stronger motors |
 | Clay | `clay` | Scoop | The crater floor, the lake shore, the foot of the Delta hill, the canyon floor | Spectrometer, Charge converter, Dust-shedding coat |
 | Carbonate | `carbonate` | Drill | The cap of the Shore hill and blocks round it; one below the Delta hill | Long lens, Carbon blades |
 | Olivine sand | `olivine-sand` | Scoop | A little below the hills, on the crater rim and the lake shore; much more on the plateau and in the foothills | Solid-state pack, Efficient blades, Carbon blades |
@@ -31,7 +31,7 @@ Percy's store counts units: **8 slots**, 16 with the Sample rack (`storeTuning` 
 
 ## Deposits
 
-156 sampleable spots, spread along and off the route as well as at the stops, thickest in the early areas and near Percy's track. Ginny samples one with F, scoop for loose material and drill for rock and ice. Each gives one sample, then its stones slowly fade away (`storeTuning.fadeSeconds`, 12 s). The sample is carried, handed over and analysed like a mission's, and pays Insight ([Analysis](#analysis)). After the teaching mission, these free deposits still restock the store. Wind ripples, drifts, veins, beads and chunks mark the deposits. Bright ones (pebbles, olivine, gypsum, carbonate, opal) are drawn part of the way to the colour of the ground they lie on (`storeTuning.groundBlends`), so they can be found without standing out; the dark ones keep their own colour.
+157 sampleable spots, spread along and off the route as well as at the stops, thickest in the early areas and near Percy's track. Ginny samples one with F, scoop for loose material and drill for rock and ice. Each gives one sample, then its stones slowly fade away (`storeTuning.fadeSeconds`, 12 s). The sample is carried, handed over and analysed like a mission's, and pays Insight ([Analysis](#analysis)). After the teaching mission, these free deposits still restock the store. Wind ripples, drifts, veins, beads and chunks mark the deposits. Bright ones (pebbles, olivine, gypsum, carbonate, opal) are drawn part of the way to the colour of the ground they lie on (`storeTuning.groundBlends`), so they can be found without standing out; the dark ones keep their own colour.
 
 **Mission patches.** Ten of them are the spots sample missions point at (`site` in `src/config/deposits.ts`). They are ordinary deposits, drawn like any other of their material, and the mission takes its sample from **any** patch of the material (`anyPatch` in `missions.json`; [missions.md](missions.md)). A mission's sample uses the deposit up like any other (`missionDeposits` in the save). The patch a mission points at is there while the mission waits for its sample, even if it was sampled before the mission came up; that is the one spot that can give a second sample.
 
@@ -46,7 +46,7 @@ Without the ten mission patches:
 | The crater | 21: hematite nodules 6, clay 4, basalt sand 4, spherule glass 4, river pebbles 2, olivine sand 1 |
 | The lake shore and dunes | 24: clay 6, carbonate 6, hematite nodules 5, magnetite sand 4, basalt sand 1, river pebbles 1, olivine sand 1 |
 | The delta | 13: magnetite sand 3, hematite nodules 3, clay 2, river pebbles 2, basalt sand 2, carbonate 1 |
-| The canyon floor | 15: gypsum 4, river pebbles 4, opal 2, basalt sand 2, clay 2, magnetite sand 1 |
+| The canyon floor | 16: gypsum 4, river pebbles 4, opal 2, basalt sand 2, clay 2, magnetite sand 2 |
 | The canyon head, its rim and the ramp | 12: basalt sand 4, opal 3, gypsum 2, river pebbles 1, spherule glass 1, olivine sand 1 |
 | The hot springs and west plateau | 12: opal 3, olivine sand 3, basalt sand 2, river pebbles 2, magnetite sand 2 |
 | The lava tube and the plateau above it | 11: water ice 4, olivine sand 4, opal 2, magnetite sand 1 |

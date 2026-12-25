@@ -199,11 +199,18 @@ export function mineralShade(stain: SiteStain, x: number, z: number): number {
   const site = sites[stain.site]
   const dx = x - site.x
   const dz = z - site.z
-  const r = Math.hypot(dx, dz) / stain.radius
+  let r = Math.hypot(dx, dz) / stain.radius
   if (r >= 1) return 0
+  if (stain.stretch) {
+    const { by, yaw } = stain.stretch
+    r = Math.hypot(dx * Math.cos(yaw) + dz * Math.sin(yaw), (dz * Math.cos(yaw) - dx * Math.sin(yaw)) * by) / stain.radius
+    if (r >= 1) return 0
+  }
+  // Tongues and gaps at two sizes, over a long fade, so no patch shows a round outline.
   const noise = fbm(x, z, stain.radius * 0.6, 3, 912)
-  const edge = 0.8 + 0.2 * noise
-  const opacity = stain.opacity * (1 - smoothstep(edge * 0.65, edge, r))
+  const fray = fbm(x, z, stain.radius * 0.17, 2, 913)
+  const reach = r + (0.42 * noise + 0.24 * fray) * smoothstep(0.1, 0.5, r)
+  const opacity = stain.opacity * (1 - smoothstep(0.22, 0.8, reach)) * (1 - smoothstep(0.7, 1, r))
   switch (stain.pattern) {
     case 'ripples':
       return opacity * (0.62 + 0.38 * Math.cos(1.75 * dz + 0.25 * dx + noise))
@@ -212,7 +219,8 @@ export function mineralShade(stain: SiteStain, x: number, z: number): number {
       return opacity * (1 - smoothstep(0.25, 1.15, offset))
     }
     case 'polygons':
-      return opacity * smoothstep(0.025, 0.18, polygonInterior(dx / 6, dz / 6))
+      // The cracks themselves, on bare ground: about a metre across, so the vertices hold them.
+      return opacity * (1 - smoothstep(0.06, 0.24, polygonInterior(dx / 7, dz / 7)))
     default:
       return opacity * (0.92 + 0.08 * noise)
   }

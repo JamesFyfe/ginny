@@ -3,7 +3,7 @@ import { depositsAtStop, deposits, depositDistance, storeTuning } from '../confi
 import { departures } from '../config/departures.ts'
 import { plan, routeStops } from '../config/map.ts'
 import { roverScienceStops } from '../config/rover.ts'
-import { dustDevilTuning, urgentEvents } from '../config/urgent.ts'
+import { conditionEvents, dustDevilTuning, urgentEvents } from '../config/urgent.ts'
 import { sampleInsight } from '../game/lab.ts'
 import { parseFinds } from '../game/finds.ts'
 import { parseMaterials } from '../game/materials.ts'
@@ -30,7 +30,7 @@ const lastStop = departures.length - 1
  * docs/upgrades.md, "Required purchases on the main path": only true tool gates.
  * Upgrades help; they do not gate. Range is never a requirement.
  */
-const requiredPurchases = ['scoop-1', 'sampler-1', 'spectrometer', 'light-1', 'radar-1']
+const requiredPurchases = ['scoop-1', 'sampler-1', 'spectrometer', 'winch-1', 'light-1', 'radar-1']
 const upgradeOf = (id: string) => upgradeDefs.find((def) => def.id === id)!
 const cost = (id: string) => upgradeOf(id).cost
 const materialIds = new Set(parseMaterials(materials).map((def) => def.id))
@@ -49,7 +49,7 @@ describe('content files', () => {
   })
 
   it('loads every mission in docs/missions.md', () => {
-    expect(defs).toHaveLength(42)
+    expect(defs).toHaveLength(44)
     expect(chain).toHaveLength(40)
     for (const def of defs) {
       expect(def.purpose.length, def.id).toBeGreaterThan(0)
@@ -300,7 +300,19 @@ describe('urgent missions', () => {
 
   it('opens every urgent mission from an event', () => {
     for (const def of urgent) {
-      expect(def.finds.some((id) => urgentEvents.some((event) => event.find === id)), def.id).toBe(true)
+      expect(def.finds.some((id) => [...urgentEvents, ...conditionEvents].some((event) => event.find === id)), def.id).toBe(true)
+    }
+  })
+
+  it('opens a mission from a weather or sky event wherever Percy is once it can happen', () => {
+    for (const event of conditionEvents) {
+      expect(findIds.has(event.find), event.find).toBe(true)
+      const opened = urgent.filter((def) => def.finds.includes(event.find))
+      expect(opened.length, event.find).toBeGreaterThan(0)
+      for (const def of opened) {
+        expect(def.stop, def.id).toBeLessThanOrEqual(event.minStop)
+        expect(def.urgent, def.id).toBe(event.stuck ? 'rescue' : 'fleeting')
+      }
     }
   })
 
@@ -322,7 +334,7 @@ describe('urgent missions', () => {
 })
 
 describe('story text', () => {
-  const texts = (def: MissionDef) => [def.briefing, def.objective, def.sample?.result ?? '']
+  const texts = (def: MissionDef) => [def.briefing ?? '', def.objective, def.sample?.result ?? '']
 
   it('never makes NASA or JPL a speaker', () => {
     for (const def of defs) for (const text of texts(def)) expect(text, def.id).not.toMatch(/\bNASA\b|\bJPL\b/)
@@ -332,8 +344,8 @@ describe('story text', () => {
   it('gives distances and directions through templates, not literal numbers', () => {
     // Raw JSON text: a figure followed by a compass word means a hand-written direction.
     const literal = /\d\s*(?:m|metres?|km)\s+(?:to the\s+)?(?:north|south|east|west)/i
-    for (const raw of missions as { id: string; briefing: string; objective: string }[]) {
-      expect(raw.briefing, raw.id).not.toMatch(literal)
+    for (const raw of missions) {
+      if (raw.briefing) expect(raw.briefing, raw.id).not.toMatch(literal)
       expect(raw.objective, raw.id).not.toMatch(literal)
     }
   })
@@ -349,7 +361,7 @@ describe('story text', () => {
     }
   })
 
-  it('keeps the eleven finds: the route split, five for the story, three materials for the workshop, two urgent events', () => {
+  it('keeps the thirteen finds: the route split, five for the story, three materials for the workshop, four urgent events', () => {
     expect(parseFinds(finds).map((def) => def.id)).toEqual([
       'route-split',
       'pebbles',
@@ -362,6 +374,8 @@ describe('story text', () => {
       'opal',
       'stuck-stair',
       'dust-devil',
+      'dusty-cameras',
+      'phobos-sun',
     ])
   })
 })

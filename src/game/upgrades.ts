@@ -35,6 +35,7 @@ export const upgradeParts = [
   'spectrometer',
   'flashlight',
   'radar',
+  'winch',
   'battery',
   'solar',
   'chargeLink',
@@ -58,6 +59,7 @@ export const upgradeLines: Record<UpgradePart, string> = {
   spectrometer: 'Spectrometer',
   flashlight: 'Light',
   radar: 'Radar',
+  winch: 'Winch',
   battery: 'Battery',
   solar: 'Solar panel',
   chargeLink: 'Pad charger',
@@ -117,6 +119,8 @@ export type UpgradeEffects = {
   spectrometer?: number
   /** 1: the ground radar is fitted. */
   radar?: number
+  /** 1: the winch is fitted, so cargo can be carried on a line. */
+  winch?: number
   /** The onboard camera's top zoom, target (Telephoto lens, Long lens). Default cameraTuning.zoomStockMax. */
   maxZoom?: number
   /** 1: the mineral filter is fitted: the onboard camera outlines deposits in range, by material. */
@@ -195,6 +199,7 @@ const effectKeys = [
   'extraSamples',
   'spectrometer',
   'radar',
+  'winch',
   'maxZoom',
   'mineralFilter',
   'storeSlots',
@@ -866,6 +871,8 @@ export type CraftStats = {
   spectrometer: number
   /** 1 with the ground radar fitted. */
   radar: number
+  /** 1 with the winch fitted. */
+  winch: number
   /** 1 with the landing light fitted. */
   landingLight: number
   /** The onboard camera's top zoom, ×. */
@@ -907,6 +914,7 @@ export function craftStats(
     scoop: hasEffect(owned, 'scoop', defs) ? 1 : 0,
     spectrometer: hasEffect(owned, 'spectrometer', defs) ? 1 : 0,
     radar: hasEffect(owned, 'radar', defs) ? 1 : 0,
+    winch: hasWinch(owned, defs) ? 1 : 0,
     landingLight: hasLandingLight(owned, defs) ? 1 : 0,
     maxZoom: maxZoomFor(owned, defs),
     mineralFilter: hasMineralFilter(owned, defs) ? 1 : 0,
@@ -959,6 +967,7 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   scoop: { label: 'Sample scoop', better: 'higher', format: fitted, epsilon: 0.5 },
   spectrometer: { label: 'Spectrometer', better: 'higher', format: fitted, epsilon: 0.5 },
   radar: { label: 'Ground radar', better: 'higher', format: fitted, epsilon: 0.5 },
+  winch: { label: 'Winch', better: 'higher', format: fitted, epsilon: 0.5 },
   landingLight: { label: 'Landing light', better: 'higher', format: fitted, epsilon: 0.5 },
   maxZoom: { label: 'Camera zoom', better: 'higher', format: (v) => `${+v.toFixed(1)}×`, epsilon: 0.05 },
   mineralFilter: { label: 'Mineral filter', better: 'higher', format: fitted, epsilon: 0.5 },
@@ -986,6 +995,7 @@ const changeOrder: readonly StatKey[] = [
   'carryCapacity',
   'spectrometer',
   'radar',
+  'winch',
   'landingLight',
   'mineralFilter',
   'scanRange',
@@ -1049,6 +1059,11 @@ function hasEffect(owned: readonly string[], key: keyof UpgradeEffects, defs: re
 
 export function hasLandingLight(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): boolean {
   return hasEffect(owned, 'landingLight', defs)
+}
+
+/** The winch is fitted: cargo can hang on its line. */
+export function hasWinch(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): boolean {
+  return hasEffect(owned, 'winch', defs)
 }
 
 /** The scoop with the Sample scoop; the drill (and a scoop beside it) with the Drill sampler. */

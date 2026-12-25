@@ -1,170 +1,178 @@
 {
   "test-flight": {
-    "why": "Percy came down hard. The drivers won't turn a wheel until someone has looked it over, and the only camera near enough is Ginny's.",
-    "learned": "All six wheels, the mast and the arm look sound. Percy is fit to drive."
+    "why": "Percy came down hard. The drivers want to see all six wheels before they try to move.",
+    "learned": "Six wheels, mast and arm all look sound. Percy is fit to drive."
   },
   "five-metre-hop": {
-    "why": "Percy sees only as far as the next rise. Ginny can look past it, if she can fly in air a hundredth as thick as Earth's.",
+    "why": "Percy can't see past the next rise. Can Ginny fly in air a hundredth as thick as Earth's?",
     "learned": "Up and down again without a wobble. Ginny flies."
   },
   "first-hop": {
-    "why": "A scout has to land where she means to. The nearest hilltop is a fair test, with a view of the way ahead.",
-    "learned": "Right on the mark. From up here the way out is clear: flat ground, then hills, and a great butte Percy will have to get round."
+    "why": "Ginny can get off the ground. Now let's see how precisely she can land.",
+    "learned": "Right on the mark. From here we can see over the next rise."
   },
   "land-on-pad": {
-    "why": "Percy's deck is Ginny's way to get about: a charger, a workshop and an arm that takes her samples.",
-    "learned": "The charger connected. The deck charges Ginny far faster than her own panel does."
+    "why": "Percy's deck is Ginny's charging station, workshop and sample drop-off. Can she land on such a small target?",
+    "learned": "The charger connected. Ginny charges much faster here than on sunlight alone."
   },
   "ventifacts": {
-    "why": "Dust storms cross this plain, and one could flip Ginny. Rocks and dust keep a record of the wind, so we can learn where to shelter before the first one comes.",
-    "learned": "Grooves and streaks agree: the hardest winds here come from the north. When a storm is on its way, land on the south side of a hill."
+    "why": "Windblown sand slowly carves grooves in rock. Does a fresh streak in the dust point the same way?",
+    "learned": "The grooves line up with the streak. Wind from the north sweeps dust off the plain and drives sand against the rocks, slowly wearing them down."
   },
   "backup-cell": {
-    "why": "Everything Ginny does out here comes down to battery. Percy packed one spare cell, and it fits.",
-    "learned": "The cell is online. It was the only spare: from here on, Percy builds parts from what Ginny brings back."
+    "why": "Percy packed a spare battery cell. With a little more charge, Ginny can explore farther from the pad.",
+    "learned": "The spare adds 2 Wh per charge. Percy's workshop can build more parts from the samples Ginny brings back."
   },
   "basalt-sand": {
-    "why": "Percy's workshop can melt sand and rock into parts. The plain is scattered with patches of it, and each kind makes something different.",
-    "learned": "Basalt sand goes into batteries, landing legs and more. Bring back any patch you pass: the workshop always has a use for it."
+    "why": "Percy's workshop can turn local rock into parts. Let's see what we can make from the black sand on the flats.",
+    "learned": "The workshop can use this sand to make battery cells and landing legs."
   },
   "spherule-patch": {
-    "why": "Dark beads lie in drifts all over the flats. Rolled in a river, they would mean water. Thrown out by an impact, they would mean something far bigger.",
-    "learned": "No river here: these are glass, drops of rock, melted when something hit hard to the west. A hole that deep cuts through every layer under this plain. Percy is going to look into it, and the workshop can melt the beads into lenses."
+    "why": "Dark beads lie in drifts across the flats. What made so many of them round?",
+    "learned": "The glass matches rock from the crater to the west. The impact scattered molten rock all the way out here. The workshop can melt the beads into lenses."
   },
   "route-bend": {
-    "why": "The crater lies past the butte, and Percy can't see round either side of it.",
-    "learned": "Cracks on the south side could trap a wheel. The drivers are taking the north way round."
+    "why": "The butte blocks Percy's view of both routes to the crater. Which side has room for six wheels?",
+    "learned": "Cracks on the south side could trap a wheel. The drivers are taking the north route."
   },
   "float-rock": {
-    "why": "A black boulder sits alone where nothing could have rolled it. If it fell from the sky it is iron, and iron keeps a record of damp.",
-    "learned": "An iron meteorite, and hardly a spot of rust. This plain has been bone dry ever since it fell. If there was water here, it was long before that."
+    "why": "A lone black boulder sits out on the flats. The sand at its base may have trapped moisture long enough to leave a mark.",
+    "learned": "An iron meteorite. There's barely a spot of rust, even under the sand. The plain looks to have stayed dry since it fell."
   },
   "rounded-pebbles": {
-    "why": "Percy ground into a rock and found smooth pebbles inside. Wind doesn't round stones like that.",
-    "learned": "A river did this. It rolled these stones for kilometres before it dropped them here. So where did it come from, and where did it go?"
+    "why": "Percy found smooth pebbles embedded in rock. The loose ones below it could tell us how they lost their sharp edges.",
+    "learned": "A river rolled these stones against one another until their edges wore away. It ran across the ground Percy is driving on."
   },
   "butte-lookout": {
-    "why": "Rivers have a source and an end. From the top of the butte, the highest ground for a kilometre, Ginny might see both.",
-    "learned": "A canyon opens in the scarp to the north, and the ground runs down from its mouth to the plain. The water came out of there. First, the crater: if the plain filled with water, its walls will show it."
+    "why": "Where did the river come from? The butte gives us a view of the whole plain.",
+    "learned": "The ground slopes down from the canyon mouth to the pebble beds. We can trace the river's course across the plain."
+  },
+  "dusty-cameras": {
+    "why": "Percy's drivers steer by the mast cameras. Since the storm, all they can see is dust.",
+    "learned": "The drivers can see individual stones in the track again. Percy is moving."
   },
   "wall-strata": {
-    "why": "The impact dug down through everything buried under the plain. Its walls are a cross-section nobody had to drill.",
-    "learned": "Hundreds of thin, level beds, one on top of another, from the rim to the floor. Rivers and wind lay sand down at a slant. Only still water leaves beds like these."
+    "why": "The impact cut through layers of rock buried under the plain. How did those layers build up?",
+    "learned": "Hundreds of thin layers lie level all the way round the crater. Fine mud settling through still water could make beds like these."
   },
   "hematite-nodules": {
-    "why": "Grey nodules have weathered out of the lowest beds. They are iron, and Percy's workshop needs iron for a drill bit before we can go any deeper.",
-    "learned": "Nodules like these grow inside sediment that stays soaked for thousands of years. And now Percy can make a drill."
+    "why": "Grey nodules are weathering out of the lowest beds. Percy's workshop needs the iron in them for a drill bit.",
+    "learned": "Water soaked these beds long enough for iron to collect around tiny grains. Percy has enough iron for a drill bit."
   },
   "quarry-floor": {
-    "why": "The oldest mud is on the floor, below anything the wall shows. A core from it can tell us whether it really settled in still water.",
-    "learned": "Paper-thin beds of mud, thousands of them: the bottom of a deep, quiet lake. The place where we landed was under it."
+    "why": "The oldest mud lies below the crater walls. Does it show the same fine layers we saw higher up?",
+    "learned": "Even the oldest layers are flat and fine. The mud settled in deep, quiet water."
   },
   "dust-devil": {
-    "why": "A live dust devil is crossing Percy's track. We may not get another chance to see the wind at work this close.",
-    "learned": "The wind in the column was several times stronger than the breeze round it. That is what draws the dark streaks on the plain."
+    "why": "A dust devil is crossing Percy's track. What happens to the ground as the column passes?",
+    "learned": "The spinning air lifts pale dust and exposes darker ground. That's how the plain gets its streaks."
   },
   "shore-hill": {
-    "why": "If the plain was a lake, it had a shore, and a shore keeps its high-water mark. One layered hill still stands at the edge.",
-    "learned": "Clay from deep water at the foot, and carbonate at the top, which forms in the shallows near a shore. Everything between is lake mud. Water stood here deeper than the hill is tall, and it was mild enough to drink."
+    "why": "How deep was the lake? Minerals at different heights on this hill could tell us where the shoreline was.",
+    "learned": "The clay at the foot formed in deep water. The cap formed in the shallows. The lake was at least as deep as this hill is tall."
   },
   "ripples": {
-    "why": "The dunes on the lake bed are far darker than the ground beneath them. The sand must have blown in from somewhere else.",
-    "learned": "Volcanic sand. The wind has carried it here from lava far to the east. The river's water came from that side too."
+    "why": "The dunes are much darker than the lake bed beneath them. Where did the sand come from?",
+    "learned": "The grains match lava east of the lake. Wind carried them here and sorted the heavier grains into dark ripples."
   },
   "delta-front": {
-    "why": "Where a river meets a lake it drops its mud all at once. On Earth, that is the best place to find what was living upstream.",
-    "learned": "The slanting beds are the front of a delta, and the mud under them holds traces of carbon compounds. Meteorites carry those too, so this proves nothing yet. We need mud that was buried deeper and kept out of the sun."
+    "why": "Where a river slows as it enters a lake, fine mud settles out. What did that mud trap on its way down?",
+    "learned": "The tilted beds mark the front of a delta. The carbon in the mud could have come from upstream or arrived in meteorites."
   },
   "the-gate": {
-    "why": "This is where the water came out. The grain of the walls can show how hard it was running.",
-    "learned": "Bands of gravel as coarse as fists, and all of it sloping downstream. This was no trickle: it ran deep and fast enough to carry stones."
+    "why": "The river carried gravel out of the canyon. The size of the stones tells us how fast the water ran.",
+    "learned": "Some stones are as big as a fist. It took a strong current to move them, and the gravel beds slope towards the plain."
   },
   "stair-scout": {
-    "why": "Percy can't follow the river: the canyon ends in a cliff. The only way up is an old landslide beside it, and the drivers need to see it from above.",
-    "learned": "There is a way up. The middle is loose rubble, and the drivers will take that part slowly."
+    "why": "An old landslide forms a ramp up the cliff. The drivers need landmarks to steer by on the loose rock.",
+    "learned": "Both markers are visible from below. The drivers can line up the wheels with the firmest stretch of the ramp."
   },
   "canyon-section": {
-    "why": "One flood can cut a canyon in weeks, and nothing lives through that. A river that ran for ages is another matter. The tallest wall holds the whole record, bottom to top.",
-    "learned": "Gravel at the bottom, fine sand and mud above it, repeated hundreds of times. The river came back again and again, over a very long time."
+    "why": "Did one great flood carve this canyon, or did the river return many times? The tallest wall holds the longest record.",
+    "learned": "Each band starts with coarse gravel and ends with fine mud. That's the pattern a river leaves as a flood subsides."
   },
   "gypsum-veins": {
-    "why": "White veins cut across the beds near the mouth. Whatever filled those cracks came after the river had gone, and the workshop can use it.",
-    "learned": "Salt water kept seeping through the rock long after the river dried up. If anything lived here, it had time to move underground."
+    "why": "White veins cut across the river beds. Whatever filled those cracks came later. The workshop can use the crystals.",
+    "learned": "Water was still seeping through the rock after the river beds hardened."
   },
   "the-temple": {
-    "why": "One tower of rock stands alone in the canyon. If its cap matches the rim, solid rock once joined them, and the river carried all of it away.",
-    "learned": "The same rock as the rim. The river cut away everything between them, hundreds of metres of it. That takes a very long time, long enough for life to get started."
+    "why": "Percy has measured the rock on the canyon rim. Was the top of this isolated tower once part of the same layer?",
+    "learned": "The cap matches the rim. The river wore away hundreds of metres of rock between them and left this one tower standing."
   },
   "percy-stair": {
-    "why": "Percy is starting up the ramp. The drivers can't see its wheels on the loose rock, but Ginny can.",
-    "learned": "The rubble shifts under every wheel. The drivers are keeping the speed low."
+    "why": "The drivers can't see how Percy's wheels grip the loose rock. Ginny has a clear view from the air.",
+    "learned": "Each wheel pushes a little fan of rubble downhill. The drivers can use the footage to judge how much the wheels slip."
   },
   "stuck-stair": {
-    "why": "Percy's front-left wheel has sunk into the loose rock. The drivers need to see the wheel and the ground on both sides before they try to free it.",
+    "why": "Percy's front-left wheel has sunk into rubble. The drivers need to see where the tyre grips and which way is clear.",
     "learned": "The drivers backed the wheel out along its own track. Percy is moving again."
   },
   "alcove-organics": {
-    "why": "Sunlight and radiation break carbon compounds down. The delta mud had been out in the open; the mud in this alcove has been in shadow since the river cut it.",
-    "learned": "Far more than the delta held: chains, rings, and some of it bound to sulfur. A meteorite could bring a little of this. It would be hard put to bring all of it."
+    "why": "Sunlight breaks down organic molecules. How does mud in deep shade compare with the exposed mud at the delta?",
+    "learned": "The shaded mud holds far more organic material than the delta sample. The overhang may have helped preserve it."
   },
   "night-frost": {
-    "why": "The veins showed water in the rock long ago. Is any moving here now? After dark, frost would give it away.",
-    "learned": "Real frost, gone by morning. Even now, water moves between this ground and the air every night."
+    "why": "The rocks record water moving through this canyon long ago. Does any moisture still pass between the ground and the air?",
+    "learned": "Frost formed on the station before dawn and vanished in sunlight. Water still moves through this canyon, a thin film at a time."
   },
   "narrows": {
-    "why": "The river came over a cliff at the head of the canyon. The pool beneath it caught whatever the water carried from further up.",
-    "learned": "A waterfall cut this pool. Its last sand is thin and fine: the river faded away slowly. To learn what fed it, we follow the dry bed upstream."
+    "why": "The pool below the dry waterfall trapped sediment from upstream. Its top layers record the river's last flows.",
+    "learned": "The current once moved heavy stones. By the end it could barely carry sand. The river dwindled gradually."
   },
   "sinter-texture": {
-    "why": "The dry river leads back to a pale mound. From orbit it looks like silica, the mineral hot springs leave behind.",
-    "learned": "Hot springs fed this river. On Earth, wrinkles like these are built by mats of microbes living in the hot water."
+    "why": "The river gravel leads back to a pale mound. From orbit it looks like silica, a mineral that hot springs leave behind.",
+    "learned": "Hot springs fed the river here. On Earth, mats of microbes can leave similar wrinkles in the minerals that form around them."
   },
   "the-tone": {
-    "why": "Percy's microphone has picked up a faint tone that repeats. Ginny can listen from two places, well away from Percy's own motors.",
-    "learned": "It isn't Percy. The tone is stronger to the east, towards the old lava."
+    "why": "Percy's microphone picked up a repeating tone. Can Ginny hear it away from the rover's motors?",
+    "learned": "The tone is stronger to the east, towards the lava flows. We can rule out Percy's motors."
   },
   "olivine-sand": {
-    "why": "Something heated the water. Green sand lies between the lava flows, and water destroys olivine quickly.",
-    "learned": "The olivine is fresh, so the surface has been dry since the lava cooled. The workshop can use it for stiffer rotor blades."
-  },
-  "two-channels": {
-    "why": "Hot springs need heat. If the lava ran into the river while it still flowed, that is where the heat came from.",
-    "learned": "The lava followed the river's bends, and burst into cones wherever it met wet ground. Heat and water, in one place, at the same time."
+    "why": "Water alters olivine. How much of the green mineral has survived between the lava flows?",
+    "learned": "The grains show little weathering. This surface has stayed mostly dry since the lava cooled. The workshop can use the sand for stiffer rotor blades."
   },
   "polygons": {
-    "why": "The springs are dry, but the water may not have gone far. Ground that freezes and thaws cracks into shapes like these.",
-    "learned": "Ice, only a metre or two down. The water is still here. It went underground."
+    "why": "Cracks divide the plain into many-sided patches. Do they follow a pattern below the surface?",
+    "learned": "The bright band is ice, just a metre or two down. The cracks on the surface outline frozen ground."
+  },
+  "phobos-sun": {
+    "why": "Phobos edges closer to Mars on every orbit. Timing the crossing helps us measure how much Mars flexes under the moon's pull.",
+    "learned": "Phobos arrived a little early again. That small shift fits what we'd expect if the rock deep inside Mars is still warm."
   },
   "warm-skylights": {
-    "why": "Orbital images show two holes in the lava that stay warm all night. Caves do that. So would anything giving off heat.",
-    "learned": "Vapour is rising from both openings. It is a cave: warm, damp and out of the sun."
+    "why": "Two openings in the lava stay warm long after sunset. Is warm air rising through them?",
+    "learned": "Warm, damp air rises through both openings. They lead into a sheltered passage under the lava."
   },
   "dim-eye": {
-    "why": "Shelter, warmth and water: everything a living thing would need could be at the bottom of that hole.",
-    "learned": "Ice, with salts that can keep water liquid well below freezing, and carbon compounds in it. If anything still lives on Mars, this is the kind of place it would be. What the lab leaves goes to the workshop."
+    "why": "The air below the skylights carries moisture. Where does it collect in the cold shade of the tube?",
+    "learned": "These salts can keep water liquid below freezing. Here, under the lava, organic molecules are sheltered from sunlight. The workshop can use the remaining ice."
   },
   "the-choke": {
-    "why": "The tone is clearer down here. If wind is blowing through the tube to make it, it has to be getting in somewhere.",
-    "learned": "The roof has come down, and the tone carries on behind it. Flow marks show which way the lava came: down from the volcano."
+    "why": "The tone is clearer in the tube. How far along the passage can we follow it?",
+    "learned": "The roof has fallen in, but we can still hear the tone beyond the rubble. Flow marks show that the lava came down from the volcano."
+  },
+  "three-ears": {
+    "why": "We can hear the tone beyond the rockfall. Where do the bearings from three microphones meet?",
+    "learned": "All three bearings cross near the summit of the volcano."
   },
   "foothills-scout": {
-    "why": "The tube is blocked, but it leads to the volcano, and Percy can drive there. First the drivers need a way through the broken lava.",
-    "learned": "There is room between the blocks, if Percy takes it slowly."
+    "why": "Percy weighs a tonne. The drivers need to know where the lava crust can support that weight.",
+    "learned": "Small lava tubes run beneath the track. Some roofs have already collapsed, but there's enough solid ground between them for Percy."
   },
   "side-cone": {
-    "why": "Percy can go no further. From here Ginny climbs alone, landing on loose cinders to rest. This small cone is the place to practise.",
-    "learned": "Her feet held on the loose slope. She is ready for the big one."
+    "why": "Loose cinders can slide under Ginny's feet. The small cone gives us a place to test a sloping landing.",
+    "learned": "The cinders shifted a little, then held. Ginny stayed level on the slope."
   },
   "the-climb": {
-    "why": "The tone is strongest towards the summit. Warm, damp air may be coming up there, straight from whatever is below.",
-    "learned": "The tone is clear on the rim, and warm air is rising out of the crater."
+    "why": "The microphones place the tone near the summit. From the rim, Ginny can listen directly over the crater.",
+    "learned": "The tone is clearest on the rim. Warm air rises from a vent in the crater below."
   },
   "summit-panorama": {
-    "why": "Ginny may lose touch with Percy once she goes into the crater. Whatever happens next, this view should reach home.",
-    "learned": "The whole journey in one picture: the lake, the canyon, the springs, and the line of the tube running up to this crater."
+    "why": "From this high up we can see the whole river system. How do the springs, canyon and lake fit together?",
+    "learned": "One picture takes in the whole journey. We can follow the old river from the springs, through the canyon and out onto the lake bed."
   },
   "the-source": {
-    "why": "Warm air, water and carbon, all from one vent, and the tone with them. It is worth a closer look.",
-    "learned": "Ginny descended into the vent."
+    "why": "The tone is loudest where warm air rises through the vent. How does it sound inside?",
+    "learned": "Ginny landed inside the vent."
   }
 }

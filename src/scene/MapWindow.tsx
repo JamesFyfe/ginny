@@ -6,6 +6,7 @@ import { mapLabels, mapLayout, plan, routeStops, type PlanPoint } from '../confi
 import { exploreGrid, exploredShare, isExplored } from '../game/explored.ts'
 import { focusedSearchArea } from '../game/finding.ts'
 import { focusedMission, missions } from '../game/mission.ts'
+import { toneBearings } from '../game/toneBearings.ts'
 import { roverPose } from '../game/rover.ts'
 import { goalPatch } from '../game/goal.ts'
 import { materialById, materialName } from '../game/materials.ts'
@@ -18,6 +19,8 @@ import { useFlightHud } from './hud.ts'
 import { buildMapImages, useMapImages, type MapCanvases } from './mapImage.ts'
 import { useMapView } from './mapView.ts'
 import { captureMouse } from './pointer.ts'
+import { drawSurveys } from './radarMarks.ts'
+import { openTrace } from './radarScope.ts'
 import { keepFlightKeys } from './ui.ts'
 import { useWorkshop } from './workshop.ts'
 
@@ -242,6 +245,24 @@ function MapCanvas() {
         ctx.fillText(String(number), p.x, p.y + 0.5)
       }
 
+      // Three microphones hear the tone: a line from each toward where it comes from.
+      const bearings = toneBearings(live.placed)
+      if (bearings) {
+        ctx.save()
+        ctx.setLineDash([6, 5])
+        ctx.lineWidth = 1.5
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)'
+        ctx.beginPath()
+        for (const { from, to } of bearings) {
+          const a = toScreen(from.x, from.z)
+          const b = toScreen(to.x, to.z)
+          ctx.moveTo(a.x, a.y)
+          ctx.lineTo(b.x, b.y)
+        }
+        ctx.stroke()
+        ctx.restore()
+      }
+
       // The board's mission: a shaded search area, larger than the true target.
       // No circle and no centre pip: the player still has to look.
       const open = focusedMission(live.missions, missions, live.focus)
@@ -256,6 +277,9 @@ function MapCanvas() {
         ctx.fillStyle = shade
         ctx.fillRect(p.x - radius, p.y - radius, 2 * radius, 2 * radius)
       }
+
+      // What the ground radar has drawn, and Percy's track past the hollows while she looks for them.
+      drawSurveys(ctx, toScreen, live, openTrace(live)?.survey ?? null)
 
       // Waypoints: diamonds in their colours.
       for (const item of liveWaypoints(live)) {

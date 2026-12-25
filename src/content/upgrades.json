@@ -3,7 +3,7 @@
     "id": "scoop-1",
     "name": "Sample scoop",
     "part": "scoop",
-    "description": "Land and press F to scoop loose material. Stop the rotors on Percy's pad to unload.",
+    "description": "Land and press F to scoop loose material. Land on Percy's pad to unload.",
     "cost": 10,
     "effects": {
       "scoop": 1,
@@ -148,7 +148,7 @@
     "id": "radar-1",
     "name": "Ground radar",
     "part": "radar",
-    "description": "Sees ice and hollows underground on low, slow passes.",
+    "description": "Draws the ground below as she flies low and slow: ice as a bright band, hollows as dark arches. It switches on by itself.",
     "cost": 75,
     "after": "sinter-texture",
     "effects": {
@@ -157,6 +157,22 @@
     },
     "materials": {
       "opal": 1
+    }
+  },
+  {
+    "id": "winch-1",
+    "name": "Winch",
+    "part": "winch",
+    "description": "Hold B to lower a load on a 12 m line. Let go to wind it in.",
+    "howTo": "Park on Percy's pad and it hangs the cargo on the hook. In the air, hold B to lower it and let go to wind it in. Fly smoothly and it hangs still.",
+    "cost": 35,
+    "after": "ripples",
+    "effects": {
+      "winch": 1,
+      "massKg": 0.015
+    },
+    "materials": {
+      "magnetite": 1
     }
   },
   {
@@ -339,7 +355,7 @@
     "part": "rotors",
     "description": "15% more thrust for another 15% less hover power.",
     "cost": 150,
-    "after": "two-channels",
+    "after": "polygons",
     "effects": {
       "thrustScale": 1.15,
       "hoverPowerScale": 0.85

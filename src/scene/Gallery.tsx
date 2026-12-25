@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type SyntheticEvent } from 'react'
 import { useGallery, type GalleryPhoto } from '../state/gallery.ts'
 import { useEscapeLayer } from './escape.ts'
 import { keepFlightKeys } from './ui.ts'
 
 /**
- * Every picture Ginny has taken, newest first. A click opens one full size,
+ * Every picture and clip Ginny has taken, newest first. A click opens one full size,
  * with where and when it was taken, a download, and a delete.
  */
 export function Gallery() {
@@ -22,7 +22,7 @@ export function Gallery() {
   if (photos.length === 0) {
     return (
       <p className="menu-text gallery-empty">
-        Press <kbd>C</kbd> for the onboard camera, then <kbd>P</kbd> to save a photo here.
+        Press <kbd>C</kbd> for the onboard camera, then <kbd>P</kbd> to save a photo here or <kbd>V</kbd> to record a clip.
       </p>
     )
   }
@@ -36,6 +36,7 @@ export function Gallery() {
           <li key={photo.id}>
             <button type="button" onMouseDown={keepFlightKeys} onClick={() => setOpenId(photo.id)} title={caption(photo)}>
               <img src={photo.thumbUrl} alt={caption(photo)} loading="lazy" />
+              {photo.clip ? <span className="gallery-play" aria-hidden="true" /> : null}
               <span className="gallery-tag">
                 Sol {photo.sol} · {photo.localTime}
                 {photo.mission ? <i className="gallery-mission" aria-label="Counted for a mission" /> : null}
@@ -123,7 +124,11 @@ function PhotoView({
     <div className="gallery-view">
       <div className="gallery-photo">
         {/* The thumbnail stands in until the full picture loads. */}
-        <img src={url ?? photo.thumbUrl} alt={caption(photo)} />
+        {photo.clip && url ? (
+          <video src={url} poster={photo.thumbUrl} controls playsInline onLoadedMetadata={findLength} aria-label={caption(photo)} />
+        ) : (
+          <img src={photo.clip ? photo.thumbUrl : (url ?? photo.thumbUrl)} alt={caption(photo)} />
+        )}
       </div>
       <div className="gallery-bar">
         <button type="button" className="icon-button" aria-label="Back to all pictures" onMouseDown={keepFlightKeys} onClick={() => onPick(null)}>
@@ -146,7 +151,7 @@ function PhotoView({
             →
           </button>
           {url ? (
-            <a className="gallery-link" href={url} download={`ginny-sol${photo.sol}-${photo.localTime.replace(':', '')}.jpg`}>
+            <a className="gallery-link" href={url} download={`ginny-sol${photo.sol}-${photo.localTime.replace(':', '')}.${fileEnding(photo)}`}>
               Download
             </a>
           ) : null}
@@ -165,7 +170,25 @@ function PhotoView({
   )
 }
 
+function fileEnding(photo: GalleryPhoto): string {
+  if (!photo.clip) return 'jpg'
+  return photo.clip.type.includes('mp4') ? 'mp4' : 'webm'
+}
+
+/** A clip as the browser recorded it may not say how long it is. Running to its end once finds out. */
+function findLength({ currentTarget: video }: SyntheticEvent<HTMLVideoElement>) {
+  if (Number.isFinite(video.duration)) return
+  const back = () => {
+    if (!Number.isFinite(video.duration)) return
+    video.removeEventListener('durationchange', back)
+    video.currentTime = 0
+  }
+  video.addEventListener('durationchange', back)
+  video.currentTime = 1e9
+}
+
 function caption(photo: GalleryPhoto): string {
   const where = photo.agl == null ? 'on the ground' : `${photo.agl.toFixed(1)} m up`
-  return `Sol ${photo.sol}, ${photo.localTime} · ${where} · heading ${photo.headingDeg}°`
+  const clip = photo.clip ? ` · ${photo.clip.seconds} s clip` : ''
+  return `Sol ${photo.sol}, ${photo.localTime} · ${where} · heading ${photo.headingDeg}°${clip}`
 }

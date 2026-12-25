@@ -130,7 +130,8 @@ describe('the sleep prompt', () => {
     expect(wake.campaign.rover.distance).toBeGreaterThan(campaign.rover.distance)
     expect(wake.campaign.rover.stop).toBe(stop)
     expect(goals(wake.campaign, onPad)).not.toContain('parked')
-    if (id === 'percy-stair') expect(wake.campaign.rover.stuck).toBe('stuck-stair')
+    // Percy waits there for the camera, below the loose rock it gets stuck in.
+    if (id === 'percy-stair') expect(wake.campaign.rover.stuck).toBeUndefined()
   })
 
   it('says waits in real time', () => {

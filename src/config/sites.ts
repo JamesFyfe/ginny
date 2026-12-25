@@ -88,14 +88,16 @@ export const sites = {
   sinter: { id: 'sinter', label: 'Hot springs', kind: 'feature', x: 2230, z: -1800 },
   'olivine-sand': { id: 'olivine-sand', label: 'Olivine sand', kind: 'stain', x: 2500, z: -1815 },
   'tone-1': { id: 'tone-1', label: 'Listening spot 1', kind: 'rocks', x: 2175, z: -1695 },
-  'tone-2': { id: 'tone-2', label: 'Listening spot 2', kind: 'stain', x: 2320, z: -1660 },
+  'tone-2': { id: 'tone-2', label: 'Listening spot 2', kind: 'feature', x: 2320, z: -1660 },
   'tone-3': { id: 'tone-3', label: 'Listening spot 3', kind: 'rocks', x: 2420, z: -1760 },
-  'two-channels': { id: 'two-channels', label: 'Two channels', kind: 'feature', x: 2300, z: -1910 },
   polygons: { id: 'polygons', label: 'Polygonal ground', kind: 'stain', x: 2800, z: -1300 },
   'first-light': { id: 'first-light', label: 'First skylight', kind: 'feature', x: 2705, z: -1020 },
   'middle-eye': { id: 'middle-eye', label: 'Second skylight', kind: 'feature', x: 3000, z: -1155 },
   'dim-eye': { id: 'dim-eye', label: 'Ice patch', kind: 'feature', x: 3075, z: -1175 },
   'the-choke': { id: 'the-choke', label: 'Cave-in', kind: 'feature', x: 3110, z: -1200 },
+  'ear-1': { id: 'ear-1', label: 'Microphone 1', kind: 'feature', x: 3035, z: -1369 },
+  'ear-2': { id: 'ear-2', label: 'Microphone 2', kind: 'feature', x: 3053, z: -1089 },
+  'ear-3': { id: 'ear-3', label: 'Microphone 3', kind: 'feature', x: 3230, z: -1080 },
   'aa-1': { id: 'aa-1', label: 'A\'a track 1', kind: 'feature', x: 2901, z: -1567 },
   'aa-2': { id: 'aa-2', label: 'A\'a track 2', kind: 'feature', x: 3160, z: -1660 },
   'aa-3': { id: 'aa-3', label: 'A\'a track 3', kind: 'feature', x: 3404, z: -1666 },
@@ -180,7 +182,7 @@ export const landingSites: readonly { id: SiteId; radius: number; clear: number 
       'butte-summit', 'shore-foot', 'shore-cap', 'delta-foot',
       'gypsum-veins', 'sunbar', 'alcove', 'temple', 'temple-foot', 'plunge-pool',
       'sinter', 'olivine-sand', 'tone-1', 'tone-2', 'tone-3',
-      'first-light', 'middle-eye', 'dim-eye', 'the-choke',
+      'first-light', 'middle-eye', 'dim-eye', 'the-choke', 'ear-1', 'ear-2', 'ear-3',
       'lava-bench', 'spatter-rim', 'collapse-shelf', 'shoulder', 'summit-rim', 'summit-vent', 'side-cone',
     ] as const
   ).map((id) => ({ id, radius: 4, clear: 7 })),
@@ -266,7 +268,7 @@ export const siteScatters: readonly SiteScatter[] = [
   { site: 'tone-1', count: 14, radius: 10, inner: 7.2, minSize: 0.22, maxSize: 0.5, color: '#4a3428' },
   { site: 'tone-3', count: 18, radius: 10.5, inner: 7.2, minSize: 0.18, maxSize: 0.42, color: '#3d4a38' },
   { site: 'the-choke', count: 22, radius: 8, inner: 5, minSize: 0.25, maxSize: 0.65, color: '#48352b' },
-  // A'a photo points sit on Percy's track; jagged blocks make each spot readable from above.
+  // Clusters of jagged blocks along Percy's track through the a'a: landmarks for Through the lava.
   { site: 'aa-1', count: 34, radius: 9, minSize: 0.28, maxSize: 0.8, color: '#2e241c' },
   { site: 'aa-2', count: 34, radius: 9, minSize: 0.28, maxSize: 0.8, color: '#2e241c' },
   { site: 'aa-3', count: 34, radius: 9, minSize: 0.28, maxSize: 0.8, color: '#2e241c' },
@@ -278,26 +280,30 @@ export const siteScatters: readonly SiteScatter[] = [
  */
 export type SiteStain = {
   site: SiteId
+  /** The farthest it reaches, m. Its ragged edge mostly falls well short of this. */
   radius: number
+  /** Keep it near the ground's own colour: a pale one reads as paint. */
   color: string
   opacity: number
+  /** Drawn out along `yaw` (radians from east toward south): this many times as long as it is wide. */
+  stretch?: { by: number; yaw: number }
   pattern?: 'ripples' | 'polygons' | 'veins'
 }
 
 export const siteStains: readonly SiteStain[] = [
-  { site: 'quarry-floor', radius: 12, color: '#807f77', opacity: 0.8 },
-  { site: 'shore-foot', radius: 16, color: '#7a6a50', opacity: 0.55 },
-  { site: 'shore-cap', radius: 30, color: '#cdbca0', opacity: 0.5 },
-  { site: 'delta-foot', radius: 13, color: '#6f6a64', opacity: 0.7 },
-  { site: 'sunbar', radius: 18, color: '#e7ba80', opacity: 0.6 },
-  { site: 'plunge-pool', radius: 12, color: '#625648', opacity: 0.8 },
-  { site: 'sinter', radius: 9, color: '#f4ead1', opacity: 0.9, pattern: 'ripples' },
+  { site: 'quarry-floor', radius: 19, color: '#6f6760', opacity: 0.85 },
+  { site: 'shore-foot', radius: 20, color: '#7a6a50', opacity: 0.5 },
+  { site: 'shore-cap', radius: 34, color: '#bfa588', opacity: 0.5 },
+  { site: 'delta-foot', radius: 20, color: '#665d56', opacity: 0.85 },
+  // A bar lies along the channel.
+  { site: 'sunbar', radius: 38, color: '#b98f66', opacity: 0.6, stretch: { by: 2.6, yaw: 0.37 } },
+  { site: 'plunge-pool', radius: 16, color: '#625648', opacity: 0.6 },
+  { site: 'sinter', radius: 13, color: '#c9b598', opacity: 0.7, pattern: 'ripples' },
   { site: 'dim-eye', radius: 8, color: '#bfd2db', opacity: 0.82 },
   { site: 'the-choke', radius: 9, color: '#3d2926', opacity: 0.95, pattern: 'ripples' },
-  { site: 'ripples-1', radius: 10, color: '#261c18', opacity: 0.6, pattern: 'ripples' },
-  { site: 'frost-floor', radius: 7, color: '#d5dde4', opacity: 0.38 },
-  { site: 'tone-2', radius: 5, color: '#c4b49a', opacity: 0.5 },
-  { site: 'polygons', radius: 27, color: '#b7c0b4', opacity: 0.76, pattern: 'polygons' },
+  { site: 'ripples-1', radius: 13, color: '#261c18', opacity: 0.6, pattern: 'ripples' },
+  { site: 'frost-floor', radius: 11, color: '#b4b7ba', opacity: 0.45 },
+  { site: 'polygons', radius: 40, color: '#33261f', opacity: 0.85, pattern: 'polygons' },
 ]
 
 /** Mesh height at scale 1, metres, measured from the GLBs. Sets how far each rock is sunk. */

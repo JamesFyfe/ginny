@@ -151,6 +151,8 @@ function diverged(live: Campaign, saved: Campaign): boolean {
   if (live.messages.filter((item) => item.read).length !== saved.messages.filter((item) => item.read).length) return true
   if (Math.abs(live.panelDust - saved.panelDust) > 0.01) return true
   if (live.legDamage !== saved.legDamage) return true
+  if (JSON.stringify(live.cargo ?? null) !== JSON.stringify(saved.cargo ?? null)) return true
+  if ((live.placed?.length ?? 0) !== (saved.placed?.length ?? 0)) return true
   if (live.goal !== saved.goal) return true
   if (live.explored !== saved.explored || live.identified.length !== saved.identified.length) return true
   if (JSON.stringify(live.waypoints) !== JSON.stringify(saved.waypoints)) return true

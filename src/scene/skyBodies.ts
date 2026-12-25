@@ -14,12 +14,14 @@ import {
 } from 'three'
 import { dot, float, length, max, mix, normalWorld, smoothstep, uniform, uv, vec3, vertexColor } from 'three/tsl'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
+import { skyLook } from '../config/graphics.ts'
 import { moons, planets, skyBodyLook, type MoonDef } from '../config/skyBodies.ts'
 import { timeTuning } from '../config/time.ts'
 import { hash2 } from '../game/noise.ts'
 import { moonAt, planetAt } from '../game/skyBodies.ts'
+import { sunAt } from '../game/time.ts'
 import { cloudOpacity } from './clouds.ts'
-import { skyUniforms, viewDirection } from './skyNodes.ts'
+import { skyBase, skyUniforms, viewDirection } from './skyNodes.ts'
 
 /** A lump of rock with craters. Its long axis is z, which `lookAt` turns to Mars. Colours hold a little shade per crater. */
 export function moonGeometry(def: MoonDef, seed: number): BufferGeometry {
@@ -79,12 +81,19 @@ export function moonGeometry(def: MoonDef, seed: number): BufferGeometry {
   return geometry
 }
 
+/** Smooth 0 to 1 going in from `outer` to `inner` sun radii off the middle of the sun, for the pixel looked at. */
+function nearSun(outer: number, inner: number) {
+  const edge = (radii: number) => float(1 - (skyLook.sunDiscRadius * radii) ** 2 / 2)
+  return smoothstep(edge(outer), edge(inner), dot(viewDirection(), skyUniforms.sunDirection))
+}
+
 export type SkyBodies = { group: Group; update(absSeconds: number): void; dispose(): void }
 
 /**
  * Phobos and Deimos as small lit rocks, and the planets as bright points, on the sky dome.
  * Both are added to the sky's own light, as anything seen through the dust is, so a moon's dark
- * side vanishes by day and its phases come out by themselves.
+ * side vanishes by day and its phases come out by themselves. In front of the sun a second copy
+ * of the moon covers the disc: added light cannot darken it.
  */
 export function createSkyBodies(radius: number): SkyBodies {
   const group = new Group()
@@ -108,7 +117,18 @@ export function createSkyBodies(radius: number): SkyBodies {
     mesh.frustumCulled = false
     mesh.renderOrder = -1
     group.add(mesh)
-    return { def, mesh, sunlight }
+    // Dark over the disc, fading to the sky's own colour just off it, where the moon cannot be told from the sky.
+    const shade = new MeshBasicNodeMaterial({ fog: false, transparent: true, depthWrite: false })
+    shade.colorNode = skyBase(viewDirection()).mul(mix(float(1), float(skyBodyLook.silhouette), nearSun(1.35, 1.05)))
+    shade.opacityNode = nearSun(1.8, 1.35).mul(seen())
+    const silhouette = new Mesh(mesh.geometry, shade)
+    silhouette.name = `${def.id}-silhouette`
+    silhouette.frustumCulled = false
+    // After the sky, before the lit side.
+    silhouette.renderOrder = -1.5
+    silhouette.visible = false
+    group.add(silhouette)
+    return { def, mesh, sunlight, silhouette, shade }
   })
 
   // Earth's Moon rides in the last slot.
@@ -139,7 +159,9 @@ export function createSkyBodies(radius: number): SkyBodies {
   return {
     group,
     update(absSeconds) {
-      for (const { def, mesh, sunlight } of rocks) {
+      const sun = sunAt(absSeconds, timeTuning).direction
+      let covered = 0
+      for (const { def, mesh, sunlight, silhouette } of rocks) {
         const moon = moonAt(def, absSeconds, timeTuning)
         sunlight.value = moon.sunlight
         mesh.visible = moon.direction.y > -0.05 && moon.sunlight > 0
@@ -148,7 +170,16 @@ export function createSkyBodies(radius: number): SkyBodies {
         // One face always toward Mars. lookAt takes a point in the world, but the dome moves with the camera: set it by hand.
         matrix.lookAt(facing.set(moon.toMars.x, moon.toMars.y, moon.toMars.z), centre, north)
         mesh.quaternion.setFromRotationMatrix(matrix)
+        const { x, y, z } = moon.direction
+        const over = skyLook.sunDiscRadius + moon.radius - Math.acos(Math.min(1, x * sun.x + y * sun.y + z * sun.z))
+        silhouette.visible = mesh.visible && over > 0
+        if (!silhouette.visible) continue
+        silhouette.position.copy(mesh.position)
+        silhouette.scale.copy(mesh.scale)
+        silhouette.quaternion.copy(mesh.quaternion)
+        covered = Math.max(covered, Math.min(1, over / moon.radius))
       }
+      skyUniforms.sunCovered.value = covered
       points.visible = skyUniforms.stars.value > 0
       if (!points.visible) return
       planets.forEach((def, i) => {
@@ -163,8 +194,9 @@ export function createSkyBodies(radius: number): SkyBodies {
       points.instanceMatrix.needsUpdate = true
     },
     dispose() {
-      for (const { mesh } of rocks) {
+      for (const { mesh, shade } of rocks) {
         mesh.geometry.dispose()
+        shade.dispose()
         ;(mesh.material as MeshBasicNodeMaterial).dispose()
       }
       points.geometry.dispose()

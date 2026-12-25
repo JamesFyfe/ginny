@@ -41,6 +41,8 @@ import { showPickup } from './pickup.ts'
 import { createWorldObstacles, type ObstacleIndex } from '../game/obstacles.ts'
 import { outsideWorld, worldEdgeDistance } from '../game/playArea.ts'
 import { axesFromQuat } from '../game/quat.ts'
+import { withPush } from '../game/updraft.ts'
+import type { WinchLoad } from '../game/winchLoad.ts'
 import { terrainHeight, createTerrain } from '../game/terrain.ts'
 import { flightConfigFor, maxZoomFor, percyChargeFor, powerFor, windScaleFor } from '../game/upgrades.ts'
 import { clampZoom, heldZoom, wheelZoom, zoomedFov } from '../game/zoom.ts'
@@ -52,6 +54,7 @@ import { clamp } from '../game/vec.ts'
 import { headingFromLook, headingFromYaw, wrapDegrees } from '../game/compass.ts'
 import { focusPoint, tearApart } from '../game/wreck.ts'
 import { devilAirAt, devilLean, dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from '../game/dustDevil.ts'
+import { clearingNow } from '../game/rotorWash.ts'
 import { sunAt, sunFactor } from '../game/time.ts'
 import { gustAt, withGust } from '../game/gusts.ts'
 import { airAt, buffetStick, percyWaitsOut, stormFelt, withStorm } from '../game/storm.ts'
@@ -83,8 +86,9 @@ import { useFlightHud, type CameraMode } from './hud.ts'
 import { Rover } from './Rover.tsx'
 import { RoverRoute } from './RoverRoute.tsx'
 import { DepositFilter } from './DepositFilter.tsx'
-import { filterOverlay, scannerOverlay, waypointOverlay } from './filterOverlay.ts'
+import { filterOverlay, radarOverlay, scannerOverlay, waypointOverlay, winchOverlay } from './filterOverlay.ts'
 import { ResourceScanner } from './ResourceScanner.tsx'
+import { RadarMarks } from './RadarMarks.tsx'
 import { cameraDetached } from './freeFly.ts'
 import { FreeFlyCamera } from './FreeFlyCamera.tsx'
 import { SiteFeatures } from './SiteFeatures.tsx'
@@ -92,8 +96,14 @@ import { Soundscape } from './Soundscape.tsx'
 import { Terrain } from './Terrain.tsx'
 import { idleFrame, useFlightInput } from './useFlightInput.ts'
 import { WaypointMarkers } from './WaypointMarkers.tsx'
+import { Winch, winchDrawnFrom } from './Winch.tsx'
+import { winchTuning } from '../config/winch.ts'
+import { airOver, loadedFlight, stepWinchLoad, winchHud, winchReport } from './winch.ts'
 import { setWorkshopOpen, useWorkshop } from './workshop.ts'
 import { takeResetRequest, takeUnstickRequest, useMenu } from './menu.ts'
+import { creditClip, recordingNow, startRecording, stepRecording, stopRecording } from './recording.ts'
+import { wakingClockRate } from '../game/phobosMission.ts'
+import { easeRate } from '../game/phobosSun.ts'
 import { aimOnboard, canvasToJpeg, capturePhoto, createOnboardCamera, currentExposure, type PhotoExposure } from './photo.ts'
 import { useGallery, type PhotoMeta } from '../state/gallery.ts'
 import { sandboxOn } from '../state/sandbox.ts'
@@ -116,6 +126,8 @@ type SimBag = {
   cameraPan: number
   /** Onboard camera zoom, ×: the wheel and = / - set it (src/game/zoom.ts). */
   zoom: number
+  /** Game seconds per real second now, awake: eased down while Phobos crosses the sun (phobosMission.ts). */
+  clockRate: number
   /** Where the explored mask was last grown, or null to grow it next frame. */
   explored: { x: number; y: number; z: number } | null
   crashTimer: number
@@ -138,6 +150,10 @@ type SimBag = {
   prevPosition: Vector3
   prevOrientation: Quaternion
   prevYaw: number
+  /** The load on the winch's line (src/game/winchLoad.ts); null with no winch fitted. */
+  load: WinchLoad | null
+  /** Metres of line the chase camera has made room for. */
+  lineOut: number
 }
 
 const terrain = createTerrain(terrainTuning)
@@ -169,6 +185,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         cameraTilt: cameraTuning.droneTilt,
         cameraPan: 0,
         zoom: 1,
+        clockRate: timeTuning.clockRate,
         explored: null,
         crashTimer: 0,
         efficiency: createEfficiencyMeter(),
@@ -177,6 +194,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         terminated: -1,
         rescue: createRescue(),
         spawned: true,
+        load: null,
+        lineOut: 0,
         ...poseOf(state),
       }
     })(),
@@ -253,7 +272,11 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // sticks are idle, so assisted flight holds a hover.
     const paused = useMenu.getState().page != null
     if (useFlightHud.getState().paused !== paused) useFlightHud.setState({ paused })
-    if (paused) return
+    // Whatever takes the onboard view away ends the take: the menu, the chase view, a sleep, the workshop, a crash.
+    if (paused) {
+      stopRecording(true)
+      return
+    }
     if (frame.cameraEdge) bag.cameraMode = bag.cameraMode === 'chase' ? 'drone' : 'chase'
     if (frame.modeEdge) bag.controlMode = bag.controlMode === 'assisted' ? 'manual' : 'assisted'
     if (frame.resetEdge || takeResetRequest()) {
@@ -278,6 +301,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       )
       recenterLook(bag, frame, dt)
     }
+    const filming =
+      bag.cameraMode === 'drone' && !surveying && !bag.state.crashed && !frame.resetEdge && bag.terminated < 0 &&
+      useCampaign.getState().sleep == null && !useWorkshop.getState().open
+    if (!filming) stopRecording()
     const maxZoom = maxZoomFor(campaign.live.owned)
     if (bag.cameraMode === 'drone' && !surveying) {
       if (frame.zoomSteps !== 0) bag.zoom = wheelZoom(bag.zoom, frame.zoomSteps, maxZoom)
@@ -326,10 +353,9 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const felt = windHeightFactor(aglNow) * windScaleFor(owned)
     // Big gusts, in spells, round a storm and round the dust devil.
     const gusty = withGust(breeze, gustAt(useCampaign.getState().live.absSeconds, storm, devilAir), felt)
-    const config = {
-      ...withStorm(withDustDevil(gusty, swirl, felt), storm, stormy),
-      invulnerable: sandbox,
-    }
+    const blown = withPush(withStorm(withDustDevil(gusty, swirl, felt), storm, stormy), airOver(bag.state.position, useCampaign.getState().live))
+    // What hangs on the winch weighs on her and tugs a little.
+    const config = { ...loadedFlight(blown, bag.load, useCampaign.getState().live), invulnerable: sandbox }
     if (!sandbox && bag.state.airborne && !bag.state.crashed && insideDustDevil(devil, bag.state.position.x, bag.state.position.z, aglNow)) {
       tearApart(bag.state, 'wind')
     }
@@ -415,6 +441,20 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     }
     bag.state = advanced.state
     bag.accumulator = advanced.accumulator
+    bag.load = stepWinchLoad(bag.load, {
+      state: bag.state,
+      lower: frame.lower && !surveying && !sleeping && !bag.state.crashed && !useWorkshop.getState().open,
+      dt,
+      live: useCampaign.getState().live,
+      gravity: config.gravity,
+      wind,
+      shove: {
+        x: blown.windAccelX - breeze.windAccelX,
+        y: (blown.windAccelY ?? 0) - (breeze.windAccelY ?? 0),
+        z: blown.windAccelZ - breeze.windAccelZ,
+      },
+      pad: bag.pad && padOpen(bag.pad) ? roverSync.current.body : null,
+    })
     bag.efficiency = stepEfficiencyMeter(
       bag.efficiency,
       bag.state.airborne && !bag.state.crashed ? bag.state.velocity : { x: 0, z: 0 },
@@ -465,6 +505,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     }
     const padHeld = bag.padHold != null && padHoldsRover(bag.padHold)
     if (sleeping) {
+      bag.clockRate = timeTuning.clockRate
       // Percy eases to a stop for the arm's work, and keeps driving through an upload.
       const installPace = useCampaign.getState().sleep?.goal === 'install' ? roverPace(atScienceStop, percyWaitsOut(storm), padHeld) : undefined
       // Sleep only starts parked. If Ginny is somehow not, wake her before anything else runs.
@@ -481,13 +522,21 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       // Percy's only when the gripper has drawn back with it; leaving first keeps it aboard.
       const canHandOver = parkedByRover && !rotorsTurning(state.rotorSpeed) && canCollect(useCampaign.getState().live)
       if (canHandOver && !useRoverArm.getState().job) startHandOverArm()
-      const carriedBeforeTick = useCampaign.getState().live.carried.length
+      // V records through the onboard camera, for the gallery and the missions' film steps.
+      if (frame.recordEdge) toggleRecording(filming, shutterContext(state, config, onboard.current, bag.zoom))
+      stepRecording(simulatedDt)
+      const recording = recordingNow()
+      // The clock slows while Phobos crosses the sun, if that is on the board.
+      bag.clockRate = easeRate(bag.clockRate, wakingClockRate(useCampaign.getState().live), simulatedDt)
+      const beforeTick = useCampaign.getState().live
+      const carriedBeforeTick = beforeTick.carried.length
       useCampaign.getState().tick({
         dt: simulatedDt,
         drawWatts: flightPowerWatts(state.rotorSpeed, state.velocity, config),
-        clockRate: timeTuning.clockRate,
+        clockRate: bag.clockRate,
         roverDistance: range.radio,
         agl: flightReadout(state, config, terrain).agl,
+        speed: Math.hypot(state.velocity.x, state.velocity.z),
         rotorSpeed: state.rotorSpeed,
         airborne: state.airborne,
         grounded: !state.airborne,
@@ -502,7 +551,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         usingPercy,
         roverPace: pace,
         craft: craftNear,
+        film: recording ? { recording, shutter: shutterContext(state, config, onboard.current, bag.zoom) } : undefined,
+        winch: winchReport(bag.load),
       })
+      if (recording) creditClip(beforeTick, useCampaign.getState().live)
       if (!parkedByRover) setWorkshopOpen(false)
       if (useCampaign.getState().live.carried.length < carriedBeforeTick) finishHandOverArm()
       // The gamepad's X shoots through the onboard camera and opens the workshop from the chase view.
@@ -570,9 +622,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     roverLive.craftQuat.w = state.orientation.w
     particleLight.value = 0.3 + 0.7 * sunFactor(sunAt(live.absSeconds, timeTuning).elevation)
     particleLight.value *= 1 - (1 - stormLook.puffLight) * (storm?.haze ?? 0)
-    wash.update(state, terrain, dt)
+    wash.update(state, terrain, dt, clearingNow(live, { ...craftNear, rotorSpeed: state.rotorSpeed, airborne: state.airborne && !state.crashed }))
     const drawn = drawnPose(bag)
     const focus = state.damage.apart ? focusPoint(state) : drawn.position
+    winchDrawnFrom(drawn.position, drawn.orientation, drawn.yaw)
     const group = drone.current
     if (group) {
       // The onboard camera sits on the craft; hiding the body keeps it out of a downward shot.
@@ -584,14 +637,16 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     lightRig.current?.position.copy(drawn.position)
     lightRig.current?.quaternion.copy(drawn.orientation)
     rotorSpeed.current = state.crashed ? 0 : state.rotorSpeed
+    bag.lineOut += ((bag.load && bag.load.length > winchTuning.slungLength ? bag.load.length : 0) - bag.lineOut) * (1 - Math.exp(-dt * cameraTuning.winchEase))
     if (!surveying) placeCamera(
       camera,
       { orientation: drawn.orientation, yaw: drawn.yaw, damage: state.damage },
       focus,
       bag.cameraMode,
       dt,
-      view.chaseDistance,
-      view.chaseHeight,
+      view.chaseDistance + bag.lineOut * cameraTuning.winchBack,
+      view.chaseHeight + bag.lineOut * cameraTuning.winchUp,
+      bag.lineOut * cameraTuning.winchDown,
       bag.lookYaw,
       bag.lookPitch,
       bag.cameraTilt,
@@ -612,7 +667,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     bag.cameraHeadingDeg = viewHeadingDeg(camera, bag, drawn.yaw)
     useFlightHud.setState({
       ...flightReadout(state, config, terrain),
-      whPerKm: meterWhPerKm(bag.efficiency, upgraded),
+      whPerKm: meterWhPerKm(bag.efficiency, loadedFlight(upgraded, bag.load, live)),
       bestWhPerKm: bestCruise(upgraded).whPerKm,
       cameraMode: bag.cameraMode,
       controlMode: bag.controlMode,
@@ -633,6 +688,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       view: cameraView(onboard.current, bag.zoom),
       roverY: roverPoint.y,
       shelter,
+      winch: winchHud(bag.load),
       boundary:
         bag.terminated >= 0
           ? 'terminated'
@@ -649,7 +705,9 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <SiteFeatures />
       <DepositFilter />
       <WaypointMarkers />
+      <Winch />
       <ResourceScanner />
+      <RadarMarks />
       <FreeFlyCamera />
       <DustDevil />
       <DustStorm />
@@ -762,25 +820,43 @@ function takePicture(
   }
   const before = useCampaign.getState().live.files
   // One id for the gallery picture and the campaign's record of it (saved-photo reuse).
-  const photoId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+  const photoId = newPictureId()
   useCampaign.getState().shutter(context, photoId)
-  const live = useCampaign.getState().live
-  const counted = live.files.length > before.length ? live.files[live.files.length - 1] : null
+  const { files } = useCampaign.getState().live
+  const counted = files.length > before.length ? files[files.length - 1] : null
   const def = counted ? missionById(missions, counted.missionId) : undefined
   const shotIndex = counted ? Number(counted.id.split('-').pop()) : -1
-  const clock = solClockAt(live.absSeconds, timeTuning)
   const meta: PhotoMeta = {
-    id: photoId,
-    takenAt: Date.now(),
-    sol: clock.sol,
-    localTime: formatLocalTime(clock),
-    agl: context.airborne ? Math.round(context.agl * 10) / 10 : null,
-    headingDeg: Math.round(useFlightHud.getState().headingDeg) % 360,
+    ...pictureMeta(photoId, context),
     ...(def ? { mission: def.title, shot: def.shots[shotIndex]?.label } : {}),
   }
   const camera = onboardCamera.clone()
   camera.updateMatrixWorld()
   exposed.push({ camera, exposure: currentExposure(), meta, frames: flashLeadFrames })
+}
+
+function newPictureId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
+}
+
+/** What the gallery says of a picture or a clip begun now. */
+function pictureMeta(id: string, context: ShutterContext): PhotoMeta {
+  const clock = solClockAt(useCampaign.getState().live.absSeconds, timeTuning)
+  return {
+    id,
+    takenAt: Date.now(),
+    sol: clock.sol,
+    localTime: formatLocalTime(clock),
+    agl: context.airborne ? Math.round(context.agl * 10) / 10 : null,
+    headingDeg: Math.round(useFlightHud.getState().headingDeg) % 360,
+  }
+}
+
+/** V: starts or stops recording. `ready`: Ginny is looking through the onboard camera, awake and in one piece. */
+function toggleRecording(ready: boolean, context: ShutterContext) {
+  if (recordingNow()) stopRecording()
+  else if (ready) startRecording(pictureMeta(newPictureId(), context))
+  else if (!cameraDetached() && !useWorkshop.getState().open) useCampaign.getState().notify('Press C for the onboard camera, then V to record.')
 }
 
 /**
@@ -803,8 +879,8 @@ function developPictures(
   for (const item of exposed) item.frames -= 1
   if (exposed[0].frames > 0) return
   const { camera, exposure, meta } = exposed.shift()!
-  // The filter's outlines, the scanner's rings and the waypoints are overlays on the screen, not in the picture.
-  const overlays = [filterOverlay.group, scannerOverlay.group, waypointOverlay.group].flatMap((group) => (group ? [{ group, visible: group.visible }] : []))
+  // The filter's outlines, the scanner's rings, the waypoints, the radar's dashes and the winch's marks are overlays on the screen, not in the picture.
+  const overlays = [filterOverlay.group, scannerOverlay.group, waypointOverlay.group, radarOverlay.group, winchOverlay.group].flatMap((group) => (group ? [{ group, visible: group.visible }] : []))
   for (const { group } of overlays) group.visible = false
   const shot = capturePhoto(gl, scene, camera, body, exposure)
   for (const { group, visible } of overlays) group.visible = visible
@@ -1013,6 +1089,7 @@ function resetCraft(bag: SimBag) {
   bag.spawned = true
   rememberPose(bag, bag.state)
   bag.accumulator = 0
+  bag.load = null
   bag.crashTimer = 0
   bag.efficiency = createEfficiencyMeter()
   bag.terminated = -1
@@ -1079,6 +1156,8 @@ function placeCamera(
   dt: number,
   chaseDistance: number,
   chaseHeight: number,
+  /** How far below Ginny to aim, for the load on the winch. */
+  lower: number,
   lookYaw: number,
   lookPitch: number,
   cameraTilt: number,
@@ -1099,7 +1178,7 @@ function placeCamera(
     focus.y + chaseHeight + Math.sin(lookPitch) * chaseDistance,
     focus.z + Math.cos(orbitYaw) * horizontal,
   )
-  const lookY = focus.y + cameraTuning.lookHeight
+  const lookY = focus.y + cameraTuning.lookHeight - lower
   // Where the orbit would put the camera, before the ground holds it up.
   aimFrom.copy(desiredCam)
   const sunk = terrainHeight(desiredCam.x, desiredCam.z, terrainTuning) + cameraTuning.groundClearance - desiredCam.y

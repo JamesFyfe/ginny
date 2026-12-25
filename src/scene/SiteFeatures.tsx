@@ -35,6 +35,7 @@ import { caveMaterial } from './basalt.ts'
 import { reportLoading } from '../state/loading.ts'
 import { Deposits } from './Deposits.tsx'
 import { rockFullGeometry } from './rockLodGeometry.ts'
+import { SiteDust } from './SiteDust.tsx'
 import { ventifactGeometry } from './ventifactGeometry.ts'
 
 const dummy = new Object3D()
@@ -51,7 +52,8 @@ function drawnHeight(x: number, z: number): number {
  * furrow and the mineral patches are in the ground colour (game/siteGround.ts). The
  * ventifacts and the two boulders are also in the collision world, from the same
  * placements (config/sites.ts siteRocks). The resource deposits (config/deposits.ts),
- * the patches missions sample among them, are here too.
+ * the patches missions sample among them, are here too, and the dust that lies on a
+ * site until Ginny blows it away (SiteDust.tsx).
  */
 export function SiteFeatures() {
   return (
@@ -61,6 +63,7 @@ export function SiteFeatures() {
         <Scatter key={`${scatter.site}:${scatter.toward ?? ''}`} scatter={scatter} />
       ))}
       <Deposits />
+      <SiteDust />
       <Suspense fallback={null}>
         <SiteRocks />
       </Suspense>
@@ -104,7 +107,9 @@ function BoulderTrack() {
     }
     stones.instanceMatrix.needsUpdate = true
     stones.computeBoundingSphere()
-  }, [])
+    // A new geometry or material makes a new mesh, as a hot reload does. Unplaced, its stones
+    // all sit at the origin at full size: one big round rock in front of Percy.
+  }, [geometry, material])
 
   return <instancedMesh ref={mesh} args={[geometry, material, boulderTrack.stones]} receiveShadow />
 }
@@ -162,7 +167,8 @@ function Scatter({ scatter }: { scatter: SiteScatter }) {
     }
     stones.instanceMatrix.needsUpdate = true
     stones.computeBoundingSphere()
-  }, [scatter])
+    // The mesh is new when these are: see BoulderTrack.
+  }, [scatter, geometry, material])
 
   return <instancedMesh ref={mesh} args={[geometry, material, total]} receiveShadow />
 }

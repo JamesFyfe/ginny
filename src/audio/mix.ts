@@ -120,6 +120,16 @@ export function mastMix(headSpeed: number, distance: number, tuning: SoundTuning
   }
 }
 
+/** The winch motor from the line's speed, m/s (winding in is negative), and whether it lifts a load. Silent when still. */
+export function winchMix(lineSpeed: number, loaded: boolean, distance: number, tuning: SoundTuning['winch'] = soundTuning.winch): ArmMix {
+  const speed = clamp(Math.abs(lineSpeed) / tuning.fullSpeed, 0, 1)
+  const strain = loaded && lineSpeed < 0 ? tuning.strain : 0
+  return {
+    level: speed < 0.04 ? 0 : tuning.level * Math.sqrt(speed) * (1 + strain) * distanceGain(distance, tuning.refDistance),
+    hz: (tuning.lowHz + (tuning.highHz - tuning.lowHz) * speed) * (1 - strain),
+  }
+}
+
 export type ToneMix = {
   /** The note's level, already on the beat. */
   note: number

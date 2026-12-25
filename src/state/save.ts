@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { saveConfig } from '../config/tuning.ts'
 import {
+  cloneWork,
   createCampaign,
   type Analysis,
   type CarriedSample,
@@ -75,6 +76,11 @@ export type SaveState = {
   gustsTold?: number
   /** Debriefs not yet closed. Older saves leave it out. */
   debriefs?: Debrief[]
+  /** Worked steps, radar surveys and the winch's cargo. Older saves leave them out. */
+  work?: Campaign['work']
+  surveys?: Campaign['surveys']
+  cargo?: Campaign['cargo']
+  placed?: Campaign['placed']
 }
 
 const memory = new Map<string, string>()
@@ -146,6 +152,7 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     storms: campaign.storms ? { ...campaign.storms } : undefined,
     gustsTold: campaign.gustsTold,
     debriefs: campaign.debriefs.map((item) => ({ ...item, materials: { ...item.materials }, team: [...item.team] })),
+    ...cloneWork(campaign),
   }
 }
 

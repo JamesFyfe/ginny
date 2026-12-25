@@ -53,6 +53,12 @@ export function starsTurn(absSeconds: number, config: TimeConfig): number {
   return ascensionOf(sunAlongPath(config)) - Math.PI + ((marsBody.spinPerDay * absSeconds) / daySeconds) * rad
 }
 
+/** The sun's hour angle, radians west of south. */
+function sunHour(absSeconds: number, config: TimeConfig): number {
+  const secondOfSol = ((absSeconds % config.solSeconds) + config.solSeconds) % config.solSeconds
+  return 2 * Math.PI * (secondOfSol / config.solSeconds - 0.5)
+}
+
 export type MoonPosition = {
   def: MoonDef
   /** Unit vector from Ginny. */
@@ -67,10 +73,16 @@ export type MoonPosition = {
 
 export function moonAt(def: MoonDef, absSeconds: number, config: TimeConfig): MoonPosition {
   // Phobos goes round faster than Mars turns, so its hour angle falls: it moves west to east.
-  const hour = (def.startDeg + ((marsBody.spinPerDay - def.perDay) * absSeconds) / daySeconds) * rad
+  const round = (def.startDeg + ((marsBody.spinPerDay - def.perDay) * absSeconds) / daySeconds) * rad
   const orbit = def.orbitKm / marsBody.radiusKm
-  // Both orbit over the equator, a few radii up, so where Ginny stands on the globe matters.
-  const out = fromEquator(hour, 0, config.latitude)
+  // The orbit's tilt keeps its place against the sun: farthest north on the day side, south behind Mars.
+  const noon = sunHour(absSeconds, config)
+  const past = round - noon
+  const tilt = def.tiltDeg * rad
+  const hour = noon + Math.atan2(Math.sin(past), Math.cos(past) * Math.cos(tilt))
+  const declination = Math.asin(Math.cos(past) * Math.sin(tilt))
+  // Both orbit only a few radii up, so where Ginny stands on the globe matters.
+  const out = fromEquator(hour, declination, config.latitude)
   const centre = { x: out.x * orbit, y: out.y * orbit, z: out.z * orbit }
   const seen = { x: centre.x, y: centre.y - 1, z: centre.z }
   const distance = length(seen)
@@ -98,9 +110,7 @@ export function planetAt(def: PlanetDef, absSeconds: number, config: TimeConfig)
   // The planets keep to the sun's yearly path.
   const sunAlong = sunAlongPath(config)
   const along = sunAlong + elongation
-  const secondOfSol = ((absSeconds % config.solSeconds) + config.solSeconds) % config.solSeconds
-  const sunHour = 2 * Math.PI * (secondOfSol / config.solSeconds - 0.5)
-  const hour = sunHour - (ascensionOf(along) - ascensionOf(sunAlong))
+  const hour = sunHour(absSeconds, config) - (ascensionOf(along) - ascensionOf(sunAlong))
   return { def, direction: fromEquator(hour, Math.asin(Math.sin(marsBody.tiltDeg * rad) * Math.sin(along)), config.latitude), elongation: elongation / rad }
 }
 

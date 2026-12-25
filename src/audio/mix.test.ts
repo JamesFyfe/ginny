@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { soundTuning } from '../config/sound.ts'
-import { armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, toneMix, windMix, windStrength } from './mix.ts'
+import { armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, toneMix, winchMix, windMix, windStrength } from './mix.ts'
 
 describe('distanceGain', () => {
   it('is full inside the reference distance and falls off past it', () => {
@@ -110,6 +110,15 @@ describe('mastMix', () => {
 })
 
 
+
+describe('winchMix', () => {
+  it('is silent with the drum still, rises with its speed, and labours lifting a load', () => {
+    expect(winchMix(0, true, 2).level).toBe(0)
+    expect(winchMix(1.6, false, 2).hz).toBeGreaterThan(winchMix(0.6, false, 2).hz)
+    expect(winchMix(-1.9, true, 2).hz).toBeLessThan(winchMix(-1.9, false, 2).hz)
+    expect(winchMix(-1.9, true, 2).level).toBeGreaterThan(winchMix(-1.9, false, 2).level)
+  })
+})
 
 describe('toneMix', () => {
   const note = (strength: number, pulse = 1, parked = 0) => toneMix(strength, strength, 0, pulse, parked)

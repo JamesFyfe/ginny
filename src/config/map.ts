@@ -78,8 +78,6 @@ export type MapHill = {
 export type MapCrater = { at: PlanPoint; radius: number; depth: number; rim: number; pedestal?: number; floorRadius?: number }
 /** Crescent dune. Horns point downwind (south). */
 export type MapDune = { at: PlanPoint; radius: number; height: number }
-/** Line feature. Half-width in metres. `flat` is a level crest (or floor) that many metres either side. */
-export type MapLine = { points: readonly PlanPoint[]; halfWidth: number; height: number; flat?: number }
 /** A small level spot at an absolute height, cut or filled: a landing notch, a flat bit of rim. */
 export type MapPad = { name: string; at: PlanPoint; radius: number; top: number }
 
@@ -168,8 +166,6 @@ export type MapLayout = {
   hills: readonly MapHill[]
   craters: readonly MapCrater[]
   dunes: readonly MapDune[]
-  /** Shallow troughs: the dry river, the lava channel. Height is depth. */
-  troughs: readonly MapLine[]
   fans: readonly MapFan[]
   quarry: { at: PlanPoint; radius: number; floorRadius: number; rim: number; floor: number }
   fracture: { outline: readonly PlanPoint[]; spacing: number; depth: number; along: PlanPoint }
@@ -354,8 +350,8 @@ export const mapLayout: MapLayout = {
     { at: [-960, 140], rx: 240, ry: 105, yaw: -0.2, height: 4 },
     { at: [-1200, 40], rx: 160, ry: 90, height: 3 },
     // The hot springs, a pale mound on the plateau's west edge.
-    { at: [2230, 1800], rx: 75, ry: 40, height: 4, tint: '#d9c8ae' },
-    // Rootless cones where the last flows crossed the wet inlet.
+    { at: [2230, 1800], rx: 75, ry: 40, height: 4, tint: '#c4ab8d' },
+    // Rootless cones where the last flows crossed wet ground.
     { at: [2300, 1860], rx: 11, ry: 11, height: 5 },
     { at: [2325, 1830], rx: 14, ry: 14, height: 6 },
     { at: [2280, 1890], rx: 10, ry: 10, height: 4 },
@@ -462,12 +458,6 @@ export const mapLayout: MapLayout = {
     { at: [-342.4, 1125.4], radius: 38.6, height: 8 },
     { at: [-463, 1048.2], radius: 25.7, height: 5 },
   ],
-  troughs: [
-    // The dry river: the river on the plateau, from Sinter down to the canyon head. Kept first: playArea uses it.
-    { points: [[2150, 1800], [1900, 1880]], halfWidth: 15, height: 4 },
-    // Lava channel from the foothills toward the wash, beside it.
-    { points: [[3300, 1900], [3190, 1948], [3080, 1932], [2960, 1968], [2850, 1990], [2740, 1957], [2640, 1968], [2540, 1932], [2430, 1951], [2300, 1940]], halfWidth: 13, height: 4 },
-  ],
   fans: [
     // The scarp failed here and slid out over the shore. Its worn-down slope is the only
     // ground between the lake and the plateau gentle enough for Percy.
@@ -505,7 +495,7 @@ export const mapLayout: MapLayout = {
         // The 25 m dry fall and the plunge basin.
         { at: [1475, 1903], floor: 85, halfWidth: 18, rimHalfWidth: 112, rim: 290 },
         { at: [1560, 1960], floor: 85, halfWidth: 75, rimHalfWidth: 150, rim: 290 },
-        // A retreating series of dry falls up to the dry river.
+        // A retreating series of dry falls up to the plateau.
         { at: [1640, 1990], floor: 90, halfWidth: 48, rimHalfWidth: 144, rim: 290 },
         { at: [1685, 1982], floor: 120, halfWidth: 26, rimHalfWidth: 120, rim: 290 },
         { at: [1710, 1960], floor: 176, halfWidth: 19, rimHalfWidth: 111, rim: 290 },
@@ -762,7 +752,6 @@ export const mapLabels: readonly { name: string; at: PlanPoint; minor?: boolean 
   { name: 'Sand bar', at: [835, 1743], minor: true },
   { name: 'Narrows', at: [1200, 1930], minor: true },
   { name: 'Plunge pool', at: [1515, 1932], minor: true },
-  { name: 'Dry river', at: [1900, 1880], minor: true },
   { name: 'Hot springs', at: [2230, 1800], minor: true },
   { name: 'Plateau', at: [2700, 2100] },
   { name: 'First skylight', at: [2705, 1020], minor: true },

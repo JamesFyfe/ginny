@@ -8,6 +8,8 @@ import { useCampaign } from '../state/campaign.ts'
 import { hasMineralFilter } from '../game/upgrades.ts'
 import { roverDriving } from './roverRig.ts'
 import { hudShutterContext, shutterVerb, useFlightHud } from './hud.ts'
+import { clockText, filmHint } from './readoutFilm.ts'
+import { useRecording } from './recording.ts'
 
 /** While a mission wants the crater's edge: which part the middle of the picture is on, and how far off. */
 function craterLabel(live: Campaign, view: CameraView | null): string | null {
@@ -26,8 +28,8 @@ function skyLabel(live: Campaign, view: CameraView | null): string | null {
 }
 
 /**
- * Onboard camera frame: corner brackets, a REC tag, the camera tilt, and the
- * shutter hint. The hint lights up when a press would count for a mission, by
+ * Onboard camera frame: corner brackets, the camera tilt, a red REC light with the time while it
+ * records, and the shutter hint. The hint lights up when a press would count for a mission, by
  * the shutter's rule (the focused mission first, then any other one on the
  * board), with the campaign's equipment, light and sun, and says what it does:
  * a picture, a scoop or drill sample, or an instrument reading.
@@ -35,13 +37,20 @@ function skyLabel(live: Campaign, view: CameraView | null): string | null {
 export function Viewfinder() {
   const hud = useFlightHud()
   const live = useCampaign((state) => state.live)
+  const recording = useRecording()
   if (hud.cameraMode !== 'drone' || hud.crashed) return null
 
   const ctx = hudShutterContext(hud, roverPose(live.rover), roverActivity(live.rover) != null, roverDriving())
-  // Any picture can be taken; the hint only says when one would count, and for what.
-  const hit = shutterHit(live, ctx)
-  const ready = hit != null
-  const hint = hit ? `${shutterVerb(hit.def.shots[hit.index])} · counts for ${hit.def.title}` : (craterLabel(live, hud.view) ?? skyLabel(live, hud.view) ?? 'P to capture')
+  // Any picture can be taken; the hint only says when one would count, and for what. Film steps speak for themselves.
+  const film = filmHint(live, hud)
+  const still = shutterHit(live, ctx, 'shutter') ?? shutterHit(live, ctx, 'sample')
+  const ready = film?.good || (still != null && !recording.on)
+  const hint =
+    film && (film.good || !still || recording.on)
+      ? film.text
+      : still
+        ? `${shutterVerb(still.def.shots[still.index])} · counts for ${still.def.title}`
+        : (craterLabel(live, hud.view) ?? skyLabel(live, hud.view) ?? (recording.on ? 'V to stop' : 'P to capture · V to record'))
   const tilt = Math.round(hud.cameraTiltDeg)
   const pan = Math.round(hud.cameraPanDeg)
   const filter = hasMineralFilter(live.owned)
@@ -54,8 +63,13 @@ export function Viewfinder() {
       <span className="vf-corner br" />
       <span className="vf-cross" />
       <span className="vf-tag">
-        <i className="vf-dot" />
-        REC · Nav cam · tilt {tilt <= 0 ? `${-tilt}° up` : `${tilt}° down`}
+        {recording.on ? (
+          <span className="vf-rec">
+            <i className="vf-dot" />
+            REC {clockText(recording.seconds)}
+          </span>
+        ) : null}
+        Nav cam · tilt {tilt <= 0 ? `${-tilt}° up` : `${tilt}° down`}
         {pan !== 0 ? ` · pan ${Math.abs(pan)}° ${pan > 0 ? 'right' : 'left'}` : ''}
         {` · ${hud.cameraZoom.toFixed(1)}× of ${hud.maxZoom}×`}
         {filter ? ' · Mineral filter' : ''}

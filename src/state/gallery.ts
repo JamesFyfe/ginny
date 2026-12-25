@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
 /**
- * Every picture Ginny takes, kept in the browser's IndexedDB (images are too big
+ * Every picture and clip Ginny takes, kept in the browser's IndexedDB (images are too big
  * for the localStorage save). The gallery is a keepsake: it is not part of the
  * campaign save, so a crash or a full restart keeps it.
  */
@@ -19,6 +19,8 @@ export type PhotoMeta = {
   /** The mission and shot it counted for, if any. */
   mission?: string
   shot?: string
+  /** A clip, not a still: what it was recorded as and how long it runs. Its poster is the thumbnail. */
+  clip?: { type: string; seconds: number }
 }
 
 type PhotoRecord = PhotoMeta & { thumb: Blob }
@@ -59,6 +61,20 @@ function result<T>(request: IDBRequest<T>): Promise<T | null> {
   })
 }
 
+/** Writes a picture and its record together, or neither. */
+async function store(meta: PhotoMeta, image: Blob, thumb: Blob): Promise<boolean> {
+  const db = await openDb()
+  if (!db) return false
+  try {
+    const transaction = db.transaction([metaStore, imageStore], 'readwrite')
+    transaction.objectStore(metaStore).put({ ...meta, thumb } satisfies PhotoRecord)
+    transaction.objectStore(imageStore).put(image, meta.id)
+    return await done(transaction)
+  } catch {
+    return false
+  }
+}
+
 export type GalleryPhoto = PhotoMeta & { thumbUrl: string }
 
 type GalleryStore = {
@@ -69,7 +85,11 @@ type GalleryStore = {
   /** The shutter was pressed: flash now, before the picture is rendered, encoded or stored. */
   flash: () => void
   load: () => Promise<void>
-  add: (meta: PhotoMeta, image: Blob, thumb: Blob) => Promise<void>
+  /**
+   * Keeps a picture or a clip. `still`: what to keep of a clip when there is no room for it.
+   * False when the browser did not keep all of it (its storage is full, or it has none).
+   */
+  add: (meta: PhotoMeta, image: Blob, thumb: Blob, still?: Blob) => Promise<boolean>
   remove: (id: string) => Promise<void>
   /** The full-size picture, or null if it could not be read. */
   image: (id: string) => Promise<Blob | null>
@@ -94,16 +114,17 @@ export const useGallery = create<GalleryStore>((set, get) => ({
     const extra = (get().photos ?? []).filter((photo) => !photos.some((other) => other.id === photo.id))
     set({ photos: [...extra, ...photos] })
   },
-  add: async (meta, image, thumb) => {
+  add: async (meta, image, thumb, still) => {
     set((state) => ({
       photos: state.photos ? [{ ...meta, thumbUrl: URL.createObjectURL(thumb) }, ...state.photos] : null,
     }))
-    const db = await openDb()
-    if (!db) return
-    const transaction = db.transaction([metaStore, imageStore], 'readwrite')
-    transaction.objectStore(metaStore).put({ ...meta, thumb } satisfies PhotoRecord)
-    transaction.objectStore(imageStore).put(image, meta.id)
-    await done(transaction)
+    if (await store(meta, image, thumb)) return true
+    if (!meta.clip || !still) return false
+    // No room for the clip: the still is far smaller.
+    const { clip: _dropped, ...plain } = meta
+    set((state) => ({ photos: state.photos?.map((item) => (item.id === meta.id ? { ...plain, thumbUrl: item.thumbUrl } : item)) ?? null }))
+    await store(plain, still, thumb)
+    return false
   },
   remove: async (id) => {
     const photo = get().photos?.find((item) => item.id === id)

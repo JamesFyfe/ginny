@@ -11,6 +11,7 @@ import { pulseScanner } from '../game/scanner.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { scannerOverlay } from './filterOverlay.ts'
+import { recordingNow } from './recording.ts'
 import { useFlightHud } from './hud.ts'
 import { useMenu } from './menu.ts'
 import { realSeconds, scanColor, shownScanHits, useScanner } from './scanner.ts'
@@ -78,7 +79,7 @@ export function ResourceScanner() {
     if (!root) return
     const state = useScanner.getState()
     const age = realSeconds() - state.at
-    root.visible = age >= 0 && age <= scannerTuning.showSeconds
+    root.visible = age >= 0 && age <= scannerTuning.showSeconds && !recordingNow()
     if (!root.visible) return
     const ring = sweep.current
     if (ring) {

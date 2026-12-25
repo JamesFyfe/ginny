@@ -12,6 +12,7 @@ import { FlightWorld } from './FlightWorld.tsx'
 import { Horizon } from './Horizon.tsx'
 import { useFlightHud } from './hud.ts'
 import { MarsSky, SkyEnvironment, SolLight } from './MarsSky.tsx'
+import { ClipRecorder } from './ClipRecorder.tsx'
 import { PostEffects } from './PostEffects.tsx'
 
 type GameCanvasProps = {
@@ -73,6 +74,7 @@ export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCa
       <Horizon dayHorizon={background} />
       <FlightWorld groundColor={groundColor} view={view} />
       <PostEffects key={quality} preset={preset} />
+      <ClipRecorder />
       <FirstFrames />
     </Canvas>
   )

@@ -788,7 +788,7 @@ describe("Percy's finds", () => {
       absSeconds: at(1, 12),
       rover: { distance: d[8] - 20, stop: 7, science: scienceFrom(8) },
       missions: createCampaign().missions.map((m) =>
-        ['sinter-texture', 'the-tone', 'olivine-sand', 'two-channels', 'polygons'].includes(m.id)
+        ['sinter-texture', 'the-tone', 'olivine-sand', 'polygons'].includes(m.id)
           ? m
           : { ...m, status: 'complete' as const },
       ),
@@ -981,18 +981,31 @@ describe('mission hold and pace', () => {
     const site = siteById(hold.rendezvous!)!
     const start = { distance: d[hold.stop], stop: hold.stop }
     const now = at(1, 7)
-    function drive(rover: RoverState) {
-      const plan = roverDrivePlan(rover, missions, now)
-      return stepRover(rover, 3 * sol, now, plan.canDepart, Infinity, roverRoute, roverTuning, timeTuning, plan).rover
+    function drive(rover: RoverState, seconds = 3 * sol, filmed = false) {
+      const plan = roverDrivePlan(rover, missions, now, roverRoute, filmed)
+      return stepRover(rover, seconds, now, plan.canDepart, Infinity, roverRoute, roverTuning, timeTuning, plan).rover
     }
     expect(roverDrivePlan(start, missions).pace).toBe('behind')
     const result = drive(start)
     const near = roverPose(result)
-    expect(Math.hypot(near.x - site.x, near.z - site.z)).toBeLessThan(10)
-    if (id === 'percy-stair') expect(result.stuck).toBe('stuck-stair')
-    const free = { ...result, stuck: undefined }
-    expect(drive(free).distance).toBe(free.distance)
+    // Short of the site, where it waits for the camera, and well inside the picture's radius.
+    expect(Math.hypot(near.x - site.x, near.z - site.z)).toBeLessThan(roverTuning.photoWaitMetres + 5)
+    expect(result.stuck).toBeUndefined()
+    expect(drive(result).distance).toBe(result.distance)
+    // Ginny films: it rolls on, slowly enough for several clips, and stands again when she stops.
+    const clip = drive(result, 8 * timeTuning.clockRate, true)
+    expect(clip.distance - result.distance).toBeGreaterThan(4)
+    expect(clip.distance - result.distance).toBeLessThan(roverTuning.photoWaitMetres / 2)
+    expect(drive(clip).distance).toBe(clip.distance)
+    // However long she films, it gets no farther than the loose rock, and is still there to film.
+    const end = drive(clip, 3 * sol, true)
+    expect(end.stuck).toBe('stuck-stair')
+    expect(Math.hypot(roverPose(end).x - site.x, roverPose(end).z - site.z)).toBeLessThan(10)
+    const free = { ...end, stuck: undefined }
+    expect(drive(free, 3 * sol, true).distance).toBe(free.distance)
     missions.find((state) => state.id === id)!.status = 'complete'
+    // With the clip in, it drives into the loose rock on its own.
+    expect(drive(result).stuck).toBe('stuck-stair')
     expect(drive(free).stop).toBe(start.stop + 1)
   })
 

@@ -25,6 +25,22 @@ function vault(x: number, z: number, ratio: number, edge: number, top: number, t
   return top + (Math.min(top - 0.5, arch) - top) * Math.sqrt(t * (2 - t))
 }
 
+/**
+ * The tube's open space at a point: its floor, its roof and the surface over it, or null where
+ * there is only rock. Under a skylight the roof is the surface.
+ */
+export function tubeSpace(x: number, z: number, config: TerrainConfig): { floor: number; roof: number; top: number } | null {
+  if (!config.map) return null
+  const map = compileMap(config.map)
+  const hit = tubeFloorAt(x, z, map.tube, 3)
+  if (!hit) return null
+  const edge = openingEdge(x, z, map)
+  const top = terrainHeight(x, z, config, true)
+  const floor = terrainHeight(x, z, config)
+  const roof = edge <= 0 ? top : vault(x, z, hit.distance / hit.width, edge, top, map.tube)
+  return roof - floor > 0.5 ? { floor, roof, top } : null
+}
+
 const cache = new WeakMap<TerrainConfig, TubeSection[]>()
 
 /** Same metre grid and diagonal as the streamed ground. Only the lower

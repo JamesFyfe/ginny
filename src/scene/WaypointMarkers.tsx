@@ -5,6 +5,7 @@ import { waypointTuning } from '../config/exploration.ts'
 import { liveWaypoints, waypointColor, waypointKey, waypointPoint } from '../game/waypoints.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { waypointOverlay } from './filterOverlay.ts'
+import { recordingNow } from './recording.ts'
 import { cameraDetached } from './freeFly.ts'
 import { useFlightHud } from './hud.ts'
 
@@ -56,7 +57,7 @@ export function WaypointMarkers() {
     const root = group.current
     if (!root) return
     const hud = useFlightHud.getState()
-    root.visible = hud.cameraMode === 'drone' && !hud.crashed && !cameraDetached()
+    root.visible = hud.cameraMode === 'drone' && !hud.crashed && !cameraDetached() && !recordingNow()
     if (!root.visible) return
     const list = liveWaypoints(useCampaign.getState().live)
     root.children.forEach((marker, slot) => {

@@ -2,51 +2,51 @@
   {
     "id": "lake-named",
     "on": { "kind": "mission-complete", "id": "shore-hill" },
-    "text": "We can call it now: this whole basin was a lake. Percy and Ginny landed on the bottom of it."
+    "text": "That puts the whole landing site underwater. Percy and Ginny landed on the bottom of a lake."
   },
   {
     "id": "quarry-lake-beds",
     "on": { "kind": "stop-reached", "stop": 5 },
-    "text": "The clay from the shore matches the mud on the crater floor. It was one lake, and it lasted a long time."
+    "text": "The clay at the shore matches the mud on the crater floor. The lake stretched between them."
   },
   {
     "id": "the-delta",
     "on": { "kind": "mission-complete", "id": "delta-front" },
-    "text": "So the river came out of the canyon and met the lake here. To know how long life had to get started, we need to know how long it ran."
+    "text": "We can now trace the river from the canyon to the lake. How long did it flow?"
   },
   {
     "id": "canyon-beds",
     "on": { "kind": "mission-complete", "id": "canyon-section" },
-    "text": "We counted more than three hundred floods in that wall. Between them the river ran quietly, year after year."
+    "text": "We've counted more than three hundred floods in that wall."
   },
   {
     "id": "organics",
     "on": { "kind": "analysis-done", "sampleId": "alcove-organics" },
-    "text": "Nobody here is saying life yet. But we have run out of easy ways to explain it."
+    "text": "Carbon compounds can form without life. What caught our attention here is the sheer variety."
   },
   {
     "id": "tone-first",
     "on": { "kind": "find", "id": "the-tone" },
-    "text": "Ginny picked up a similar rhythm on the radio. Could a motor be cycling near Percy's microphone?"
+    "text": "Ginny picked up the same rhythm on the radio. Could it be one of Percy's motors?"
   },
   {
     "id": "tone-cavity",
     "on": { "kind": "mission-complete", "id": "the-tone" },
-    "text": "Our best guess is wind blowing across the mouth of a cave, like breath across the neck of a bottle. Orbital images show holes in the lava, just to the east."
+    "text": "Wind blowing across an opening can make a steady note, like breath across the neck of a bottle."
   },
   {
     "id": "tube-cleaner",
     "on": { "kind": "mission-complete", "id": "dim-eye" },
-    "text": "The tone is clearer underground. We can also see a fine crust on the walls by the ice. It is too regular to be drips, and we would love a closer look."
+    "text": "The tone comes through more clearly underground. We can hear it even with the rotors running."
   },
   {
     "id": "source-volcano",
-    "on": { "kind": "mission-complete", "id": "the-choke" },
-    "text": "The tube runs on under the volcano, and so does the tone. If there is another way in, it is at the top."
+    "on": { "kind": "mission-complete", "id": "three-ears" },
+    "text": "The bearings line up with the flow marks in the tube. Both point uphill."
   },
   {
     "id": "the-climb",
     "on": { "kind": "stop-reached", "stop": 10 },
-    "text": "Percy has reached the foothills. It can't climb any further. From here it is up to Ginny."
+    "text": "Percy has reached the foothills. The slope is too steep for wheels."
   }
 ]

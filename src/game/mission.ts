@@ -11,6 +11,9 @@ import { resolveBriefing, roundMissionMetres } from './briefing.ts'
 import { groundInView } from './groundInView.ts'
 import { craterPartAt, craterParts, type CraterPart } from './map.ts'
 import { terrainHeight } from './terrain.ts'
+import { parseWork, type WorkStep } from './workSteps.ts'
+import { nextCrossing, sunHidden } from './phobosSun.ts'
+import type { Vec3 } from './vec.ts'
 import { zoomedOffAxis } from './zoom.ts'
 
 /**
@@ -27,6 +30,9 @@ export const roverSite = 'rover'
 
 /** The frame of a picture of the dust devil (src/config/urgent.ts), wherever it has drifted. */
 export const dustDevilFrame = 'dust-devil'
+
+/** The frame of a clip of Phobos crossing the sun: the camera on the sun while it lasts. */
+export const phobosFrame = 'phobos'
 
 /**
  * Which side of Percy a picture is taken from, relative to its heading: where the
@@ -85,7 +91,7 @@ export type ShotDef = {
    * in the air at a site frame the site by default; "none" turns that off (walls shot
    * at set heights). Landed photos frame nothing unless they say so.
    */
-  frame?: 'rover' | 'site' | typeof dustDevilFrame
+  frame?: 'rover' | 'site' | typeof dustDevilFrame | typeof phobosFrame
   /**
    * A part of the big crater's edge in the middle of the picture, anywhere round the
    * crater, within `reach` of the camera along its line of sight. Takes no site or frame.
@@ -163,6 +169,11 @@ export type ShotDef = {
   night?: boolean
   /** Only with the landing light switched on. */
   light?: boolean
+  /**
+   * A step worked at over time instead of a key press (workSteps.ts): dust cleared by the
+   * rotor wash, a clip, a radar survey, or a winch job. P and F never count for it.
+   */
+  work?: WorkStep
 }
 
 /** How Ginny takes a sample: the scoop from the start, the drill with the Drill sampler. */
@@ -191,7 +202,8 @@ export type SampleDef = {
 export type MissionDef = {
   id: string
   title: string
-  briefing: string
+  /** Directions or a field tip when the steps alone are not enough. */
+  briefing?: string
   objective: string
   /** Campaign stop index where the board offers it. 0 is the pad. */
   stop: number
@@ -254,6 +266,11 @@ export type ShutterContext = {
   rover: { x: number; z: number; y?: number; yaw?: number }
   /** The dust devil's middle while it is active (equipContext fills it in); absent, it has broken up or never formed. */
   dustDevil?: { x: number; z: number; y: number }
+  /**
+   * Phobos and the sun while its crossing is on the board (equipContext fills it in): the way to
+   * the sun, whether Phobos is on the disc, and whether a dust storm hides it. Absent, it is over.
+   */
+  phobos?: { sun: Vec3; on: boolean; dusty: boolean }
   /** The onboard camera's position and unit view direction. Only shots with a frame need it. */
   view?: CameraView
   /** Percy is parked at a science stop, working. Only shots with roverWorking need it. */
@@ -332,6 +349,7 @@ export type ShotRefusal =
   | 'hidden'
   | 'wrong-side'
   | 'gone'
+  | 'wait'
 
 export type ShotVerdict = { ok: true } | { ok: false; reason: ShotRefusal; message: string }
 
@@ -396,11 +414,39 @@ function parseCheck(raw: Record<string, unknown>, label: string, checks: readonl
   return shot
 }
 
+/** A step done with the rotor wash or the winch: a place and maybe a height band, no picture and no file. */
+function parseJob(raw: Record<string, unknown>, label: string, work: WorkStep): ShotDef {
+  const allowed = ['label', 'site', 'radius', 'minAgl', 'maxAgl', 'night', 'light', work.kind]
+  const extra = Object.keys(raw).filter((key) => !allowed.includes(key))
+  if (extra.length > 0) throw new Error(`${label}: a "${work.kind}" step does not take ${extra.join(', ')}`)
+  const site = requireString(raw, 'site', label)
+  if (site !== roverSite && !siteById(site)) throw new Error(`${label}: unknown site "${site}"`)
+  const radius = requireNumber(raw, 'radius', label)
+  if (radius <= 0) throw new Error(`${label}: "radius" must be positive`)
+  const minAgl = optionalNumber(raw, 'minAgl', label)
+  const maxAgl = optionalNumber(raw, 'maxAgl', label)
+  if (minAgl !== undefined && maxAgl !== undefined && minAgl >= maxAgl) throw new Error(`${label}: "minAgl" must be below "maxAgl"`)
+  return {
+    label: requireString(raw, 'label', label),
+    site,
+    radius,
+    landed: false,
+    bytes: 0,
+    work,
+    ...(minAgl !== undefined ? { minAgl } : {}),
+    ...(maxAgl !== undefined ? { maxAgl } : {}),
+    ...(raw.night === true ? { night: true } : {}),
+    ...(raw.light === true ? { light: true } : {}),
+  }
+}
+
 function parseShot(raw: unknown, label: string, material?: string): ShotDef {
   if (!isRecord(raw)) throw new Error(`${label} must be an object`)
   if (raw.arrive !== undefined && typeof raw.arrive !== 'boolean') {
     throw new Error(`${label}: "arrive" must be true or false`)
   }
+  const work = parseWork(raw, label)
+  if (work && (work.kind === 'clear' || work.kind === 'winch')) return parseJob(raw, label, work)
   const checks = (['reach', 'charge', 'install'] as const).filter((key) => raw[key] !== undefined)
   if (checks.length > 0) return parseCheck(raw, label, checks)
   const arrive = raw.arrive === true
@@ -482,9 +528,10 @@ function parseShot(raw: unknown, label: string, material?: string): ShotDef {
   const photoInAir = !shot.landed && !arrive && raw.sample === undefined && raw.instrument === undefined
   if (raw.frame !== undefined) {
     const frame = requireString(raw, 'frame', label)
-    if (frame !== roverSite && frame !== 'site' && frame !== 'none' && frame !== dustDevilFrame) {
-      throw new Error(`${label}: "frame" must be "rover", "site", "${dustDevilFrame}" or "none"`)
+    if (frame !== roverSite && frame !== 'site' && frame !== 'none' && frame !== dustDevilFrame && frame !== phobosFrame) {
+      throw new Error(`${label}: "frame" must be "rover", "site", "${dustDevilFrame}", "${phobosFrame}" or "none"`)
     }
+    if (frame === phobosFrame && work?.kind !== 'film') throw new Error(`${label}: Phobos crosses the sun in a "film" step only`)
     if (frame === 'site' && shot.site === undefined) throw new Error(`${label}: "frame": "site" needs a "site"`)
     if (frame === dustDevilFrame && shot.site !== undefined) throw new Error(`${label}: the dust devil drifts, so no "site"`)
     if (frame !== 'none') shot.frame = frame
@@ -581,6 +628,12 @@ function parseShot(raw: unknown, label: string, material?: string): ShotDef {
     if (typeof raw[key] !== 'boolean') throw new Error(`${label}: "${key}" must be true or false`)
     if (raw[key]) shot[key] = true
   }
+  if (work) {
+    if (noFile) throw new Error(`${label}: a "${work.kind}" step makes a file, so it is no arrival or sample`)
+    if (work.kind === 'film' && (shot.instrument || (!shot.frame && !shot.part))) throw new Error(`${label}: "film" needs a framed subject`)
+    if (work.kind === 'trace' && shot.instrument !== 'radar') throw new Error(`${label}: "trace" needs "instrument": "radar"`)
+    shot.work = work
+  }
   return shot
 }
 
@@ -634,9 +687,9 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
   }
   const minutes = optionalNumber(raw, 'minutes', where)
   if (minutes !== undefined && !(minutes > 0)) throw new Error(`${where}: "minutes" must be positive`)
-  const briefing = resolveBriefing(requireString(raw, 'briefing', where), stop, where, holdAt)
+  const briefing = raw.briefing === undefined ? undefined : resolveBriefing(requireString(raw, 'briefing', where), stop, where, holdAt)
   const objective =
-    raw.objective === undefined ? briefing : resolveBriefing(requireString(raw, 'objective', where), stop, where, holdAt)
+    raw.objective === undefined && briefing ? briefing : resolveBriefing(requireString(raw, 'objective', where), stop, where, holdAt)
   return {
     id,
     title: requireString(raw, 'title', where),
@@ -738,6 +791,11 @@ export function missionById(defs: readonly MissionDef[], id: string): MissionDef
   return defs.find((def) => def.id === id)
 }
 
+/** A picture, clip or reading: something to send. Landings, checks, samples, clearing and winch jobs make none. */
+export function makesFile(shot: Pick<ShotDef, 'bytes'>): boolean {
+  return shot.bytes > 0
+}
+
 // ---------------------------------------------------------------------------
 // State
 
@@ -794,10 +852,12 @@ export function normalizeMissions(
         if (Number.isInteger(index) && index >= 0 && index < def.shots.length) taken.add(index)
       }
     }
+    // Every step was in when it was saved: steps the mission has gained since count as done too.
+    if (status === 'captured') for (const index of def.shots.keys()) taken.add(index)
     // Cutting duplicate shots can put a partially flown survey at its end.
     // Photos still have files to send. Landing-only missions have no such step.
     if (status === 'active' && taken.size === def.shots.length) {
-      status = def.shots.every((shot) => shot.arrive) ? 'complete' : 'captured'
+      status = def.shots.every((shot) => !makesFile(shot) && !shot.sample) ? 'complete' : 'captured'
     }
     const availableAt = typeof found?.availableAt === 'number' ? found.availableAt : null
     const state: MissionState = { id: def.id, status, taken: [...taken], availableAt }
@@ -901,9 +961,8 @@ export function expireMissions(
     if (!takesShots(state)) return
     const def = missionById(defs, state.id)
     if (!def || def.urgent !== 'fleeting' || def.lifeSols == null) return
-    const life = def.lifeSols * solSeconds
-    const stale = state.availableAt != null && now >= state.availableAt + life
-    if (!stale) return
+    const ends = lifeEnds(def, state, solSeconds)
+    if (ends == null || now < ends) return
     next ??= copyStates(states)
     next[i] = { ...next[i], status: 'expired' }
     expired.push(def)
@@ -919,7 +978,15 @@ export function expireMissions(
 export function expiresAt(def: MissionDef, state: MissionState, solSeconds: number): number | null {
   if (def.urgent !== 'fleeting' || def.lifeSols == null || state.availableAt == null) return null
   if (state.status !== 'available' && state.status !== 'active') return null
-  return state.availableAt + def.lifeSols * solSeconds
+  return lifeEnds(def, state, solSeconds)
+}
+
+/** The end of its short life, or of the crossing it waits for, whichever is first. */
+function lifeEnds(def: MissionDef, state: MissionState, solSeconds: number): number | null {
+  if (def.lifeSols == null || state.availableAt == null) return null
+  const life = state.availableAt + def.lifeSols * solSeconds
+  if (!def.shots.some((shot) => shot.frame === phobosFrame)) return life
+  return Math.min(life, nextCrossing(state.availableAt)?.end ?? life)
 }
 
 /**
@@ -1065,7 +1132,8 @@ export function shutterAltitude(ctx: Pick<ShutterContext, 'agl' | 'view'>): numb
  */
 export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   if (ctx.crashed) return { ok: false, reason: 'crashed', message: 'The helicopter is down.' }
-  if (shot.check) return { ok: false, reason: 'arrive', message: `No picture needed. ${shot.label}.` }
+  // A clip is judged like the picture it is, all the while the camera runs; a survey and the other jobs are not.
+  if (shot.check || (shot.work && shot.work.kind !== 'film')) return { ok: false, reason: 'arrive', message: `No picture needed. ${shot.label}.` }
   if (shot.arrive) {
     const target = shotTarget(shot, ctx.rover, ctx.dustDevil)
     const where = target ? ` within ${shot.radius} m of ${target.label === 'The rover' ? 'the rover' : target.label}` : ''
@@ -1179,7 +1247,23 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
     if (!side.ok) return side
   }
   if (shot.part) return judgePart(shot, shot.part, ctx)
+  if (shot.frame === phobosFrame) return judgePhobos(ctx)
   if (shot.frame) return judgeFrame(shot, ctx)
+  return { ok: true }
+}
+
+/** Phobos crossing the sun: the camera on the sun, nothing in the way, and Phobos on the disc. */
+function judgePhobos(ctx: ShutterContext): ShotVerdict {
+  const { phobos, view } = ctx
+  if (!phobos) return { ok: false, reason: 'gone', message: 'Phobos has crossed the sun.' }
+  if (phobos.dusty) return { ok: false, reason: 'hidden', message: 'The dust hides the sun.' }
+  const { sun } = phobos
+  const cos = view ? view.dx * sun.x + view.dy * sun.y + view.dz * sun.z : -1
+  if (!view || zoomedOffAxis(Math.acos(Math.min(1, Math.max(-1, cos))), Math.max(1, view.zoom ?? 1)) > framing.halfAngle) {
+    return { ok: false, reason: 'not-in-frame', message: 'Point the camera at the sun.' }
+  }
+  if (sunHidden(view, sun)) return { ok: false, reason: 'hidden', message: 'Hidden by terrain. Land in the sunlight.' }
+  if (!phobos.on) return { ok: false, reason: 'wait', message: 'Wait for Phobos.' }
   return { ok: true }
 }
 
@@ -1311,7 +1395,7 @@ export function isNight(sunElevation: number | undefined): boolean {
 export function shotRadius(shot: ShotDef, scale = 1): number | undefined {
   if (shot.reach !== undefined) return scale > 0 ? shot.reach * scale : shot.reach
   if (shot.radius === undefined) return undefined
-  const photoInAir = !shot.landed && !shot.arrive && !shot.sample && !shot.instrument
+  const photoInAir = !shot.landed && !shot.arrive && !shot.sample && !shot.instrument && !shot.work
   return photoInAir && scale > 0 ? shot.radius * scale : shot.radius
 }
 
@@ -1321,6 +1405,7 @@ export function instrumentName(kind: InstrumentKind): string {
 
 /** "This picture", "This sample", "This reading", "This radar pass": for refusal lines. */
 function shotNoun(shot: ShotDef): string {
+  if (shot.work?.kind === 'film') return 'This clip'
   if (shot.sample) return 'This sample'
   if (shot.instrument === 'radar') return 'This radar pass'
   if (shot.instrument) return 'This reading'

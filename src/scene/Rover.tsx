@@ -20,6 +20,7 @@ import {
 import { armJoints, modelFiles, modelUrl } from '../config/models.ts'
 import { useFlightHud } from './hud.ts'
 import { particleTuning } from '../config/particles.ts'
+import { dustyMastTuning } from '../config/rotorWash.ts'
 import {
   cleanTiming,
   gripperTuning,
@@ -47,6 +48,7 @@ import { planetAt } from '../game/skyBodies.ts'
 import { clockAt } from '../game/time.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { animateDustyMast, createDustyMast, type DustyMast } from './dustyMast.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
 import { armPathAt, armPathJoints, planArmPath, type ArmChain, type ArmPath, type ArmPlan } from '../game/armPath.ts'
 import { animateGripper, createGripper, type Gripper } from './gripper.ts'
@@ -200,6 +202,8 @@ type Mast = {
   tilt: Object3D
   /** The camera head itself: Mastcam-Z, NavCams and the housing. */
   head: Object3D
+  /** The dust a storm leaves on it. */
+  dusty: DustyMast
   panRest: Quaternion
   tiltRest: Quaternion
   /** The camera face's direction in each joint's own frame, with both angles at zero. */
@@ -459,6 +463,7 @@ function rigMast(root: Object3D): Mast | null {
     pan,
     tilt,
     head,
+    dusty: createDustyMast(head),
     panRest: pan.quaternion.clone(),
     tiltRest: tilt.quaternion.clone(),
     facePan: inFrame(pan),
@@ -525,6 +530,7 @@ function aimAngle(joint: Object3D, face: Vector3, point: Vector3): number {
 
 /** The head follows Ginny when she is close, and otherwise looks about. */
 function animateMast(rig: Rig, mast: Mast, dt: number, time: number) {
+  animateDustyMast(mast.dusty, useCampaign.getState().live, dt)
   const tuning = roverMastTuning
   mast.pan.parent?.updateWorldMatrix(true, false)
   mast.tilt.getWorldPosition(headAt)
@@ -673,9 +679,9 @@ function animateWheels(rig: Rig, dt: number) {
     if (!jumped) rig.lean.speed += change * tuning.lean.kick * aboard
   }
 
-  // Stuck: a try at driving out every few seconds, the dug-in wheel slipping round.
+  // Stuck: a try at driving out every few seconds, the dug-in wheel slipping round. Held by dusty cameras, no wheel is.
   const { live } = useCampaign.getState()
-  const stuck = live.rover.stuck != null
+  const stuck = live.rover.stuck != null && live.rover.stuck !== dustyMastTuning.mission
   rig.dug += ((stuck ? 1 : 0) - rig.dug) * approach(1.2, dt)
   rig.stuckFor = stuck ? rig.stuckFor + dt : 0
   let heave = 0
