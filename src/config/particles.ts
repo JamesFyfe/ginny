@@ -44,5 +44,9 @@ export const particleTuning = {
   /** Dust blown off Ginny's panel. Per second at a fully coated panel. */
   panelDust: { rate: 110, speed: 1.6, size: 0.05, grow: 3.2, alpha: 0.38, life: 1.6 },
   /** Grit from the abrasion tool and the drill: many faint puffs, so they run together as a haze. */
-  rockDust: { rate: 30, speed: 0.35, size: 0.08, grow: 5, alpha: 0.14, life: 2 },
+  rockDust: { rate: 46, speed: 0.35, size: 0.05, grow: 6, alpha: 0.1, life: 1.8 },
+  /** Cuttings blown off the rock between rounds of the drill. */
+  clearing: { rate: 95, speed: 1.5, size: 0.05, grow: 6, alpha: 0.17, life: 1 },
+  /** Dust off Percy's treads: a faint trail rolling, thrown back harder when a wheel slips. */
+  wheelDust: { speed: 0.12, slipSpeed: 1.1, lift: 0.08, slipLift: 0.9, life: 1.5, size: 0.14, grow: 2.6, alpha: 0.13 },
 } as const
