@@ -7,11 +7,9 @@ import { missionById, missions, parseMissions, type MissionState, type ShutterCo
 import { keepPhoto, photoRecord, savedPhotoFits, savedPhotoFor, takesSavedPhoto } from './savedPhoto.ts'
 import { terrainHeight } from './terrain.ts'
 
-const crater = sites['pedestal-crater']
-const ground = terrainHeight(crater.x, crater.z, terrainTuning)
-
 /** Hovering `agl` m straight over the pedestal crater, camera looking down at it. */
-function overCrater(agl: number): ShutterContext {
+function overCrater(agl: number, crater: { x: number; z: number } = sites['pedestal-crater']): ShutterContext {
+  const ground = terrainHeight(crater.x, crater.z, terrainTuning)
   return {
     x: crater.x,
     z: crater.z,
@@ -25,7 +23,12 @@ function overCrater(agl: number): ShutterContext {
   }
 }
 
-const pedestal = missionById(missions, 'pedestal-crater')!
+const [pedestal] = parseMissions([
+  {
+    id: 'saved-crater', title: 'T', briefing: 'b', purpose: ['science'], insight: 1,
+    shots: [{ label: 'Crater', site: 'pedestal-crater', minAgl: 50, overhead: true, whole: true, bytes: 1 }],
+  },
+])
 const percy = missionById(missions, 'test-flight')!
 
 function open(campaign: Campaign, id: string): Campaign {
@@ -38,25 +41,24 @@ function open(campaign: Campaign, id: string): Campaign {
 describe('saved photos', () => {
   it('a site photo taken before the mission opened meets it, once', () => {
     const before = createCampaign()
-    expect(before.missions.find((state) => state.id === 'pedestal-crater')?.status).toBe('locked')
-    const shot = takePhoto(before, overCrater(80), 'g1')
+    expect(before.missions.find((state) => state.id === 'stair-scout')?.status).toBe('locked')
+    const shot = takePhoto(before, overCrater(40, sites['stair-2']), 'g1')
     // Nothing counted, but the picture is remembered.
     expect(shot.files).toHaveLength(0)
     expect(shot.photos?.map((item) => item.id)).toEqual(['g1'])
 
-    const later = open(shot, 'pedestal-crater')
-    const state = later.missions.find((item) => item.id === 'pedestal-crater')!
-    expect(savedPhotoFor(pedestal, state, 0, later.photos)?.id).toBe('g1')
+    const later = open(shot, 'stair-scout')
+    const state = later.missions.find((item) => item.id === 'stair-scout')!
+    expect(savedPhotoFor(missionById(missions, 'stair-scout')!, state, 0, later.photos)?.id).toBe('g1')
 
-    const used = applySavedPhoto(later, 'pedestal-crater', 0, 'g1')
-    const after = used.missions.find((item) => item.id === 'pedestal-crater')!
+    const used = applySavedPhoto(later, 'stair-scout', 0, 'g1')
+    const after = used.missions.find((item) => item.id === 'stair-scout')!
     expect(after.taken).toEqual([0])
-    expect(after.status).toBe('captured')
-    expect(used.files.map((file) => file.id)).toEqual(['photo-pedestal-crater-0'])
-    expect(used.outbound.map((item) => item.fileId)).toEqual(['photo-pedestal-crater-0'])
-    expect(used.photos?.[0].used).toEqual(['pedestal-crater'])
+    expect(after.status).toBe('active')
+    expect(used.files.map((file) => file.id)).toEqual(['photo-stair-scout-0'])
+    expect(used.photos?.[0].used).toEqual(['stair-scout'])
     // Applying again does nothing.
-    expect(applySavedPhoto(used, 'pedestal-crater', 0, 'g1')).toBe(used)
+    expect(applySavedPhoto(used, 'stair-scout', 0, 'g1')).toBe(used)
   })
 
   it('fails a photo outside the height band', () => {

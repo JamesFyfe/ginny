@@ -1,8 +1,8 @@
 # Resources
 
-Updated Dec 22, 2026. Materials Ginny and Percy collect for the workshop. Built data is in `src/content/materials.json`, deposits in `src/config/deposits.ts`, rules in `src/game/materials.ts`, `src/game/deposits.ts` and `src/game/lab.ts`. Upgrade costs: [upgrades.md](upgrades.md). Places: [map.md](map.md). Percy's finds and the lab: [percy.md](percy.md).
+Updated Dec 24, 2026. Materials Ginny and Percy collect for the workshop. Built data is in `src/content/materials.json`, deposits in `src/config/deposits.ts`, rules in `src/game/materials.ts`, `src/game/deposits.ts` and `src/game/lab.ts`. Upgrade costs: [upgrades.md](upgrades.md). Places: [map.md](map.md). Percy's finds and the lab: [percy.md](percy.md).
 
-Collecting builds Ginny. An upgrade costs Insight and often one or two units from Percy's store. Finding a material also puts the upgrades that use it on offer ([upgrades.md](upgrades.md#what-is-on-offer)). The player has to be able to see that, find the material, and bring it back. Missions teach each material; deposits restock it.
+Collecting builds Ginny: an upgrade costs Insight and usually a few units from Percy's store, and every sample pays both. The game says so in the workshop, on the next-upgrade card, and whenever Percy is driving and there is nothing else to fly ([upgrades.md](upgrades.md#the-next-upgrade)). Missions teach each material; deposits restock it.
 
 ## Materials
 
@@ -10,24 +10,24 @@ Eleven materials. Each sits where the geology fits. Names, look, formation and h
 
 | Material | id | Tool | Where it is | Used for |
 | --- | --- | --- | --- | --- |
-| Basalt sand | `basalt-sand` | Scoop | Dark drifts almost everywhere, from the landing area to the foothills | Extra battery pack, Thicker legs, Sample rack |
-| Spherule glass | `spherule-glass` | Scoop | Beds of black beads across the flats and round the hills; impact glass round the crater, on the canyon rim and in the foothills | Bigger mast, Telephoto element, Wider cells, Camera II |
-| River pebbles | `river-pebbles` | Scoop | On and round the hills; old channels in the flats, by the dunes and the mesa; the canyon floor | Sturdy legs, Double sample box |
-| Hematite nodules | `hematite` | Scoop | Old lake floor: the crater floor and rim, the lake shore, round the mesa | Drill sampler, Dense cells, Gust damper, Layered cells |
-| Magnetite sand | `magnetite` | Scoop | Dune crests; dark ripples by the mesa and in the canyon; dark sand on the plateau and in the foothills | Charge lead, Resource scanner II, Stronger motors, Charge converter, Carbon blades |
-| Clay | `clay` | Scoop | The crater floor, the lake shore, the foot of the mesa, the canyon floor | Dust-shedding coat, Spectrometer, Second sample rack |
-| Carbonate | `carbonate` | Drill | The upper bench of the lake shore; one block below the mesa | Camera II, Leg fairings, Carbon blades |
-| Olivine sand | `olivine-sand` | Scoop | A little below the hills, on the crater rim and the lake shore; much more on the plateau and in the foothills | Efficient blades, Long blades, Deep-cycle pack, Solid-state pack |
-| Gypsum | `gypsum` | Drill | White veins along the canyon floor, and on the rim near its head | Stronger transmitter, Multispectral filter, Resource scanner III, Second sample rack |
-| Opal | `opal` | Drill | Canyon floor and rim, the hot springs, near the lava tube | Landing light, Better cells, Ground radar, Deep-cycle pack, Layered cells |
-| Water ice | `ice` | Drill | Inside the lava tube, in the shade | Battery heater, Solid-state pack |
+| Basalt sand | `basalt-sand` | Scoop | Dark drifts almost everywhere, from the landing area to the foothills | Extra battery pack, Gust damper, Thicker legs, Sample rack |
+| Spherule glass | `spherule-glass` | Scoop | Beds of black beads across the flats and round the hills; impact glass round the crater, on the canyon rim and in the foothills | Long-range scanner, Telephoto lens, Long lens, Wider cells, Smooth fairing, Bigger mast |
+| River pebbles | `river-pebbles` | Scoop | On and round the hills; old channels in the flats, by the dunes and the Delta hill; the canyon floor | Double sample box, Gust damper, Sturdy legs |
+| Hematite nodules | `hematite` | Scoop | Old lake floor: the crater floor and rim, the lake shore, round the Delta hill | Drill sampler, Dense cells, Layered cells, Stronger motors |
+| Magnetite sand | `magnetite` | Scoop | Dune crests; dark ripples by the Delta hill and in the canyon; dark sand on the plateau and in the foothills | Long-range scanner, Charge lead, Charge converter, Stronger motors |
+| Clay | `clay` | Scoop | The crater floor, the lake shore, the foot of the Delta hill, the canyon floor | Spectrometer, Charge converter, Dust-shedding coat |
+| Carbonate | `carbonate` | Drill | The cap of the Shore hill and blocks round it; one below the Delta hill | Long lens, Carbon blades |
+| Olivine sand | `olivine-sand` | Scoop | A little below the hills, on the crater rim and the lake shore; much more on the plateau and in the foothills | Solid-state pack, Efficient blades, Carbon blades |
+| Gypsum | `gypsum` | Drill | White veins along the canyon floor, and on the rim near its head | Stronger transmitter |
+| Opal | `opal` | Drill | Canyon floor and rim, the hot springs, near the lava tube | Landing light, Ground radar, Layered cells |
+| Water ice | `ice` | Drill | Inside the lava tube, in the shade | Solid-state pack |
 
 
 Mission samples also add a unit of a named material (`sample.material` in `missions.json`). Percy's three material finds (olivine sand, hematite, opal) go straight into the store if there is room ([percy.md](percy.md#science-stops)).
 
 ## Store
 
-Percy's store counts units: **8 slots**, 12 with the Sample rack, 16 with the second one (`storeTuning` in `src/config/deposits.ts`). Every analysed sample adds 1 unit. Room is kept for samples still in the lab. A hand-over that would not fit is refused; the Resources window discards units. Buying an upgrade uses the listed units up.
+Percy's store counts units: **8 slots**, 16 with the Sample rack (`storeTuning` in `src/config/deposits.ts`). Every analysed sample adds 1 unit. Room is kept for samples still in the lab. A hand-over that would not fit is refused; the Resources window discards units. Buying an upgrade uses the listed units up.
 
 ## Deposits
 
@@ -45,7 +45,7 @@ Without the ten mission patches:
 | The hills | 15: river pebbles 5, basalt sand 4, spherule glass 4, olivine sand 2 |
 | The crater | 21: hematite nodules 6, clay 4, basalt sand 4, spherule glass 4, river pebbles 2, olivine sand 1 |
 | The lake shore and dunes | 24: clay 6, carbonate 6, hematite nodules 5, magnetite sand 4, basalt sand 1, river pebbles 1, olivine sand 1 |
-| The mesa | 13: magnetite sand 3, hematite nodules 3, clay 2, river pebbles 2, basalt sand 2, carbonate 1 |
+| The delta | 13: magnetite sand 3, hematite nodules 3, clay 2, river pebbles 2, basalt sand 2, carbonate 1 |
 | The canyon floor | 15: gypsum 4, river pebbles 4, opal 2, basalt sand 2, clay 2, magnetite sand 1 |
 | The canyon head, its rim and the ramp | 12: basalt sand 4, opal 3, gypsum 2, river pebbles 1, spherule glass 1, olivine sand 1 |
 | The hot springs and west plateau | 12: opal 3, olivine sand 3, basalt sand 2, river pebbles 2, magnetite sand 2 |
@@ -70,7 +70,7 @@ A deposit or mission sample is analysed after the hand-over (`missionTuning.anal
 
 **R** anywhere, and a tab in the workshop; the clock keeps running. Every material shows a resource picture, what it is, how it forms, where it is found, which upgrades use it, the count in the store, and a discard button. A material not found yet is a silhouette with a hint. A tagged one shows named, "Identified, not sampled yet".
 
-In the drone camera, **T** sets a waypoint where the camera points (up to 2 km, at most 3 at once), shown on the compass and the map. On a deposit in sight and in identify range it also names the material and pins the deposit. T on a waypoint, or a click on it on the map, removes it. When Ginny is on a deposit or mission sample, the HUD shows the F tip, or what is missing. A deposit sampled out loses its own. The Multispectral filter outlines deposits in identify range, coloured by material. The Resource scanner (G) marks every deposit with samples left within its range, met or not, in the world, on the compass and on the map, for a while ([upgrades.md](upgrades.md#resource-scanner)).
+In the drone camera, **T** sets a waypoint where the camera points (up to 2 km, at most 3 at once), shown on the compass and the map. On a deposit in sight and in identify range it also names the material and pins the deposit. T on a waypoint, or a click on it on the map, removes it. When Ginny is on a deposit or mission sample, the HUD shows the F tip, or what is missing. A deposit sampled out loses its own. The Long-range scanner outlines deposits in identify range, coloured by material. The Resource scanner (G) marks every deposit with samples left within its range, met or not, in the world, on the compass and on the map, for a while ([upgrades.md](upgrades.md#resource-scanner)).
 
 The workshop card lists each material an upgrade uses with what the store holds, and refuses a buy without them.
 
@@ -80,13 +80,13 @@ For every material, a mission collects 1 unit: the briefing says what it looks l
 
 | Material | Teaching mission | Notes |
 | --- | --- | --- |
-| Basalt sand | `basalt-sand` in the flats | Extra battery pack uses it |
+| Basalt sand | `basalt-sand` in the flats | The Extra battery pack uses it |
 | Spherule glass | Spherule patch | Briefing also says the glass is workshop stock |
 | River pebbles | Rounded pebbles | Already a mission sample |
 | Hematite | `hematite-nodules` on the crater floor | Drill sampler needs it |
-| Clay | The crater floor | Science sample; briefing names clay as workshop stock |
-| Magnetite | Ripple wavelength | Already scoops it for the workshop |
-| Carbonate | `carbonate-sample` on the upper bench | Drill for the Camera II lens |
+| Clay | `quarry-floor` on the crater floor | Science sample; briefing names clay as workshop stock |
+| Magnetite | `ripples` in the dunes | Already scoops it for the workshop |
+| Carbonate | `shore-hill`, on the cap | Drill; the Long lens uses it |
 | Olivine sand | `olivine-sand` on the plateau | Percy's find stays a bonus |
 | Gypsum | `gypsum-veins` at the canyon mouth | Drill |
 | Opal | Sinter texture | Science sample; briefing names opal as workshop stock |

@@ -208,13 +208,13 @@ describe('departure gate', () => {
   it('leaves the pad once the pad chain that holds Percy is done, on any sol', () => {
     expect(departureReady(0, done(['test-flight']), at(1, 10))).toBe(false)
     expect(
-      departureReady(0, done(['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'dust-devil-tracks']), at(1, 10)),
+      departureReady(0, done(['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts']), at(1, 10)),
     ).toBe(true)
   })
 
   it('still honours a departure sol where a stop sets one', () => {
     const route = { ...roverRoute, stops: roverRoute.stops.map((stop, i) => (i === 0 ? { ...stop, departSol: 2 } : stop)) }
-    const padDone = done(['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'dust-devil-tracks'])
+    const padDone = done(['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts'])
     expect(departureReady(0, padDone, at(1, 23.9), route)).toBe(false)
     expect(departureReady(0, padDone, at(2, 0.01), route)).toBe(true)
     // With no clock, a departure sol is never met.
@@ -222,7 +222,7 @@ describe('departure gate', () => {
   })
 
   it('drives on from the flats during its missions, once the pad leg is done', () => {
-    const pad = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'dust-devil-tracks', 'backup-cell']
+    const pad = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'backup-cell']
     expect(departureReady(1, done(pad))).toBe(false)
     expect(departureReady(1, done([...pad, 'basalt-sand']))).toBe(true)
   })
@@ -716,7 +716,7 @@ describe("Percy's finds", () => {
     )
     const legOf = (distance: number) => d.findIndex((stop, i) => distance >= stop - 1e-3 && distance < d[i + 1] - 1e-3)
     expect(legOf(byFind.get('pebbles')!)).toBe(1)
-    expect(legOf(byFind.get('carbonate-vein')!)).toBe(3)
+    expect(legOf(byFind.get('shore-carbonate')!)).toBe(3)
     expect(legOf(byFind.get('sinter-texture')!)).toBe(7)
     expect(byFind.get('the-tone')).toBe(d[8])
     expect(legOf(byFind.get('tone-summit')!)).toBe(9)
@@ -728,7 +728,7 @@ describe("Percy's finds", () => {
 
   it('emits every find inside one long step, across parks and nights', () => {
     // Up to the crater's lip, the olivine abrasion there follows on arrival.
-    for (const [stop, ids] of [[1, ['pebbles']], [2, ['olivine-sand']], [3, ['olivine-sand', 'carbonate-vein']], [9, ['tone-summit']]] as const) {
+    for (const [stop, ids] of [[1, ['pebbles']], [2, ['olivine-sand']], [3, ['olivine-sand', 'shore-carbonate']], [9, ['tone-summit']]] as const) {
       const rover: RoverState = { distance: d[stop], stop, science: scienceFrom(stop) }
       const result = stepRover(rover, 20 * sol, at(1, 20), true, Infinity, { ...roverRoute, urgent: [] })
       expect(result.rover.stop).toBe(stop + 1)
@@ -899,7 +899,7 @@ describe('mission hold and pace', () => {
     const fresh = createCampaign()
     expect(currentHold(fresh.missions).area).toBe('the landing pad')
     const padDone = fresh.missions.map((mission) =>
-      ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'dust-devil-tracks'].includes(mission.id)
+      ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts'].includes(mission.id)
         ? { ...mission, status: 'complete' as const }
         : mission,
     )
@@ -952,7 +952,7 @@ describe('mission hold and pace', () => {
 
   it('keeps one long step and many short frames on the same timed drive', () => {
     const now = at(1, 10)
-    const missions = drivingMission('dust-devil-tracks', now)
+    const missions = drivingMission('backup-cell', now)
     const start: RoverState = { distance: holdDistance(0, percyHolds.ventifacts.at!), stop: 0, science: 0 }
     const plan = roverDrivePlan(start, missions, now)
     const long = stepRover(start, 3000, now, true, Infinity, roverRoute, roverTuning, timeTuning, plan).rover
@@ -975,7 +975,7 @@ describe('mission hold and pace', () => {
     }))
   }
 
-  it.each(['percy-stair', 'meet-percy', 'percy-aa'])('waits at the photo site for %s even over long sleeps', (id) => {
+  it.each(['percy-stair'])('waits at the photo site for %s even over long sleeps', (id) => {
     const missions = drivingMission(id)
     const hold = percyHolds[id]
     const site = siteById(hold.rendezvous!)!

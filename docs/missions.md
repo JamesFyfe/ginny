@@ -2,12 +2,13 @@
 
 Updated Dec 24, 2026. Rules and every mission, by area. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`, urgent events in `src/config/urgent.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md). Materials: [resources.md](resources.md).
 
-The board shows one chain mission at a time. Purpose replaces Required/Optional. Insight follows the tables. Finding no longer uses blue circles.
+The board shows one chain mission at a time.
 
 ## Rules
 
 - **One mission at a time.** The board shows the current chain mission. The next opens when that one completes, including after a sample analysis. `requires` is a single chain, so only one non-urgent mission is available. Urgent missions may sit beside it. No accept step.
-- **Every remaining mission is on the path.** Each mission has a **Purpose**: story, science, resource, Percy, upgrade, or capability. A mission may list more than one. The list is a reason for the mission to exist.
+- **Every mission answers a question.** Each area is a **chapter** with one question (`src/content/chapters.json`), shown on the card with the place. A mission earns its place by moving that question on, by getting Percy further, or by teaching the next tool. A landform is never the point by itself. `purpose` in the content says which.
+- **Nothing is staged.** No feature is on the map only because a mission wants it, and nothing is photographed twice for the sake of two shots.
 - The card opens with the mission's **why** (`src/content/missionStory.json`): one or two lines in the science team's voice on why this job was picked now, shown as an italic lead-in. Then the briefing and a checklist of step titles with a live readout beside the current one only: what is left to do (distance, height, "C", "P"), nothing more. The full briefing stays on the card for the whole mission. It is how the player finds the target. No step descriptions: a rule the readout cannot show goes in the step title (height bands are added automatically). There is no "Take off" step. The send step reads "Send to Percy".
 - A chain or urgent mission that completes opens the **debrief window** in the middle of the screen (`src/scene/Debrief.tsx`, logic `src/game/debrief.ts`): Insight gained, materials added to Percy's store, the battery Ginny spent while the mission was on the board (Wh and % of the pack; `missionSpend` in the campaign, saved, rewound with the battery by a crash), Percy's analysis for sample missions, the mission's **learned** line and any science-team message that came with it. Several queue up; in the air a small note waits until she lands. Its button, Enter or Escape closes it; the clock keeps running. On close its Insight flies to the counter top left, which holds it back until then. The ending mission has no debrief.
 - Finished missions fold into the **Mission log** under the board; each opens to its briefing. A fleeting event that ends before its shots are in also goes to the log.
@@ -27,7 +28,7 @@ The player reads the briefing. It says what the thing looks like, the rough dire
 - **Compass.** The current dial stays. Mission distance rounds to the nearest 100 m above 300 m, the nearest 50 m from 50–300 m, and shows `<50` inside 50 m. The mission card uses the same coarse steps. The mission pip points at the middle of the search area; its distance stays coarse. Once Ginny is inside the search area, the pip hides. A larger minimap can wait for playtest.
 - **Map (M).** A shaded search area, larger than the true target. No mission circle and no centre pip. Search radius is derived from the shot radius and site size: at least 35 m, or the inner radius plus 25 m, or three times the inner radius, whichever is larger. Content may set `searchRadius`.
 - `{dist}` and `{dir}` stay, coarsened to match the compass and the shaded area.
-- Every target has a readable look: terrain when the landform itself is obvious (hill, wall, ledge, crater, yardangs, fracture grooves, plunge pool, skylight) or drawn stains, rocks, benches and veins (`siteStains` / `siteScatters` in `src/config/sites.ts`). The ejecta lobe and the a'a photo points carry drawn blocks, because the swell and the graded track do not read from cruise.
+- Every target has a readable look: terrain when the landform itself is obvious (hill, wall, ledge, crater, plunge pool, skylight) or drawn stains, rocks and veins (`siteStains` / `siteScatters` in `src/config/sites.ts`). The a'a photo points carry drawn blocks, because the track does not read from cruise.
 - Percy near the mission area is a landmark. Canyon floor missions use Percy at the mouth or on the rim: the walls hide the floor ([map.md](map.md#the-canyon)).
 - Playtest: decide whether a late hint is needed if the player lingers in the search area. None is built yet.
 
@@ -91,161 +92,130 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 
 ## Playtime budget
 
-Allow about four real hours for the 52 chain missions. This is a planning estimate with long waits skipped. It includes reading, searches, flight, installation, charging and retries. The rescue is included in the canyon. A missed dust devil does not extend the chain.
-
-| Area | Chain missions | Actions | Minutes |
-| --- | ---: | ---: | ---: |
-| Pad and flats | 13 | 16 | 33 |
-| The hills | 2 | 4 | 12 |
-| The crater | 4 | 6 | 20 |
-| The lake shore and the mesa | 7 | 10 | 30 |
-| The canyon | 11 | 22 | 55 |
-| The hot springs | 5 | 7 | 20 |
-| The lava tube | 6 | 10 | 25 |
-| Foothills and the volcano | 4 | 8 | 40 |
-| **Total** | **52** | **83** | **235** |
-
-Each action is a photo, reading, sample or landing in the checklist. Short tutorials average about 2½ minutes per mission. The canyon budget allows five minutes per job including the rescue, and the final four average ten minutes for staged climbs and the ending. Headless tests skip travel and deliberately wait through photo opportunities, so their sol count is not a playtime measurement.
+Allow about three and a half real hours for the 40 chain missions, with long waits skipped, plus whatever the player spends collecting. This is an estimate, not a measurement: headless tests skip travel.
 
 **Insight rule:** Insight from missions up through an area pays for the tools the next area needs. Early parts cost little and several need only Insight, so early Insight has somewhere to go. Each sample tool (scoop, then drill) stays affordable when first needed. Softlock guard: arriving anywhere with 0 Insight and an empty store, the player can still afford that area's tools from nearby deposits (first analyses pay 10 Insight each) plus missions that do not need them. Tool upgrades are scoop, drill, spectrometer, landing light, ground radar. `content.test.ts` checks the new Insight and upgrade costs.
 
-## Landing pad (stop 0)
+## 0 · Landing site: get Ginny flying
 
-Percy is parked beside the landing pad, and Ginny starts on the ground next to it ([percy.md](percy.md#deck-pad)). Teaches the camera, a short hop, a landing on a nearby hill, then a landing on Percy's pad.
+Percy is parked beside the landing pad, and Ginny starts on the ground next to it ([percy.md](percy.md#deck-pad)). Camera, a hop, a landing on a hill, then a landing on Percy's pad. The wind rocks and dust tracks say which way the storms come from. The pad pays for the Backup cell and the Sample scoop.
 
-| Mission | id | Purpose | Shots | Needs | Insight |
-| --- | --- | --- | --- | --- | --- |
-| Check on Percy | `test-flight` | Capability | Percy in the picture from where Ginny sits (`fromPad` also allows the deck pad). **No flight.** The file sends where she sits | | 3 |
-| First hop | `five-metre-hop` | Capability | Two steps: climb to 5 m (`reach`), then land on the ground (`ground`: Percy's pad does not count) | Check on Percy | 2 |
-| Land on the hill | `first-hop` | Capability | Land anywhere on the nearest hill's flat top (9 m radius), using Percy as a landmark | First hop | 4 |
-| Percy's Pad | `land-on-pad` | Capability | Land on Percy's deck pad, then charge to 90% (`charge`). Percy sets off for the flats after it | Land on the hill | 5 |
-| Ventifacts | `ventifacts` | Science | The biggest cluster of wind-cut rocks near Percy's drive, in the picture from within 10 m and at least 5 m from the rocks | Percy's Pad | 8 |
-| Dust-devil tracks | `dust-devil-tracks` | Science | Two tracks at least 50 m apart, each from at least 20 m up and within 35 m of it (so almost overhead). The briefing locates the first; the second is described relative to the first. Leads into the later dust devil | Ventifacts | 10 |
-| Spare cell | `backup-cell` | Capability, upgrade | Workshop tutorial: land on Percy's pad, E, fit the Backup cell (`install`). A spare cell Percy carried from Earth. Insight only, no reward | Dust-devil tracks | 0 |
-| Basalt sand | `basalt-sand` | Resource, upgrade | The first sample: buy the scoop, land on a patch of black rocks (the briefing gives the nearest; any will do) and scoop it, then let Percy's arm collect it | Spare cell, Sample scoop | 12 |
+| Mission | id | Steps | Needs | Insight |
+| --- | --- | --- | --- | --- |
+| Check on Percy | `test-flight` | Photograph Percy |  | 3 |
+| First hop | `five-metre-hop` | Climb to 5 m; Land on the ground |  | 2 |
+| Land on the hill | `first-hop` | Land on the hill |  | 4 |
+| Percy's Pad | `land-on-pad` | Land on Percy's pad; Charge to 90% |  | 5 |
+| Read the wind | `ventifacts` | Photograph the grooved rocks; Photograph the dark streak |  | 18 |
+| Spare cell | `backup-cell` | Fit the Backup cell |  | 0 |
+| Basalt sand | `basalt-sand` | Scoop basalt sand; analysis: basalt sand | Sample scoop | 12 |
 
-The pad pays for the Backup cell and the Sample scoop ([upgrades.md](upgrades.md)).
+## 1 · The flats: What happened to this ground?
 
-## The flats (stop 1)
+About 370 m north-west of the pad. Percy stops short of the butte until Ginny has scouted both ways round it (find `route-split`), then finds rounded pebbles in a rock further on (find `pebbles`).
 
-About 370 m north-west of the pad, beside a hummock. A little further on Percy stops short of the butte for the scout. The float rock and pedestal crater lie well east of the drive on toward the hills. Teaches finding a patch from the briefing, the first sample, and the first workshop material.
+| Mission | id | Steps | Needs | Insight |
+| --- | --- | --- | --- | --- |
+| Spherule patch | `spherule-patch` | Scoop the beads; analysis: spherule glass | Sample scoop | 20 |
+| Scout Percy's path | `route-bend` | South route; North route | find `route-split` | 22 |
+| The black boulder | `float-rock` | Photograph the boulder |  | 18 |
+| Rounded pebbles | `rounded-pebbles` | Photograph the pebble patch from within 10 m; Scoop some pebbles; analysis: river pebbles | Sample scoop, find `pebbles` | 30 |
 
-| Mission | id | Purpose | Shots | Needs | Insight |
-| --- | --- | --- | --- | --- | --- |
-| Spherule patch | `spherule-patch` | Story, resource | Scoop the black beads beside the hummock, or any other patch of them. Briefing: look, place, and that the glass is also workshop stock. Analysis: impact glass from the big crater to the west | Basalt sand, Sample scoop | 20 |
-| Scout Percy's path | `route-bend` | Percy, science | **Scout.** Percy stops short of the butte (find `route-split`, an event on the drive), while both ways round it are open, and stays there until this is done. Photograph the south side (the fracture pavement), then the north side (clear), each from a total altitude of at least 50 m (`minAltitude`). Percy then goes north | Spherule patch, find `route-split` | 22 |
-| Float rock | `float-rock` | Story | The lone dark boulder, unlike the local rock, from within 10 m, landed or in the air. Too hard for the scoop | Scout Percy's path | 18 |
-| Pedestal crater | `pedestal-crater` | Science | Whole crater from 50 m above | Float rock | 16 |
-| Secondary chain | `secondary-chain` | Story, science | Two chain craters. Briefing locates the first; the second relative to the first. Far one is past stock radio range: recharge out there | Pedestal crater | 28 |
+## 2 · The hills: Did water ever flow here?
 
-## The hills
+One climb: the butte is the highest ground for a kilometre, and from its top the canyon mouth shows. It sets up everything after it.
 
-Teaches landing on high ground. First water evidence.
+| Mission | id | Steps | Needs | Insight |
+| --- | --- | --- | --- | --- |
+| The view from the butte | `butte-lookout` | Land on the summit; Photograph the canyon mouth |  | 30 |
 
-| Mission | id | Purpose | Shots | Needs | Insight |
-| --- | --- | --- | --- | --- | --- |
-| Rounded pebbles | `rounded-pebbles` | Story, resource | Opened by Percy's find of rounded pebbles cemented in the rock: loose ones from the same bed collect at the foot of the hill beside Percy's track. Percy drives past them and waits 45% of the way to the crater rim. Photograph the patch from within 10 m, then scoop from any patch. Analysis: river-rounded | Secondary chain, find `pebbles` | 30 |
-| Scout Percy's path | `route-bend` | Percy, science | **Scout.** Percy waits east of the butte and cannot see round it. Photograph the south side (the fracture pavement), then the north side (clear), each from at least 50 m up. Percy then goes north | Rounded pebbles | 22 |
-| Boulder tracks | `boulder-tracks` | Science | One picture of the dark furrow a boulder cut down the steep north side of the south-west hill, with the boulder at the bottom | Rounded pebbles | 12 |
+## 3 · The crater: What is buried under the plain?
 
-The boulder track (`boulderTrack` in `src/config/sites.ts`) is a dark trench in the ground colour, the stones it threw out along both sides, and a solid boulder where it stopped.
+A descent into a bowl and a climb out. Percy parks on the lip; the wall is in stock radio range, the floor is not, so charge in the sun down there. The Drill sampler and then the Spectrometer are bought here.
 
-## The crater rim
+| Mission | id | Steps | Needs | Insight |
+| --- | --- | --- | --- | --- |
+| The crater wall | `wall-strata` | Cliff under the rim; Lower slope, near the floor |  | 30 |
+| Hematite nodules | `hematite-nodules` | Scoop the nodules; analysis: hematite nodules | Sample scoop | 30 |
+| The oldest mud | `quarry-floor` | Drill the floor; analysis: crater floor mud | Drill sampler | 45 |
+| Dust devil | `dust-devil` | **Urgent.** Whole column; Low close-up | find `dust-devil` | 24 |
 
-Teaches descending into a bowl, climbing out, and holding a height. Percy parks on the lip. The briefings recommend staying in the crater until the job is done: charge in the sun on the floor. The wall is in stock radio range of Percy, the floor is not.
+## 4 · The lake shore: How deep was the lake?
 
-| Mission | id | Purpose | Shots | Needs | Insight |
-| --- | --- | --- | --- | --- | --- |
-| Wall strata | `wall-strata` | Science | The crater's cliff, talus slope and lower slope from within 10 m each, in any order and anywhere round the crater. Right below Percy is closest, and the photos send from there. The team holds off naming the layers until the lake shore | Boulder tracks | 28 |
-| Hematite nodules | `hematite-nodules` | Resource, upgrade | Scoop the grey nodules on the floor. Its Insight alone pays for the Drill sampler | Wall strata, Sample scoop | 30 |
-| Crater floor | `quarry-floor` | Story, resource | Land on the floor's east side, drill, charge in the sun, climb out. Analysis: thin mud layers that settle only in still water. Also the clay teaching sample | Hematite nodules, Drill sampler | 45 |
-| Lobate ejecta | `lobate-ejecta` | Science | One overhead shot of the south-east ejecta lobes | Crater floor | 16 |
-| Dust devil | `dust-devil` | Science, capability | **Urgent, fleeting.** Two pictures before it breaks up: the whole column, then close in, under 15 m up. Fierce wind; the core destroys Ginny | Find `dust-devil`; Ginny landed, next mission not started | 24 |
+The Shore hill, a tall layered remnant: clay at its foot, carbonate on its cap. Then the dunes.
 
-## The lake shore
+| Mission | id | Steps | Needs | Insight |
+| --- | --- | --- | --- | --- |
+| The lake's edge | `shore-hill` | Reading at the foot; Drill the pale cap; analysis: carbonate | Spectrometer, Drill sampler, find `shore-carbonate` | 60 |
+| Dark dunes | `ripples` | Scoop the dark sand; analysis: magnetite sand | Sample scoop | 24 |
 
-Teaches the spectrometer and telling two benches apart.
+## 5 · The delta: Did the mud keep anything?
 
-| Mission | id | Purpose | Shots | Needs | Insight |
-| --- | --- | --- | --- | --- | --- |
-| Two benches | `two-benches` | Story, science | Spectrometer readings on the lower and upper benches. Clay below, carbonate above. A lake once filled the basin; the crater's floor was its deep bed | Lobate ejecta, Spectrometer | 45 |
-| Carbonate vein | `carbonate-vein` | Science | Opened by Percy's find. Two close photos of the pale vein | Two benches, find `carbonate-vein` | 22 |
-| Carbonate sample | `carbonate-sample` | Resource | Drill the upper-bench carbonate for Camera II | Carbonate vein, Drill sampler | 16 |
-| Ripple wavelength | `ripples` | Science, resource | One low shot of the ripples in the dunes, then scoop the dark ripple sand. Magnetite for the charge gear | Carbonate sample, Sample scoop | 24 |
-| Inverted channel | `inverted-channel` | Science | Land on the ridge, drill the cemented capping rock | Ripples, Drill sampler | 28 |
+The Delta hill: tilted beds between level ones, then a core of the mudstone at its foot.
 
-## The mesa
+| Mission | id | Steps | Needs | Insight |
+| --- | --- | --- | --- | --- |
+| The old delta | `delta-front` | Photograph the slanting beds; Drill the mudstone; analysis: delta mudstone | Drill sampler | 75 |
 
-A set-piece photo, and a tight landing on a mesa top.
+## 6 · The canyon: How long did the river run?
 
-| Mission | id | Purpose | Shots | Needs | Insight |
-| --- | --- | --- | --- | --- | --- |
-| Foresets | `foresets` | Story, science | The delta beds from a set height and heading | Inverted channel | 36 |
-| Mesa mudstone | `butte-mudstone` | Story | Land on the mesa top, drill. Analysis: a weak organic signal that could still have come from meteorites | Foresets, Drill sampler | 45 |
+The set piece. At least two flights up the canyon, charging on the sand bar. Percy cannot see into it, so files wait until she flies out.
 
-## The canyon
+| Mission | id | Steps | Needs | Insight |
+| --- | --- | --- | --- | --- |
+| The canyon mouth | `the-gate` | Entrance walls |  | 32 |
+| A way up | `stair-scout` | Ramp middle; Ramp top |  | 26 |
+| The river, layer by layer | `canyon-section` | Land on the sand bar; Lowest beds (5–40 m); Middle beds (45–90 m); Top beds (110–170 m) |  | 55 |
+| White veins | `gypsum-veins` | Drill a gypsum vein; analysis: gypsum | Drill sampler | 16 |
+| The rock tower | `the-temple` | Reading on the cap | Spectrometer | 30 |
+| Percy on the ramp | `percy-stair` | Percy on the ramp |  | 18 |
+| Stuck on the ramp | `stuck-stair` | **Urgent.** Front-left wheel (up to 6 m); Rear view; Front view (10 m or higher) | find `stuck-stair` | 0 |
 
-The set piece. At least two flights through the canyon, charging on the sand bar at midday. Percy cannot see into the canyon, so files wait. Percy holds at the mouth or on the rim while Ginny flies the floor.
+## 7 · Canyon head: What survived out of the sun?
 
-### Canyon mouth
+From the shade at the narrows to the plunge pool, then 205 m up to Percy on the rim.
 
-| Mission | id | Purpose | Shots | Needs | Insight |
-| --- | --- | --- | --- | --- | --- |
-| Canyon entrance | `the-gate` | Story, science | The layered walls from inside, 15–40 m above the floor. Fly back into sight of Percy to send | Mesa mudstone | 32 |
-| The ramp | `stair-scout` | Percy | **Scout.** Foot, middle and top of the talus ramp, in order. Three places on one visible ramp | Canyon entrance | 28 |
-| Canyon section | `canyon-section` | Story, science | Land on the sand bar, then the north wall at four heights. On a stock pack, charge at the rock tower's foot on the way | The ramp | 55 |
-| Gypsum veins | `gypsum-veins` | Resource, upgrade | Drill a white vein on the floor of the canyon entrance | Canyon section, Drill sampler | 16 |
-| The rock tower | `the-temple` | Science | Cap from overhead, then the foot from 3–15 m up | Gypsum veins | 28 |
-| Wind ridges | `fin-yard` | Science | One picture of the yardangs, 10–30 m up | The rock tower | 14 |
-| Percy on the ramp | `percy-stair` | Percy | Percy on the ramp while it climbs | Wind ridges | 18 |
-| Stuck on the ramp | `stuck-stair` | Percy | **Urgent, rescue.** A wheel sinks half way up; Percy stops until this is done. Three pictures: front-left wheel from front left, from behind, and from up the slope ahead. Ginny may finish the current mission first. No Insight | Find `stuck-stair` | 0 |
+| Mission | id | Steps | Needs | Insight |
+| --- | --- | --- | --- | --- |
+| Out of the sun | `alcove-organics` | Inside the alcove, light on; Drill the alcove floor; analysis: alcove mudstone | Landing light, Drill sampler | 60 |
+| Frost | `night-frost` | Frost on the floor; Land on the sand bar | Landing light | 36 |
+| The dry waterfall | `narrows` | Narrows entrance; The dry fall from below; Scoop in the plunge pool; analysis: plunge pool sediment | Sample scoop | 55 |
 
-### Canyon head
-
-| Mission | id | Purpose | Shots | Needs | Insight |
-| --- | --- | --- | --- | --- | --- |
-| Alcove organics | `alcove-organics` | Story | Land at the alcove, photograph inside with the light on, drill. Analysis: organics buried fast, better kept than meteorite material | Percy on the ramp, Landing light, Drill sampler | 60 |
-| Night frost | `night-frost` | Science, capability | After dark, frost on the shaded floor, light on, land on the sand bar | Alcove organics, Landing light | 36 |
-| Through the narrows | `narrows` | Story, science, resource | Entrance and dry fall from below, then scoop the plunge pool. Climb about 205 m to Percy. Analysis: waterfall sediments | Night frost | 55 |
-| Meet Percy | `meet-percy` | Percy | Photograph Percy from the clearing among brown stones on the plateau. Percy waits there for the picture | Through the narrows | 18 |
-
-## The hot springs
+## 8 · Hot springs: Where did the heat come from?
 
 Long exposed flights; storms matter here.
 
-| Mission | id | Purpose | Shots | Needs | Insight |
-| --- | --- | --- | --- | --- | --- |
-| Sinter texture | `sinter-texture` | Story, resource | Close-up landed, then drill. Analysis: hot-spring silica; on Earth this layering is built by microbial mats. Also the opal teaching sample | Meet Percy | 50 |
-| The tone | `the-tone` | Story | Percy's microphone records a repeating tone. Listen at two clearings (`listen`), one among brown stones and the other among green. Strongest to the east, over a suspected lava tube | Sinter texture | 40 |
-| Olivine sand | `olivine-sand` | Resource, upgrade | Scoop the dark sand between the flows | The tone | 16 |
-| Two channels | `two-channels` | Science | Lava channel and the dry river side by side, from high up | Olivine sand | 24 |
-| Polygonal ground | `polygons` | Science, capability | Radar pass over the polygons: shallow ice | Two channels, Ground radar | 32 |
+| Mission | id | Steps | Needs | Insight |
+| --- | --- | --- | --- | --- |
+| The hot springs | `sinter-texture` | Close-up of the sinter; Drill the sinter; analysis: opal | Drill sampler | 50 |
+| The tone | `the-tone` | Listen among the brown stones; Listen among the green stones | find `the-tone` | 40 |
+| Olivine sand | `olivine-sand` | Scoop the olivine sand; analysis: olivine sand | Sample scoop | 16 |
+| Where lava met the river | `two-channels` | Lava channel and dry river |  | 24 |
+| Cracked ground | `polygons` | Radar over the polygons | Ground radar | 32 |
 
-## The lava tube
+## 9 · Lava tube: Could anything live down there now?
 
-Flying inside the tube between skylights, charging in their light. The night mission.
+Flying inside the tube between skylights, charging in their light.
 
-| Mission | id | Purpose | Shots | Needs | Insight |
-| --- | --- | --- | --- | --- | --- |
-| Warm skylights | `warm-skylights` | Story, science | After dark, light on, photograph both skylights: they stay warm and breathe vapour | Polygonal ground, Landing light | 50 |
-| First skylight | `first-light` | Science | The first skylight from its rim, overhead | Warm skylights | 18 |
-| Ice patch | `dim-eye` | Story, resource | Descend through the second skylight, take a radar reading and drill the ice under intact rock at the ice patch. Analysis: ice with salts and traces of organics | First skylight, Ground radar, Drill sampler | 60 |
-| The cave-in | `the-choke` | Story | Photograph the collapse and the flow marks. The tone carries on beyond; the tube drained from the volcano | Ice patch | 45 |
-| Foothills scout | `foothills-scout` | Percy | **Scout.** Two shots of the a'a track. Briefing locates the first; the second relative to the first | The cave-in | 28 |
-| Percy in the a'a | `percy-aa` | Percy | Percy crossing the flow field | Foothills scout | 18 |
+| Mission | id | Steps | Needs | Insight |
+| --- | --- | --- | --- | --- |
+| Warm skylights | `warm-skylights` | First skylight at night; Second skylight at night; Land by Percy | Landing light | 50 |
+| Ice underground | `dim-eye` | Radar in the tube; Drill the ice; analysis: water ice | Ground radar, Drill sampler | 60 |
+| The cave-in | `the-choke` | The cave-in |  | 45 |
+| Through the lava | `foothills-scout` | First cluster; Last cluster |  | 28 |
 
-## Foothills and the volcano
+## 10 · The volcano: Where is the sound coming from?
 
 Percy parks on the relay ridge. The longest, hardest flying in the game.
 
-| Mission | id | Purpose | Shots | Needs | Insight |
-| --- | --- | --- | --- | --- | --- |
-| Side cone | `side-cone` | Capability | Land on a side cone's rim in the foothills | Percy in the a'a | 20 |
-| The climb | `the-climb` | Story, capability | Land on each ledge in order: four ledges, then the summit rim. Sleep and charge between flights. Each ledge is a visible shelf | Side cone | 80 |
-| Summit panorama | `summit-panorama` | Science | A panorama landed on the summit rim, sent through Percy's relay with the mast, or after descending with the stock radio | The climb | 36 |
-| The source | `the-source` | Story | Descend into the summit vent following the tone. Arrival plays the ending | Summit panorama | — |
+| Mission | id | Steps | Needs | Insight |
+| --- | --- | --- | --- | --- |
+| Practice slope | `side-cone` | Side cone rim |  | 20 |
+| The climb | `the-climb` | First ledge; Second ledge; Third ledge; Fourth ledge; Summit rim |  | 80 |
+| The way we came | `summit-panorama` | Panorama from the rim |  | 36 |
+| The source | `the-source` | Into the vent |  | 0 |
 
-The tables list missions by area. `requires` in `src/content/missions.json` is that list linearized, so two missions never share a predecessor. Urgent missions (`dust-devil`, `stuck-stair`) sit off the chain and open on their finds.
+Urgent missions (`dust-devil`, `stuck-stair`) sit off the chain and open on their finds.
 
 ## Built content
 

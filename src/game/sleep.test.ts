@@ -90,7 +90,7 @@ describe('the sleep prompt', () => {
 
   it('offers to wait for Percy only when there is nothing to fly, even while it charges her on its pad', () => {
     const d = roverRoute.stopDistances
-    const padClear = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'dust-devil-tracks', 'backup-cell', 'basalt-sand']
+    const padClear = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'backup-cell', 'basalt-sand']
     const driving = idle({
       ...createCampaign(),
       absSeconds: at(10),
@@ -109,7 +109,7 @@ describe('the sleep prompt', () => {
     expect(goals({ ...driving, missions: createCampaign().missions }, far)).toEqual([])
   })
 
-  it.each([['percy-stair', 6], ['meet-percy', 7], ['percy-aa', 9]] as const)('can ride to the photo site for %s', (id, stop) => {
+  it.each([['percy-stair', 6]] as const)('can ride to the photo site for %s', (id, stop) => {
     const fresh = createCampaign()
     const index = fresh.missions.findIndex((state) => state.id === id)
     const campaign: Campaign = {

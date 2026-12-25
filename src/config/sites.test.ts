@@ -201,40 +201,27 @@ describe('site features', () => {
     expect(maxSlopeDeg(site.x, site.z, 4)).toBeLessThan(2)
   })
 
-  it('runs dust-devil tracks through both mission sites, and scatters the rest far out on the plains', () => {
-    for (const id of ['tracks-1', 'tracks-2'] as const) {
-      expect(trackShade(sites[id].x, sites[id].z), id).toBeGreaterThan(0.3)
-    }
+  it('runs a dust-devil track through the mission site, south with the wind, and scatters the rest far out on the plains', () => {
+    const streak = sites['tracks-2']
+    expect(trackShade(streak.x, streak.z)).toBeGreaterThan(0.3)
+    const [first, last] = [dustDevilTracks[0].points[0], dustDevilTracks[0].points.at(-1)!]
+    expect(last[1] - first[1]).toBeGreaterThan(2 * Math.abs(last[0] - first[0]))
     expect(trackShade(0, 0)).toBe(0)
     expect(trackShade(sites['first-hop'].x, sites['first-hop'].z)).toBe(0)
-    // Only the two the mission needs near Percy's first drive; the others 400 m or more away, on flat ground.
-    expect(dustDevilTracks).toHaveLength(2 + plainTracks.length)
+    // Only the one the mission needs near Percy's first drive; the others 400 m or more away, on flat ground.
+    expect(dustDevilTracks).toHaveLength(1 + plainTracks.length)
     expect(plainTracks.length).toBeGreaterThanOrEqual(5)
     expect(plainTracks).toEqual(plainTrackAnchors.map((_, i) => plainTracks[i]))
     for (const track of plainTracks) {
       for (const [x, z] of track.points) {
-        for (const id of ['tracks-1', 'tracks-2'] as const) {
-          expect(Math.hypot(x - sites[id].x, z - sites[id].z)).toBeGreaterThan(400)
-        }
+        expect(Math.hypot(x - streak.x, z - streak.z)).toBeGreaterThan(400)
         expect(maxSlopeDeg(x, z, 2)).toBeLessThan(6)
       }
     }
   })
 
-  it('puts the two mission dust-devil tracks at least 50 m apart', () => {
-    const first = sites['tracks-1']
-    const second = sites['tracks-2']
-    expect(Math.hypot(first.x - second.x, first.z - second.z)).toBeGreaterThanOrEqual(50)
-    // Separate streaks: the ground between the photo sites is not one continuous track.
-    for (let t = 0.2; t <= 0.8; t += 0.1) {
-      const x = first.x + (second.x - first.x) * t
-      const z = first.z + (second.z - first.z) * t
-      expect(trackShade(x, z), `gap at t=${t.toFixed(1)}`).toBe(0)
-    }
-  })
-
-  it('gives the photographed craters relief that reads from 30–60 m', () => {
-    for (const id of ['pedestal-crater', 'chain-1', 'chain-2'] as const) {
+  it('gives the pedestal crater relief that reads from 30–60 m', () => {
+    for (const id of ['pedestal-crater'] as const) {
       const site = sites[id]
       const floor = terrainHeight(site.x, site.z, terrainTuning)
       let rim = -Infinity
@@ -246,8 +233,7 @@ describe('site features', () => {
       }
       expect(rim - floor, id).toBeGreaterThan(3)
       expect(rim - floor, id).toBeLessThan(12)
-      // docs/map.md: everything on the flats stays within 0–8 m. Chain 2 is out on the crater's ejecta.
-      if (id !== 'chain-2') expect(rim, id).toBeLessThan(8)
+      expect(rim, id).toBeLessThan(8)
     }
   })
 
@@ -272,18 +258,15 @@ describe('site features', () => {
       'basalt-sand',
       'knoll-top',
       'hematite-nodules',
-      'bench-lower',
-      'bench-upper',
-      'carbonate-sample',
-      'vein-1',
+      'shore-foot',
+      'shore-cap',
+      'delta-foot',
       'ripples-1',
       'gypsum-veins',
       'olivine-sand',
-      'meet-percy',
       'tone-1',
       'tone-3',
       'polygons',
-      'ejecta-1',
       'aa-1',
       'aa-2',
       'aa-3',
@@ -291,7 +274,6 @@ describe('site features', () => {
       expect(drawn.has(id), id).toBe(true)
     }
     expect(sites['first-hop'].kind).toBe('hill')
-    expect(Math.hypot(sites['tracks-1'].x - sites['tracks-2'].x, sites['tracks-1'].z - sites['tracks-2'].z)).toBeGreaterThanOrEqual(50)
   })
 
   it('runs the boulder track down a hillside, dark along its middle, to the boulder at the bottom', () => {

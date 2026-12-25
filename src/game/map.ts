@@ -3,10 +3,11 @@
  * config/map.ts. Everything here is in world metres; the layout is converted
  * once and cached.
  */
-import { plateauGrade, plateauProfile, type MapLayout, type PlanPoint } from '../config/map.ts'
+import { plateauGrade, plateauProfile, routeWaypoints, type MapLayout, type PlanPoint } from '../config/map.ts'
 import { deposits } from '../config/deposits.ts'
 import { landingSites, sites, spheruleStains } from '../config/sites.ts'
 import { fbm, hash2 } from './noise.ts'
+import { compileHill, dipOffset, hillRise, ledges, type Hill } from './hills.ts'
 import { compileLava, lavaAt, lavaSample } from './lava.ts'
 import { volcanoFoot, volcanoHeight, type VolcanoShape } from './volcano.ts'
 
@@ -28,6 +29,7 @@ type Field = {
   cell: number
   feats: Map<number, Feat[]>
   spots: Map<number, Spot[]>
+  hills: Map<number, Hill[]>
 }
 
 type Compiled = {
@@ -45,7 +47,6 @@ type Compiled = {
   mesas: { p: P; radius: number; top: number; terraced?: boolean; eastRadius?: number }[]
   craters: { p: P; radius: number; depth: number; rim: number; pedestal: number; floorRadius: number }[]
   dunes: { p: P; radius: number; height: number }[]
-  ridges: Line[]
   troughs: Line[]
   quarry: { p: P; radius: number; floorRadius: number; rim: number; floor: number }
   fracture: { poly: Poly; spacing: number; depth: number; acrossX: number; acrossZ: number }
@@ -245,7 +246,6 @@ export function compileMap(layout: MapLayout): Compiled {
       floorRadius: crater.floorRadius ?? 0,
     })),
     dunes: layout.dunes.map((dune) => ({ p: toWorld(dune.at), radius: dune.radius, height: dune.height })),
-    ridges: layout.ridges.map((line) => compileLine(line)),
     troughs: layout.troughs.map((line) => compileLine(line)),
     quarry: {
       p: toWorld(layout.quarry.at),
@@ -551,6 +551,18 @@ function coverSpot(spots: Map<number, Spot[]>, spot: Spot): void {
   }
 }
 
+function coverHill(hills: Map<number, Hill[]>, hill: Hill): void {
+  const reach = Math.max(hill.rx, hill.ry)
+  for (let ix = Math.floor((hill.x - reach) / FIELD_CELL); ix <= Math.floor((hill.x + reach) / FIELD_CELL); ix += 1) {
+    for (let iz = Math.floor((hill.z - reach) / FIELD_CELL); iz <= Math.floor((hill.z + reach) / FIELD_CELL); iz += 1) {
+      const key = fieldKey(ix, iz)
+      const bucket = hills.get(key)
+      if (bucket) bucket.push(hill)
+      else hills.set(key, [hill])
+    }
+  }
+}
+
 /** 0 on a landing or measured point; 1 out in the wild. */
 function shelterAt(x: number, z: number, field: Field): number {
   const bucket = field.spots.get(fieldKey(Math.floor(x / field.cell), Math.floor(z / field.cell)))
@@ -567,7 +579,7 @@ function shelterAt(x: number, z: number, field: Field): number {
 function featReach(feat: Feat): number {
   if (feat.k === 'c') return feat.radius * 2.35
   if (feat.k === 'h') return Math.max(feat.rx, feat.ry) * 1.25
-  if (feat.k === 'w') return feat.length * 0.5 + feat.half * 2
+  if (feat.k === 'w') return feat.length * 0.5 + feat.half * 2 + feat.length * 0.16
   return feat.radius
 }
 
@@ -579,6 +591,7 @@ function featReach(feat: Feat): number {
 function buildField(layout: MapLayout): Field {
   const feats = new Map<number, Feat[]>()
   const spots = new Map<number, Spot[]>()
+  const hills = new Map<number, Hill[]>()
   const keeps: { x: number; z: number; r: number }[] = []
   const mark = (x: number, z: number, r: number, inner: number, outer: number) => {
     keeps.push({ x, z, r })
@@ -591,9 +604,7 @@ function buildField(layout: MapLayout): Field {
   }
   for (const deposit of deposits) mark(deposit.x, deposit.z, deposit.radius + 18, deposit.radius + 1, deposit.radius + 14)
   for (const stain of spheruleStains) mark(stain.x, stain.z, stain.stainRadius + 14, stain.stainRadius + 1, stain.stainRadius + 10)
-  for (const id of ['pedestal-crater', 'chain-1', 'chain-2'] as const) {
-    mark(sites[id].x, sites[id].z, 55, 34, 48)
-  }
+  for (const crater of layout.craters.slice(0, 6)) mark(crater.at[0], -crater.at[1], 55, 34, 48)
   for (const canyon of layout.canyons) {
     for (const station of canyon.stations) {
       const p = toWorld(station.at)
@@ -641,6 +652,31 @@ function buildField(layout: MapLayout): Field {
     return false
   }
 
+  // The placed hills, and the loose rock that lies on each.
+  const big = layout.hills.map(compileHill)
+  for (const hill of big) {
+    coverHill(hills, hill)
+    const radius = Math.max(hill.rx, hill.ry)
+    coverFeat(feats, { k: 'p', x: hill.x, z: hill.z, radius, amp: 1.2, seed: 827 }, radius)
+  }
+  const stops = routeWaypoints.map(toWorld)
+  /** A small layered hill, if nothing else needs the ground. */
+  const knob = (hill: Hill) => {
+    const reach = Math.max(hill.rx, hill.ry)
+    if (blocked(hill.x, hill.z, reach)) return
+    if (big.some((other) => Math.hypot(other.x - hill.x, other.z - hill.z) < reach + Math.max(other.rx, other.ry) * 0.85)) return
+    if (stops.some((stop) => Math.hypot(stop.x - hill.x, stop.z - hill.z) < reach + 45)) return
+    if (layout.fans.some((fan) => segmentDistance(hill.x, hill.z, toWorld(fan.head), toWorld(fan.toe)).distance < 190 + reach)) return
+    // The scarp and the canyon's walls have their own shapes, and the volcano its lava.
+    if (hill.x > 2950 || layout.canyons.some((canyon) => {
+      const near = polylineDistance(hill.x, hill.z, canyon.stations.map((station) => toWorld(station.at)))
+      return near.distance < canyon.stations[near.segment].rimHalfWidth * 1.5 + reach
+    })) return
+    if (polylineDistance(hill.x, hill.z, layout.tube.points.map(toWorld)).distance < reach + 60) return
+    coverHill(hills, hill)
+    coverFeat(feats, { k: 'p', x: hill.x, z: hill.z, radius: reach, amp: 0.8, seed: 828 }, reach)
+  }
+
   const accept = (feat: Feat) => {
     if (blocked(feat.x, feat.z, featReach(feat))) return
     if (feat.k === 'w') {
@@ -673,7 +709,7 @@ function buildField(layout: MapLayout): Field {
   accept({ k: 'c', x: 2680, z: 360, radius: 64, depth: 11, rim: 2.6, seed: 5 })
   accept({ k: 'h', x: 860, z: -2460, rx: 150, ry: 64, yaw: 0.45, height: 26, seed: 6 })
   accept({ k: 'h', x: 720, z: 40, rx: 64, ry: 30, yaw: 0.15, height: 5, seed: 7 })
-  accept({ k: 'w', x: 260, z: -2360, yaw: 0.55, length: 640, half: 26, height: 12, seed: 8 })
+  accept({ k: 'w', x: 260, z: -2360, yaw: 0.55, length: 640, half: 46, height: 11, seed: 8 })
 
   const { minX, maxX, minZ, maxZ } = layout.bounds
   const step = 250
@@ -700,8 +736,8 @@ function buildField(layout: MapLayout): Field {
           seed: 20 + ix * 17 + iz,
         })
       }
-      if (hash2(ix, iz, 21) < 0.42) {
-        const height = low ? 1.6 + hash2(ix, iz, 22) * 2.4 : 4 + hash2(ix, iz, 22) * 16
+      if (hash2(ix, iz, 21) < 0.55) {
+        const height = low ? 1.8 + hash2(ix, iz, 22) * 3.6 : 4 + hash2(ix, iz, 22) * 16
         const rx = 18 + hash2(ix, iz, 23) * (low ? 28 : 70)
         accept({
           k: 'h',
@@ -714,15 +750,29 @@ function buildField(layout: MapLayout): Field {
           seed: 30 + ix * 13 + iz,
         })
       }
-      if (!low && hash2(ix, iz, 26) < 0.2) {
+      // One or two small layered hills to a cell, often side by side.
+      for (let k = 0; k < 2; k += 1) {
+        if (hash2(ix, iz, 34 + k) > (low ? 0.5 : 0.42)) continue
+        const size = 26 + 46 * hash2(ix, iz, 36 + k) ** 1.6
+        knob(compileHill({
+          at: [x - 90 + 180 * hash2(ix, iz, 38 + k), -z - 90 + 180 * hash2(ix, iz, 40 + k)],
+          rx: size,
+          ry: size * (0.5 + 0.3 * hash2(ix, iz, 42 + k)),
+          yaw: hash2(ix, iz, 44 + k) * Math.PI,
+          height: size * (0.2 + 0.18 * hash2(ix, iz, 46 + k)),
+          crag: 0.25 + 0.6 * hash2(ix, iz, 48 + k),
+          seed: 900 + ix * 37 + iz * 5 + k,
+        }))
+      }
+      if (!low && hash2(ix, iz, 26) < 0.14) {
         accept({
           k: 'w',
           x,
           z: z + 50,
           yaw: hash2(ix, iz, 27) * Math.PI,
           length: 140 + hash2(ix, iz, 28) * 280,
-          half: 10 + hash2(ix, iz, 29) * 16,
-          height: 4 + hash2(ix, iz, 30) * 10,
+          half: 28 + hash2(ix, iz, 29) * 26,
+          height: 4 + hash2(ix, iz, 30) * 7,
           seed: 40 + ix + iz * 9,
         })
       }
@@ -739,7 +789,7 @@ function buildField(layout: MapLayout): Field {
     }
   }
 
-  return { cell: FIELD_CELL, feats, spots }
+  return { cell: FIELD_CELL, feats, spots, hills }
 }
 
 function craterShape(r: number, radius: number, depth: number, rim: number, floorRadius: number, angle: number, seed: number): number {
@@ -786,8 +836,9 @@ function wrinkleHeight(x: number, z: number, feat: Extract<Feat, { k: 'w' }>): n
   const c = Math.cos(feat.yaw)
   const s = Math.sin(feat.yaw)
   const along = dx * c + dz * s
-  const across = -dx * s + dz * c
-  const end = 1 - smoothstep(feat.length * 0.32, feat.length * 0.5, Math.abs(along))
+  // The crest wanders and breaks up, as a thrust does; it never runs as a straight bar.
+  const across = -dx * s + dz * c + feat.length * 0.16 * fbm(along, feat.seed * 13, feat.length * 0.45, 2, 734) + feat.half * 0.7 * fbm(x, z, 38, 2, 735)
+  const end = 1 - smoothstep(feat.length * 0.2, feat.length * 0.5, Math.abs(along) + feat.length * 0.12 * fbm(x, z, 90, 2, 736))
   if (end <= 0) return 0
   const side = across / feat.half
   let profile = 0
@@ -1025,6 +1076,54 @@ function forkButte(x: number, z: number, u: number, v: number): number {
     (1 - smoothstep(0.89, 1.18, Math.hypot(u * 0.79, v)))
 }
 
+/** Rocky mounds at least this tall show their beds; lower ones are only broken rock. Metres. */
+const layeredFrom = 13
+
+export type HillCover = {
+  /** How far the ground here belongs to a layered hill, 0 to 1. */
+  cover: number
+  /** Metres to take off a height for its level in the beds, between `from` and `to` (dipOffset). */
+  dip: number
+  from: number
+  to: number
+}
+
+/** Writes which layered hill, if any, a point lies on. For the colours and the ground's shader. */
+export function hillCover(x: number, z: number, map: Compiled, out: HillCover): HillCover {
+  out.cover = out.dip = out.from = out.to = 0
+  const hills = map.field.hills.get(fieldKey(Math.floor(x / FIELD_CELL), Math.floor(z / FIELD_CELL)))
+  if (hills) {
+    let rise = 0
+    for (const hill of hills) {
+      const up = hill.height * hillRise(x, z, hill)
+      if (up <= rise) continue
+      rise = up
+      out.dip = out.from = out.to = 0
+      if (hill.dip) {
+        out.dip = dipOffset(x, z, (hill.dip.from + hill.dip.to) / 2, hill)
+        out.from = hill.dip.from
+        out.to = hill.dip.to
+      }
+    }
+    out.cover = smoothstep(0.6, 3.5, rise)
+  }
+  for (const mesa of map.mesas) {
+    if (!mesa.eastRadius) continue
+    const dx = x - mesa.p.x, dz = z - mesa.p.z
+    if (Math.abs(dx) > mesa.eastRadius * 1.5 || Math.abs(dz) > mesa.radius * 1.2) continue
+    out.cover = Math.max(out.cover, smoothstep(0.02, 0.1, forkButte(x, z, dx / mesa.eastRadius, dz / mesa.radius)))
+  }
+  for (const mound of map.mounds) {
+    if (!mound.rocky || mound.height < layeredFrom) continue
+    const dx = x - mound.p.x, dz = z - mound.p.z
+    const reach = Math.max(mound.rx, mound.ry)
+    if (Math.abs(dx) > reach || Math.abs(dz) > reach) continue
+    const rise = mound.height * rockySpur(x, z, (dx * mound.cos + dz * mound.sin) / mound.rx, (-dx * mound.sin + dz * mound.cos) / mound.ry)
+    out.cover = Math.max(out.cover, smoothstep(1, 4, rise))
+  }
+  return out
+}
+
 /** Angular blocks above a sloping rubble skirt. Warp the two scarps
  * independently so their edges break up into buttresses and recesses. */
 function rockySpur(x: number, z: number, u: number, v: number): number {
@@ -1199,6 +1298,7 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
   }
 
   let outcrop = 0
+  let outcropTop = 0
   let moundCover = 0
   for (const mound of map.mounds) {
     const dx = x - mound.p.x
@@ -1208,7 +1308,11 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     const lx = dx * mound.cos + dz * mound.sin
     const lz = -dx * mound.sin + dz * mound.cos
     if (mound.rocky) {
-      outcrop = Math.max(outcrop, mound.height * rockySpur(x, z, lx / mound.rx, lz / mound.ry))
+      const rise = mound.height * rockySpur(x, z, lx / mound.rx, lz / mound.ry)
+      if (rise > outcrop) {
+        outcrop = rise
+        outcropTop = mound.height
+      }
       continue
     }
     const radial = Math.hypot(lx / mound.rx, lz / mound.ry)
@@ -1227,7 +1331,26 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     }
   }
 
-  h += outcrop
+  if (outcropTop >= layeredFrom) {
+    h = ledges(x, z, h + outcrop, Math.min(9, outcropTop / 5), Math.min(outcrop, outcropTop * 1.05 - outcrop))
+  } else h += outcrop
+
+  const hills = map.field.hills.get(fieldKey(Math.floor(x / FIELD_CELL), Math.floor(z / FIELD_CELL)))
+  if (hills) {
+    let rise = 0
+    let hill: Hill | undefined
+    for (const item of hills) {
+      const up = item.height * hillRise(x, z, item)
+      if (up > rise) {
+        rise = up
+        hill = item
+      }
+    }
+    if (hill) {
+      const raw = h + rise
+      h = ledges(x, z, raw, hill.bed, Math.min(rise, hill.height * 1.02 - rise), dipOffset(x, z, raw, hill))
+    }
+  }
 
   // The exposed beds disappear under the neighbouring knoll.
   const fracture = map.fracture
@@ -1241,11 +1364,6 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     // The bite is offset downwind (south, +z), which leaves horns pointing south.
     const bite = Math.max(0, 1 - Math.hypot(x - dune.p.x, z - dune.p.z - dune.radius * 0.7) / (dune.radius * 0.85))
     h += dune.height * Math.max(0, body - bite * 1.2)
-  }
-
-  for (const ridge of map.ridges) {
-    if (!inBox(x, z, ridge.reach)) continue
-    h += ridge.height * lineProfile(polylineDistance(x, z, ridge.points).distance, ridge)
   }
 
   // Cut the wash first so it meets the last dry fall without double excavation.
@@ -1275,7 +1393,8 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     if (mesa.eastRadius) {
       if (Math.abs(dx) > mesa.eastRadius * 1.5) continue
       const w = forkButte(x, z, dx / mesa.eastRadius, dz / mesa.radius)
-      h = lerp(h, mesa.top, Math.max(0, w))
+      const raw = lerp(h, mesa.top, Math.max(0, w))
+      h = ledges(x, z, raw, 10, Math.min(raw - h, mesa.top - raw))
       continue
     }
     if (mesa.terraced) {

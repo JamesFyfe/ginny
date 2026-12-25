@@ -5,10 +5,8 @@ import { holdPoint, percyHolds } from '../config/holds.ts'
 import missionsJson from '../content/missions.json'
 import { roverPlacement, terrainTuning } from '../config/tuning.ts'
 import { roverDriveLine } from '../config/rover.ts'
-import upgradesJson from '../content/upgrades.json'
-import { radioTuning } from '../config/radio.ts'
 import { groundColor } from './groundColor.ts'
-import { compileMap, openingEdge, tubeDatum, mapHeight, polygonDistance, quarryInset, resamplePolyline } from './map.ts'
+import { compileMap, hillCover, openingEdge, tubeDatum, mapHeight, polygonDistance, quarryInset, resamplePolyline } from './map.ts'
 import { lavaAt, lavaSample } from './lava.ts'
 import { surfaceHeight, terrainHeight } from './terrain.ts'
 import { tubeSections } from './tube.ts'
@@ -20,9 +18,6 @@ function turn(a: PlanPoint, b: PlanPoint, c: PlanPoint): number {
   const cos = (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(u[0], u[1]) * Math.hypot(v[0], v[1]))
   return (Math.acos(Math.min(1, Math.max(-1, cos))) * 180) / Math.PI
 }
-
-const stop1 = plan(routeStops[0].at)
-const fromStop1 = (site: { x: number; z: number }) => Math.hypot(site.x - stop1.x, site.z - stop1.z)
 
 function heightAt(point: readonly [number, number]): number {
   const { x, z } = plan(point)
@@ -319,8 +314,12 @@ describe('map layout', () => {
 
   it('keeps the lake approach gradual below the South Rim', () => {
     // Ten-metre rises along representative transects below the road.
+    const map = compileMap(mapLayout)
+    const cover = { cover: 0, dip: 0, from: 0, to: 0 }
     for (const x of [300, 600, 900, 1200, 1500]) {
       for (let north = 250; north < 1400 - x * 0.27; north += 10) {
+        // The layered hills stand on the slope and have their own cliffs.
+        if (hillCover(x, -north, map, cover).cover > 0 || hillCover(x, -north - 10, map, cover).cover > 0) continue
         const rise = heightAt([x, north + 10]) - heightAt([x, north])
         expect(Math.abs(rise), `shore at ${x}, ${north}`).toBeLessThan(10)
       }
@@ -500,13 +499,12 @@ describe('route shape', () => {
 
 describe('stop 1 sites', () => {
   it('sits near where Percy waits for its mission', () => {
-    for (const id of ['spherule-patch', 'float-rock', 'pedestal-crater', 'ventifacts', 'dust-devil-tracks', 'basalt-sand'] as const) {
+    for (const id of ['spherule-patch', 'float-rock', 'ventifacts', 'basalt-sand'] as const) {
       const hold = percyHolds[id]
       const at = holdPoint(hold.stop, hold.at)
       for (const shot of missionsJson.find((mission) => mission.id === id)!.shots) {
         const site = sites[(shot as { site: keyof typeof sites }).site]
-        // The pedestal crater lies well east of the drive, but still inside stock radio range from 50 m up.
-        const reach = id === 'pedestal-crater' ? Math.sqrt(radioTuning.maxRangeMetres ** 2 - 60 ** 2) : id === 'float-rock' ? 160 : 130
+        const reach = id === 'float-rock' ? 160 : 130
         expect(Math.hypot(site.x - at.x, site.z - at.z), `${id}: ${site.id}`).toBeLessThan(reach)
       }
     }
@@ -522,7 +520,7 @@ describe('stop 1 sites', () => {
   })
 
   it('stays clear of the pad missions and the crater chain', () => {
-    const pad = ['first-hop', 'ventifacts', 'tracks-1', 'tracks-2'] as const
+    const pad = ['first-hop', 'ventifacts', 'tracks-2'] as const
     const chain = mapLayout.craters.slice(0, 5)
     for (const id of ['spherules', 'pedestal-crater', 'float-rock'] as const) {
       const site = sites[id]
@@ -532,19 +530,6 @@ describe('stop 1 sites', () => {
         expect(Math.hypot(site.x - at.x, site.z - at.z), id).toBeGreaterThan(crater.radius * 2.2 + 50)
       }
     }
-  })
-
-  it('sends the Secondary chain past stock radio range from the flats', () => {
-    const antenna = upgradesJson.find((item: { id: string }) => item.id === 'antenna-mast') as { effects: { radioRangeMetres: number } }
-    const mastRange = radioTuning.maxRangeMetres + antenna.effects.radioRangeMetres
-    const chain = mapLayout.craters.slice(0, 5).map((crater) => plan(crater.at))
-    for (const id of ['chain-1', 'chain-2'] as const) {
-      expect(chain.some((at) => at.x === sites[id].x && at.z === sites[id].z), id).toBe(true)
-    }
-    expect(fromStop1(sites['chain-1'])).toBeGreaterThan(radioTuning.maxRangeMetres)
-    expect(fromStop1(sites['chain-2'])).toBeGreaterThan(radioTuning.maxRangeMetres)
-    expect(fromStop1(sites['chain-1'])).toBeLessThan(mastRange)
-    expect(fromStop1(sites['chain-2'])).toBeLessThan(mastRange)
   })
 })
 

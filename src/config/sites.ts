@@ -38,18 +38,16 @@ export const sites = {
   'first-hop': { id: 'first-hop', label: 'The first hill', kind: 'hill', x: -78, z: -34 },
   // Beside Percy's first drive, so each pad-leg mission sits ahead of where Percy is heading.
   ventifacts: { id: 'ventifacts', label: 'Ventifacts', kind: 'ventifacts', x: -15, z: -118 },
-  // Two dust-devil tracks either side of the drive, at least 50 m apart.
-  'tracks-1': { id: 'tracks-1', label: 'Tracks 1', kind: 'tracks', x: -104, z: -78 },
-  'tracks-2': { id: 'tracks-2', label: 'Tracks 2', kind: 'tracks', x: -92.5, z: -167 },
+  // A dust-devil track west of them, across the drive.
+  'tracks-2': { id: 'tracks-2', label: 'Dark streak', kind: 'tracks', x: -92.5, z: -167 },
   'basalt-sand': { id: 'basalt-sand', label: 'Basalt sand drift', kind: 'stain', x: -202, z: -211 },
   spherules: { id: 'spherules', label: 'Spherule patch', kind: 'spherules', x: -150, z: -285 },
   'pedestal-crater': { id: 'pedestal-crater', label: 'Pedestal crater', kind: 'crater', x: -95, z: -510 },
   'float-rock': { id: 'float-rock', label: 'Float rock', kind: 'float-rock', x: -130, z: -400 },
-  'chain-1': { id: 'chain-1', label: 'Chain crater 1', kind: 'crater', x: -500.9, z: -80.9 },
-  'chain-2': { id: 'chain-2', label: 'Chain crater 2', kind: 'crater', x: -800, z: -240 },
   // The hills through the volcano. Terrain features use the relief from config/map.ts.
-  'pebble-flank-1': { id: 'pebble-flank-1', label: 'Pebble bed, west flank', kind: 'feature', x: -420, z: -740 },
-  'pebble-flank-2': { id: 'pebble-flank-2', label: 'Pebble bed, east flank', kind: 'feature', x: -275, z: -725 },
+  // The way out for the river, seen from the top of the butte.
+  'butte-summit': { id: 'butte-summit', label: 'Butte summit', kind: 'feature', x: -605, z: -644 },
+  'canyon-mouth': { id: 'canyon-mouth', label: 'Canyon mouth', kind: 'feature', x: -100, z: -1615 },
   // At the foot of the hill, 14 m from Percy's track.
   'knoll-top': { id: 'knoll-top', label: 'Pebble patch', kind: 'feature', x: -430, z: -720 },
   // Scout Percy's path (route-bend): Percy stops short of the butte, on the drive from stop 1,
@@ -66,19 +64,13 @@ export const sites = {
   'quarry-east-wall': { id: 'quarry-east-wall', label: 'Crater wall', kind: 'feature', x: -975, z: -793 },
   'quarry-floor': { id: 'quarry-floor', label: 'Crater floor', kind: 'feature', x: -1180, z: -640 },
   'hematite-nodules': { id: 'hematite-nodules', label: 'Hematite nodules', kind: 'rocks', x: -1155, z: -620 },
-  'ejecta-1': { id: 'ejecta-1', label: 'Ejecta lobe', kind: 'feature', x: -960, z: -140 },
-  'ejecta-2': { id: 'ejecta-2', label: 'Outer ejecta lobe', kind: 'feature', x: -1200, z: -40 },
-  'bench-lower': { id: 'bench-lower', label: 'Lower bench', kind: 'bench', x: -850, z: -1490 },
-  'bench-upper': { id: 'bench-upper', label: 'Upper bench', kind: 'bench', x: -1180, z: -1460 },
-  'carbonate-sample': { id: 'carbonate-sample', label: 'Upper-bench carbonate', kind: 'stain', x: -1140, z: -1455 },
-  'vein-1': { id: 'vein-1', label: 'Vein start', kind: 'vein', x: -1040, z: -1330 },
-  'vein-2': { id: 'vein-2', label: 'Vein middle', kind: 'vein', x: -1080, z: -1345 },
-  'vein-3': { id: 'vein-3', label: 'Vein end', kind: 'vein', x: -1120, z: -1360 },
+  // The layered hill at the lake's edge (map.ts, "Shore hill"): clay at its foot, a pale cap of carbonate.
+  'shore-foot': { id: 'shore-foot', label: 'Foot of the shore hill', kind: 'feature', x: -1106, z: -1347 },
+  'shore-cap': { id: 'shore-cap', label: 'Cap of the shore hill', kind: 'stain', x: -1154, z: -1459 },
+  // The delta's cut front (map.ts, "Delta hill"): slanting beds in its south side, mudstone at its foot.
+  'delta-face': { id: 'delta-face', label: 'Slanting beds', kind: 'feature', x: -728, z: -1693 },
+  'delta-foot': { id: 'delta-foot', label: 'Delta mudstone', kind: 'feature', x: -692, z: -1641 },
   'ripples-1': { id: 'ripples-1', label: 'Ripples', kind: 'stain', x: -500, z: -1140 },
-  'ripples-2': { id: 'ripples-2', label: 'Ripples, east', kind: 'stain', x: -385, z: -1160 },
-  'inverted-channel': { id: 'inverted-channel', label: 'Inverted channel', kind: 'feature', x: -546.6, z: -1463 },
-  foresets: { id: 'foresets', label: 'Foresets viewpoint', kind: 'feature', x: -643, z: -1495 },
-  'butte-top': { id: 'butte-top', label: 'Mesa top', kind: 'feature', x: -643.1, z: -1562.7 },
   'the-gate': { id: 'the-gate', label: 'Canyon entrance', kind: 'feature', x: 100, z: -1660 },
   'gypsum-veins': { id: 'gypsum-veins', label: 'Gypsum veins', kind: 'vein', x: 157, z: -1696 },
   'stair-1': { id: 'stair-1', label: 'Ramp foot', kind: 'feature', x: -177, z: -1140 },
@@ -89,13 +81,10 @@ export const sites = {
   alcove: { id: 'alcove', label: 'The alcove', kind: 'feature', x: 1044.9, z: -1863.1 },
   temple: { id: 'temple', label: 'Rock tower', kind: 'feature', x: 480, z: -1910 },
   'temple-foot': { id: 'temple-foot', label: 'Rock tower foot', kind: 'feature', x: 480, z: -1845 },
-  'fin-yard-1': { id: 'fin-yard-1', label: 'Wind ridges', kind: 'feature', x: -370, z: -1440 },
-  'fin-yard-2': { id: 'fin-yard-2', label: 'Wind ridges, east', kind: 'feature', x: -260, z: -1440 },
   'frost-floor': { id: 'frost-floor', label: 'Shaded floor', kind: 'stain', x: 700, z: -1810 },
   'narrows-entrance': { id: 'narrows-entrance', label: 'Narrows entrance', kind: 'feature', x: 1220, z: -1930 },
   'dry-fall': { id: 'dry-fall', label: 'Dry fall', kind: 'feature', x: 1480, z: -1940 },
   'plunge-pool': { id: 'plunge-pool', label: 'Plunge pool', kind: 'feature', x: 1515, z: -1932 },
-  'meet-percy': { id: 'meet-percy', label: 'Rendezvous', kind: 'rocks', x: 1750, z: -1720 },
   sinter: { id: 'sinter', label: 'Hot springs', kind: 'feature', x: 2230, z: -1800 },
   'olivine-sand': { id: 'olivine-sand', label: 'Olivine sand', kind: 'stain', x: 2500, z: -1815 },
   'tone-1': { id: 'tone-1', label: 'Listening spot 1', kind: 'rocks', x: 2175, z: -1695 },
@@ -147,28 +136,18 @@ const kindSizes: Record<SiteKind, number> = {
 
 const siteSizes: Partial<Record<SiteId, number>> = {
   'pedestal-crater': 28,
-  'chain-1': 12,
-  'chain-2': 12,
-  'pebble-flank-1': 10,
-  'pebble-flank-2': 10,
   'knoll-top': 14,
   'route-south': 60,
   'route-north': 50,
   'boulder-track-1': 36,
-  'ejecta-1': 80,
-  'ejecta-2': 80,
-  'vein-1': 6,
-  'vein-2': 6,
-  'vein-3': 6,
   'ripples-1': 15,
-  'ripples-2': 15,
+  'canyon-mouth': 130,
+  'delta-face': 34,
   'stair-1': 30,
   'stair-2': 30,
   'stair-3': 30,
   temple: 15,
   'temple-foot': 15,
-  'fin-yard-1': 30,
-  'fin-yard-2': 30,
   'frost-floor': 15,
   'first-light': 16,
   'middle-eye': 14,
@@ -198,8 +177,8 @@ export const landingSites: readonly { id: SiteId; radius: number; clear: number 
     [
       'basalt-sand', 'knoll-top', 'knoll-summit-1', 'knoll-summit-2', 'knoll-summit-3',
       'quarry-floor', 'hematite-nodules',
-      'bench-lower', 'bench-upper', 'carbonate-sample', 'inverted-channel', 'butte-top',
-      'gypsum-veins', 'sunbar', 'alcove', 'temple', 'temple-foot', 'plunge-pool', 'meet-percy',
+      'butte-summit', 'shore-foot', 'shore-cap', 'delta-foot',
+      'gypsum-veins', 'sunbar', 'alcove', 'temple', 'temple-foot', 'plunge-pool',
       'sinter', 'olivine-sand', 'tone-1', 'tone-2', 'tone-3',
       'first-light', 'middle-eye', 'dim-eye', 'the-choke',
       'lava-bench', 'spatter-rim', 'collapse-shelf', 'shoulder', 'summit-rim', 'summit-vent', 'side-cone',
@@ -284,15 +263,9 @@ export type SiteScatter = {
 }
 
 export const siteScatters: readonly SiteScatter[] = [
-  { site: 'vein-1', toward: 'vein-3', count: 350, radius: 0.38, minSize: 0.1, maxSize: 0.23, color: '#e4d8c4' },
-  { site: 'vein-1', count: 42, radius: 2.2, minSize: 0.12, maxSize: 0.28, color: '#e4d8c4' },
-  { site: 'vein-2', count: 36, radius: 1.8, minSize: 0.12, maxSize: 0.28, color: '#e4d8c4' },
-  { site: 'meet-percy', count: 16, radius: 10, inner: 7.2, minSize: 0.25, maxSize: 0.55, color: '#5c4638' },
   { site: 'tone-1', count: 14, radius: 10, inner: 7.2, minSize: 0.22, maxSize: 0.5, color: '#4a3428' },
   { site: 'tone-3', count: 18, radius: 10.5, inner: 7.2, minSize: 0.18, maxSize: 0.42, color: '#3d4a38' },
   { site: 'the-choke', count: 22, radius: 8, inner: 5, minSize: 0.25, maxSize: 0.65, color: '#48352b' },
-  // Ejecta lobe: the 4 m swell is too broad to pick from cruise, so blocks mark the photo spot.
-  { site: 'ejecta-1', count: 42, radius: 14, minSize: 0.35, maxSize: 1.05, color: '#4a3c32' },
   // A'a photo points sit on Percy's track; jagged blocks make each spot readable from above.
   { site: 'aa-1', count: 34, radius: 9, minSize: 0.28, maxSize: 0.8, color: '#2e241c' },
   { site: 'aa-2', count: 34, radius: 9, minSize: 0.28, maxSize: 0.8, color: '#2e241c' },
@@ -313,20 +286,18 @@ export type SiteStain = {
 
 export const siteStains: readonly SiteStain[] = [
   { site: 'quarry-floor', radius: 12, color: '#807f77', opacity: 0.8 },
-  { site: 'bench-lower', radius: 9, color: '#756346', opacity: 0.8 },
-  { site: 'bench-upper', radius: 9, color: '#d8cbb4', opacity: 0.72 },
-  { site: 'butte-top', radius: 8, color: '#8e8987', opacity: 0.8 },
+  { site: 'shore-foot', radius: 16, color: '#7a6a50', opacity: 0.55 },
+  { site: 'shore-cap', radius: 30, color: '#cdbca0', opacity: 0.5 },
+  { site: 'delta-foot', radius: 13, color: '#6f6a64', opacity: 0.7 },
   { site: 'sunbar', radius: 18, color: '#e7ba80', opacity: 0.6 },
   { site: 'plunge-pool', radius: 12, color: '#625648', opacity: 0.8 },
   { site: 'sinter', radius: 9, color: '#f4ead1', opacity: 0.9, pattern: 'ripples' },
   { site: 'dim-eye', radius: 8, color: '#bfd2db', opacity: 0.82 },
   { site: 'the-choke', radius: 9, color: '#3d2926', opacity: 0.95, pattern: 'ripples' },
   { site: 'ripples-1', radius: 10, color: '#261c18', opacity: 0.6, pattern: 'ripples' },
-  { site: 'ripples-2', radius: 10, color: '#261c18', opacity: 0.6, pattern: 'ripples' },
   { site: 'frost-floor', radius: 7, color: '#d5dde4', opacity: 0.38 },
   { site: 'tone-2', radius: 5, color: '#c4b49a', opacity: 0.5 },
   { site: 'polygons', radius: 27, color: '#b7c0b4', opacity: 0.76, pattern: 'polygons' },
-  { site: 'ejecta-1', radius: 22, color: '#5a4638', opacity: 0.34 },
 ]
 
 /** Mesh height at scale 1, metres, measured from the GLBs. Sets how far each rock is sunk. */
@@ -438,25 +409,16 @@ export function siteRockRadius(rock: RockInstance): number {
 /**
  * Dust-devil tracks: dark lines where the surface dust was lifted. Control points
  * are joined by a smooth curve, so each passes through its points. The mission's
- * two run either side of Percy's first drive, through tracks-1 (west of it) and
- * tracks-2 (east of it, further on), at least 50 m apart. More lie out on the
- * plains (plainTracks), all well away from those two.
+ * runs south with the wind through tracks-2, west of the ventifacts. More lie out
+ * on the plains (plainTracks), all well away from it.
  */
 const missionTracks: readonly DustDevilTrack[] = [
   {
     width: 3.2,
-    strength: 0.55,
+    strength: 0.58,
     points: [
-      [-170, -50], [-161, -55], [-152, -56], [-143, -61], [-134, -63], [-124, -68], [-115, -70],
-      [sites['tracks-1'].x, sites['tracks-1'].z], [-95, -82], [-87, -84],
-    ],
-  },
-  {
-    width: 2.8,
-    strength: 0.5,
-    points: [
-      [-122, -185], [-115, -181], [-107, -177], [-100, -171], [sites['tracks-2'].x, sites['tracks-2'].z],
-      [-84, -163], [-75, -157], [-67, -154], [-58, -148], [-49, -145], [-40, -140],
+      [-116, -238], [-109, -225], [-111, -211], [-103, -198], [-101, -183], [sites['tracks-2'].x, sites['tracks-2'].z],
+      [-94, -152], [-86, -139], [-88, -126], [-80, -113],
     ],
   },
 ]
@@ -469,12 +431,12 @@ export type DustDevilTrack = { points: readonly (readonly [number, number])[]; w
  * mission's tracks (sites.test.ts).
  */
 export const plainTrackAnchors: readonly { at: readonly [number, number]; seed: number }[] = [
-  { at: [355, 95], seed: 0 },
-  { at: [185, -390], seed: 1 },
+  { at: [345, 110], seed: 0 },
+  { at: [210, -190], seed: 1 },
   { at: [-550, -75], seed: 2 },
   { at: [635, -200], seed: 4 },
-  { at: [650, 325], seed: 5 },
-  { at: [-125, 730], seed: 6 },
+  { at: [200, 700], seed: 5 },
+  { at: [-125, 805], seed: 6 },
 ]
 
 /** A track wandering south with the north wind, centred on `at`, its shape from `seed`. */

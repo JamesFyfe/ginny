@@ -30,7 +30,6 @@ import {
   openShots,
   shotTarget,
   shutterAltitude,
-  type MissionPurpose,
   type MissionDef,
   type MissionState,
   type ShotDef,
@@ -55,6 +54,8 @@ import { createPortal } from 'react-dom'
 import { presentation } from '../config/tuning.ts'
 import { celebrateCompletion, clearInsightFlight, holdInsight, landInsight, useInsightFlight } from './insightFlight.ts'
 import { missionStory } from '../game/debrief.ts'
+import chapters from '../content/chapters.json'
+import { liveGoal } from './GoalCard.tsx'
 
 type Step = {
   key: string
@@ -207,19 +208,10 @@ function listRank(def: MissionDef): number {
   return 2
 }
 
-const purposeName: Record<MissionPurpose, string> = {
-  story: 'Story',
-  science: 'Science',
-  resource: 'Resource',
-  percy: 'Percy',
-  upgrade: 'Upgrade',
-  capability: 'Capability',
-}
-
-/** The reason for the job stays on the card. */
+/** The chapter the job belongs to: the place, and the question the team is after there. */
 function cardLabel(def: MissionDef): string {
-  const purpose = def.purpose.map((item) => purposeName[item]).join(', ')
-  return `${def.urgent ? 'Urgent · ' : ''}Purpose · ${purpose}`
+  const chapter = chapters[def.stop]
+  return def.urgent ? `Urgent · ${chapter.place}` : `${chapter.place} · ${chapter.question}`
 }
 
 /** Spots missions completing (not ones a loaded save already had) and starts the hold and the Insight flight. */
@@ -804,10 +796,34 @@ function groundShotValue(shot: ShotDef, hud: HudState, rover: { x: number; z: nu
   return { text: 'P', good: true }
 }
 
-/** Nothing to do for the team right now. What comes next is not given away. */
+/**
+ * Nothing to do for the team right now: Percy is driving, or at work. The time is good for
+ * collecting, so the card says so. What comes next is not given away.
+ */
 function EmptyBoard({ live }: { live: Campaign }) {
   const more = missions.some((def) => !def.urgent && live.missions.some((state) => state.id === def.id && state.status === 'locked'))
-  return <p className="mission-brief">{more ? 'No missions assigned.' : 'All missions complete.'}</p>
+  if (!more) return <p className="mission-brief">All missions complete.</p>
+  const goal = liveGoal(live)
+  const short = goal?.needs.find((need) => need.have + need.coming < need.need)
+  const activity = roverActivity(live.rover)
+  return (
+    <div className="mission-card">
+      <header className="mission-head">
+        <span className="label">{chapters[live.rover.stop]?.place}</span>
+        <h2>Free flying</h2>
+      </header>
+      <p className="mission-why">
+        {activity ? 'Percy is busy with a rock' : 'Percy is on the move'}. The next mission comes when it gets there.
+      </p>
+      {goal ? (
+        <p className="mission-brief">
+          {short
+            ? `A good time to collect ${short.name.toLowerCase()} for the ${goal.def.name}. Any other patch on the way pays Insight too.`
+            : 'A good time to collect samples. Each one pays Insight, and Percy keeps the material for later upgrades.'}
+        </p>
+      ) : null}
+    </div>
+  )
 }
 
 /** Why a framed shot is not lined up yet, as a short HUD word, or null when it is (or frames nothing). */

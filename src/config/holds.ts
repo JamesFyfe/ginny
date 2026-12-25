@@ -37,7 +37,7 @@ export const holdAreas: readonly string[] = [
   'the hills',
   'the crater rim',
   'the lake shore',
-  'the mesa',
+  'the delta',
   'the canyon mouth',
   'the canyon rim',
   'the hot springs',

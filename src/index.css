@@ -678,6 +678,23 @@ body {
   stroke-width: 1.6;
 }
 
+.compass-patch {
+  stroke: rgba(255, 255, 255, 0.85);
+  stroke-width: 1;
+}
+
+.compass-key.patch::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 5px;
+  transform: rotate(45deg) scale(0.9);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: var(--waypoint);
+  vertical-align: 0;
+}
+
 .compass-key.scan::before {
   content: '';
   display: inline-block;
@@ -790,6 +807,56 @@ body {
   overflow: auto;
   pointer-events: auto;
   user-select: none;
+}
+
+.goal {
+  align-self: stretch;
+  flex: none;
+  padding: 10px 14px;
+  user-select: none;
+}
+
+.goal-head h2 {
+  margin: 2px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.goal-what,
+.goal-hint {
+  margin: 4px 0 0;
+  color: var(--ui-dim);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.goal-hint {
+  margin-top: 6px;
+  color: var(--ui-text);
+}
+
+.goal-hint.ready {
+  color: var(--ui-good);
+  font-weight: 600;
+}
+
+.goal-needs {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-needs li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 1px 0;
+}
+
+.goal-needs li.done {
+  color: var(--ui-good);
 }
 
 .mission-head h2 {
@@ -924,6 +991,10 @@ body {
 }
 
 /* Mission log: finished and expired missions, each opening to its briefing */
+
+.mission-history {
+  margin-top: 8px;
+}
 
 .mission-history-list {
   margin: 8px 0 0;
@@ -1557,6 +1628,64 @@ body {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.upgrade-cost.short {
+  color: var(--ui-dim);
+}
+
+.upgrade-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ui-dim);
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.level-pips {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.level-pips i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px var(--ui-dim);
+}
+
+.level-pips i.on {
+  background: var(--ui-accent);
+  box-shadow: none;
+}
+
+.upgrade-missing {
+  color: var(--ui-warn);
+}
+
+.upgrade-track.on {
+  color: #1c120c;
+  background: var(--ui-accent);
+}
+
+.workshop-lines {
+  margin: 8px 4px 12px;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+  line-height: 1.75;
+}
+
+.workshop-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.workshop-line.none {
+  color: var(--ui-dim);
 }
 
 .upgrade-material {

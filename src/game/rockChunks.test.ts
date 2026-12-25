@@ -53,7 +53,7 @@ describe('rock chunks', () => {
 
   it('leaves the plain sand far from the play area without rocks', () => {
     const field = rockField(terrainTuning, rockAssets, spawnKeepOuts, rockArea)
-    for (const [x, z] of [[-1500, -1900], [3300, 600], [0, -3200]]) {
+    for (const [x, z] of [[-1900, -2700], [3300, 600], [0, -3200]]) {
       const ix = Math.floor(x / chunkSize)
       const iz = Math.floor(z / chunkSize)
       expect(scatterRockChunk(field, ix, iz).rocks, `${x}, ${z}`).toEqual([])

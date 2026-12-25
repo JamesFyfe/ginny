@@ -4,12 +4,15 @@ import { terrainTuning } from '../config/tuning.ts'
 import { createCampaign, takePhoto, type Campaign } from './campaign.ts'
 import { focusedSearchArea } from './finding.ts'
 import { craterPartAt, craterParts, type CraterPart } from './map.ts'
-import { judgeShot, missionById, missions, type CameraView, type ShutterContext } from './mission.ts'
+import { judgeShot, missionById, missions, parseMissions, type CameraView, type ShutterContext } from './mission.ts'
 import { terrainHeight } from './terrain.ts'
 
 const centre = plan(mapLayout.quarry.at)
 const def = missionById(missions, 'wall-strata')!
-const shotOf = (part: CraterPart) => def.shots.find((shot) => shot.part === part)!
+const everyPart = parseMissions([
+  { ...{ id: 'parts', title: 'T', briefing: 'b', purpose: ['science'], insight: 1 }, shots: craterParts.map((part) => ({ label: part, part, maxRange: 10, orLanded: true, bytes: 1 })) },
+])[0].shots
+const shotOf = (part: CraterPart) => everyPart.find((shot) => shot.part === part)!
 
 /** Ground points on `part` along a bearing, from the rim in. */
 function along(bearing: number, part: CraterPart) {
@@ -69,7 +72,7 @@ describe("the parts of the big crater's edge", () => {
   })
 })
 
-describe('Wall strata', () => {
+describe('The crater wall', () => {
   it('counts each part from within 10 m, all the way round the crater', () => {
     for (const bearing of bearings.filter((_, i) => i % 6 === 0)) {
       for (const part of craterParts) {
@@ -105,9 +108,8 @@ describe('Wall strata', () => {
     expect(state().taken).toEqual([])
     game = takePhoto(game, facing(1, 'slope', 8))
     game = takePhoto(game, facing(3, 'slope', 8))
-    expect(state().taken).toEqual([2])
+    expect(state().taken).toEqual([1])
     game = takePhoto(game, facing(4, 'cliff', 8))
-    game = takePhoto(game, facing(2, 'talus', 8))
     expect(state().status).toBe('captured')
   })
 })

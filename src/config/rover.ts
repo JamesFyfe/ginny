@@ -97,7 +97,7 @@ export const roverPaceTuning = {
    * about the mission's expected minutes, within these screen m/s.
    */
   timedMinSpeed: 0.35,
-  timedMaxSpeed: 1.9,
+  timedMaxSpeed: 2.3,
   /** Needing more than this, screen m/s, counts as behind: ordinary science is skipped. */
   timedBehindAbove: 1,
   /**
@@ -142,12 +142,12 @@ export const scienceMinutes = (2 * 60 * timeTuning.clockRate) / 60
 export const roverScienceStops: readonly RoverScienceDef[] = [
   { leg: 0, at: 0.48, kind: 'abrade', minutes: scienceMinutes },
   // Pebbles on the drive into the hills, so Rounded pebbles can open as Percy arrives.
-  { leg: percyHolds['rounded-pebbles'].stop - 1, at: 0.82, kind: 'abrade', minutes: scienceMinutes, find: 'pebbles' },
+  { leg: 1, at: 0.82, kind: 'abrade', minutes: scienceMinutes, find: 'pebbles' },
   { leg: 1, at: 0.45, kind: 'drill', minutes: scienceMinutes },
   // Olivine sand from an abrasion on the crater's lip, worked on arrival while Ginny is in the crater.
   { leg: 3, at: 0, kind: 'abrade', minutes: scienceMinutes, find: 'olivine-sand', onArrival: true },
-  // Carbonate on the drive to the lake shore, so the vein find lands when that shore needs it.
-  { leg: percyHolds['carbonate-vein'].stop - 1, at: 0.78, kind: 'drill', minutes: scienceMinutes, find: 'carbonate-vein' },
+  // Carbonate on the drive to the lake shore, so the find lands when the shore hill needs it.
+  { leg: percyHolds['shore-hill'].stop - 1, at: 0.78, kind: 'drill', minutes: scienceMinutes, find: 'shore-carbonate' },
   { leg: 4, at: 0.55, kind: 'proximity', minutes: scienceMinutes },
   { leg: 5, at: 0.5, kind: 'abrade', minutes: scienceMinutes, find: 'hematite' },
   { leg: 6, at: 0.45, kind: 'drill', minutes: scienceMinutes, find: 'opal' },
@@ -201,7 +201,7 @@ export const roverDailyDrive = {
 export type RoverLegKind = 'open' | 'rough'
 
 /** Rough legs, by leg index (leg 2 is stop 2 to stop 3): hills → crater rim, canyon mouth → canyon head, lava tube → foothills. */
-export const roverRoughLegs = ['rounded-pebbles', 'stair-scout', 'foothills-scout'].map((id) => percyHolds[id].stop)
+export const roverRoughLegs = ['butte-lookout', 'stair-scout', 'foothills-scout'].map((id) => percyHolds[id].stop)
 
 /**
  * Legs planned as a number of sols instead of metres a sol: the day's limit is the

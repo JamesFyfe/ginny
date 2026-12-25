@@ -203,6 +203,8 @@ export type Campaign = {
   explored: Uint8Array
   /** Waypoints on the ground or on tagged deposits (T in the onboard camera), at most waypointTuning.max. */
   waypoints: Waypoint[]
+  /** The upgrade the player tracks (goal.ts). Absent: the game picks the nearest one. */
+  goal?: string
   /** Materials identified by tagging a deposit: Resources names them before one is found. */
   identified: string[]
   /** How recent pictures were taken, newest last, so a later mission can use one (src/game/savedPhoto.ts). */
@@ -374,6 +376,7 @@ export function campaignFromSave(saved: {
   /** The explored mask as base64 (encodeMask). Older saves leave it out. */
   explored?: string
   waypoints?: Waypoint[]
+  goal?: string
   identified?: string[]
   photos?: PhotoRecord[]
   finds?: string[]
@@ -386,7 +389,7 @@ export function campaignFromSave(saved: {
   gustsTold?: number
   debriefs?: Debrief[]
 }): Campaign {
-  const owned = normalizeOwned(saved.owned ?? [])
+  const { owned, refund } = normalizeOwned(saved.owned ?? [])
   const rover = onRoute(saved.rover ?? initialRover())
   const finds = [...new Set([...(saved.finds ?? []), ...passedFinds(rover)])]
   // Pre-chain saves can be partway along a drive, beyond a newly required photo.
@@ -397,7 +400,7 @@ export function campaignFromSave(saved: {
   const campaign: Campaign = {
     absSeconds: saved.absSeconds,
     batteryWh: saved.batteryWh,
-    insight: saved.insight,
+    insight: saved.insight + refund,
     missions: refreshAvailability(
       restored,
       missions,
@@ -427,6 +430,7 @@ export function campaignFromSave(saved: {
     // Older saves (or a grid that changed size): the start, plus round wherever Percy is now.
     explored: decodeMask(saved.explored) ?? olderSaveMask(saved.rover ?? initialRover()),
     waypoints: (saved.waypoints ?? []).filter(validWaypoint).map((item) => ({ ...item })),
+    goal: saved.goal,
     identified: [...(saved.identified ?? [])],
     photos: (saved.photos ?? []).map((item) => ({ ...item })),
     finds,

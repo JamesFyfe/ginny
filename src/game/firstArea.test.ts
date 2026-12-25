@@ -15,9 +15,9 @@ import { availableUpgrades, buyCheck, buyUpgrade, upgrades } from './upgrades.ts
 import { terrainHeight } from './terrain.ts'
 
 const beside = 4
-const padChain = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'dust-devil-tracks', 'backup-cell', 'basalt-sand'] as const
+const padChain = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'backup-cell', 'basalt-sand'] as const
 /** The flying lessons: small pay, before the workshop tutorial and the first sample. */
-const lessons = padChain.slice(0, 6)
+const lessons = padChain.slice(0, 4)
 
 function status(campaign: Campaign, id: string) {
   return campaign.missions.find((mission) => mission.id === id)?.status
@@ -141,8 +141,7 @@ describe('first area playthrough', () => {
     expect(missionById(missions, 'first-hop')?.requires).toEqual(['five-metre-hop'])
     expect(missionById(missions, 'land-on-pad')?.requires).toEqual(['first-hop'])
     expect(missionById(missions, 'ventifacts')?.requires).toEqual(['land-on-pad'])
-    expect(missionById(missions, 'dust-devil-tracks')?.requires).toEqual(['ventifacts'])
-    expect(missionById(missions, 'backup-cell')?.requires).toEqual(['dust-devil-tracks'])
+    expect(missionById(missions, 'backup-cell')?.requires).toEqual(['ventifacts'])
     expect(missionById(missions, 'basalt-sand')?.requires).toEqual(['backup-cell'])
     expect(missionById(missions, 'backup-cell')?.insight).toBe(0)
     const hill = sites['first-hop']
@@ -165,7 +164,7 @@ describe('first area playthrough', () => {
 
   it('runs from the pad to the rover leaving for the hills', () => {
     let game = createCampaign()
-    for (const id of padChain.slice(0, 7)) game = fly(game, id)
+    for (const id of padChain.slice(0, 6)) game = fly(game, id)
     // The workshop tutorial fitted the backup cell; the basalt sand needs the scoop.
     expect(game.owned).toEqual(['backup-cell'])
     expect(status(game, 'basalt-sand')).toBe('locked')
@@ -186,9 +185,12 @@ describe('first area playthrough', () => {
     expect(Math.hypot(parked.x - split.x, parked.z - split.z)).toBeLessThan(1)
     const later = roverPose(waitSeconds(game, 3 * 3600, beside).rover)
     expect(Math.hypot(later.x - split.x, later.z - split.z)).toBeLessThan(1)
-    for (const id of ['route-bend', 'float-rock', 'pedestal-crater', 'secondary-chain']) {
+    for (const id of ['route-bend', 'float-rock']) {
       game = fly(game, id)
     }
+    // Percy finds the rounded pebbles further along, and asks for a close look.
+    for (let hour = 0; hour < 72 && status(game, 'rounded-pebbles') === 'locked'; hour += 1) game = waitSeconds(game, 3600, beside)
+    game = fly(game, 'rounded-pebbles')
 
     game = waitForStop(game, 2)
     const firstArea = missions.filter((def) => def.stop <= 1)

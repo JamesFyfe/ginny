@@ -5,9 +5,10 @@
  * mass (summed), or on/off flags and a few highest-owned targets (zoom, carry,
  * store slots).
  *
- * What the workshop offers follows what the player has done, not where Percy is:
- * every material in the recipe has been found, and the `after` mission is complete.
- * docs/upgrades.md has the order.
+ * Every part is one line of levels, fitted in order (upgradeLines names them), and the
+ * workshop shows the next level of each. A level opens once its `after` mission is
+ * complete, whether or not the player has its materials: the card says what to collect
+ * and where. docs/upgrades.md has the order.
  */
 
 import upgradesJson from '../content/upgrades.json'
@@ -22,41 +23,52 @@ import type { DustConfig } from './dust.ts'
 import type { FlightConfig } from './flight.ts'
 import type { BatteryConfig } from './power.ts'
 import { formatCounts, materialById, type MaterialCounts } from './materials.ts'
-import { materialFound, sampleMaterial } from './lab.ts'
 import { missions, type InstrumentKind, type MissionDef, type SampleTool } from './mission.ts'
 
 export { materialIds, materialName } from './materials.ts'
 
 export const upgradeParts = [
-  'battery',
-  'antenna',
-  'solar',
-  'chargeLink',
-  'rotors',
-  'legs',
-  'coating',
-  'longBlades',
-  'gyro',
+  'scoop',
+  'sampleBox',
+  'scanner',
   'camera',
   'spectrometer',
-  'scoop',
-  'radar',
   'flashlight',
-  'heater',
-  'rack',
-  'filter',
-  'scanner',
-  'motorTune',
-  'wiper',
-  'amplifier',
-  'lens',
-  'bladePitch',
-  'sampleBox',
+  'radar',
+  'battery',
+  'solar',
+  'chargeLink',
+  'coating',
+  'rotors',
   'fairing',
-  'windFin',
+  'gyro',
+  'legs',
+  'antenna',
+  'rack',
 ] as const
 
 export type UpgradePart = (typeof upgradeParts)[number]
+
+/** What each line of levels is called in the workshop. */
+export const upgradeLines: Record<UpgradePart, string> = {
+  scoop: 'Sampling tools',
+  sampleBox: 'Sample box',
+  scanner: 'Scanner',
+  camera: 'Camera',
+  spectrometer: 'Spectrometer',
+  flashlight: 'Light',
+  radar: 'Radar',
+  battery: 'Battery',
+  solar: 'Solar panel',
+  chargeLink: 'Pad charger',
+  coating: 'Panel coat',
+  rotors: 'Rotors',
+  fairing: 'Body',
+  gyro: 'Wind control',
+  legs: 'Legs',
+  antenna: 'Radio',
+  rack: "Percy's store",
+}
 
 export type UpgradeEffects = {
   /** Added pack size, Wh. Owned packs add together. */
@@ -123,7 +135,7 @@ export type UpgradeDef = {
   cost: number
   /** Mission that has to be complete before the workshop offers it. Absent: no mission. */
   after?: string
-  /** Upgrades that have to be fitted first. */
+  /** Upgrades of other lines that have to be fitted first. The level before it always has to be. */
   needs?: readonly string[]
   /** A new program, not a part: Percy sends it over the radio and drives on, with no work for its arm. */
   software?: boolean
@@ -132,7 +144,6 @@ export type UpgradeDef = {
   effects: UpgradeEffects
   /**
    * Units of each material (materials.json ids) the install uses up from Percy's store.
-   * It is offered once every one of them has been found.
    */
   materials?: MaterialCounts
 }
@@ -320,8 +331,31 @@ const legacyParts = new Map([
   ['rotors-2', 'rotors-motors'],
 ])
 
-export function normalizeOwned(owned: readonly string[]): string[] {
-  return [...new Set(owned.map((id) => legacyParts.get(id) ?? id))]
+/** Parts the workshop no longer makes, and what each cost: a save that has one gets its Insight back. */
+const retiredParts: Readonly<Record<string, number>> = {
+  'motor-tune': 25,
+  'radio-lna': 14,
+  'solar-trim': 24,
+  'solar-grade': 60,
+  'panel-wiper': 16,
+  'fairing-2': 75,
+  'charge-plug': 28,
+  'wind-fin': 35,
+  'rotors-long': 70,
+  'filter-1': 45,
+  'scanner-3': 60,
+  'rack-2': 40,
+  'battery-deep': 90,
+  'heater-1': 60,
+}
+
+/** A save's parts under today's ids, and the Insight to hand back for those that are gone. */
+export function normalizeOwned(owned: readonly string[]): { owned: string[]; refund: number } {
+  const ids = [...new Set(owned.map((id) => legacyParts.get(id) ?? id))]
+  return {
+    owned: ids.filter((id) => !(id in retiredParts)),
+    refund: ids.reduce((sum, id) => sum + (retiredParts[id] ?? 0), 0),
+  }
 }
 
 /* Queries */
@@ -330,31 +364,11 @@ export function isOwned(campaign: Pick<Campaign, 'owned'>, id: string): boolean 
   return campaign.owned.includes(id)
 }
 
-/** What the offers depend on: what has been found, which missions are done, what is fitted. */
-export type OfferState = Pick<
-  Campaign,
-  'missions' | 'owned' | 'store' | 'analysed' | 'depositsAnalysed' | 'finds' | 'carried' | 'analyses'
->
+/** What the offers depend on: which missions are done, and what is fitted. */
+export type OfferState = Pick<Campaign, 'missions' | 'owned'>
 
-const offerKeys = [
-  'missions',
-  'owned',
-  'store',
-  'analysed',
-  'depositsAnalysed',
-  'finds',
-  'carried',
-  'analyses',
-] as const satisfies readonly (keyof OfferState)[]
-
-/** Whether the player has come across a material: found, or a sample of it is in the box or the lab. */
-export function materialMet(campaign: OfferState, id: string): boolean {
-  return (
-    materialFound(campaign, id) ||
-    campaign.carried.some((item) => sampleMaterial(item) === id) ||
-    campaign.analyses.some((item) => sampleMaterial(item) === id)
-  )
-}
+/** What a purchase depends on as well: Insight and Percy's store. */
+export type ShopState = OfferState & Pick<Campaign, 'insight' | 'store'>
 
 function missionDone(campaign: Pick<Campaign, 'missions'>, id: string): boolean {
   return campaign.missions.some((state) => state.id === id && state.status === 'complete')
@@ -379,28 +393,34 @@ function pathAhead(campaign: Pick<Campaign, 'missions'>): MissionDef[] {
 const pathCache = new WeakMap<Campaign['missions'], MissionDef[]>()
 
 /**
- * On offer: every material in the recipe has been found and its `after` mission is
- * complete. A tool that the current mission or one of the next few needs is on offer
- * whatever its recipe, so the card can say what to bring and save up.
+ * On offer: its `after` mission is complete. A tool that the current mission or one of
+ * the next few needs is on offer whatever it says, so the player can save up.
  */
 export function isOffered(campaign: OfferState, def: UpgradeDef): boolean {
   if (isOwned(campaign, def.id)) return true
   const soon = pathAhead(campaign).slice(0, workshopTuning.toolMissionsAhead + 1)
   if (soon.some((mission) => missionTools(mission).includes(def.id))) return true
-  if (def.after !== undefined && !missionDone(campaign, def.after)) return false
-  return Object.keys(def.materials ?? {}).every((id) => materialMet(campaign, id))
+  return def.after === undefined || missionDone(campaign, def.after)
 }
 
 export function canAfford(campaign: Pick<Campaign, 'insight'>, def: UpgradeDef): boolean {
   return campaign.insight >= def.cost
 }
 
-/** The first part `def` builds on that is not fitted yet. */
+/** Every level of `part`, lowest first. */
+export function upgradeLevels(part: UpgradePart, defs: readonly UpgradeDef[] = upgrades): UpgradeDef[] {
+  return defs.filter((def) => def.part === part)
+}
+
+/** The first part `def` builds on that is not fitted yet: the level before it, or one it names. */
 export function missingPrerequisite(
   campaign: Pick<Campaign, 'owned'>,
   def: UpgradeDef,
   defs: readonly UpgradeDef[] = upgrades,
 ): UpgradeDef | undefined {
+  const levels = upgradeLevels(def.part, defs)
+  const below = levels.slice(0, levels.indexOf(def)).find((level) => !isOwned(campaign, level.id))
+  if (below) return below
   const id = def.needs?.find((need) => !isOwned(campaign, need))
   return id === undefined ? undefined : upgradeById(id, defs)
 }
@@ -419,17 +439,25 @@ export function availableUpgrades(campaign: OfferState, defs: readonly UpgradeDe
 
 /** Upgrades the workshop offers in `after` that it did not in `before`. */
 export function newlyOffered(before: OfferState, after: OfferState, defs: readonly UpgradeDef[] = upgrades): UpgradeDef[] {
-  if (offerKeys.every((key) => before[key] === after[key])) return []
+  if (before.missions === after.missions && before.owned === after.owned) return []
   const known = new Set(availableUpgrades(before, defs).map((def) => def.id))
   return availableUpgrades(after, defs).filter((def) => !known.has(def.id) && !isOwned(before, def.id))
 }
 
-/** "New in the workshop: Edge cells and Panel wiper.", or null when `after` offers nothing new. */
+/** "New in the workshop: Extra battery pack and Resource scanner.", or null when `after` offers nothing new. */
 export function offerNews(before: OfferState, after: OfferState): string | null {
   const names = newlyOffered(before, after).map((def) => def.name)
   if (names.length === 0) return null
   const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
   return `New in the workshop: ${list}.`
+}
+
+/** Tools the next few missions need that are on offer and not fitted, soonest first. */
+export function comingTools(campaign: OfferState, defs: readonly UpgradeDef[] = upgrades): UpgradeDef[] {
+  const offers = availableUpgrades(campaign, defs)
+  return pathAhead(campaign)
+    .slice(0, workshopTuning.toolMissionsAhead + 1)
+    .flatMap((mission) => missionTools(mission).flatMap((id) => offers.find((def) => def.id === id) ?? []))
 }
 
 /** A tool a mission on the path needs, not fitted yet. */
@@ -453,7 +481,7 @@ export function neededTool(campaign: OfferState, defs: readonly UpgradeDef[] = u
  * material it takes. Only tools already on offer count.
  */
 function toolKeptFor(
-  campaign: OfferState & Pick<Campaign, 'insight'>,
+  campaign: ShopState,
   def: UpgradeDef,
   defs: readonly UpgradeDef[],
 ): NeededTool | undefined {
@@ -490,7 +518,7 @@ export type BuyCheck =
   | 'reserved'
 
 export function buyCheck(
-  campaign: OfferState & Pick<Campaign, 'insight'>,
+  campaign: ShopState,
   id: string,
   defs: readonly UpgradeDef[] = upgrades,
 ): BuyCheck {
@@ -509,7 +537,7 @@ export function buyCheck(
 
 /** Why `id` cannot be bought now, in one line, or null when it can. */
 export function buyRefusal(
-  campaign: OfferState & Pick<Campaign, 'insight'>,
+  campaign: ShopState,
   id: string,
   defs: readonly UpgradeDef[] = upgrades,
 ): string | null {

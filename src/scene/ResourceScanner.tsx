@@ -3,6 +3,10 @@ import { useEffect, useRef } from 'react'
 import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial } from 'three'
 import { scannerTuning } from '../config/exploration.ts'
 import { terrainTuning } from '../config/tuning.ts'
+import { workshopTuning } from '../config/workshop.ts'
+import { goalPatch } from '../game/goal.ts'
+import { materialById } from '../game/materials.ts'
+import { liveGoal } from './GoalCard.tsx'
 import { pulseScanner } from '../game/scanner.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -22,6 +26,9 @@ const look = {
   markOpacity: 0.85,
   beamRadius: 0.5,
   beamOpacity: 0.45,
+  /** The next upgrade's patch: quieter than a scan, and a beacon this share of a scan's height. */
+  goalOpacity: 0.55,
+  goalBeacon: 0.4,
   /** Markers fade over the last this many seconds. */
   fadeSeconds: 6,
 }
@@ -33,6 +40,7 @@ const look = {
  * scannerTuning.showSeconds. Kept out of photos. Rules in src/game/scanner.ts.
  */
 export function ResourceScanner() {
+  const overlay = useRef<Group>(null)
   const group = useRef<Group>(null)
   const sweep = useRef<Mesh>(null)
   const pulse = useScanner()
@@ -58,9 +66,10 @@ export function ResourceScanner() {
   }, [])
 
   useEffect(() => {
-    scannerOverlay.group = group.current
+    const root = overlay.current
+    scannerOverlay.group = root
     return () => {
-      if (scannerOverlay.group === group.current) scannerOverlay.group = null
+      if (scannerOverlay.group === root) scannerOverlay.group = null
     }
   }, [])
 
@@ -96,38 +105,66 @@ export function ResourceScanner() {
   })
 
   return (
-    <group ref={group} visible={false}>
-      <mesh ref={sweep} position={[pulse.x, pulse.y, pulse.z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={21} frustumCulled={false}>
-        <ringGeometry args={[1 - look.sweepWidth, 1, 96]} />
-        <meshBasicMaterial
-          color={scannerTuning.color}
-          transparent
-          opacity={look.sweepOpacity}
-          depthTest={false}
-          depthWrite={false}
-          side={DoubleSide}
-          blending={AdditiveBlending}
-          toneMapped={false}
-        />
+    <group ref={overlay}>
+      <GoalRing />
+      <group ref={group} visible={false}>
+        <mesh ref={sweep} position={[pulse.x, pulse.y, pulse.z]} rotation={[-Math.PI / 2, 0, 0]} renderOrder={21} frustumCulled={false}>
+          <ringGeometry args={[1 - look.sweepWidth, 1, 96]} />
+          <meshBasicMaterial
+            color={scannerTuning.color}
+            transparent
+            opacity={look.sweepOpacity}
+            depthTest={false}
+            depthWrite={false}
+            side={DoubleSide}
+            blending={AdditiveBlending}
+            toneMapped={false}
+          />
+        </mesh>
+        {pulse.hits.map((hit) => {
+          const { deposit } = hit
+          const ground = terrainHeight(deposit.x, deposit.z, terrainTuning)
+          const color = scanColor(hit)
+          const radius = Math.max(look.markMinRadius, deposit.radius * look.markRadiusTimes)
+          return (
+            <group key={`${pulse.at}-${deposit.id}`} userData={{ deposit: deposit.id }} position={[deposit.x, ground, deposit.z]} visible={false}>
+              <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.3, 0]} renderOrder={21} userData={{ base: look.markOpacity }}>
+                <ringGeometry args={[radius * 0.85, radius, 48]} />
+                <meshBasicMaterial color={color} transparent opacity={look.markOpacity} depthTest={false} depthWrite={false} side={DoubleSide} toneMapped={false} />
+              </mesh>
+              <mesh position={[0, scannerTuning.beaconHeight / 2, 0]} userData={{ base: look.beamOpacity }}>
+                <cylinderGeometry args={[look.beamRadius, look.beamRadius, scannerTuning.beaconHeight, 8, 1, true]} />
+                <meshBasicMaterial color={color} transparent opacity={look.beamOpacity} depthWrite={false} blending={AdditiveBlending} toneMapped={false} />
+              </mesh>
+            </group>
+          )
+        })}
+      </group>
+    </group>
+  )
+}
+
+/** A ring and a low beacon at the patch the next upgrade needs, once Ginny is near enough to look for it. */
+function GoalRing() {
+  const live = useCampaign((state) => state.live)
+  const x = useFlightHud((state) => Math.round(state.craftX / 10) * 10)
+  const z = useFlightHud((state) => Math.round(state.craftZ / 10) * 10)
+  const patch = goalPatch(live, liveGoal(live), x, z)
+  if (!patch || patch.metres > workshopTuning.goalRingMetres) return null
+  const { deposit } = patch
+  const color = materialById(deposit.material)?.colour ?? scannerTuning.color
+  const radius = Math.max(look.markMinRadius, deposit.radius * look.markRadiusTimes)
+  const height = scannerTuning.beaconHeight * look.goalBeacon
+  return (
+    <group position={[deposit.x, terrainHeight(deposit.x, deposit.z, terrainTuning), deposit.z]}>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.3, 0]} renderOrder={21}>
+        <ringGeometry args={[radius * 0.92, radius, 48]} />
+        <meshBasicMaterial color={color} transparent opacity={look.goalOpacity} depthTest={false} depthWrite={false} side={DoubleSide} toneMapped={false} />
       </mesh>
-      {pulse.hits.map((hit) => {
-        const { deposit } = hit
-        const ground = terrainHeight(deposit.x, deposit.z, terrainTuning)
-        const color = scanColor(hit)
-        const radius = Math.max(look.markMinRadius, deposit.radius * look.markRadiusTimes)
-        return (
-          <group key={`${pulse.at}-${deposit.id}`} userData={{ deposit: deposit.id }} position={[deposit.x, ground, deposit.z]} visible={false}>
-            <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.3, 0]} renderOrder={21} userData={{ base: look.markOpacity }}>
-              <ringGeometry args={[radius * 0.85, radius, 48]} />
-              <meshBasicMaterial color={color} transparent opacity={look.markOpacity} depthTest={false} depthWrite={false} side={DoubleSide} toneMapped={false} />
-            </mesh>
-            <mesh position={[0, scannerTuning.beaconHeight / 2, 0]} userData={{ base: look.beamOpacity }}>
-              <cylinderGeometry args={[look.beamRadius, look.beamRadius, scannerTuning.beaconHeight, 8, 1, true]} />
-              <meshBasicMaterial color={color} transparent opacity={look.beamOpacity} depthWrite={false} blending={AdditiveBlending} toneMapped={false} />
-            </mesh>
-          </group>
-        )
-      })}
+      <mesh position={[0, height / 2, 0]}>
+        <cylinderGeometry args={[look.beamRadius / 2, look.beamRadius / 2, height, 8, 1, true]} />
+        <meshBasicMaterial color={color} transparent opacity={look.goalOpacity / 2} depthWrite={false} blending={AdditiveBlending} toneMapped={false} />
+      </mesh>
     </group>
   )
 }

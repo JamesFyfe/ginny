@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { createCampaign, type Campaign } from './campaign.ts'
-import { availableUpgrades, buyCheck, finishInstall, upgrades } from './upgrades.ts'
+import { effortLeft } from './goal.ts'
+import { availableUpgrades, buyCheck, finishInstall } from './upgrades.ts'
 import { missions } from './mission.ts'
-import { shelves, topShelf, upgradeGroup, upgradeGroups } from './workshopShelves.ts'
+import { shelves, topShelf } from './workshopShelves.ts'
 
 const rich: Campaign = {
   ...createCampaign(),
@@ -13,14 +14,17 @@ const rich: Campaign = {
 }
 
 describe('the workshop shelves', () => {
-  it('puts everything she can have now on top, and the rest in groups', () => {
+  it('puts everything she can have now on top, and the rest below, the nearest to done first', () => {
     const top = topShelf(rich)
     expect(top.length).toBeGreaterThan(0)
     for (const id of top) expect(buyCheck(rich, id), id).toBe('ok')
     const laid = shelves(rich, top)
-    const shown = [...laid.top, ...laid.groups.flatMap((group) => group.defs)].map((def) => def.id)
+    const shown = [...laid.top, ...laid.rest].map((def) => def.id)
     expect(shown.toSorted()).toEqual(availableUpgrades(rich).map((def) => def.id).toSorted())
-    for (const group of laid.groups) for (const def of group.defs) expect(buyCheck(rich, def.id), def.id).not.toBe('ok')
+    for (const def of laid.rest) expect(buyCheck(rich, def.id), def.id).not.toBe('ok')
+    // The least left to do comes first.
+    const effort = laid.rest.map((def) => effortLeft(rich, def))
+    expect(effort).toEqual(effort.toSorted((a, b) => a - b))
   })
 
   it('leads with the tool the next mission needs, even before it can be paid for', () => {
@@ -38,10 +42,5 @@ describe('the workshop shelves', () => {
     const top = topShelf(rich)
     const after = shelves(finishInstall({ ...rich, insight: 0 }, top[0]), top)
     expect(after.top.map((def) => def.id)).toEqual(top.slice(1))
-  })
-
-  it('has a group for every upgrade', () => {
-    const ids = upgradeGroups.map((group) => group.id)
-    for (const def of upgrades) expect(ids, def.id).toContain(upgradeGroup(def))
   })
 })

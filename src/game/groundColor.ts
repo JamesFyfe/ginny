@@ -6,7 +6,7 @@
 import { Color } from 'three'
 import { boulderTrack, siteStains, sites, type SiteStain } from '../config/sites.ts'
 import type { MapLayout } from '../config/map.ts'
-import { channelGravel, compileMap, polygonDistance, quarryInset, regionWeight } from './map.ts'
+import { channelGravel, compileMap, hillCover, polygonDistance, quarryInset, regionWeight, type HillCover } from './map.ts'
 import { fbm } from './noise.ts'
 import { furrowShade, mineralShade, trackShade } from './siteGround.ts'
 import type { TerrainConfig } from './terrain.ts'
@@ -94,6 +94,7 @@ for (const stain of siteStains) {
 }
 
 const patchColor = new Color()
+const hill: HillCover = { cover: 0, dip: 0, from: 0, to: 0 }
 const mapColor = new Color()
 const mons = volcanoTone()
 const monsColor = new Color()
@@ -135,7 +136,8 @@ export function groundColor(
     if (lake > 0 && slope > 0.07) {
       const ledge = fbm(x, z, 10, 3, 139)
       const bare = smoothstep(0.16, 0.53, slope + ledge * 0.21)
-      patchColor.lerp(tints.bedrock, lake * bare * (0.63 + 0.21 * ledge))
+      const beds = hillCover(x, z, compileMap(config.map), hill).cover
+      patchColor.lerp(tints.bedrock, lake * bare * (0.63 + 0.21 * ledge) * (1 - 0.8 * beds))
     }
     const track = tracks ? trackShade(x, z) : 0
     if (track > 0) patchColor.lerp(tints.scoured, track)
@@ -268,6 +270,8 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
   // The sedimentary layers disappear under the volcanic table east of the wash.
   const head = map.canyons[0]?.stations.at(-1)
   plateau *= head ? 1 - smoothstep(head.p.x, head.p.x + 230, x) : 0
+  // The layered hills are the same beds, left standing out on the plain.
+  plateau = Math.max(plateau, hillCover(x, z, map, hill).cover * (1 - 0.65 * volcanic))
   // Dust settles on rubble and tilted benches, with bare rock showing through
   // on steeper faces. Keep the scree a value between sandy flats and cliffs.
   const cliff = Math.min(1, Math.max(0, (slope - 0.28 - plateau * 0.37) / 0.42))
