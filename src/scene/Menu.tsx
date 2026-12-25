@@ -9,7 +9,7 @@ import { useEscapeLayer } from './escape.ts'
 import { setFreeFly, useFreeFly } from './freeFly.ts'
 import { Gallery } from './Gallery.tsx'
 import { UpdateLog } from './Updates.tsx'
-import { closeMenu, openMenu, requestReset, useMenu, type MenuPage } from './menu.ts'
+import { closeMenu, openMenu, requestReset, requestUnstick, useMenu, type MenuPage } from './menu.ts'
 import { captureMouse } from './pointer.ts'
 import { keepFlightKeys } from './ui.ts'
 
@@ -78,6 +78,11 @@ export function Menu() {
     requestReset()
     resume()
   }
+  // On to the nearest clear ground, with everything done so far kept.
+  const unstick = () => {
+    requestUnstick()
+    resume()
+  }
   useEscapeLayer(page != null, () => (page === 'main' ? close() : setPage('main')))
 
   const restart = () => {
@@ -140,6 +145,10 @@ export function Menu() {
                 </button>
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={resetToSpawn}>
                   Reset to last spawn
+                </button>
+                <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={unstick}>
+                  Unstick Ginny
+                  <small className="menu-sub"> · moves her to clear ground</small>
                 </button>
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('gallery')}>
                   Gallery

@@ -19,7 +19,7 @@ import type { Waypoint } from '../game/waypoints.ts'
 import type { PhotoRecord } from '../game/savedPhoto.ts'
 import type { StormState } from '../game/storm.ts'
 import type { MissionState } from '../game/mission.ts'
-import { roverRoute, type RoverState } from '../game/rover.ts'
+import { roverRoute, soundSpawn, type RoverState } from '../game/rover.ts'
 
 export type SaveState = {
   schemaVersion: typeof saveConfig.schemaVersion
@@ -210,8 +210,8 @@ export const useSave = create<SaveState>()(
 // until the first real change. Seed the key when the module loads.
 useSave.setState(useSave.getState())
 
-/** Where Ginny was parked when the resume point was written. `padYaw`: on Percy's deck pad (CraftSpawn). */
-export type ResumePose = { x: number; z: number; yaw: number; padYaw?: number }
+/** Where Ginny was parked when the resume point was written. `padYaw`: on Percy's deck pad; `y`: her feet's height (CraftSpawn). */
+export type ResumePose = { x: number; z: number; yaw: number; padYaw?: number; y?: number }
 
 export type ResumePoint = { schemaVersion: typeof saveConfig.schemaVersion; state: SaveState; craft: ResumePose }
 
@@ -247,9 +247,9 @@ export function readResume(): ResumePoint | null {
     if (!text) return null
     const point = JSON.parse(text) as Partial<ResumePoint>
     if (point.schemaVersion !== saveConfig.schemaVersion || !isSaveState(point.state)) return null
-    const craft = point.craft
-    if (!craft || ![craft.x, craft.z, craft.yaw].every((value) => typeof value === 'number' && Number.isFinite(value))) return null
-    return { ...point, state: onCurrentRoute(point.state) } as ResumePoint
+    const craft = soundSpawn(point.craft)
+    if (!craft) return null
+    return { ...point, craft, state: onCurrentRoute(point.state) } as ResumePoint
   } catch {
     return null
   }

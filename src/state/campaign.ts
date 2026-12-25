@@ -98,6 +98,11 @@ type CampaignStore = {
   noteLiftoff: (craft: ResumePose) => void
   commit: () => void
   restore: () => void
+  /**
+   * The spot a restart or a load gave was blocked and Ginny is at `craft` instead: put that
+   * in its place, so the next restart and the next reload start from there.
+   */
+  moveSpawn: (craft: ResumePose) => void
   /** Dismiss update `id` from the screen (it stays in the log), or every one. */
   dismiss: (id: number | 'all') => void
   /** The debrief window was closed: show the next one, if any. */
@@ -392,6 +397,19 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     set({ live, spoolDown: true, sleep: null })
     // A reload after a crash must not undo the crash.
     storeResume(cloneCampaign(point), spawnPose(point))
+  },
+  moveSpawn: (craft) => {
+    const start = get().flightStart
+    if (start) {
+      set({ flightStart: { campaign: { ...start.campaign, spawn: { ...craft } }, craft: { ...craft } } })
+    } else {
+      const savePoint = { ...get().savePoint, spawn: { ...craft } }
+      set({ savePoint })
+      useSave.setState(saveFromCampaign(savePoint))
+    }
+    const live = { ...get().live, spawn: { ...craft } }
+    set({ live })
+    storeResume(cloneCampaign(live), craft)
   },
   notify: (text) => {
     set({ live: hint(get().live, text) })

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { cloneCampaign, createCampaign } from '../game/campaign.ts'
 import { useCampaign } from './campaign.ts'
-import { saveFromCampaign, useSave } from './save.ts'
+import { readResume, saveFromCampaign, useSave, writeResume } from './save.ts'
 
 describe('rover save point and respawn', () => {
   beforeEach(() => {
@@ -33,5 +33,35 @@ describe('rover save point and respawn', () => {
     const back = useCampaign.getState().live
     expect(back.spawn).toEqual({ x: 50, z: 30, yaw: 1, padYaw: 0.5 })
     expect(back.rover).toEqual({ distance: 120, stop: 0 })
+  })
+
+  it('goes on from the clear spot she was given when the one she left was blocked', () => {
+    const { noteLiftoff, moveSpawn, restore } = useCampaign.getState()
+    noteLiftoff({ x: 12, y: 1.6, z: -7, yaw: 0.5 })
+    restore()
+    const clear = { x: 15, y: 0.2, z: -9, yaw: 0.5 }
+    moveSpawn(clear)
+    expect(useCampaign.getState().live.spawn).toEqual(clear)
+    // A reload finds her there, and so does the next restart.
+    expect(readResume()?.craft).toEqual(clear)
+    useCampaign.getState().restore()
+    expect(useCampaign.getState().live.spawn).toEqual(clear)
+  })
+
+  it('corrects the stored save too when there has been no flight since it', () => {
+    useCampaign.getState().noteVisit(true, true, { x: 3, z: -2, yaw: 0.4 })
+    useCampaign.setState({ flightStart: null })
+    const clear = { x: 6, y: 0.1, z: -2, yaw: 0.4 }
+    useCampaign.getState().moveSpawn(clear)
+    expect(useSave.getState().spawn).toEqual(clear)
+    expect(useCampaign.getState().savePoint.spawn).toEqual(clear)
+  })
+
+  it('reads a stored spot from before heights were kept, and turns down one that is not numbers', () => {
+    writeResume(createCampaign(), { x: 1, z: 2, yaw: 3 })
+    expect(readResume()?.craft).toEqual({ x: 1, z: 2, yaw: 3 })
+    // NaN is stored as null.
+    writeResume(createCampaign(), { x: Number.NaN, z: 2, yaw: 3 })
+    expect(readResume()).toBeNull()
   })
 })

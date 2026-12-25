@@ -55,6 +55,20 @@ export const roverTuning = {
   yieldMaxAgl: 4,
   /** Ginny within this many horizontal metres of its centre is on its deck pad (or over it), never in its way. */
   yieldOnBody: 1.6,
+  /** Parked lower than this above the ground she is not on its deck, whatever is over her. */
+  yieldOnBodyMinAgl: 1,
+  /**
+   * Percy's outline on the ground from its centre, metres: over the tyres to the sides,
+   * the front tyres ahead, the RTG behind. physics.ts has the same shape in boxes.
+   */
+  footprint: { side: 1.374, front: 1.375, back: 1.75 },
+  /**
+   * Nearer to that outline than this (her rotor radius, 0.6, and a little), Percy does not
+   * come any closer to her from any side: it looks yieldSweep metres down its track for
+   * where a turn would swing a corner into her.
+   */
+  yieldClear: 0.75,
+  yieldSweep: 6,
   /** Rock-free corridor radius along the track: half the rover's width plus a margin. */
   corridorRadius: 1.9,
   /** Past this many horizontal metres the HUD shows which way the rover is. */

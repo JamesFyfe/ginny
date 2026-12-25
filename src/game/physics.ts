@@ -68,11 +68,22 @@ export type SolidWorld = {
    * away, its collision is off and the deck below is what she meets. Starts open.
    */
   setPadOpen(open: boolean): void
+  /** The first surface straight down from `from`, within `depth` metres, or null. For finding free ground (unstick.ts). */
+  surfaceUnder(from: Vec3, depth: number, terrain: TerrainSampler): { y: number; surface: SurfaceId } | null
+  /**
+   * Nothing at all, ground included, inside a cylinder of `radius` standing over `base`, from
+   * `bottom` to `top` metres up. It leans as `lean` does, or stands upright.
+   */
+  columnClear(base: Vec3, bottom: number, top: number, radius: number, terrain: TerrainSampler, lean?: Quat): boolean
+  /** The point is below the ground, or in the rock over the lava tube: straight up, the first thing is the ground's underside. */
+  underground(point: Vec3, terrain: TerrainSampler): boolean
+  /** The middle of a part of her (body, blade tip, strut) is inside a rock or Percy. Touching one is not. */
+  embedded(state: ContactBody, terrain: TerrainSampler): boolean
   free(): void
 }
 
 /** `pad` is Ginny's landing pad on Percy's deck: its top lands like the ground, its sides are Percy. */
-type SurfaceId = 'ground' | 'rock' | 'rover' | 'pad'
+export type SurfaceId = 'ground' | 'rock' | 'rover' | 'pad'
 
 type Hull = {
   vertices: Float32Array
@@ -128,8 +139,12 @@ export const rockCellSize = 8
 const rockReach = 16
 /** Rock cells whose centre is farther than this are dropped. Wider than the reach so edges do not churn. */
 const rockKeep = rockReach + rockCellSize * 1.5
+/** A question about a place this near the last one loaded needs no more loading: well inside rockReach. */
+const queryReach = rockReach * 0.6
 const rotorNames = new Set(['rotor_upper', 'rotor_lower'])
 const legNames = new Set<string>(['leg_01', 'leg_02', 'leg_03', 'leg_04'])
+/** How far up `underground` looks: more rock than there is over any part of the lava tube. */
+const undergroundReach = 120
 const identityRotation = { x: 0, y: 0, z: 0, w: 1 }
 const probeBalls = new Map<number, RAPIER.Ball>()
 
@@ -213,6 +228,10 @@ class Simulation {
     library: CollisionLibrary
   } | null = null
   private groundSampler: TerrainSampler | null = null
+  /** The rover has moved since the world last stepped, so shape queries would still find it at the old place. */
+  private roverStale = false
+  /** Where the ground and rocks were last loaded round. */
+  private loadedAt: { x: number; z: number } | null = null
   private mass = -1
   private inertia = -1
   private friction = -1
@@ -281,6 +300,7 @@ class Simulation {
     const probes = this.measureProbes(state)
     this.world.timestep = dt
     this.world.step()
+    this.roverStale = false
     this.readPose(state)
     const impact = this.collectImpact(state, probes, incoming, incomingSpin)
     if (attitude === 'locked' && impact.contacts === 0) {
@@ -372,6 +392,7 @@ class Simulation {
     this.roverBody.setNextKinematicRotation(orientation)
     // Queries before the next step (probes, foot gaps) must see it where it now is.
     this.world.propagateModifiedBodyPositionsToColliders()
+    this.roverStale = true
     this.roverNow = { position: { ...position }, orientation: { ...orientation } }
     // The first placement is where it starts, not a move to carry her through.
     this.roverCarried ??= this.roverNow
@@ -397,6 +418,65 @@ class Simulation {
   setPadOpen(open: boolean): void {
     if (!this.padCollider || this.padCollider.isEnabled() === open) return
     this.padCollider.setEnabled(open)
+    // Shape queries skip or find it only after the next step.
+    this.roverStale = true
+  }
+
+  surfaceUnder(from: Vec3, depth: number, terrain: TerrainSampler): { y: number; surface: SurfaceId } | null {
+    this.freshen(terrain, from)
+    const hit = this.castRay(from, -1, depth)
+    return hit && { y: from.y - hit.distance, surface: hit.surface }
+  }
+
+  columnClear(base: Vec3, bottom: number, top: number, radius: number, terrain: TerrainSampler, lean: Quat = identityRotation): boolean {
+    const half = (top - bottom) / 2
+    if (!(half > 0)) return true
+    const centre = localToWorld(base, lean, { x: 0, y: bottom + half, z: 0 })
+    this.freshen(terrain, centre)
+    const shape = new RAPIER.Cylinder(half, radius)
+    return !this.world.intersectionWithShape(centre, lean, shape, undefined, undefined, undefined, this.craft)
+  }
+
+  underground(point: Vec3, terrain: TerrainSampler): boolean {
+    this.freshen(terrain, point)
+    return this.castRay(point, 1, undergroundReach)?.surface === 'ground'
+  }
+
+  embedded(state: ContactBody, terrain: TerrainSampler): boolean {
+    this.freshen(terrain, state.position)
+    const points = [bodyProbe.local, ...legShafts.map((shaft) => shaft.at), ...rotorProbes.map((probe) => probe.at)]
+    return points.some((at) => {
+      let inside = false
+      this.world.intersectionsWithPoint(
+        localToWorld(state.position, state.orientation, at),
+        (collider) => {
+          const surface = this.surfaces.get(collider.handle)
+          inside = surface != null && surface !== 'ground'
+          return !inside
+        },
+        undefined,
+        undefined,
+        undefined,
+        this.craft,
+      )
+      return inside
+    })
+  }
+
+  /** Before asking about a place: its ground and rocks are loaded, and Percy is where it was last put. */
+  private freshen(terrain: TerrainSampler, at: Vec3) {
+    // A search asks about hundreds of places close together: what was loaded for one does for the next.
+    const from = this.loadedAt
+    const near = from && this.groundSampler === terrain && Math.hypot(at.x - from.x, at.z - from.z) < queryReach
+    if (!near) this.ensureGround(terrain, at)
+    if (this.roverStale) this.refresh()
+  }
+
+  private castRay(from: Vec3, up: 1 | -1, reach: number): { distance: number; surface: SurfaceId } | null {
+    const ray = new RAPIER.Ray(from, { x: 0, y: up, z: 0 })
+    const hit = this.world.castRay(ray, reach, true, undefined, undefined, undefined, this.craft)
+    const surface = hit && this.surfaces.get(hit.collider.handle)
+    return surface ? { distance: hit.timeOfImpact, surface } : null
   }
 
   free(): void {
@@ -563,6 +643,7 @@ class Simulation {
    * kilometres across, so one field for all of it would be millions of cells.
    */
   private ensureGround(terrain: TerrainSampler, at: Vec3) {
+    this.loadedAt = { x: at.x, z: at.z }
     let changed = false
     if (this.groundSampler !== terrain) {
       for (const key of [...this.ground.keys()]) this.dropTile(key)
@@ -661,6 +742,7 @@ class Simulation {
     const dt = this.world.timestep
     this.world.timestep = 1 / 120
     this.world.step()
+    this.roverStale = false
     this.world.timestep = dt
     this.craft.setEnabled(enabled)
   }

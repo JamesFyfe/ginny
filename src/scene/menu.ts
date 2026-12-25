@@ -28,3 +28,17 @@ export function takeResetRequest(): boolean {
   resetAsked = false
   return asked
 }
+
+let unstickAsked = false
+
+/** Ask the flight loop to move a stuck Ginny to free ground (src/game/unstick.ts) on its next running frame. */
+export function requestUnstick() {
+  unstickAsked = true
+}
+
+/** True once after requestUnstick, for the flight loop to act on. */
+export function takeUnstickRequest(): boolean {
+  const asked = unstickAsked
+  unstickAsked = false
+  return asked
+}

@@ -153,6 +153,8 @@ export type CraftNearRover = {
   x: number
   z: number
   agl: number
+  /** Known to be standing (not flying), and not on Percy's pad: then nothing about her rides with Percy. */
+  grounded?: boolean
   /** In a dust storm: how sheltered she is from it, 0 open .. 1 (storm.ts shelterAt). Left out, she is in the open. */
   shelter?: number
 }
@@ -1188,30 +1190,57 @@ export function roverCurvature(distance: number, route: RoverRoute = roverRoute,
   return wrapAngle(b - a) / (2 * span)
 }
 
+type Footprint = { side: number; front: number; back: number }
+
+/** Metres from a ground point to Percy's outline at `pose`; 0 under or on it. */
+export function roverGap(pose: RoverPose, x: number, z: number, outline: Footprint = roverTuning.footprint): number {
+  const cos = Math.cos(pose.yaw)
+  const sin = Math.sin(pose.yaw)
+  const dx = x - pose.x
+  const dz = z - pose.z
+  const side = Math.abs(dx * cos - dz * sin) - outline.side
+  const back = dx * sin + dz * cos
+  const along = back > 0 ? back - outline.back : -back - outline.front
+  return Math.hypot(Math.max(0, side), Math.max(0, along))
+}
+
+type YieldTuning = Pick<typeof roverTuning, 'yieldHalfWidth' | 'yieldGap' | 'yieldLookahead' | 'yieldMaxAgl'> &
+  Partial<Pick<typeof roverTuning, 'yieldOnBody'>>
+
+/** Metres between the places along the track that yieldLimit tries Percy's outline at. */
+const sweepStep = 0.25
+
 /**
  * Farthest arc length the rover may reach without driving into Ginny, or Infinity.
- * Ginny counts when it is low, within the track's width, and ahead of the rover's centre,
- * but not on (or right over) the rover itself.
+ * Ginny counts when she is low and in its way: within the track's width ahead of the
+ * rover's centre, or anywhere its outline would swing into her as it turns. On its pad
+ * (or right over it) she never is; under it or standing on its deck beside the pad, it
+ * stays where it is. `reach` is how far it could drive this step: a sleep covers more
+ * ground in a frame than it usually looks ahead.
  */
 export function yieldLimit(
   rover: RoverState,
   craft: CraftNearRover,
   route: RoverRoute = roverRoute,
-  tuning: Pick<typeof roverTuning, 'yieldHalfWidth' | 'yieldGap' | 'yieldLookahead' | 'yieldMaxAgl'> &
-    Partial<Pick<typeof roverTuning, 'yieldOnBody'>> = roverTuning,
+  tuning: YieldTuning = roverTuning,
+  reach = 0,
 ): number {
   if (!(craft.agl <= tuning.yieldMaxAgl)) return Number.POSITIVE_INFINITY
   const s0 = rover.distance
+  const lookahead = Math.max(tuning.yieldLookahead, reach + tuning.yieldGap)
+  const centre = roverPoseAt(s0, route)
+  const away = Math.hypot(craft.x - centre.x, craft.z - centre.z)
+  if (away > lookahead + tuning.yieldGap) return Number.POSITIVE_INFINITY
+  const gapNow = roverGap(centre, craft.x, craft.z)
+  const standing = craft.grounded === true || craft.agl < roverTuning.yieldOnBodyMinAgl
+  if (standing && gapNow === 0) return s0
   // On its deck pad, or right over it: she rides with it. Near a corner she would
   // otherwise land on the next leg's start, ahead of it.
-  const centre = roverPoseAt(s0, route)
-  if (Math.hypot(craft.x - centre.x, craft.z - centre.z) < (tuning.yieldOnBody ?? roverTuning.yieldOnBody)) {
-    return Number.POSITIVE_INFINITY
-  }
+  if (!standing && away < (tuning.yieldOnBody ?? roverTuning.yieldOnBody)) return Number.POSITIVE_INFINITY
   let limit = Number.POSITIVE_INFINITY
   for (let leg = legAt(route, s0); leg < route.points.length - 1; leg += 1) {
     const start = route.cumulative[leg]
-    if (start > s0 + tuning.yieldLookahead) break
+    if (start > s0 + lookahead) break
     const a = route.points[leg]
     const b = route.points[leg + 1]
     const dx = b.x - a.x
@@ -1221,17 +1250,39 @@ export function yieldLimit(
     const t = Math.min(1, Math.max(0, ((craft.x - a.x) * dx + (craft.z - a.z) * dz) / lengthSq))
     const lateral = Math.hypot(a.x + dx * t - craft.x, a.z + dz * t - craft.z)
     const s = start + t * Math.sqrt(lengthSq)
-    if (lateral > tuning.yieldHalfWidth || s <= s0 || s > s0 + tuning.yieldLookahead) continue
+    if (lateral > tuning.yieldHalfWidth || s <= s0 || s > s0 + lookahead) continue
     limit = Math.min(limit, s - tuning.yieldGap)
+  }
+  // Turning, its corners reach out past the track. Beside it, already close, it may
+  // drive on as long as that brings it no nearer.
+  const allowed = Math.min(roverTuning.yieldClear, gapNow) - 1e-3
+  const end = Math.min(route.cumulative[route.cumulative.length - 1], limit, s0 + Math.max(roverTuning.yieldSweep, reach))
+  for (let s = s0 + sweepStep; s < end + sweepStep; s += sweepStep) {
+    if (roverGap(roverPoseAt(s, route), craft.x, craft.z) < allowed) return Math.min(limit, s - sweepStep)
   }
   return limit
 }
 
 /**
  * Ginny's parked spot, the restart position. `padYaw` (her heading less Percy's) means
- * she sat on Percy's deck pad, and goes back onto it wherever Percy is then.
+ * she sat on Percy's deck pad, and goes back onto it wherever Percy is then. `y` is the
+ * height of her feet: on a rock, or on the plain over the lava tube, the ground's own height
+ * is not where she stood. Older saves leave it out.
  */
-export type SpawnPose = { x: number; z: number; yaw: number; padYaw?: number }
+export type SpawnPose = { x: number; z: number; yaw: number; padYaw?: number; y?: number }
+
+/** A stored spot with anything in it that is not a number left out; null when that leaves no place. */
+export function soundSpawn(spawn: SpawnPose | null | undefined): SpawnPose | null {
+  if (!spawn || ![spawn.x, spawn.z, spawn.yaw].every(Number.isFinite)) return null
+  const { x, z, yaw, padYaw, y } = spawn
+  return {
+    x,
+    z,
+    yaw,
+    ...(padYaw != null && Number.isFinite(padYaw) ? { padYaw } : {}),
+    ...(y != null && Number.isFinite(y) ? { y } : {}),
+  }
+}
 
 /** Worth saving again: Ginny moved or turned on the ground, or got on or off Percy's pad. */
 export function spawnMoved(saved: SpawnPose | null, now: SpawnPose): boolean {
@@ -1240,6 +1291,7 @@ export function spawnMoved(saved: SpawnPose | null, now: SpawnPose): boolean {
   // Riding on the pad she moves with Percy; only a turn on the pad is a new spot.
   if (saved.padYaw != null && now.padYaw != null) return Math.abs(wrapAngle(saved.padYaw - now.padYaw)) > 0.1
   if (Math.hypot(saved.x - now.x, saved.z - now.z) > 0.3) return true
+  if (saved.y != null && now.y != null && Math.abs(saved.y - now.y) > 0.3) return true
   return Math.abs(wrapAngle(saved.yaw - now.yaw)) > 0.1
 }
 
@@ -1251,6 +1303,7 @@ const footReach = 0.45
  * wherever Percy is now; otherwise her saved spot on the ground. A new game
  * (no spot) starts on the landing pad beside Percy.
  * The height is the highest ground under the feet, so it settles down rather than up.
+ * It knows nothing of what is in the way there now: safeSpawn (unstick.ts) checks that.
  */
 export function spawnStart(
   spawn: SpawnPose | null,

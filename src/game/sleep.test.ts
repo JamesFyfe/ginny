@@ -3,9 +3,11 @@ import { campaignTuning } from '../config/campaign.ts'
 import { roverTuning } from '../config/rover.ts'
 import { timeTuning } from '../config/time.ts'
 import { createCampaign, planSleep, sleepStep, sunriseWakeSeconds, type Campaign } from './campaign.ts'
+import { batteryFraction } from './power.ts'
 import { roverRoute } from './rover.ts'
 import { nothingToFly, realWait, shortestOffer, sleepOffers } from './sleep.ts'
 import { clockAt, marsHourSeconds, sunAt } from './time.ts'
+import { powerFor } from './upgrades.ts'
 
 const hr = marsHourSeconds(timeTuning)
 const at = (hour: number) => hour * hr
@@ -134,5 +136,17 @@ describe('the sleep prompt', () => {
   it('says waits in real time', () => {
     expect(realWait(30 * timeTuning.clockRate)).toBe('under a minute')
     expect(realWait(240 * timeTuning.clockRate)).toBe('about 4 min')
+  })
+
+  it.each([11, 17.9, 23])('gets her flying again from an empty pack at %s:00, far from Percy, under the thickest dust', (hour) => {
+    let campaign: Campaign = { ...createCampaign(), absSeconds: at(hour), batteryWh: 0, panelDust: 1 }
+    // Whatever it offers, taking it a few times over fills the pack: never nothing to do.
+    for (let round = 0; round < 6 && batteryFraction(campaign.batteryWh, powerFor(campaign)) < 0.9; round += 1) {
+      const offer = sleepOffers(campaign, far)[0]
+      expect(offer, `round ${round}`).toBeDefined()
+      const run = planSleep(campaign, offer.goal, far.roverDistance)!
+      campaign = sleepStep(campaign, run, run.seconds, far.roverDistance).campaign
+    }
+    expect(batteryFraction(campaign.batteryWh, powerFor(campaign))).toBeGreaterThanOrEqual(0.9)
   })
 })

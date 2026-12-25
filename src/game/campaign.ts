@@ -5,7 +5,7 @@
 
 import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { radioTuning, type RadioConfig } from '../config/radio.ts'
-import { roverTuning } from '../config/rover.ts'
+import { roverPaceTuning, roverTuning } from '../config/rover.ts'
 import { toneTuning } from '../config/tone.ts'
 import { timeTuning } from '../config/time.ts'
 import { gustTuning } from '../config/wind.ts'
@@ -85,6 +85,7 @@ import {
   roverParkEtaSeconds,
   roverParkedSince,
   roverRoute,
+  soundSpawn,
   stepRover,
   yieldLimit,
   type CraftNearRover,
@@ -139,9 +140,9 @@ export type Outbound = {
 /**
  * Where Ginny sits parked: her spot at a save on Percy's pad, or at her last liftoff.
  * `padYaw` (her heading less Percy's) means she sat on Percy's deck pad: she goes back
- * onto the pad wherever Percy is then.
+ * onto the pad wherever Percy is then. `y`: the height of her feet there.
  */
-export type CraftSpawn = { x: number; z: number; yaw: number; padYaw?: number }
+export type CraftSpawn = { x: number; z: number; yaw: number; padYaw?: number; y?: number }
 
 export type Campaign = {
   absSeconds: number
@@ -415,7 +416,7 @@ export function campaignFromSave(saved: {
     owned,
     panelDust: saved.panelDust ?? 0,
     legDamage: saved.legDamage ?? 0,
-    spawn: saved.spawn ? { ...saved.spawn } : null,
+    spawn: soundSpawn(saved.spawn),
     carried: (saved.carried ?? []).map((item) => ({ ...item })),
     analyses: (saved.analyses ?? []).map((item) => ({ ...item })),
     analysed: [...(saved.analysed ?? saved.materials ?? [])],
@@ -1539,7 +1540,9 @@ function advanceRover(
   const span = start + dt - from
   const plan = roverDrivePlan(campaign.rover, campaign.missions, from)
   const canDepart = plan.canDepart
-  const limit = craft ? yieldLimit(campaign.rover, craft) : Number.POSITIVE_INFINITY
+  // Asleep, one frame can be tens of metres of driving: look at least that far for her.
+  const reach = (span * roverPaceTuning.timedMaxSpeed) / timeTuning.clockRate
+  const limit = craft ? yieldLimit(campaign.rover, craft, roverRoute, roverTuning, reach) : Number.POSITIVE_INFINITY
   const scaled = pace < 1 ? { ...plan, speed: plan.speed * pace, speedScale: pace } : plan
   const tuning = pace < 1 ? { ...roverTuning, speed: roverTuning.speed * pace } : roverTuning
   const { rover, events } = stepRover(campaign.rover, span, from, canDepart, limit, roverRoute, tuning, undefined, scaled)

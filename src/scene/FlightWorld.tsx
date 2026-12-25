@@ -33,6 +33,8 @@ import { framing, missionById, missions, type CameraView, type ShotDef, type Shu
 import { canCollect } from '../game/lab.ts'
 import { chargeLinkProgress, currentStorm, landOnPadHint, shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
 import { initialPadDeploy, initialPadHold, padHoldsRover, padOpen, padUnlocked, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from '../game/padDeploy.ts'
+import { askRescue, createRescue, padMayClose, rescueSpawn, stepRescue, type Rescue, type RescueWorld } from '../game/unstick.ts'
+import { unstickText } from '../config/unstick.ts'
 import { onRoverPad, overRoverPad, padDistance, yawOnPad, type RoverBody } from '../game/roverPad.ts'
 import { startSampleArm } from './sampleArm.ts'
 import { showPickup } from './pickup.ts'
@@ -91,7 +93,7 @@ import { Terrain } from './Terrain.tsx'
 import { idleFrame, useFlightInput } from './useFlightInput.ts'
 import { WaypointMarkers } from './WaypointMarkers.tsx'
 import { setWorkshopOpen, useWorkshop } from './workshop.ts'
-import { takeResetRequest, useMenu } from './menu.ts'
+import { takeResetRequest, takeUnstickRequest, useMenu } from './menu.ts'
 import { aimOnboard, canvasToJpeg, capturePhoto, createOnboardCamera, currentExposure, type PhotoExposure } from './photo.ts'
 import { useGallery, type PhotoMeta } from '../state/gallery.ts'
 import { sandboxOn } from '../state/sandbox.ts'
@@ -128,6 +130,10 @@ type SimBag = {
    * The rotors stay off until the campaign is put back as it was at liftoff.
    */
   terminated: number
+  /** Watches for Ginny being stuck, and moves her to free ground when she is (src/game/unstick.ts). */
+  rescue: Rescue
+  /** She has just been put at her spawn, and it has not been checked against what is there now. */
+  spawned: boolean
   /** The physics pose one fixed step back. The craft is drawn between it and `state`, so frames do not judder. */
   prevPosition: Vector3
   prevOrientation: Quaternion
@@ -169,6 +175,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         pad: null,
         padHold: null,
         terminated: -1,
+        rescue: createRescue(),
+        spawned: true,
         ...poseOf(state),
       }
     })(),
@@ -384,10 +392,18 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       const near = { distance: padDistance(padBody, bag.state.position), overPad: overRoverPad(padBody, bag.state.position), locked: !padUnlocked(useCampaign.getState().live.missions) }
       bag.pad = bag.pad ? stepPadDeploy(bag.pad, { ...near, dt }) : initialPadDeploy(near)
       roverLive.padShare = bag.pad.share
-      world.solids?.setPadOpen(padOpen(bag.pad))
+      world.solids?.setPadOpen(padOpen(bag.pad) && padMayClose(bag.state, padBody))
     }
+    const rescuing = padBody != null && world.solids != null && bag.terminated < 0 && keepFree(bag, {
+      solids: world.solids,
+      terrain,
+      rover: padBody,
+      padUnlocked: padUnlocked(useCampaign.getState().live.missions),
+    }, dt, stick.collective)
     // On Percy's deck pad she rides with it: the physics carries her as the rover moves (roverPad.ts).
-    const advanced = advanceFlight(bag.state, stick, dt, bag.accumulator, config, terrain, world)
+    const advanced = rescuing
+      ? { state: bag.state, accumulator: 0, previous: bag.state }
+      : advanceFlight(bag.state, stick, dt, bag.accumulator, config, terrain, world)
     if (advanced.previous) rememberPose(bag, advanced.previous)
     // The gimbal keeps its aim for the whole flight, landings for a shot included.
     // A new flight starts it level and ahead, unless you are looking through it at liftoff.
@@ -435,6 +451,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       z: state.position.z,
       agl: state.position.y - terrain.height(state.position.x, state.position.z),
       shelter,
+      // On the pad she is never in Percy's way; anywhere else on or under it, it stays put for her.
+      grounded: !state.airborne && !parkedByRover,
     }
     // Parked at a science stop, arm on the rock or folding away: the stop itself holds Percy.
     const atScienceStop = roverAtScience(useCampaign.getState().live.rover) != null
@@ -479,7 +497,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         // seconds after too, then while it turns to face ahead). Opening the workshop does not stop it.
         // Folding the arm after a science stop is timed in the game rules
         // (roverTuning.stowSeconds), never waited on here.
-        holdRover: pace <= 0,
+        // And while Ginny is being moved clear of something, so the place picked for her stays clear.
+        holdRover: pace <= 0 || rescuing,
         usingPercy,
         roverPace: pace,
         craft: craftNear,
@@ -530,9 +549,9 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       // The map's explored ground grows round her, wider the higher she flies.
       if (bag.terminated < 0) exploreAround(bag, craftNear)
       const pose = parkedPose(state, parkedByRover ? roverSync.current.body : null)
-      useCampaign.getState().noteVisit(parkedByRover, !state.airborne, pose)
+      useCampaign.getState().noteVisit(parkedByRover && !rescuing, !state.airborne, pose)
       // Parked safely anywhere: a reload resumes here, with everything done so far.
-      if (!state.airborne && bag.terminated < 0) useCampaign.getState().autosave(pose)
+      if (!state.airborne && !rescuing && bag.terminated < 0) useCampaign.getState().autosave(pose)
     }
 
     flight.current = state
@@ -898,7 +917,7 @@ function onPadNow(state: FlightState, body: RoverBody | null): boolean {
 
 /** Ginny's parked spot for a save or a restart; on the pad (`body` given and she is on it) it keeps her heading on Percy. */
 function parkedPose(state: FlightState, body: RoverBody | null) {
-  const pose = { x: state.position.x, z: state.position.z, yaw: state.yaw }
+  const pose = { x: state.position.x, y: state.position.y, z: state.position.z, yaw: state.yaw }
   return body && onPadNow(state, body) ? { ...pose, padYaw: yawOnPad(body, state.yaw) } : pose
 }
 
@@ -951,8 +970,47 @@ function drawnPose(bag: SimBag): { position: Vector3; orientation: Quaternion; y
   return { position: drawnPosition, orientation: drawnOrientation, yaw: bag.prevYaw + turn * blend }
 }
 
+/**
+ * Keeps Ginny from ever being stuck (src/game/unstick.ts): checks a spot she has just been
+ * put on, moves her on request, and watches for the rest. True while it is holding her.
+ */
+function keepFree(bag: SimBag, world: RescueWorld, dt: number, power: number): boolean {
+  const campaign = useCampaign.getState()
+  if (bag.spawned) {
+    bag.spawned = false
+    const { rescue, spot } = rescueSpawn(bag.rescue, campaign.live.spawn, world)
+    bag.rescue = rescue
+    const lift = spot.how === 'pad' ? padSpawnLift : 0
+    bag.state = createFlightState({ position: { ...spot.position, y: spot.position.y + lift }, yaw: spot.yaw })
+    rememberPose(bag, bag.state)
+    // A new game has no spot to correct; anything else moved is written back, so it stays moved.
+    if (campaign.live.spawn && (spot.how === 'near' || spot.how === 'percy')) {
+      campaign.moveSpawn({ ...spot.position, yaw: spot.yaw })
+      campaign.notify(spot.how === 'percy' ? unstickText.besidePercy : unstickText.spawn)
+    }
+  }
+  if (takeUnstickRequest()) {
+    const { rescue, ok } = askRescue(bag.rescue, bag.state, world)
+    bag.rescue = rescue
+    // Wrecked, the restart is on its way already.
+    if (!bag.state.crashed) campaign.notify(!ok ? unstickText.flying : rescue.move?.to.how === 'near' ? unstickText.asked : unstickText.besidePercy)
+  }
+  const step = stepRescue(bag.rescue, bag.state, { dt, power, padOut: bag.pad != null && padOpen(bag.pad) }, world)
+  bag.rescue = step.rescue
+  if (step.began) {
+    const { reason, to } = step.began
+    campaign.notify(reason === 'under-pad' ? unstickText.toPad : to === 'percy' ? unstickText.besidePercy : unstickText.freed)
+  }
+  if (!step.state) return false
+  bag.state = step.state
+  // Drawn exactly where it is: nothing to blend between physics steps while she is carried.
+  rememberPose(bag, bag.state)
+  return true
+}
+
 function resetCraft(bag: SimBag) {
   bag.state = craftAtSpawn()
+  bag.spawned = true
   rememberPose(bag, bag.state)
   bag.accumulator = 0
   bag.crashTimer = 0

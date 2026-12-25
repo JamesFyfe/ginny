@@ -478,6 +478,10 @@ export function flightReadout(
   }
 }
 
+/**
+ * One physics step. A number that is not one (NaN, infinity) never gets out of here, or
+ * into the physics world, which would not recover from it: she stops where she was instead.
+ */
 export function stepFlight(
   state: FlightState,
   input: FlightInput,
@@ -486,7 +490,41 @@ export function stepFlight(
   terrain: TerrainSampler,
   obstacles: ObstacleIndex = noObstacles,
 ): FlightState {
-  if (dt <= 0) return state
+  if (!(dt > 0)) return state
+  const next = stepOnce(state, input, dt, config, terrain, obstacles)
+  return sound(next) ? next : halted(state)
+}
+
+function sound(s: FlightState): boolean {
+  // Any one of them bad makes the sum bad.
+  const sum =
+    s.position.x + s.position.y + s.position.z + s.velocity.x + s.velocity.y + s.velocity.z +
+    s.spin.x + s.spin.y + s.spin.z + s.orientation.x + s.orientation.y + s.orientation.z + s.orientation.w +
+    s.pitch + s.yaw + s.roll + s.pitchRate + s.yawRate + s.rollRate + s.collective + s.rotorSpeed + s.assistedClimb
+  return Number.isFinite(sum)
+}
+
+/** The same place and attitude, with all motion gone. */
+function halted(state: FlightState): FlightState {
+  return {
+    ...cloneFlightState(state),
+    velocity: { x: 0, y: 0, z: 0 },
+    spin: { x: 0, y: 0, z: 0 },
+    pitchRate: 0,
+    yawRate: 0,
+    rollRate: 0,
+    assistedClimb: 0,
+  }
+}
+
+function stepOnce(
+  state: FlightState,
+  input: FlightInput,
+  dt: number,
+  config: FlightConfig,
+  terrain: TerrainSampler,
+  obstacles: ObstacleIndex,
+): FlightState {
   if (state.crashed) {
     const wreck = cloneFlightState(state)
     stepWreck(wreck, dt, config, terrain, obstacles)
@@ -622,6 +660,7 @@ export function stepFlight(
   const climbing =
     s.velocity.y >= -0.05 && lift > config.mass * config.gravity * config.liftoffFactor && axes.up.y > 0.5
   if (obstacles.solids) {
+    if (!sound(s)) return s
     const impact = obstacles.solids.step(s, dt, config, terrain, s.touching ? 'dynamic' : 'locked')
     return finishContact(s, impact, dt, config, terrain, obstacles, climbing)
   }
