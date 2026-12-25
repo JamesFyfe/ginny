@@ -14,14 +14,15 @@ const over = (x: number, z: number, up: number) => ({ x, y: terrainHeight(x, z, 
 const above = over(glass.x + 5, glass.z, 20)
 
 describe('resource scanner', () => {
-  it('ranges grow by tier from 100 m, the highest owned wins, and each tier needs the one before', () => {
+  it('the range grows by level, the highest fitted wins, and the second needs the first', () => {
     expect(scanRangeFor([])).toBe(0)
-    expect(scanRangeFor(['scanner-1'])).toBe(100)
-    expect(scanRangeFor(['scanner-1', 'scanner-2'])).toBe(250)
-    expect(scanRangeFor(['scanner-1', 'scanner-2', 'scanner-3'])).toBe(500)
-    const rich = { ...createCampaign(), insight: 999, store: { magnetite: 3 } }
+    expect(scanRangeFor(['scanner-1'])).toBe(150)
+    expect(scanRangeFor(['scanner-1', 'scanner-2'])).toBe(400)
+    const fresh = createCampaign()
+    const missions = fresh.missions.map((state) => (['ripples', 'basalt-sand'].includes(state.id) ? { ...state, status: 'complete' as const } : state))
+    const rich = { ...fresh, missions, insight: 999, owned: ['scoop-1', 'backup-cell'], store: { magnetite: 3, 'spherule-glass': 1 } }
     expect(buyCheck(rich, 'scanner-2')).toBe('prerequisite')
-    expect(buyCheck({ ...rich, owned: ['scanner-1'] }, 'scanner-2')).toBe('ok')
+    expect(buyCheck({ ...rich, owned: [...rich.owned, 'scanner-1'] }, 'scanner-2')).toBe('ok')
     // Early, and Insight only.
     expect(upgradeById('scanner-1')?.after).toBe('basalt-sand')
     expect(upgradeById('scanner-1')?.materials).toBeUndefined()
@@ -62,7 +63,7 @@ describe('resource scanner', () => {
     const pulse = pulseScanner(fitted, above, 100, -Infinity)
     expect(pulse.ok).toBe(true)
     if (pulse.ok) expect(pulse.hits[0].deposit.id).toBe(glass.id)
-    expect(pulse.message).toMatch(/deposits? in sight within 100 m, nearest Spherule glass/)
+    expect(pulse.message).toMatch(/deposits? in sight within 150 m, nearest Spherule glass/)
     expect(pulseScanner(fitted, above, 105, 100).ok).toBe(false)
     expect(scannerCooldownLeft(105, 100)).toBeCloseTo(scannerTuning.cooldownSeconds - 5)
     expect(pulseScanner(fitted, above, 100 + scannerTuning.cooldownSeconds, 100).ok).toBe(true)
@@ -70,11 +71,11 @@ describe('resource scanner', () => {
   })
 
   it('tells the player how it works: when it is fitted, and on the HUD', () => {
-    expect(howToUse('scanner-1')).toMatch(/Press G.*within 100 m.*clear line/)
+    expect(howToUse('scanner-1')).toMatch(/Press G.*within 150 m.*clear line/)
     expect(howToUse('scoop-1')).toBeNull()
     const never = { at: -Infinity, range: 0, hits: [] }
     expect(scannerStatus([], 0, never)).toBeNull()
-    expect(scannerStatus(['scanner-1'], 0, never)).toEqual({ ready: true, text: 'Scanner ready · finds deposits in sight within 100 m' })
+    expect(scannerStatus(['scanner-1'], 0, never)).toEqual({ ready: true, text: 'Scanner ready · finds deposits in sight within 150 m' })
     const hits = scanDeposits(createCampaign(), above, 100)
     const after = scannerStatus(['scanner-1'], 103, { at: 100, range: 100, hits })!
     expect(after.ready).toBe(false)

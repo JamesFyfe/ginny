@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { dustDevilTracks, siteById, siteScatters } from '../config/sites.ts'
-import { craterParts } from '../game/map.ts'
+import { siteById, siteScatters } from '../config/sites.ts'
 import { missions, type ShotDef } from '../game/mission.ts'
 import raw from './missions.json'
 
@@ -19,8 +18,8 @@ function actionKind(shot: ShotDef): string {
 
 describe('multi-shot sites', () => {
   it.each([
-    ['dust-devil-tracks', 50],
-    ['secondary-chain', 200],
+    ['ventifacts', 50],
+    ['butte-lookout', 900],
     ['foothills-scout', 50],
     ['the-tone', 50],
   ] as const)('separates the two targets actually assigned to %s', (id, minimum) => {
@@ -30,17 +29,7 @@ describe('multi-shot sites', () => {
     expect(Math.hypot(first.x - second.x, first.z - second.z)).toBeGreaterThanOrEqual(minimum)
   })
 
-  it('puts the dust-devil photographs on two separate drawn streaks', () => {
-    const tracks = targets('dust-devil-tracks').map((site) =>
-      dustDevilTracks.find((track) => track.points.some(([x, z]) => x === site.x && z === site.z)),
-    )
-    expect(tracks[0]).toBeDefined()
-    expect(tracks[1]).toBeDefined()
-    expect(tracks[1]).not.toBe(tracks[0])
-  })
-
-  it('uses two distinct craters and two visually distinct listening sites', () => {
-    expect(targets('secondary-chain').map((site) => site.kind)).toEqual(['crater', 'crater'])
+  it('listens at two visually distinct sites', () => {
     const colours = targets('the-tone').map((site) => siteScatters.find((scatter) => scatter.site === site.id)?.color)
     expect(colours).not.toContain(undefined)
     expect(colours[0]).not.toBe(colours[1])
@@ -65,7 +54,7 @@ describe('multi-shot sites', () => {
 
 describe('multi-shot missions', () => {
   it('cuts similar repeats to one or two shots', () => {
-    for (const id of ['boulder-tracks', 'lobate-ejecta', 'fin-yard', 'carbonate-vein']) {
+    for (const id of ['ventifacts', 'wall-strata', 'stair-scout', 'delta-front']) {
       const shots = byId.get(id)!.shots
       expect(shots.length, id).toBeGreaterThanOrEqual(1)
       expect(shots.length, id).toBeLessThanOrEqual(2)
@@ -73,7 +62,7 @@ describe('multi-shot missions', () => {
   })
 
   it.each([
-    ['canyon-section', 'north-wall', 4],
+    ['canyon-section', 'north-wall', 3],
   ] as const)('keeps the height bands on one wall in ascending order for %s', (id, site, count) => {
     const def = byId.get(id)!
     expect(def.ordered).toBe(true)
@@ -87,21 +76,20 @@ describe('multi-shot missions', () => {
     }
   })
 
-  it('takes each part of the crater edge once, in any order, from within 10 m', () => {
+  it('takes the crater\'s cliff and its lower slope, in any order, from within 10 m', () => {
     const def = byId.get('wall-strata')!
     expect(def.ordered).toBe(false)
-    expect(def.shots.map((shot) => shot.part)).toEqual([...craterParts])
+    expect(def.shots.map((shot) => shot.part)).toEqual(['cliff', 'slope'])
     for (const shot of def.shots) {
       expect(shot).toMatchObject({ reach: 10, orLanded: true })
       expect(shot.site ?? shot.minAgl ?? shot.maxAgl).toBeUndefined()
     }
   })
 
-  it('keeps the route, the two views of the rock tower and both named skylights', () => {
-    expect(targets('stair-scout').map((site) => site.id)).toEqual(['stair-1', 'stair-2', 'stair-3'])
+  it('keeps the route, the reading on the rock tower and both named skylights', () => {
+    expect(targets('stair-scout').map((site) => site.id)).toEqual(['stair-2', 'stair-3'])
     expect(byId.get('the-temple')!.shots).toMatchObject([
-      { site: 'temple', overhead: true, whole: true },
-      { site: 'temple-foot', minAgl: 3, maxAgl: 15 },
+      { site: 'temple', landed: true, instrument: 'spectrometer' },
     ])
     expect(byId.get('warm-skylights')!.shots).toMatchObject([
       { site: 'first-light', night: true, light: true },
@@ -112,6 +100,6 @@ describe('multi-shot missions', () => {
 
   it('reserves longer sequences of one action for routes, wall heights and rescue views', () => {
     const longer = missions.filter((def) => def.shots.length > 2 && new Set(def.shots.map(actionKind)).size === 1)
-    expect(longer.map((def) => def.id).sort()).toEqual(['stair-scout', 'stuck-stair', 'the-climb', 'wall-strata'])
+    expect(longer.map((def) => def.id).sort()).toEqual(['stuck-stair', 'the-climb'])
   })
 })

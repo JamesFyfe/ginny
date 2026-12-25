@@ -1,7 +1,11 @@
 import { dustTuning } from '../config/campaign.ts'
 import { panelFactor } from '../game/dust.ts'
 import { storeSlots, storeUnits, tubesFilled } from '../game/lab.ts'
+import { bearingTo, compassPoint } from '../game/compass.ts'
+import { formatPatchMetres, nearestPatch } from '../game/goal.ts'
 import { materialName } from '../game/materials.ts'
+import { roverPose } from '../game/rover.ts'
+import { storeTuning } from '../config/deposits.ts'
 import {
   buyCheck,
   buyRefusal,
@@ -9,6 +13,7 @@ import {
   finishInstall,
   hasLandingLight,
   instrumentsFor,
+  missingMaterials,
   neededTool,
   scanRangeFor,
   toolFirstLine,
@@ -17,6 +22,9 @@ import {
   statChanges,
   statSpecs,
   upgradeById,
+  upgradeLevels,
+  upgradeLines,
+  upgradeParts,
   type BuyCheck,
   type UpgradeDef,
 } from '../game/upgrades.ts'
@@ -37,7 +45,8 @@ import { setWorkshopOpen, setWorkshopTab, toggleWorkshopSection, useWorkshop } f
  * spend Insight on upgrades and blow dust off the solar panel. E opens it as a
  * window in the middle of the screen; its ×, Esc, or taking off closes it. Buying or
  * cleaning leaves it open: it shows the arm's progress, and one more part can wait its
- * turn. What Ginny can have now is on top, the rest folded away in groups.
+ * turn. What Ginny can have now is on top; below it, what each other upgrade still needs
+ * and where to find it.
  * Charging starts on its own once she is on the pad.
  */
 export function RoverWorkshop() {
@@ -82,6 +91,8 @@ export function RoverWorkshop() {
   return <WorkshopWindow />
 }
 
+const [firstPay, nextPay] = storeTuning.sampleInsight
+
 function WorkshopWindow() {
   const live = useCampaign((state) => state.live)
   const busy = useCampaign((state) => state.sleep != null)
@@ -103,7 +114,6 @@ function WorkshopWindow() {
   const needed = neededTool(next)
   const scanRange = scanRangeFor(live.owned)
   const stats = craftStats(live.owned)
-  const installed = live.owned.flatMap((id) => upgradeById(id) ?? [])
   const tools = toolsFor(live.owned)
   const instruments = instrumentsFor(live.owned)
   const tubes = tubesFilled(live)
@@ -124,6 +134,7 @@ function WorkshopWindow() {
     }
     useCampaign.getState().buy(def.id)
   }
+  const percy = roverPose(live.rover)
   const card = (def: UpgradeDef) => (
     <UpgradeCard
       key={def.id}
@@ -133,6 +144,8 @@ function WorkshopWindow() {
       refusal={buyRefusal(next, def.id)}
       store={live.store}
       short={def.cost - live.insight}
+      percy={percy}
+      tracked={live.goal === def.id}
       queue={queued === def.id ? 'queued' : queued != null ? 'full' : busy || job != null ? 'open' : null}
       onBuy={() => (queued === def.id ? queueUpgrade(null) : buy(def))}
     />
@@ -229,16 +242,19 @@ function WorkshopWindow() {
             </dl>
             </Fold>
 
-            <Fold id="installed" title="Installed" count={installed.length}>
-              {installed.length > 0 ? (
-                <ul className="workshop-installed">
-                  {installed.map((def) => (
-                    <li key={def.id}>{def.name}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="workshop-note">No upgrades fitted.</p>
-              )}
+            <Fold id="installed" title="Fitted" count={live.owned.length}>
+              <ul className="workshop-lines">
+                {upgradeParts.map((part) => {
+                  const levels = upgradeLevels(part)
+                  const fitted = levels.filter((def) => live.owned.includes(def.id))
+                  return (
+                    <li key={part} className={fitted.length > 0 ? 'workshop-line' : 'workshop-line none'} title={fitted.map((def) => def.name).join(', ') || undefined}>
+                      <span>{upgradeLines[part]}</span>
+                      <LevelPips done={fitted.length} of={levels.length} />
+                    </li>
+                  )
+                })}
+              </ul>
             </Fold>
 
             <h3 className="label workshop-subhead">
@@ -271,17 +287,19 @@ function WorkshopWindow() {
                 <h3 className="label">Ready to fit</h3>
                 <ul className="upgrade-cards">{laid.top.map(card)}</ul>
               </>
-            ) : laid.groups.length > 0 ? (
-              <p className="workshop-note">Nothing more to fit right now. Samples and missions earn Insight.</p>
-            ) : (
-              <p className="workshop-note workshop-empty">All available upgrades fitted.</p>
-            )}
-            {laid.groups.length > 0 ? <h3 className="label workshop-subhead">Save up for</h3> : null}
-            {laid.groups.map((group) => (
-              <Fold key={group.id} id={group.id} title={group.name} count={group.defs.length}>
-                <ul className="upgrade-cards">{group.defs.map(card)}</ul>
-              </Fold>
-            ))}
+            ) : laid.rest.length === 0 ? (
+              <p className="workshop-note workshop-empty">Everything on offer is fitted. Missions open more.</p>
+            ) : null}
+            {laid.rest.length > 0 ? (
+              <>
+                <h3 className="label workshop-subhead">Still to collect for</h3>
+                <p className="workshop-note">
+                  Samples build Ginny. Each one adds a unit to Percy's store and pays Insight: {firstPay} for a new material, {nextPay} after that.
+                  Track an upgrade and the compass and the map show the nearest patch it needs.
+                </p>
+                <ul className="upgrade-cards">{laid.rest.map(card)}</ul>
+              </>
+            ) : null}
           </div>
         </div>
         )}
@@ -324,15 +342,6 @@ function InstallProgress() {
   )
 }
 
-/** What the button says for each answer from the game rules. */
-function buyLabel(check: BuyCheck, short: number, queue: 'queued' | 'full' | 'open' | null): string {
-  if (queue === 'queued') return 'Cancel'
-  if (check === 'ok') return queue ? 'Install next' : 'Install'
-  if (check === 'insight') return `${short} more`
-  if (check === 'material') return 'Needs materials'
-  return 'Not yet'
-}
-
 function UpgradeCard({
   def,
   owned,
@@ -340,6 +349,8 @@ function UpgradeCard({
   refusal,
   store,
   short,
+  percy,
+  tracked,
   queue,
   onBuy,
 }: {
@@ -350,16 +361,26 @@ function UpgradeCard({
   refusal: string | null
   store: Readonly<Record<string, number>>
   short: number
+  /** Where Percy is, to say how far the nearest patch is. */
+  percy: { x: number; z: number }
+  /** This is the upgrade the player tracks. */
+  tracked: boolean
   /** The arm is busy: this one is waiting its turn, another is, or there is room for it to. Null when the arm is free. */
   queue: 'queued' | 'full' | 'open' | null
   onBuy: () => void
 }) {
   const changes = statChanges(owned, def.id)
+  const levels = upgradeLevels(def.part)
+  const missing = missingMaterials({ store }, def)
   const [open, setOpen] = useState(false)
   return (
     <li className="upgrade-card">
       <UpgradeArt id={def.id} part={def.part} />
       <div className="upgrade-main">
+        <div className="upgrade-line">
+          {upgradeLines[def.part]}
+          <LevelPips done={levels.filter((level) => owned.includes(level.id)).length} of={levels.length} />
+        </div>
         <div className="upgrade-head">
           <span className="upgrade-name">{def.name}</span>
           {changes.length > 0 ? (
@@ -369,6 +390,11 @@ function UpgradeCard({
           ) : null}
         </div>
         <p className="upgrade-description">{def.description}</p>
+        {Object.entries(missing).map(([id, count]) => (
+          <p key={id} className="upgrade-description upgrade-missing">
+            Bring {count} {materialName(id).toLowerCase()}. {patchLine(id, percy)}
+          </p>
+        ))}
         {check === 'reserved' && refusal ? <p className="upgrade-description upgrade-reserved">{refusal}</p> : null}
         {open ? (
           <ul className="upgrade-stats">
@@ -384,29 +410,61 @@ function UpgradeCard({
         ) : null}
       </div>
       <div className="upgrade-buy">
-        <span className="upgrade-cost">{def.cost} Insight</span>
+        <span className={short > 0 ? 'upgrade-cost short' : 'upgrade-cost'}>
+          {def.cost} Insight{short > 0 ? ` · ${short} more` : ''}
+        </span>
         {Object.entries(def.materials ?? {}).map(([id, count]) => {
           const have = store[id] ?? 0
           return (
             <span key={id} className={have >= count ? 'upgrade-material' : 'upgrade-material short'}>
-              {count} {materialName(id)}
-              {have >= count ? '' : ` · ${have} in store`}
+              {materialName(id)} {Math.min(have, count)} / {count}
             </span>
           )
         })}
-        <button
-          type="button"
-          className="workshop-buy"
-          disabled={queue !== 'queued' && (check !== 'ok' || queue === 'full')}
-          title={queue === 'queued' ? undefined : (refusal ?? undefined)}
-          onMouseDown={keepFlightKeys}
-          onClick={onBuy}
-        >
-          {buyLabel(check, short, queue)}
-        </button>
+        {check === 'ok' || queue === 'queued' ? (
+          <button
+            type="button"
+            className="workshop-buy"
+            disabled={queue === 'full'}
+            onMouseDown={keepFlightKeys}
+            onClick={onBuy}
+          >
+            {queue === 'queued' ? 'Cancel' : queue ? 'Install next' : 'Install'}
+          </button>
+        ) : (
+          <button
+            type="button"
+            className={tracked ? 'workshop-secondary upgrade-track on' : 'workshop-secondary upgrade-track'}
+            aria-pressed={tracked}
+            title={tracked ? 'Stop tracking this upgrade' : 'Show what it needs beside the mission, and its nearest patch on the compass and map'}
+            onMouseDown={keepFlightKeys}
+            onClick={() => useCampaign.getState().track(def.id)}
+          >
+            {tracked ? 'Tracking' : 'Track'}
+          </button>
+        )}
       </div>
     </li>
   )
+}
+
+/** How many levels of a line are fitted: a dot each. */
+function LevelPips({ done, of }: { done: number; of: number }) {
+  return (
+    <span className="level-pips" role="img" aria-label={`${done} of ${of} fitted`}>
+      {Array.from({ length: of }, (_, index) => (
+        <i key={index} className={index < done ? 'on' : undefined} />
+      ))}
+    </span>
+  )
+}
+
+/** "The nearest is 140 m north-east of Percy." */
+function patchLine(material: string, percy: { x: number; z: number }): string {
+  const patch = nearestPatch(useCampaign.getState().live, material, percy.x, percy.z)
+  if (!patch) return 'Every patch of it is used up.'
+  const tool = patch.deposit.tool === 'drill' ? ' It takes the drill.' : ''
+  return `The nearest is ${formatPatchMetres(patch.metres)} ${compassPoint(bearingTo(percy.x, percy.z, patch.deposit.x, patch.deposit.z))} of Percy.${tool}`
 }
 
 function capitalise(text: string): string {

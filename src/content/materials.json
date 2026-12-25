@@ -24,7 +24,7 @@
     "name": "River pebbles",
     "what": "Rounded pebbles of basalt and other rock.",
     "forms": "River currents roll stones until the edges wear smooth.",
-    "where": "The hills, old channels in the flats and by the mesa, and the canyon floor.",
+    "where": "The hills, old channels in the flats and by the delta, and the canyon floor.",
     "hint": "Check gravel patches on and round the hills.",
     "colour": "#c9b59e",
     "look": "A scatter of small tan pebbles."
@@ -34,7 +34,7 @@
     "name": "Hematite nodules",
     "what": "Small grey balls of iron oxide.",
     "forms": "Iron in groundwater collects in wet sediment and forms nodules.",
-    "where": "The crater floor, the plain below the lake shore, and round the mesa.",
+    "where": "The crater floor, the plain below the lake shore, and round the delta.",
     "hint": "Look for grey beads on the crater floor.",
     "colour": "#5b5a60",
     "look": "Small grey nodules on the ground."
@@ -54,7 +54,7 @@
     "name": "Clay",
     "what": "Fine minerals that hold water in their crystal structure.",
     "forms": "Water slowly changes volcanic minerals into clay.",
-    "where": "The crater floor, the lake shore's lower bench, the foot of the mesa and the canyon floor.",
+    "where": "The crater floor, the lake shore, the foot of the delta and the canyon floor.",
     "hint": "Look for patches of fine sediment.",
     "colour": "#9c7c62",
     "look": "A patch of small brown grains."
@@ -64,8 +64,8 @@
     "name": "Carbonate",
     "what": "Pale rock rich in magnesium and iron carbonates.",
     "forms": "Water rich in dissolved carbon dioxide reacts with rock.",
-    "where": "The upper bench of the lake shore, and below the mesa.",
-    "hint": "Check pale rock on the upper bench.",
+    "where": "The top of the layered hill on the lake shore and the ground round it, and below the delta.",
+    "hint": "Check pale rock round the layered hill on the lake shore.",
     "colour": "#d6cbb6",
     "look": "Pale cream chunks of rock."
   },

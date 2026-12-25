@@ -88,14 +88,6 @@ const drawings: Record<UpgradePart, ReactNode> = {
       <path d="M44 14l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill={accent} stroke={accent} strokeWidth="1" />
     </>
   ),
-  longBlades: (
-    <>
-      <circle cx="32" cy="32" r="3" fill={accent} stroke={accent} />
-      <path d="M32 32c-6-2-12-2-16-1 4 2 10 3 16 1zM32 32c6 2 12 2 16 1-4-2-10-3-16-1z" stroke={dim} />
-      <path d="M32 32C22 28 10 28 4 30c6 3 18 4 28 2zM32 32c10 4 22 4 28 2-6-3-18-4-28-2z" />
-      <path d="M8 44h12M44 44h12M8 44l3-3M8 44l3 3M56 44l-3-3M56 44l-3 3" stroke={accent} />
-    </>
-  ),
   gyro: (
     <>
       <ellipse cx="32" cy="30" rx="13" ry="5" />
@@ -151,31 +143,12 @@ const drawings: Record<UpgradePart, ReactNode> = {
       <path d="M8 54h48" stroke={dim} />
     </>
   ),
-  heater: (
-    <>
-      <rect x="14" y="20" width="32" height="26" rx="3" />
-      <rect x="46" y="28" width="4" height="10" rx="1" />
-      <path d="M14 27h32M14 33h32M14 39h32" stroke={accent} />
-      <path d="M22 16c-2-3 2-5 0-8M32 16c-2-3 2-5 0-8M42 16c-2-3 2-5 0-8" stroke={accent} />
-      <path d="M10 54l4-4M54 54l-4-4" stroke={dim} />
-    </>
-  ),
   rack: (
     <>
       <path d="M10 46h44M14 46v8M50 46v8" />
       <path d="M18 22v20M26 22v20M34 22v20" />
       <path d="M42 22v20M50 22v20" stroke={accent} />
       <path d="M14 30h40" stroke={dim} />
-    </>
-  ),
-  filter: (
-    <>
-      <circle cx="26" cy="30" r="14" />
-      <circle cx="26" cy="21" r="4" fill={accent} stroke={accent} />
-      <circle cx="34" cy="34" r="4" />
-      <circle cx="18" cy="34" r="4" stroke={dim} />
-      <path d="M44 50a6 4 0 1 0 0.1 0M52 44l4-4M40 44l-3-4" stroke={accent} />
-      <path d="M8 56h48" stroke={dim} />
     </>
   ),
   scanner: (
@@ -187,49 +160,6 @@ const drawings: Record<UpgradePart, ReactNode> = {
       <path d="M14 46a24 9 0 0 0 36 0" stroke={accent} />
       <path d="M8 54a34 11 0 0 0 48 0" stroke={dim} />
       <circle cx="47" cy="52" r="2.5" stroke={accent} />
-    </>
-  ),
-  motorTune: (
-    <>
-      <ellipse cx="24" cy="22" rx="12" ry="5" />
-      <path d="M12 22v16a12 5 0 0 0 24 0V22M24 22V12" />
-      <path d="M40 46h16M40 52h10M40 40h13" stroke={dim} />
-      <path d="M40 30l5 5 11-12" stroke={accent} strokeWidth="2.5" />
-    </>
-  ),
-  wiper: (
-    <>
-      <path d="M8 46l10-18h34l-10 18z" />
-      <path d="M19.5 46l6.5-18M31 46l6.5-18" stroke={dim} />
-      <path d="M44 22l-14 26" stroke={accent} strokeWidth="3" />
-      <path d="M46 20l4-6" stroke={accent} />
-      <path d="M33 30l-3 2M30 36l-3 2M27 42l-3 2" stroke={accent} />
-    </>
-  ),
-  amplifier: (
-    <>
-      <rect x="10" y="22" width="26" height="20" rx="3" />
-      <path d="M16 32h4l2-5 3 10 2-5h4" stroke={accent} />
-      <path d="M36 32h6" />
-      <path d="M46 24a10 10 0 0 1 0 16M51 20a16 16 0 0 1 0 24" stroke={accent} />
-    </>
-  ),
-  lens: (
-    <>
-      <rect x="8" y="24" width="18" height="16" rx="3" />
-      <path d="M26 28h10v8H26" />
-      <path d="M36 24h8v16h-8z" stroke={accent} />
-      <path d="M44 26c6 2 6 10 0 12" stroke={accent} />
-      <circle cx="17" cy="32" r="4" stroke={dim} />
-    </>
-  ),
-  bladePitch: (
-    <>
-      <path d="M32 54V34" />
-      <circle cx="32" cy="32" r="3" fill={accent} stroke={accent} />
-      <path d="M8 32h18M38 32h18" stroke={dim} />
-      <path d="M8 38l18-8M38 34l18-8" strokeWidth="3" />
-      <path d="M12 24v-8M12 16l-3 4M12 16l3 4M52 18v-8M52 10l-3 4M52 10l3 4" stroke={accent} />
     </>
   ),
   sampleBox: (
@@ -251,29 +181,33 @@ const drawings: Record<UpgradePart, ReactNode> = {
       <path d="M50 12l5 0M55 12l-4-3M55 12l-4 3" stroke={accent} />
     </>
   ),
-  windFin: (
-    <>
-      <rect x="8" y="28" width="22" height="18" rx="3" />
-      <path d="M30 37h8" />
-      <path d="M38 44V20l14 8v16z" fill={accent} stroke={accent} />
-      <path d="M8 14h20a4 4 0 1 0-4-4M8 20h28M10 54h34" stroke={dim} />
-    </>
-  ),
 }
 
 /** Parts sharing an attachment point still have distinct workshop silhouettes. */
 const variants: Record<string, ReactNode> = {
+  'camera-tele': (
+    <>
+      <rect x="8" y="24" width="18" height="16" rx="3" />
+      <path d="M26 28h10v8H26" />
+      <path d="M36 24h8v16h-8z" stroke={accent} />
+      <path d="M44 26c6 2 6 10 0 12" stroke={accent} />
+      <circle cx="17" cy="32" r="4" stroke={dim} />
+    </>
+  ),
+  'blade-pitch': (
+    <>
+      <path d="M32 54V34" />
+      <circle cx="32" cy="32" r="3" fill={accent} stroke={accent} />
+      <path d="M8 32h18M38 32h18" stroke={dim} />
+      <path d="M8 38l18-8M38 34l18-8" strokeWidth="3" />
+      <path d="M12 24v-8M12 16l-3 4M12 16l3 4M52 18v-8M52 10l-3 4M52 10l3 4" stroke={accent} />
+    </>
+  ),
   'battery-dense': (
     <>
       <rect x="10" y="18" width="40" height="28" rx="4" />
       <path d="M50 27h4v10h-4" />
       <path d="M17 24v16M23 24v16M29 24v16M35 24v16M41 24v16" stroke={accent} strokeWidth="3" />
-    </>
-  ),
-  'battery-deep': (
-    <>
-      <path d="M10 18h14v30H10zM40 18h14v30H40zM14 18v-4h6v4M44 18v-4h6v4" />
-      <path d="M35 21l-9 13h6l-3 10 10-14h-7z" fill={accent} stroke={accent} />
     </>
   ),
   'antenna-power': (
@@ -289,21 +223,6 @@ const variants: Record<string, ReactNode> = {
       <path d="M24 10l16 42M32 53h16" />
       <path d="M24 21l6-2 9 22-6 2z" fill={accent} stroke={accent} />
       <path d="M14 58h36" stroke={dim} />
-    </>
-  ),
-  'solar-grade': (
-    <>
-      <rect x="13" y="14" width="38" height="36" rx="3" />
-      <path d="M25 14v36M39 14v36M13 26h38M13 38h38" stroke={dim} />
-      <path d="M30 21l-7 13h8l-3 9 12-15h-8l3-7z" fill={accent} stroke={accent} />
-    </>
-  ),
-  'solar-trim': (
-    <>
-      <path d="M16 20h32v26H16z" />
-      <path d="M27 20v26M37 20v26M16 33h32" stroke={dim} />
-      <path d="M8 20h5v26H8zM51 20h5v26h-5z" fill={accent} stroke={accent} />
-      <path d="M32 46v8M24 56h16" />
     </>
   ),
   'solar-tandem': (
@@ -322,15 +241,6 @@ const variants: Record<string, ReactNode> = {
       <path d="M18 32v8M24 35v8M40 43v-8M46 40v-8" stroke={accent} strokeWidth="2.5" />
     </>
   ),
-  'charge-plug': (
-    <>
-      <circle cx="32" cy="30" r="18" stroke={accent} />
-      <circle cx="32" cy="30" r="11" />
-      <circle cx="32" cy="30" r="4" fill={accent} stroke={accent} />
-      <path d="M32 48v8M22 58h20" stroke={dim} />
-      <path d="M17 30h4M43 30h4M32 15v4M32 41v4" stroke={accent} />
-    </>
-  ),
   'sample-box-2': (
     <>
       <path d="M8 28h22v22H8zM34 28h22v22H34z" />
@@ -338,21 +248,6 @@ const variants: Record<string, ReactNode> = {
       <circle cx="19" cy="40" r="4" fill={accent} stroke={accent} />
       <circle cx="45" cy="40" r="4" fill={accent} stroke={accent} />
       <path d="M29 12h6M32 9v6" stroke={accent} />
-    </>
-  ),
-  'fairing-2': (
-    <>
-      <path d="M14 10h36v10H14z" />
-      <path d="M18 20l-6 34M46 20l6 34" />
-      <path d="M22 20l-7 24-3-1 3-23zM42 20l7 24 3-1-3-23z" fill={accent} stroke={accent} />
-      <path d="M26 30h12M24 38h16M6 56h52" stroke={dim} />
-    </>
-  ),
-  'rack-2': (
-    <>
-      <path d="M10 30h44M10 54h44M12 10v48M52 10v48" />
-      <path d="M20 12v14M28 12v14M36 12v14M44 12v14" stroke={dim} />
-      <path d="M20 36v14M28 36v14M36 36v14M44 36v14" stroke={accent} strokeWidth="2.5" />
     </>
   ),
   'rotors-carbon': (
@@ -384,14 +279,6 @@ const variants: Record<string, ReactNode> = {
       <circle cx="32" cy="27" r="3.5" fill={accent} stroke={accent} />
       <path d="M18 36a20 7 0 0 0 28 0M10 44a30 10 0 0 0 44 0" stroke={accent} />
       <path d="M4 52a40 12 0 0 0 56 0" stroke={accent} />
-    </>
-  ),
-  'scanner-3': (
-    <>
-      <path d="M26 8h12l3 10H23z" />
-      <path d="M32 18v5" />
-      <path d="M32 23l4 5-4 5-4-5z" fill={accent} stroke={accent} />
-      <path d="M16 38a22 7 0 0 0 32 0M8 46a32 10 0 0 0 48 0M2 54a42 12 0 0 0 60 0" stroke={accent} />
     </>
   ),
   'sampler-1': (

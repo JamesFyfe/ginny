@@ -89,9 +89,15 @@ function walk(bonus = 1): { steps: Step[]; campaign: Campaign } {
 }
 
 describe('what the workshop offers along the path', () => {
-  for (const bonus of [1, 1.3]) {
-    it(`always has something to save for, at ${bonus}× the path's Insight, buying everything on the way`, () => {
-      for (const step of walk(bonus).steps) expect(step.open.length, `after ${step.event}, ${step.insight} Insight`).toBeGreaterThan(0)
+  for (const bonus of [1, 1.15]) {
+    it(`has something to save for up to the last offer, at ${bonus}× the path's Insight, buying everything on the way`, () => {
+      const { steps } = walk(bonus)
+      // From the first patch of sand: the pad missions are lesson enough.
+      const first = steps.findIndex((step) => step.event === 'done basalt-sand')
+      const last = steps.findLastIndex((step) => step.added.length > 0)
+      const bare = steps.slice(first, last).filter((step) => step.open.length === 0).map((step) => step.event)
+      // Someone who collects a lot may catch up with the workshop once or twice.
+      expect(bare.length, bare.join(', ')).toBeLessThanOrEqual(bonus > 1 ? 3 : 0)
     })
   }
 
@@ -117,41 +123,35 @@ describe('what the workshop offers along the path', () => {
     }
   })
 
-  it('has several that take no material early: after the scoop, and after basalt sand', () => {
+  it('starts with the scoop and the Backup cell, and opens a few on the first patch of sand', () => {
     const start = createCampaign()
     expect(availableUpgrades(start).map((def) => def.id)).toEqual(['scoop-1', 'backup-cell'])
-    const scooped = { ...start, owned: ['scoop-1'] }
-    expect(newlyOffered(start, scooped).map((def) => def.id)).toEqual(['blade-pitch', 'sample-box-1'])
-    for (const id of ['blade-pitch', 'sample-box-1', 'scanner-1']) expect(upgradeById(id)?.materials, id).toBeUndefined()
-    expect(newlyOffered(scooped, setDone(scooped, 'basalt-sand')).map((def) => def.id)).toEqual(['scanner-1'])
+    const kitted = { ...start, owned: ['scoop-1', 'backup-cell'] }
+    expect(newlyOffered(kitted, setDone(kitted, 'basalt-sand')).map((def) => def.id)).toEqual(['scanner-1', 'sample-box-1', 'battery-pack'])
   })
 
-  it('opens a recipe the moment its last material is met: in the box, in the lab or found by Percy', () => {
-    const start = { ...createCampaign(), owned: ['scoop-1'] }
-    const offers = (campaign: Campaign) => availableUpgrades(campaign).map((def) => def.id)
-    expect(offers(start)).not.toContain('battery-pack')
-    const sand = depositsOf('basalt-sand')[0]
-    expect(offers({ ...start, carried: [{ sampleId: 'basalt-sand', missionId: '', depositId: sand.id }] })).toContain('battery-pack')
-    expect(offers({ ...start, depositsAnalysed: [sand.id] })).toContain('battery-pack')
-    expect(offers({ ...start, finds: ['olivine-sand'] })).toContain('rotors-1')
-    // Two materials: both have to be met.
-    expect(offers({ ...start, store: { carbonate: 1 } })).not.toContain('camera-2')
-    expect(offers({ ...start, store: { carbonate: 1, 'spherule-glass': 1 } })).toContain('camera-2')
+  it('shows an upgrade whether or not its material has been found', () => {
+    const done = setDone({ ...createCampaign(), owned: ['scoop-1', 'backup-cell'], insight: 500 }, 'spherule-patch')
+    expect(done.store).toEqual({})
+    expect(availableUpgrades(done).map((def) => def.id)).toEqual(expect.arrayContaining(['antenna-mast', 'camera-tele']))
+  })
+
+  it('has every material it asks for on open ground by then: some patch is nearer than the next region', () => {
+    for (const def of upgrades) for (const id of Object.keys(def.materials ?? {})) expect(depositsOf(id).length, `${def.id} ${id}`).toBeGreaterThanOrEqual(2)
   })
 
   it('says what is new in an update, after the news that opened it', () => {
     const start = createCampaign()
-    const scooped = { ...start, owned: ['scoop-1'] }
-    const told = logOffers(start, scooped)
-    expect(told.notice).toBe('New in the workshop: Steeper blades and Bigger sample box.')
+    const sand = setDone({ ...start, owned: ['scoop-1', 'backup-cell'] }, 'route-bend')
+    const told = logOffers({ ...start, owned: sand.owned }, sand)
+    expect(told.notice).toBe('New in the workshop: Steeper blades and Thicker legs.')
     expect(told.log[told.log.length - 1]?.text).toBe(told.notice)
-    expect(logOffers(scooped, { ...scooped, insight: 3 }).log).toEqual(scooped.log)
+    expect(logOffers(sand, { ...sand, insight: 3 }).log).toEqual(sand.log)
   })
 
   it('keeps what an older save owns, whatever the offers say now', () => {
     const start = createCampaign()
-    const old = { ...start, owned: ['scoop-1', 'battery-deep', 'camera-2'] }
-    expect(availableUpgrades(old).map((def) => def.id)).not.toContain('battery-deep')
+    const old = { ...start, owned: ['scoop-1', 'camera-2'] }
     expect(buyCheck(old, 'camera-2')).toBe('owned')
     expect(craftStats(old.owned).maxZoom).toBe(8)
   })
@@ -185,16 +185,15 @@ describe('the tool the next mission needs', () => {
   })
 
   it('will not sell something that leaves a tool out of reach', () => {
-    // 20 Insight in hand, the Backup cell (15) needed before enough comes in.
-    const early = at('backup-cell', { owned: ['scoop-1'], insight: 20 })
-    expect(buyCheck(early, 'blade-pitch')).toBe('tool-first')
-    const sooner = at('dust-devil-tracks', { owned: ['scoop-1'], insight: 20 })
-    expect(buyCheck(sooner, 'blade-pitch')).toBe('reserved')
-    expect(buyUpgrade(sooner, 'blade-pitch').hint).toMatch(/Save up for the Backup cell/)
-    expect(buyCheck({ ...sooner, insight: 40 }, 'blade-pitch')).toBe('ok')
-    // The last hematite is kept for the drill, once the missions that bring more are done.
-    const last = at('quarry-floor', { owned: ['scoop-1'], insight: 500, store: { hematite: 1 } })
-    expect(buyCheck(last, 'battery-dense')).toBe('tool-first')
+    // The Landing light (50) is needed one mission on, and this one pays less than that.
+    const rich = at('percy-stair', {
+      owned: ['scoop-1', 'backup-cell', 'sampler-1', 'spectrometer', 'charge-lead'],
+      insight: 100,
+      store: { magnetite: 2, clay: 1, opal: 1 },
+    })
+    expect(buyCheck(rich, 'charge-converter')).toBe('reserved')
+    expect(buyUpgrade(rich, 'charge-converter').hint).toMatch(/Save up for the Landing light/)
+    expect(buyCheck({ ...rich, insight: 130 }, 'charge-converter')).toBe('ok')
   })
 })
 
@@ -204,10 +203,10 @@ describe('thrust early on', () => {
     const blades = craftStats(['blade-pitch']).thrustToWeight
     // The climb is what thrust is felt in: the margin over weight grows by half or more.
     expect(blades - 1).toBeGreaterThan((stock - 1) * 1.5)
-    const early = ['scoop-1', 'backup-cell', 'blade-pitch', 'sample-box-1', 'battery-pack', 'legs-thick', 'scanner-1', 'antenna-mast', 'camera-tele', 'solar-trim', 'fairing-1']
+    const early = ['scoop-1', 'backup-cell', 'blade-pitch', 'sample-box-1', 'battery-pack', 'legs-thick', 'scanner-1', 'antenna-mast', 'camera-tele', 'fairing-1']
     expect(craftStats(early).thrustToWeight).toBeGreaterThan(stock + 0.05)
     // Even everything heavy on offer before the crater leaves it no worse than stock.
-    const heavy = [...early, 'panel-wiper', 'legs-1', 'sample-box-2', 'wind-fin', 'battery-dense', 'sampler-1']
+    const heavy = [...early, 'legs-1', 'sample-box-2', 'gyro-1', 'battery-dense', 'sampler-1']
     expect(craftStats(heavy).thrustToWeight).toBeGreaterThanOrEqual(stock)
   })
 })

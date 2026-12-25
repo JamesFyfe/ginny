@@ -19,6 +19,7 @@ import { Hud } from './scene/Hud.tsx'
 import { Menu } from './scene/Menu.tsx'
 import { openMenu } from './scene/menu.ts'
 import { installPointer, releaseMouse } from './scene/pointer.ts'
+import { GoalCard } from './scene/GoalCard.tsx'
 import { MissionBoard } from './scene/MissionBoard.tsx'
 import { ResourcesWindow } from './scene/Resources.tsx'
 import { MapWindow } from './scene/MapWindow.tsx'
@@ -92,6 +93,7 @@ export default function App() {
           <div className="side">
             <Menu />
             <MissionBoard />
+            <GoalCard />
           </div>
           <RoverWorkshop />
           <ResourcesWindow />

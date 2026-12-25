@@ -7,6 +7,9 @@ import { exploreGrid, exploredShare, isExplored } from '../game/explored.ts'
 import { focusedSearchArea } from '../game/finding.ts'
 import { focusedMission, missions } from '../game/mission.ts'
 import { roverPose } from '../game/rover.ts'
+import { goalPatch } from '../game/goal.ts'
+import { materialById, materialName } from '../game/materials.ts'
+import { liveGoal } from './GoalCard.tsx'
 import { liveWaypoints, waypointColor, waypointKey, waypointLabel, waypointPoint } from '../game/waypoints.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { scanColor, shownScanHits, useScanner } from './scanner.ts'
@@ -270,6 +273,25 @@ function MapCanvas() {
         ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)'
         ctx.lineWidth = 1.5
         ctx.stroke()
+      }
+
+      // The nearest patch the next upgrade needs, in its material's colour.
+      const wanted = goalPatch(live, liveGoal(live), useFlightHud.getState().craftX, useFlightHud.getState().craftZ)
+      if (wanted) {
+        const p = toScreen(wanted.deposit.x, wanted.deposit.z)
+        ctx.beginPath()
+        ctx.arc(p.x, p.y, 6, 0, Math.PI * 2)
+        ctx.fillStyle = materialById(wanted.deposit.material)?.colour ?? '#ffffff'
+        ctx.fill()
+        ctx.strokeStyle = '#ffffff'
+        ctx.lineWidth = 2
+        ctx.stroke()
+        ctx.font = '600 11px ui-sans-serif, system-ui, sans-serif'
+        ctx.lineWidth = 3
+        ctx.strokeStyle = 'rgba(0, 0, 0, 0.7)'
+        ctx.strokeText(materialName(wanted.deposit.material), p.x, p.y - 14)
+        ctx.fillStyle = '#ffffff'
+        ctx.fillText(materialName(wanted.deposit.material), p.x, p.y - 14)
       }
 
       // The last Resource scanner pulse: a ring round each deposit it found, in the material's colour.

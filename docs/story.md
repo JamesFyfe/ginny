@@ -4,7 +4,7 @@ Updated Dec 24, 2026. Mission details are in [missions.md](missions.md); places 
 
 ## The rule
 
-Everything before the ending must be believable with current Mars science and imagery. A curious layperson should be able to look any finding up and find something like it. Where real geology looks strange to a layperson (a line of craters, a warm hole in the ground at night), the briefing or the analysis says why in plain words.
+Everything before the ending must be believable with current Mars science and imagery. A curious layperson should be able to look any finding up and find something like it. Where real geology looks strange to a layperson (a hill of tilted beds, a warm hole in the ground at night), the briefing or the analysis says why in plain words.
 
 The findings build one expectation: **this place could have held microbial life**. The player should finish the volcano climb thinking the payoff is a microbe. The ending is a city. It must be a shock, so nothing before it hints at anyone being there.
 
@@ -25,19 +25,19 @@ Impacts and wind → a river → a lake → organics → hot water → a warm se
 
 | Area | What the player learns | How |
 | --- | --- | --- |
-| Pad and the flats | Ordinary ground: wind and impacts. The dark beads are impact glass from the big crater to the west; the line of craters points back to it | Spherule sample analysis; secondary chain briefing |
-| The flats | An iron meteorite lying on the surface. Percy uses it for the drill bit | Float rock picture; later the drill |
-| The hills | Rounded pebbles cemented in rock: a river flowed here | Percy finds the bed at a science stop; Ginny's pebble sample |
-| The crater | Layered walls, unnamed. The floor is fine mud in thin layers that settle only in still water | Wall strata photos; floor sample analysis |
-| The lake shore | Clay below, carbonate above: two lake levels. The science team concludes that a lake filled the basin. You landed on its deep floor, and the crater's layers are lake beds | Spectrometer on the benches; science team message |
-| The mesa | Delta beds. A weak organic signal in mudstone that could still have come from meteorites | Foresets photo; mudstone analysis |
-| The canyon | The river at full size: hundreds of beds in the walls, and the dry fall was a waterfall. Organics in the alcove were buried fast and are better kept, and more varied than meteorite material | Canyon section; plunge pool and alcove analyses |
+| Pad | The wind cuts the rocks and leaves tracks: storms come from the north | Read the wind |
+| The flats | The dark beads are impact glass from the big crater to the west. A meteorite has rusted: there was damp here once. Rounded pebbles cemented in rock: a river | Spherule analysis; the black boulder; Percy's find and Ginny's pebbles |
+| The hills | From the top of the butte: a gap in the scarp to the north. If a river came from there, this plain was its lake | The view from the butte |
+| The crater | A cross-section of the plain: layers all the way down, the lowest of them fine mud that settles only in still water | Wall photos; floor sample analysis |
+| The lake shore | Clay at the foot of the Shore hill, carbonate on its cap: deep water, then shallow. The science team concludes that a lake filled the basin. You landed on its floor | Spectrometer readings; science team message |
+| The delta | Tilted beds: the river met the lake here. A weak organic signal in the mudstone that could still have come from meteorites | The old delta |
+| The canyon | The river at full size: hundreds of floods in the walls with quiet years between, and salt water in the rock long after. Organics in the shaded alcove are better kept, and more varied than meteorite material | Canyon section; veins; rock tower; alcove and plunge pool analyses |
 | The hot springs | Hot-spring silica where lava met water. On Earth this layered texture is built by microbial mats. **Percy's microphone records a faint repeating tone** during a laser shot | Sinter analysis; Percy's find |
 | The lava tube | Skylights stay warm at night and breathe vapour: a warm, humid cave. Ice inside with salts and traces of organics, the best place yet for life. The tube is blocked at its far end under the foothills; its flow marks show it drained from the volcano | Night flight; the lava tube ice sample; the cave-in |
 | Foothills | Rough lava. Percy's last drive. The tone is strongest toward the summit | Scout and relay ridge |
 | The volcano | The longest, hardest climb, in stages, sleeping on ledges. Warm air rises from a vent in the summit crater. Following the tone down the vent ends the game | The climb; the source |
 
-Dust-devil tracks on the flats are the first look at the process; the later dust devil is the same wind at work. Collection missions teach workshop materials; they do not add story beats unless the analysis already does ([resources.md](resources.md)).
+Dust-devil tracks by the pad are the first look at the wind; the later dust devil is the same wind at work. Each area asks one question on the mission card (`src/content/chapters.json`), and its last mission answers it or hands it on. Collection missions teach workshop materials; they do not add story beats unless the analysis already does ([resources.md](resources.md)).
 
 ## The tone
 

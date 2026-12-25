@@ -169,8 +169,8 @@ describe('parseMissions', () => {
   })
 
   it('requires both Ginny and Percy at the rendezvous, with Ginny on the ground', () => {
-    const shot = def('meet-percy').shots[0]
-    const { x, z } = sites['meet-percy']
+    const [shot] = parseMissions([{ ...minimal, shots: [{ label: 'Meet', site: 'stair-3', radius: 10, landed: true, frame: 'rover', bytes: 1 }] }])[0].shots
+    const { x, z } = sites['stair-3']
     const y = terrainHeight(x, z, terrainTuning)
     const at = { ...landedCtx(x + 5, z), rover: { x, y: y + 1, z }, view: lookAt(x + 5, y + 0.4, z, x, y + 1, z) }
     expect(judgeShot(shot, at)).toEqual({ ok: true })
@@ -180,7 +180,7 @@ describe('parseMissions', () => {
   })
 
   it('ships every mission against real sites', () => {
-    expect(missions).toHaveLength(54)
+    expect(missions).toHaveLength(42)
     for (const mission of missions) {
       expect(mission.purpose.length, mission.id).toBeGreaterThan(0)
       for (const shot of mission.shots) {
@@ -193,14 +193,13 @@ describe('parseMissions', () => {
         expect(shot.bytes).toBeGreaterThan(0)
       }
     }
-    expect(def('dust-devil-tracks').shots.map((shot) => shot.site)).toEqual(['tracks-1', 'tracks-2'])
-    expect(def('secondary-chain')).toMatchObject({ stop: 1, requires: ['pedestal-crater'], upgrades: [] })
+    expect(def('ventifacts').shots.map((shot) => shot.site)).toEqual(['ventifacts', 'tracks-2'])
+    expect(def('butte-lookout')).toMatchObject({ stop: 2, requires: ['rounded-pebbles'], upgrades: [] })
     // The float rock is a picture only, from the ground or the air; the spherules are a sample only.
     expect(def('float-rock')).toMatchObject({ upgrades: [], requires: ['route-bend'] })
     expect(def('float-rock').shots).toEqual([expect.objectContaining({ orLanded: true, landed: false, reach: 10 })])
-    for (const shot of def('dust-devil-tracks').shots) expect(shot).toMatchObject({ minAgl: 20, reach: 35 })
+    expect(def('ventifacts').shots[1]).toMatchObject({ minAgl: 20, reach: 35 })
     expect(def('spherule-patch').shots).toEqual([expect.objectContaining({ sample: 'scoop' })])
-    expect(def('secondary-chain').briefing).toMatch(/big crater/)
     expect(def('land-on-pad').shots[0]).toMatchObject({ arrive: true, fromPad: true })
     expect(def('land-on-pad').shots[1]).toMatchObject({ check: 'charge', chargeFraction: 0.9 })
     expect(def('five-metre-hop').shots).toEqual([
@@ -240,9 +239,9 @@ describe('availability', () => {
     ])
     expect(lockReasons(def('spherule-patch'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'basalt-sand' }])
     expect(lockReasons(def('float-rock'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'route-bend' }])
-    expect(lockReasons(def('secondary-chain'), states, 0, [])).toEqual([
-      { kind: 'stop', stop: 1 },
-      { kind: 'mission', id: 'pedestal-crater' },
+    expect(lockReasons(def('butte-lookout'), states, 0, [])).toEqual([
+      { kind: 'stop', stop: 2 },
+      { kind: 'mission', id: 'rounded-pebbles' },
     ])
     // Only the current chain mission opens: Check on Percy, not the spherules.
     const atStop = refreshAvailability(states, missions, 1, ['scoop-1'], 0)
@@ -250,7 +249,7 @@ describe('availability', () => {
     expect(ids).toEqual(['test-flight'])
     expect(ids).not.toContain('spherule-patch')
     expect(ids).not.toContain('float-rock')
-    expect(ids).not.toContain('pedestal-crater')
+    expect(ids).not.toContain('butte-lookout')
   })
 
   it('restores just the first chain offer while keeping an urgent event open', () => {
@@ -267,20 +266,20 @@ describe('availability', () => {
   })
 
   it('does not send a returning player back to a missed driving photo', () => {
-    const restored = normalizeMissions([{ id: 'meet-percy', status: 'expired' }], missions, 8)
+    const restored = normalizeMissions([{ id: 'percy-stair', status: 'expired' }], missions, 8)
     const { states } = refreshAvailability(restored, missions, 8, ['sampler-1'], 100, ['sinter-texture'])
-    expect(states.find((state) => state.id === 'meet-percy')?.status).toBe('complete')
+    expect(states.find((state) => state.id === 'percy-stair')?.status).toBe('complete')
     expect(states.filter((state) => state.status === 'available').map((state) => state.id)).toEqual(['sinter-texture'])
   })
 
   it('surveys shortened in old saves never wait for a shot that no longer exists', () => {
     const restored = (id: string, taken: number[]) =>
       normalizeMissions([{ id, status: 'active', taken }], missions).find((state) => state.id === id)
-    expect(restored('dust-devil-tracks', [0, 1])).toMatchObject({ status: 'captured', taken: [0, 1] })
+    expect(restored('ventifacts', [0, 1])).toMatchObject({ status: 'captured', taken: [0, 1] })
     expect(restored('the-tone', [0, 1])).toMatchObject({ status: 'complete' })
     // A mission that is gone drops out of the save.
     expect(restored('island-tops', [0])).toBeUndefined()
-    for (const id of ['rounded-pebbles', 'ripples']) {
+    for (const id of ['rounded-pebbles']) {
       // The second of the old two pictures must not count as a scoop.
       expect(restored(id, [0, 1])).toMatchObject({ status: 'active', taken: [0] })
       expect(restored(id, [0, 1, 2])).toMatchObject({ status: 'captured', taken: [0, 1] })
@@ -303,8 +302,8 @@ describe('availability', () => {
 })
 
 describe('judgeShot', () => {
-  const chain: ShotDef = { label: 'Chain crater 1', site: 'chain-1', radius: 20, minAgl: 25, maxAgl: 60, landed: false, bytes: 1 }
-  const at = { x: sites['chain-1'].x, z: sites['chain-1'].z }
+  const chain: ShotDef = { label: 'Chain crater 1', site: 'pedestal-crater', radius: 20, minAgl: 25, maxAgl: 60, landed: false, bytes: 1 }
+  const at = { x: sites['pedestal-crater'].x, z: sites['pedestal-crater'].z }
 
   it('checks air or ground, then range, then height', () => {
     expect(judgeShot(chain, ctx({ ...at, crashed: true }))).toMatchObject({ ok: false, reason: 'crashed' })
@@ -312,7 +311,7 @@ describe('judgeShot', () => {
     expect(judgeShot(chain, ctx({ x: at.x + 40, z: at.z, agl: 5 }))).toEqual({
       ok: false,
       reason: 'too-far',
-      message: 'Chain crater 1 is <50 m away, get within 20 m.',
+      message: expect.stringMatching(/^Pedestal crater is .* away, get within 20 m\.$/),
     })
     expect(judgeShot(chain, ctx({ ...at, agl: 64.6 }))).toEqual({
       ok: false,
@@ -375,7 +374,7 @@ describe('judgeShot', () => {
 })
 
 describe('mission flow', () => {
-  const tracks = def('dust-devil-tracks')
+  const tracks = def('ventifacts')
   const active = (): MissionState[] => withStatus(initialMissions(missions), tracks.id, 'available')
   const stateOf = (states: MissionState[]) => states.find((state) => state.id === tracks.id)!
 
@@ -399,7 +398,7 @@ describe('mission flow', () => {
     let states = active()
     expect(openShots(tracks, stateOf(states))).toEqual([0])
     const early = judgeMissionShot(tracks, stateOf(states), facing('tracks-2', 22))
-    expect(early).toMatchObject({ ok: false, message: expect.stringMatching(/^Tracks 1 is/) })
+    expect(early).toMatchObject({ ok: false, message: expect.stringMatching(/^Ventifacts is/) })
     states = recordShot(states, tracks, 0)
     expect(judgeMissionShot(tracks, stateOf(states), facing('tracks-2', 22))).toEqual({
       ok: true,
@@ -549,23 +548,30 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
 })
 
 describe('framing a site: in the picture, close up or whole', () => {
-  const chain = def('secondary-chain').shots[0]
-  const crater = def('pedestal-crater').shots[0]
+  const [chain, crater] = parseMissions([
+    {
+      ...minimal,
+      shots: [
+        { label: 'Crater', site: 'pedestal-crater', bytes: 1, maxRange: 85 },
+        { label: 'All of it', site: 'pedestal-crater', minAgl: 50, overhead: true, whole: true, bytes: 1 },
+      ],
+    },
+  ])[0].shots
 
   it('counts a site photo from anywhere it is in frame, close up or far enough back, within reach', () => {
     expect(chain).toMatchObject({ frame: 'site' })
     expect(chain.radius).toBeUndefined()
-    expect(judgeShot(chain, facing('chain-1', 30, 30))).toEqual({ ok: true })
+    expect(judgeShot(chain, facing('pedestal-crater', 30, 30))).toEqual({ ok: true })
     // From any side: no zone to stand in.
-    const north = ctx({ x: sites['chain-1'].x, z: sites['chain-1'].z - 30, agl: 30 })
-    const ground = terrainHeight(sites['chain-1'].x, sites['chain-1'].z, terrainTuning)
-    north.view = lookAt(north.x, ground + 30, north.z, sites['chain-1'].x, ground + 0.5, sites['chain-1'].z)
+    const north = ctx({ x: sites['pedestal-crater'].x, z: sites['pedestal-crater'].z - 30, agl: 30 })
+    const ground = terrainHeight(sites['pedestal-crater'].x, sites['pedestal-crater'].z, terrainTuning)
+    north.view = lookAt(north.x, ground + 30, north.z, sites['pedestal-crater'].x, ground + 0.5, sites['pedestal-crater'].z)
     expect(judgeShot(chain, north)).toEqual({ ok: true })
     // A close-up counts too.
-    expect(judgeShot(chain, facing('chain-1', 5, 2))).toEqual({ ok: true })
+    expect(judgeShot(chain, facing('pedestal-crater', 5, 2))).toEqual({ ok: true })
     // Too far for a thing that size, or looking away: no.
-    expect(judgeShot(chain, facing('chain-1', 30, 120))).toMatchObject({ reason: 'too-far' })
-    const away = { ...facing('chain-1', 30, 30), view: { ...facing('chain-1', 30, 30).view!, dx: 0, dy: 0, dz: 1 } }
+    expect(judgeShot(chain, facing('pedestal-crater', 30, 120))).toMatchObject({ reason: 'too-far' })
+    const away = { ...facing('pedestal-crater', 30, 30), view: { ...facing('pedestal-crater', 30, 30).view!, dx: 0, dy: 0, dz: 1 } }
     expect(judgeShot(chain, away)).toMatchObject({ reason: 'not-in-frame' })
   })
 
@@ -586,7 +592,7 @@ describe('framing a site: in the picture, close up or whole', () => {
   })
 
   it('refuses a subject hidden behind the ground', () => {
-    const site = sites['chain-1']
+    const site = sites['pedestal-crater']
     const ground = terrainHeight(site.x, site.z, terrainTuning)
     const subject = { x: site.x, y: ground - 30, z: site.z }
     expect(hiddenByGround({ x: site.x, y: ground - 30, z: site.z + 60 }, subject, 12)).toBe(true)
@@ -594,7 +600,7 @@ describe('framing a site: in the picture, close up or whole', () => {
   })
 
   it('lets content turn the framing off', () => {
-    const parsed = parseMissions([{ ...minimal, shots: [{ label: 'w', bytes: 1, site: 'chain-1', radius: 10, frame: 'none' }] }])
+    const parsed = parseMissions([{ ...minimal, shots: [{ label: 'w', bytes: 1, site: 'pedestal-crater', radius: 10, frame: 'none' }] }])
     expect(parsed[0]?.shots[0]?.frame).toBeUndefined()
     expect(() => parseMissions([{ ...minimal, shots: [{ label: 'w', bytes: 1, whole: true }] }])).toThrow(/needs a framed subject/)
   })

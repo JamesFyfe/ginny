@@ -49,8 +49,8 @@ describe('content files', () => {
   })
 
   it('loads every mission in docs/missions.md', () => {
-    expect(defs).toHaveLength(54)
-    expect(chain).toHaveLength(52)
+    expect(defs).toHaveLength(42)
+    expect(chain).toHaveLength(40)
     for (const def of defs) {
       expect(def.purpose.length, def.id).toBeGreaterThan(0)
       // Rescues pay nothing: Percy moving again is the reward. A workshop tutorial pays in the part it fits.
@@ -243,8 +243,8 @@ describe('The main path', () => {
 
 describe('sample tools', () => {
   it('takes any patch of the material for every sample that is about the material, at a patch of its own', () => {
-    // These five are about the place: a core of the crater floor, the ridge, the mesa and the alcove, and the pool under the fall.
-    const places = ['quarry-floor', 'inverted-channel', 'butte-mudstone', 'alcove-organics', 'narrows']
+    // These four are about the place: a core of the crater floor, the delta and the alcove, and the pool under the fall.
+    const places = ['quarry-floor', 'delta-front', 'alcove-organics', 'narrows']
     for (const def of chain) {
       for (const shot of def.shots.filter((item) => item.sample)) {
         if (places.includes(def.id)) {
@@ -271,7 +271,7 @@ describe('sample tools', () => {
   })
 
   it('keeps the scoop to loose or soft material: rock and ice need the drill', () => {
-    for (const id of ['float-rock', 'inverted-channel', 'dim-eye', 'butte-mudstone', 'sinter-texture', 'alcove-organics', 'quarry-floor']) {
+    for (const id of ['float-rock', 'shore-hill', 'delta-front', 'dim-eye', 'sinter-texture', 'alcove-organics', 'quarry-floor']) {
       expect(byId.get(id)?.shots.some((shot) => shot.sample === 'scoop'), id).toBe(false)
     }
   })
@@ -353,7 +353,7 @@ describe('story text', () => {
     expect(parseFinds(finds).map((def) => def.id)).toEqual([
       'route-split',
       'pebbles',
-      'carbonate-vein',
+      'shore-carbonate',
       'sinter-texture',
       'the-tone',
       'tone-summit',

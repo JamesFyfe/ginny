@@ -7,6 +7,7 @@ import { devilShadow } from './dustDevilColumn.ts'
 import { dustDevilTracks } from './trackNodes.ts'
 import { wheelTracks } from './wheelTrackNodes.ts'
 import { cliffTexture } from './cliffTexture.ts'
+import { hillMap } from './hillTexture.ts'
 import { lavaMap, lavaTexture } from './lavaTexture.ts'
 import { driftTexture, lakeTexture, sandTexture } from './lakeTexture.ts'
 
@@ -17,7 +18,7 @@ export function terrainMaterial(grain: Texture) {
   material.vertexColors = true
   material.roughness = 0.98
   const p = positionWorld
-  const canyon = smoothstep(-400, -120, p.x).mul(float(1).sub(smoothstep(1850, 2100, p.x)))
+  const gorge = smoothstep(-400, -120, p.x).mul(float(1).sub(smoothstep(1850, 2100, p.x)))
     .mul(smoothstep(1150, 1450, p.z.negate())).mul(smoothstep(-2450, -2220, p.z))
   const face = float(1).sub(smoothstep(0.32, 0.78, normalWorld.y))
   const slope = float(1).sub(smoothstep(0.89, 0.99, normalWorld.y))
@@ -26,7 +27,12 @@ export function terrainMaterial(grain: Texture) {
   const grit = texture(grain, gritUv.mul(0.081)).r
   const { from, to } = plateauProfile.rise
   const uplift = p.x.clamp(from[0], to[0]).sub(from[0]).mul(plateauGrade)
-  const level = p.y.sub(uplift).add(sin(p.x.mul(0.033).add(p.z.mul(0.021))).mul(0.8))
+  // The layered hills show the canyon's beds. On the delta's front the middle ones lie tilted.
+  const hills = hillMap()
+  const hill = texture(hills.texture, p.xz.sub(vec2(hills.minX, hills.minZ)).div(vec2(hills.sizeX, hills.sizeZ)))
+  const tilted = smoothstep(hill.b.sub(1.5), hill.b.add(1.5), p.y).mul(float(1).sub(smoothstep(hill.a.sub(1.5), hill.a.add(1.5), p.y)))
+  const canyon = max(gorge, hill.r)
+  const level = p.y.sub(uplift).sub(hill.g.mul(tilted)).add(sin(p.x.mul(0.033).add(p.z.mul(0.021))).mul(0.8))
 
   const lake = smoothstep(-1100, -950, p.x).mul(float(1).sub(smoothstep(350, 500, p.x)))
     .mul(smoothstep(-1150, -1000, p.z)).mul(float(1).sub(smoothstep(300, 450, p.z)))
@@ -61,6 +67,7 @@ export function terrainMaterial(grain: Texture) {
     cliff.dispose()
     ropes.dispose()
     flows.texture.dispose()
+    hills.texture.dispose()
   })
   // At grazing angles one pixel can span metres of ground. Blend repeating
   // detail towards its mean before individual repeats become a screen pattern.
@@ -141,7 +148,11 @@ export function terrainMaterial(grain: Texture) {
   const lipLight = smoothstep(0.55, 1, sin(phase.sub(1.32)))
   const ledge = face.mul(float(1).sub(smoothstep(0.8, 3.5, bedding.fwidth())))
     .mul(smoothstep(-0.28, 0.11, fault.x.sub(0.5).add(drift)))
-  const beds = lipLight.mul(0.12).sub(cut.mul(0.21)).mul(ledge)
+  // Thicker bands, pale and dark, that hold together from across the plain.
+  const broad = bedding.mul(0.52).add(sin(bedding.mul(0.23)).mul(1.1))
+  const bands = smoothstep(0.1, 0.7, sin(broad)).sub(0.45).mul(float(1).sub(smoothstep(3, 11, bedding.fwidth())))
+    .mul(smoothstep(0.02, 0.16, float(1).sub(normalWorld.y))).mul(hill.r).mul(float(0.75).add(patch))
+  const beds = lipLight.mul(0.12).sub(cut.mul(0.21)).mul(ledge).add(bands.mul(0.3))
   // A coarser pass keeps fragments visible from the opposite bank.
   // Warp it with the dust fields and thin it out on the sandy floor.
   const fragments = texture(grain, gritUv.add(vec2(sheet, patch).mul(9)).div(53)).r

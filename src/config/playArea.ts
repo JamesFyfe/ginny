@@ -40,6 +40,8 @@ export const playArea: PlayAreaLayout = {
     { points: canyon, radius: 360 },
     // Keep the outlet and both banks on the detailed collision grid.
     { points: mapLayout.tube.points, radius: 150 },
+    // The plateau's south edge: its scarp is steeper than the softened one on the plain sand, so all of it is whole.
+    { points: [[330, 1180], [900, 940], [1500, 690], [2540, 660]], radius: 330 },
     // The dry river to the canyon head.
     { points: mapLayout.troughs[0].points, radius: 200 },
   ],
@@ -57,9 +59,11 @@ export const playArea: PlayAreaLayout = {
     // The foothills and the whole of the volcano.
     { at: [3500, 1700], radius: 760 },
     { at: mapLayout.volcano.at, radius: mapLayout.volcano.baseRadius + mapLayout.volcano.spread + 200 },
+    // The big hills off the drive, each with its foot.
+    ...mapLayout.hills.map((hill) => ({ at: hill.at, radius: Math.max(hill.rx, hill.ry) + 40 })),
   ],
   feather: 140,
-  sandSoften: 450,
+  sandSoften: 60,
   gridSpacing: 32,
   bounds: {
     minX: mapLayout.bounds.minX - sandMargin,

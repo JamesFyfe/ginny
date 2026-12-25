@@ -9,6 +9,8 @@ import { roverScienceText } from '../config/rover.ts'
 import { devilAirAt } from '../game/dustDevil.ts'
 import { airAt, percyWaitsOut, stormSunlight } from '../game/storm.ts'
 import { bearingTo } from '../game/compass.ts'
+import { goalPatch } from '../game/goal.ts'
+import { liveGoal } from './GoalCard.tsx'
 import { Compass, type CompassMark } from './Compass.tsx'
 import { scannerStatus } from '../game/scanner.ts'
 import { realSeconds, scanColor, shownScanHits, useScanner, type ScanPulse } from './scanner.ts'
@@ -33,7 +35,7 @@ import {
 import { heatingWatts } from '../game/cold.ts'
 import { efficiencyTone } from '../game/efficiency.ts'
 import { useFlightHud, type HudState } from './hud.ts'
-import { materialName } from '../game/materials.ts'
+import { materialById, materialName } from '../game/materials.ts'
 import { liveWaypoints, waypointColor, waypointLabel, waypointPoint } from '../game/waypoints.ts'
 import { useInsightFlight } from './insightFlight.ts'
 
@@ -151,6 +153,7 @@ export function Hud() {
         percy={percy}
         mission={missionMark(live, hud.craftX, hud.craftZ)}
         waypoints={waypointMarks(live, hud.craftX, hud.craftZ)}
+        goal={goalMark(live, hud.craftX, hud.craftZ)}
         scans={scanMarks(scan, hud.craftX, hud.craftZ)}
         wind={airAt(live.absSeconds, storm, devilAirAt(live.missions, live.absSeconds, { x: hud.craftX, z: hud.craftZ }))}
       />
@@ -265,6 +268,19 @@ function scanMarks(pulse: ScanPulse, x: number, z: number) {
       label: materialName(hit.deposit.material),
     }))
     .sort((a, b) => a.metres - b.metres)
+}
+
+/** The nearest patch the next upgrade needs, in its material's colour. Nothing right beside it. */
+function goalMark(live: Campaign, x: number, z: number) {
+  const patch = goalPatch(live, liveGoal(live), x, z)
+  if (!patch || patch.metres < patch.deposit.radius) return null
+  const { deposit } = patch
+  return {
+    bearing: bearingTo(x, z, deposit.x, deposit.z),
+    metres: patch.metres,
+    color: materialById(deposit.material)?.colour ?? '#fff',
+    label: materialName(deposit.material),
+  }
 }
 
 /** Each waypoint for the compass: its colour, its name (a deposit's material) and where it is. */

@@ -49,9 +49,9 @@ describe('search area', () => {
   })
 
   it('aims at the rendezvous for a shot of Percy there and hides the pip on entry', () => {
-    const shot: ShotDef = { label: 'Meet', site: 'meet-percy', frame: 'rover', radius: 10, landed: true, bytes: 1 }
+    const shot: ShotDef = { label: 'Meet', site: 'stair-2', frame: 'rover', radius: 10, landed: true, bytes: 1 }
     const area = searchAreaFor(shot)!
-    const { x, z } = sites['meet-percy']
+    const { x, z } = sites['stair-2']
     expect(searchMark(x - 100, z, area)?.bearing).toBeCloseTo(90)
     expect(searchMark(x, z + area.radius, area)).toBeNull()
     expect(searchMark(x, z + area.radius + 1, area)?.bearing).toBeCloseTo(0)
@@ -60,7 +60,7 @@ describe('search area', () => {
   it('points truly at the target and turns smoothly on a pass close by', () => {
     // Flying past just outside each mission's search area, a metre at a time: the tick
     // follows the real bearing and never jumps.
-    for (const site of ['ventifacts', 'route-south', 'meet-percy'] as const) {
+    for (const site of ['ventifacts', 'route-south', 'stair-2'] as const) {
       const area = searchAreaFor({ label: 'Pass', site, bytes: 1 } as ShotDef)!
       let last: number | null = null
       for (let along = -300; along <= 300; along += 1) {

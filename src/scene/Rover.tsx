@@ -973,26 +973,17 @@ const installArea: Record<UpgradePart, InstallArea> = {
   coating: 'panel',
   gyro: 'panel',
   rotors: 'rotors',
-  longBlades: 'rotors',
   legs: 'legs',
   camera: 'body',
   spectrometer: 'body',
   scoop: 'body',
   radar: 'body',
   flashlight: 'body',
-  heater: 'body',
   // The Sample rack goes on Percy's own deck; the arm still makes its passes over Ginny for now.
   rack: 'body',
-  filter: 'body',
   scanner: 'body',
-  motorTune: 'rotors',
-  wiper: 'panel',
-  amplifier: 'panel',
-  lens: 'body',
-  bladePitch: 'rotors',
   sampleBox: 'body',
   fairing: 'body',
-  windFin: 'body',
 }
 
 const installSpot = new Vector3()

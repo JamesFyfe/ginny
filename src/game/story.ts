@@ -14,7 +14,7 @@ export type StoryEvent =
   | { kind: 'find'; id: string }
   | { kind: 'stop-reached'; stop: number }
 
-/** `on` matches an event: { "kind": "mission-complete", "id": "two-benches" }, { "kind": "stop-reached", "stop": 4 }. */
+/** `on` matches an event: { "kind": "mission-complete", "id": "shore-hill" }, { "kind": "stop-reached", "stop": 4 }. */
 export type MessageDef = { id: string; on: StoryEvent; text: string }
 
 /** A message received, as kept in the campaign and the save. */

@@ -49,6 +49,29 @@ export type MapMound = { at: PlanPoint; rx: number; ry: number; yaw?: number; he
 /** Hill at an absolute height. For an elongated massif, radius runs north to south and eastRadius sets the half-width. */
 export type MapMesa = { at: PlanPoint; radius: number; top: number; terraced?: boolean; eastRadius?: number }
 /**
+ * What is left of beds that once covered the whole plain: a rubble skirt under stepped,
+ * jointed cliffs, banded all the way up (game/hills.ts). `rx` and `ry` reach the skirt's edge.
+ */
+export type MapHill = {
+  name?: string
+  at: PlanPoint
+  rx: number
+  ry: number
+  /** Radians, anticlockwise from east on the map. */
+  yaw?: number
+  /** Metres its top stands above the ground round it. */
+  height: number
+  /** 0 is a worn, rounded hill in steps, 1 a sheer block. */
+  crag: number
+  /** Shapes the outline and the joints. */
+  seed: number
+  /**
+   * A delta's front: between these heights above the datum the beds slope down along
+   * `toward` (radians, as yaw) at `slope`. They lie flat above and below.
+   */
+  dip?: { from: number; to: number; toward: number; slope: number }
+}
+/**
  * Bowl crater with a raised rim. Applied after the canyons, so a pool can sit on a canyon floor.
  * `floorRadius` gives it a flat floor that wide, with the walls steepened to keep the depth.
  */
@@ -142,10 +165,9 @@ export type MapLayout = {
   regions: readonly MapRegion[]
   mounds: readonly MapMound[]
   mesas: readonly MapMesa[]
+  hills: readonly MapHill[]
   craters: readonly MapCrater[]
   dunes: readonly MapDune[]
-  /** Raised lines: the inverted channel, yardang fins. */
-  ridges: readonly MapLine[]
   /** Shallow troughs: the dry river, the lava channel. Height is depth. */
   troughs: readonly MapLine[]
   fans: readonly MapFan[]
@@ -220,17 +242,6 @@ export const mapLayout: MapLayout = {
       level: 14,
       feather: 80,
       tint: '#a58f78',
-      tintStrength: 0.5,
-    },
-    {
-      name: 'Upper bench',
-      outline: [
-        [-1519.3, 1276.5], [-1339.2, 1517.7], [-839.2, 1696.1], [-321.5, 1681.7], [-450.2, 1578.8],
-        [-868.2, 1543.4], [-1221.9, 1385.9], [-1334.4, 1209], [-1438.9, 1117.4],
-      ],
-      level: 18,
-      feather: 18,
-      tint: '#b39d84',
       tintStrength: 0.5,
     },
     {
@@ -374,16 +385,57 @@ export const mapLayout: MapLayout = {
     { at: [3980, 2220], rx: 166, ry: 95, yaw: -0.35, height: 72, rocky: true },
   ],
   mesas: [
-    // The mesa, the delta front.
-    { at: [-643.1, 1562.7], radius: 45, top: 30 },
     // The butte, between the hills and the crater's rim: Percy cannot see past it to choose a way round.
     { at: [-605, 644], radius: 276, eastRadius: 109, top: 112 },
     // The rock tower, on the north bank of the canyon, its cap below the rim.
     { at: [480, 1910], radius: 65, top: 144, terraced: true },
   ],
+  hills: [
+    // Round the flats and the pad: worn remnants, near enough to make a skyline.
+    { at: [345, 610], rx: 175, ry: 105, yaw: 0.5, height: 66, crag: 0.6, seed: 11 },
+    { at: [610, 215], rx: 215, ry: 130, yaw: -0.35, height: 88, crag: 0.75, seed: 12 },
+    { at: [420, -345], rx: 165, ry: 95, yaw: 0.25, height: 52, crag: 0.4, seed: 13 },
+    { at: [-395, -350], rx: 190, ry: 110, yaw: -0.3, height: 74, crag: 0.65, seed: 14 },
+    { at: [-840, -190], rx: 150, ry: 90, yaw: 0.6, height: 48, crag: 0.45, seed: 15 },
+    { at: [90, -470], rx: 120, ry: 70, yaw: -0.15, height: 30, crag: 0.3, seed: 16 },
+    { at: [300, 300], rx: 78, ry: 46, yaw: 0.9, height: 22, crag: 0.5, seed: 17 },
+    { at: [745, 545], rx: 120, ry: 78, yaw: 0.1, height: 44, crag: 0.55, seed: 18 },
+    // The hills, and the drive on to the dunes.
+    { at: [95, 830], rx: 150, ry: 88, yaw: -0.45, height: 58, crag: 0.7, seed: 21 },
+    { at: [-55, 960], rx: 84, ry: 52, yaw: 0.4, height: 27, crag: 0.45, seed: 22 },
+    { at: [-395, 1330], rx: 74, ry: 44, yaw: 0.2, height: 20, crag: 0.5, seed: 23 },
+    // North and west of the crater.
+    { at: [-1450, 1245], rx: 112, ry: 68, yaw: -0.2, height: 40, crag: 0.6, seed: 31 },
+    { at: [-1720, 1220], rx: 190, ry: 115, yaw: 0.55, height: 82, crag: 0.7, seed: 32 },
+    { at: [-1950, 1075], rx: 150, ry: 100, yaw: 1.2, height: 64, crag: 0.5, seed: 33 },
+    // The shore. Its clay foot and pale cap are the lake's story (mission "The lake's edge").
+    { name: 'Shore hill', at: [-1150, 1455], rx: 142, ry: 92, yaw: 0.2, height: 46, crag: 0.55, seed: 41 },
+    { at: [-1390, 1640], rx: 210, ry: 125, yaw: -0.4, height: 92, crag: 0.8, seed: 42 },
+    { at: [-1000, 1790], rx: 165, ry: 100, yaw: 0.3, height: 62, crag: 0.6, seed: 43 },
+    { at: [-1200, 2060], rx: 240, ry: 150, yaw: 0.15, height: 112, crag: 0.75, seed: 44 },
+    { at: [-590, 2090], rx: 200, ry: 120, yaw: -0.5, height: 84, crag: 0.65, seed: 45 },
+    // The delta's front, cut off from the rest by the wind. River mud slid down its face into deep water.
+    {
+      name: 'Delta hill', at: [-745, 1745], rx: 128, ry: 78, yaw: -0.3, height: 58, crag: 0.8, seed: 46,
+      dip: { from: 26, to: 56, toward: 3.4, slope: 0.42 },
+    },
+    // Out on the plain below the scarp.
+    { at: [610, 800], rx: 140, ry: 82, yaw: -0.2, height: 46, crag: 0.5, seed: 51 },
+    { at: [1130, 330], rx: 230, ry: 140, yaw: 0.3, height: 96, crag: 0.7, seed: 52 },
+    { at: [1560, 60], rx: 170, ry: 100, yaw: -0.5, height: 58, crag: 0.55, seed: 53 },
+    // On the plateau: the last of the beds that once lay over it.
+    { at: [780, 2290], rx: 190, ry: 115, yaw: 0.25, height: 58, crag: 0.7, seed: 61 },
+    { at: [1210, 2260], rx: 150, ry: 92, yaw: -0.4, height: 44, crag: 0.6, seed: 62 },
+    { at: [1130, 1230], rx: 135, ry: 82, yaw: 0.5, height: 38, crag: 0.6, seed: 63 },
+    { at: [1880, 2160], rx: 165, ry: 98, yaw: 0.1, height: 52, crag: 0.7, seed: 64 },
+    { at: [1905, 1420], rx: 170, ry: 104, yaw: -0.25, height: 56, crag: 0.7, seed: 65 },
+    { at: [2330, 1330], rx: 105, ry: 64, yaw: 0.7, height: 30, crag: 0.5, seed: 66 },
+    { at: [2480, 2130], rx: 180, ry: 110, yaw: -0.3, height: 60, crag: 0.75, seed: 67 },
+    { at: [2905, 1790], rx: 150, ry: 92, yaw: 0.35, height: 47, crag: 0.6, seed: 68 },
+    { at: [2330, 1050], rx: 140, ry: 86, yaw: 0.2, height: 42, crag: 0.55, seed: 69 },
+  ],
   craters: [
-    // Secondary chain on the flats. The mission photographs the third (chain-1) and the
-    // fifth (chain-2), which is past the bigger mast's range from stop 1.
+    // A chain on the flats, thrown out by the big impact.
     { at: [-800, 240], radius: 25.7, depth: 6, rim: 1.5 },
     { at: [-660.1, 161.2], radius: 16.1, depth: 4, rim: 1 },
     { at: [-500.9, 80.9], radius: 22.5, depth: 5, rim: 1.2 },
@@ -410,26 +462,11 @@ export const mapLayout: MapLayout = {
     { at: [-342.4, 1125.4], radius: 38.6, height: 8 },
     { at: [-463, 1048.2], radius: 25.7, height: 5 },
   ],
-  ridges: [
-    // Inverted channel: the river's skeleton across the lake shore, from the canyon mouth.
-    { points: [[-150, 1640], [-450.2, 1527.3], [-643.1, 1398.7], [-803.9, 1292.6]], halfWidth: 9, height: 3 },
-    // Wind ridge yardangs at the scarp foot, running north–south.
-    ...[0, 1, 2, 3, 4, 5, 6, 7].map(
-      (index): MapLine => ({
-        points: [
-          [-380 + index * 22, 1470 - (index % 3) * 6],
-          [-383 + index * 22, 1400 + (index % 2) * 8],
-        ],
-        halfWidth: 4,
-        height: 5,
-      }),
-    ),
-  ],
   troughs: [
     // The dry river: the river on the plateau, from Sinter down to the canyon head. Kept first: playArea uses it.
     { points: [[2150, 1800], [1900, 1880]], halfWidth: 15, height: 4 },
     // Lava channel from the foothills toward the wash, beside it.
-    { points: [[3300, 1900], [2950, 1960], [2600, 1960], [2300, 1940]], halfWidth: 12, height: 4 },
+    { points: [[3300, 1900], [3190, 1948], [3080, 1932], [2960, 1968], [2850, 1990], [2740, 1957], [2640, 1968], [2540, 1932], [2430, 1951], [2300, 1940]], halfWidth: 13, height: 4 },
   ],
   fans: [
     // The scarp failed here and slid out over the shore. Its worn-down slope is the only
@@ -605,10 +642,11 @@ export const mapLayout: MapLayout = {
     ],
   },
   pads: [
+    // Somewhere to set down on top of the butte, and on the shore hill's cap.
+    { name: 'Butte summit', at: [-598, 688], radius: 12, top: 115.5 },
+    { name: 'Shore hill cap', at: [-1154, 1459], radius: 12, top: 59.6 },
     // The alcove: a notch in the Narrows' north wall at the entrance, 3 m above the floor.
     { name: 'Alcove', at: [1045.4, 1862.2], radius: 9, top: 51.9 },
-    // A level spot on the inverted channel's crest, off Percy's track beside it.
-    { name: 'Inverted channel', at: [-546.6, 1463], radius: 9, top: 19.1 },
     // A level stretch of the side cone's north rim.
     { name: 'Side cone rim', at: [3450, 1447], radius: 14, top: 372 },
   ],
@@ -655,11 +693,10 @@ export const routeWaypoints: readonly PlanPoint[] = [
   [-904, 852],
   [-893, 890],
   [-943.7, 1217],
-  // Past the end of the inverted channel, not over it.
   [-810, 1265],
   [-522.5, 1458.2],
   [-250, 1505],
-  // Out between the canyon's lip and the wind ridges.
+  // Out along the canyon's lip.
   [-203, 1432],
   // Up the debris fan, along the South Rim and round the side canyon to the overlook above the canyon head.
   [1540, 1770],
@@ -681,7 +718,7 @@ export const routeStops: readonly { name: string; at: PlanPoint }[] = [
   { name: '2 · Hills', at: [-397, 614] },
   { name: '3 · Crater rim', at: [-888, 803] },
   { name: '4 · Lake shore', at: [-943.7, 1217] },
-  { name: '5 · Mesa', at: [-522.5, 1458.2] },
+  { name: '5 · Delta', at: [-522.5, 1458.2] },
   { name: '6 · Canyon mouth', at: [-250, 1505] },
   { name: '7 · Canyon head', at: [1540, 1770] },
   { name: '8 · Hot springs', at: [2200, 1750] },
@@ -716,9 +753,8 @@ export const mapLabels: readonly { name: string; at: PlanPoint; minor?: boolean 
   { name: 'Crater', at: [-1320, 560] },
   { name: 'Dunes', at: [-402, 1170] },
   { name: 'Lake shore', at: [-1158, 1402] },
-  { name: 'Mesa', at: [-643, 1563], minor: true },
-  { name: 'Inverted channel', at: [-450, 1527], minor: true },
-  { name: 'Wind ridges', at: [-300, 1430], minor: true },
+  { name: 'Shore hill', at: [-1150, 1455], minor: true },
+  { name: 'Delta hill', at: [-745, 1745], minor: true },
   { name: 'Ramp', at: [230, 1340], minor: true },
   { name: 'Canyon', at: [300, 1770] },
   { name: 'Rock tower', at: [480, 1910], minor: true },

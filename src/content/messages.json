@@ -1,28 +1,28 @@
 [
   {
     "id": "lake-named",
-    "on": { "kind": "mission-complete", "id": "two-benches" },
-    "text": "We think these steps mark two old shorelines. A lake once filled this basin. The landing site was on its floor."
+    "on": { "kind": "mission-complete", "id": "shore-hill" },
+    "text": "We can call it now: this whole basin was a lake. Percy and Ginny landed on the bottom of it."
   },
   {
     "id": "quarry-lake-beds",
     "on": { "kind": "stop-reached", "stop": 5 },
-    "text": "We compared the bench readings with the crater photos. Those thin layers look like mud from the bottom of the lake."
+    "text": "The clay from the shore matches the mud on the crater floor. It was one lake, and it lasted a long time."
   },
   {
     "id": "the-delta",
-    "on": { "kind": "mission-complete", "id": "foresets" },
-    "text": "The mesa marks the mouth of the river. Sand from the canyon piled up here as the river entered the lake."
+    "on": { "kind": "mission-complete", "id": "delta-front" },
+    "text": "So the river came out of the canyon and met the lake here. To know how long life had to get started, we need to know how long it ran."
   },
   {
     "id": "canyon-beds",
     "on": { "kind": "mission-complete", "id": "canyon-section" },
-    "text": "We counted hundreds of layers. Several bands of gravel interrupt the mud, signs of repeated floods."
+    "text": "We counted more than three hundred floods in that wall. Between them the river ran quietly, year after year."
   },
   {
     "id": "organics",
     "on": { "kind": "analysis-done", "sampleId": "alcove-organics" },
-    "text": "The mix of compounds is unusual. We need more evidence to tell how they formed."
+    "text": "Nobody here is saying life yet. But we have run out of easy ways to explain it."
   },
   {
     "id": "tone-first",
@@ -32,21 +32,21 @@
   {
     "id": "tone-cavity",
     "on": { "kind": "mission-complete", "id": "the-tone" },
-    "text": "One possibility is wind blowing across a cave opening, like air across the neck of a bottle."
+    "text": "Our best guess is wind blowing across the mouth of a cave, like breath across the neck of a bottle. Orbital images show holes in the lava, just to the east."
   },
   {
     "id": "tube-cleaner",
     "on": { "kind": "mission-complete", "id": "dim-eye" },
-    "text": "The signal sounds clearer underground. We also see fine coatings on the walls near the ice patch."
+    "text": "The tone is clearer underground. We can also see a fine crust on the walls by the ice. It is too regular to be drips, and we would love a closer look."
   },
   {
     "id": "source-volcano",
     "on": { "kind": "mission-complete", "id": "the-choke" },
-    "text": "We can still hear the tone beyond the rockfall. The cave-in blocks our view."
+    "text": "The tube runs on under the volcano, and so does the tone. If there is another way in, it is at the top."
   },
   {
     "id": "the-climb",
     "on": { "kind": "stop-reached", "stop": 10 },
-    "text": "Percy has reached the foothills. The bigger mast can keep the radio link open from the summit."
+    "text": "Percy has reached the foothills. It can't climb any further. From here it is up to Ginny."
   }
 ]

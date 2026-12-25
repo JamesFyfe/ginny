@@ -17,9 +17,9 @@ const realMinute = 60 * rate
 const d = roverRoute.stopDistances
 
 const legs: readonly (readonly string[])[] = [
-  ['ventifacts', 'dust-devil-tracks', 'backup-cell', 'basalt-sand'],
-  ['spherule-patch', 'route-bend', 'float-rock', 'pedestal-crater', 'secondary-chain'],
-  ['rounded-pebbles', 'boulder-tracks'],
+  ['ventifacts', 'backup-cell', 'basalt-sand'],
+  ['spherule-patch', 'route-bend', 'float-rock', 'rounded-pebbles'],
+  ['butte-lookout'],
 ]
 
 /**
@@ -78,9 +78,10 @@ describe("Percy's pace on the first three legs", () => {
     for (const w of waits) expect(w).toBeLessThanOrEqual(1.1 * realMinute)
   })
 
-  it.each([0, 1, 2])('keeps a fast player (half the time) waiting under two and a half real minutes on leg %i', (leg) => {
+  it.each([0, 1, 2])('keeps a fast player (half the time) waiting about three real minutes at most on leg %i', (leg) => {
+    // Time to collect for the workshop: the idle line on the mission card says so.
     const { wait, waits } = playLeg(leg, 0.5)
-    expect(wait, `wait ${(wait / realMinute).toFixed(2)} real min`).toBeLessThanOrEqual(2.5 * realMinute)
+    expect(wait, `wait ${(wait / realMinute).toFixed(2)} real min`).toBeLessThanOrEqual(3.25 * realMinute)
     for (const w of waits) expect(w).toBeLessThanOrEqual(2.5 * realMinute)
   })
 

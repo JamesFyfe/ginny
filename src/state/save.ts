@@ -54,6 +54,8 @@ export type SaveState = {
   explored?: string
   /** Waypoints, on deposits or spots of ground. Older saves hold only deposits, or leave it out. */
   waypoints?: Waypoint[]
+  /** The upgrade the player tracks. Absent when none is. */
+  goal?: string
   /** Materials identified by tagging. Older saves leave it out. */
   identified?: string[]
   /** How recent pictures were taken, for saved-photo reuse. Older saves leave it out. */
@@ -132,6 +134,7 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     depositsAnalysed: [...campaign.depositsAnalysed],
     explored: encodeMask(campaign.explored),
     waypoints: campaign.waypoints.map((item) => ({ ...item })),
+    goal: campaign.goal,
     identified: [...campaign.identified],
     photos: campaign.photos?.map((item) => ({ ...item })),
     finds: [...campaign.finds],

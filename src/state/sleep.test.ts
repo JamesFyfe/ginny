@@ -73,7 +73,7 @@ describe('the sleep fast-forward', () => {
 })
 
 describe('fitting an upgrade', () => {
-  const rich = { ...createCampaign(), absSeconds: 11 * hr, insight: 9999, owned: ['scoop-1', 'backup-cell'], store: { 'basalt-sand': 1 } }
+  const rich = { ...createCampaign(), absSeconds: 11 * hr, insight: 9999, owned: ['scoop-1', 'backup-cell'], store: { 'basalt-sand': 2 }, missions: createCampaign().missions.map((state) => (state.id === 'basalt-sand' ? { ...state, status: 'complete' as const } : state)) }
 
   function buy() {
     start(rich)
@@ -104,14 +104,14 @@ describe('fitting an upgrade', () => {
     const missions = rich.missions.map((state, i) => ({ ...state, status: i < first ? ('complete' as const) : i === first ? ('available' as const) : state.status }))
     start({ ...rich, missions })
     const before = useCampaign.getState().live
-    const run = planInstall(before, 'motor-tune')!
+    const run = planInstall(before, 'scanner-2')!
     expect(run).toMatchObject({ software: true })
     expect(run.reaching).toBeUndefined()
     useCampaign.setState({ sleep: run })
     const took = play()
     expect(Math.abs(took - campaignTuning.installSeconds)).toBeLessThan(8)
     const after = useCampaign.getState().live
-    expect(after.owned).toContain('motor-tune')
+    expect(after.owned).toContain('scanner-2')
     // The same time fitting a part by arm leaves it where it was.
     expect(after.rover.distance).toBeGreaterThan(before.rover.distance + 5)
     useCampaign.setState({ live: before, sleep: planInstall(before, 'battery-pack') })

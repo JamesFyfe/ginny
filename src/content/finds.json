@@ -1,7 +1,7 @@
 [
   { "id": "route-split", "text": "Percy has stopped short of the butte. The drivers can't see which side is safe." },
   { "id": "pebbles", "text": "Percy's abrasion shows rounded pebbles cemented in the rock." },
-  { "id": "carbonate-vein", "text": "Percy's core cuts a pale carbonate vein on the lower bench." },
+  { "id": "shore-carbonate", "text": "Percy's core has a pale crust of carbonate, the kind that forms along a shore." },
   { "id": "sinter-texture", "text": "Percy's close-up shows fine, wrinkled layers in the pale rock." },
   { "id": "the-tone", "text": "Percy's microphone picked up a faint tone every few seconds between laser clicks." },
   { "id": "tone-summit", "text": "The tone is strongest towards the summit of the volcano." },

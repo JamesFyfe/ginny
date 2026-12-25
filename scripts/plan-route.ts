@@ -41,18 +41,16 @@ const keepOff = [
   ...siteRocks.map((rock) => ({ x: rock.x, y: -rock.z, r: siteRockRadius(rock) + 7.5 })),
   ...spheruleStains.map((stain) => ({ x: stain.x, y: -stain.z, r: stain.stainRadius + 7.5 })),
   ...deposits.map((deposit) => ({ x: deposit.x, y: -deposit.z, r: deposit.radius + 4 })),
-  ...(['ventifacts', 'tracks-1', 'tracks-2', 'spherules', 'float-rock', 'pedestal-crater', 'knoll-top'] as const)
+  ...(['ventifacts', 'tracks-2', 'spherules', 'float-rock', 'pedestal-crater', 'knoll-top'] as const)
     .map((id) => ({ x: sites[id].x, y: -sites[id].z, r: 14 })),
 ]
 const tube = mapLayout.tube.points.map(([x, y]) => ({ x, z: y }))
-const fins = mapLayout.ridges.map((ridge) => ridge.points.map(([x, y]) => ({ x, z: y })))
 
 const butte = mapLayout.mesas.find((mesa) => mesa.eastRadius)!
 
 function blocked(x: number, y: number): boolean {
   if (Math.hypot((x - butte.at[0]) / (butte.eastRadius! * 1.5), (y - butte.at[1]) / (butte.radius + 18)) < 1) return true
   for (const spot of keepOff) if (Math.hypot(x - spot.x, y - spot.y) < spot.r) return true
-  if (x > -900 && x < -100 && y > 1200 && fins.some((fin) => polylineDistance(x, y, fin).distance < 8.5)) return true
   return x > 2400 && x < 3300 && polylineDistance(x, y, tube).distance < mapLayout.tube.halfWidth + mapLayout.tube.wall + 18
 }
 

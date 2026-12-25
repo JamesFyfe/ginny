@@ -46,7 +46,7 @@ export const waypointTuning = {
 /**
  * Identifying a deposit from the onboard camera (T): it must be near the middle
  * of the picture, in sight and within base + perSize × its size metres, times the
- * zoom (a longer lens resolves farther). The Multispectral filter outlines deposits
+ * zoom (a longer lens resolves farther). The Long-range scanner outlines deposits
  * within the same range.
  */
 export const identifyTuning = {

@@ -1,22 +1,22 @@
 # Ginny: map
 
-Updated Dec 22, 2026. `src/config/map.ts` holds the layout. `src/game/map.ts` builds the relief on it: craters, hummocks, wrinkle ridges, rocky patches, the scarp, the canyon and the volcano. The layout is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
+Updated Dec 24, 2026. `src/config/map.ts` holds the layout. `src/game/map.ts` builds the relief on it: hills, craters, hummocks, wrinkle ridges, rocky patches, the scarp, the canyon and the volcano. The layout is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
 
 ## Frame
 
 - Plan points are `[east, north]` metres from the pad. World space is x east, z **south** (`plan()` in `map.ts` flips north to −z). Missions and `src/config/sites.ts` use world metres.
 - Heights are metres above the flats datum.
-- The wind is from the north on the whole map. Dune horns and yardang fins point south.
+- The wind is from the north on the whole map. Dune horns point south.
 - Map bounds: **8.55 × 3.9 km**, x from −2050 to 6500, north from −620 to 3300, plus 1 km of plain sand past every edge.
 - Percy's route never shapes the ground: nothing is graded, levelled or cleared along it. `scripts/plan-route.ts` finds the gentlest way over the finished terrain between the points in `routeWaypoints` and writes `src/config/route.json` (about 15 s). Run it again after changing the relief or a stop. A new route moves the metres to each stop, and saves store Percy's place in metres (`onCurrentRoute` in `src/state/save.ts`).
-- Everything from the crater to the canyon mouth keeps its world position: the crater, the dunes, the lake shore, the mesa. In December 2026 the start was shrunk so Percy reaches each stop in a few real minutes: stop 1, the hills and the crater rim stop moved, and the pad missions sit along Percy's first drive. The flats, the hills and the crater's rim are built at full detail.
+- Everything from the crater to the canyon mouth keeps its world position: the crater, the dunes, the lake shore. In December 2026 the start was shrunk so Percy reaches each stop in a few real minutes: stop 1, the hills and the crater rim stop moved, and the pad missions sit along Percy's first drive. The flats, the hills and the crater's rim are built at full detail.
 
 ## Layout, west to east
 
 One dried lake, a scarp, and a plateau rising east to a volcano. Percy drives about **8 km** for the whole game, from the pad to the foothills.
 
-1. **Lake floor** (south-west): the flats, the hills, the crater, the dunes. Low relief.
-2. **Lake shore** (north-west): two benches, the mesa, the wind ridges, an inverted channel.
+1. **Lake floor** (south-west): the flats, the hills, the crater, the dunes. Low ground between layered hills.
+2. **Lake shore** (north-west): the Shore hill, the Delta hill, more remnants toward the scarp.
 3. **Scarp and canyon**: a rolling slope rises from the shore to the South Rim. It widens eastward as the plateau climbs. The canyon opens west onto the lake bed.
 4. **Plateau, west part**: rises east from +95 m at the scarp (x = 100) to +290 m at x = 1250, then stays level. The dry river runs on it.
 5. **Plateau, east part**: volcanic ground at about +300–310 m. The hot springs on its west edge, the lava tube under it.
@@ -33,10 +33,10 @@ The route is Percy's drive. Named places below are geography. Each mission gives
 | 1 | The flats | [−215, 290], about 370 m north-west of the pad | 0 | Open |
 | 2 | The hills | [−397, 614] | ~3 | Open, about 375 m. Percy stops at [−254, 354], where both ways round the butte are still open, until Ginny has scouted them |
 | 3 | The crater rim | [−888, 803], on the lip itself | ~38 | Open, about 760 m: north round the butte [−605, 644], then up the crater's outer slope to the lip, with the floor in view |
-| 4 | The lake shore shore | [−944, 1217] | 17 | Open, along the dunes' west edge |
-| 5 | The mesa | [−523, 1458] | 13 | Open |
+| 4 | The lake shore | [−944, 1217] | 17 | Open, along the dunes' west edge |
+| 5 | The delta | [−523, 1458] | 13 | Open |
 | 6 | The canyon mouth | [−250, 1505], below the scarp | 15 | Open |
-| 7 | Canyon head | [1540, 1770], South Rim overlook 40 m from the edge | 287 | Rough: past the wind ridges, up the ramp, along the South Rim, round the side canyon (scouted) |
+| 7 | Canyon head | [1540, 1770], South Rim overlook 40 m from the edge | 287 | Rough: up the ramp, along the South Rim, round the side canyon (scouted) |
 | 8 | The hot springs | [2200, 1750] | ~305 | Open plateau, south of the dry river |
 | 9 | The lava tube | The plateau north of the first skylight, [2664, 1448] | ~305 | Open |
 | 10 | Foothills camp | [3693, 1772], at the volcano's west foot, line of sight up the climb | ~358 | Rough a'a, winding between the outcrops (scouted) |
@@ -47,7 +47,7 @@ Percy leaves the pad by swinging out west, away from the helicopter, then bends 
 
 ## The canyon
 
-Water once ran west from the dry river through a staircase of dry falls, past the rock tower and out into the lake. The outlet fans across the shore toward the inverted channel. Dark gravel traces the former riverbed between sand bars.
+Water once ran west from the dry river through a staircase of dry falls, past the rock tower and out into the lake. The outlet fans across the shore. Dark gravel traces the former riverbed between sand bars.
 
 The main flight follows about **2 km** of winding floor from the mouth at [−160, 1600] to the plunge basin near [1500, 1950]. Stacked packs and rotor parts can make the floor about one flight; the section landings are what split the trip. No mission needs those upgrades: a stock pack (about 1.15 km) flies mouth → foot of the rock tower → sand bar, charging at each. Percy cannot sit on the floor; floor missions use Percy at the mouth or on the rim as the landmark.
 
@@ -115,6 +115,15 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 - Gusts grow with height. Percy hears Ginny above the first ledge only with the longer-range radio parts and only from the relay ridge.
 - The climb is several flights: land, sleep, climb again. With stacked packs it should take about 3–4 flights; on a stock pack, one flight a ledge (the longest hop, first ledge → second ledge, is about 500 m and 150 m up). The climb is arrive-only, so nothing has to reach Percy from the ledges. Each ledge is a visible shelf.
 
+## Layered hills
+
+Old lake and river beds the wind has cut into separate hills, as in Gale and Meridiani. `hills` in `map.ts` lists 34 big ones; `buildField` in `src/game/map.ts` adds about 165 small ones at random, and beds on the butte and the rocky mounds.
+
+- **Shape** (`src/game/hills.ts`): each hill gets its own cliffs, leaning sides, joints, gullies and rubble skirt from its position, so no two match. Beds are world levels (`ledges`), so neighbouring hills line up.
+- **Look**: the same rock colours and bedding as the canyon. `src/scene/hillTexture.ts` tells the shader where the hills are and how their beds tilt.
+- **Dip**: the Delta hill's middle beds slope down between level ones, which is what a delta leaves.
+- They stay clear of Percy's route, landings, deposits and stops (`map.test.ts`), and only stand inside `playArea`.
+
 ## Ground texture
 
 Broad sheets of dark sand, orange gravel and patches of fractured rock cover the gentler slopes. Wind ripples run roughly east–west across the darker sand. Overlapping noise fields bend the edges of the sheets and vary the spacing of the smaller details. The colours and surface detail blend in `src/scene/terrainMaterial.ts` using the procedural textures in `src/scene/lakeTexture.ts`.
@@ -123,10 +132,9 @@ Broad sheets of dark sand, orange gravel and patches of fractured rock cover the
 
 - **Scattered craters** use a realistic size spread: many small (a few metres), fewer medium, very few large, with raised rims, steeper inner walls and a little ejecta. Placed at random, avoiding the route corridor. No hand-placed patterns.
 - **The crater**: about 960 m across, with an uneven rim near +34 m. Broad spurs and shallow gullies rise to a steeper upper wall. Broken bedrock and loose blocks line the lip, with faint beds visible on short stretches of exposed rock. The outer approach rises gently and rounds over a rough crest. Fractured rock drops about 10 m at roughly 65° on exposed sections, with lower, softer stretches between projecting blocks. The face runs directly into darker talus that eases down to the floor. Nearby terrain and collision tiles use a half-metre grid to resolve these faces. Low rolls cross the −34 m floor. Fractured peaks rise about 20 m near the centre. A small impact crater about 40 m across sits 135 m east of centre at [−1185, 550]. Randomly scattered ridges and craters stay clear of the bowl. Lobate ejecta to the south-east (the ground was icy or muddy when it formed). The crater floor mission's landing is on the floor's east side, about 335 m from Percy on the lip, so a stock pack makes the trip with a charge on the floor. The stock radio (280 m) reaches Percy from the wall below the lip, where the wall photos are taken, but not from the floor; the floor missions there bring samples, not files.
-- **Secondary chain**: five small craters in a line on the flats, from rocks thrown out by the impact that made the big crater. They are elongated and point back toward it. Real geology that looks staged to a layperson, so the briefing says so in plain words. The mission photographs two of them: the first located from the briefing, the second relative to the first. The far one is past stock radio range.
-- **Pad features**, along Percy's first drive: ventifacts and the two mission dust-devil tracks within about 200 m of the pad, the basalt drift about 290 m out just short of stop 1.
-- **Features on the flats**, around Percy's first science area: the spherule patch beside the stop-1 hummock, then, well east of the drive toward the hills, the float rock [−130, 400] and the **pedestal crater** [−95, 510] (standing about 3 m above the plain). Mission sites sit within about 160 m of where Percy waits for them (`holdAt`); the pedestal crater is about 240 m off, still in stock radio range from 50 m up. The flats region reaches north-west to cover them; the hills start just north. All are clear of the pad missions and the chain. Neither the ventifacts nor the spherules are one-offs: smaller wind-cut clusters dot the pad area (`outcropVentifactRocks`, solid) and smaller dark spherule stains the flats (`spheruleStains`, visual only); the mission's are the biggest. The float rock stays alone: a meteorite is the odd one out.
-- **Finding landmarks.** Mission targets have a readable look: the first hill for the first accuracy landing, Percy's pad, two dust-devil tracks at least 50 m apart, stains, rocks, benches, veins, walls, ledges, yardangs, fractured ledges and the plunge pool. The ejecta lobe and the a'a photo points carry drawn blocks. Drawn looks live in `src/config/sites.ts` (`siteStains`, `siteScatters`) and `src/scene/SiteFeatures.tsx`.
+- **Pad features**, along Percy's first drive: ventifacts and the mission's dust-devil track within about 200 m of the pad, the basalt drift about 290 m out just short of stop 1.
+- **Features on the flats**, around Percy's first science area: the spherule patch beside the stop-1 hummock, then, well east of the drive toward the hills, the float rock [−130, 400] and a pedestal crater [−95, 510]. Mission sites sit within about 160 m of where Percy waits for them (`holdAt`). The flats region reaches north-west to cover them; the hills start just north. Neither the ventifacts nor the spherules are one-offs: smaller wind-cut clusters dot the pad area (`outcropVentifactRocks`, solid) and smaller dark spherule stains the flats (`spheruleStains`, visual only); the mission's are the biggest. The float rock stays alone: a meteorite is the odd one out.
+- **Finding landmarks.** Mission targets have a readable look: the first hill for the first accuracy landing, Percy's pad, a dust-devil track, stains, rocks, veins, walls, ledges and the plunge pool. The a'a photo points carry drawn blocks. Drawn looks live in `src/config/sites.ts` (`siteStains`, `siteScatters`) and `src/scene/SiteFeatures.tsx`.
 
 ## Resource deposits
 
@@ -143,13 +151,11 @@ Deposits sit where the geology fits and the ground is level enough to land on. E
 
 - The dunes: barchan dunes in the lee of the hills; storms lift dust here.
 - The pad sits on bare lake silt. Low asymmetric ridges surround it, with a clear, level top on the first hill [−78, 34] for the first accuracy landing. The terrain shader uses a mipmapped height texture for centimetre-scale pebble relief. Sand collects between the exposed rock beds.
-- Loose rock scatter, including canyon rubble, stops above 38° (`maxRockSlopeDegrees` in `src/game/rocks.ts`). The renderer and physics share the placement list. On the butte and canyon walls, a normal map projected from three directions adds fractures over the finer chipped texture. Only the canyon uses horizontal bedding.
+- Loose rock scatter, including canyon rubble, stops above 38° (`maxRockSlopeDegrees` in `src/game/rocks.ts`). The renderer and physics share the placement list. On the butte and canyon walls, a normal map projected from three directions adds fractures over the finer chipped texture. The canyon and the hills use bedding.
 - The butte rises to about +112 m. Its stepped cliffs and projecting spurs stand above a talus apron about 550 m north to south and 220 m east to west. Warm reddish rock shows through the dust in irregular patches. Percy pauses at [−254, 354], short of it, for the scout. The two scouting targets are about 565 m apart. The drive from the hills to the crater's lip is about 760 m through the north pass.
 - South of the butte, two sets of intersecting joints break the low pavement into tilted shelves. These are part of the collision surface. The north pass skirts the outcrops on the far side.
-- The hills have eroded shoulders with small level landing areas (`flat` on their mounds); the inverted channel, the side cone's rim and the alcove have level `pads`. Every landing site is checked level across its radius in `sites.test.ts`.
-- The wind ridges: yardangs in lake silt south-west of the canyon mouth.
-- Inverted channel: a ridge from the canyon mouth across the lake shore, the river's skeleton.
-- Transverse aeolian ridges in the wide bend; a gully and a landslide on the canyon walls; a boulder track down the south-west hill [−727, 642]; the pebble patch at the foot of the hill [−430, 720], about 14 m from Percy's track; dust-devil tracks on the flats. The tracks mission uses two tracks at least 50 m apart; six more seeded tracks (`plainTracks`) lie on flat plains at least 400 m from them.
+- The hills have eroded shoulders with small level landing areas (`flat` on their mounds); the butte's summit, the Shore hill's cap, the side cone's rim and the alcove have level `pads`. Every landing site is checked level across its radius in `sites.test.ts`.
+- Transverse aeolian ridges in the wide bend; a gully and a landslide on the canyon walls; a boulder track down the south-west hill [−727, 642]; the pebble patch at the foot of the hill [−430, 720], about 14 m from Percy's track; dust-devil tracks on the flats. Read the wind uses one; six more seeded tracks (`plainTracks`) lie on flat plains at least 400 m from it.
 - The North Rim: plateau the rover never reaches, the far wall in canyon photographs.
 
 ## Heights
@@ -160,7 +166,8 @@ Deposits sit where the geology fits and the ground is level enough to land on. E
 | 18–35 m | Hill tops |
 | ~112 m | The butte |
 | ~−34 to +39 m | The crater floor to Percy's lip |
-| +14 / +18 m | Lower and upper benches on the lake shore; the mesa about +30 m |
+| +18 / +60 m | Foot and cap of the Shore hill; the Delta hill a little higher |
+| 40–90 m | The other layered hills |
 | +16 to +85 m | Canyon floor, mouth to head |
 | +95 to +290 m | Plateau rim, scarp to canyon head |
 | +305 m | The plateau; the hot springs a few metres above |
