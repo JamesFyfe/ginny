@@ -143,7 +143,7 @@ function WorkshopWindow() {
       check={buyCheck(next, def.id)}
       refusal={buyRefusal(next, def.id)}
       store={live.store}
-      short={def.cost - live.insight}
+      short={live.insight < def.cost}
       percy={percy}
       tracked={live.goal === def.id}
       queue={queued === def.id ? 'queued' : queued != null ? 'full' : busy || job != null ? 'open' : null}
@@ -360,7 +360,7 @@ function UpgradeCard({
   check: BuyCheck
   refusal: string | null
   store: Readonly<Record<string, number>>
-  short: number
+  short: boolean
   /** Where Percy is, to say how far the nearest patch is. */
   percy: { x: number; z: number }
   /** This is the upgrade the player tracks. */
@@ -410,9 +410,7 @@ function UpgradeCard({
         ) : null}
       </div>
       <div className="upgrade-buy">
-        <span className={short > 0 ? 'upgrade-cost short' : 'upgrade-cost'}>
-          {def.cost} Insight{short > 0 ? ` · ${short} more` : ''}
-        </span>
+        <span className={short ? 'upgrade-cost short' : 'upgrade-cost'}>{def.cost} Insight</span>
         {Object.entries(def.materials ?? {}).map(([id, count]) => {
           const have = store[id] ?? 0
           return (

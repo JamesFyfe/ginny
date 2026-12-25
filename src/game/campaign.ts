@@ -927,7 +927,7 @@ export function freeRover(campaign: Campaign): Campaign {
   const done = rescues.every((def) => campaign.missions.find((state) => state.id === def.id)?.status === 'complete')
   if (!done) return campaign
   const { stuck: _free, ...rover } = campaign.rover
-  const news = find === cameraDust?.find ? "Percy's cameras are clean. It can drive again." : 'Percy is free and moving again.'
+  const news = find === cameraDust?.find ? "The cameras are clean. Percy can drive again." : 'Percy is free and moving again.'
   return say({ ...campaign, rover }, news, 'log')
 }
 

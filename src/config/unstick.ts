@@ -83,12 +83,12 @@ export const unstickTuning = {
   stillMetres: 0.12,
 } as const
 
-/** What she is told when it happens. */
+/** Recovery messages shown to the player. */
 export const unstickText = {
-  freed: 'Ginny was stuck, so she has been moved to clear ground.',
-  toPad: "Percy's pad opened under Ginny and lifted her on.",
-  spawn: 'Her last spot was blocked, so Ginny is on clear ground close by.',
+  freed: 'Ginny is free and on clear ground.',
+  toPad: "Percy's pad opened and lifted Ginny onto the deck.",
+  spawn: "Ginny's last spot was blocked. Restarted on clear ground nearby.",
   asked: 'Ginny has been moved to clear ground.',
   besidePercy: 'No clear ground close by, so Ginny is beside Percy.',
-  flying: 'Land first: Ginny can only be moved while she is on the ground.',
+  flying: 'Land before trying to move Ginny.',
 } as const

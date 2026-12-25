@@ -148,7 +148,7 @@
     "id": "radar-1",
     "name": "Ground radar",
     "part": "radar",
-    "description": "Draws the ground below as she flies low and slow: ice as a bright band, hollows as dark arches. It switches on by itself.",
+    "description": "The radar switches on automatically when Ginny flies low and slow. Ice shows as a bright band and hollows as dark arches.",
     "cost": 75,
     "after": "sinter-texture",
     "effects": {
@@ -164,7 +164,7 @@
     "name": "Winch",
     "part": "winch",
     "description": "Hold B to lower a load on a 12 m line. Let go to wind it in.",
-    "howTo": "Park on Percy's pad and it hangs the cargo on the hook. In the air, hold B to lower it and let go to wind it in. Fly smoothly and it hangs still.",
+    "howTo": "Park on Percy's pad to load the hook. In flight, hold B to lower the cargo and release to reel it in. Fly smoothly to keep the load steady.",
     "cost": 35,
     "after": "ripples",
     "effects": {
@@ -267,7 +267,7 @@
     "id": "charge-lead",
     "name": "Charge lead",
     "part": "chargeLink",
-    "description": "Percy charges Ginny twice as fast on its pad.",
+    "description": "Ginny charges twice as fast on Percy's pad.",
     "cost": 40,
     "after": "ripples",
     "effects": {

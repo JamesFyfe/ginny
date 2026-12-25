@@ -21,7 +21,7 @@ const brief: Partial<Record<ShotRefusal, string>> = {
   'too-high': 'Fly lower',
   'too-close': 'Back off',
   'not-in-frame': 'Not in frame',
-  'not-overhead': 'Get above it',
+  'not-overhead': 'Move overhead',
   'wrong-side': 'Wrong side',
   'rover-idle': 'Wait for Percy',
   hidden: 'Hidden',

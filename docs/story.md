@@ -10,14 +10,12 @@ The findings build one expectation: **this place could have held microbial life*
 
 ## How the story is told
 
-- **Why** lines open each briefing (`src/content/missionStory.json`): why the team picked this job now (a flight test, orbital imaging flagged it, Percy's find, the route needs scouting, the workshop needs the material).
-- **Briefings** are optional. Keep directions and practical tips here, actions in the checklist and discoveries in the debrief. Leave later events a surprise.
-- **Debriefs** when a mission completes: a centred window with what it paid and its **learned** line (same file): what this told us, one more step toward "this place could have held microbial life". For samples it complements Percy's analysis and never repeats it.
+- **Mission cards** introduce the team's question or practical need. See [Writing for Ginny](copy.md) for the voice, naming rules and examples.
+- **Debriefs** show the reward and the `learned` line from [missionStory.json](../src/content/missionStory.json). Together the findings build a case that this place could have held microbial life.
 - **Percy's analysis results** on samples Ginny brings back, minutes later. These carry most of the discoveries. See [percy.md](percy.md#lab).
-- **Percy's own finds** at its science stops, which open missions.
-- **The science team** writes the briefings.
+- **Percy's finds** at science stops open missions.
 - **Messages from the science team** (`src/content/messages.json`, ten of them) are rare and only for story: a name for something, the meaning of a result, the next big question (the ancient lake at the shore, the tone explained as wind in a cavity). They arrive in the debrief of the mission that triggered them, or as a toast for a stop or a find, never as a wait.
-- NASA and JPL may be named in factual places: the intro, credits (NASA/JPL-Caltech), a not-affiliated notice, facts about the real missions. They are never a speaking character: in-game messages come from an unnamed science team, so nothing puts fictional words, or the ending, in NASA's mouth or implies endorsement. No NASA or JPL logos anywhere.
+- For attribution and logo requirements, see [Assets](plan.md#assets) and the [copy rules](copy.md#rules).
 
 ## Spine
 
@@ -37,14 +35,14 @@ Impacts and wind → a river → a lake → organics → hot water → a warm se
 | Foothills | Rough lava over small hollow tubes, some fallen in. Percy's last drive. The tone is strongest toward the summit | Radar survey and relay ridge |
 | The volcano | The longest, hardest climb, in stages, sleeping on ledges. Warm air rises from a vent in the summit crater. Following the tone down the vent ends the game | The climb; the source |
 
-Dust-devil tracks by the pad are the first look at the wind; the later dust devil is the same wind at work. Each area asks one question on the mission card (`src/content/chapters.json`), and its last mission answers it or hands it on. Collection missions teach workshop materials; they do not add story beats unless the analysis already does ([resources.md](resources.md)).
+Dust-devil tracks by the pad give a first look at the wind. The later dust devil shows the same wind at work. Each area's missions explore a shared question through their **why** lines and debriefs. Collection missions teach workshop materials and add story beats only through their analyses ([resources.md](resources.md)).
 
 ## The tone
 
 The one mystery thread. It must have a natural explanation the player believes until the end.
 
 - **First heard** by Percy's SuperCam microphone at the hot springs: a narrow, repeating tone under the laser clicks. The team's first guess is instrument noise.
-- **It can be heard.** From that find on, Ginny's radio plays it whenever she is parked with the rotors stopped: a low note every 1.6 s in a wash of static, louder with the view turned toward it. A Faint tone / Clear tone meter on the HUD shows the same with the sound off. It comes from two places that add up, the lava tube's far end and the summit vent (`src/config/tone.ts`, `src/game/tone.ts`), so it grows and loses its static on the way to each. The rotors drown it out except in the tube and near the summit. Parked in one place for a while, it sinks into the background. The ending uses the same note and beat.
+- **It can be heard.** From that find on, the radio plays the tone whenever Ginny is parked with the rotors stopped: a low note every 1.6 s in a wash of static, louder with the view turned toward it. A Faint tone / Clear tone meter on the HUD shows the same with the sound off. It comes from two places that add up, the lava tube's far end and the summit vent (`src/config/tone.ts`, `src/game/tone.ts`), so it grows and loses its static on the way to each. The rotors drown it out except in the tube and near the summit. Parked in one place for a while, it sinks into the background. The ending uses the same note and beat.
 - **It repeats.** Ginny's radio picks up the same pattern as faint interference, stronger to the east. The team's working explanation: wind resonating in an underground cavity, like a bottle. Orbital images already suggest a lava tube there. This is plausible and it sends the player to the lava tube.
 - **In the tube** each chamber makes it cleaner, which fits a resonance getting closer to its source. The sinter-like texture on the walls grows more regular on the same path. The team stays excited about life, not about the tone.
 - **At the cave-in** the tube is blocked, but the tone carries on beyond it, and the tube's flow marks point up to the volcano. The source is in the volcano.

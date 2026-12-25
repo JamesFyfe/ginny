@@ -5,6 +5,7 @@ Read only the doc for the job. Each one owns its subject; the others link to it 
 | Doc | Owns | Read it when |
 | --- | --- | --- |
 | [plan.md](plan.md) | Pillars, playtime and flight targets, tech stack, agent rules, build status | Always first; it is short |
+| [copy.md](copy.md) | Player-facing writing rules, recommendations and examples | Writing or reviewing any in-game text |
 | [story.md](story.md) | The believability rule, what each area reveals, the tone, the ending | Writing briefings, messages, analysis results, or the ending |
 | [map.md](map.md) | World frame, layout, heights, the canyon, foothills, volcano, tube, craters | Terrain, sites, `src/config/map.ts`, `scripts/draw-map.py` |
 | [percy.md](percy.md) | The rover: drive rules, mission pace, landmark hold, science stops, lab, workshop, sleep | Rover, time, sleep, sample or workshop code |

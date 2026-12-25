@@ -192,12 +192,11 @@ function roverLine(live: Campaign, grounded: boolean, roverDistance: number, onP
   const activity = roverActivity(live.rover)
   if (percyWaitsOut(currentStorm(live))) return <p className="hud-meta hud-rover">Percy is waiting out the storm</p>
   if (waitingForGinny(live, roverDistance, grounded) && (activity || roverParkEtaSeconds(live) != null)) {
-    const what = activity ? 'Percy has paused its work for you' : 'Percy is waiting for you'
-    if (chargingFromPercy(live, onPad)) return <p className="hud-meta hud-rover">{what} while it charges you</p>
+    if (chargingFromPercy(live, onPad)) return <p className="hud-meta hud-rover">Percy is charging Ginny</p>
     const left = Math.max(1, Math.ceil(campaignTuning.besideWaitSeconds - (live.besideIdle ?? 0)))
     return (
       <p className="hud-meta hud-rover">
-        {what} · {activity ? 'back to it' : 'drives on'} in {left} s
+        {activity ? 'Percy resumes work' : 'Percy drives on'} in {left} s
       </p>
     )
   }

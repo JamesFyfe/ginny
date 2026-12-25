@@ -55,7 +55,6 @@ import { createPortal } from 'react-dom'
 import { presentation } from '../config/tuning.ts'
 import { celebrateCompletion, clearInsightFlight, holdInsight, landInsight, useInsightFlight } from './insightFlight.ts'
 import { missionStory } from '../game/debrief.ts'
-import chapters from '../content/chapters.json'
 import { liveGoal } from './GoalCard.tsx'
 import { workReadout } from './workReadout.ts'
 
@@ -208,13 +207,6 @@ function listRank(def: MissionDef): number {
   if (def.urgent === 'rescue') return 0
   if (def.urgent) return 1
   return 2
-}
-
-/** The chapter the job belongs to: the place, and the question the team is after there. */
-function cardLabel(def: MissionDef, state: MissionState): string {
-  // An urgent event can come up anywhere: the place is where Percy was when it did.
-  const chapter = chapters[def.urgent ? (state.availableStop ?? def.stop) : def.stop]
-  return def.urgent ? `Urgent · ${chapter.place}` : `${chapter.place} · ${chapter.question}`
 }
 
 /** Spots missions completing (not ones a loaded save already had) and starts the hold and the Insight flight. */
@@ -405,7 +397,7 @@ function MissionCard({
   return (
     <div className={def.urgent ? 'mission-urgent-card' : undefined}>
       <header className="mission-head">
-        <span className="label">{cardLabel(def, state)}</span>
+        {def.urgent && <span className="label">Urgent</span>}
         <h2>{def.title}</h2>
       </header>
       <MissionWhy id={def.id} />
@@ -813,11 +805,10 @@ function EmptyBoard({ live }: { live: Campaign }) {
   return (
     <div className="mission-card">
       <header className="mission-head">
-        <span className="label">{chapters[live.rover.stop]?.place}</span>
         <h2>Free flying</h2>
       </header>
       <p className="mission-why">
-        {activity ? 'Percy is busy with a rock' : 'Percy is on the move'}. The next mission comes when it gets there.
+        {activity ? 'Percy is studying a rock.' : 'Percy is on the move.'} The next mission opens when Percy arrives.
       </p>
       {goal ? (
         <p className="mission-brief">
@@ -852,7 +843,7 @@ function frameMiss(shot: ShotDef, hud: HudState, rover: { x: number; z: number }
   }
   const framed = judgeFrame(shot, ctx)
   if (framed.ok) return null
-  if (framed.reason === 'not-overhead') return 'Get above it'
+  if (framed.reason === 'not-overhead') return 'Move overhead'
   if (framed.reason === 'too-close') return 'Back off'
   if (framed.reason === 'too-far') return 'Too far'
   if (framed.reason === 'hidden') return 'Hidden'

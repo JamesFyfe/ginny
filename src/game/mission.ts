@@ -1192,7 +1192,7 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
     // Past the circle only the lens reaches it, so it has to be what the lens is on.
     if (!shot.frame && shot.radius !== undefined && distance > shot.radius) {
       if (!aimedAt(shot, ctx)) {
-        return { ok: false, reason: 'not-in-frame', message: `${target.label} is not in the picture. Point the camera at it.` }
+        return { ok: false, reason: 'not-in-frame', message: `${target.label} is not in the picture. Adjust the camera angle.` }
       }
       const y = terrainHeight(target.x, target.z, terrainTuning) + (shot.minAgl ?? missionTuning.subjectHeight)
       if (ctx.view && hiddenByGround(ctx.view, { ...target, y }, shot.radius * 2)) {
@@ -1354,7 +1354,7 @@ export function judgeSide(side: RoverSide, ctx: Pick<ShutterContext, 'x' | 'z' |
   const oz = cz - ctx.rover.z
   const where = `Move round to Percy's ${sideName(side)}.`
   if (Math.hypot(ox, oz) < framing.sideMinMetres) {
-    return { ok: false, reason: 'wrong-side', message: `You are over Percy. ${where}` }
+    return { ok: false, reason: 'wrong-side', message: `Ginny is over Percy. ${where}` }
   }
   const ahead = sideDirection(yaw, 'front')
   const left = sideDirection(yaw, 'left')
@@ -1500,8 +1500,8 @@ export function judgeFrame(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
       ok: false,
       reason: 'not-in-frame',
       message: shot.overhead
-        ? `${capital(name)} is not in the picture. Aim the camera down at it (move the mouse).`
-        : `${capital(name)} is not in the picture. Point the camera at it.`,
+        ? `${capital(name)} is not in the picture. Use the mouse to aim down.`
+        : `${capital(name)} is not in the picture. Use the mouse to aim.`,
     }
   }
   if (hiddenByGround(view, subject, size)) {

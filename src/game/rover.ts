@@ -991,7 +991,7 @@ export function roverEventNotice(event: RoverEvent): string {
   if (event.kind === 'find') return ''
   if (event.kind === 'parked') return 'Percy has parked for the sol.'
   if (event.kind === 'held') return ''
-  return 'Percy is waiting for Ginny to clear its path.'
+  return 'Percy is waiting for Ginny to clear the path.'
 }
 
 /** How far ahead the estimates look, in sols. Longer than any leg takes. */

@@ -2,7 +2,7 @@
 
 Updated Dec 24, 2026. Built upgrades are in `src/content/upgrades.json`. Rules and effects are in `src/game/upgrades.ts`. Materials: [resources.md](resources.md).
 
-An upgrade costs Insight and usually a few units of **materials** from Percy's store, which the install uses up. Buying it changes the model and the stats.
+An upgrade costs Insight and usually a few units of **materials** from Percy's store, which the install uses up. Buying it changes the model and the stats. See [Writing for Ginny](copy.md) for workshop descriptions and price labels.
 
 Upgrades help; they do not gate. Only true tools are required by missions: the scoop, the drill, the spectrometer, the winch, the landing light and the ground radar. On stock hardware the long flights are split by charging stops ([missions.md](missions.md)).
 
