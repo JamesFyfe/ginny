@@ -43,11 +43,11 @@
     "id": "scanner-2",
     "name": "Long-range scanner",
     "part": "scanner",
-    "description": "A new program for the scanner: it reaches 400 m, and the drone camera outlines deposits in their own colours. Percy sends it by radio, so there is no need to wait on the pad.",
+    "description": "A new program for the scanner: it reaches 400 m, and the onboard camera outlines deposits in their own colours. Percy sends it by radio, so there is no need to wait on the pad.",
     "cost": 45,
     "after": "ripples",
     "software": true,
-    "howTo": "Long-range scanner fitted. G now marks every deposit in sight within {range}, and the drone camera (C) outlines deposits by colour.",
+    "howTo": "Long-range scanner fitted. G now marks every deposit in sight within {range}, and the onboard camera (C) outlines deposits by colour.",
     "effects": {
       "scanRange": 400,
       "mineralFilter": 1
