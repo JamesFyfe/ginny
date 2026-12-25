@@ -23,6 +23,7 @@ import { particleTuning } from '../config/particles.ts'
 import {
   cleanTiming,
   gripperTuning,
+  installAreas,
   installTuning,
   roverAntennaTuning,
   roverArmTuning,
@@ -32,7 +33,6 @@ import {
   roverPadTuning,
   roverScienceMotion,
   roverTuning,
-  type InstallArea,
 } from '../config/rover.ts'
 import { planets } from '../config/skyBodies.ts'
 import { timeTuning } from '../config/time.ts'
@@ -49,7 +49,6 @@ import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
 import { armPathAt, armPathJoints, planArmPath, type ArmChain, type ArmPath, type ArmPlan } from '../game/armPath.ts'
-import type { UpgradePart } from '../game/upgrades.ts'
 import { animateGripper, createGripper, type Gripper } from './gripper.ts'
 import { animateWelder, createWelder, type Welder } from './welder.ts'
 import { cleaningElapsed, handOverGrip, installing, markArmReached, roverLive, roverTaskHeld } from './roverRig.ts'
@@ -57,6 +56,7 @@ import { animateChargeArm, createChargeArm, type ChargeArm } from './chargeArm.t
 import { poseChassis, rigChassis, type Chassis, type ChassisDrive } from './roverChassis.ts'
 import { animateDeckPad, fitDeckPad, type DeckPad } from './deckPad.ts'
 import { markCraftShadows } from './craftShadows.ts'
+import { softGlow } from './glow.ts'
 import { reportLoading } from '../state/loading.ts'
 
 const perseveranceUrl = modelUrl(modelFiles.perseverance)
@@ -104,10 +104,7 @@ export function Rover() {
 const installFx = (() => {
   const group = new Group()
   group.name = 'install_fx'
-  const glow = new Mesh(
-    new SphereGeometry(1, 12, 8),
-    new MeshBasicMaterial({ color: '#d8e6ff', transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false }),
-  )
+  const glow = new Mesh(new SphereGeometry(1, 16, 12), softGlow('#d8e6ff'))
   glow.visible = false
   glow.renderOrder = 3
   group.add(glow)
@@ -757,7 +754,7 @@ type Goal = {
   grit: number
   /** Fitting an upgrade: what the tool does, at which point on Ginny. */
   /** Fitting an upgrade: the gripper holds the part at `hold`, and the welder works at `spot`, its arc lit or not. */
-  install?: { hold: Vector3; spot: Vector3; waiting: boolean; holding: boolean; welding: boolean; arc: boolean }
+  install?: { hold: Vector3; spot: Vector3; waiting: boolean; holding: boolean; dummy: boolean; welding: boolean; arc: boolean }
   /** Collecting a sample: the turret holds off while the gripper goes in. */
   grip?: boolean
 }
@@ -843,7 +840,8 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
     const { shown } = arm.gripper
     const reach = fit.holding ? Math.min(1, shown.reach + dt / gripperTuning.extendSeconds) : Math.max(0, shown.reach - dt / gripperTuning.retractSeconds)
     const pose = { reach, closed: fit.holding ? 1 : 0, holding: fit.holding, done: false }
-    animateGripper(arm.gripper, arm.joints[4], fit.hold, pose, false, dt, true)
+    animateGripper(arm.gripper, arm.joints[4], fit.hold, pose, false, dt, fit.dummy)
+    arm.gripper.tube.visible = false
     animateWelder(arm.welder, arm.joints[4], fit.welding ? fit.spot : null, dt)
   } else {
     // On its way to her with a part, the fingers already have it.
@@ -1069,36 +1067,6 @@ function cleaningGoal(rig: Rig, time: number): Goal | null {
   return { target: panel, aim: goalAim, tool: 'center', twist: wobble, speed: roverArmTuning.cleanSpeed, grit: 0 }
 }
 
-const installArea: Record<UpgradePart, InstallArea> = {
-  battery: 'body',
-  antenna: 'panel',
-  solar: 'panel',
-  chargeLink: 'body',
-  coating: 'panel',
-  gyro: 'panel',
-  rotors: 'rotors',
-  longBlades: 'rotors',
-  legs: 'legs',
-  camera: 'body',
-  spectrometer: 'body',
-  scoop: 'body',
-  radar: 'body',
-  flashlight: 'body',
-  heater: 'body',
-  // The Sample rack goes on Percy's own deck; the arm still makes its passes over Ginny for now.
-  rack: 'body',
-  filter: 'body',
-  scanner: 'body',
-  motorTune: 'rotors',
-  wiper: 'panel',
-  amplifier: 'panel',
-  lens: 'body',
-  bladePitch: 'rotors',
-  sampleBox: 'body',
-  fairing: 'body',
-  windFin: 'body',
-}
-
 const installSpot = new Vector3()
 const installHold = new Vector3()
 const weldTip = new Vector3()
@@ -1108,7 +1076,7 @@ const craftQ = new Quaternion()
 function installGoal(rig: Rig, time: number): Goal | null {
   const job = installing()
   if (!job || job.software) return null
-  const spots = installTuning.spots[installArea[job.part]]
+  const spots = installTuning.spots[installAreas[job.part]]
   // Welding, the torch goes round the spots: a moment to get to each, then the arc.
   const beat = time / installTuning.stepSeconds
   const welding = !job.waiting && job.progress >= installTuning.weldFrom && job.progress < installTuning.fitFrom
@@ -1132,6 +1100,8 @@ function installGoal(rig: Rig, time: number): Goal | null {
       spot: installSpot,
       waiting: job.waiting,
       holding: job.progress < installTuning.fitFrom,
+      // Drone.tsx draws the real part from here; legs and blades have none to carry.
+      dummy: job.progress < installTuning.showFrom || job.part === 'legs' || job.part === 'rotors',
       welding,
       arc: welding && beat % 1 > installTuning.moveShare,
     },
@@ -1304,8 +1274,8 @@ function emitWeld(rig: Rig, spot: Vector3, dt: number) {
   const flicker = 0.5 + Math.random() * 0.5
   glow.visible = true
   glow.position.copy(spot)
-  glow.scale.setScalar(0.03 + flicker * 0.025)
-  ;(glow.material as MeshBasicMaterial).opacity = flicker * installTuning.weldLight * 0.5
+  glow.scale.setScalar(0.05 + flicker * 0.045)
+  glow.material.opacity = flicker * installTuning.weldLight * 0.5
 
   const sparks = installTuning.sparks
   const colour = installTuning.sparkColour

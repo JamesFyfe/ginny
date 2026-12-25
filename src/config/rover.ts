@@ -9,6 +9,7 @@ import { departures } from './departures.ts'
 import { areaName, percyHolds } from './holds.ts'
 import { roverPlacement } from './tuning.ts'
 import { timeTuning } from './time.ts'
+import type { UpgradePart } from '../game/upgrades.ts'
 
 export type RoverStopDef = {
   name: string
@@ -670,6 +671,9 @@ export const installTuning = {
   standoff: 0.46,
   /** The gripper has the part in place, and the welding starts, from this share of the install. */
   weldFrom: 0.1,
+  /** The real part shows in the gripper's fingers from this share, small, and is in its place, full size, by `seated`. */
+  showFrom: 0.07,
+  seated: 0.17,
   /** From this share the part is on: the gripper lets go, and both tools draw back. */
   fitFrom: 0.85,
   /** The fitting starts once the tool is this near its spot, metres, or as near as it will get. */
@@ -705,6 +709,37 @@ export const installTuning = {
 } as const
 
 export type InstallArea = keyof typeof installTuning.spots
+
+/** Which part of Ginny the arm works on for each kind of upgrade. */
+export const installAreas: Record<UpgradePart, InstallArea> = {
+  battery: 'body',
+  antenna: 'panel',
+  solar: 'panel',
+  chargeLink: 'body',
+  coating: 'panel',
+  gyro: 'panel',
+  rotors: 'rotors',
+  longBlades: 'rotors',
+  legs: 'legs',
+  camera: 'body',
+  spectrometer: 'body',
+  scoop: 'body',
+  radar: 'body',
+  flashlight: 'body',
+  heater: 'body',
+  // The Sample rack goes on Percy's own deck; the arm still makes its passes over Ginny for now.
+  rack: 'body',
+  filter: 'body',
+  scanner: 'body',
+  motorTune: 'rotors',
+  wiper: 'panel',
+  amplifier: 'panel',
+  lens: 'body',
+  bladePitch: 'rotors',
+  sampleBox: 'body',
+  fairing: 'body',
+  windFin: 'body',
+}
 
 /**
  * Cleaning Ginny's panel, in seconds: unfold and reach (as long as it takes, up to

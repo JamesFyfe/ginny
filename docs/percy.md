@@ -71,6 +71,17 @@ Science-stop rate follows mission pace: extra stops when Percy is ahead of the m
 | Toward the canyon mouth | Hematite nodules from an abrasion | Gust damper |
 | Canyon drive | Opal in a drill core | Better cells |
 
+## How Percy and Ginny move
+
+Drawing only: none of it changes the driving, the reach of the arms, the timings above or the flight model. Numbers are in `src/config/rover.ts` and `droneVisual.motion` (`src/config/tuning.ts`); the maths is in `src/game/motion.ts`, `rockerBogie.ts`, `scienceMotion.ts`, `mastLook.ts` and `craftMotion.ts`, with tests.
+
+- **Suspension and wheels.** The rockers, bogies and differential bar follow the ground under each wheel, the four corner wheels steer into bends on their forks, and outer wheels roll farther. The body leans a little on starting and stopping. Stuck on the ramp, the left front wheel sinks, slips and throws dust.
+- **Mast.** The head turns on motors that speed up and slow down: panoramas while driving, a mosaic at science stops, a look at Ginny as she takes off or comes in, a nod once she has handed over a sample. The high-gain antenna follows Earth.
+- **Science stops.** The drill sits down on its prongs, the bit spins and feeds in with grit coming off, then it draws back and a puff of gas clears the hole. The close-up camera focuses in and out.
+- **Ginny.** Blades droop at rest, straighten and cone up with the lift, change pitch with the collective, and fade into a blur; the discs lean with the stick. Her legs give on landing, the frame shakes as the rotors run up, and the antennas sway. The scoop digs and the drill bites in. The landing light takes half a second to warm up.
+- **Status light** on the back edge of her panel: green blinks when landed, slow amber while charging, white double flashes in flight, quick red under 20% battery.
+- **Fitting a part.** The gripper brings it over, it slides into its place, and the welder joins it on. Blades and legs change on the spot.
+
 ## Lab
 
 Built in `src/game/lab.ts`; tests in `lab.test.ts`.

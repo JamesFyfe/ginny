@@ -13,7 +13,6 @@ import {
   Matrix3,
   Matrix4,
   Mesh,
-  MeshBasicMaterial,
   MeshStandardMaterial,
   Quaternion,
   SphereGeometry,
@@ -25,16 +24,21 @@ import { breakPartIds, legIds, partPivotOffset, partScale, type BreakPartId } fr
 import type { FlightState } from '../game/flight.ts'
 import { quatRotate } from '../game/quat.ts'
 import { modelFiles, modelUrl, rotorNames } from '../config/models.ts'
-import { roverChargeArmTuning } from '../config/rover.ts'
+import { installAreas, installTuning, roverChargeArmTuning } from '../config/rover.ts'
 import { dustTuning } from '../config/campaign.ts'
 import { droneVisual, terrainTuning } from '../config/tuning.ts'
-import { type UpgradePart } from '../game/upgrades.ts'
+import { smooth } from '../game/motion.ts'
+import { batteryFraction } from '../game/power.ts'
+import { powerFor, upgradeById, type UpgradePart } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { reportLoading } from '../state/loading.ts'
 import { makeDustTextures } from './dustTexture.ts'
 import { useFlightHud } from './hud.ts'
-import { cleaningRemoved, installing } from './roverRig.ts'
-import { sampleArmReach } from './sampleArm.ts'
+import { particleTuning } from '../config/particles.ts'
+import { createGinnyMotion, rigWhip, type GinnyMotion, type StatusLight, type Whip } from './ginnyMotion.ts'
+import { emitCount, emitParticle } from './particlePool.ts'
+import { cleaningRemoved, installing, roverLive } from './roverRig.ts'
+import { sampleArmReach, sampleArmWork } from './sampleArm.ts'
 import { markCraftShadows } from './craftShadows.ts'
 import { terrainHeight } from '../game/terrain.ts'
 
@@ -56,9 +60,6 @@ type PartRest = {
   scale: Vector3
 }
 
-const blurGeometry = new CircleGeometry(droneVisual.rotorRadius, 40)
-blurGeometry.rotateY(Math.PI / 2)
-
 const pivotOffsets = Object.fromEntries(breakPartIds.map((id) => [id, partPivotOffset(id)])) as Record<
   BreakPartId,
   ReturnType<typeof partPivotOffset>
@@ -72,10 +73,7 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
   const parts = useRef(new Map<BreakPartId, PartRest>())
   const upper = model.getObjectByName(rotorNames.upper)
   const lower = model.getObjectByName(rotorNames.lower)
-  const upperBlur = useRef<MeshBasicMaterial>(null)
-  const lowerBlur = useRef<MeshBasicMaterial>(null)
-  const upperBlurMesh = useRef<Mesh | null>(null)
-  const lowerBlurMesh = useRef<Mesh | null>(null)
+  const motion = useRef<GinnyMotion | null>(null)
   const ownedKey = useCampaign((state) => idsKey(state.live.owned))
   // With the upgrade Percy is fitting right now: its hardware grows in as the install runs.
   const fittingKey = useCampaign((state) =>
@@ -99,26 +97,17 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
       })
     }
     parts.current = saved
-    const created = [upper, lower].flatMap((rotor) => (rotor ? [attachBlur(rotor)] : []))
-    upperBlur.current = created[0]?.material ?? null
-    lowerBlur.current = created[1]?.material ?? null
-    upperBlurMesh.current = created[0] ?? null
-    lowerBlurMesh.current = created[1] ?? null
+    const moving = createGinnyMotion(model, upper, lower)
+    motion.current = moving
     return () => {
+      motion.current = null
+      moving.dispose()
       for (const rest of saved.values()) {
         rest.parent.add(rest.object)
         rest.object.position.copy(rest.position)
         rest.object.quaternion.copy(rest.quaternion)
         rest.object.scale.copy(rest.scale)
       }
-      for (const disc of created) {
-        disc.removeFromParent()
-        disc.material.dispose()
-      }
-      upperBlur.current = null
-      lowerBlur.current = null
-      upperBlurMesh.current = null
-      lowerBlurMesh.current = null
     }
   }, [model, upper, lower])
 
@@ -185,69 +174,72 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
     const dt = useFlightHud.getState().paused ? 0 : frameDt
     // While Percy's puff is running the panel clears gradually; the campaign value drops at its end.
     dust.current?.show(useCampaign.getState().live.panelDust * (1 - cleaningRemoved()))
-    const damage = flight.current.damage
-    const loose = new Set(damage.debris.map((piece) => piece.part))
+    const state = flight.current
+    const { debris } = state.damage
     // The fuselage is the parent of the other parts. Detach those first.
-    for (const id of breakPartIds) {
-      if (id === 'body') continue
-      placePart(parts.current.get(id), loose.has(id), damage.debris.find((piece) => piece.part === id), world)
-    }
-    placePart(
-      parts.current.get('body'),
-      loose.has('body'),
-      damage.debris.find((piece) => piece.part === 'body'),
-      world,
-    )
+    for (const id of breakPartIds) if (id !== 'body') placePart(parts.current.get(id), pieceOf(debris, id), world)
+    placePart(parts.current.get('body'), pieceOf(debris, 'body'), world)
 
-    const speed = flight.current.crashed ? 0 : (rotorSpeed.current ?? 0)
-    const step = speed * droneVisual.spin * dt
-    if (upper && !loose.has('rotor_upper')) upper.rotateX(step)
-    if (lower && !loose.has('rotor_lower')) lower.rotateX(step)
-
-    // Upgrade hardware: grow the part being fitted, stretch long blades, spin the gyro.
+    const speed = state.crashed ? 0 : (rotorSpeed.current ?? 0)
+    // Upgrade hardware: bring in the part being fitted, stretch long blades, spin the gyro.
     const fit = fitted.current
+    let span = 1
     if (fit) {
       const job = installing()
-      const growth = (id: string) =>
-        job && !job.repair && job.id === id ? smooth((job.progress - upgradeLook.growFrom) / (upgradeLook.growTo - upgradeLook.growFrom)) : 1
+      const fitting = job && !job.repair ? job : null
+      const share = fitting ? smooth((fitting.progress - upgradeLook.growFrom) / (upgradeLook.growTo - upgradeLook.growFrom)) : 1
       for (const [id, meshes] of fit.meshes) {
-        const g = id === fixedMeshes ? 1 : growth(id)
-        for (const mesh of meshes) {
-          mesh.visible = g > 0.01
-          mesh.scale.setScalar(Math.max(g, 0.01))
-        }
+        if (id !== fixedMeshes) for (const mesh of meshes) bringIn(mesh, fitting?.id === id ? fitting.progress : 1)
       }
-      const long = fit.longBlades ? 1 + (upgradeLook.longBlades.scale - 1) * growth('rotors-long') : 1
-      const tips = fit.rotorTips ? 1 + (upgradeLook.rotors2.tipScale - 1) * growth('rotors-motors') : 1
-      const blade = long * tips
-      for (const [rotor, id] of [[upper, 'rotor_upper'], [lower, 'rotor_lower']] as const) {
-        const rest = parts.current.get(id)
-        if (!rotor || !rest || loose.has(id)) continue
-        // Blades run along the rotor's z: stretch the span, keep the chord.
-        rotor.scale.set(rest.scale.x, rest.scale.y, rest.scale.z * blade)
-      }
-      upperBlurMesh.current?.scale.set(1, blade, blade)
-      lowerBlurMesh.current?.scale.set(1, blade, blade)
+      for (const tint of fit.tints) tint.material.color.copy(tint.from).lerp(tint.to, share)
+      const grown = (id: string) => (fitting?.id === id ? share : 1)
+      const long = fit.longBlades ? 1 + (upgradeLook.longBlades.scale - 1) * grown('rotors-long') : 1
+      const tips = fit.rotorTips ? 1 + (upgradeLook.rotors2.tipScale - 1) * grown('rotors-motors') : 1
+      span = long * tips
+      stretchRotor(upper, parts.current.get('rotor_upper'), pieceOf(debris, 'rotor_upper') != null, span)
+      stretchRotor(lower, parts.current.get('rotor_lower'), pieceOf(debris, 'rotor_lower') != null, span)
       // The reaction wheel idles slowly and runs up with the rotors.
       for (const wheel of fit.spinners) wheel.rotation.y += (1.5 + speed * 30) * dt
-      if (fit.arm) poseSampleArm(fit.arm, sampleArmReach())
+      if (fit.arm) poseSampleArm(fit.arm, sampleArmReach(), sampleArmWork(), dt)
     }
-    if (upperBlur.current) upperBlur.current.opacity = loose.has('rotor_upper') ? 0 : speed * 0.22
-    if (lowerBlur.current) lowerBlur.current.opacity = loose.has('rotor_lower') ? 0 : speed * 0.22
+    motion.current?.update({
+      dt,
+      state,
+      rotorSpeed: speed,
+      span,
+      whips: fit?.whips ?? noWhips,
+      status: statusOf(state),
+    })
   })
 
   return <primitive object={model} />
 }
 
-function placePart(
-  rest: PartRest | undefined,
-  loose: boolean,
-  piece: FlightState['damage']['debris'][number] | undefined,
-  world: Object3D,
-) {
+type Piece = FlightState['damage']['debris'][number]
+
+const noWhips: readonly Whip[] = []
+
+/** The broken-off piece a part has become, or undefined while it is still on her. */
+function pieceOf(debris: readonly Piece[], id: BreakPartId): Piece | undefined {
+  for (const piece of debris) if (piece.part === id) return piece
+  return undefined
+}
+
+/** What Ginny's status light says. */
+function statusOf(state: FlightState): StatusLight {
+  const { live } = useCampaign.getState()
+  if (batteryFraction(live.batteryWh, powerFor(live)) < lowBattery && roverLive.percyWatts <= 0) return 'low'
+  if (state.airborne) return 'flying'
+  return roverLive.percyWatts > 0 ? 'charging' : 'ready'
+}
+
+/** Below this share of a full pack the light turns red. */
+const lowBattery = 0.2
+
+function placePart(rest: PartRest | undefined, piece: Piece | undefined, world: Object3D) {
   if (!rest) return
   const { object } = rest
-  if (loose && piece) {
+  if (piece) {
     if (object.parent !== world) world.attach(object)
     const offset = quatRotate(piece.quat, pivotOffsets[piece.part])
     const scale = partScale(piece.part)
@@ -264,22 +256,29 @@ function placePart(
   }
 }
 
-function attachBlur(rotor: Object3D): Mesh<CircleGeometry, MeshBasicMaterial> {
-  const mesh = new Mesh(
-    blurGeometry,
-    new MeshBasicMaterial({
-      color: '#ffffff',
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      side: DoubleSide,
-    }),
-  )
-  mesh.position.copy(rotor.position)
-  mesh.quaternion.copy(rotor.quaternion)
-  mesh.renderOrder = 1
-  rotor.parent?.add(mesh)
-  return mesh
+/** Blades run along the rotor's z: stretch the span, keep the chord. */
+function stretchRotor(rotor: Object3D | undefined, rest: PartRest | undefined, loose: boolean, span: number) {
+  if (rotor && rest && !loose) rotor.scale.set(rest.scale.x, rest.scale.y, rest.scale.z * span)
+}
+
+/**
+ * A new part on its way onto Ginny, `progress` through the install: it comes in small in the
+ * gripper's fingers, where the arm holds it, slides into its place as it opens out, and is
+ * there by the time the welder gets going. Parts with nowhere to come from grow on the spot.
+ */
+function bringIn(mesh: Mesh, progress: number) {
+  const coming = mesh.userData.coming as { seat: Vector3; slide: Vector3 } | undefined
+  const { showFrom, seated } = installTuning
+  const share = coming
+    ? smooth((progress - showFrom) / (seated - showFrom))
+    : smooth((progress - upgradeLook.growFrom) / (upgradeLook.growTo - upgradeLook.growFrom))
+  mesh.visible = coming ? progress > showFrom : share > 0.01
+  if (coming) {
+    // Scaled about its attach point, so a part made of several pieces stays together.
+    const size = 0.3 + 0.7 * share
+    mesh.scale.setScalar(size)
+    mesh.position.copy(coming.seat).multiplyScalar(size).addScaledVector(coming.slide, 1 - share)
+  } else mesh.scale.setScalar(Math.max(share, 0.01))
 }
 
 /*
@@ -342,6 +341,8 @@ const upgradeLook = {
     radii: [0.0085, 0.007, 0.0055, 0.0042],
     out: 0.25,
     cup: [0.03, 0.016, 0.034],
+    /** On the ground: how far the drill bites in, metres, and its turns; how far the scoop tips to dig and curls up after, radians. */
+    work: { drillFeed: 0.016, drillTurns: 7, dig: 0.65, curl: -0.75 },
     color: '#b8bcc2',
     knobColor: '#6d7480',
   },
@@ -538,12 +539,6 @@ function parseIds(key: string): Set<string> {
 }
 const coatingColor = new Color(upgradeLook.coating.color)
 
-/** 0..1 eased in and out. */
-function smooth(t: number): number {
-  const x = Math.min(1, Math.max(0, t))
-  return x * x * (3 - 2 * x)
-}
-
 type FittedUpgrades = {
   /** Hardware meshes per upgrade id, so the one being fitted can grow in; the rest under `fixedMeshes`. */
   meshes: Map<string, Mesh[]>
@@ -555,10 +550,14 @@ type FittedUpgrades = {
   spinners: Object3D[]
   /** The sample arm's joints, when the Sample scoop is on. */
   arm: SampleArmRig | null
+  /** Antenna masts, which sway. */
+  whips: Whip[]
+  /** Colours the part being fitted changes, from and to. */
+  tints: { material: MeshStandardMaterial; from: Color; to: Color }[]
   dispose: () => void
 }
 
-type SampleArmRig = { anchor: Object3D; pivot: Object3D; sections: Mesh[]; tip: Object3D }
+type SampleArmRig = { anchor: Object3D; pivot: Object3D; sections: Mesh[]; tip: Object3D; bit: Object3D | null; carry: { value: number } }
 
 const boneAxis = new Vector3(0, -1, 0)
 const armSide = new Vector3(0, 0, 1)
@@ -571,8 +570,10 @@ const armToTarget = new Vector3()
  * Poses the telescoping sample arm `reach` of the way (0 stowed, 1 on the ground).
  * It aims from the knob at the ground beside and below it, and the sections slide
  * out to cover `reach` of the distance, the widest first. Stowed, only the knob shows.
+ * On the ground the tool works (`work`, 0..1): the drill turns and bites in, the scoop digs
+ * and curls up with its load, and a little dust comes off.
  */
-function poseSampleArm(arm: SampleArmRig, reach: number) {
+function poseSampleArm(arm: SampleArmRig, reach: number, work: number, dt: number) {
   const { anchor, pivot, sections, tip } = arm
   const out = reach > 0.001
   for (const section of sections) section.visible = out
@@ -600,6 +601,50 @@ function poseSampleArm(arm: SampleArmRig, reach: number) {
     section.scale.set(1, Math.max(0.001, span / scoopLook.section), 1)
   })
   tip.position.set(0, -length, 0)
+  const { drillFeed, drillTurns, dig, curl } = scoopLook.work
+  if (arm.bit) {
+    tip.position.y -= Math.sin(work * Math.PI) * drillFeed
+    arm.bit.rotation.y = smooth(work) * drillTurns * Math.PI * 2
+  } else {
+    // Mouth down into the soil, then curled up to hold what it took until it is back.
+    const digging = work <= 0 ? 0 : work < 0.4 ? smooth(work / 0.4) * dig : dig + (curl - dig) * smooth((work - 0.4) / 0.6)
+    tip.rotation.set(digging, 0, 0)
+  }
+  if (work > 0 && work < 1) sampleDust(armTarget.applyMatrix4(anchor.matrixWorld), arm.carry, dt)
+}
+
+/** A little dust where the sample tool works the ground. */
+function sampleDust(at: Vector3, carry: { value: number }, dt: number) {
+  const puff = particleTuning.sampleDust
+  const { dust } = particleTuning
+  for (let i = emitCount(puff.rate, dt, carry); i > 0; i -= 1) {
+    const angle = Math.random() * Math.PI * 2
+    emitParticle({
+      x: at.x,
+      y: at.y,
+      z: at.z,
+      vx: Math.cos(angle) * puff.speed,
+      vy: 0.1 + Math.random() * 0.2,
+      vz: Math.sin(angle) * puff.speed,
+      life: puff.life * (0.6 + Math.random() * 0.8),
+      size: puff.size,
+      grow: puff.grow,
+      r: dust.r,
+      g: dust.g,
+      b: dust.b,
+      alpha: puff.alpha,
+      drag: 1.8,
+      rise: -0.08,
+      dusty: true,
+      flat: 0.7,
+    })
+  }
+}
+
+/** An attach point's place in the model's frame, metres from her feet. */
+function anchorAt(model: Object3D, anchor: Object3D): Vector3 {
+  model.updateMatrixWorld(true)
+  return model.worldToLocal(anchor.getWorldPosition(new Vector3()))
 }
 
 const legRelative = new Matrix4()
@@ -656,7 +701,7 @@ function hang(leg: Object3D, mesh: Mesh, position: Vector3, quaternion: Quaterni
 /**
  * Puts on the hardware for the owned upgrade ids, and for `withFitting`, the
  * ids counting the upgrade Percy is fitting now (its new hardware grows in).
- * Tints only change once a part is owned.
+ * Tints change over as the welder works.
  */
 function fitUpgrades(
   model: Object3D,
@@ -669,6 +714,12 @@ function fitUpgrades(
   const added: Mesh[] = []
   const spinners: Object3D[] = []
   const joints: Object3D[] = []
+  const whips: Whip[] = []
+  const sway = (mesh: Mesh | null) => {
+    // One being fitted is still in the gripper's fingers.
+    const whip = mesh && !mesh.userData.coming ? rigWhip(model, mesh, new Vector3()) : null
+    if (whip) whips.push(whip)
+  }
   /** Meshes for an upgrade already owned stay fixed; the one being fitted grows in. */
   const keep = (id: string, mesh: Mesh) => {
     mesh.castShadow = true
@@ -684,6 +735,13 @@ function fitUpgrades(
     if (!anchor) return null
     mesh.position.set(offset[0] ?? 0, offset[1] ?? 0, offset[2] ?? 0)
     anchor.add(mesh)
+    const area = upgradeById(id)?.part
+    if (!owned.has(id) && area && installAreas[area] !== 'rotors' && installAreas[area] !== 'legs') {
+      // The attach points are level and in metres, so the gripper's spot is a plain step away.
+      const spot = installTuning.spots[installAreas[area]][0]
+      const slide = new Vector3(spot.x, spot.y, spot.z).sub(anchorAt(model, anchor)).clampLength(0, 0.2)
+      mesh.userData.coming = { seat: mesh.position.clone(), slide }
+    }
     return keep(id, mesh)
   }
   // Battery packs, one list so the heater can wrap each.
@@ -720,16 +778,16 @@ function fitUpgrades(
     }
   }
   if (has('antenna-mast')) {
-    fit('antenna-mast', 'attach_solar', new Mesh(mastGeometry, antennaMaterial), [0, 0, 0])
-    fit('antenna-mast', 'attach_solar', new Mesh(tipGeometry, antennaMaterial), [0, upgradeLook.antenna.height, 0])
+    sway(fit('antenna-mast', 'attach_solar', new Mesh(mastGeometry, antennaMaterial), [0, 0, 0]))
+    sway(fit('antenna-mast', 'attach_solar', new Mesh(tipGeometry, antennaMaterial), [0, upgradeLook.antenna.height, 0]))
   }
   if (has('antenna-power')) {
     const mastTop = has('antenna-mast') ? upgradeLook.antenna.height : antenna2.height
     if (!has('antenna-mast')) {
-      fit('antenna-power', 'attach_solar', new Mesh(mast2Geometry, antenna2Material), [0, 0, 0])
+      sway(fit('antenna-power', 'attach_solar', new Mesh(mast2Geometry, antenna2Material), [0, 0, 0]))
     }
     fit('antenna-power', 'attach_solar', new Mesh(transmitterGeometry, transmitterMaterial), [0.03, 0.01, 0])
-    fit('antenna-power', 'attach_solar', new Mesh(barGeometry, antenna2Material), [0, mastTop, 0])
+    sway(fit('antenna-power', 'attach_solar', new Mesh(barGeometry, antenna2Material), [0, mastTop, 0]))
   }
   if (has('solar-wide')) {
     fit('solar-wide', 'attach_solar', new Mesh(solarGeometry, solarMaterial), upgradeLook.solar.offset)
@@ -837,18 +895,20 @@ function fitUpgrades(
     })
     const tip = new Group()
     tip.visible = false
+    let bit: Mesh | null = null
     if (has('sampler-1')) {
       // Drill sampler: the coring bit sits on the scoop arm, not as a separate hanging tool.
       const head = keep('sampler-1', new Mesh(drillBodyGeometry, drillMaterial))
       tip.add(head)
-      head.add(keep('sampler-1', new Mesh(drillBitGeometry, drillBitMaterial)))
+      bit = keep('sampler-1', new Mesh(drillBitGeometry, drillBitMaterial))
+      head.add(bit)
     } else {
       tip.add(keep('scoop-1', new Mesh(scoopCupGeometry, scoopMaterial)))
     }
     pivot.add(tip)
     sampleAnchor.add(pivot)
     joints.push(knob, pivot)
-    arm = { anchor: sampleAnchor, pivot, sections, tip }
+    arm = { anchor: sampleAnchor, pivot, sections, tip, bit, carry: { value: 0 } }
   }
   if (has('radar-1')) {
     const plate = fit('radar-1', 'attach_radar', new Mesh(radarGeometry, radarMaterial), radarLook.offset)
@@ -893,9 +953,17 @@ function fitUpgrades(
 
   // Tints: swap in tinted copies and put the originals back on cleanup.
   const swapped: { mesh: Mesh; original: Material | Material[] }[] = []
-  const efficient = owned.has('rotors-1')
-  const motors = owned.has('rotors-motors')
-  const carbon = owned.has('rotors-carbon')
+  const efficient = has('rotors-1')
+  const motors = has('rotors-motors')
+  const carbon = has('rotors-carbon')
+  const tints: FittedUpgrades['tints'] = []
+  /** The colour with only the parts already on, for the one being fitted to come from. */
+  const paint = (color: Color, on: (id: string) => boolean) => {
+    if (on('rotors-1')) color.lerp(tintColors.rotors!, 0.6)
+    if (on('rotors-motors')) color.lerp(rotors2Color, 0.45)
+    if (on('rotors-carbon')) color.lerp(carbonColor, 0.75)
+    return color
+  }
   if (efficient || motors || carbon) {
     for (const rotor of rotors) {
       rotor?.traverse((child) => {
@@ -905,9 +973,9 @@ function fitUpgrades(
           const copy = material.clone()
           const color = (copy as Partial<MeshStandardMaterial>).color
           if (color instanceof Color) {
-            if (efficient) color.lerp(tintColors.rotors!, 0.6)
-            if (motors) color.lerp(rotors2Color, 0.45)
-            if (carbon) color.lerp(carbonColor, 0.75)
+            const from = paint(color.clone(), (id) => owned.has(id))
+            paint(color, has)
+            if (!from.equals(color)) tints.push({ material: copy as MeshStandardMaterial, from, to: color.clone() })
           }
           return copy
         }
@@ -936,6 +1004,8 @@ function fitUpgrades(
     rotorTips: has('rotors-motors'),
     spinners,
     arm,
+    whips,
+    tints,
     dispose() {
       for (const mesh of added) mesh.removeFromParent()
       for (const joint of joints) joint.removeFromParent()

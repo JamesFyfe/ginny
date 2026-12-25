@@ -1,13 +1,16 @@
-import { useMemo } from 'react'
-import { AdditiveBlending, ConeGeometry, DoubleSide, Object3D } from 'three'
+import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
+import { AdditiveBlending, Color, ConeGeometry, DoubleSide, Object3D, type Mesh, type MeshBasicMaterial, type SpotLight } from 'three'
 import { lightShining } from '../game/campaign.ts'
+import { approach } from '../game/motion.ts'
 import { useCampaign } from '../state/campaign.ts'
 
 /**
  * Ginny's landing light: a spot under the body, aimed ahead and down, with a
  * faint glow cone so it reads in the air. Lives in a group FlightWorld moves
  * with the craft each frame (forward is -z, up is +y in that frame). On only
- * while the light is fitted and switched on (L).
+ * while the light is fitted and switched on (L). The filament takes a moment to come up,
+ * from a dull orange to white, and dies away faster.
  */
 const landingLightTuning = {
   /** Under the body, a little forward, m. */
@@ -25,10 +28,21 @@ const landingLightTuning = {
   /** The visible glow cone: length, m, and opacity at the lamp. */
   coneLength: 6,
   coneOpacity: 0.09,
+  /** How quickly the filament heats and cools, 1/s, and its colour while still dull. */
+  warm: 5,
+  cool: 14,
+  dull: '#ff8a3a',
 } as const
 
+const white = new Color(landingLightTuning.color)
+const dull = new Color(landingLightTuning.dull)
+const glow = new Color()
+
 export function LandingLight() {
-  const on = useCampaign((state) => lightShining(state.live))
+  const spot = useRef<SpotLight>(null)
+  const beam = useRef<Mesh>(null)
+  const bulb = useRef<Mesh>(null)
+  const heat = useRef(0)
   const target = useMemo(() => new Object3D(), [])
   const t = landingLightTuning
   const aim = useMemo(() => [0, -Math.sin(t.dip) * 10, -Math.cos(t.dip) * 10] as const, [t.dip])
@@ -40,15 +54,36 @@ export function LandingLight() {
     return geometry
   }, [t.angle, t.coneLength])
 
+  useFrame((_, dt) => {
+    const on = lightShining(useCampaign.getState().live)
+    const goal = on ? 1 : 0
+    if (heat.current === goal && beam.current?.visible === on) return
+    heat.current += (goal - heat.current) * approach(on ? t.warm : t.cool, dt)
+    if (Math.abs(goal - heat.current) < 0.004) heat.current = goal
+    if (!spot.current || !beam.current || !bulb.current) return
+    // Light rises much faster than heat does.
+    const lit = heat.current ** 3
+    glow.copy(dull).lerp(white, heat.current ** 2)
+    spot.current.intensity = t.intensity * lit
+    spot.current.color.copy(glow)
+    const haze = beam.current.material as MeshBasicMaterial
+    haze.opacity = t.coneOpacity * lit
+    haze.color.copy(glow)
+    ;(bulb.current.material as MeshBasicMaterial).color.copy(glow).multiplyScalar(0.05 + 0.95 * heat.current)
+    beam.current.visible = heat.current > 0
+    bulb.current.visible = heat.current > 0
+  })
+
   // The spot stays in the scene at zero when off: adding and removing a light recompiles every material.
   return (
     <group position={t.position}>
       <primitive object={target} position={aim} />
       {/* The target sits in the same rig, so the scene's matrix update keeps the beam on the aim. */}
       <spotLight
+        ref={spot}
         target={target}
         color={t.color}
-        intensity={on ? t.intensity : 0}
+        intensity={0}
         distance={t.distance}
         decay={t.decay}
         angle={t.angle}
@@ -56,7 +91,7 @@ export function LandingLight() {
         castShadow={false}
       />
       {/* Pitched so the cone's -y axis runs along the aim: dip below the nose (-z). */}
-      <mesh visible={on} geometry={cone} rotation={[Math.PI / 2 - t.dip, 0, 0]} renderOrder={3} frustumCulled={false}>
+      <mesh ref={beam} visible={false} geometry={cone} rotation={[Math.PI / 2 - t.dip, 0, 0]} renderOrder={3} frustumCulled={false}>
         <meshBasicMaterial
           color={t.color}
           transparent
@@ -68,7 +103,7 @@ export function LandingLight() {
           side={DoubleSide}
         />
       </mesh>
-      <mesh visible={on} position={[0, -0.01, 0]}>
+      <mesh ref={bulb} visible={false} position={[0, -0.01, 0]}>
         <sphereGeometry args={[0.025, 10, 8]} />
         <meshBasicMaterial color={t.color} toneMapped={false} />
       </mesh>

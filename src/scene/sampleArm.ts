@@ -32,6 +32,12 @@ export function sampleArmReach(at = now()): number {
   return ease(1 - (t - out - hold) / back)
 }
 
+/** How far through its work on the ground the tool is, 0..1; 0 on the way out, 1 on the way back. */
+export function sampleArmWork(at = now()): number {
+  if (startedAt == null) return 0
+  return Math.min(1, Math.max(0, (at - startedAt - sampleArmTiming.out) / sampleArmTiming.hold))
+}
+
 function ease(x: number): number {
   const t = Math.min(1, Math.max(0, x))
   return t * t * (3 - 2 * t)

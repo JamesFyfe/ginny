@@ -47,6 +47,8 @@ export const particleTuning = {
   rockDust: { rate: 46, speed: 0.35, size: 0.05, grow: 6, alpha: 0.1, life: 1.8 },
   /** Cuttings blown off the rock between rounds of the drill. */
   clearing: { rate: 95, speed: 1.5, size: 0.05, grow: 6, alpha: 0.17, life: 1 },
+  /** Off the ground as Ginny's scoop or drill takes a sample. */
+  sampleDust: { rate: 40, speed: 0.22, size: 0.04, grow: 5, alpha: 0.16, life: 0.9 },
   /** Dust off Percy's treads: a faint trail rolling, thrown back harder when a wheel slips. */
   wheelDust: { speed: 0.12, slipSpeed: 1.1, lift: 0.08, slipLift: 0.9, life: 1.5, size: 0.14, grow: 2.6, alpha: 0.13 },
 } as const

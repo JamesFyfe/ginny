@@ -262,6 +262,32 @@ export const droneVisual = {
    * housing is hidden in the scene because it still reads as a pale ring.
    */
   cameraSeat: 0.014,
+  /** Her small motions (src/game/craftMotion.ts, src/scene/ginnyMotion.ts). Metres, radians and seconds. */
+  motion: {
+    /**
+     * The rotors coast down: share of their speed lost a second, and a steady drag that stops them.
+     * `struck` is how quickly a crash stops them, 1/s.
+     */
+    coast: { drag: 1.3, friction: 0.07, struck: 7 },
+    /** Blade tips: how far they hang at rest and bend up at full speed. `pitch` is how far the blades turn with full collective. */
+    blades: { droop: 0.02, cone: 0.026, pitch: 0.16 },
+    /** The rotor discs lean ahead of the craft with the stick, radians at full stick, and how quickly, 1/s. */
+    disc: { lean: 0.06, rate: 14 },
+    /** Shaking on the ground as the rotors run up: at this rotor speed, this wide, metres and radians at its worst. */
+    shake: { at: 0.2, width: 0.1, trace: 0.05, metres: 0.0011, tilt: 0.0045 },
+    /** Between these rotor speeds the blades turn into a blur, keeping `bladeSolid` of themselves. */
+    blur: { from: 0.18, to: 0.62, bladeSolid: 0.2, opacity: 0.5, exposure: 0.022 },
+    /**
+     * Her legs are springs. `hang` is how far they stretch with no weight on them; a landing
+     * squashes them by `kick` of its speed, at most `most`; the swing is `rate`, rad/s, and
+     * `damping` a share of critical.
+     */
+    legs: { hang: 0.007, kick: 0.45, most: 0.034, rate: 24, damping: 0.34 },
+    /** Whip antennas: radians per m/s² of the craft's push, their swing, rad/s, and damping. */
+    whip: { push: 0.012, rate: 30, damping: 0.13, most: 0.3, shake: 0.05 },
+    /** The status light on the back edge of the panel: seconds between blinks, and how long one lasts. */
+    led: { every: 2.6, blink: 0.14, size: 0.004, glow: 0.018 },
+  },
 } as const
 
 /**
