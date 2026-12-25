@@ -643,7 +643,7 @@ export const mapLayout: MapLayout = {
   },
   pads: [
     // Somewhere to set down on top of the butte, and on the shore hill's cap.
-    { name: 'Butte summit', at: [-605, 644], radius: 12, top: 112 },
+    { name: 'Butte summit', at: [-598, 688], radius: 12, top: 115.5 },
     { name: 'Shore hill cap', at: [-1154, 1459], radius: 12, top: 59.6 },
     // The alcove: a notch in the Narrows' north wall at the entrance, 3 m above the floor.
     { name: 'Alcove', at: [1045.4, 1862.2], radius: 9, top: 51.9 },

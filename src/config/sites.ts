@@ -46,7 +46,7 @@ export const sites = {
   'float-rock': { id: 'float-rock', label: 'Float rock', kind: 'float-rock', x: -130, z: -400 },
   // The hills through the volcano. Terrain features use the relief from config/map.ts.
   // The way out for the river, seen from the top of the butte.
-  'butte-summit': { id: 'butte-summit', label: 'Butte summit', kind: 'feature', x: -605, z: -644 },
+  'butte-summit': { id: 'butte-summit', label: 'Butte summit', kind: 'feature', x: -598, z: -688 },
   'canyon-mouth': { id: 'canyon-mouth', label: 'Canyon mouth', kind: 'feature', x: -100, z: -1615 },
   // At the foot of the hill, 14 m from Percy's track.
   'knoll-top': { id: 'knoll-top', label: 'Pebble patch', kind: 'feature', x: -430, z: -720 },
