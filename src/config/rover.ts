@@ -9,6 +9,7 @@ import { departures } from './departures.ts'
 import { areaName, percyHolds } from './holds.ts'
 import { roverPlacement } from './tuning.ts'
 import { timeTuning } from './time.ts'
+import type { UpgradePart } from '../game/upgrades.ts'
 
 export type RoverStopDef = {
   name: string
@@ -569,6 +570,91 @@ export const roverMastTuning = {
   glanceBearing: 1.6,
   /** Now and then it looks well behind instead. */
   lookBackChance: 0.15,
+  /** Parked, some looks round are a panorama instead: this many frames, `step` radians apart, `hold` seconds each. */
+  panorama: { chance: 0.3, frames: 5, step: 0.32, hold: 2 },
+  /** The head's motors gather speed and brake at this rate, rad/s²: it has weight. */
+  accel: 3.2,
+  /**
+   * Ginny coming or going within eventRange metres is worth a proper look even while Percy
+   * drives or works: this long after she lifts off, and for as long as she closes in faster
+   * than closingSpeed, m/s, plus landingSeconds.
+   */
+  attention: { eventRange: 28, liftoffSeconds: 6, landingSeconds: 2.5, closingSpeed: 0.4 },
+  /** At a rock: seconds watching the tool, then a grid of pictures round it, metres from the work spot (x right, z back). */
+  mosaic: {
+    watchSeconds: 11,
+    frameSeconds: 1.9,
+    frames: [
+      { x: -0.9, z: 0 },
+      { x: 0, z: -0.1 },
+      { x: 0.9, z: 0 },
+      { x: 1.4, z: -1.6 },
+      { x: 0, z: -1.8 },
+      { x: -1.4, z: -1.6 },
+    ],
+  },
+  /** Once it has Ginny's sample, or is done working on her, the head dips to her, radians and seconds. */
+  nod: { angle: 0.15, seconds: 1.5 },
+} as const
+
+/**
+ * The tool's rounds at a science stop (src/game/scienceMotion.ts), in metres and real
+ * seconds. The drill stands on its two prongs, and the bit is fed out between them;
+ * `round` is shared by coring and abrading, `depth` is how far into the rock.
+ */
+export const roverScienceMotion = {
+  round: { clear: 0.07, lower: 2.4, spinUp: 1.4, raise: 2.4, puffSeconds: 1.4, rest: 2.4 },
+  drill: { workSeconds: 18, depth: 0.05, grit: 0.55 },
+  abrade: { workSeconds: 13, depth: 0.006, grit: 1 },
+  /** How far the bit sits behind the prongs' tips when drawn in. */
+  bitBack: 0.095,
+  /** The shake of the cut through the turret, metres and rad/s. */
+  shake: 0.0012,
+  shakeRate: 58,
+  /** The bit's top speed, rad/s: slow enough to see it turn. */
+  bitSpeed: 15,
+  spindle: { radius: 0.011, length: 0.17 },
+  /** WATSON's distance from the rock: it comes in from far to near as it focuses at each spot. */
+  closeUp: { near: 0.05, far: 0.13, focusSeconds: 5, spotSeconds: roverArmTuning.proximitySeconds },
+} as const
+
+/** Percy's high-gain antenna: how far its mount turns either way, radians, how often it steps after Earth, seconds, and its motor. */
+export const roverAntennaTuning = { limit: 0.35, everySeconds: 5, speed: 0.12, accel: 0.25 } as const
+
+/**
+ * Percy's running gear (src/scene/roverChassis.ts): the rocker-bogie, the steering forks
+ * and the wheels, as measured from perseverance.glb in its own frame (x left, y up from
+ * the wheels' contact, z toward the nose), metres.
+ */
+export const roverChassisTuning = {
+  shape: {
+    rocker: { y: 0.9, z: 0.21 },
+    bogie: { y: 0.665, z: -0.54 },
+    hubY: 0.264,
+    front: 1.095,
+    middle: -0.09,
+    rear: -1.165,
+  },
+  /** The differential bar turns about the middle of the deck; its ends are joined by rods to levers on the rockers. */
+  bar: { z: -0.14, halfWidth: 0.64, leverHeight: 0.26 },
+  /** Corner wheels steer with motors: top speed, rad/s, and how fast they get to it, rad/s². */
+  steerSpeed: 0.7,
+  steerAccel: 1.8,
+  /**
+   * The body's weight as it sets off and stops: it leans back, or dips its nose, and
+   * settles. `lean` is the kick, rad/s per m/s of change; the swing is `rate`, rad/s, and
+   * `damping` a share of critical. With Ginny on the pad it leans `aboard` times as much.
+   * The mast sways `mast` times the lean on top.
+   */
+  lean: { kick: 0.13, rate: 6.5, damping: 0.32, aboard: 0.3, mast: 1.4, smooth: 9 },
+  /**
+   * Stuck on the ramp (RoverState.stuck): now and then Percy tries to drive out. The
+   * front-left wheel, dug in, slips `slipSpeed`, m/s at the tread, the others `othersShare` of it.
+   * Real seconds and metres. Only in drive hours, and only seen from within `seenWithin`.
+   */
+  stuck: { every: 8, on: 2.6, ramp: 0.7, slipSpeed: 0.9, othersShare: 0.12, sink: 0.07, heave: 0.01, seenWithin: 90 },
+  /** Puffs a second off each driving wheel at cruise, and off the slipping one. */
+  dust: { driving: 2.2, slipping: 42, seenWithin: 45 },
 } as const
 
 /** Lights Percy really carries: the white LEDs around WATSON and PIXL's flood lamps, on while it images a rock up close. */
@@ -599,6 +685,9 @@ export const installTuning = {
   standoff: 0.46,
   /** The gripper has the part in place, and the welding starts, from this share of the install. */
   weldFrom: 0.1,
+  /** The real part shows in the gripper's fingers from this share, small, and is in its place, full size, by `seated`. */
+  showFrom: 0.07,
+  seated: 0.17,
   /** From this share the part is on: the gripper lets go, and both tools draw back. */
   fitFrom: 0.85,
   /** The fitting starts once the tool is this near its spot, metres, or as near as it will get. */
@@ -634,6 +723,28 @@ export const installTuning = {
 } as const
 
 export type InstallArea = keyof typeof installTuning.spots
+
+/** Which part of Ginny the arm works on for each kind of upgrade. */
+export const installAreas: Record<UpgradePart, InstallArea> = {
+  battery: 'body',
+  antenna: 'panel',
+  solar: 'panel',
+  chargeLink: 'body',
+  coating: 'panel',
+  gyro: 'panel',
+  rotors: 'rotors',
+  legs: 'legs',
+  camera: 'body',
+  spectrometer: 'body',
+  scoop: 'body',
+  radar: 'body',
+  flashlight: 'body',
+  // The Sample rack goes on Percy's own deck; the arm still makes its passes over Ginny for now.
+  rack: 'body',
+  scanner: 'body',
+  sampleBox: 'body',
+  fairing: 'body',
+}
 
 /**
  * Cleaning Ginny's panel, in seconds: unfold and reach (as long as it takes, up to

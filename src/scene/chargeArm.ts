@@ -11,6 +11,7 @@ import {
 } from 'three'
 import { campaignTuning } from '../config/campaign.ts'
 import { roverChargeArmTuning as tuning, roverPadTuning as pad } from '../config/rover.ts'
+import { softGlow } from './glow.ts'
 import { roverLive } from './roverRig.ts'
 
 /**
@@ -47,13 +48,7 @@ const pulseMaterial = new MeshBasicMaterial({
   blending: AdditiveBlending,
   depthWrite: false,
 })
-const glowMaterial = new MeshBasicMaterial({
-  color: tuning.pulseColour,
-  transparent: true,
-  opacity: 0,
-  blending: AdditiveBlending,
-  depthWrite: false,
-})
+const glowMaterial = softGlow(tuning.pulseColour)
 
 function clonePart(parts: Object3D, name: string): Object3D {
   const source = parts.getObjectByName(name)
@@ -73,7 +68,7 @@ export function createChargeArm(root: Object3D, parts: Object3D): ChargeArm {
   aim.name = 'pad_charger_aim'
   const pin = clonePart(parts, 'pad_charger_pin')
   const plug = clonePart(parts, 'pad_charger_plug')
-  const glow = new Mesh(new SphereGeometry(1, 12, 8), glowMaterial)
+  const glow = new Mesh(new SphereGeometry(1, 16, 12), glowMaterial)
   glow.renderOrder = 3
   glow.visible = false
   const pulseGeometry = new SphereGeometry(tuning.pulseRadius, 8, 6)
@@ -211,6 +206,6 @@ function showPower(arm: ChargeArm, watts: number, length: number, time: number) 
   })
   const beat = 0.5 + 0.5 * Math.sin(time * Math.PI * 2 * tuning.glowHz * (0.7 + 0.3 * boost))
   arm.glow.position.copy(arm.plug.position).addScaledVector(localUp, tuning.plugLength)
-  arm.glow.scale.setScalar(tuning.glowRadius * (0.8 + 0.4 * beat))
-  ;(arm.glow.material as MeshBasicMaterial).opacity = 0.25 + 0.35 * beat
+  arm.glow.scale.setScalar(tuning.glowRadius * 1.5 * (0.8 + 0.4 * beat))
+  glowMaterial.opacity = 0.5 + 0.5 * beat
 }
