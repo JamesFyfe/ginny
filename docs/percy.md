@@ -81,7 +81,7 @@ Drawing only: none of it changes the driving, the reach of the arms, the timings
 - **Science stops.** The drill sits down on its prongs, the bit spins and feeds in with grit coming off, then it draws back and a puff of gas clears the hole. The close-up camera focuses in and out.
 - **Ginny.** Blades droop at rest, straighten and cone up with the lift, and change pitch with the collective; the discs lean with the stick. Her legs give on landing, the frame shakes as the rotors run up, and the antennas sway. The scoop digs and the drill bites in. The landing light takes half a second to warm up.
 - **Status light** on the back edge of her panel: green blinks when landed, slow amber while charging, white double flashes in flight, quick red under 20% battery.
-- **Fitting a part.** The gripper brings it over, it slides into its place, and the welder joins it on. Blades and legs change on the spot.
+- **Fitting a part.** The gripper brings it over, it goes round to its place, and a torch reaching in from one side welds it on. The tools stay on the near side of Ginny.
 
 ## Lab
 

@@ -15,8 +15,6 @@ export type Gripper = {
   head: Group
   fingers: Object3D[]
   tube: Group
-  /** The upgrade in its fingers while it is being fitted. */
-  part: Mesh
   /** Turret-local: its middle, the way it points when drawn in, and metres per local unit. */
   centre: Vector3
   rest: Vector3
@@ -68,11 +66,6 @@ export function createGripper(turret: Object3D, centre: Vector3, rest: Vector3, 
   tube.visible = false
   head.add(tube)
 
-  const part = new Mesh(new BoxGeometry(tuning.tubeRadius * 1.9, 0.03, 0.06), dark)
-  part.position.y = tuning.fingerLength
-  part.visible = false
-  head.add(part)
-
   group.add(rod, head)
   turret.add(group)
   const gripper: Gripper = {
@@ -81,7 +74,6 @@ export function createGripper(turret: Object3D, centre: Vector3, rest: Vector3, 
     head,
     fingers,
     tube,
-    part,
     centre: centre.clone(),
     rest: rest.clone().normalize(),
     metres,
@@ -101,7 +93,7 @@ const none = new Quaternion()
 /**
  * Pose the gripper. `pose` is the grab under way, or null: then it draws in, keeping the
  * tube only while `keep` (Percy has it, and the arm is still putting it away). `part`:
- * what it holds is the upgrade being fitted, not a sample tube.
+ * what it holds is the upgrade being fitted (Rover.tsx draws it), not a sample tube.
  */
 export function animateGripper(gripper: Gripper, turret: Object3D, box: Vector3, pose: GripPose | null, keep: boolean, dt: number, part = false) {
   const shown = gripper.shown
@@ -127,7 +119,6 @@ export function animateGripper(gripper: Gripper, turret: Object3D, box: Vector3,
     length += (Math.min(tuning.maxReach, Math.max(away, gripper.stowed)) - gripper.stowed) * shown.reach
   }
   place(gripper, aim, length)
-  gripper.part.visible = part && shown.holding
   if (part) gripper.tube.visible = false
 }
 

@@ -186,7 +186,7 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
       const fitting = job && !job.repair ? job : null
       const share = fitting ? smooth((fitting.progress - upgradeLook.growFrom) / (upgradeLook.growTo - upgradeLook.growFrom)) : 1
       for (const [id, parts] of fit.parts) {
-        if (id !== fixedParts) for (const part of parts) bringIn(part, fitting?.id === id ? fitting.progress : 1)
+        if (id !== fixedParts) for (const part of parts) bringIn(part, fitting?.id === id ? fitting.progress : 1, roverLive.partHeld)
       }
       for (const tint of fit.tints) tint.material.color.copy(tint.from).lerp(tint.to, share)
       const grown = (id: string) => (fitting?.id === id ? share : 1)

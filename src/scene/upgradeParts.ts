@@ -1,11 +1,13 @@
-import { Color, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Material, type Object3D } from 'three'
+import { Box3, Color, Group, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Material, type Object3D } from 'three'
 import { particleTuning } from '../config/particles.ts'
-import { installAreas, installTuning } from '../config/rover.ts'
+import { installAreas, installTuning, type InstallArea } from '../config/rover.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { legIds } from '../game/craft.ts'
+import { partPath } from '../game/installWork.ts'
 import { smooth } from '../game/motion.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { upgradeById } from '../game/upgrades.ts'
+import type { Vec3 } from '../game/vec.ts'
 import { rigWhip, type Whip } from './ginnyMotion.ts'
 import { materialsByName } from './materialsByName.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
@@ -29,7 +31,7 @@ export const upgradeLook = {
   coating: { color: '#5a4f9a', amount: 0.35 },
   /** Where each leg part's middle sits, as a share of the way from hip to foot. */
   legs: { fairing: 0.22, thick: 0.54, sturdy: 0.6, padHeight: 0.008 },
-  /** The install's growth runs over this share of its progress. */
+  /** Paint and blade tips change over this share of the install, and Percy's Sample rack grows in. */
   growFrom: 0.3,
   growTo: 0.85,
 } as const
@@ -86,24 +88,63 @@ export type FittedUpgrades = {
   dispose: () => void
 }
 
+/** A part as the gripper brings it: the model, its middle from its own origin, how small it is carried, and its middle once on, if it has one place. `kept`: it stays in the fingers until it is on, with nothing drawn on its way. */
+export type CarriedPart = { object: Object3D; middle: Vector3; size: number; seat: Vector3 | null; kept: boolean }
+
+/** Parts whose upgrade goes by another name in the model. */
+const carriedNames: Record<string, string> = { 'scoop-1': 'scoop-1_knob', 'sampler-1': 'sampler-1_head' }
+const partBox = new Box3()
+
+/** What the gripper carries for an upgrade, or null when there is nothing to bolt on. */
+export function carriedPart(library: Object3D, id: string): CarriedPart | null {
+  const object = library.getObjectByName(carriedNames[id] ?? id)
+  if (!object) return null
+  object.updateWorldMatrix(true, true)
+  partBox.setFromObject(object)
+  const centre = partBox.getCenter(new Vector3())
+  const extent = partBox.getSize(new Vector3())
+  const area = installAreas[upgradeById(id)?.part ?? 'battery']
+  const placed = area === 'body' || area === 'panel'
+  // The drill goes on the sample arm, which is modelled about its own end.
+  const seat = id === 'sampler-1' ? library.getObjectByName('scoop-1_knob')?.position.clone() ?? null : placed ? centre.clone() : null
+  return {
+    object,
+    middle: centre.sub(object.position),
+    size: Math.min(1, installTuning.carrySize / Math.max(extent.x, extent.y, extent.z, 1e-3)),
+    seat,
+    kept: !placed || id === 'sampler-1',
+  }
+}
+
+/** A part on its way: its own place and its anchor's in the model's frame, and the carried part it moves with. */
+type Coming = { place: Vector3; at: Vector3; origin: Vector3; lead: CarriedPart; area: InstallArea }
+
 /**
- * A new part on its way onto Ginny, `progress` through the install: it comes in small in the
- * gripper's fingers, where the arm holds it, slides into its place as it opens out, and is
- * there by the time the welder gets going. Parts with nowhere to come from grow on the spot.
+ * A new part on its way onto Ginny, `progress` through the install: it leaves the gripper's
+ * fingers at `held`, goes round to its place, opening out if it was carried small, and is
+ * there by the time the welder gets going. Parts with no one place grow where they go.
  */
-export function bringIn(mesh: Object3D, progress: number) {
-  const coming = mesh.userData.coming as { seat: Vector3; slide: Vector3 } | undefined
+export function bringIn(mesh: Object3D, progress: number, held: Vec3) {
+  const coming = mesh.userData.coming as Coming | undefined
   const { showFrom, seated } = installTuning
-  const share = coming
-    ? smooth((progress - showFrom) / (seated - showFrom))
-    : smooth((progress - upgradeLook.growFrom) / (upgradeLook.growTo - upgradeLook.growFrom))
-  mesh.visible = coming ? progress > showFrom : share > 0.01
-  if (coming) {
-    // Scaled about its attach point, so a part made of several pieces stays together.
-    const size = 0.3 + 0.7 * share
-    mesh.scale.setScalar(size)
-    mesh.position.copy(coming.seat).multiplyScalar(size).addScaledVector(coming.slide, 1 - share)
-  } else mesh.scale.setScalar(Math.max(share, 0.01))
+  const share = smooth((progress - showFrom) / (seated - showFrom))
+  mesh.visible = progress > showFrom
+  if (!coming?.lead.seat) {
+    mesh.scale.setScalar(Math.max(share, 0.01))
+    return
+  }
+  // Scaled about the carried part's middle, so an upgrade made of several pieces stays together.
+  const { place, at, origin, lead, area } = coming
+  const size = lead.size + (1 - lead.size) * share
+  const middle = partPath(area, held, coming.lead.seat, share)
+  mesh.scale.setScalar(size)
+  mesh.position
+    .copy(place)
+    .sub(origin)
+    .sub(lead.middle)
+    .multiplyScalar(size)
+    .add(middle as Vector3)
+    .sub(at)
 }
 
 export type SampleArmRig = { anchor: Object3D; pivot: Object3D; sections: Object3D[]; tip: Object3D; bit: Object3D | null; carry: { value: number } }
@@ -323,10 +364,9 @@ export function fitUpgrades(
     anchor.add(object)
     const area = upgradeById(id)?.part
     if (!owned.has(id) && area && installAreas[area] !== 'rotors' && installAreas[area] !== 'legs') {
-      // The anchors are level and in metres, so the gripper's spot is a plain step away.
-      const spot = installTuning.spots[installAreas[area]][0]
-      const slide = new Vector3(spot.x, spot.y, spot.z).sub(at).clampLength(0, 0.2)
-      object.userData.coming = { seat: object.position.clone(), slide }
+      // The anchors are level and in metres, so a place in the model's frame is a plain step away.
+      const lead = carriedPart(library, id)
+      if (lead) object.userData.coming = { place: object.position.clone().add(at), at, origin: lead.object.position, lead, area: installAreas[area] } satisfies Coming
     }
     return keep(id, object)
   }
@@ -364,7 +404,7 @@ export function fitUpgrades(
     // The shoulder always shows, so the scoop can be seen to be fitted; the rod hides inside until F.
     const shoulder = seat('scoop-1', 'scoop-1_knob', sampleAnchor, rest.sampler)
     const pivot = new Group()
-    pivot.position.copy((shoulder.userData.coming as { seat: Vector3 } | undefined)?.seat ?? shoulder.position)
+    pivot.position.copy(shoulder.position)
     sampleAnchor.add(pivot)
     added.push(pivot)
     const sections = Array.from({ length: sampleArmLook.sections }, (_, index) => {

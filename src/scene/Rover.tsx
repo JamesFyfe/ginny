@@ -17,6 +17,7 @@ import {
   SphereGeometry,
   Vector3,
 } from 'three'
+import { campaignTuning } from '../config/campaign.ts'
 import { armJoints, modelFiles, modelUrl } from '../config/models.ts'
 import { useFlightHud } from './hud.ts'
 import { particleTuning } from '../config/particles.ts'
@@ -40,19 +41,22 @@ import { timeTuning } from '../config/time.ts'
 import { roverWheels, terrainTuning } from '../config/tuning.ts'
 import { armPenetration, type ArmObstacles, type Capsule } from '../game/armClearance.ts'
 import { mosaicFrame, nodAngle, watchGinny, type GinnyWatch } from '../game/mastLook.ts'
-import { approach, stepServo, stepSpring, type Servo, type Spring } from '../game/motion.ts'
+import { installHold, weldSpot } from '../game/installWork.ts'
+import { approach, smooth, stepServo, stepSpring, type Servo, type Spring } from '../game/motion.ts'
 import { stuckTry } from '../game/rockerBogie.ts'
 import { roverActivity } from '../game/rover.ts'
 import { scienceMotion, type ScienceMotion } from '../game/scienceMotion.ts'
 import { planetAt } from '../game/skyBodies.ts'
 import { clockAt } from '../game/time.ts'
 import { terrainHeight } from '../game/terrain.ts'
+import type { Vec3 } from '../game/vec.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { animateDustyMast, createDustyMast, type DustyMast } from './dustyMast.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
 import { armPathAt, armPathJoints, planArmPath, type ArmChain, type ArmPath, type ArmPlan } from '../game/armPath.ts'
 import { animateGripper, createGripper, type Gripper } from './gripper.ts'
-import { animateWelder, createWelder, type Welder } from './welder.ts'
+import { animateWelder, createWelder, weldFrame, type Welder } from './welder.ts'
+import { carriedPart, type CarriedPart } from './upgradeParts.ts'
 import { cleaningElapsed, handOverGrip, installing, markArmReached, roverLive, roverTaskHeld } from './roverRig.ts'
 import { animateChargeArm, createChargeArm, type ChargeArm } from './chargeArm.ts'
 import { poseChassis, rigChassis, type Chassis, type ChassisDrive } from './roverChassis.ts'
@@ -65,9 +69,11 @@ import { reportLoading } from '../state/loading.ts'
 const perseveranceUrl = modelUrl(modelFiles.perseverance)
 const deckPadUrl = modelUrl(modelFiles.deckPad)
 const sampleRackUrl = modelUrl(modelFiles.sampleRack)
+const ginnyPartsUrl = modelUrl(modelFiles.ginnyParts)
 useGLTF.preload(perseveranceUrl)
 useGLTF.preload(deckPadUrl)
 useGLTF.preload(sampleRackUrl)
+useGLTF.preload(ginnyPartsUrl)
 
 /**
  * Percy. The suspension and the wheels are hung on bones at load (roverChassis.ts), so
@@ -84,13 +90,18 @@ export function Rover() {
   const { scene } = useGLTF(perseveranceUrl)
   const { scene: padParts } = useGLTF(deckPadUrl)
   const { scene: rackParts } = useGLTF(sampleRackUrl)
+  const { scene: ginnyParts } = useGLTF(ginnyPartsUrl)
   useEffect(() => reportLoading('percy'), [])
   const world = useThree((state) => state.scene)
   const rig = useMemo(() => rigFor(scene, padParts, rackParts), [scene, padParts, rackParts])
   useLayoutEffect(() => {
     markCraftShadows(scene)
   }, [scene, rig])
-  // The weld glow and LEDs live in world space, outside the rover's moving group.
+  // The gripper brings copies of Ginny's own parts.
+  useEffect(() => {
+    carry.library = ginnyParts
+  }, [ginnyParts])
+  // The weld glow, the part being carried and the LEDs live in world space, outside the rover's moving group.
   useEffect(() => {
     world.add(installFx.group, ledFx.group)
     return () => {
@@ -116,6 +127,24 @@ const installFx = (() => {
   group.add(glow)
   return { group, glow }
 })()
+
+/* The part in the gripper's fingers, until Drone.tsx draws it going onto Ginny. */
+
+const carry: { library: Object3D | null; id: string | null; part: CarriedPart | null; copy: Object3D | null } = { library: null, id: null, part: null, copy: null }
+
+/** The part for `id`, or null to put it away. */
+function carried(id: string | null): CarriedPart | null {
+  if (carry.id === id || !carry.library) return carry.part
+  carry.copy?.removeFromParent()
+  carry.id = id
+  carry.part = id ? carriedPart(carry.library, id) : null
+  carry.copy = carry.part?.object.clone(true) ?? null
+  if (carry.copy) {
+    markCraftShadows(carry.copy)
+    installFx.group.add(carry.copy)
+  }
+  return carry.part
+}
 
 /* WATSON's white LEDs and PIXL's flood lamps, lit while the arm images a rock up close. */
 
@@ -168,6 +197,8 @@ type Arm = {
   /** The sample gripper on the turret (gripper.ts). */
   gripper: Gripper
   welder: Welder
+  /** Where the gripper is working on Ginny, in her frame, gliding from hold to hold; null when it is not. */
+  hold: Vector3 | null
   /** Smoothed pose the joints are actually in. */
   current: Quaternion[]
   /** Off its stow: working, or on the way there or back. */
@@ -361,6 +392,7 @@ function rigArm(root: Object3D): Arm | null {
     cable: root.getObjectByName('arm_cable_etc') ?? null,
     gripper: createGripper(turret, center, ahead, metres, exit),
     welder: createWelder(turret, center, ahead, metres, exit),
+    hold: null,
     current: chain.map((joint) => joint.quaternion.clone()),
     out: false,
     speed: roverArmTuning.scienceSpeed,
@@ -766,9 +798,11 @@ type Goal = {
   speed: number
   /** Rock grit thrown up while the tool is down, 0..1. */
   grit: number
-  /** Fitting an upgrade: what the tool does, at which point on Ginny. */
-  /** Fitting an upgrade: the gripper holds the part at `hold`, and the welder works at `spot`, its arc lit or not. */
-  install?: { hold: Vector3; spot: Vector3; waiting: boolean; holding: boolean; dummy: boolean; welding: boolean; arc: boolean }
+  /**
+   * Fitting an upgrade: the gripper holds the part at `hold` in Ginny's frame, hanging `back` from it
+   * until the part goes on. `onTop`: the work is on top of her panel. `carrying`: the part is still in its fingers. `beat` counts the welder's spots.
+   */
+  install?: { hold: Vec3; back: number; onTop: boolean; waiting: boolean; holding: boolean; carrying: boolean; welding: boolean; arc: boolean; beat: number }
   /** Collecting a sample: the turret holds off while the gripper goes in. */
   grip?: boolean
   /** Work on Ginny on the pad, which the arm stays bent for. */
@@ -796,7 +830,7 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   // A science stop set aside for Ginny: the arm lifts to its ready pose and waits there.
   const sciencePaused = roverTaskHeld() && roverActivity(useCampaign.getState().live.rover) != null
   const goal =
-    installGoal(rig, time) ?? cleaningGoal(rig, time) ?? handOverGoal(rig) ?? (sciencePaused ? null : scienceGoal(rig, arm))
+    installGoal(rig) ?? cleaningGoal(rig, time) ?? handOverGoal(rig) ?? (sciencePaused ? null : scienceGoal(rig, arm))
   // Folding away runs at the pace of the job it finished.
   if (goal) arm.speed = goal.speed
 
@@ -851,19 +885,12 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   arm.joints[0].updateMatrixWorld(true)
   if (roverLive.armStowed) roverLive.tubeHeld = false
   const fit = goal?.install
-  if (fit && !fit.waiting) {
-    // The gripper takes the part to its place and holds it there; the welder follows.
-    const { shown } = arm.gripper
-    const reach = fit.holding ? Math.min(1, shown.reach + dt / gripperTuning.extendSeconds) : Math.max(0, shown.reach - dt / gripperTuning.retractSeconds)
-    const pose = { reach, closed: fit.holding ? 1 : 0, holding: fit.holding, done: false }
-    animateGripper(arm.gripper, arm.joints[4], fit.hold, pose, false, dt, fit.dummy)
-    arm.gripper.tube.visible = false
-    animateWelder(arm.welder, arm.joints[4], fit.welding ? fit.spot : null, dt)
-  } else {
-    // On its way to her with a part, the fingers already have it.
-    if (fit) animateGripper(arm.gripper, arm.joints[4], fit.hold, { reach: 0, closed: 1, holding: true, done: false }, false, dt, true)
-    else animateGripper(arm.gripper, arm.joints[4], sampleBox(rig), handOverGrip(), roverLive.tubeHeld, dt)
-    animateWelder(arm.welder, arm.joints[4], null, dt)
+  if (fit) fitPart(arm, fit, dt)
+  else {
+    arm.hold = null
+    carried(null)
+    animateGripper(arm.gripper, arm.joints[4], sampleBox(rig), handOverGrip(), roverLive.tubeHeld, dt)
+    animateWelder(arm.welder, arm.joints[4], null, lineSide, dt)
   }
   // The cable bundle is modelled for the stowed arm only.
   if (arm.cable) arm.cable.visible = fromRest < 0.04
@@ -1083,27 +1110,37 @@ function cleaningGoal(rig: Rig, time: number): Goal | null {
   return { target: panel, aim: goalAim, tool: 'center', twist: wobble, speed: roverArmTuning.cleanSpeed, grit: 0, onPad: true }
 }
 
-const installSpot = new Vector3()
-const installHold = new Vector3()
+const installHoldAt = new Vector3()
 const weldTip = new Vector3()
 const craftQ = new Quaternion()
+const towardArm = new Vector3()
+const fingertips = new Vector3()
+const lineAhead = new Vector3()
+const lineSide = new Vector3()
+const lineUp = new Vector3()
+const torchFrom = new Vector3()
 
-/** Fitting an upgrade: hold the turret off the part's place on Ginny while the gripper holds the part and the welder works round it. */
-function installGoal(rig: Rig, time: number): Goal | null {
+/** Fitting an upgrade: hold the turret off Ginny's near side while the gripper puts the part on and the welder joins it. */
+function installGoal(rig: Rig): Goal | null {
   const job = installing()
   if (!job || job.software) return null
-  const spots = installTuning.spots[installAreas[job.part]]
-  // Welding, the torch goes round the spots: a moment to get to each, then the arc.
-  const beat = time / installTuning.stepSeconds
-  const welding = !job.waiting && job.progress >= installTuning.weldFrom && job.progress < installTuning.fitFrom
-  craftPoint(spots[0], installHold)
-  craftPoint(spots[Math.floor(beat) % spots.length], installSpot)
-  // Reach in from Percy's side and a little above, like the cleaning puff.
+  const tuning = installTuning
+  const { progress } = job
+  const area = installAreas[job.part]
+  const part = carried(job.id)
   const shoulder = rig.arm!.joints[0].getWorldPosition(local)
-  goalAim.copy(installHold).sub(shoulder)
+  towardArm.copy(shoulder).sub(roverLive.craft).applyQuaternion(craftTurn().invert())
+  const hold = installHold(area, part?.seat ?? null, towardArm, progress)
+  const seconds = progress * campaignTuning.installSeconds
+  const beat = Math.max(0, seconds - tuning.weldFrom * campaignTuning.installSeconds) / tuning.stepSeconds
+  const welding = !job.waiting && progress >= tuning.weldFrom && progress < tuning.weldTo
+  // The turret stays put for the whole job, off the first hold, reaching in from Percy's side and a little above.
+  craftPoint(installHold(area, part?.seat ?? null, towardArm, 0), installHoldAt)
+  goalAim.copy(installHoldAt).sub(shoulder)
   goalAim.addScaledVector(up, -goalAim.dot(up))
   goalAim.normalize().multiplyScalar(0.7).addScaledVector(up, -0.7).normalize()
-  goalTarget.copy(installHold).addScaledVector(goalAim, -installTuning.standoff)
+  goalTarget.copy(installHoldAt).addScaledVector(goalAim, -tuning.standoff)
+  const handsOver = part?.kept ? tuning.seated : tuning.showFrom
   return {
     target: goalTarget,
     aim: goalAim,
@@ -1113,22 +1150,74 @@ function installGoal(rig: Rig, time: number): Goal | null {
     grit: 0,
     onPad: true,
     install: {
-      hold: installHold,
-      spot: installSpot,
+      hold,
+      back: tuning.hangBack * (1 - smooth((progress - tuning.showFrom) / (tuning.seated - tuning.showFrom))),
+      onTop: area === 'panel',
       waiting: job.waiting,
-      holding: job.progress < installTuning.fitFrom,
-      // Drone.tsx draws the real part from here; legs and blades have none to carry.
-      dummy: job.progress < installTuning.showFrom || job.part === 'legs' || job.part === 'rotors',
+      holding: progress < tuning.fitFrom,
+      carrying: progress <= handsOver,
       welding,
-      arc: welding && beat % 1 > installTuning.moveShare,
+      arc: welding && beat % 1 > tuning.moveShare,
+      beat,
     },
   }
 }
 
+/** The gripper takes the part to its place and holds it there; the welder comes in from its own side, and leaves first. */
+function fitPart(arm: Arm, fit: NonNullable<Goal['install']>, dt: number) {
+  const turret = arm.joints[4]
+  const { shown } = arm.gripper
+  if (arm.hold) arm.hold.lerp(fit.hold as Vector3, 1 - Math.exp(-installTuning.holdGlide * dt))
+  else arm.hold = new Vector3().copy(fit.hold as Vector3)
+  // No arc while it is on its way from one leg to the next.
+  if (arm.hold.distanceTo(fit.hold as Vector3) > installTuning.weldNear) fit.arc = false
+  craftPoint(arm.hold, installHoldAt)
+  weldFrame(arm.welder, turret, installHoldAt, fit.onTop, lineAhead, lineSide, lineUp)
+  if (fit.welding) {
+    const spot = weldSpot(fit.beat)
+    weldTip.copy(installHoldAt).addScaledVector(lineAhead, spot.ahead).addScaledVector(lineSide, spot.side).addScaledVector(lineUp, spot.up)
+    // A tall part is held high, and joined on at the panel.
+    if (fit.onTop) weldTip.addScaledVector(lineUp, installTuning.work.panelHeight - fit.hold.y)
+  }
+  // On top of the panel the torch leans in from above, clear of its edge.
+  torchFrom.copy(lineSide)
+  if (fit.onTop) torchFrom.addScaledVector(lineUp, installTuning.topLean)
+  animateWelder(arm.welder, turret, fit.welding ? weldTip : null, torchFrom, dt)
+  // It lets go before it draws back.
+  const closed = fit.holding ? 1 : Math.max(0, shown.closed - dt / gripperTuning.gripSeconds)
+  let { reach } = shown
+  if (!fit.waiting && fit.holding) reach = Math.min(1, reach + dt / gripperTuning.extendSeconds)
+  else if (closed <= 0) reach = Math.max(0, reach - dt / gripperTuning.retractSeconds)
+  installHoldAt.addScaledVector(lineAhead, -fit.back)
+  animateGripper(arm.gripper, turret, installHoldAt, { reach, closed, holding: fit.holding, done: false }, false, dt, true)
+
+  // Ginny's own part takes over from the one in the fingers just where they have it.
+  arm.gripper.head.updateWorldMatrix(true, false)
+  fingertips.set(0, gripperTuning.fingerLength, 0).applyMatrix4(arm.gripper.head.matrixWorld)
+  const turn = craftTurn()
+  const { part, copy } = carry
+  if (part && copy) {
+    copy.visible = fit.carrying
+    copy.quaternion.copy(turn)
+    copy.scale.setScalar(part.size)
+    copy.position.copy(part.middle).multiplyScalar(-part.size).applyQuaternion(turn).add(fingertips)
+  }
+  Object.assign(roverLive.partHeld, xyz(fingertips.sub(roverLive.craft).applyQuaternion(turn.invert())))
+}
+
+function xyz({ x, y, z }: Vector3): Vec3 {
+  return { x, y, z }
+}
+
+/** Ginny's attitude. Shared: use it before asking again. */
+function craftTurn(): Quaternion {
+  const { x, y, z, w } = roverLive.craftQuat
+  return craftQ.set(x, y, z, w)
+}
+
 /** A point in Ginny's frame, from her feet, in the world. */
 function craftPoint(point: { x: number; y: number; z: number }, out: Vector3): Vector3 {
-  const { craft, craftQuat: q } = roverLive
-  return out.set(point.x, point.y, point.z).applyQuaternion(craftQ.set(q.x, q.y, q.z, q.w)).add(craft)
+  return out.set(point.x, point.y, point.z).applyQuaternion(craftTurn()).add(roverLive.craft)
 }
 
 function scienceGoal(rig: Rig, arm: Arm): Goal | null {
