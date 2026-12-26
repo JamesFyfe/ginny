@@ -58,8 +58,8 @@ export const winchTuning = {
   /** What Ginny feels: the pull is eased over this long, seconds, and never counts for more than this many times the load's weight. */
   pullEase: 0.22,
   maxPull: 1.6,
-  /** The load never takes her thrust to weight below this: with everything heavy fitted and stock blades she still climbs away. */
-  minThrustToWeight: 1.1,
+  /** The load never takes her thrust to weight, rotor at 100%, below this (1.1 climbing): with everything heavy fitted and stock blades she still climbs away. */
+  minThrustToWeight: 1.21,
   /** Share of the line's sideways pull that reaches her. */
   tug: 0.7,
 

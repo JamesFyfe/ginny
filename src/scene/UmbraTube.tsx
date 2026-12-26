@@ -14,6 +14,7 @@ export function UmbraTube({ grain }: { grain: Texture }) {
     <group>
       {rock.pieces.map((geometry, i) =>
         <mesh key={i} geometry={geometry} material={rock.material} layers={tubeLayers} castShadow receiveShadow />)}
+      {rock.spikes.map((geometry, i) => <mesh key={`spikes ${i}`} geometry={geometry} material={rock.material} receiveShadow />)}
     </group>
   )
 }

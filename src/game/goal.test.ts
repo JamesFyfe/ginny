@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { depositById, depositsOf } from '../config/deposits.ts'
 import { createCampaign, type Campaign } from './campaign.ts'
-import { formatPatchMetres, goalPatch, nearestPatch, trackUpgrade, upgradeGoal } from './goal.ts'
+import { formatPatchMetres, goalPatch, nearestPatch, upgradeGoal } from './goal.ts'
 import { spendDeposit } from './deposits.ts'
 
-/** After the first patch of sand: the battery pack, the scanner and the sample box are open. */
+/** After the first patch of sand, with the scanner and the sample box fitted: the battery pack is open. */
 const flats: Campaign = {
   ...createCampaign(),
-  owned: ['scoop-1', 'backup-cell'],
+  owned: ['scoop-1', 'backup-cell', 'scanner-1', 'sample-box-1'],
   missions: createCampaign().missions.map((state) =>
     ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'backup-cell', 'basalt-sand'].includes(state.id)
       ? { ...state, status: 'complete' as const }
@@ -17,16 +17,8 @@ const flats: Campaign = {
 
 describe('the next upgrade', () => {
   it('is the one nearest to done, and says when it is ready', () => {
-    expect(upgradeGoal({ ...flats, insight: 0 })).toMatchObject({ def: { id: 'scanner-1' }, tracked: false, ready: false })
-    expect(upgradeGoal({ ...flats, insight: 15 })).toMatchObject({ def: { id: 'scanner-1' }, ready: true })
-  })
-
-  it('is the tracked one while it is on offer, and tracking it again lets go', () => {
-    const tracked = trackUpgrade(flats, 'battery-pack')
-    expect(upgradeGoal(tracked)).toMatchObject({ def: { id: 'battery-pack' }, tracked: true })
-    expect(trackUpgrade(tracked, 'battery-pack').goal).toBeUndefined()
-    expect(upgradeGoal({ ...tracked, owned: [...tracked.owned, 'battery-pack'] })?.def.id).not.toBe('battery-pack')
-    expect(upgradeGoal(trackUpgrade(flats, 'radar-1'))?.def.id).not.toBe('radar-1')
+    expect(upgradeGoal({ ...flats, owned: ['scoop-1', 'backup-cell'], insight: 0 })).toMatchObject({ def: { id: 'scanner-1' }, ready: false })
+    expect(upgradeGoal({ ...flats, owned: ['scoop-1', 'backup-cell'], insight: 15 })).toMatchObject({ def: { id: 'scanner-1' }, ready: true })
   })
 
   it('puts a tool a coming mission needs first', () => {
@@ -35,15 +27,23 @@ describe('the next upgrade', () => {
   })
 
   it('counts samples on their way, and points at a patch only while some are missing', () => {
-    const tracked = { ...trackUpgrade(flats, 'battery-pack'), store: { 'basalt-sand': 1 } }
+    const short = { ...flats, store: { 'basalt-sand': 1 } }
     const sand = depositsOf('basalt-sand')[0]
-    const goal = upgradeGoal(tracked)!
+    const goal = upgradeGoal(short)!
     expect(goal.needs).toEqual([{ material: 'basalt-sand', name: 'Basalt sand', need: 2, have: 1, coming: 0 }])
-    expect(goalPatch(tracked, goal, sand.x + 5, sand.z)?.deposit.id).toBe(sand.id)
-    const carrying = { ...tracked, carried: [{ sampleId: 'basalt-sand', missionId: '', depositId: sand.id }] }
+    expect(goalPatch(short, goal, sand.x + 5, sand.z)?.deposit.id).toBe(sand.id)
+    const carrying = { ...short, carried: [{ sampleId: 'basalt-sand', missionId: '', depositId: sand.id }] }
     expect(upgradeGoal(carrying)!.needs[0].coming).toBe(1)
     expect(goalPatch(carrying, upgradeGoal(carrying), 0, 0)).toBeNull()
-    expect(goalPatch({ ...tracked, owned: [] }, goal, 0, 0)).toBeNull()
+    expect(goalPatch({ ...short, owned: [] }, goal, 0, 0)).toBeNull()
+  })
+
+  it('leaves a material the mission sends the player to find for them to find', () => {
+    const beads = depositsOf('spherule-glass')[0]
+    const goal = { def: upgradeGoal(flats)!.def, needs: [{ material: 'spherule-glass', name: 'Spherule glass', need: 1, have: 0, coming: 0 }], ready: false }
+    expect(goalPatch(flats, goal, beads.x, beads.z)?.deposit.id).toBe(beads.id)
+    const looking = { ...flats, missions: flats.missions.map((state) => (state.id === 'spherule-patch' ? { ...state, status: 'available' as const } : state)) }
+    expect(goalPatch(looking, goal, beads.x, beads.z)).toBeNull()
   })
 
   it('skips patches that are used up', () => {

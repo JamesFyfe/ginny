@@ -4,7 +4,7 @@ import { Color, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry } from 
 import { deposits, depositSize, type Deposit } from '../config/deposits.ts'
 import { identifyTuning } from '../config/exploration.ts'
 import { depositSubject } from '../game/deposits.ts'
-import { materialById } from '../game/materials.ts'
+import { materialScanColour } from '../game/materials.ts'
 import { hasMineralFilter } from '../game/upgrades.ts'
 import { filterOutlines } from '../game/waypoints.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -28,7 +28,7 @@ const look = {
 
 /**
  * The mineral filter, part of the Long-range scanner (docs/upgrades.md): in the onboard camera, a ring in the
- * material's colour round every deposit in identify range and in sight. Drawn over
+ * material's scan colour round every deposit in identify range and in sight. Drawn over
  * the ground, kept off photos. Which deposits is re-judged a few times a second.
  */
 export function DepositFilter() {
@@ -43,7 +43,7 @@ export function DepositFilter() {
     const geometry = new RingGeometry(1 - look.width, 1, 40)
     const made = deposits.map((deposit) => {
       const material = new MeshBasicMaterial({
-        color: new Color(materialById(deposit.material)?.colour ?? '#ffffff'),
+        color: new Color(materialScanColour(deposit.material)),
         transparent: true,
         opacity: look.opacity,
         depthTest: false,

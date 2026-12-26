@@ -4,6 +4,7 @@ import { playArea } from '../config/playArea.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { storeHeightTile } from '../game/heightTiles.ts'
 import { createTerrain, isSandChunk } from '../game/terrain.ts'
+import { cutLedges } from '../game/strataMesh.ts'
 import { failLoading } from '../state/loading.ts'
 import {
   buildChunk,
@@ -178,7 +179,7 @@ export class TerrainStreamer {
     this.inlinePending = false
     const start = performance.now()
     for (const slot of this.queue()) {
-      this.receive(buildChunk(terrainTuning, slot.spec.ix, slot.spec.iz, slot.wanted))
+      this.receive(cutLedges(buildChunk(terrainTuning, slot.spec.ix, slot.spec.iz, slot.wanted), terrainTuning))
       if (performance.now() - start > syncBudget) {
         this.inlinePending = true
         break

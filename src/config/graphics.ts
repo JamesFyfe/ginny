@@ -33,6 +33,8 @@ export type QualityPreset = {
   stormHeight: number
   /** Steps through the dust devil's column for each pixel. */
   devilSteps: number
+  /** Looks into the ledges of layered rock for each pixel: along the line of sight, and toward the sun for their shadows. */
+  strataSteps: { view: number; sun: number }
 }
 
 export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
@@ -51,6 +53,7 @@ export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
     stormWidth: 1280,
     stormHeight: 360,
     devilSteps: 36,
+    strataSteps: { view: 7, sun: 3 },
   },
   quality: {
     label: 'Quality',
@@ -67,6 +70,7 @@ export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
     stormWidth: 1792,
     stormHeight: 512,
     devilSteps: 48,
+    strataSteps: { view: 12, sun: 5 },
   },
 }
 
@@ -171,6 +175,8 @@ export const postTuning = {
   aoStrength: 0.65,
   /** Drawn at this share of the screen's resolution. */
   aoResolution: 0.5,
+  /** Looks round from each pixel. Few, since the grain is averaged out after (src/scene/smoothOcclusion.ts). */
+  aoSamples: 12,
   /** Fades with distance: full while aoRadius covers this many pixels on screen, gone at the smaller size. */
   aoFullPixels: 24,
   aoGonePixels: 8,

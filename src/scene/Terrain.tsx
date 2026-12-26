@@ -2,6 +2,7 @@ import { useFrame } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Fog, Vector3, type Group } from 'three'
 import { terrainMaterial } from './terrainMaterial.ts'
+import { strataSteps } from './strataRelief.ts'
 import { createGrainTexture } from './grainTexture.ts'
 import { UmbraTube } from './UmbraTube.tsx'
 import { Rocks } from './Rocks.tsx'
@@ -33,6 +34,12 @@ export function Terrain({ color }: { color: string }) {
   useEffect(() => {
     material.color.set(color)
   }, [material, color])
+
+  // Uniforms, so changing the setting does not rebuild the ground.
+  useEffect(() => {
+    strataSteps.view.value = preset.strataSteps.view
+    strataSteps.sun.value = preset.strataSteps.sun
+  }, [preset])
 
   useEffect(() => {
     if (!group.current) return

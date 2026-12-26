@@ -1,11 +1,11 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
-import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial } from 'three'
+import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial, Sprite } from 'three'
 import { scannerTuning } from '../config/exploration.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { workshopTuning } from '../config/workshop.ts'
 import { goalPatch, liveGoal } from '../game/goal.ts'
-import { materialById } from '../game/materials.ts'
+import { materialName, materialScanColour } from '../game/materials.ts'
 import { pulseScanner, type ScanHit } from '../game/scanner.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -13,6 +13,7 @@ import { scannerOverlay } from './filterOverlay.ts'
 import { recordingNow } from './recording.ts'
 import { useFlightHud } from './hud.ts'
 import { useMenu } from './menu.ts'
+import { scanLabel } from './scanLabel.ts'
 import { realSeconds, scanColor, scanHitAge, useScanner } from './scanner.ts'
 import { useWorkshop } from './workshop.ts'
 
@@ -31,15 +32,20 @@ const look = {
   goalBeacon: 0.4,
   /** The mark fades over the last this many seconds. */
   fadeSeconds: 6,
-  /** The other finds' ground rings, over scannerTuning.flashSeconds. */
+  /** The other finds' ground rings, and how long they take to fade at the end of scannerTuning.flashSeconds. */
   flashOpacity: 0.7,
+  flashFadeSeconds: 3,
+  /** Each find's name over it: metres above the ground, and its height as a share of the screen's. */
+  labelLift: 5,
+  labelScreen: 0.026,
 }
 
 /**
  * The Resource scanner (docs/upgrades.md): G sends a pulse. A ring sweeps out from
- * Ginny to the fitted range, and the ground lights up for a moment round each deposit
- * it passes with samples left. Only the nearest one is marked, with a ring and a faint
- * beacon in its material's colour, for scannerTuning.showSeconds. Kept out of photos.
+ * Ginny to the fitted range, and each deposit it passes with samples left gets a ring and
+ * its name, in its material's scan colour, for scannerTuning.flashSeconds. One stays marked,
+ * with a faint beacon too, for scannerTuning.showSeconds: the nearest, or the nearest of
+ * the material a mission wants. Kept out of photos.
  * Rules in src/game/scanner.ts.
  */
 export function ResourceScanner() {
@@ -76,7 +82,7 @@ export function ResourceScanner() {
     }
   }, [])
 
-  useFrame(() => {
+  useFrame(({ camera }) => {
     const root = group.current
     if (!root) return
     const state = useScanner.getState()
@@ -98,12 +104,17 @@ export function ResourceScanner() {
       const marked = hit === state.hits[0]
       const since = scanHitAge(state, hit)
       const fade =
-        since == null ? 0 : Math.max(0, marked ? Math.min(1, (scannerTuning.showSeconds - age) / look.fadeSeconds) : 1 - since / scannerTuning.flashSeconds)
+        since == null ? 0 : Math.max(0, marked ? Math.min(1, (scannerTuning.showSeconds - age) / look.fadeSeconds) : Math.min(1, (scannerTuning.flashSeconds - since) / look.flashFadeSeconds))
       child.visible = fade > 0
       child.traverse((part) => {
         if (part instanceof Mesh) {
           const material = part.material as MeshBasicMaterial
           material.opacity = (part.userData.base as number) * fade
+        } else if (part instanceof Sprite) {
+          part.material.opacity = fade
+          // The same size on screen at any distance and zoom.
+          const high = (2 * look.labelScreen) / camera.projectionMatrix.elements[5]
+          part.scale.set(high * (part.userData.aspect as number), high, 1)
         }
       })
     }
@@ -132,6 +143,7 @@ export function ResourceScanner() {
           const { deposit } = hit
           const ground = terrainHeight(deposit.x, deposit.z, terrainTuning)
           const color = scanColor(hit)
+          const label = scanLabel(materialName(deposit.material), color)
           const radius = Math.max(look.markMinRadius, deposit.radius * look.markRadiusTimes)
           return (
             <group key={`${pulse.at}-${deposit.id}`} userData={{ hit }} position={[deposit.x, ground, deposit.z]} visible={false}>
@@ -139,6 +151,9 @@ export function ResourceScanner() {
                 <ringGeometry args={[radius * 0.85, radius, 48]} />
                 <meshBasicMaterial color={color} transparent opacity={ringOpacity} depthTest={false} depthWrite={false} side={DoubleSide} toneMapped={false} />
               </mesh>
+              <sprite position={[0, look.labelLift, 0]} center={[0.5, 0]} renderOrder={22} userData={{ aspect: label.aspect }}>
+                <spriteMaterial map={label.texture} transparent opacity={0} depthTest={false} depthWrite={false} sizeAttenuation={false} fog={false} toneMapped={false} />
+              </sprite>
               {marked ? (
                 <mesh position={[0, scannerTuning.beaconHeight / 2, 0]} userData={{ base: look.beamOpacity }}>
                   <cylinderGeometry args={[look.beamRadius, look.beamRadius, scannerTuning.beaconHeight, 8, 1, true]} />
@@ -161,7 +176,7 @@ function GoalRing() {
   const patch = goalPatch(live, liveGoal(live), x, z)
   if (!patch || patch.metres > workshopTuning.goalRingMetres) return null
   const { deposit } = patch
-  const color = materialById(deposit.material)?.colour ?? scannerTuning.color
+  const color = materialScanColour(deposit.material)
   const radius = Math.max(look.markMinRadius, deposit.radius * look.markRadiusTimes)
   const height = scannerTuning.beaconHeight * look.goalBeacon
   return (

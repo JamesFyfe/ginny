@@ -18,7 +18,7 @@ import { findById } from './finds.ts'
 import { gustySpell } from './gusts.ts'
 import { beginStorm, pressing, stepStorms, stormAt, stormDust, stormSunlight, type Storm, type StormState } from './storm.ts'
 import { completionText } from './insight.ts'
-import { depositInView, depositUnder, judgeDeposit, takeDepositSample, spendDeposit } from './deposits.ts'
+import { depositInView, depositUnder, framedPatch, judgeDeposit, takeDepositSample, spendDeposit } from './deposits.ts'
 import { exploreTuning } from '../config/exploration.ts'
 import { decodeMask, revealAround, revealCircle, startMask } from './explored.ts'
 import { liveWaypoints, validWaypoint, type Waypoint } from './waypoints.ts'
@@ -26,7 +26,7 @@ import { clampZoom, zoomReachScale } from './zoom.ts'
 import { keepPhoto, markPhotoUsed, photoRecord, savedPhotoFor, type PhotoRecord } from './savedPhoto.ts'
 import {
   addUnits,
-  analysisBack,
+  sampleDelivered,
   analysisEtaSeconds,
   canCollect,
   freeSlots,
@@ -58,6 +58,7 @@ import {
   missionById,
   missions,
   normalizeMissions,
+  noPatchMessage,
   openMissions,
   openShots,
   recordShot,
@@ -195,7 +196,7 @@ export type Campaign = {
   carried: CarriedSample[]
   /** Samples in Percy's lab. */
   analyses: Analysis[]
-  /** Mission sample ids Percy has analysed. Never shrinks: it is what completes sample missions. */
+  /** Mission sample ids delivered to Percy. Never shrinks: it is what completes sample missions. */
   analysed: string[]
   /** Percy's store: units of each material (materials.json ids). Upgrades use them up. */
   store: MaterialCounts
@@ -212,8 +213,6 @@ export type Campaign = {
   explored: Uint8Array
   /** Waypoints on the ground or on tagged deposits (T in the onboard camera), at most waypointTuning.max. */
   waypoints: Waypoint[]
-  /** The upgrade the player tracks (goal.ts). Absent: the game picks the nearest one. */
-  goal?: string
   /** Materials identified by tagging a deposit: Resources names them before one is found. */
   identified: string[]
   /** How recent pictures were taken, newest last, so a later mission can use one (src/game/savedPhoto.ts). */
@@ -399,7 +398,6 @@ export function campaignFromSave(saved: {
   /** The explored mask as base64 (encodeMask). Older saves leave it out. */
   explored?: string
   waypoints?: Waypoint[]
-  goal?: string
   identified?: string[]
   photos?: PhotoRecord[]
   finds?: string[]
@@ -457,7 +455,6 @@ export function campaignFromSave(saved: {
     // Older saves (or a grid that changed size): the start, plus round wherever Percy is now.
     explored: decodeMask(saved.explored) ?? olderSaveMask(saved.rover ?? initialRover()),
     waypoints: (saved.waypoints ?? []).filter(validWaypoint).map((item) => ({ ...item })),
-    goal: saved.goal,
     identified: [...(saved.identified ?? [])],
     photos: (saved.photos ?? []).map((item) => ({ ...item })),
     finds,
@@ -726,14 +723,23 @@ export function takeSampleNow(campaign: Campaign, shutter: ShutterContext): Camp
   const near = nearestRefusal(campaign, ctx, 'sample')
   if (near) return hint(campaign, `${near.def.title}: ${near.message}`)
   if (deposit && verdict && !verdict.ok) return hint(campaign, `${deposit.label}: ${verdict.message}`)
-  return campaign
+  const wanted = wantedPatchSample(campaign)
+  return wanted ? hint(campaign, `${wanted.title}: ${noPatchMessage(wanted.material)}`) : campaign
+}
+
+/** The board's mission, when its next step is a sample from any patch of a material. */
+function wantedPatchSample(campaign: Campaign): { title: string; material: string } | null {
+  const focused = focusedMission(campaign.missions, missions, campaign.focus)
+  if (!focused) return null
+  const shot = focused.def.shots[openShots(focused.def, focused.state)[0]]
+  return shot?.sample && shot.patch ? { title: focused.def.title, material: shot.patch } : null
 }
 
 /** The answer to E, F or C pressed near Percy but not on its pad. */
 export const landOnPadHint = "Land on Percy's pad."
 
 /**
- * Hand-over on Percy's pad: the arm takes every carried sample into the lab.
+ * Hand-over on Percy's pad: the arm takes every carried sample it has room for.
  * Ginny must be parked on the pad with the rotors stopped. The live game calls
  * this on its own once those are true; tests may still call it directly.
  */
@@ -741,13 +747,18 @@ export function handOverNow(campaign: Campaign, onPad: boolean, rotorsStopped: b
   if (campaign.carried.length === 0) return campaign
   if (!onPad) return hint(campaign, landOnPadHint)
   if (!rotorsStopped) return hint(campaign, 'Stop the rotors first to unload samples.')
-  return handOver(campaign)
+  return tellStory(campaign, receiveSamples(campaign))
 }
 
 /** Parked on the pad with the rotors stopped: Percy takes any carried sample that fits. */
 export function autoHandOver(campaign: Campaign, onPad: boolean, rotorsStopped: boolean): Campaign {
   if (!onPad || !rotorsStopped || campaign.carried.length === 0) return campaign
-  return handOver(campaign)
+  return receiveSamples(campaign)
+}
+
+/** The arm takes the carried samples. A mission's goes straight into the store, so its mission can end here. */
+function receiveSamples(campaign: Campaign): Campaign {
+  return labStep(handOver(campaign))
 }
 
 /** autoHandOver at the pace of Percy's arm: the sample is Percy's once the gripper has it (collect.ts). */
@@ -756,7 +767,7 @@ function collectStep(campaign: Campaign, onPad: boolean, rotorsStopped: boolean,
   if (!canCollect(campaign)) return autoHandOver({ ...campaign, collecting: 0 }, onPad, rotorsStopped)
   const step = stepCollect(campaign.collecting ?? 0, { ready: onPad && rotorsStopped, arm, dt })
   const next = { ...campaign, collecting: step.seconds }
-  return step.due ? handOver(next) : next
+  return step.due ? receiveSamples(next) : next
 }
 
 /** Percy's arm is on its way to Ginny's sample, or grabbing it. */
@@ -863,6 +874,7 @@ export function equipContext(campaign: Campaign, ctx: ShutterContext): ShutterCo
     tools: toolsFor(campaign.owned),
     freeSlots: freeSlots(campaign),
     patch: depositUnder(campaign, ctx.x, ctx.z),
+    framedPatch: framedPatch(campaign, ctx.view?.x ?? ctx.x, ctx.view?.z ?? ctx.z),
     // Zoomed in, pictures count from farther (src/game/zoom.ts), up to the camera's top zoom.
     radiusScale: zoomReachScale(clampZoom(ctx.view?.zoom ?? 1, maxZoomFor(campaign.owned))),
     roverStop: campaign.rover.stop,
@@ -986,7 +998,7 @@ export function isEnded(campaign: Pick<Campaign, 'missions'>): boolean {
 
 /**
  * Raises story events for what changed between two states (missions completed,
- * analyses returned, finds, stops reached) and files the science team's
+ * samples delivered, finds, stops reached) and files the science team's
  * messages they trigger. One place, so every path that changes the campaign
  * (ticks, sleeps, playtest shortcuts) tells the story the same way.
  */
@@ -1028,7 +1040,7 @@ export function readMessages(campaign: Campaign): Campaign {
 
 /**
  * Opens the next chain mission when the current one completes, including after a
- * sample analysis. Urgent events may sit beside it. No waiting on Earth
+ * sample hand-over. Urgent events may sit beside it. No waiting on Earth
  * (docs/missions.md). `lead` is a notice to show first (an award), so the news
  * does not hide it.
  */
@@ -1207,8 +1219,8 @@ function visitStep(
 }
 
 /**
- * Percy's lab: returns finished analyses (lab.ts stepLab), then re-checks the
- * board with the result and award as the lead, so a result can open the next
+ * Percy's lab: mission samples and finished analyses go to the store (lab.ts stepLab), then
+ * the board is checked again with the award as the lead, so a result can open the next
  * mission ("New mission: …").
  */
 function labStep(campaign: Campaign): Campaign {
@@ -1272,7 +1284,7 @@ function recordNoFileSteps(campaign: Campaign, hits: readonly { def: MissionDef;
     states = recordShot(states, def, index)
     const after = states.find((state) => state.id === def.id)
     if (after?.status !== 'captured' || campaign.outbound.some((item) => item.missionId === def.id)) continue
-    if (!analysisBack(campaign, def)) continue
+    if (!sampleDelivered(campaign, def)) continue
     insight += def.insight
     states = markComplete(states, def.id)
     awardText = completionText(def.title, def.insight)
@@ -1736,7 +1748,7 @@ function advanceOutbound(campaign: Campaign, dt: number, distance: number): Camp
     const state = missionStates.find((mission) => mission.id === missionId)
     if (state?.status !== 'captured' || outbound.some((other) => other.missionId === missionId)) continue
     const def = missionById(missions, missionId)
-    if (def && !analysisBack(campaign, def)) continue
+    if (def && !sampleDelivered(campaign, def)) continue
     insight += item.baseInsight
     missionStates = markComplete(missionStates, missionId)
     awardText = completionText(def?.title ?? 'Mission', item.baseInsight)

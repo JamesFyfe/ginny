@@ -73,7 +73,7 @@ export const unstickTuning = {
    * moved for pinnedSeconds. With a foot down and nothing seen to hold her it takes
    * hookedSeconds: a storm's downdraught can do that for a moment.
    */
-  pinnedRotor: 0.97,
+  pinnedRotor: 0.92,
   pinnedSeconds: 1.5,
   hookedSeconds: 3,
   /** Touching down but never settling, tipped against something with the rotors stopped (below tippedRotor), for tippedSeconds. */

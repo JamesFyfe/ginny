@@ -1,6 +1,6 @@
 # Resources
 
-Updated Dec 24, 2026. Materials Ginny and Percy collect for the workshop. Built data is in `src/content/materials.json`, deposits in `src/config/deposits.ts`, rules in `src/game/materials.ts`, `src/game/deposits.ts` and `src/game/lab.ts`. Upgrade costs: [upgrades.md](upgrades.md). Places: [map.md](map.md). Percy's finds and the lab: [percy.md](percy.md).
+Updated Dec 25, 2026. Materials Ginny and Percy collect for the workshop. Built data is in `src/content/materials.json`, deposits in `src/config/deposits.ts`, rules in `src/game/materials.ts`, `src/game/deposits.ts` and `src/game/lab.ts`. Upgrade costs: [upgrades.md](upgrades.md). Places: [map.md](map.md). Percy's finds and the lab: [percy.md](percy.md).
 
 Collecting builds Ginny: an upgrade costs Insight and usually a few units from Percy's store, and every sample pays both. The game says so in the workshop, on the next-upgrade card, and whenever Percy is driving and there is nothing else to fly ([upgrades.md](upgrades.md#the-next-upgrade)). Missions teach each material; deposits restock it.
 
@@ -27,13 +27,13 @@ Mission samples also add a unit of a named material (`sample.material` in `missi
 
 ## Store
 
-Percy's store counts units: **8 slots**, 16 with the Sample rack (`storeTuning` in `src/config/deposits.ts`). Every analysed sample adds 1 unit. Room is kept for samples still in the lab. A hand-over that would not fit is refused; the Resources window discards units. Buying an upgrade uses the listed units up.
+Percy's store counts units: **8 slots**, 16 with the Sample rack (`storeTuning` in `src/config/deposits.ts`). Every sample adds 1 unit: a mission's at the hand-over, a deposit's when its analysis is back. Room is kept for samples still in the lab. A hand-over that would not fit is refused; the Resources window discards units. Buying an upgrade uses the listed units up.
 
 ## Deposits
 
-157 sampleable spots, spread along and off the route as well as at the stops, thickest in the early areas and near Percy's track. Ginny samples one with F, scoop for loose material and drill for rock and ice. Each gives one sample, then its stones lie there for 30 s and slowly fade away (`storeTuning.fadeDelaySeconds`, `fadeSeconds`). The sample is carried, handed over and analysed like a mission's, and pays Insight ([Analysis](#analysis)). After the teaching mission, these free deposits still restock the store. Wind ripples, drifts, veins, beads and chunks mark the deposits. Bright ones (pebbles, olivine, gypsum, carbonate, opal) are drawn part of the way to the colour of the ground they lie on (`storeTuning.groundBlends`), so they can be found without standing out; the dark ones keep their own colour.
+157 sampleable spots, spread along and off the route as well as at the stops, thickest in the early areas and near Percy's track. Ginny samples one with F, scoop for loose material and drill for rock and ice. Each gives one sample, then its stones lie there for 30 s and slowly fade away (`storeTuning.fadeDelaySeconds`, `fadeSeconds`). The sample is carried, handed over like a mission's, then analysed, and pays Insight ([Analysis](#analysis)). After the teaching mission, these free deposits still restock the store. Wind ripples, drifts, veins, beads and chunks mark the deposits. Bright ones (pebbles, olivine, gypsum, carbonate, opal) are drawn part of the way to the colour of the ground they lie on (`storeTuning.groundBlends`), so they can be found without standing out; the dark ones keep their own colour.
 
-**Mission patches.** Ten of them are the spots sample missions point at (`site` in `src/config/deposits.ts`). They are ordinary deposits, drawn like any other of their material, and the mission takes its sample from **any** patch of the material (`anyPatch` in `missions.json`; [missions.md](missions.md)). A mission's sample uses the deposit up like any other (`missionDeposits` in the save). The patch a mission points at is there while the mission waits for its sample, even if it was sampled before the mission came up; that is the one spot that can give a second sample.
+**Mission patches.** Ten of them are laid out for sample missions, within reach of where Percy waits (`site` in `src/config/deposits.ts`). They are ordinary deposits, drawn like any other of their material, and the mission takes its sample from **any** patch of the material and names none (`anyPatch` in `missions.json`; [missions.md](missions.md)). A mission's sample uses the deposit up like any other (`missionDeposits` in the save). A mission's own patch is there while the mission wants its material, even if it was sampled before the mission came up, so there is always one to find; that is the one spot that can give a second sample.
 
 Each deposit is placed where the geology fits and is level enough to land on (`deposits.test.ts`). A deposit stays clear of the sample circles of the missions tied to one place, so F means one thing. Every material has at least two deposits, so a miss or a later return is a short hop.
 
@@ -64,13 +64,13 @@ Taking a sample plays a short UI card with the resource picture and its name.
 
 ## Analysis
 
-A deposit or mission sample is analysed after the hand-over (`missionTuning.analysisRealSeconds`). A mission sample's result is the science. Every analysed sample, a mission's too, pays Insight by how many of its material came before: **10** for the first, **5** for each one after (`storeTuning.sampleInsight`). The first also names the material. A mission's own reward comes on top. Sleep "until the result" wakes when it comes back ([percy.md](percy.md#lab)).
+A deposit's sample is analysed after the hand-over (`missionTuning.analysisRealSeconds`), then goes into the store. A mission's sample skips this: it goes straight into the store, and its result is in the debrief. Every sample, a mission's too, pays Insight by how many of its material came before: **10** for the first, **5** for each one after (`storeTuning.sampleInsight`). The first also names the material. A mission's own reward comes on top. Sleep "until the result" wakes when it comes back ([percy.md](percy.md#lab)).
 
 ## Resources window and tagging
 
 **R** anywhere, and a tab in the workshop; the clock keeps running. Every material shows a resource picture, what it is, how it forms, where it is found, which upgrades use it, the count in the store, and a discard button. A material not found yet is a silhouette with a hint. A tagged one shows named, "Identified, not sampled yet".
 
-In the drone camera, **T** sets a waypoint where the camera points (up to 2 km, at most 3 at once), shown on the compass and the map. On a deposit in sight and in identify range it also names the material and pins the deposit. T on a waypoint, or a click on it on the map, removes it. When Ginny is on a deposit or mission sample, the HUD shows the F tip, or what is missing. A deposit sampled out loses its own. The Long-range scanner outlines deposits in identify range, coloured by material. The Resource scanner (G) flashes every deposit with samples left within its range, met or not, and marks the nearest in the world, on the compass and on the map for a while ([upgrades.md](upgrades.md#resource-scanner)).
+In the drone camera, **T** sets a waypoint where the camera points (up to 2 km, at most 3 at once), shown on the compass and the map. On a deposit in sight and in identify range it also names the material and pins the deposit. T on a waypoint, or a click on it on the map, removes it. When Ginny is on a deposit or mission sample, the HUD shows the F tip, or what is missing. A deposit sampled out loses its own. The Long-range scanner outlines deposits in identify range, coloured by material. The Resource scanner (G) names every deposit with samples left within its range, met or not, each material in its own colour, and marks one in the world, on the compass and on the map for a while ([upgrades.md](upgrades.md#resource-scanner)).
 
 The workshop card lists each material an upgrade uses with what the store holds, and refuses a buy without them.
 

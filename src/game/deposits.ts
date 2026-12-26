@@ -2,35 +2,47 @@
  * Taking samples at resource deposits (src/config/deposits.ts): F inside a
  * deposit's circle with the right tool and room in the sample box: the scoop landed,
  * the drill landed or hovering low. The sample is carried and handed over like a
- * mission's (src/game/lab.ts). Each deposit gives one sample, to a mission or to the
+ * mission's, then analysed before it reaches the store (src/game/lab.ts). Each deposit gives one sample, to a mission or to the
  * store, then its stones fade away (src/scene/Deposits.tsx).
  */
 import { missionTuning } from '../config/campaign.ts'
-import { depositAt, deposits, depositDistance, storeTuning, type Deposit } from '../config/deposits.ts'
+import { depositAt, deposits, depositDistance, depositsNear, storeTuning, type Deposit } from '../config/deposits.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import type { Campaign } from './campaign.ts'
 import { materialName } from './materials.ts'
-import { missions, openMissions, openShots, type ShutterContext } from './mission.ts'
+import { missions, openMissions, openShots, patchFrame, type ShutterContext } from './mission.ts'
 import { terrainHeight } from './terrain.ts'
 
 /** What the game knows of the deposits: which are used up, and the missions that may still want one. */
 export type DepositState = Pick<Campaign, 'deposits' | 'missionDeposits' | 'missions'>
 
 /**
- * Whether a deposit still gives its one sample. The one a mission points at is always
- * there while the mission waits for its sample, even if it was taken before.
+ * Whether a deposit still gives its one sample. The one laid out for a mission (`site`) is
+ * back while a mission wants its material, even if it was taken before, so there is always
+ * a patch left to find.
  */
 export function depositRemaining(campaign: DepositState, deposit: Deposit): boolean {
   const taken = (campaign.deposits[deposit.id] ?? 0) > 0 || (campaign.missionDeposits ?? []).includes(deposit.id)
-  return !taken || (deposit.site !== undefined && wantedSites(campaign.missions).includes(deposit.site))
+  return !taken || (deposit.site !== undefined && wantedMaterials(campaign.missions).includes(deposit.material))
 }
 
-/** Sites of the open sample shots that any deposit of the material satisfies. */
-export function wantedSites(states: Campaign['missions']): string[] {
-  return openMissions(states, missions).flatMap(({ def, state }) =>
-    openShots(def, state).flatMap((index) => (def.shots[index].patch ? (def.shots[index].site ?? []) : [])),
-  )
+/** Materials the open missions want any patch of, for a sample or a picture. */
+export function wantedMaterials(states: Campaign['missions']): string[] {
+  return openMissions(states, missions).flatMap(({ def, state }) => openShots(def, state).flatMap((index) => def.shots[index].patch ?? []))
 }
+
+/** The nearest patch with samples left to a camera at (x, z), of what a mission wants a picture of any patch of. */
+export function framedPatch(campaign: DepositState, x: number, z: number): ShutterContext['framedPatch'] {
+  const material = openMissions(campaign.missions, missions)
+    .flatMap(({ def, state }) => openShots(def, state).map((index) => def.shots[index]))
+    .find((shot) => shot.frame === patchFrame)?.patch
+  if (material === undefined) return undefined
+  const nearest = depositsNear(x, z, framedPatchMetres).find((deposit) => deposit.material === material && depositRemaining(campaign, deposit))
+  return nearest && { material, x: nearest.x, z: nearest.z, label: 'the patch' }
+}
+
+/** A patch farther than this is not what the camera is on, m. */
+const framedPatchMetres = 60
 
 /** The deposit whose circle holds (x, z) and that still gives samples, or undefined. */
 export function depositUnder(campaign: DepositState, x: number, z: number): Deposit | undefined {

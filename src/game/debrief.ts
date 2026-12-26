@@ -5,8 +5,8 @@
  * debrief) in src/content/missionStory.json.
  *
  * When a chain or urgent mission completes, a debrief is queued on the campaign:
- * Insight and materials gained, the battery Ginny spent while it was open, Percy's
- * analysis, any science-team message that came with it and the upgrades it opened. The award line goes
+ * Insight and materials gained, the battery Ginny spent while it was open, what
+ * Percy found in the sample, any science-team message that came with it and the upgrades it opened. The award line goes
  * to the log (read), so the corner toasts do not repeat what the window says.
  */
 import storyJson from '../content/missionStory.json'
@@ -33,7 +33,7 @@ export type Debrief = {
   spentWh: number
   /** Her full pack at completion, Wh, for the percentage. */
   packWh: number
-  /** Percy's analysis, for sample missions. */
+  /** What Percy found in the sample, for sample missions. */
   analysis?: string
   /** Science-team messages that came with it, oldest first. */
   team: string[]

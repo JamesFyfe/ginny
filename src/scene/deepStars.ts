@@ -1,4 +1,4 @@
-import { clamp, cos, dFdx, dFdy, float, floor, Fn, fract, hash, If, length, max, min, mix, smoothstep, uint, vec2, vec3 } from 'three/tsl'
+import { clamp, cos, float, floor, Fn, fract, hash, If, length, max, min, mix, smoothstep, uint, vec2, vec3 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { deepStarLook as deep, milkyWayLook as look } from '../config/sky.ts'
 import { starZoom } from './stars.ts'
@@ -18,10 +18,9 @@ const seeds = [0, 0x3c6ef372, 0x1b873593, 0x5bd1e995, 0x27d4eb2f]
  * the zoom passes the last. Always the same stars, always sharp, and nothing at all without a zoom.
  *
  * `along` and `up` are the galaxy's own longitude and latitude, radians, `cloud` the light of the
- * band there (0..1) and `direction` the pixel's direction, for its size.
+ * band there (0..1) and `pixel` how much sky a pixel covers, radians.
  */
-export function deepStars(along: Float, up: Float, cloud: Vec3, direction: Vec3): Vec3 {
-  const pixel = max(length(dFdx(direction)), length(dFdy(direction)))
+export function deepStars(along: Float, up: Float, cloud: Vec3, pixel: Float): Vec3 {
   const light = cloud.x.add(cloud.y).add(cloud.z).div(3)
   // Half of them take on some of the colour round them.
   const tone = cloud.div(max(max(cloud.x, cloud.y), max(cloud.z, 0.02)))

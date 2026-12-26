@@ -1,5 +1,5 @@
 import { Matrix4, Object3D, Vector3, type DirectionalLight, type LightShadow, type OrthographicCamera } from 'three'
-import { Fn, min, shadow } from 'three/tsl'
+import { Fn, If, dot, min, positionWorld, shadow, uniform, vec4 } from 'three/tsl'
 import { ShadowBaseNode, type Node, type NodeBuilder } from 'three/webgpu'
 
 /** A stand-in light that only carries a shadow, as three's cascaded shadows use. */
@@ -61,7 +61,7 @@ const toLight = new Matrix4()
  * shadow on the pad. The far map (Quality) holds only the terrain over a wide square and
  * is drawn again only when the camera or the sun has moved enough, so ridges, crater rims
  * and canyon walls cast long shadows for the cost of an occasional extra pass.
- * Each point takes the darkest of them.
+ * Each point takes the darkest of them. With the sun down none is drawn or read (`shine`).
  */
 export class SunShadowNode extends ShadowBaseNode {
   private readonly near: ShadowCaster
@@ -72,6 +72,12 @@ export class SunShadowNode extends ShadowBaseNode {
   private readonly ginnyOptions: GinnyShadowOptions
   private readonly lastCentre = new Vector3(Number.NaN, 0, 0)
   private readonly lastSun = new Vector3()
+  /** 1 while the sun gives light. A uniform: taking the shadow off the light would rebuild every material at dusk and dawn. */
+  private readonly lit = uniform(1)
+  /** The beam of sunlight Ginny's map covers: a point on its middle, its direction, and its radius squared to the box's corners. */
+  private readonly beamAt = uniform(new Vector3())
+  private readonly beamAlong = uniform(new Vector3(0, 1, 0))
+  private readonly beamRadiusSq = uniform(2)
 
   constructor(light: DirectionalLight, layers: ShadowLayers, ginny: GinnyShadowOptions, far: FarShadowOptions | null) {
     super(light)
@@ -91,6 +97,13 @@ export class SunShadowNode extends ShadowBaseNode {
     return this.far ? [this.near, this.ginny, this.far] : [this.near, this.ginny]
   }
 
+  /** Whether the sun gives any light now. The far map keeps to its own rules (follow). */
+  shine(on: boolean) {
+    this.lit.value = on ? 1 : 0
+    this.near.shadow.autoUpdate = on
+    this.ginny.shadow.autoUpdate = on
+  }
+
   /** Keep Ginny's map round `centre`, her middle, for the sun in `sunDirection`. It reaches `drop` metres past her, to the ground. */
   followGinny(centre: Vector3, sunDirection: Vector3, halfSize: number, drop: number) {
     const o = this.ginnyOptions
@@ -106,6 +119,9 @@ export class SunShadowNode extends ShadowBaseNode {
     camera.far = o.lightDistance + halfSize + drop
     camera.updateProjectionMatrix()
     ginny.shadow.bias = -o.bias / (camera.far - camera.near)
+    this.beamAt.value.copy(centre)
+    this.beamAlong.value.copy(sunDirection)
+    this.beamRadiusSq.value = 2 * (halfSize * 1.05) ** 2
   }
 
   /**
@@ -159,7 +175,18 @@ export class SunShadowNode extends ShadowBaseNode {
     // With no parameters, TSL hands the function the builder.
     return Fn((inner: unknown) => {
       this.setupShadowPosition(inner as NodeBuilder)
-      return this.nodes.reduce((darkest, node) => min(darkest, node))
+      const darkest = vec4(1).toVar()
+      If(this.lit.greaterThan(0), () => {
+        const [near, ginny, far] = this.nodes
+        darkest.assign(far ? min(near, far) : near)
+        // Few pixels are anywhere near her shadow.
+        const from = positionWorld.sub(this.beamAt)
+        const along = dot(from, this.beamAlong)
+        If(dot(from, from).sub(along.mul(along)).lessThan(this.beamRadiusSq), () => {
+          darkest.assign(min(darkest, ginny))
+        })
+      })
+      return darkest
     })()
   }
 

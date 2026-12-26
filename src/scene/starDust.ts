@@ -1,5 +1,5 @@
 import { AdditiveBlending, Color, InstancedBufferAttribute, InstancedBufferGeometry, Mesh, PlaneGeometry, Vector2, Vector3 } from 'three'
-import { attribute, cameraProjectionMatrix, clamp, length, modelViewMatrix, modelWorldMatrix, smoothstep, uniform, varying, vec4 } from 'three/tsl'
+import { abs, attribute, cameraProjectionMatrix, clamp, float, Fn, If, length, modelViewMatrix, modelWorldMatrix, smoothstep, uniform, varying, vec4 } from 'three/tsl'
 import { MeshBasicNodeMaterial, type Node } from 'three/webgpu'
 import { milkyWayLook as look } from '../config/sky.ts'
 import { cloudOpacity } from './clouds.ts'
@@ -101,7 +101,15 @@ export function createStarDust(radius: number) {
   const reach = size.add(1)
   material.vertexNode = vec4(onScreen.xy.add(corner.mul(reach).div(half).mul(onScreen.w)), onScreen.zw)
   const world = modelWorldMatrix.mul(vec4(direction, 0)).xyz
-  const seen = smoothstep(0.03, 0.4, world.y).mul(skyUniforms.stars.pow(2)).mul(cloudOpacity(world).oneMinus())
+  // The clouds are most of the work, and most of these stars are out of view or under the horizon.
+  const seen = Fn(() => {
+    const share = float(0).toVar()
+    const inView = onScreen.w.greaterThan(0).and(abs(onScreen.x).lessThan(onScreen.w.mul(1.05))).and(abs(onScreen.y).lessThan(onScreen.w.mul(1.05)))
+    If(world.y.greaterThan(0.03).and(inView), () => {
+      share.assign(smoothstep(0.03, 0.4, world.y).mul(skyUniforms.stars.pow(2)).mul(cloudOpacity(world).oneMinus()))
+    })
+    return share
+  })()
   const off = length(varying(corner)).mul(reach)
   material.colorNode = varying(tint).mul(skyLift())
   material.opacityNode = clamp(size.add(0.5).sub(off), 0, 1).mul(varying(seen))

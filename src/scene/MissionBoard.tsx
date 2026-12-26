@@ -12,7 +12,7 @@ import {
 } from '../game/campaign.ts'
 import { timeTuning } from '../config/time.ts'
 import { depositUnder } from '../game/deposits.ts'
-import { analysisLines, analysisProgress, canCollect, formatLabTime, sampleStage } from '../game/lab.ts'
+import { analysisLines, canCollect, sampleStage } from '../game/lab.ts'
 import {
   focusedMission,
   instrumentName,
@@ -43,7 +43,7 @@ import { bearingTo, compassPoint } from '../game/compass.ts'
 import { dustDevilAt, dustDevilSubject } from '../game/dustDevil.ts'
 import { useSandbox } from '../state/sandbox.ts'
 import { linkBytesPerSecond, signalBars, signalMaxBars, transferRemainingSeconds } from '../game/transfer.ts'
-import { maxZoomFor, powerFor, radioFor } from '../game/upgrades.ts'
+import { maxZoomFor, powerFor, radioFor, scanRangeFor } from '../game/upgrades.ts'
 import { batteryFraction } from '../game/power.ts'
 import { clampZoom, zoomReachScale } from '../game/zoom.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -66,8 +66,6 @@ type Step = {
   value?: { text: string; good: boolean }
   /** Shows the uplink bars under this step. */
   uplink?: boolean
-  /** Analysis progress 0–1, shown as a bar under this step. */
-  analysis?: { fraction: number; text: string }
   /** A saved photo meets this shot: the card offers it (src/game/savedPhoto.ts). */
   saved?: { index: number; photoId: string }
 }
@@ -360,7 +358,6 @@ function MissionHistory({ items }: { items: { state: MissionState; def: MissionD
 function pickStatus(def: MissionDef, state: MissionState, live: Campaign, hud: HudState): string {
   const stage = sampleStage(live, def)
   if (stage === 'carried') return 'Sample box'
-  if (stage === 'analysing') return 'Analysing'
   const files = live.outbound.filter((item) => item.missionId === def.id)
   if (files.length > 0) {
     const linked =
@@ -434,17 +431,6 @@ function MissionCard({
                     />
                   ))}
                 </>
-              ) : null}
-              {step.analysis && index === next && !step.done ? (
-                <span className="uplink">
-                  <span className="uplink-bar" aria-hidden="true">
-                    <span style={{ width: `${step.analysis.fraction * 100}%` }} />
-                  </span>
-                  <span className="uplink-text">
-                    <span>{Math.floor(step.analysis.fraction * 100)}%</span>
-                    <span>{step.analysis.text}</span>
-                  </span>
-                </span>
               ) : null}
             </span>
           </li>
@@ -633,28 +619,14 @@ function SavedPhotoOffer({ missionId, index, photoId }: { missionId: string; ind
   )
 }
 
-/** The hand-over and the analysis: a sample mission's last steps. */
+/** The hand-over: a sample mission's last step. */
 function sampleSteps(def: MissionDef, live: Campaign): Step[] {
   const stage = sampleStage(live, def)
-  const analysis = live.analyses.find((item) => item.missionId === def.id)
   return [
     {
       key: 'hand-over',
       label: stage === 'carried' && collecting(live) ? 'Percy is collecting the sample' : "Deliver to Percy",
-      done: stage === 'analysing' || stage === 'analysed',
-    },
-    {
-      key: 'analysis',
-      label: "Percy's analysis",
-      done: stage === 'analysed',
-      ...(analysis
-        ? {
-            analysis: {
-              fraction: analysisProgress(analysis, live.absSeconds),
-              text: `${formatLabTime(analysis.readyAt - live.absSeconds)} left`,
-            },
-          }
-        : {}),
+      done: stage === 'delivered',
     },
   ]
 }
@@ -695,9 +667,11 @@ function shotReadout(
   const coarse = formatCompassDist(distance)
   const heading = target ? ` ${compassPoint(bearingTo(hud.craftX, hud.craftZ, target.x, target.z))}` : ''
   const away = coarse === '<50' ? `<50 m${heading}` : `${coarse}${heading}`
-  // Any patch of a mission's material counts, so standing on one is being there.
-  const onPatch = shot.patch !== undefined && depositUnder(live, hud.craftX, hud.craftZ)?.material === shot.patch
-  if (target && radius !== undefined && distance > radius && !onPatch && (!rendezvous || shot.landed)) {
+  // Any patch of the mission's material counts, and finding one is the player's job.
+  if (shot.patch !== undefined && shot.sample && depositUnder(live, hud.craftX, hud.craftZ)?.material !== shot.patch) {
+    return { text: scanRangeFor(live.owned) > 0 ? 'G' : 'Find a patch', good: false }
+  }
+  if (target && radius !== undefined && distance > radius && (!rendezvous || shot.landed)) {
     return { text: away, good: false }
   }
   if (shot.check === 'reach') {

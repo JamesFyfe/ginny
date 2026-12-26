@@ -36,7 +36,7 @@ import {
 import { heatingWatts } from '../game/cold.ts'
 import { efficiencyTone } from '../game/efficiency.ts'
 import { useFlightHud, type HudState } from './hud.ts'
-import { materialById, materialName } from '../game/materials.ts'
+import { materialName, materialScanColour } from '../game/materials.ts'
 import { liveWaypoints, waypointColor, waypointLabel, waypointPoint } from '../game/waypoints.ts'
 import { useInsightFlight } from './insightFlight.ts'
 
@@ -291,7 +291,7 @@ function goalMark(live: Campaign, x: number, z: number) {
   return {
     bearing: bearingTo(x, z, deposit.x, deposit.z),
     metres: patch.metres,
-    color: materialById(deposit.material)?.colour ?? '#fff',
+    color: materialScanColour(deposit.material),
     label: materialName(deposit.material),
   }
 }

@@ -36,7 +36,6 @@ import {
 import { closeDebrief, fileDebriefs } from '../game/debrief.ts'
 import { discardMaterial } from '../game/lab.ts'
 import type { CameraView, ShutterContext } from '../game/mission.ts'
-import { trackUpgrade } from '../game/goal.ts'
 import { dropWaypoint, tagDeposit } from '../game/waypoints.ts'
 import { roverPose, spawnMoved, type CraftNearRover, type SpawnPose } from '../game/rover.ts'
 import { readResume, saveFromCampaign, subscribeSaveRehydrate, useSave, writeResume, type ResumePose } from './save.ts'
@@ -124,8 +123,6 @@ type CampaignStore = {
   tag: (view: CameraView | undefined) => void
   /** The map: remove the waypoint called `key` (waypointKey). */
   removeWaypoint: (key: string) => void
-  /** Workshop: work toward upgrade `id`, or stop. */
-  track: (id: string) => void
 }
 
 /** Changes when a picture is kept or a saved photo counts for a mission. */
@@ -153,7 +150,6 @@ function diverged(live: Campaign, saved: Campaign): boolean {
   if (live.legDamage !== saved.legDamage) return true
   if (JSON.stringify(live.cargo ?? null) !== JSON.stringify(saved.cargo ?? null)) return true
   if ((live.placed?.length ?? 0) !== (saved.placed?.length ?? 0)) return true
-  if (live.goal !== saved.goal) return true
   if (live.explored !== saved.explored || live.identified.length !== saved.identified.length) return true
   if (JSON.stringify(live.waypoints) !== JSON.stringify(saved.waypoints)) return true
   if (photoMark(live) !== photoMark(saved)) return true
@@ -438,9 +434,6 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
   },
   tag: (view) => {
     set({ live: tagDeposit(get().live, view) })
-  },
-  track: (id) => {
-    set({ live: trackUpgrade(get().live, id) })
   },
   removeWaypoint: (key) => {
     const live = dropWaypoint(get().live, key)

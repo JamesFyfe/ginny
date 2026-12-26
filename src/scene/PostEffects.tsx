@@ -2,17 +2,21 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { Fn, unpackRGBToNormal, packNormalToRGB, exp, float, max, mix, mrt, normalView, output, pass, sample, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
-import { MaterialBlending, Vector2 } from 'three'
+import { MaterialBlending, Vector2, type PerspectiveCamera } from 'three'
 import { BlendMode, RenderPipeline, type WebGPURenderer } from 'three/webgpu'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { photoLevel } from './photoShade.ts'
 import { skyUniforms } from './skyNodes.ts'
+import { smoothOcclusion } from './smoothOcclusion.ts'
 import { exposureTuning, postTuning, type QualityPreset } from '../config/graphics.ts'
 
 const bufferSize = new Vector2()
 /** Pixels on screen that aoRadius covers one metre away. Follows the window's size and the camera's zoom. */
 const aoPixelsAtMetre = uniform(1)
+/** The camera's near and far planes: the passes over the finished picture have a camera of their own. */
+const near = uniform(0.1)
+const far = uniform(1000)
 
 /**
  * Rolls highlights off toward white above `knee`, leaving everything darker as it
@@ -54,6 +58,7 @@ export function PostEffects({ preset }: { preset: QualityPreset }) {
       const normal = sample((uv) => unpackRGBToNormal(normalTexture.sample(uv)))
       const aoPass = ao(scenePass.getTextureNode('depth'), normal, camera)
       aoPass.resolutionScale = postTuning.aoResolution
+      aoPass.samples.value = postTuning.aoSamples
       aoPass.radius.value = postTuning.aoRadius
       aoPass.thickness.value = postTuning.aoThickness
       aoPass.distanceExponent.value = postTuning.aoDistanceExponent
@@ -64,7 +69,8 @@ export function PostEffects({ preset }: { preset: QualityPreset }) {
       // grid over flat ground (worst when the window's height is odd). Free fly has no fog, so
       // this has to fade by size on screen, not by haze.
       const resolved = smoothstep(postTuning.aoGonePixels, postTuning.aoFullPixels, aoPixelsAtMetre.div(depth))
-      color = color.mul(mix(float(1), aoPass.getTextureNode().r, local.mul(resolved).mul(postTuning.aoStrength)))
+      const occlusion = smoothOcclusion(aoPass.getTextureNode(), scenePass.getTextureNode('depth'), near, far, postTuning.aoResolution)
+      color = color.mul(mix(float(1), occlusion.r, local.mul(resolved).mul(postTuning.aoStrength)))
     }
     // A night photo's exposure, before the bloom: the sky comes in brighter by as much (photoShade.ts).
     color = color.mul(photoLevel())
@@ -81,6 +87,8 @@ export function PostEffects({ preset }: { preset: QualityPreset }) {
   useFrame(() => {
     const height = gl.getDrawingBufferSize(bufferSize).y
     aoPixelsAtMetre.value = (postTuning.aoRadius * camera.projectionMatrix.elements[5] * height) / 2
+    near.value = (camera as PerspectiveCamera).near
+    far.value = (camera as PerspectiveCamera).far
     pipeline.render()
   }, 1)
 

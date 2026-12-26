@@ -1,5 +1,5 @@
 import { DataTexture, type Euler, ImageBitmapLoader, LinearFilter, Matrix3, Matrix4, NoColorSpace, RedFormat, RepeatWrapping, SRGBColorSpace, Texture, TextureLoader } from 'three'
-import { asin, atan, clamp, floor, float, mix, smoothstep, texture, uniform, vec2 } from 'three/tsl'
+import { asin, atan, clamp, dFdx, dFdy, floor, float, Fn, If, length, max, mix, smoothstep, texture, uniform, vec2, vec3 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import fine from '../assets/milky-way-detail.webp'
 import picture from '../assets/milky-way.webp'
@@ -63,23 +63,35 @@ export function createMilkyWay(radius: number) {
   }
   return {
     stars: dust.mesh,
+    /** Skipped by day, and below the horizon at night. */
     light(dir: Node<'vec3'>): Node<'vec3'> {
+      return Fn(() => {
+        // Slopes have to be taken before any branch.
+        const pixel = max(length(dFdx(dir)), length(dFdy(dir))).toVar()
+        const sum = vec3(0).toVar()
+        If(skyUniforms.stars.greaterThan(0.001).and(dir.y.greaterThan(0.02)), () => {
+          sum.assign(this.band(dir, pixel))
+        })
+        return sum
+      })()
+    },
+    band(dir: Node<'vec3'>, pixel: Node<'float'>): Node<'vec3'> {
       const at = toGalaxy.mul(dir)
       const along = atan(at.y, at.x)
       const up = asin(clamp(at.z, -1, 1))
       const round = along.div(-2 * Math.PI).add(0.5)
-      const cloud = texture(map, vec2(round, clamp(up.div(2 * half).add(0.5), 0, 1))).rgb
+      const cloud = texture(map, vec2(round, clamp(up.div(2 * half).add(0.5), 0, 1))).level(float(0)).rgb
       // The left half of the band is the upper of the two.
       const right = floor(clamp(round.mul(2), 0, 1.9999))
       const fineSpot = vec2(
         round.mul(2).sub(right).mul(fineWidth).add(spare).div(fineWidth + 2 * spare),
         clamp(up.div(2 * fineHalf).add(0.5), 0.001, 0.999).add(right.oneMinus()).div(2),
       )
-      const share = fineMap.sample(fineSpot).r.pow(2).mul(fineTop).pow(deep.detailContrast)
+      const share = fineMap.sample(fineSpot).level(float(0)).r.pow(2).mul(fineTop).pow(deep.detailContrast)
       const close = smoothstep(deep.detailFrom, deep.detailFull, starZoom).mul(fineShown)
       const finer = cloud.mul(mix(float(1), share, close))
       const seen = smoothstep(0.02, 0.4, dir.y).mul(skyUniforms.stars.pow(2))
-      return finer.mul(look.glow).add(deepStars(along, up, finer, dir)).mul(seen)
+      return finer.mul(look.glow).add(deepStars(along, up, finer, pixel)).mul(seen)
     },
     /** `turn` is the stars' (starRotation); the view is in CSS pixels, `sharpness` the screen's pixels to each. */
     update(turn: Euler, view: { width: number; height: number }, sharpness: number, zoom: number) {

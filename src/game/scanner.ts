@@ -2,7 +2,8 @@
  * The Resource scanner (docs/upgrades.md): G sends a pulse from Ginny, from any
  * camera view, and finds every deposit within the fitted tier's range that still gives
  * samples and that she has a clear line to, whether or not the player has met its
- * material. The nearest one is marked for a while (src/scene/ResourceScanner.tsx).
+ * material. Each is named in its own colour; the nearest one, of the material a mission
+ * wants if there is any, stays marked for a while (src/scene/ResourceScanner.tsx).
  * Hills and crater walls hide what is behind them, so climbing finds more.
  * Tuning in src/config/exploration.ts (scannerTuning).
  */
@@ -10,7 +11,7 @@ import { deposits as allDeposits, depositDistance, depositSize, type Deposit } f
 import { scannerTuning } from '../config/exploration.ts'
 import { mapLayout } from '../config/map.ts'
 import type { Campaign } from './campaign.ts'
-import { depositRemaining, depositSubject, type DepositState } from './deposits.ts'
+import { depositRemaining, depositSubject, wantedMaterials, type DepositState } from './deposits.ts'
 import { materialName } from './materials.ts'
 import { hiddenByGround } from './mission.ts'
 import { formatScanRange, scanRangeFor } from './upgrades.ts'
@@ -65,16 +66,23 @@ export function pulseScanner(
   if (crashed) return { ok: false, message: 'The helicopter is down.' }
   const wait = scannerCooldownLeft(now, lastPulse)
   if (wait > 0) return { ok: false, message: `Scanner recharging: ${Math.ceil(wait)} s.` }
-  const hits = scanDeposits(campaign, eye, range)
-  const message = `Scan: ${scanSummary(hits.length, range, hits[0])}.`
+  const found = scanDeposits(campaign, eye, range)
+  const wanted = wantedMaterials(campaign.missions)
+  const marked = found.find((hit) => wanted.includes(hit.deposit.material)) ?? found[0]
+  // The marked one goes first.
+  const hits = marked ? [marked, ...found.filter((hit) => hit !== marked)] : found
+  const message = `Scan: ${scanSummary(found, range, marked)}.`
   return { ok: true, range, hits, message }
 }
 
-/** "3 deposits in sight within 100 m, nearest Clay at 60 m". */
-export function scanSummary(count: number, range: number, nearest?: ScanHit): string {
-  if (count === 0 || !nearest) return `no deposits in sight within ${formatScanRange(range)}`
-  const what = count === 1 ? '1 deposit' : `${count} deposits`
-  return `${what} in sight within ${formatScanRange(range)}, nearest ${materialName(nearest.deposit.material)} at ${Math.round(nearest.metres)} m`
+/** "2 basalt sand and 1 clay in sight within 150 m. Marked: clay at 60 m". `hits` nearest first. */
+export function scanSummary(hits: readonly ScanHit[], range: number, marked?: ScanHit): string {
+  if (hits.length === 0 || !marked) return `no deposits in sight within ${formatScanRange(range)}`
+  const counts = new Map<string, number>()
+  for (const { deposit } of hits) counts.set(deposit.material, (counts.get(deposit.material) ?? 0) + 1)
+  const parts = [...counts].map(([material, count]) => `${count} ${materialName(material).toLowerCase()}`)
+  const list = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0]
+  return `${list} in sight within ${formatScanRange(range)}. Marked: ${materialName(marked.deposit.material).toLowerCase()} at ${Math.round(marked.metres)} m`
 }
 
 /** Whether a press of G would pulse now, for the HUD's scanner line. Null without a scanner fitted. */

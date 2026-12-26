@@ -18,7 +18,7 @@ import { useWorkshop } from './workshop.ts'
 
 /**
  * The debrief window (docs/missions.md): a finished mission's Insight, materials,
- * battery used, Percy's analysis, what it told us, any science-team message and the
+ * battery used, what Percy found in the sample, what it told us, any science-team message and the
  * upgrades it opened in the workshop.
  * It waits for Ginny to be on the ground, queues several completions, and closes
  * with its button, Enter or Escape. The clock keeps running. The cursor is free while
@@ -94,7 +94,7 @@ export function DebriefWindow() {
         <Gains debrief={debrief} insightRef={insightRef} />
         {result ? (
           <div className="debrief-section">
-            {debrief.analysis ? <h3 className="label">Percy's analysis</h3> : null}
+            {debrief.analysis ? <h3 className="label">What we learned</h3> : null}
             <p>{result}</p>
           </div>
         ) : null}

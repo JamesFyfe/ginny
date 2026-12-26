@@ -1,5 +1,5 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, ClampToEdgeWrapping, RGBAFormat, RepeatWrapping, Vector3 } from 'three'
-import { Fn, atan, cameraPosition, dot, exp, float, length, max, mix, positionWorld, smoothstep, sqrt, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, atan, cameraPosition, dot, exp, float, length, max, mix, positionWorld, smoothstep, sqrt, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { horizonTuning } from '../config/horizon.ts'
 import { buildHorizon, type HorizonRelief } from '../game/horizon.ts'
@@ -139,21 +139,30 @@ export const mountains = Fn(([dir]: [Node<'vec3'>]) => {
  * Fog for scene.fogNode: by distance, toward the shade of the mountains in each direction, however
  * high the ground stands, so a hazed volcano is one more of them and not a pale cut-out in front.
  * At the end of its reach it turns into what is behind it, mountains or sky.
+ *
+ * Every lit pixel of the ground, the rocks and the craft runs this, so near ones, clear of the
+ * haze, skip its colour, and only the last of the ground looks up the mountains.
  */
 export function skyFog() {
   const { groundHaze, rock, veilFrom, veilFull } = horizonTuning
   const distance = length(positionWorld.sub(cameraPosition)).toVar()
   const share = hazeShare(distance.mul(hazePatches())).toVar()
   const color = Fn(() => {
-    const dir = viewDirection().toVar()
-    const plain = skyBase(dir).toVar()
-    const albedo = new Color(rock)
-    const level = vec3(albedo.r, albedo.g, albedo.b).mul(u.sun.mul(max(skyUniforms.sunDirection.y, 0)).add(u.sky))
-    const elevation = dir.y.div(max(length(dir.xz), 1e-4))
-    const veil = aboveDust(elevation).mul(smoothstep(veilFrom, veilFull, share)).mul(1 - groundHaze)
-    const behind = mountains(dir).toVar()
-    const gone = smoothstep(u.goneFrom, u.goneBy, distance)
-    return mix(mix(plain, level, veil), mix(plain, behind.rgb, behind.a), gone)
+    const haze = vec3(0).toVar()
+    If(share.greaterThan(0.0005), () => {
+      const dir = viewDirection().toVar()
+      const plain = skyBase(dir).toVar()
+      const albedo = new Color(rock)
+      const level = vec3(albedo.r, albedo.g, albedo.b).mul(u.sun.mul(max(skyUniforms.sunDirection.y, 0)).add(u.sky))
+      const elevation = dir.y.div(max(length(dir.xz), 1e-4))
+      const veil = aboveDust(elevation).mul(smoothstep(veilFrom, veilFull, share)).mul(1 - groundHaze)
+      haze.assign(mix(plain, level, veil))
+      If(distance.greaterThan(u.goneFrom), () => {
+        const behind = mountains(dir).toVar()
+        haze.assign(mix(haze, mix(plain, behind.rgb, behind.a), smoothstep(u.goneFrom, u.goneBy, distance)))
+      })
+    })
+    return haze
   })()
   return { color, factor: share }
 }

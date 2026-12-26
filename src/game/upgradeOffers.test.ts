@@ -123,11 +123,16 @@ describe('what the workshop offers along the path', () => {
     }
   })
 
-  it('starts with the scoop and the Backup cell, and opens a few on the first patch of sand', () => {
+  it('starts with the scoop and the Backup cell, and opens the scanner for it, and a few on the first patch of sand', () => {
     const start = createCampaign()
     expect(availableUpgrades(start).map((def) => def.id)).toEqual(['scoop-1', 'backup-cell'])
     const kitted = { ...start, owned: ['scoop-1', 'backup-cell'] }
-    expect(newlyOffered(kitted, setDone(kitted, 'basalt-sand')).map((def) => def.id)).toEqual(['scanner-1', 'sample-box-1', 'battery-pack'])
+    expect(newlyOffered(kitted, setDone(kitted, 'basalt-sand')).map((def) => def.id)).toEqual(['sample-box-1', 'battery-pack'])
+    // The first sample can be anywhere: the scanner is there to find it, and what is left after the scoop pays for it.
+    expect(newlyOffered(kitted, setDone(kitted, 'backup-cell')).map((def) => def.id)).toEqual(['scanner-1'])
+    const earned = chain.slice(0, chain.findIndex((def) => def.id === 'basalt-sand')).reduce((sum, def) => sum + def.insight, 0)
+    const cost = (id: string) => upgrades.find((def) => def.id === id)!.cost
+    expect(earned).toBeGreaterThanOrEqual(cost('backup-cell') + cost('scoop-1') + cost('scanner-1'))
   })
 
   it('shows an upgrade whether or not its material has been found', () => {

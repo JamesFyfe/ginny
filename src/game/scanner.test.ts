@@ -1,9 +1,11 @@
+import { Color } from 'three'
 import { describe, expect, it } from 'vitest'
 import { depositById, depositDistance, deposits } from '../config/deposits.ts'
 import { scannerTuning } from '../config/exploration.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { createCampaign } from './campaign.ts'
 import { depositInSight, pulseScanner, scanDeposits, scannerCooldownLeft, scannerReady } from './scanner.ts'
+import { materials } from './materials.ts'
 import { terrainHeight } from './terrain.ts'
 import { buyCheck, howToUse, scanRangeFor, upgradeById } from './upgrades.ts'
 
@@ -24,7 +26,7 @@ describe('resource scanner', () => {
     expect(buyCheck(rich, 'scanner-2')).toBe('prerequisite')
     expect(buyCheck({ ...rich, owned: [...rich.owned, 'scanner-1'] }, 'scanner-2')).toBe('ok')
     // Early, and Insight only.
-    expect(upgradeById('scanner-1')?.after).toBe('basalt-sand')
+    expect(upgradeById('scanner-1')?.after).toBe('backup-cell')
     expect(upgradeById('scanner-1')?.materials).toBeUndefined()
   })
 
@@ -63,11 +65,41 @@ describe('resource scanner', () => {
     const pulse = pulseScanner(fitted, above, 100, -Infinity)
     expect(pulse.ok).toBe(true)
     if (pulse.ok) expect(pulse.hits[0].deposit.id).toBe(glass.id)
-    expect(pulse.message).toMatch(/deposits? in sight within 150 m, nearest Spherule glass/)
+    expect(pulse.message).toMatch(/^Scan: \d spherule glass and \d basalt sand in sight within 150 m\. Marked: spherule glass at \d+ m\.$/)
     expect(pulseScanner(fitted, above, 105, 100).ok).toBe(false)
     expect(scannerCooldownLeft(105, 100)).toBeCloseTo(scannerTuning.cooldownSeconds - 5)
     expect(pulseScanner(fitted, above, 100 + scannerTuning.cooldownSeconds, 100).ok).toBe(true)
     expect(pulseScanner(fitted, above, 100, -Infinity, true).ok).toBe(false)
+  })
+
+  it('marks the nearest of what a mission wants, over nearer deposits of anything else', () => {
+    const fresh = { ...createCampaign(), owned: ['scanner-1'] }
+    const looking = { ...fresh, missions: fresh.missions.map((state) => (state.id === 'basalt-sand' ? { ...state, status: 'available' as const } : state)) }
+    const pulse = pulseScanner(looking, above, 100, -Infinity)
+    if (!pulse.ok) throw new Error(pulse.message)
+    const sand = pulse.hits.filter((hit) => hit.deposit.material === 'basalt-sand')
+    expect(pulse.hits[0]).toBe(sand[0])
+    expect(pulse.hits[0].metres).toBe(Math.min(...sand.map((hit) => hit.metres)))
+    expect(pulse.hits[1].deposit.id).toBe(glass.id)
+    expect(pulse.message).toMatch(/Marked: basalt sand at/)
+  })
+
+  it('marks every material in a colour of its own', () => {
+    // OKLab distance: 0.02 is just noticeable side by side; these are seen apart, over orange ground.
+    const lab = (hex: string) => {
+      const [r, g, b] = new Color(hex).toArray()
+      const l = Math.cbrt(0.4122 * r + 0.5363 * g + 0.0515 * b)
+      const m = Math.cbrt(0.2119 * r + 0.6807 * g + 0.1074 * b)
+      const s = Math.cbrt(0.0883 * r + 0.2817 * g + 0.63 * b)
+      return [0.2105 * l + 0.7936 * m - 0.0041 * s, 1.978 * l - 2.4286 * m + 0.4506 * s, 0.0259 * l + 0.7828 * m - 0.8087 * s]
+    }
+    for (const a of materials) {
+      for (const b of materials) {
+        if (a.id >= b.id) continue
+        const [p, q] = [lab(a.scanColour), lab(b.scanColour)]
+        expect(Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), `${a.name} and ${b.name}`).toBeGreaterThan(0.1)
+      }
+    }
   })
 
   it('explains the scanner when fitted', () => {

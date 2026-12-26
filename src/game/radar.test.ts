@@ -64,7 +64,7 @@ describe('what is under the ground', () => {
       expect(space.floor).toBeCloseTo(terrainHeight(x, z, terrainTuning))
       expect(hollow!.height).toBeGreaterThan(6)
       // Well to the side of it there is rock.
-      expect(underground(x, z - 60).hollow, point.join()).toBeNull()
+      expect(underground(x, z - 100).hollow, point.join()).toBeNull()
     }
     // Open to the sky under a skylight.
     const eye = plan(mapLayout.skylights[1].at)

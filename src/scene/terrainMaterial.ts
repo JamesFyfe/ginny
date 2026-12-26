@@ -1,12 +1,12 @@
 import type { Texture } from 'three'
-import { MeshStandardNodeMaterial } from 'three/webgpu'
-import { cameraViewMatrix, float, materialColor, max, mix, normalView, normalWorld, positionWorld, sin, smoothstep, specularColor, specularColorBlended, specularF90, texture, vec2, vec3, vec4 } from 'three/tsl'
+import { MeshStandardNodeMaterial, type Node } from 'three/webgpu'
+import { abs, cameraViewMatrix, float, materialColor, max, mix, normalView, normalWorldGeometry, positionViewDirection, positionWorld, select, sin, smoothstep, specularColor, specularColorBlended, specularF90, step, texture, vec2, vec3, vec4 } from 'three/tsl'
 import { mapLayout, plan, plateauGrade, plateauProfile } from '../config/map.ts'
 import { sandStreamers } from './dustNodes.ts'
 import { devilShadow } from './dustDevilColumn.ts'
 import { dustDevilTracks } from './trackNodes.ts'
 import { wheelTracks } from './wheelTrackNodes.ts'
-import { cliffTexture } from './cliffTexture.ts'
+import { strataRelief } from './strataRelief.ts'
 import { hillMap } from './hillTexture.ts'
 import { lavaMap, lavaTexture } from './lavaTexture.ts'
 import { driftTexture, lakeTexture, sandTexture } from './lakeTexture.ts'
@@ -30,13 +30,12 @@ export function terrainMaterial(grain: Texture) {
   material.vertexColors = true
   material.roughness = 0.98
   const p = positionWorld
+  // The mesh's own normal. `normalWorld` would be the finished one, and make the shader work all of this out twice.
+  const facing = normalWorldGeometry
   const gorge = smoothstep(-400, -120, p.x).mul(float(1).sub(smoothstep(1850, 2100, p.x)))
     .mul(smoothstep(1150, 1450, p.z.negate())).mul(smoothstep(-2450, -2220, p.z))
-  const face = float(1).sub(smoothstep(0.32, 0.78, normalWorld.y))
-  const slope = float(1).sub(smoothstep(0.89, 0.99, normalWorld.y))
-  // Sample coarser grit obliquely so it also breaks up vertical exposures.
-  const gritUv = vec2(p.x.add(p.z.mul(0.41)), p.z.sub(p.y))
-  const grit = texture(grain, gritUv.mul(0.081)).r
+  const face = float(1).sub(smoothstep(0.32, 0.78, facing.y))
+  const slope = float(1).sub(smoothstep(0.89, 0.99, facing.y))
   const { from, to } = plateauProfile.rise
   const uplift = p.x.clamp(from[0], to[0]).sub(from[0]).mul(plateauGrade)
   // The layered hills show the canyon's beds. On the delta's front the middle ones lie tilted.
@@ -45,6 +44,29 @@ export function terrainMaterial(grain: Texture) {
   const tilted = smoothstep(hill.b.sub(1.5), hill.b.add(1.5), p.y).mul(float(1).sub(smoothstep(hill.a.sub(1.5), hill.a.add(1.5), p.y)))
   const canyon = max(gorge, hill.r)
   const level = p.y.sub(uplift).sub(hill.g.mul(tilted)).add(sin(p.x.mul(0.033).add(p.z.mul(0.021))).mul(0.8))
+
+  // At grazing angles one pixel can span metres of ground. Blend repeating
+  // detail towards its mean before individual repeats become a screen pattern.
+  // Use the projected footprint so zooming in restores the fine texture.
+  const footprint = max(p.dFdx().length(), p.dFdy().length()).toVar()
+  // Hard beds stand out of steep rock and the soft ones between wear back.
+  const steep = float(1).sub(smoothstep(0.5, 0.86, facing.y)).mul(canyon)
+  const ledges = strataRelief({
+    level,
+    climbs: step(from[0], p.x).mul(step(p.x, to[0])).mul(gorge),
+    strength: steep,
+    footprint,
+  })
+  // The rock seen at this pixel lies behind the drawn surface.
+  const r = p.add(ledges.shift).toVar()
+  // That rock jumps back at the edge of each ledge. Pick the mip level by the drawn surface, which does not.
+  const behind = (map: Texture, uv: (at: typeof r) => Node<'vec2'>) =>
+    texture(map, uv(r)).grad(uv(p.toVar()).dFdx(), uv(p.toVar()).dFdy())
+  // Grit runs along each wall, not down it at a slant.
+  const alongZ = abs(facing.x).greaterThan(abs(facing.z))
+  const upright = facing.y.lessThan(0.6)
+  const gritUv = (at: typeof r) => select(upright, vec2(select(alongZ, at.z, at.x), at.y.negate()), vec2(p.x.add(p.z.mul(0.41)), p.z.sub(p.y)))
+  const grit = behind(grain, (at) => gritUv(at).mul(0.081)).r
 
   const lake = smoothstep(-1100, -950, p.x).mul(float(1).sub(smoothstep(350, 500, p.x)))
     .mul(smoothstep(-1150, -1000, p.z)).mul(float(1).sub(smoothstep(300, 450, p.z)))
@@ -69,22 +91,17 @@ export function terrainMaterial(grain: Texture) {
   const drifts = driftTexture()
   const soil = sandTexture()
   const detail = lakeTexture()
-  const cliff = cliffTexture()
   const ropes = lavaTexture()
   const flows = lavaMap()
   material.addEventListener('dispose', () => {
     drifts.dispose()
     soil.dispose()
     detail.dispose()
-    cliff.dispose()
+    ledges.dispose()
     ropes.dispose()
     flows.texture.dispose()
     hills.texture.dispose()
   })
-  // At grazing angles one pixel can span metres of ground. Blend repeating
-  // detail towards its mean before individual repeats become a screen pattern.
-  // Use the projected footprint so zooming in restores the fine texture.
-  const footprint = max(p.dFdx().length(), p.dFdy().length())
   // Overlap rotated noise fields at unrelated scales. The broad fields
   // displace the shorter ones, so individual tiles never line up in rows.
   const field = (uv: typeof p.xz) => texture(drifts, uv).a.sub(0.5)
@@ -99,20 +116,20 @@ export function terrainMaterial(grain: Texture) {
   // A second, rotated pass keeps individual sand grains visible near the camera.
   const fineUv = vec2(p.x.add(p.z.mul(0.6)), p.z.sub(p.x.mul(0.6)))
   const fine = mix(texture(soil, fineUv).a, 0.5, smoothstep(0.03, 0.15, footprint))
-  const weights = normalWorld.mul(normalWorld)
-  const bedX = texture(detail, p.zy.div(13))
+  const weights = facing.mul(facing)
+  const bedX = behind(detail, (at) => at.zy.div(13))
   const bedY = texture(detail, uv.div(13))
-  const bedZ = texture(detail, p.xy.div(13))
+  const bedZ = behind(detail, (at) => at.xy.div(13))
   const bed = bedX.mul(weights.x).add(bedY.mul(weights.y)).add(bedZ.mul(weights.z))
   const bedDetail = float(1).sub(smoothstep(0.5, 2.2, footprint))
   const crust = mix(vec4(0.5, 0.5, 0.52, 0.5), bed, bedDetail)
   const drift = texture(detail, uv.div(71)).a.sub(0.5)
   // Dust pools on gentler slopes, broken up by tongues of exposed rock.
-  const bare = smoothstep(0.026, 0.16, float(1).sub(normalWorld.y).add(crust.a.sub(0.5).mul(0.19)).add(drift.mul(0.11)))
+  const bare = smoothstep(0.026, 0.16, float(1).sub(facing.y).add(crust.a.sub(0.5).mul(0.19)).add(drift.mul(0.11)))
   const dust = drift.mul(0.65).add(crust.a.sub(0.5).mul(0.6))
   // Combine long wind streaks with local dust pockets. Scoured areas
   // retain the orange gravel, while smoother dark sand buries the chips.
-  const loose = float(1).sub(smoothstep(0.018, 0.1, float(1).sub(normalWorld.y)))
+  const loose = float(1).sub(smoothstep(0.018, 0.1, float(1).sub(facing.y)))
   const sediment = basin.mul(1.18).add(sheet.mul(0.58)).add(patch.mul(0.3)).add(dust.mul(0.36))
   // Fractured rock breaks through on the high lip and central peaks.
   // Vary exposure across the slopes to leave pockets of sand in the gaps.
@@ -138,36 +155,31 @@ export function terrainMaterial(grain: Texture) {
   const rock = stone.mul(1.27).add(crust.a.sub(0.5).mul(0.24)).add(drift.mul(0.17))
   // Project the wider joints across vertical faces as well as benches.
   // Use different scales along each axis to break up the finer 13 m tile.
-  const q = p.div(vec3(43, 32, 37))
-  const sideX = texture(cliff, q.zy)
-  const sideY = texture(cliff, uv.div(vec2(43, 37)))
-  const sideZ = texture(cliff, q.xy)
+  const joint = vec3(43, 32, 37)
+  const sideX = ledges.cliff(r.div(joint).zy, p.div(joint).zy)
+  const sideY = ledges.cliff(uv.div(vec2(43, 37)))
+  const sideZ = ledges.cliff(r.div(joint).xy, p.div(joint).xy)
   const fault = sideX.ba.mul(weights.x).add(sideY.ba.mul(weights.y)).add(sideZ.ba.mul(weights.z))
   // Tall joints cut across the beds. Pale exposed blocks and small iron
   // stains vary across the face as well as with depth.
   const jointUv = vec2(p.x.add(p.z.mul(0.83)).add(drift.mul(2)), level)
-  const joints = texture(cliff, jointUv.div(vec2(31, 84)))
+  const joints = ledges.cliff(jointUv.div(vec2(31, 84)))
   const mineral = joints.b.sub(0.5).add(fault.x.sub(0.5).mul(0.55)).add(patch.mul(0.65))
   const pale = smoothstep(0.03, 0.36, mineral)
   const rust = float(1).sub(smoothstep(-0.36, -0.12, mineral))
   const tint = vec3(0.54, 0.58, 0.53).mul(pale).add(vec3(0.28, -0.04, -0.12).mul(rust))
     .mul(face).mul(canyon).add(1)
-  // Vary bed thickness with depth. Fractures interrupt each seam, and
-  // the upper edge catches light where the softer layer has worn away.
   const bedding = level.add(drift.mul(0.65)).add(fault.x.sub(0.5).mul(0.6)).add(stone.mul(0.24))
-  const phase = bedding.mul(0.94).add(sin(bedding.mul(0.41)).mul(1.45))
-  const cut = smoothstep(0.43, 0.98, sin(phase))
-  const lipLight = smoothstep(0.55, 1, sin(phase.sub(1.32)))
-  const ledge = face.mul(float(1).sub(smoothstep(0.8, 3.5, bedding.fwidth())))
-    .mul(smoothstep(-0.28, 0.11, fault.x.sub(0.5).add(drift)))
+  // Each block weathers to its own shade. Hollows are darker shale, out of the light.
+  const blocky = ledges.shade.sub(0.5).mul(0.5).add(ledges.out.sub(0.55).mul(0.3)).mul(steep)
   // Thicker bands, pale and dark, that hold together from across the plain.
   const broad = bedding.mul(0.52).add(sin(bedding.mul(0.23)).mul(1.1))
   const bands = smoothstep(0.1, 0.7, sin(broad)).sub(0.45).mul(float(1).sub(smoothstep(3, 11, bedding.fwidth())))
-    .mul(smoothstep(0.02, 0.16, float(1).sub(normalWorld.y))).mul(hill.r).mul(float(0.75).add(patch))
-  const beds = lipLight.mul(0.12).sub(cut.mul(0.21)).mul(ledge).add(bands.mul(0.3))
+    .mul(smoothstep(0.02, 0.16, float(1).sub(facing.y))).mul(hill.r).mul(float(0.75).add(patch))
+  const beds = blocky.add(bands.mul(0.3))
   // A coarser pass keeps fragments visible from the opposite bank.
   // Warp it with the dust fields and thin it out on the sandy floor.
-  const fragments = texture(grain, gritUv.add(vec2(sheet, patch).mul(9)).div(53)).r
+  const fragments = behind(grain, (at) => gritUv(at).add(vec2(sheet, patch).mul(9)).div(53)).r
   const scatter = slope.mul(0.65).add(0.35).mul(drift.add(0.85))
   const relief = grit.sub(0.69).mul(2.1).mul(slope).add(beds)
     .add(fragments.sub(0.70).mul(3.6).mul(scatter))
@@ -205,7 +217,7 @@ export function terrainMaterial(grain: Texture) {
   // red of the underlying soil, leaving warmer patches where it blows away.
   const powder = vec3(-0.16, 0.2, 0.58).mul(dust).mul(cover).add(1)
   const sandTint = mix(mix(vec3(1), vec3(0.63, 0.71, 0.79), pavement), vec3(0.42, 0.53, 0.65), dark)
-  const groundTint = materialColor.xyz.mul(mix(sandTint, vec3(1), max(canyon.mul(0.64), mons))).mul(vec3(0.71, 0.69, 0.68)).mul(tint).mul(powder).mul(brightness.clamp(0.35, 1.75))
+  const groundTint = materialColor.xyz.mul(mix(sandTint, vec3(1), max(canyon.mul(0.64), mons))).mul(vec3(0.71, 0.69, 0.68)).mul(tint).mul(powder).mul(brightness.clamp(0.35, 1.75)).mul(mix(1, ledges.open, 0.55))
   // Percy's wheels press into sand and only scuff bare rock.
   const softness = float(1).sub(max(max(pavement, melt), slope.mul(0.6)).mul(0.55))
   const wheels = wheelTracks(dustDevilTracks(groundTint, footprint), softness, footprint)
@@ -221,9 +233,7 @@ export function terrainMaterial(grain: Texture) {
   const heapSlope = blocksWide.rg.add(nearY.rg).sub(256 / 255).mul(0.9).mul(weights.y)
   const sandSlope = gravel.rg.sub(128 / 255).mul(2).mul(chips)
     .add(ripples.rg.sub(128 / 255).mul(2).mul(rippleWeight))
-  const stepSlope = lipLight.sub(cut).mul(ledge).mul(canyon).mul(0.26)
-  const upliftSlope = smoothstep(from[0], from[0] + 5, p.x).sub(smoothstep(to[0] - 5, to[0], p.x)).mul(plateauGrade)
-  const perturb = stoneSlope.mul(exposure).add(vec3(upliftSlope.negate(), 1, 0).mul(stepSlope)).add(vec3(sandSlope.x, 0, sandSlope.y))
+  const perturb = stoneSlope.mul(exposure).add(ledges.tilt).add(vec3(sandSlope.x, 0, sandSlope.y))
     .add(vec3(heapSlope.x, 0, heapSlope.y)
       .add(vec3(0, nearX.g, nearX.r).sub(vec3(0, 128 / 255, 128 / 255)).mul(weights.x.mul(0.9)))
       .add(vec3(nearZ.r, nearZ.g, 0).sub(vec3(128 / 255, 128 / 255, 0)).mul(weights.z.mul(0.9))).mul(rubble))
@@ -231,8 +241,13 @@ export function terrainMaterial(grain: Texture) {
   const ropeSlope = rope.rg.add(ropeFar.rg).sub(1).mul(2.1).mul(melt)
   const wrinkled = perturb.mul(float(1).sub(melt.mul(0.8))).add(wheels.slope)
     .add(vec3(outward.x.mul(ropeSlope.x).sub(outward.y.mul(ropeSlope.y)), 0, outward.y.mul(ropeSlope.x).add(outward.x.mul(ropeSlope.y))))
-  const tangent = wrinkled.sub(normalWorld.mul(wrinkled.dot(normalWorld)))
+  const tangent = wrinkled.sub(facing.mul(wrinkled.dot(facing)))
   const viewSlope = cameraViewMatrix.mul(vec4(tangent, 0)).xyz
-  material.normalNode = normalView.add(viewSlope).normalize()
+  // Rock tilted past edge-on to the camera would mirror the sky in a pale line. Turn it back.
+  const bent = normalView.add(viewSlope).normalize()
+  material.normalNode = bent.add(positionViewDirection.mul(float(0.12).sub(bent.dot(positionViewDirection)).max(0))).normalize()
+  // Ledges shade the beds under them from the sun, and the hollows from the sky.
+  material.receivedShadowNode = ((shadow: Node<'vec4'>) => shadow.mul(ledges.lit)) as unknown as typeof material.receivedShadowNode
+  material.aoNode = ledges.open
   return material
 }

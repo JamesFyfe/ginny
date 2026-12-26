@@ -445,14 +445,14 @@ export const roverPadTuning = {
   /**
    * Centre of the pad's top: the joint at the top of the arm. The tallest antenna under
    * it (UHF) reaches 1.85 m. Set back and a little left, so her rotors (0.6 m) keep
-   * about half a metre from the mast head; the folded arm misses the bump on the deck
+   * about half a metre from the mast head, and the pad's edge 18 cm however the head turns; the folded arm misses the bump on the deck
    * at x 0, and the folded tube ends short of the RTG (z 0.93).
    */
   x: -0.08,
   y: 1.9,
   z: 0.65,
-  /** The open pad's radius: the tube's length plus a little. Room for her 0.58 m feet with a good margin. */
-  radius: 0.94,
+  /** The open pad's radius: the cloth's plus a little. Room for her 0.58 m feet with a good margin. */
+  radius: 0.99,
   /** The collision disc under the pad's top reaches down to here, clear of the RTG (1.62 m). */
   baseY: 1.66,
   /** Counts as on the pad: feet within this far past its edge, origin within this height of its top. */
@@ -473,8 +473,10 @@ export const roverPadTuning = {
   hingeHeight: 0.096,
   /** Hinge axle to the joint at the top: the pad's height less the axle's. */
   armLength: 0.67,
-  /** The tube, from the joint to its cap: the cloth reaches its end. */
+  /** The tube, from the joint to its cap. No longer, or it would fold into the RTG. */
   tubeLength: 0.93,
+  /** The cloth and its ribs reach this far: the dark rim runs past the tube's cap. */
+  clothRadius: 0.98,
   /** The tube is centred on the arm and the pad hub. */
   tubeOffset: 0,
   /**

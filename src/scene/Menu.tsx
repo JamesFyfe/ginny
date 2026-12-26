@@ -19,7 +19,7 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['Q / E', 'Yaw left / right'],
   ['A / D', 'Roll left / right'],
   ['Space', 'Power up'],
-  ['Left Shift', 'Reduce power or stop rotors on the ground'],
+  ['Left Shift', 'Descend; hold to cut the rotors'],
   ['C', 'Switch chase / onboard camera'],
   ['P', 'Take an onboard photo or an instrument reading'],
   ['V', 'In the onboard camera, start / stop recording a clip (up to 30 s)'],

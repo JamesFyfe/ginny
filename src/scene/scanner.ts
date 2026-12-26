@@ -1,6 +1,6 @@
 import { create } from 'zustand'
 import { scannerTuning } from '../config/exploration.ts'
-import { materialById } from '../game/materials.ts'
+import { materialScanColour } from '../game/materials.ts'
 import type { ScanHit } from '../game/scanner.ts'
 
 /**
@@ -31,14 +31,14 @@ export function scanHitAge(pulse: ScanPulse, hit: ScanHit, now = realSeconds()):
   return age >= 0 ? age : null
 }
 
-/** The one find a pulse marks, the nearest to Ginny when it went out, while its mark shows. */
+/** The one find a pulse marks (pulseScanner puts it first), while its mark shows. */
 export function markedScanHit(pulse: ScanPulse, now = realSeconds()): ScanHit | null {
   const hit = pulse.hits[0]
   if (!hit || now - pulse.at > scannerTuning.showSeconds) return null
   return scanHitAge(pulse, hit, now) == null ? null : hit
 }
 
-/** A hit's marker colour: its material's. */
+/** A hit's marker colour: its material's scan colour. */
 export function scanColor(hit: ScanHit): string {
-  return materialById(hit.deposit.material)?.colour ?? scannerTuning.color
+  return materialScanColour(hit.deposit.material)
 }

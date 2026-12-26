@@ -38,7 +38,8 @@ import { dustDevilAt, dustDevilSubject } from './dustDevil.ts'
 import { currentHold, roverPose } from './rover.ts'
 import { terrainHeight } from './terrain.ts'
 import { clockAt, sunAt } from './time.ts'
-import { depositRemaining } from './deposits.ts'
+import { depositRemaining, framedPatch } from './deposits.ts'
+import { nearestPatch } from './goal.ts'
 import { discardMaterial } from './lab.ts'
 import { buyCheck, buyUpgrade, hasLandingLight, missingMaterials, powerFor, toolsFor, upgradeById } from './upgrades.ts'
 import { collectDeposit } from '../test/campaigns.ts'
@@ -60,7 +61,9 @@ function state(campaign: Campaign, id: string) {
 function where(shot: ShotDef, campaign: Campaign): { x: number; z: number } {
   if (shot.site === 'rover') return roverPose(campaign.rover)
   if (shot.site) return siteById(shot.site)!
-  return roverPose(campaign.rover)
+  const percy = roverPose(campaign.rover)
+  // Any patch will do: the nearest to Percy with samples left.
+  return shot.patch ? nearestPatch(campaign, shot.patch, percy.x, percy.z)!.deposit : percy
 }
 
 /** The middle of a part of the big crater's edge, due east of its centre. */
@@ -170,7 +173,7 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
       const devil = dustDevilSubject(dustDevilAt(next.missions, next.absSeconds))
       // Framed pictures: stand off far enough to fit the subject in and aim at it; from
       // above, climb over it. Anything else is taken over the spot.
-      const subject = shotSubject(shot, { rover: percy, dustDevil: devil })
+      const subject = shotSubject(shot, { rover: percy, dustDevil: devil, framedPatch: framedPatch(next, at.x, at.z) })
       // Close up, unless the shot wants the whole thing: then back far enough to fit it in.
       let back = shot.whole ? missionTuning.wholePerSize * subjectSize(shot) + 2 : 3
       if (shot.standOff !== undefined) back = Math.max(back, shot.standOff + 5)

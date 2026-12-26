@@ -47,10 +47,11 @@ describe('getting her out', () => {
     const top = padCentre(world.rover)
     const state = createFlightState({ airborne: true, position: { x: top.x, y: top.y - 0.1, z: top.z + 0.6 }, velocity: { x: 0, y: -0.3, z: 0 } })
     // On the edge of the RTG: two feet down, for ever, so no charge, no sleep and no save.
-    const old = play(start(state), idle, 10, false, false)
+    const rotorsOff = { ...idle, collective: -1 }
+    const old = play(start(state), rotorsOff, 10, false, false)
     expect(old.state.airborne).toBe(true)
     expect(old.state.crashed).toBe(false)
-    const run = play(start(state), idle, 8)
+    const run = play(start(state), rotorsOff, 8)
     expect(run.moved).toEqual(['tipped'])
     expect(run.state.airborne).toBe(false)
     expect(getsAway(run)).toBe(true)

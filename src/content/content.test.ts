@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { depositsAtStop, deposits, depositDistance, storeTuning } from '../config/deposits.ts'
 import { departures } from '../config/departures.ts'
+import { holdPoint, percyHolds } from '../config/holds.ts'
 import { plan, routeStops } from '../config/map.ts'
 import { roverScienceStops } from '../config/rover.ts'
 import { conditionEvents, dustDevilTuning, urgentEvents } from '../config/urgent.ts'
@@ -242,7 +243,7 @@ describe('The main path', () => {
 })
 
 describe('sample tools', () => {
-  it('takes any patch of the material for every sample that is about the material, at a patch of its own', () => {
+  it('takes any patch of the material for every sample that is about the material, and names no patch', () => {
     // These four are about the place: a core of the crater floor, the delta and the alcove, and the pool under the fall.
     const places = ['quarry-floor', 'delta-front', 'alcove-organics', 'narrows']
     for (const def of chain) {
@@ -252,8 +253,12 @@ describe('sample tools', () => {
           continue
         }
         expect(shot.patch, def.id).toBe(def.sample?.material)
-        const here = deposits.find((deposit) => deposit.site === shot.site)
-        expect(here, def.id).toMatchObject({ material: shot.patch, tool: shot.sample })
+        expect(shot.site, def.id).toBeUndefined()
+        // One is laid out for it at Percy's stop, so there is always something to find.
+        const laid = deposits.find((deposit) => deposit.site && deposit.material === shot.patch)
+        expect(laid, def.id).toMatchObject({ tool: shot.sample, radius: 4 })
+        const percy = holdPoint(percyHolds[def.id].stop, percyHolds[def.id].at)
+        expect(depositDistance(laid!, percy.x, percy.z), def.id).toBeLessThan(storeTuning.reachMetres)
         // Its tool takes every other patch too.
         for (const deposit of deposits) if (deposit.material === shot.patch) expect(deposit.tool, deposit.id).toBe(shot.sample)
       }

@@ -7,6 +7,7 @@
     "where": "Dark drifts across the plains, canyon and foothills.",
     "hint": "Look for dark drifts.",
     "colour": "#3b3433",
+    "scanColour": "#ff4b4b",
     "look": "A drift of small dark-grey grains."
   },
   {
@@ -17,6 +18,7 @@
     "where": "Beds of dark beads across the flats, round the hills and the crater rim, and on the canyon rim.",
     "hint": "Look for scattered black beads on the flats.",
     "colour": "#2a2522",
+    "scanColour": "#25e6ff",
     "look": "A scatter of small near-black beads."
   },
   {
@@ -27,6 +29,7 @@
     "where": "The hills, old channels in the flats and by the delta, and the canyon floor.",
     "hint": "Check gravel patches on and round the hills.",
     "colour": "#c9b59e",
+    "scanColour": "#ffb877",
     "look": "A scatter of small tan pebbles."
   },
   {
@@ -37,6 +40,7 @@
     "where": "The crater floor, the plain below the lake shore, and round the delta.",
     "hint": "Look for grey beads on the crater floor.",
     "colour": "#5b5a60",
+    "scanColour": "#ff7ad1",
     "look": "Small grey nodules on the ground."
   },
   {
@@ -47,6 +51,7 @@
     "where": "The dunes, the canyon floor, the plateau and the foothills.",
     "hint": "Check the tops of dark ripples.",
     "colour": "#1d1b1e",
+    "scanColour": "#9a4dff",
     "look": "Black grains on ripple crests."
   },
   {
@@ -57,6 +62,7 @@
     "where": "The crater floor, the lake shore, the foot of the delta and the canyon floor.",
     "hint": "Look for patches of fine sediment.",
     "colour": "#9c7c62",
+    "scanColour": "#a8792f",
     "look": "A patch of small brown grains."
   },
   {
@@ -67,6 +73,7 @@
     "where": "The top of the layered hill on the lake shore and the ground round it, and below the delta.",
     "hint": "Check pale rock round the layered hill on the lake shore.",
     "colour": "#d6cbb6",
+    "scanColour": "#fff04a",
     "look": "Pale cream chunks of rock."
   },
   {
@@ -77,6 +84,7 @@
     "where": "A little below the hills and on the crater rim; much more on the plateau and in the foothills.",
     "hint": "Look for green-black patches, most of them between lava flows.",
     "colour": "#4f5a32",
+    "scanColour": "#2fd648",
     "look": "A patch of small green-black grains."
   },
   {
@@ -87,6 +95,7 @@
     "where": "The canyon, from its mouth to its head.",
     "hint": "Look for white veins in the canyon.",
     "colour": "#ece6da",
+    "scanColour": "#ffffff",
     "look": "White chunks along a vein."
   },
   {
@@ -97,6 +106,7 @@
     "where": "The canyon floor and rim, the hot springs, and near the lava tube.",
     "hint": "Check pale mounds and veins.",
     "colour": "#e7dcd0",
+    "scanColour": "#9dffd0",
     "look": "Pale glassy chunks of silica."
   },
   {
@@ -107,6 +117,7 @@
     "where": "Under the roof of the lava tube.",
     "hint": "Search deep shade.",
     "colour": "#cfe3ee",
+    "scanColour": "#3f7bff",
     "look": "Pale blue-white chunks of ice."
   }
 ]

@@ -239,10 +239,10 @@ export function SolLight({ dayHorizon }: SkyProps) {
     if (sunLight) {
       sunLight.color.set(grade.sun)
       sunLight.intensity = grade.sunIntensity
-      // Left on at night: switching it would rebuild every material at dusk and dawn.
       const ground = followSunShadow(sunLight, target, camera.position, grade.direction, preset.shadowMapSize)
       const maps = shadows.current
-      if (maps) {
+      if (maps) maps.shine(grade.sunIntensity > 0)
+      if (maps && grade.sunIntensity > 0) {
         groundUnder.set(camera.position.x, ground, camera.position.z)
         maps.follow(groundUnder, sunDirection, terrainShadowTuning.moveBy, terrainShadowTuning.turnBy)
         const { craft } = roverLive

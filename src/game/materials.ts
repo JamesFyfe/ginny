@@ -1,6 +1,6 @@
 /**
  * Materials for upgrades (src/content/materials.json): what Percy's store holds,
- * counted in units. They come from analysed samples (mission samples name theirs
+ * counted in units. They come from samples (mission samples name theirs
  * in missions.json `sample.material`; deposits in src/config/deposits.ts) and from
  * Percy's own finds (finds.json `material`). Buying an upgrade uses them up.
  */
@@ -19,6 +19,11 @@ export type MaterialDef = {
   hint: string
   /** Colour for the resource picture and deposit scatter. */
   colour: string
+  /**
+   * Colour the Resource scanner marks it in, on the ground, the compass and the map: bright, and
+   * far from every other material's, since the real colours of dark sands are nearly the same.
+   */
+  scanColour: string
   /** Appearance of the resource on the ground. */
   look: string
 }
@@ -46,6 +51,7 @@ export function parseMaterials(raw: unknown): MaterialDef[] {
       where: text('where'),
       hint: text('hint'),
       colour: text('colour'),
+      scanColour: text('scanColour'),
       look: text('look'),
     }
     if (seen.has(def.id)) throw new Error(`materials: duplicate id "${def.id}"`)
@@ -65,6 +71,11 @@ export function materialById(id: string): MaterialDef | undefined {
 /** The name the workshop shows for a material id, or the id itself if it is not known. */
 export function materialName(id: string): string {
   return materialById(id)?.name ?? id
+}
+
+/** The colour the scanner marks a material in. */
+export function materialScanColour(id: string): string {
+  return materialById(id)?.scanColour ?? '#ffffff'
 }
 
 /** Units of each material: Percy's store, or what an upgrade needs. */

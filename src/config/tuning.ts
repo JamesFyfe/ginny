@@ -20,16 +20,20 @@ export const physics = {
 const earthSeaLevelDensity = 1.225
 
 /**
- * Full-collective thrust over weight. Above 1 so hover and liftoff stay easy,
- * but low enough that climbs are deliberate and the craft feels its weight.
+ * Thrust over weight holding power up in ordinary flight. Above 1 so hover and liftoff
+ * stay easy, but low enough that climbs are deliberate and the craft feels its weight.
  */
-const thrustToWeight = 1.25
+const climbThrust = 1.25
+/** Thrust held in reserve on top of that, only for catching a fall with power up (climbRotorMax). */
+const catchReserve = 1.1
+/** Thrust over weight with the rotor at 100%. */
+const thrustToWeight = climbThrust * catchReserve
 
 /**
- * Tilt at which full thrust only just holds altitude out of ground effect.
+ * Tilt at which climb thrust only just holds altitude out of ground effect.
  * Holding power up opens the assisted limit to here, so full power buys speed, not height.
  */
-const zeroClimbTilt = Math.acos(1 / thrustToWeight)
+const zeroClimbTilt = Math.acos(1 / climbThrust)
 /** Assisted tilt at full stick with no power input: gentle at slow speed. */
 const hoverTilt = (22.4 * Math.PI) / 180
 /** Assisted tilt at full stick while holding power down. */
@@ -55,15 +59,24 @@ export const flightTuning = {
   rotorCutClearance: 0.15,
   autoShutdownSeconds: 5,
   hoverCollectiveRate: 0.5,
-  /** Assisted hover (no Space or Shift): rotor stays at or under this, so a fall is caught gently. */
+  /**
+   * Assisted, holding power up: the rotor stays at or under this (95%, climbThrust) until she
+   * is falling. It opens to 100% as the sink goes from catchSinkFrom to catchSinkFull, m/s.
+   */
+  climbRotorMax: Math.sqrt(1 / catchReserve),
+  catchSinkFrom: 0.5,
+  catchSinkFull: 3,
+  /** How fast the rotor comes back to catch a fall, per second. */
+  catchRate: 8,
+  /** Assisted hover (no Space or Shift): rotor stays at or under this. */
   hoverRotorMax: 0.9,
   /** Assisted, holding power down: rotor stays at or under this. */
   descentRotorMax: 0.8,
   /** Assisted pitch/roll: share of the lift lost to tilt that power makes up. */
   tiltLiftAssist: 1,
   /**
-   * Assisted pitch/roll limit while holding power up: acos(1 / thrustToWeight),
-   * about 37°, where full thrust holds altitude without climbing.
+   * Assisted pitch/roll limit while holding power up: acos(1 / climbThrust),
+   * about 37°, where that thrust holds altitude without climbing.
    */
   maxTilt: zeroClimbTilt,
   /** Share of maxTilt with no power input held: about 22°. */
@@ -104,21 +117,38 @@ export const flightTuning = {
   windAccelX: 0.02,
   windAccelZ: 0,
   hoverVerticalGain: 1.3,
+  flareGain: 3,
   assistedVerticalBand: 1.4,
   /**
-   * Assisted power-down descent near the ground, m/s. Held into the ground it is faster
-   * than a survivable touchdown on stock legs, so a landing needs the power eased off
-   * before the feet arrive.
+   * Letting go of power up in a climb cuts the rotor by how fast she is rising, and it comes
+   * back as she levels off. `climbCutGain` is the braking asked for per m/s of climb, 1/s, and
+   * `climbCut` the most weight it drops, as a share: about 33% rotor from 2 m/s up.
    */
-  assistedDescent: 4,
+  climbCutGain: 1.6,
+  climbCut: 0.85,
+  /** How fast the rotor drops and returns doing that, per second. */
+  climbCutRate: 5,
   /**
-   * Higher up, holding power down sinks up to this fast, m/s. The limit eases back to
-   * assistedDescent by descentSlowHeight, braking at descentBrake, m/s²: the full 14 m/s
-   * from about 60 m up, about 8 m/s at 20 m, 6 m/s at 10 m.
+   * The speed the auto-flare brings a descent down to by the ground, m/s, well inside what
+   * stock legs take (hardLandingSpeed). It works only below flareHeight, and never brings
+   * back a rotor that a held power down has cut: that can be ridden into a crash.
+   */
+  assistedDescent: 1,
+  /**
+   * Above flareHeight a part-way power down sinks up to this fast, m/s. Below it the limit eases
+   * to assistedDescent by descentSlowHeight, braking at descentBrake, m/s²: about 5.5 m/s
+   * at 10 m, 4 m/s at 5 m.
    */
   assistedDescentMax: 14,
-  descentSlowHeight: 4,
+  descentSlowHeight: 0.5,
   descentBrake: 1.6,
+  /**
+   * Power down held fully for this long, seconds, cuts the rotor to nothing at any height.
+   * It stays off until power down is let go.
+   */
+  descentCutSeconds: 1.5,
+  /** Pressed again with the rotor slower than this, it is still cut: letting go for a moment does not start the wait over. */
+  descentCutRotor: 0.3,
   /** Metres above descentSlowHeight over which the quicker descent response below comes in. Lower, the gentle one lands her. */
   descentQuickSpan: 8,
   assistedDescentSlew: 3.2,
@@ -126,8 +156,18 @@ export const flightTuning = {
   descentQuickSlew: 7,
   descentQuickRate: 1.8,
   descentQuickBand: 2.5,
-  /** Lift the rotor gains from the air rushing up through it, per m/s of sink past assistedDescent: it catches the faster descent. */
+  /** Lift the rotor gains from the air rushing up through it, per m/s of sink past descentLiftFrom: it catches the faster descent. */
   descentLift: 0.08,
+  descentLiftFrom: 4,
+  /**
+   * The auto-flare's cushion: extra lift near the ground, per m/s of sink past assistedDescent,
+   * for up to flareLiftSpan m/s. The flare starts below flareHeight, m, and the cushion is full
+   * by flareFullHeight.
+   */
+  flareLift: 0.6,
+  flareLiftSpan: 4,
+  flareHeight: 10,
+  flareFullHeight: 8,
   /** How quickly releasing Shift arrests a descent, m/s². */
   assistedRecoverSlew: 3.5,
   horizontalBleedTau: 8,

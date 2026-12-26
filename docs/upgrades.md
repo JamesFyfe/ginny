@@ -1,6 +1,6 @@
 # Upgrades
 
-Updated Dec 24, 2026. Built upgrades are in `src/content/upgrades.json`. Rules and effects are in `src/game/upgrades.ts`. Materials: [resources.md](resources.md).
+Updated Dec 25, 2026. Built upgrades are in `src/content/upgrades.json`. Rules and effects are in `src/game/upgrades.ts`. Materials: [resources.md](resources.md).
 
 An upgrade costs Insight and usually a few units of **materials** from Percy's store, which the install uses up. Buying it changes the model and the stats. See [Writing for Ginny](copy.md) for workshop descriptions and price labels.
 
@@ -10,7 +10,7 @@ Upgrades help; they do not gate. Only true tools are required by missions: the s
 
 Each part is a **line** of one to four levels (`upgradeLines`), fitted in order. The workshop shows the next level of each line, with a dot for each level. So there are 32 upgrades and never more than 18 cards, usually five to nine.
 
-A level opens when its `after` mission is complete. **Missing materials never hide it:** the card says what to bring, how much is in the store, and how far the nearest patch is from Percy. A **tool** goes on offer 3 missions before the one that needs it (`workshopTuning.toolMissionsAhead`), so the player sees it coming.
+A level opens when its `after` mission is complete. **Missing materials never hide it:** the card says what to bring, how much is in the store, and how far the nearest patch is from Percy (only what to look for while a mission sends the player to find that material). A **tool** goes on offer 3 missions before the one that needs it (`workshopTuning.toolMissionsAhead`), so the player sees it coming.
 
 The mission complete window shows what the mission opened. An offer that opens any other way comes as an update ("New in the workshop: …", `logOffers`). Older saves keep what they own; parts that no longer exist are paid back (`retiredParts`).
 
@@ -19,11 +19,11 @@ Walked along the live mission path by `src/game/upgradeOffers.test.ts`:
 - **Always something to save for**, from the first patch of sand to the last offer.
 - **Few at once.** One event opens at most 2; 3 is the hard limit, twice in the game. `after` never names an urgent event.
 
-**Balance.** All upgrades cost 1498 Insight and missions pay 1307. Samples pay the rest: 10 for a new material, 5 for each one after. Mission samples bring one unit of a material; most levels past the first take two, so the good parts need trips of their own. Every level has to be felt in flight or save a wait. A small percentage is not a level.
+**Balance.** All upgrades cost 1488 Insight and missions pay 1307. Samples pay the rest: 10 for a new material, 5 for each one after. Mission samples bring one unit of a material; most levels past the first take two, so the good parts need trips of their own. Every level has to be felt in flight or save a wait. A small percentage is not a level.
 
 ## The next upgrade
 
-`src/game/goal.ts`. Once the first patch of basalt sand is home, the compass and the map mark the nearest patch of what one upgrade still needs, and that patch has a ring on the ground within 300 m. The workshop has the rest. It is the upgrade the player **tracks** in the workshop, else a tool a coming mission needs, else the one nearest to done.
+`src/game/goal.ts`. Once the first patch of basalt sand is home, the compass and the map mark the nearest patch of what one upgrade still needs, and that patch has a ring on the ground within 300 m. The workshop has the rest. It is a tool a coming mission needs, else the one nearest to done. A material the open mission sends the player to find is never marked.
 
 When Percy is driving and no mission is open, the mission card reads **Free flying** and suggests the material to collect.
 
@@ -42,7 +42,7 @@ Percy's arm takes `campaignTuning.installSeconds` of real time at the normal clo
 
 **Software** (`software` in `upgrades.json`; the Long-range scanner is the only one) goes over the radio instead: `campaignTuning.uploadSeconds`, about as long as a part with the arm's reach. The arm stays put and Percy keeps driving.
 
-**The window.** Ready to fit is on top, in the order it had when the window opened. Below it, Still to collect for: the rest, the nearest to done first, each with what is missing and a Track button (`src/game/workshopShelves.ts`). Before-and-after numbers are behind a Numbers link on each card. Ginny's numbers, equipment and fitted lines are folded on the left.
+**The window.** Ready to fit is on top, in the order it had when the window opened. Below it, Still to collect for: the rest, the nearest to done first, each with what is missing (`src/game/workshopShelves.ts`). Before-and-after numbers are behind a Numbers link on each card. Ginny's numbers, equipment and fitted lines are folded on the left.
 
 A battery part comes charged: its watt-hours are added to the charge when it is fitted.
 
@@ -54,13 +54,13 @@ A battery part comes charged: its watt-hours are added to the charge when it is 
 
 ## Legs
 
-Stock legs break at a 3 m/s vertical touchdown (`flightTuning.hardLandingSpeed`). **Thicker legs** raise it to 5 m/s, with light shock damping. **Sturdy legs** raise it to 7 m/s, add strong damping, and their wide pads take 85% of the horizontal speed on the first touch and stop what is left within centimetres. Damped legs kill the bounce and the slide but leave Ginny free to rock down flat: with a foot down and no power held the rotor eases off, so a landing at an angle is level in under a second. Fitted together, Sturdy's 7 m/s wins and the damping adds. The airframe's break-up speed rises with the legs, so they stay the weak point. The altitude readout turns orange low down when sinking faster than 70% of the fitted legs' speed (`legTuning`). There is no separate safe-touchdown speed: any landing under the limit is fine.
+Stock legs break at a 3 m/s vertical touchdown (`flightTuning.hardLandingSpeed`). **Thicker legs** raise it to 5 m/s, with light shock damping. **Sturdy legs** raise it to 7 m/s, add strong damping, and their wide pads take 85% of the horizontal speed on the first touch and stop what is left within centimetres. Damped legs kill the bounce and the slide but leave Ginny free to rock down flat: with a foot down and no power held the rotor eases off, so a landing at an angle is level in under a second. Fitted together, Sturdy's 7 m/s wins and the damping adds. The airframe's break-up speed rises with the legs, so they stay the weak point. The altitude readout turns orange low down when sinking faster than 70% of the fitted legs' speed (`legTuning`). There is no separate safe-touchdown speed: any landing under the limit is fine. In assisted flight every leg is steadied against tipping over with a foot down (`legTuning.assistedTipDamping`), and after a firm touchdown with no power held the rotor eases off, so a bounce or a little drift does not end on its side.
 
 ## Resource scanner
 
-Separate from the camera: **G** works from any view. A ring sweeps out from Ginny, and **every** deposit within range **and in sight** that still has samples flashes a ring on the ground for 5 s, whether or not the player has met its material. Only the **nearest** is marked for 90 s: a ground ring and a tall beacon in the material's colour, a ring on the compass, and a ring on the map. It recharges for 8 s. Hills, crater walls and the roof of the lava tube hide what is behind them, so a scan from higher up finds more. The Resource scanner reaches 150 m, the Long-range scanner 400 m.
+Separate from the camera: **G** works from any view. A ring sweeps out from Ginny, and **every** deposit within range **and in sight** that still has samples gets a ring on the ground and its **name** over it for 10 s, whether or not the player has met its material. **One** stays marked for 90 s: the nearest of the material the open mission wants, else the nearest of all, with a tall beacon, a ring on the compass and a ring on the map. Each material has a bright **scan colour** of its own (`scanColour` in `materials.json`), since the real colours of the dark sands are nearly the same; the Resources window shows it beside the name. The update counts the finds by material. It recharges for 8 s. Hills, crater walls and the roof of the lava tube hide what is behind them, so a scan from higher up finds more. The Resource scanner reaches 150 m, the Long-range scanner 400 m.
 
-The player is told how it works by an update when it is fitted (`howTo`), its workshop card, and a line on the HUD that stays while a scanner is fitted: G Scan, grayed out while it recharges. Rules in `src/game/scanner.ts`, tuning in `scannerTuning` (`src/config/exploration.ts`), the scene in `src/scene/ResourceScanner.tsx`. The Long-range scanner also outlines deposits in the drone camera (`mineralFilter`).
+The player is told how it works by an update when it is fitted (`howTo`), its workshop card, and a line on the HUD that stays while a scanner is fitted: G Scan, grayed out while it recharges. Rules in `src/game/scanner.ts`, tuning in `scannerTuning` (`src/config/exploration.ts`), the scene in `src/scene/ResourceScanner.tsx`. The Long-range scanner also outlines deposits in the drone camera, in the same colours (`mineralFilter`). The Resource scanner opens before the first sample mission, at a price the first missions cover after the scoop, because sample missions name no patch.
 
 ## Built list
 
@@ -70,7 +70,7 @@ The player is told how it works by an update when it is fitted (`howTo`), its wo
 |  | Drill sampler | `sampler-1` | 30 | 1 hematite nodules | `butte-lookout` | Drills rock and ice, landed or from a low hover. The box holds one more sample. |
 | Sample box | Bigger sample box | `sample-box-1` | 20 |  | `basalt-sand` | Carries 1 extra sample each trip. |
 |  | Double sample box | `sample-box-2` | 30 | 2 river pebbles | `rounded-pebbles` | Carries 2 extra samples each trip: 4 at once with the drill. |
-| Scanner | Resource scanner | `scanner-1` | 15 |  | `basalt-sand` | Press G from any view to find the deposits in sight within 150 m and mark the nearest. Hills hide what is behind them, so climb first. |
+| Scanner | Resource scanner | `scanner-1` | 5 |  | `backup-cell` | Press G from any view to name the deposits in sight within 150 m, each kind in its own colour. Hills hide what is behind them, so climb first. |
 |  | Long-range scanner | `scanner-2` | 45 | 1 magnetite sand, 1 spherule glass | `ripples` | A new program for the scanner: it reaches 400 m, and the drone camera outlines deposits in their own colours. Percy sends it by radio, so there is no need to wait on the pad. |
 | Camera | Telephoto lens | `camera-tele` | 22 | 1 spherule glass | `spherule-patch` | Zooms to 4×, so mission photos count from 4 times as far away. |
 |  | Long lens | `camera-2` | 45 | 1 spherule glass, 1 carbonate | `shore-hill` | Zooms to 8×, so mission photos count from 8 times as far away. |
@@ -103,7 +103,7 @@ Stock pack 10 Wh, panel 14 W, Percy charge 10 W, radio 280 m. Every battery part
 
 Installed flight parts draw placeholder hardware on Ginny (`src/scene/Drone.tsx`). The sample rack sits on Percy's deck and has no model yet. The telephoto has no model yet.
 
-Heavier loadouts raise the rotor speed needed to hover. Assisted recovery allows for the weight while full thrust stays the same.
+Heavier loadouts raise the rotor speed needed to hover. The hands-off rotor limit stays at 90% until that is too little to hover, then rises just enough (`hoverRotorCap`). Full thrust stays the same.
 
 A stock pack cruises about 1.15 km. Extra battery pack, Dense cells and Stronger motors cruise about 2 km (`upgrades.test.ts`).
 

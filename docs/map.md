@@ -63,7 +63,7 @@ The floor rises from +16 m at the mouth through +40 m in the wide bend to +60 m 
 
 In the wide reaches, a nearly level strip about 20–35 m across follows the channel. Floor missions and deposits use gentle stretches of the existing channel without cutting circular pads into the banks. Fallen blocks and slabs collect on both sides, building rough slopes that steepen toward the cliffs. The rock tower has a tilted, fractured summit with a small level landing patch at its highest point.
 
-Three resistant beds form cliffs separated by sloping terraces. The dusty terraces are lighter than the exposed faces and darker than the plateau. Thin beds use world elevation in `src/scene/terrainMaterial.ts` so they stay visible on steep walls. Short tributaries cut into both rims, leaving spurs between them. Dark basal rock, iron-red strata and pale sulfate seams follow the same gentle dip across the walls and the rock tower. In `map.ts`, each channel's stations must advance along its east or north axis. The banks curve between stations and meet the local ground at the rim.
+Three resistant beds form cliffs separated by sloping terraces. The dusty terraces are lighter than the exposed faces and darker than the plateau. The thin beds between them are shaped by differential erosion ([Layered rock](#layered-rock)). Short tributaries cut into both rims, leaving spurs between them. Dark basal rock, iron-red strata and pale sulfate seams follow the same gentle dip across the walls and the rock tower. In `map.ts`, each channel's stations must advance along its east or north axis. The banks curve between stations and meet the local ground at the rim.
 
 - **The sand bar**: a pale bar in the channel at the wide bend, at [835, 1743], about +41 m. Land, charge and sleep here between the halves. A second charging stop at the rock tower’s southern foot [480, 1845] allows a three-flight run.
 - **Alcove**: dark notch in the north wall at the narrows entrance, a level shelf 3 m above the floor with a sheer wall behind (a `pads` entry in `map.ts`; a height field cannot overhang). Organics. Needs the landing light.
@@ -74,13 +74,23 @@ Three resistant beds form cliffs separated by sloping terraces. The dusty terrac
 ## The plateau and the lava tube
 
 - **The hot springs**: a pale silica mound on the plateau's west edge where the last lava met wet ground. Rootless cones cluster nearby.
-- **The lava tube** winds southwest from the foothills under the plateau. The passage pinches and widens around a roughly 18 m span. Its floor descends from +285 m at the first skylight to +237 m where lava once poured toward the lake.
-  - **Lake outlet** [2540, 770] opens south into a flared channel on the slope.
+- **The lava tube** winds southwest from the foothills under the plateau. The passage pinches and widens around a roughly 18 m span, opens into two halls and is mostly between 10 and 17 m high. Two rock pillars stand in the halls. Its floor descends from +285 m at the first skylight to +237 m where lava once poured toward the lake.
+  - **Lake outlet** [2540, 746] is an arch in the foot of a low, ragged lava cliff on the slope. Fallen blocks lie to either side, and the old lava bed runs out from it as a shallow swale.
   - **First skylight** [2705, 1020] is the lower one, about 16 m across. Ginny hangs a probe in both at night.
   - **Second skylight** [3000, 1155] is the upstream one, about 14 m across. Descend here to reach the ice.
   - **Ice patch** [3075, 1175]: shaded ice under intact rock.
   - **The cave-in** [3155, 1232] blocks the upstream passage beneath the foothills. The floor rises over the last 40 m. The photo site is on level ground 55 m before the collapse.
-- **Construction** — The streamed plateau spans the tube except at the two broken skylights and the outlet. The banks slope into a fan of debris at the mouth, and both skylights have slumped rims. The height field follows the floor. `game/tube.ts` builds a variable arch and the skylight walls on the same metre grid as the terrain. Rapier uses the arch for ceiling strikes and the plateau surface for landings above. `scene/basalt.ts` shades the pitted rock, low flow marks and ice. Sun and sky light fall off under cover. The landing lamp still lights the rock at night.
+  - **Side passages** (`branches` in `src/config/map.ts`), none of them needed for a mission:
+
+    | Passage | Leaves the tube at | What it is |
+    | --- | --- | --- |
+    | The blind arm | [2568, 844] | Short dead end just inside the mouth |
+    | The slot | [2606, 879] | Tall and narrow. Cuts the bend and comes back at the first skylight |
+    | The cold hall | [2742, 1055] | Dead end, opening into the largest chamber, with a pillar and frosted rock |
+    | The low road | [2785, 1074] | Low and wide, passes south of the ice and rejoins at [2935, 1127] |
+    | The squeeze | [3040, 1161] | The tightest, ending in a small round chamber crusted white |
+- **Inside the rock** — `halls`, `pillars` and `branches` shape the passages; where several meet, the space is all of them together (`tubeWaysAt`). `game/tubeDetail.ts` adds what is only a cave's: flow ledges cut into the lower walls, where lava once stood, and drips under the roof. Both are only drawn, and ledges stand at most 0.4 m into the smooth rock the physics uses. The fallen blocks are solid. They stay out of the middle of every passage and off all sites and deposits.
+- **Construction** — The streamed plateau spans the tube except at the two broken skylights and the outlet. At the mouth the ground outside meets the cave floor under the arch, and both skylights have slumped rims. The height field follows the floor. `game/tube.ts` builds a variable arch and the skylight walls on the same metre grid as the terrain. Rapier uses the arch for ceiling strikes and the plateau surface for landings above. `scene/basalt.ts` shades the beaded skin of the walls, the rusty and pale stains along them, the ropy floor and the frost (textures in `scene/caveTexture.ts`). Sun and sky light fall off with the way along the passages, so side passages are dark. The landing lamp still lights the rock at night.
 - Skylights stay warmer than the ground at night and breathe vapour (the night mission).
 - Also on the plateau: patterned polygonal ground over a buried sheet of ice about 90 m across (the radar lesson) and dark olivine sand between flows. The river and the last lava left no channel up here: only gravel and the rootless cones mark them.
 
@@ -123,6 +133,14 @@ Old lake and river beds the wind has cut into separate hills, as in Gale and Mer
 - **Look**: the same rock colours and bedding as the canyon. `src/scene/hillTexture.ts` tells the shader where the hills are and how their beds tilt.
 - **Dip**: the Delta hill's middle beds slope down between level ones, which is what a delta leaves.
 - They stay clear of Percy's route, landings, deposits and stops (`map.test.ts`), and only stand inside `playArea`.
+
+## Layered rock
+
+The canyon walls and the layered hills share one column of beds, `src/game/strata.ts`. Differential erosion shapes it: hard beds stand out as ledges broken along joints, and soft ones wear back and undercut them. Packages of massive beds, ledges, thin plates and soft slopes alternate over 80 m, then repeat.
+
+- **Relief** (`src/scene/strataRelief.ts`): the ground's shader follows each line of sight into the wall, so ledges hide what is behind them, and looks toward the sun for the shadows they throw. `strataSteps` in `src/config/graphics.ts` sets how finely. `src/scene/strataTexture.ts` draws the beds, joints and fallen blocks.
+- **Ledges** (`src/game/strataMesh.ts`): near cliffs are cut along the bolder beds in the terrain worker, so they step against the sky. Only the drawn mesh changes; collisions, landings and Percy's route use the smooth surface.
+- The ground's shader is at the limit of 16 textures. The beds share an array texture with the broken rock of `cliffTexture.ts`.
 
 ## Ground texture
 

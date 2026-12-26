@@ -114,7 +114,7 @@ export const dustTuning = {
 export const missionTuning = {
   /** An optional mission left untouched this many sols expires, so the board never piles up. */
   optionalLifeSols: 1.5,
-  /** Real seconds Percy's lab takes to analyse a sample. */
+  /** Real seconds Percy's lab takes to analyse a sample from outside a mission. A mission's goes straight to the store. */
   analysisRealSeconds: 25,
   /** Height above the ground of a site's subject for the frame check, m, unless the shot says otherwise. */
   subjectHeight: 0.5,
@@ -123,6 +123,8 @@ export const missionTuning = {
    * her feet at most this high (m) over the site, it reaches the ground for F.
    */
   sampleReachAgl: 0.6,
+  /** A resource patch as a picture's subject, metres across (its sampling circle, config/deposits.ts). */
+  patchSize: 8,
   /** Percy as a picture's subject, metres across. */
   roverSize: 3,
   /**

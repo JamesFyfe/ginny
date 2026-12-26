@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { mapLayout, plan, roverRoutePlan, routeStops, type PlanPoint } from '../config/map.ts'
 import { sites } from '../config/sites.ts'
+import { depositsOf } from '../config/deposits.ts'
 import { holdPoint, percyHolds } from '../config/holds.ts'
 import missionsJson from '../content/missions.json'
 import { roverPlacement, terrainTuning } from '../config/tuning.ts'
 import { roverDriveLine } from '../config/rover.ts'
 import { groundColor } from './groundColor.ts'
 import { compileMap, hillCover, openingEdge, tubeDatum, mapHeight, polygonDistance, quarryInset, resamplePolyline } from './map.ts'
+import { missionById, missions } from './mission.ts'
 import { lavaAt, lavaSample } from './lava.ts'
 import { surfaceHeight, terrainHeight } from './terrain.ts'
 import { tubeSections } from './tube.ts'
@@ -500,8 +502,10 @@ describe('stop 1 sites', () => {
     for (const id of ['spherule-patch', 'float-rock', 'ventifacts', 'basalt-sand'] as const) {
       const hold = percyHolds[id]
       const at = holdPoint(hold.stop, hold.at)
-      for (const shot of missionsJson.find((mission) => mission.id === id)!.shots) {
-        const site = sites[(shot as { site: keyof typeof sites }).site]
+      for (const [index, shot] of missionsJson.find((mission) => mission.id === id)!.shots.entries()) {
+        // A sample from any patch: the one laid out for it.
+        const { patch } = missionById(missions, id)!.shots[index]
+        const site = patch ? depositsOf(patch).find((deposit) => deposit.site)! : sites[(shot as { site: keyof typeof sites }).site]
         const reach = id === 'float-rock' ? 160 : 130
         expect(Math.hypot(site.x - at.x, site.z - at.z), `${id}: ${site.id}`).toBeLessThan(reach)
       }

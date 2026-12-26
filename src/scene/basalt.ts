@@ -1,48 +1,19 @@
-import {
-  BufferAttribute, BufferGeometry, DataTexture, LinearFilter, LinearMipmapLinearFilter, MathUtils,
-  RepeatWrapping, type Texture,
-} from 'three'
+import { BufferAttribute, BufferGeometry, MathUtils, type Texture } from 'three'
 import { type Node, DirectionalLightNode, MeshStandardNodeMaterial, PhysicalLightingModel } from 'three/webgpu'
-import { attribute, float, materialColor, normalView, positionView, positionWorld, sin, smoothstep, texture, triplanarTexture, mix } from 'three/tsl'
+import { attribute, cameraViewMatrix, float, materialColor, max, mix, normalWorldGeometry, positionWorld, smoothstep, specularColor, specularColorBlended, specularF90, texture, triplanarTexture, vec2, vec3 } from 'three/tsl'
 import { terrainTuning } from '../config/tuning.ts'
-import { compileMap, openingEdge, rimNormal, tubeDatum } from '../game/map.ts'
+import { deposits } from '../config/deposits.ts'
+import { compileMap, openingEdge, rimNormal, tubeDatum, tubeToDaylight } from '../game/map.ts'
 import { terrainNormal } from '../game/terrain.ts'
 import { groundColor } from '../game/groundColor.ts'
 import { sites } from '../config/sites.ts'
 import { fbm } from '../game/noise.ts'
-import { tubeSections, type RockMesh } from '../game/tube.ts'
+import { tubeDressing, tubeParts, type DrawnMesh } from '../game/tubeDetail.ts'
+import type { RockMesh } from '../game/tube.ts'
+import { skinSlope, skinTexture, skinTile, stainTexture, stainTile } from './caveTexture.ts'
+import { lavaTexture } from './lavaTexture.ts'
 
 const map = compileMap(terrainTuning.map)
-
-function crustHeight(x: number, y: number) {
-  const warp = fbm(x, y, 85, 4, 761)
-  const seam = Math.abs(fbm(x + warp * 34, y, 54, 5, 769))
-  const grit = fbm(x, y, 8, 4, 777)
-  return 0.64 + warp * 0.26 + grit * 0.52 - 0.35 * Math.exp(-seam * 18)
-}
-
-/** A repeating height map of folded crust. Blend opposite edges before
- * taking the ridges so both the colour and bump samples wrap cleanly. */
-function basaltTexture() {
-  const size = 512
-  const pixels = new Uint8Array(size * size * 4)
-  for (let j = 0; j < size; j++) {
-    for (let i = 0; i < size; i++) {
-      const u = i / size, v = j / size
-      const a = crustHeight(i, j) * (1 - u) + crustHeight(i - size, j) * u
-      const b = crustHeight(i, j - size) * (1 - u) + crustHeight(i - size, j - size) * u
-      const h = Math.max(15, Math.min(255, 255 * (a * (1 - v) + b * v)))
-      pixels.set([h, h, h, 255], (j * size + i) * 4)
-    }
-  }
-  const texture = new DataTexture(pixels, size, size)
-  texture.wrapS = texture.wrapT = RepeatWrapping
-  texture.generateMipmaps = true
-  texture.minFilter = LinearMipmapLinearFilter
-  texture.magFilter = LinearFilter
-  texture.needsUpdate = true
-  return texture
-}
 
 // Ambient occlusion alone leaves the directional fill shining through
 // solid rock. Attenuate both sky lights, leaving the landing spot alone.
@@ -72,114 +43,182 @@ export function caveMaterial(sky: Node<'float'> = float(deepShade)) {
   return material
 }
 
-function basaltGeometry(mesh: RockMesh, ceiling: boolean, rimStart = Infinity) {
-  const geometry = new BufferGeometry()
-  const colors = new Float32Array(mesh.positions.length)
+/** Pale crust the water left: frost round the ice, and minerals in the squeeze. */
+const crusts = [
+  ...deposits.filter((deposit) => deposit.id.startsWith('tube-ice')).map(({ x, z }) => ({ x, z, reach: 11 })),
+  ...terrainTuning.map.tube.halls.slice(2, 4).map(({ at: [x, north], radius }) => ({ x, z: -north, reach: radius * 1.15 })),
+]
+
+/** Fill in how each vertex is lit and coloured. `cave` holds the sky's share of light, sand, height over the floor and crust. */
+function dress(geometry: BufferGeometry, mesh: DrawnMesh, ceiling: boolean, rimFrom = Infinity, rimTo = Infinity) {
+  const { positions } = mesh
+  const count = positions.length / 3
+  const colors = new Float32Array(positions.length)
+  const cave = new Float32Array(count * 4)
   const dust = new Float32Array(3)
-  geometry.setAttribute('position', new BufferAttribute(mesh.positions, 3))
-  geometry.setIndex(new BufferAttribute(mesh.indices, 1))
-  geometry.computeVertexNormals()
-  const normals = geometry.getAttribute('normal')
+  const normals = new BufferAttribute(mesh.normals, 3)
   const up = { x: 0, y: 1, z: 0 }
   const ice = sites['dim-eye']
-  const levels = new Float32Array(mesh.positions.length / 3)
-  const sky = new Float32Array(levels.length)
-  const sand = new Float32Array(levels.length)
-  for (let i = 0; i < mesh.positions.length; i += 3) {
-    const x = mesh.positions[i], y = mesh.positions[i + 1], z = mesh.positions[i + 2]
+  const lip = map.tube.points[1]
+  for (let v = 0; v < count; v += 1) {
+    const i = v * 3
+    const x = positions[i], y = positions[i + 1], z = positions[i + 2]
     const h = y - tubeDatum(z, map.tube)
-    levels[i / 3] = h
-    const rim = i >= rimStart
+    const rim = v >= rimFrom && v < rimTo
     const edge = rim ? 0 : openingEdge(x, z, map)
-    const lip = map.tube.points[1]
     const down = z - lip.z
-    // Filter out metre-scale fractures for bounced light. Use the actual
-    // broken edge for the dust and the bright upper walls of each shaft.
-    let distance = Math.hypot(x - lip.x, Math.min(0, down)) - map.tube.halfWidth
-    for (const { p, radius } of map.skylights) {
-      distance = Math.min(distance, Math.hypot(x - p.x, z - p.z) - radius)
-    }
+    // Daylight comes along the passages, never through the rock between them.
+    const distance = tubeToDaylight(x, z, map)
     const spill = 1 - MathUtils.smoothstep(distance, 0, 80)
     const shaft = 1 - MathUtils.smoothstep(distance, -7, 9)
-    const fan = MathUtils.smoothstep(down, -21, 2)
-    const dustCover = ceiling ? 1 - MathUtils.smoothstep(edge, 0, 6) : 0
-    const blend = Math.max(fan, dustCover)
+    // Sand has blown in at the mouth.
+    const fan = MathUtils.smoothstep(down, -26, -3) * (ceiling ? 0 : 1)
+    const lit = ceiling ? 1 - MathUtils.smoothstep(edge, 0, 6) : fan
+    const blend = ceiling && down > -20 ? 0 : lit
     const exposure = ceiling ? 0.6 : 0.5 + 0.35 * shaft
     const indirect = deepShade + (exposure - deepShade) * spill * spill
-    sky[i / 3] = MathUtils.lerp(indirect, 1, blend)
-    sand[i / 3] = blend
-    const vein = fbm(x + y, z - y, 5, 4, 781)
-    const oxide = Math.max(0, Math.min(1, 0.42 + vein + 0.26 * Math.cos(h * 1.7)))
-    const shade = 0.82 + vein * 0.58 + fbm(x, z + y, 1.7, 2, 788) * 0.38
-    colors[i] = shade * (0.16 + oxide * 0.13)
-    colors[i + 1] = shade * (0.082 + oxide * 0.058)
-    colors[i + 2] = shade * (0.047 + oxide * 0.025)
-
+    let crust = 0
+    for (const spot of crusts) crust = Math.max(crust, 1 - Math.hypot(x - spot.x, z - spot.z) / spot.reach)
+    cave.set([MathUtils.lerp(indirect, 1, lit), blend, h, Math.max(0, crust)], v * 4)
+    // Grey, brown and rusty stretches, and dust settled on whatever faces up.
+    const region = MathUtils.smoothstep(fbm(x, z, 46, 2, 781), -0.35, 0.4)
+    const settled = MathUtils.smoothstep(normals.getY(v), 0.55, 0.95) * 0.75
+    const weathered = MathUtils.smoothstep(down, -24, -6)
+    const shade = 0.92 + 0.3 * fbm(x + y, z - y, 5, 3, 788)
+    for (let c = 0; c < 3; c += 1) {
+      const rock = MathUtils.lerp(MathUtils.lerp(greyRock[c], brownRock[c], region), cliffRock[c], weathered)
+      colors[i + c] = shade * MathUtils.lerp(rock, floorDust[c], settled)
+    }
     // Use the same mineral patch as the survey map at the drill site.
     const onIce = h < 0.8 && Math.hypot(x - ice.x, z - ice.z) < 9
     if (onIce || blend > 0) {
-      const normal = rim ? rimNormal(x, z, map) : fan > 0 && !ceiling ? terrainNormal(x, z, terrainTuning) : up
-      if (rim) normals.setXYZ(i / 3, normal.x, normal.y, normal.z)
-      if (fan > 0 && !ceiling) {
-        const v = i / 3
+      const normal = rim ? rimNormal(x, z, map) : fan > 0 ? terrainNormal(x, z, terrainTuning) : up
+      if (rim) normals.setXYZ(v, normal.x, normal.y, normal.z)
+      else if (fan > 0) {
         normals.setXYZ(v,
-          normals.getX(v) * (1 - fan) + normal.x * fan,
-          normals.getY(v) * (1 - fan) + normal.y * fan,
-          normals.getZ(v) * (1 - fan) + normal.z * fan)
+          MathUtils.lerp(normals.getX(v), normal.x, fan),
+          MathUtils.lerp(normals.getY(v), normal.y, fan),
+          MathUtils.lerp(normals.getZ(v), normal.z, fan))
       }
       groundColor(x, z, normal, terrainTuning, dust, 0, y)
-      for (let c = 0; c < 3; c++) {
-        colors[i + c] += (dust[c] - colors[i + c]) * (onIce ? 0.75 : blend)
-      }
+      for (let c = 0; c < 3; c++) colors[i + c] += (dust[c] - colors[i + c]) * (onIce ? 0.75 : blend)
     }
   }
-  geometry.setAttribute('sky', new BufferAttribute(sky, 1))
-  geometry.setAttribute('sand', new BufferAttribute(sand, 1))
-  geometry.setAttribute('level', new BufferAttribute(levels, 1))
+  geometry.setAttribute('position', new BufferAttribute(positions, 3))
+  geometry.setAttribute('normal', normals)
   geometry.setAttribute('color', new BufferAttribute(colors, 3))
+  geometry.setAttribute('cave', new BufferAttribute(cave, 4))
   return geometry
 }
 
+function indexed(mesh: DrawnMesh, ceiling: boolean, rimFrom?: number, rimTo?: number) {
+  const geometry = dress(new BufferGeometry(), mesh, ceiling, rimFrom, rimTo)
+  geometry.setIndex(new BufferAttribute(mesh.indices, 1))
+  return geometry
+}
+
+/** Every face of a block is flat, so none of them share corners. */
+function faceted({ positions, indices }: RockMesh) {
+  const corners = new Float32Array(indices.length * 3)
+  indices.forEach((v, i) => corners.set(positions.subarray(v * 3, v * 3 + 3), i * 3))
+  const geometry = new BufferGeometry()
+  geometry.setAttribute('position', new BufferAttribute(corners, 3))
+  geometry.computeVertexNormals()
+  const normals = geometry.getAttribute('normal').array as Float32Array
+  return dress(geometry, { positions: corners, normals, indices }, false)
+}
+
+const greyRock = [0.24, 0.205, 0.185]
+const brownRock = [0.31, 0.19, 0.12]
+/** The cliff the tube opens in, as scene/terrainMaterial.ts draws it. */
+const cliffRock = [0.15, 0.1, 0.075]
+const floorDust = [0.32, 0.185, 0.108]
+
+/** Matches blown sand to the ground outside, where scene/terrainMaterial.ts shades it further. */
+const sandTint = vec3(0.86, 0.82, 0.76)
+
+/** Which way the ropes on the floor were flowing: toward the lake, on the whole. */
+const flow = { x: 0.85, z: -0.53 }
+
 export function buildBasalt(grain: Texture) {
-  const stone = basaltTexture()
-  const material = caveMaterial(attribute('sky', 'float'))
+  const skin = skinTexture()
+  const ropes = lavaTexture()
+  const stains = stainTexture()
+  const cave = attribute('cave', 'vec4')
+  const material = caveMaterial(cave.x)
   material.vertexColors = true
-  material.roughness = 0.83
-  // World-space projections keep the vesicles sharp around the arch.
   const p = positionWorld
-  const sample = texture(stone)
-  const grit = triplanarTexture(sample, null, null, float(0.22)).r
-  const crust = triplanarTexture(sample, null, null, float(0.066)).r
-  const h = attribute('level', 'float')
-  const level = h.add(sin(p.x.mul(0.19).add(p.z.mul(0.12))).mul(0.21)).add(crust.mul(0.51)).add(grit.mul(0.14))
-  // Successive lava stands left dark undercuts below pale projecting lips.
-  const flow = sin(level.mul(19).add(sin(level.mul(2.7)).mul(1.1)))
-  const sand = attribute('sand', 'float')
-  const rock = float(1).sub(sand)
+  const n = normalWorldGeometry
+  const h = cave.z
+  const rock = float(1).sub(cave.y)
+  const weights = n.abs().pow(4)
+  const facing = weights.div(weights.x.add(weights.y).add(weights.z))
+
+  // Two sizes of the same skin, and frozen ropes on the floor. Slopes add up as a
+  // gradient in the world, so the light catches every bead from the right side.
+  const layer = (scale: number) => {
+    const from = (uv: Node<'vec2'>) => texture(skin, uv.mul(scale / skinTile))
+    const x = from(p.zy), y = from(p.xz), z = from(p.xy)
+    const slope = (s: Node<'vec4'>) => s.xy.mul(2).sub(1).mul(skinSlope)
+    const sx = slope(x), sy = slope(y), sz = slope(z)
+    return {
+      height: x.z.mul(facing.x).add(y.z.mul(facing.y)).add(z.z.mul(facing.z)),
+      crack: x.w.mul(facing.x).add(y.w.mul(facing.y)).add(z.w.mul(facing.z)),
+      slope: vec3(0, sx.y, sx.x).mul(facing.x).add(vec3(sy.x, 0, sy.y).mul(facing.y)).add(vec3(sz.x, sz.y, 0).mul(facing.z)),
+    }
+  }
+  const near = layer(1.55)
+  const wide = layer(0.31)
+  const floor = smoothstep(0.55, 0.9, n.y)
+  const across = p.x.mul(-flow.z).add(p.z.mul(flow.x)), along = p.x.mul(flow.x).add(p.z.mul(flow.z))
+  const rope = texture(ropes, vec2(across.div(7.2), along.div(24)))
+  const ropeSlope = rope.xy.mul(2).sub(1).mul(-1.6)
+  const ropeWorld = vec3(ropeSlope.x.mul(-flow.z).add(ropeSlope.y.mul(flow.x)), 0, ropeSlope.x.mul(flow.x).add(ropeSlope.y.mul(flow.z)))
+  const slope = mix(near.slope.mul(0.5).add(wide.slope.mul(0.5)), ropeWorld.mul(0.34).add(near.slope.mul(0.32)), floor).mul(rock)
+  material.normalNode = n.sub(slope).normalize().transformDirection(cameraViewMatrix)
+
+  const height = mix(near.height.mul(0.55).add(wide.height.mul(0.45)), rope.z.mul(0.6).add(near.height.mul(0.4)), floor)
+  const crack = max(wide.crack, near.crack.mul(0.3)).mul(float(1).sub(floor.mul(0.6)))
+  const hollow = smoothstep(0.12, 0.62, height).mul(0.95).add(0.3).mul(float(1).sub(crack.mul(0.6)))
+
+  // Stains run along the passage. They follow the wall, dipping and pinching with the rock.
+  const stain = texture(stains, vec2(p.x.sub(p.z).div(stainTile.along), h.add(wide.height.mul(1.3)).add(p.x.mul(0.021)).div(stainTile.up)))
+  // Weather and dust have dulled them near daylight.
+  const wall = float(1).sub(floor).mul(float(1).sub(cave.x.mul(0.75)))
+  const rusty = mix(materialColor, vec3(0.52, 0.2, 0.06), stain.x.mul(wall).mul(0.75))
+  const glazed = mix(rusty, vec3(0.055, 0.045, 0.042), stain.z.mul(wall).mul(0.6))
+  const pale = mix(glazed, vec3(0.72, 0.62, 0.5), stain.y.mul(wall).mul(smoothstep(0.2, 0.6, near.height)).mul(0.7))
+  const frost = smoothstep(0.42, 0.72, cave.w.mul(0.95).add(near.height.mul(0.45)).sub(wide.height.mul(0.25)))
+  const basalt = mix(pale, vec3(0.8, 0.77, 0.73), frost.mul(0.8)).mul(hollow)
   const dust = triplanarTexture(texture(grain), null, null, float(1 / 3.5)).rgb
-  const bank = smoothstep(0.15, 0.28, h).mul(float(1).sub(smoothstep(0.42, 0.61, h))).mul(rock)
-  const bands = smoothstep(0.6, 0.96, flow).mul(0.37).sub(smoothstep(0.48, 0.95, flow.negate()).mul(0.55))
-  const relief = grit.mul(1.95).add(crust.mul(1.5)).sub(1.03).clamp(0.12, 1.9)
-  const basalt = relief.mul(bands.mul(bank).add(1))
-  material.colorNode = materialColor.mul(mix(dust, basalt, rock))
-  // Perturb the normal with the same flow ledges and pits on every face.
-  const height = grit.mul(0.08).add(crust.mul(0.16)).add(flow.mul(bank).mul(0.025)).mul(rock)
-  const dx = positionView.dFdx()
-  const dy = positionView.dFdy()
-  const u = dy.cross(normalView)
-  const v = normalView.cross(dx)
-  const det = dx.dot(u)
-  const grad = u.mul(height.dFdx()).add(v.mul(height.dFdy()))
-  material.normalNode = normalView.mul(det.abs()).sub(grad.mul(det.sign())).normalize()
-  const pieces = tubeSections(terrainTuning).flatMap(({ ceiling, floor }) =>
-    [basaltGeometry(ceiling, true, floor.positions.length), basaltGeometry(floor, false)])
+  // Out in the sun, bare rock is no brighter or greyer than the ground beside it.
+  const sunlit = mix(vec3(1), vec3(0.62, 0.48, 0.36), smoothstep(0.1, 0.8, cave.x))
+  material.colorNode = mix(basalt.mul(sunlit), materialColor.mul(dust).mul(sandTint), cave.y)
+  // The glaze still shines a little where nothing has settled on it.
+  material.roughnessNode = mix(float(0.88), float(0.5), rock.mul(wall).mul(smoothstep(0.35, 0.7, near.height)).mul(float(1).sub(stain.y)))
+
+  // Dust hardly shines, and the ground outside does not either.
+  const shine = mix(float(0.04), float(0.014), max(floor, smoothstep(0.05, 0.4, cave.x)))
+  material.setupSpecular = () => {
+    specularColor.assign(vec3(shine))
+    specularColorBlended.assign(vec3(shine))
+    specularF90.assign(shine.mul(20))
+  }
+
+  const { blocks, drips } = tubeDressing(terrainTuning)
+  const pieces = tubeParts(terrainTuning).flatMap(({ ceiling, floor, rimFrom, rimTo }) =>
+    [indexed(ceiling, true, rimFrom, rimTo), indexed(floor, false)])
+  pieces.push(...blocks.filter((mesh) => mesh.indices.length).map(faceted))
+  // Too small to throw a shadow worth drawing.
+  const spikes = drips.filter((mesh) => mesh.indices.length).map((mesh) => indexed(mesh, true))
   return {
     material,
     pieces,
+    spikes,
     dispose() {
-      pieces.forEach(piece => piece.dispose())
+      for (const piece of [...pieces, ...spikes]) piece.dispose()
       material.dispose()
-      stone.dispose()
+      for (const map of [skin, ropes, stains]) map.dispose()
     },
   }
 }

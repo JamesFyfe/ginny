@@ -13,7 +13,8 @@ The cloth is drawn by the game (src/scene/deckPad.ts), since it fans.
 Each part is its own object with its origin at its pivot, posed as when the pad is
 open; the game puts them together (deckPad.ts). Sizes match roverPadTuning in
 src/config/rover.ts: hinge axle 0.096 m above the deck, arm 0.67 m from the axle
-to the joint, tube 0.93 m long and centred on the arm, cloth 0.93 m. The charger
+to the joint, tube 0.93 m long and centred on the arm, cloth 0.98 m: its
+dark rim runs past the tube's cap, since a longer tube would fold into the RTG. The charger
 well sits in the hub; its pin and plug rise from there. Materials carry the names of Percy's own
 (paint_white_base, gunmetal, aluminum, ...), and the game swaps in Percy's.
 
@@ -44,7 +45,7 @@ PAD = (-0.08, 1.9, 0.65)
 TURNTABLE_Y = 0.024  # turntable origin above the deck
 RIBS = 12
 LIGHT_RIBS = (2, 5, 8, 11)
-CLOTH_R = 0.93
+CLOTH_R = 0.98
 # Hub charger: well in the pad centre, pin that telescopes up to Ginny's belly.
 CHARGER_WELL_R = 0.028
 CHARGER_PIN_R = 0.011

@@ -93,6 +93,21 @@ export type MapTube = {
   ceiling: number
   outletDrop: number
   chokeLength: number
+  /** Side passages. One whose last point also lies on the main tube comes back to it; the others are dead ends. */
+  branches: readonly MapTubeBranch[]
+  /** Where the roof fell in and left a hall: `wider` and `higher` by these metres, easing out over `radius`. */
+  halls: readonly { at: PlanPoint; radius: number; wider: number; higher: number }[]
+  /** Columns the lava left standing between floor and roof. */
+  pillars: readonly { at: PlanPoint; radius: number }[]
+}
+
+export type MapTubeBranch = {
+  name: string
+  /** Starts on the main tube. */
+  points: readonly PlanPoint[]
+  halfWidth: number
+  /** Metres from floor to roof. */
+  height: number
 }
 
 /**
@@ -647,7 +662,7 @@ export const mapLayout: MapLayout = {
   tubeFloor: 285,
   tube: {
     points: [
-      [2540, 625], [2540, 770], [2548, 808], [2568, 844], [2606, 879],
+      [2540, 625], [2540, 746], [2541, 772], [2548, 808], [2568, 844], [2606, 879],
       [2640, 900], [2668, 928], [2684, 967], [2705, 1020], [2742, 1055],
       [2785, 1074], [2835, 1080], [2875, 1090], [2920, 1118], [2960, 1142],
       [3000, 1155], [3040, 1161], [3075, 1175], [3110, 1200], [3155, 1232],
@@ -658,6 +673,28 @@ export const mapLayout: MapLayout = {
     ceiling: 297,
     outletDrop: 48,
     chokeLength: 40,
+    branches: [
+      // Tall and narrow: an older channel round the west of the bend.
+      { name: 'The slot', points: [[2606, 879], [2590, 899], [2592, 930], [2616, 960], [2650, 982], [2684, 967]], halfWidth: 3.6, height: 9 },
+      // Low and wide, south of the ice.
+      { name: 'The low road', points: [[2785, 1074], [2803, 1046], [2840, 1031], [2885, 1040], [2922, 1078], [2935, 1127]], halfWidth: 5.6, height: 5.2 },
+      { name: 'The cold hall', points: [[2742, 1055], [2733, 1085], [2744, 1114], [2776, 1136]], halfWidth: 3.8, height: 5.6 },
+      { name: 'The squeeze', points: [[3040, 1161], [3049, 1130], [3078, 1111], [3118, 1106]], halfWidth: 2.8, height: 5.2 },
+      { name: 'The blind arm', points: [[2568, 844], [2545, 859], [2516, 862], [2492, 850]], halfWidth: 4, height: 6 },
+    ],
+    halls: [
+      { at: [2640, 900], radius: 27, wider: 5, higher: 5 },
+      { at: [2873, 1090], radius: 25, wider: 5, higher: 3.5 },
+      { at: [2776, 1136], radius: 22, wider: 9, higher: 6.5 },
+      { at: [3118, 1106], radius: 16, wider: 5, higher: 3 },
+      { at: [2492, 850], radius: 15, wider: 3.5, higher: 2.5 },
+    ],
+    pillars: [
+      { at: [2647, 912], radius: 1.7 },
+      { at: [2876, 1099], radius: 1.5 },
+      { at: [2783, 1131], radius: 1.3 },
+      { at: [2862, 1035], radius: 1.1 },
+    ],
   },
   swell: { wavelength: 560, amplitude: 5.5 },
 }
@@ -757,7 +794,7 @@ export const mapLabels: readonly { name: string; at: PlanPoint; minor?: boolean 
   { name: 'First skylight', at: [2705, 1020], minor: true },
   { name: 'Second skylight', at: [3000, 1155], minor: true },
   { name: 'Ice patch', at: [3075, 1175], minor: true },
-  { name: 'Lake outlet', at: [2540, 770], minor: true },
+  { name: 'Lake outlet', at: [2540, 746], minor: true },
   { name: 'Cave-in', at: [3155, 1232], minor: true },
   { name: 'Foothills', at: [3500, 2250] },
   { name: 'Volcano', at: [5000, 1700] },

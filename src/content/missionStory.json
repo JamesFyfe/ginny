@@ -28,7 +28,7 @@
     "learned": "The workshop can use this sand to make battery cells and stronger landing legs."
   },
   "spherule-patch": {
-    "why": "Dark beads lie in drifts across the flats. Take a sample back to Percy for analysis.",
+    "why": "Dark beads lie in drifts across the flats. Take some back to Percy.",
     "learned": "We think a meteorite impact melted the rock and sprayed droplets across the plain. The workshop can melt the beads into lenses."
   },
   "route-bend": {
@@ -41,10 +41,10 @@
   },
   "rounded-pebbles": {
     "why": "Percy found smooth pebbles embedded in rock. The loose ones below it could tell us how they lost their sharp edges.",
-    "learned": "A river rolled these stones against one another until their edges wore away. It ran across the ground Percy is driving on."
+    "learned": "Our best guess is that a river rolled these stones against one another until their edges wore away. If so, it once ran across the ground Percy is driving on."
   },
   "butte-lookout": {
-    "why": "Where did the river come from? The butte gives us a view of the whole plain.",
+    "why": "If a river rounded those pebbles, where did it come from? The butte gives us a view of the whole plain.",
     "learned": "The ground slopes down from the canyon mouth to the pebble beds. We can trace the river's course across the plain."
   },
   "dusty-cameras": {

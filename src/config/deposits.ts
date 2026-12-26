@@ -2,7 +2,7 @@
  * Resource deposits: spots Ginny samples with F for a material, with no mission
  * attached (docs/upgrades.md, "Materials"). World metres like src/config/sites.ts:
  * x east, z south. Each sits where the geology fits (docs/map.md). The sample goes
- * through the hand-over and a short analysis like a mission's, and the unit lands
+ * through the hand-over like a mission's and then a short analysis, and the unit lands
  * in Percy's store; the first analysis of each deposit pays a little Insight, so a
  * player is never stuck short of a required upgrade (content.test.ts).
  *
@@ -29,7 +29,7 @@ export type Deposit = {
    * that stop's required upgrades in the softlock test.
    */
   stop: number
-  /** The mission site it lies at (missionPatches): the one a mission's briefing points to. */
+  /** The site it lies at (missionPatches): laid out so a mission always has a patch near Percy. */
   site?: SiteId
 }
 
@@ -68,7 +68,7 @@ export const depositScatter = {
 export const storeTuning = {
   /** Units Percy's store holds with no Sample rack. The rack's `storeSlots` raises it. */
   baseSlots: 8,
-  /** Units an analysed sample adds to the store, mission or deposit. */
+  /** Units a sample adds to the store, mission or deposit. */
   unitsPerSample: 1,
   /**
    * Insight each analysed sample of a material pays: the first, then every one after. Each
@@ -107,9 +107,9 @@ const scoop = 'scoop' as const
 const drill = 'drill' as const
 
 /**
- * The patches missions send her to, at their sites (config/sites.ts). Ordinary deposits
- * in every way: the same beds, and any other of the material does for the mission too
- * ("anyPatch" in missions.json).
+ * The patches laid out for missions, at their sites (config/sites.ts), so each has one within
+ * reach of Percy. Ordinary deposits in every way: the same beds, and any other of the
+ * material does for the mission too ("anyPatch" in missions.json). No mission names them.
  */
 const missionPatches: readonly Deposit[] = (
   [

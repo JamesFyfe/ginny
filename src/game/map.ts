@@ -31,7 +31,7 @@ type Field = {
   hills: Map<number, Hill[]>
 }
 
-type Compiled = {
+export type Compiled = {
   skirt: { p: P; level: number }[]
   regions: {
     name: string
@@ -72,6 +72,24 @@ export type CompiledTube = {
   chokeLength: number
   outletDrop: number
   levelZ: number
+  /** The main tube, then its side passages. */
+  ways: TubeWay[]
+  halls: { p: P; radius: number; wider: number; higher: number }[]
+  pillars: { p: P; radius: number }[]
+  /** Everything above. */
+  reach: Box
+}
+
+/** One passage: the main tube or a branch. */
+export type TubeWay = {
+  points: P[]
+  cumulative: number[]
+  length: number
+  halfWidth: number
+  height: number
+  /** The branch comes back to the main tube at its far end. */
+  loops: boolean
+  seed: number
   reach: Box
 }
 
@@ -116,15 +134,30 @@ function compilePoly(points: readonly PlanPoint[]): Poly {
 }
 
 function compileTube(tube: MapLayout['tube'], levelZ: number): CompiledTube {
-  const points = tube.points.map((point) => toWorld(point))
-  const cumulative = [0]
-  for (let i = 1; i < points.length; i += 1) {
-    cumulative.push(cumulative[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z))
+  const wayOf = (plan: readonly PlanPoint[], halfWidth: number, height: number, seed: number, main?: P[]): TubeWay => {
+    const points = plan.map((point) => toWorld(point))
+    const cumulative = [0]
+    for (let i = 1; i < points.length; i += 1) {
+      cumulative.push(cumulative[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z))
+    }
+    const end = points[points.length - 1]
+    const wider = Math.max(0, ...tube.halls.map((hall) => hall.wider))
+    return {
+      points, cumulative, halfWidth, height, seed,
+      length: cumulative[cumulative.length - 1],
+      loops: main !== undefined && polylineDistance(end.x, end.z, main).distance < 2,
+      reach: box(points, halfWidth * 1.4 + wider + tube.wall + 7),
+    }
   }
+  const main = wayOf(tube.points, tube.halfWidth, tube.ceiling - tube.floor, 0)
+  const ways = [main, ...tube.branches.map((branch, k) => wayOf(branch.points, branch.halfWidth, branch.height, 40 + k * 7, main.points))]
   return {
-    points,
-    cumulative,
-    length: cumulative[cumulative.length - 1],
+    points: main.points,
+    cumulative: main.cumulative,
+    length: main.length,
+    ways,
+    halls: tube.halls.map((hall) => ({ ...hall, p: toWorld(hall.at) })),
+    pillars: tube.pillars.map((pillar) => ({ p: toWorld(pillar.at), radius: pillar.radius })),
     halfWidth: tube.halfWidth,
     wall: tube.wall,
     floor: tube.floor,
@@ -132,22 +165,29 @@ function compileTube(tube: MapLayout['tube'], levelZ: number): CompiledTube {
     chokeLength: tube.chokeLength,
     outletDrop: tube.outletDrop,
     levelZ,
-    reach: box(points, tube.halfWidth + tube.wall + 7),
+    reach: {
+      minX: Math.min(...ways.map((way) => way.reach.minX)),
+      maxX: Math.max(...ways.map((way) => way.reach.maxX)),
+      minZ: Math.min(...ways.map((way) => way.reach.minZ)),
+      maxZ: Math.max(...ways.map((way) => way.reach.maxZ)),
+    },
   }
 }
 
-/** The lakeward end is an open spillway. Its banks spread downhill and
- * successive roof falls have eaten back into one side of the scarp. */
+/** Where the cliff over the lakeward mouth stands, metres downhill of the lip: ragged, and set back over the opening. */
+function mouthFront(dx: number): number {
+  return -5 + 5 * fbm(dx + 40, 0, 26, 2, 675) + 1.6 * fbm(dx, 9, 6, 2, 678) + 0.004 * dx * dx
+}
+
+/** The lakeward end: a cave mouth in the foot of a low lava cliff, open to the slope below. */
 function outletEdge(x: number, z: number, tube: CompiledTube) {
   const lip = tube.points[1]
   const down = z - lip.z
   const dx = x - lip.x
   if (Math.abs(dx) > 80 || down < -65 || down > 130) return Infinity
-  const rim = Math.hypot(dx, Math.min(0, down)) - tube.halfWidth
-  const west = Math.hypot(dx + 6, (down + 5) * 1.25) - 5.7
-  const crown = Math.hypot((dx - 3) * 1.25, down + 8) - 5.3
-  const joints = fbm(x, z, 6, 3, 675) * 2.2 + fbm(x, z, 2.3, 2, 678) * 0.85
-  return Math.max(Math.min(rim, west, crown) + joints, down - 4)
+  const joints = fbm(x, z, 5, 3, 676) * 1.5
+  const below = down - mouthFront(dx)
+  return Math.max(Math.abs(dx + 0.8) - 10.5 + joints, joints * 0.3 - below * 0.9, below - 3.2 + joints * 0.4)
 }
 
 /** Signed metres to sky, shared by the terrain cut, vault and rock scatter. */
@@ -178,19 +218,90 @@ export function tubeDatum(z: number, tube: CompiledTube) {
   return tube.floor - tube.outletDrop * smoothstep(tube.levelZ, lip, z) - 0.054 * Math.max(0, z - lip)
 }
 
-export function tubeFloorAt(x: number, z: number, tube: CompiledTube, margin = 0) {
-  if (!inBox(x, z, tube.reach)) return null
-  const hit = polylineDistance(x, z, tube.points)
-  if (hit.distance >= tube.halfWidth + tube.wall + 4 + margin) return null
-  const a = tube.cumulative[hit.segment]
-  const b = tube.cumulative[hit.segment + 1]
-  const remaining = tube.length - lerp(a, b, hit.t)
-  const rise = 1 - smoothstep(0, tube.chokeLength, remaining)
-  // Long constrictions and wider reaches, with independent broken edges.
-  const width = tube.halfWidth + 4.2 * fbm(x, z, 34, 2, 690) + 1.1 * fbm(x, z, 7, 3, 693)
-  const distance = Math.max(0, hit.distance + fbm(x, z, 2.3, 2, 699) * 0.48)
-  const floor = tubeDatum(z, tube) + (tube.ceiling - tube.floor + 3) * rise
-  return { floor, distance, width: Math.max(6.6, Math.min(tube.halfWidth + 3.5, width)) }
+export type TubeHit = {
+  way: TubeWay
+  floor: number
+  /** Metres from the centreline, and from it to the wall. */
+  distance: number
+  width: number
+  /** Metres from floor to roof in the middle. */
+  height: number
+  /** Metres along the passage. */
+  along: number
+}
+
+/** Every passage at a point, walls included. At a junction there are several, and the space is all of them together. */
+export function tubeWaysAt(x: number, z: number, tube: CompiledTube, margin = 0): TubeHit[] {
+  if (!inBox(x, z, tube.reach)) return []
+  const hits: TubeHit[] = []
+  for (const way of tube.ways) {
+    if (!inBox(x, z, way.reach)) continue
+    const hit = polylineDistance(x, z, way.points)
+    let wider = 0
+    let higher = 0
+    for (const hall of tube.halls) {
+      const r = Math.hypot(x - hall.p.x, z - hall.p.z)
+      if (r >= hall.radius) continue
+      const share = 1 - smoothstep(hall.radius * 0.3, hall.radius, r)
+      wider += hall.wider * share
+      higher += hall.higher * share
+    }
+    const main = way === tube.ways[0]
+    // Halls belong to the passage they open from, so a branch beside one keeps its own size.
+    if (hit.distance >= way.halfWidth * (main ? 1 : 1.4) + wider + tube.wall + 4 + margin) continue
+    const a = way.cumulative[hit.segment]
+    const along = lerp(a, way.cumulative[hit.segment + 1], hit.t)
+    const rise = main ? 1 - smoothstep(0, tube.chokeLength, way.length - along) : 0
+    // Long constrictions and wider reaches, with independent broken edges.
+    const long = fbm(x, z, 34, 2, 690 + way.seed)
+    const broken = fbm(x, z, 7, 3, 693 + way.seed)
+    const width = main
+      ? Math.max(6.6, Math.min(tube.halfWidth + 3.5, tube.halfWidth + 4.2 * long + 1.1 * broken))
+      : way.halfWidth * Math.max(0.66, Math.min(1.4, 1 + 0.55 * long + 0.2 * broken))
+    hits.push({
+      way,
+      along,
+      distance: Math.max(0, hit.distance + fbm(x, z, 2.3, 2, 699) * 0.48),
+      width: width + wider,
+      height: way.height * (1 + 0.42 * fbm(x, z, 52, 2, 705 + way.seed)) + higher,
+      floor: tubeDatum(z, tube) + (tube.ceiling - tube.floor + 3) * rise,
+    })
+  }
+  return hits
+}
+
+/** The passage a point is deepest inside, or null in solid rock. */
+export function tubeFloorAt(x: number, z: number, tube: CompiledTube, margin = 0): TubeHit | null {
+  let best: TubeHit | null = null
+  for (const hit of tubeWaysAt(x, z, tube, margin)) {
+    if (!best || hit.distance - hit.width < best.distance - best.width) best = hit
+  }
+  return best
+}
+
+/** Metres above the floor where a pillar is thinnest. */
+export const pillarWaist = 2.6
+
+/** Metres out from the thinnest part of a pillar. */
+export function fromPillar(x: number, z: number, { p, radius }: CompiledTube['pillars'][number]): number {
+  return Math.hypot(x - p.x, z - p.z) + 0.6 * fbm(x, z, 2.2, 2, 795) - radius
+}
+
+/** Metres to the nearest daylight by way of the passages: a side passage gets only what comes round the corner. */
+export function tubeToDaylight(x: number, z: number, map: Compiled): number {
+  const { tube } = map
+  const lip = tube.points[1]
+  const direct = (px: number, pz: number) => {
+    let distance = Math.hypot(px - lip.x, Math.min(0, pz - lip.z)) - tube.halfWidth
+    for (const { p, radius } of map.skylights) distance = Math.min(distance, Math.hypot(px - p.x, pz - p.z) - radius)
+    return distance
+  }
+  const hit = tubeFloorAt(x, z, tube, 3)
+  if (!hit || hit.way === tube.ways[0]) return direct(x, z)
+  const { points, length, loops } = hit.way
+  const end = points[points.length - 1]
+  const near = direct(points[0].x, points[0].z) + hit.along
+  return loops ? Math.min(near, direct(end.x, end.z) + length - hit.along) : near
 }
 
 export function compileMap(layout: MapLayout): Compiled {
@@ -381,11 +492,11 @@ export function cliffRubble(x: number, z: number, layout: MapLayout): number {
   }
   const lip = map.tube.points[1]
   const dx = x - lip.x, down = z - lip.z
-  if (Math.abs(dx) < 21 && down > -22 && down < 30) {
-    // Fallen blocks collect along the banks, leaving the flight path open.
-    const bank = smoothstep(3, 6, Math.abs(dx)) * (1 - smoothstep(11, 21, Math.abs(dx)))
-    const apron = smoothstep(-22, -10, down) * (1 - smoothstep(8, 30, down))
-    return bank * apron
+  if (Math.abs(dx) < 46 && down > -12 && down < 44) {
+    // Blocks off the cliff lie along its foot and a little way down, leaving the flight path open.
+    const side = smoothstep(4.5, 9, Math.abs(dx)) * (1 - smoothstep(26, 46, Math.abs(dx)))
+    const below = down - mouthFront(dx)
+    return side * smoothstep(0, 3, below) * (1 - smoothstep(9, 40, below))
   }
   const trunk = map.canyons[0]
   if (!trunk || !inBox(x, z, trunk.reach)) return 0
@@ -1106,6 +1217,12 @@ export function hillCover(x: number, z: number, map: Compiled, out: HillCover): 
     const rise = mound.height * rockySpur(x, z, (dx * mound.cos + dz * mound.sin) / mound.rx, (-dx * mound.sin + dz * mound.cos) / mound.ry)
     out.cover = Math.max(out.cover, smoothstep(1, 4, rise))
   }
+  // The cliff over the lava tube's mouth shows the flows it is built of.
+  const lip = map.tube.points[1]
+  const dx = x - lip.x, down = z - lip.z
+  if (Math.abs(dx) < 48 && down > -24 && down < 24) {
+    out.cover = Math.max(out.cover, (1 - smoothstep(5, 13, Math.abs(down - mouthFront(dx)))) * (1 - smoothstep(26, 46, Math.abs(dx))))
+  }
   return out
 }
 
@@ -1452,40 +1569,36 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     if (w > 0) h = lerp(h, pad.top, w)
   }
 
-  // The streambed and its banks are ordinary terrain all the way to the
-  // entrance. Only the overhanging lip needs a second surface here.
+  // Below the mouth the old lava bed is ordinary terrain: a shallow swale that widens
+  // downhill and runs out onto the slope. Only the roof over the passage needs a second surface.
   const [toe, lip] = map.tube.points
   const down = z - lip.z
   const edge = openingEdge(x, z, map)
   let channel = h
-  const outlet = down > -32 && z < toe.z && Math.abs(x - lip.x) < 64
-  if (outlet) {
+  const side = x - lip.x
+  if (down > -32 && z < toe.z && Math.abs(side) < 80) {
     const base = tubeDatum(z, map.tube)
-    const slump = fbm(x, z, 11, 3, 645)
-    const across = Math.abs(x - lip.x + slump * 3 + 2 * Math.sin(down * 0.1))
-    const width = 5 + Math.max(0, down) * 0.13
-    const bank = smoothstep(width - 1, width + 18 + slump * 7, across)
-    const debris = fbm(x, z, 4, 3, 649) * 2.4 + fbm(x, z, 1.6, 2, 652) * 0.72
-    const scree = Math.sin(bank * Math.PI)
-    const slide = fbm(x + z * 0.34, z, 7, 3, 653)
-    // Uneven aprons of fallen roof beneath the two broken shoulders.
-    const dx = x - lip.x
-    const west = Math.hypot((dx + 7) / 5, (down - 2) / 12)
-    const east = Math.hypot((dx - 8) / 5, (down + 3) / 9)
-    const blocks = (1 - smoothstep(0, 1, Math.min(west, east))) * (2.8 + debris)
-    const bed = blocks + base + 0.32 + bank * (h - base) + debris * (0.14 + scree) + slide * scree * 2.6
-    channel = Math.min(h, bed)
-    // Leave an arch over the passage, with the flanks fallen farther
-    // inward than the crown. Below the mouth both fields join the fan.
-    const crown = 13.4 * (1 - smoothstep(4, 13, across))
-    const arch = Math.max(0, crown + slump * 1.8) * (1 - smoothstep(-8, 1, down))
-    const cut = smoothstep(-26, -7, down - 0.33 * across + 3 * slump) * (1 - smoothstep(toe.z - 28, toe.z, z))
-    const cracked = (1 - smoothstep(0, 8, edge)) * (1 - smoothstep(-7, 0, down))
-    const notch = 1 - smoothstep(0, 4.5, Math.abs(dx + 3 + slide))
-    const sag = cracked * (2.6 + notch * 2.4 + 2.1 * slide + debris * 0.8)
-    // Carry the eroded scarp back to the recessed lip of the last fall.
-    const retreat = (1 - smoothstep(0, 6, edge)) * smoothstep(-20, -12, down)
-    h = lerp(h, Math.min(h, bed + Math.max(0, arch - sag)), Math.max(cut, retreat))
+    const slump = fbm(x, z, 13, 3, 645)
+    const debris = fbm(x, z, 4, 3, 649) * 1.5 + fbm(x, z, 1.6, 2, 652) * 0.5
+    const below = down - mouthFront(side)
+    // The bed wanders and its sides rise gently, so it never reads as a trench.
+    const across = Math.abs(side + slump * 3 + 9 * fbm(x, z, 47, 2, 655) * smoothstep(0, 25, down) + 5 * Math.sin(Math.max(0, down) * 0.035))
+    const out = Math.max(0, across - 8 - 0.2 * Math.max(0, below))
+    const bank = (out * out) / (out + 7) * (0.36 + 0.14 * slump)
+    // Fallen blocks heap up against the foot of the cliff on both sides of the opening.
+    const heap = (3.4 + 1.6 * slump) * Math.exp(-Math.max(0, below) / 8) * smoothstep(6, 13, across)
+    const bed = base + 0.32 + bank + heap + debris * (0.12 + 0.5 * Math.min(1, out / 5))
+    // Round the brow where the banks meet the hill, and let the bed run out at its foot.
+    const brow = Math.max(0, 5 - Math.abs(h - bed)) ** 2 / 20
+    const front = lerp(Math.min(h, bed) - brow, h, smoothstep(75, 118, down))
+    channel = front
+    // An arch over the passage, then a broken face up to the slope above.
+    const arch = 8.4 * Math.max(0, 1 - (Math.abs(side + 0.8) / 11.5) ** 2.6) + 1.5 * slump
+    const foot = lerp(Math.max(front, base + arch), front, smoothstep(0.9, 2.1, below))
+    const depth = 3.6 + 2.6 * fbm(x, z, 11, 3, 653) + 4 * smoothstep(16, 42, Math.abs(side))
+    const t = smoothstep(-depth, 0, below)
+    const face = 0.55 * smoothstep(0, 0.42, t) + 0.45 * smoothstep(0.6, 1, t)
+    h = lerp(h, Math.min(h, foot), face)
   } else if (edge < 13) {
     // Broken skylight rims slump toward the vault over several metres.
     const slump = fbm(x, z, 7, 3, 683)
@@ -1493,17 +1606,28 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     h -= depth * (1 - smoothstep(-2, 10 + 3 * slump, edge))
   }
 
-  if (!surface && down < 2) {
-    const tube = tubeFloorAt(x, z, map.tube)
-    if (tube || edge < 5) {
-      const d = Math.min(tube ? tube.distance - tube.width : Infinity, edge - 1.5)
+  if (!surface && down < 9) {
+    const ways = tubeWaysAt(x, z, map.tube)
+    if (ways.length || edge < 5) {
       const rubble = fbm(x, z, 2.5, 3, 688) * 0.32 + fbm(x, z, 0.9, 1, 689) * 0.09
-      const bank = smoothstep(-2, 1, d)
-      const talus = smoothstep(-5, 1, edge) * (1 - smoothstep(2, 6, edge)) * smoothstep(-5, 0, d)
-      const floor = (tube?.floor ?? tubeDatum(z, map.tube)) + bank * 1.35 + talus * 2.5 +
-        rubble * (shelterAt(x, z, map.field) + bank * 2 + talus * 3)
-      const cut = lerp(Math.min(h, floor), h, smoothstep(0, map.tube.wall, d))
-      h = lerp(cut, channel, smoothstep(-7, 1, down))
+      const shelter = shelterAt(x, z, map.field)
+      const carve = (floor: number, d: number) => {
+        // Lava stood along the walls as it drained, and left a low bench.
+        const bank = smoothstep(-2, 1, d)
+        const talus = smoothstep(-5, 1, edge) * (1 - smoothstep(2, 6, edge)) * smoothstep(-5, 0, d)
+        const bed = floor + bank * 1.35 + talus * 2.5 + rubble * (shelter + bank * 2 + talus * 3)
+        return lerp(Math.min(h, bed), h, smoothstep(0, map.tube.wall, d))
+      }
+      let cut = h
+      for (const way of ways) cut = Math.min(cut, carve(way.floor, Math.min(way.distance - way.width, edge - 1.5)))
+      if (!ways.length) cut = carve(tubeDatum(z, map.tube), edge - 1.5)
+      for (const pillar of map.tube.pillars) {
+        const out = fromPillar(x, z, pillar)
+        if (out < 3) cut += (pillarWaist + 0.4) * (1 - Math.sqrt(Math.max(0, out) / 3))
+      }
+      // Outside the cliff there is only the slope.
+      const below = down - mouthFront(x - lip.x)
+      h = Math.abs(x - lip.x) < 80 ? lerp(cut, channel, smoothstep(-6, -0.5, below)) : cut
     }
   }
 

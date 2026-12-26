@@ -8,6 +8,7 @@ import {
   campaignFromSave,
   logNotice,
   readLog,
+  refreshMissions,
   toggleLight,
   completeMissionNow,
   departureNews,
@@ -286,17 +287,16 @@ describe('missions in general', () => {
     const scoop = stepCampaign({ ...fitted, owned: ['backup-cell', 'scoop-1'] }, tick(1))
     expect(status(scoop, 'basalt-sand')).toBe('available')
     const sanded = withComplete(scoop, ['basalt-sand'])
-    // Everything on the flats waits for Percy there, then follows the spherules, one at a time.
-    expect(status(sanded, 'spherule-patch')).toBe('locked')
+    // Everything on the flats waits for Percy there, then follows the scouting, one at a time.
+    expect(status(sanded, 'route-bend')).toBe('locked')
     const atStop = stepCampaign({ ...sanded, rover: { ...sanded.rover, stop: 1 } }, tick(1))
-    expect(status(atStop, 'spherule-patch')).toBe('available')
-    expect(status(atStop, 'float-rock')).toBe('locked')
-    const sampled = withComplete(atStop, ['spherule-patch'])
-    // Scout Percy's path also waits for Percy to stop where the route splits.
-    expect(status(sampled, 'route-bend')).toBe('locked')
-    const stopped = stepCampaign({ ...sampled, finds: [...sampled.finds, 'route-split'] }, tick(1))
-    expect(status(stopped, 'route-bend')).toBe('available')
-    expect(status(withComplete(stopped, ['route-bend']), 'float-rock')).toBe('available')
+    expect(status(atStop, 'route-bend')).toBe('available')
+    expect(status(atStop, 'spherule-patch')).toBe('locked')
+    const scouted = withComplete(atStop, ['route-bend'])
+    expect(status(scouted, 'spherule-patch')).toBe('available')
+    expect(status(scouted, 'float-rock')).toBe('locked')
+    const sampled = withComplete(scouted, ['spherule-patch'])
+    expect(status(sampled, 'float-rock')).toBe('available')
     expect(status(sampled, 'rounded-pebbles')).toBe('locked')
   })
 })
@@ -314,10 +314,44 @@ describe('a save from an older route', () => {
   it('opens Scout Percy\'s path when Percy is already past the split', () => {
     const done = missionDefs.slice(0, missionDefs.findIndex((def) => def.id === 'route-bend')).map((def) => def.id)
     const past = load({ distance: d[2] - 60, stop: 1 }, done)
-    expect(past.finds).toContain('route-split')
-    expect(status(load({ distance: d[1], stop: 1 }, done), 'route-bend')).toBe('locked')
     const next = stepCampaign({ ...past, owned: ['backup-cell', 'scoop-1'] }, tick(1))
     expect(status(next, 'route-bend')).toBe('available')
+  })
+
+  // The bead sample used to come before the scouting: such a save still has the scouting to do.
+  it("keeps Scout Percy's path for a save that did the bead sample first", () => {
+    const before = missionDefs.slice(0, missionDefs.findIndex((def) => def.id === 'route-bend')).map((def) => def.id)
+    const saved = (beads: 'complete' | 'active' | 'captured', scouting: 'locked' | 'available' | 'active') => {
+      const start = withComplete(createCampaign(), before)
+      return campaignFromSave({
+        ...start,
+        owned: ['backup-cell', 'scoop-1'],
+        rover: { distance: d[1], stop: 1 },
+        explored: undefined,
+        missions: start.missions.map((state) =>
+          state.id === 'spherule-patch'
+            ? { ...state, status: beads, taken: beads === 'active' ? [] : [0], availableAt: 0 }
+            : state.id === 'route-bend'
+              ? { ...state, status: scouting, taken: scouting === 'active' ? [0] : [], availableAt: scouting === 'locked' ? null : 0 }
+              : state,
+        ),
+      })
+    }
+    for (const scouting of ['locked', 'available', 'active'] as const) {
+      const loaded = saved('complete', scouting)
+      expect(status(loaded, 'spherule-patch'), scouting).toBe('complete')
+      expect(status(loaded, 'route-bend'), scouting).toBe(scouting === 'active' ? 'active' : 'available')
+      expect(status(loaded, 'float-rock'), scouting).toBe('locked')
+    }
+    // Mid-way through the beads, those are finished first.
+    const midway = saved('captured', 'locked')
+    expect(status(midway, 'spherule-patch')).toBe('captured')
+    expect(status(midway, 'route-bend')).toBe('locked')
+    const beads = refreshMissions({ ...midway, missions: midway.missions.map((state) => (state.id === 'spherule-patch' ? { ...state, status: 'complete' as const } : state)) })
+    expect(status(beads, 'route-bend')).toBe('available')
+    expect(status(beads, 'float-rock')).toBe('locked')
+    // Loading again changes nothing.
+    expect(status(campaignFromSave({ ...beads, explored: undefined }), 'route-bend')).toBe('available')
   })
 })
 

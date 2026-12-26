@@ -9,6 +9,8 @@ import { siteById, sites } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { doWork } from '../test/work.ts'
 import { createCampaign, landAt, meetChecks, refreshMissions, stepCampaign, takePhoto, takeSampleNow, waitSeconds, type Campaign } from './campaign.ts'
+import { framedPatch } from './deposits.ts'
+import { nearestPatch } from './goal.ts'
 import { missionById, missions, shotSubject, subjectSize, type ShutterContext } from './mission.ts'
 import { missionTuning } from '../config/campaign.ts'
 import { roverPose } from './rover.ts'
@@ -31,7 +33,8 @@ function fly(campaign: Campaign, id: string): Campaign {
   const def = missionById(missions, id)!
   for (const [index, shot] of def.shots.entries()) {
     const rover = roverPose(next.rover)
-    const at = shot.site === 'rover' ? rover : shot.site ? siteById(shot.site)! : { x: 30, z: 30 }
+    const at =
+      shot.site === 'rover' ? rover : shot.patch ? nearestPatch(next, shot.patch, rover.x, rover.z)!.deposit : shot.site ? siteById(shot.site)! : { x: 30, z: 30 }
     if (shot.check === 'reach') {
       next = meetChecks(next, true, shot.reachAgl!)
       continue
@@ -62,7 +65,7 @@ function fly(campaign: Campaign, id: string): Campaign {
     // Framed pictures: stand off from the subject (far enough to fit it all in) and aim at
     // it; from above, climb over it instead.
     const percy = { x: rover.x, z: rover.z, y: terrainHeight(rover.x, rover.z, terrainTuning) + 1 }
-    const subject = shotSubject(shot, { rover: percy })
+    const subject = shotSubject(shot, { rover: percy, framedPatch: framedPatch(next, at.x, at.z) })
     // Close up, unless the shot wants the whole thing: then back far enough to fit it in.
     let back = shot.whole ? missionTuning.wholePerSize * subjectSize(shot) + 2 : 3
     // Clear of every rock in the cluster, not just its middle.
@@ -185,17 +188,15 @@ describe('first area playthrough', () => {
     game = fly(game, 'basalt-sand')
 
     game = waitForStop(game, 1)
-    expect(status(game, 'spherule-patch')).toBe('available')
-    game = fly(game, 'spherule-patch')
-    // Scout Percy's path opens once Percy has stopped where the route splits, and holds it there.
-    for (let hour = 0; hour < 48 && status(game, 'route-bend') === 'locked'; hour += 1) game = waitSeconds(game, 3600, beside)
+    // Scout Percy's path opens as Percy sets off for where the route splits, and holds it there.
     expect(status(game, 'route-bend')).toBe('available')
+    for (let hour = 0; hour < 48 && !game.finds.includes('route-split'); hour += 1) game = waitSeconds(game, 3600, beside)
     const split = holdPoint(1, 'butte-east')
     const parked = roverPose(game.rover)
     expect(Math.hypot(parked.x - split.x, parked.z - split.z)).toBeLessThan(1)
     const later = roverPose(waitSeconds(game, 3 * 3600, beside).rover)
     expect(Math.hypot(later.x - split.x, later.z - split.z)).toBeLessThan(1)
-    for (const id of ['route-bend', 'float-rock']) {
+    for (const id of ['route-bend', 'spherule-patch', 'float-rock']) {
       game = fly(game, id)
     }
     // Percy finds the rounded pebbles further along, and asks for a close look.

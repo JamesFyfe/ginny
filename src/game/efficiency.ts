@@ -6,7 +6,7 @@
  * the power model allows for the fitted upgrades. Tuning in src/config/efficiency.ts.
  */
 import { efficiencyTuning } from '../config/efficiency.ts'
-import { flightPowerWatts, rotorPowerWatts, type FlightConfig } from './flight.ts'
+import { climbThrustToWeight, flightPowerWatts, rotorPowerWatts, type FlightConfig } from './flight.ts'
 
 type EfficiencyTuning = typeof efficiencyTuning
 
@@ -30,9 +30,8 @@ export function cruiseWatts(speed: number, config: FlightConfig): number | null 
   const drag = config.speedDrag * speed * speed + 0.5 * config.airDensity * config.dragArea * speed * speed
   if (drag > weight * Math.tan(config.maxTilt)) return null
   const thrust = Math.hypot(weight, drag)
-  const maxThrust = config.thrustToWeight * weight
-  if (thrust > maxThrust) return null
-  const rotorSpeed = Math.sqrt(thrust / maxThrust)
+  if (thrust > climbThrustToWeight(config) * weight) return null
+  const rotorSpeed = Math.sqrt(thrust / (config.thrustToWeight * weight))
   if (rotorPowerWatts(rotorSpeed, config) <= 0) return null
   return flightPowerWatts(rotorSpeed, { x: speed, y: 0, z: 0 }, config)
 }
@@ -42,7 +41,7 @@ export function cruiseWatts(speed: number, config: FlightConfig): number | null 
  * (a dive, a tail wind), it is flat out at that speed, so the figure carries on without a gap.
  */
 export function levelFlightWatts(speed: number, config: FlightConfig): number {
-  return cruiseWatts(speed, config) ?? flightPowerWatts(1, { x: speed, y: 0, z: 0 }, config)
+  return cruiseWatts(speed, config) ?? flightPowerWatts(config.climbRotorMax, { x: speed, y: 0, z: 0 }, config)
 }
 
 export type BestCruise = { whPerKm: number; speed: number }

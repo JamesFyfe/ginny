@@ -7,7 +7,7 @@
  */
 import { winchTuning, type WinchTuning } from '../config/winch.ts'
 import type { FlightConfig, FlightState } from './flight.ts'
-import { flightFixedDt } from './flight.ts'
+import { flightFixedDt, hoverRotorCap, levelTiltLimit } from './flight.ts'
 import { clamp, type Vec3 } from './vec.ts'
 
 export type LoadGround = {
@@ -274,9 +274,9 @@ export function withLoad(flight: FlightConfig, load: WinchLoad | null, mass: num
     ...flight,
     mass: flight.mass + extra,
     thrustToWeight,
-    hoverRotorMax: Math.min(1, flight.hoverRotorMax * Math.sqrt(ratio)),
+    hoverRotorMax: hoverRotorCap(flight.hoverRotorMax, thrustToWeight),
     hoverPowerWatts: flight.hoverPowerWatts * ratio ** 1.5,
-    maxTilt: Math.min(flight.maxTilt, thrustToWeight > 1 ? Math.acos(1 / thrustToWeight) : 0),
+    maxTilt: Math.min(flight.maxTilt, levelTiltLimit({ thrustToWeight, climbRotorMax: flight.climbRotorMax })),
     windAccelX: flight.windAccelX + load.pull.x * sideways,
     windAccelZ: flight.windAccelZ + load.pull.z * sideways,
   }

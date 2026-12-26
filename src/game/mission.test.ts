@@ -211,13 +211,14 @@ describe('parseMissions', () => {
     expect(def('ventifacts').shots.map((shot) => shot.site)).toEqual(['tracks-1', 'tracks-2'])
     expect(def('butte-lookout')).toMatchObject({ stop: 2, requires: ['rounded-pebbles'], upgrades: [] })
     // The float rock is cleared by the rotor wash, then a picture from the ground or the air; the spherules are a sample only.
-    expect(def('float-rock')).toMatchObject({ upgrades: [], requires: ['route-bend'] })
+    expect(def('float-rock')).toMatchObject({ upgrades: [], requires: ['spherule-patch'] })
     expect(def('float-rock').shots).toEqual([
       expect.objectContaining({ work: { kind: 'clear', seconds: 10 } }),
       expect.objectContaining({ orLanded: true, landed: false, reach: 10 }),
     ])
     expect(def('ventifacts').shots[1]).toMatchObject({ minAgl: 20, reach: 35 })
-    expect(def('spherule-patch').shots).toEqual([expect.objectContaining({ sample: 'scoop' })])
+    expect(def('spherule-patch').shots).toEqual([expect.objectContaining({ sample: 'scoop', patch: 'spherule-glass' })])
+    expect(def('rounded-pebbles').shots[0]).toMatchObject({ frame: 'patch', patch: 'river-pebbles', reach: 10 })
     expect(def('land-on-pad').shots[0]).toMatchObject({ arrive: true, fromPad: true })
     expect(def('land-on-pad').shots[1]).toMatchObject({ check: 'charge', chargeFraction: 0.8 })
     expect(def('five-metre-hop').shots).toEqual([
@@ -252,11 +253,11 @@ describe('availability', () => {
     const states = initialMissions(missions)
     expect(lockReasons(def('spherule-patch'), states, 0, [])).toEqual([
       { kind: 'stop', stop: 1 },
-      { kind: 'mission', id: 'basalt-sand' },
+      { kind: 'mission', id: 'route-bend' },
       { kind: 'upgrade', id: 'scoop-1' },
     ])
-    expect(lockReasons(def('spherule-patch'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'basalt-sand' }])
-    expect(lockReasons(def('float-rock'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'route-bend' }])
+    expect(lockReasons(def('spherule-patch'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'route-bend' }])
+    expect(lockReasons(def('float-rock'), states, 1, ['scoop-1'])).toEqual([{ kind: 'mission', id: 'spherule-patch' }])
     expect(lockReasons(def('butte-lookout'), states, 0, [])).toEqual([
       { kind: 'stop', stop: 2 },
       { kind: 'mission', id: 'rounded-pebbles' },
@@ -546,21 +547,29 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
     const parsed = parseMissions([
       {
         ...base,
-        sample: { id: 's', name: 'S', minutes: 15, result: 'r' },
+        sample: { id: 's', name: 'S', result: 'r' },
         shots: [
           { label: 'a', bytes: 1, night: true, light: true },
           { label: 'b', bytes: 1, landed: true, instrument: 'spectrometer' },
           { label: 'c', site, radius: 4, sample: 'drill' },
+          { label: 'd', sample: 'drill', anyPatch: true },
+          { label: 'e', bytes: 1, maxRange: 10, anyPatch: true },
         ],
       },
     ])
     expect(parsed[0]?.shots[0]).toMatchObject({ night: true, light: true })
     expect(parsed[0]?.shots[1]).toMatchObject({ instrument: 'spectrometer', landed: true })
     expect(parsed[0]?.shots[2]).toMatchObject({ sample: 'drill', bytes: 0 })
-    expect(() => parseMissions([{ ...base, sample: { id: 's', name: 'S', minutes: 90, result: 'r' }, shots: [{ label: 'c', site, radius: 4, sample: 'scoop' }] }])).toThrow(/5–60/)
+    // Any patch of the material: no place of its own, for a sample or a picture.
+    expect(parsed[0]?.shots[3]).toMatchObject({ sample: 'drill', patch: 's' })
+    expect(parsed[0]?.shots[4]).toMatchObject({ frame: 'patch', patch: 's', reach: 10 })
+    const shot = (value: object) => () => parseMissions([{ ...base, sample: { id: 's', name: 'S', result: 'r' }, shots: [value, { label: 'c', site, radius: 4, sample: 'scoop' }] }])
+    expect(shot({ label: 'x', site, radius: 4, sample: 'scoop', anyPatch: true })).toThrow(/no "site"/)
+    expect(shot({ label: 'x', sample: 'scoop' })).toThrow(/"site" or "anyPatch"/)
+    expect(shot({ label: 'x', bytes: 1, landed: true, anyPatch: true })).toThrow(/air photo/)
     // The tool decides how a sample is taken: content does not say.
     expect(() =>
-      parseMissions([{ ...base, sample: { id: 's', name: 'S', minutes: 30, result: 'r' }, shots: [{ label: 'c', site, radius: 4, landed: true, sample: 'scoop' }] }]),
+      parseMissions([{ ...base, sample: { id: 's', name: 'S', result: 'r' }, shots: [{ label: 'c', site, radius: 4, landed: true, sample: 'scoop' }] }]),
     ).toThrow(/no "landed"/)
   })
 })

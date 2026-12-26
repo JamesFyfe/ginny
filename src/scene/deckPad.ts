@@ -42,8 +42,8 @@ export type DeckPad = {
 /** Turntable origin above the deck: the top of the mount's bearing (generate-pad.py). */
 const turntableLift = 0.024
 const hubRadius = 0.045
-/** The cloth reaches the tube's end. */
-const clothRadius = pad.tubeLength
+/** The cloth's dark rim runs a little past the tube's end. */
+const clothRadius = pad.clothRadius
 /** Arc steps across each panel between two ribs. */
 const panelSteps = 4
 

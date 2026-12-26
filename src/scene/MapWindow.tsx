@@ -9,7 +9,7 @@ import { focusedMission, missions } from '../game/mission.ts'
 import { toneBearings } from '../game/toneBearings.ts'
 import { roverPose } from '../game/rover.ts'
 import { goalPatch, liveGoal } from '../game/goal.ts'
-import { materialById, materialName } from '../game/materials.ts'
+import { materialName, materialScanColour } from '../game/materials.ts'
 import { liveWaypoints, waypointColor, waypointKey, waypointLabel, waypointPoint } from '../game/waypoints.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { markedScanHit, scanColor, useScanner } from './scanner.ts'
@@ -307,7 +307,7 @@ function MapCanvas() {
         const p = toScreen(wanted.deposit.x, wanted.deposit.z)
         ctx.beginPath()
         ctx.arc(p.x, p.y, 6, 0, Math.PI * 2)
-        ctx.fillStyle = materialById(wanted.deposit.material)?.colour ?? '#ffffff'
+        ctx.fillStyle = materialScanColour(wanted.deposit.material)
         ctx.fill()
         ctx.strokeStyle = '#ffffff'
         ctx.lineWidth = 2

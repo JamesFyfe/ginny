@@ -1,4 +1,3 @@
-import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RepeatWrapping } from 'three'
 import { periodicValue } from './grainTexture.ts'
 
 /**
@@ -6,8 +5,7 @@ import { periodicValue } from './grainTexture.ts'
  * surface gradient (normal XY over Z), B weathering and A recessed joints.
  * Slopes average toward flat in the mip chain as the camera pulls back.
  */
-export function cliffTexture() {
-  const size = 512
+export function cliffPixels(size: number): Uint8Array {
   const relief = new Float32Array(size * size)
   const data = new Uint8Array(size * size * 4)
   for (let y = 0; y < size; y++) {
@@ -37,11 +35,5 @@ export function cliffTexture() {
       data[i + 1] = encode(at(x, y - 1) - at(x, y + 1))
     }
   }
-  const map = new DataTexture(data, size, size)
-  map.wrapS = map.wrapT = RepeatWrapping
-  map.magFilter = LinearFilter
-  map.minFilter = LinearMipmapLinearFilter
-  map.generateMipmaps = true
-  map.needsUpdate = true
-  return map
+  return data
 }

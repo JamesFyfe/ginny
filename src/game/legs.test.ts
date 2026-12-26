@@ -41,7 +41,7 @@ describe('landings with the rigid-body solver', () => {
    * otherwise power is released, as a player eases off. Reports how it ended, and the
    * sideways speed and highest rebound after the first touch.
    */
-  function landAt(descent: number, owned: string[] = [], drift = 0, hold = false) {
+  function landAt(descent: number, owned: string[] = [], drift = 0, hold = false, height = hold ? 3 : 0.8) {
     const config = flightConfigFor({ ...calm, assistedDescent: descent }, owned)
     const solids = createPrimitiveSolids([])
     const world = { query: () => [], solids }
@@ -52,7 +52,7 @@ describe('landings with the rigid-body solver', () => {
       rotorSpeed: hover,
       assistedClimb: -descent,
       velocity: { x: drift, y: -descent, z: 0 },
-      position: { x: site.x, y: terrainHeight(site.x, site.z, terrainTuning) + (hold ? 3 : 0.8), z: site.z },
+      position: { x: site.x, y: terrainHeight(site.x, site.z, terrainTuning) + height, z: site.z },
     })
     let touched = false
     let rebound = 0
@@ -72,11 +72,11 @@ describe('landings with the rigid-body solver', () => {
   }
 
   it('sound legs crash when assisted power down is held into the ground', () => {
-    expect(landAt(flightTuning.assistedDescent, [], 0, true).state.crashed).toBe(true)
+    expect(landAt(4, [], 0, true).state.crashed).toBe(true)
   })
 
   it('a careful landing is still safe', () => {
-    const careful = landAt(0.3, [], 0, true).state
+    const careful = landAt(0.3, [], 0, true, 0.8).state
     expect(careful.crashed).toBe(false)
     expect(careful.airborne).toBe(false)
   })

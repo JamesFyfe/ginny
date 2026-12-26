@@ -91,13 +91,13 @@ export const scannerTuning = {
   eyeHeight: 0.6,
   /** Real seconds before the next pulse. */
   cooldownSeconds: 8,
-  /** Real seconds the nearest find stays marked: long enough to fly to it. */
+  /** Real seconds the marked find stays marked: long enough to fly to it. */
   showSeconds: 90,
-  /** Real seconds the other finds light up on the ground as the sweep passes them. */
-  flashSeconds: 5,
+  /** Real seconds the other finds stay named on the ground after the sweep passes them: long enough to look round. */
+  flashSeconds: 10,
   /** Real seconds the ring takes to sweep out to full range. */
   sweepSeconds: 1.6,
-  /** Ring and marker colour where a material has none. */
+  /** Colour of the sweep. Each find is marked in its own material's scan colour (materials.json). */
   color: '#7fe3ff',
   /** Height of the beacon over the marked deposit, m, so it reads from far off. */
   beaconHeight: 45,

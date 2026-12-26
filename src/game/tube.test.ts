@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { mapLayout, plan } from '../config/map.ts'
-import { surfaceHeight } from './terrain.ts'
+import { compileMap, resamplePolyline } from './map.ts'
+import { surfaceHeight, terrainHeight } from './terrain.ts'
 import { createPrimitiveSolids, initRapier } from './physics.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { tubeRoofObstacles, tubeSections } from './tube.ts'
@@ -35,6 +36,21 @@ describe('The lava tube roof collision', () => {
       const y = mapLayout.tube.floor - mapLayout.tube.outletDrop + 5
       expect(world.pushSphere({ x: lip.x, y, z: lip.z + offset }, 1)).toBeNull()
     }
+    world.free()
+  })
+
+  it('lets the craft fly every passage from end to end', () => {
+    const { tube } = compileMap(terrainTuning.map)
+    const world = createPrimitiveSolids(tubeRoofObstacles(terrainTuning))
+    tube.ways.forEach((way, k) => {
+      // The main tube is blocked by the cave-in at its far end.
+      const points = resamplePolyline(way.points, 1).slice(0, k ? undefined : -60)
+      for (const { x, z } of points) {
+        if (tube.pillars.some(({ p, radius }) => Math.hypot(x - p.x, z - p.z) < radius + 4)) continue
+        const y = terrainHeight(x, z, terrainTuning) + 1.9
+        expect(world.pushSphere({ x, y, z }, 0.8), `passage ${k} at ${x.toFixed(0)},${(-z).toFixed(0)}`).toBeNull()
+      }
+    })
     world.free()
   })
 })

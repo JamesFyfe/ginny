@@ -2,8 +2,9 @@ import { dustTuning } from '../config/campaign.ts'
 import { panelFactor } from '../game/dust.ts'
 import { storeSlots, storeUnits, tubesFilled } from '../game/lab.ts'
 import { bearingTo, compassPoint } from '../game/compass.ts'
+import { wantedMaterials } from '../game/deposits.ts'
 import { formatPatchMetres, nearestPatch } from '../game/goal.ts'
-import { materialName } from '../game/materials.ts'
+import { materialById, materialName } from '../game/materials.ts'
 import { roverPose } from '../game/rover.ts'
 import { storeTuning } from '../config/deposits.ts'
 import {
@@ -147,7 +148,6 @@ function WorkshopWindow() {
       store={live.store}
       short={live.insight < def.cost}
       percy={percy}
-      tracked={live.goal === def.id}
       queue={queued === def.id ? 'queued' : queued != null ? 'full' : busy || job != null ? 'open' : null}
       onBuy={() => (queued === def.id ? queueUpgrade(null) : buy(def))}
     />
@@ -297,7 +297,6 @@ function WorkshopWindow() {
                 <h3 className="label workshop-subhead">Still to collect for</h3>
                 <p className="workshop-note">
                   Samples build Ginny. Each one adds a unit to Percy's store and pays Insight: {firstPay} for a new material, {nextPay} after that.
-                  Track an upgrade and the compass and the map show the nearest patch it needs.
                 </p>
                 <ul className="upgrade-cards">{laid.rest.map(card)}</ul>
               </>
@@ -352,7 +351,6 @@ function UpgradeCard({
   store,
   short,
   percy,
-  tracked,
   queue,
   onBuy,
 }: {
@@ -365,8 +363,6 @@ function UpgradeCard({
   short: boolean
   /** Where Percy is, to say how far the nearest patch is. */
   percy: { x: number; z: number }
-  /** This is the upgrade the player tracks. */
-  tracked: boolean
   /** The arm is busy: this one is waiting its turn, another is, or there is room for it to. Null when the arm is free. */
   queue: 'queued' | 'full' | 'open' | null
   onBuy: () => void
@@ -431,18 +427,7 @@ function UpgradeCard({
           >
             {queue === 'queued' ? 'Cancel' : queue ? 'Install next' : 'Install'}
           </button>
-        ) : (
-          <button
-            type="button"
-            className={tracked ? 'workshop-secondary upgrade-track on' : 'workshop-secondary upgrade-track'}
-            aria-pressed={tracked}
-            title={tracked ? 'Stop tracking this upgrade' : 'Show what it needs beside the mission, and its nearest patch on the compass and map'}
-            onMouseDown={keepFlightKeys}
-            onClick={() => useCampaign.getState().track(def.id)}
-          >
-            {tracked ? 'Tracking' : 'Track'}
-          </button>
-        )}
+        ) : null}
       </div>
     </li>
   )
@@ -459,9 +444,11 @@ function LevelPips({ done, of }: { done: number; of: number }) {
   )
 }
 
-/** "The nearest is 140 m north-east of Percy." */
+/** "The nearest is 140 m north-east of Percy." While a mission sends the player to find some, only what to look for. */
 function patchLine(material: string, percy: { x: number; z: number }): string {
-  const patch = nearestPatch(useCampaign.getState().live, material, percy.x, percy.z)
+  const { live } = useCampaign.getState()
+  if (wantedMaterials(live.missions).includes(material)) return materialById(material)?.hint ?? ''
+  const patch = nearestPatch(live, material, percy.x, percy.z)
   if (!patch) return 'Every patch of it is used up.'
   const tool = patch.deposit.tool === 'drill' ? ' It takes the drill.' : ''
   return `The nearest is ${formatPatchMetres(patch.metres)} ${compassPoint(bearingTo(percy.x, percy.z, patch.deposit.x, patch.deposit.z))} of Percy.${tool}`

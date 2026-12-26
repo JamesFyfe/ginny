@@ -8,6 +8,7 @@ import { siteById, siteRocks, siteSize } from '../config/sites.ts'
 import { dustDevilTuning } from '../config/urgent.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { resolveBriefing, roundMissionMetres } from './briefing.ts'
+import { materialById, materialName } from './materials.ts'
 import { groundInView } from './groundInView.ts'
 import { craterPartAt, craterParts, type CraterPart } from './map.ts'
 import { nearestOnTrack, trackForSite } from './siteGround.ts'
@@ -31,6 +32,9 @@ export const roverSite = 'rover'
 
 /** The frame of a picture of the dust devil (src/config/urgent.ts), wherever it has drifted. */
 export const dustDevilFrame = 'dust-devil'
+
+/** The frame of a picture of a resource patch: any one of the mission's material. */
+export const patchFrame = 'patch'
 
 /** The frame of a clip of Phobos crossing the sun: the camera on the sun while it lasts. */
 export const phobosFrame = 'phobos'
@@ -92,7 +96,7 @@ export type ShotDef = {
    * in the air at a site frame the site by default; "none" turns that off (walls shot
    * at set heights). Landed photos frame nothing unless they say so.
    */
-  frame?: 'rover' | 'site' | typeof dustDevilFrame | typeof phobosFrame
+  frame?: 'rover' | 'site' | typeof dustDevilFrame | typeof patchFrame | typeof phobosFrame
   /**
    * A part of the big crater's edge in the middle of the picture, anywhere round the
    * crater, within `reach` of the camera along its line of sight. Takes no site or frame.
@@ -156,12 +160,13 @@ export type ShotDef = {
    * it until the hand-over at Percy's arm: landed, or hovering low enough for the arm
    * to reach the ground: the scoop only landed, the drill from a low hover too
    * (missionTuning.sampleReachAgl). No file (bytes 0).
-   * The mission's `sample` names what Percy analyses.
+   * The mission's `sample` names what Percy gets.
    */
   sample?: SampleTool
   /**
-   * The sample can come from any deposit of this material (config/deposits.ts), not just
-   * the one at `site`, which is only where the briefing points. "anyPatch" in the content.
+   * Any deposit of this material will do (config/deposits.ts), for a sample or for a picture
+   * of one. The step has no `site`: finding a patch is the player's job, with the Resource
+   * scanner to help. "anyPatch" in the content.
    */
   patch?: string
   /** An instrument reading instead of a picture. Needs the instrument owned. */
@@ -183,9 +188,9 @@ export type SampleTool = 'scoop' | 'drill'
 export type InstrumentKind = 'spectrometer' | 'radar'
 
 /**
- * What Percy's lab makes of a mission's sample. The mission completes, and pays,
- * when the analysis returns; the sample adds a unit of its `material` to Percy's
- * store, for upgrades (src/content/materials.json).
+ * A mission's sample. At the hand-over it goes straight into Percy's store as a unit of
+ * its `material`, for upgrades (src/content/materials.json), and the mission completes
+ * and pays. Only samples from outside missions wait for an analysis.
  */
 export type SampleDef = {
   /** Sample id, unique across missions. Messages and saves name it. */
@@ -194,9 +199,7 @@ export type SampleDef = {
   material: string
   /** "Spherule glass", for the board and the workshop. */
   name: string
-  /** Mars minutes the analysis takes, 5–60. */
-  minutes: number
-  /** The result text, in the science team's voice. Carries the story. */
+  /** What Percy found in it, in the science team's voice, for the debrief. Carries the story. */
   result: string
 }
 
@@ -216,7 +219,7 @@ export type MissionDef = {
   finds: string[]
   /** Why the mission is on the path. Content states at least one. */
   purpose: MissionPurpose[]
-  /** Sample missions: what Percy analyses. Completion waits on the analysis. */
+  /** Sample missions: what Ginny brings back. Completion waits on the hand-over. */
   sample?: SampleDef
   /** Completing it plays the ending. */
   ending?: boolean
@@ -289,6 +292,11 @@ export type ShutterContext = {
   tools?: readonly SampleTool[]
   /** The deposit under Ginny with samples left (equipContext fills it in). Only shots with `patch` need it. */
   patch?: { material: string }
+  /**
+   * The patch a picture of any patch would be of: the nearest one with samples left, while a
+   * mission wants such a picture (equipContext fills it in). Only shots with frame "patch" need it.
+   */
+  framedPatch?: { material: string; x: number; z: number; label: string }
   /** Samples Ginny can still carry. Only sample shots need it; absent counts as room. */
   freeSlots?: number
   /**
@@ -527,6 +535,13 @@ function parseShot(raw: unknown, label: string, material?: string): ShotDef {
     shot.minAltitude = minAltitude
   }
   const photoInAir = !shot.landed && !arrive && raw.sample === undefined && raw.instrument === undefined
+  if (raw.anyPatch !== undefined) {
+    if (raw.anyPatch !== true || (raw.sample === undefined && !photoInAir)) throw new Error(`${label}: "anyPatch" is true, on a sample shot or an air photo only`)
+    if (material === undefined) throw new Error(`${label}: "anyPatch" needs the mission's sample material`)
+    if (raw.site !== undefined || raw.frame !== undefined) throw new Error(`${label}: "anyPatch" is any patch of the material, so no "site" or "frame"`)
+    shot.patch = material
+    if (raw.sample === undefined) shot.frame = patchFrame
+  }
   if (raw.frame !== undefined) {
     const frame = requireString(raw, 'frame', label)
     if (frame !== roverSite && frame !== 'site' && frame !== 'none' && frame !== dustDevilFrame && frame !== phobosFrame) {
@@ -608,14 +623,9 @@ function parseShot(raw: unknown, label: string, material?: string): ShotDef {
   if (raw.sample !== undefined) {
     if (raw.sample !== 'scoop' && raw.sample !== 'drill') throw new Error(`${label}: "sample" must be "scoop" or "drill"`)
     if (arrive) throw new Error(`${label}: a sample shot is not an arrive shot`)
-    if (shot.site === undefined) throw new Error(`${label}: a sample shot needs a "site"`)
+    if (shot.site === undefined && !shot.patch) throw new Error(`${label}: a sample shot needs a "site" or "anyPatch"`)
     if (raw.landed !== undefined) throw new Error(`${label}: how a sample is taken depends on its tool, so no "landed"`)
     shot.sample = raw.sample
-  }
-  if (raw.anyPatch !== undefined) {
-    if (raw.anyPatch !== true || !shot.sample) throw new Error(`${label}: "anyPatch" is true, on a sample shot only`)
-    if (material === undefined) throw new Error(`${label}: "anyPatch" needs the mission's sample material`)
-    shot.patch = material
   }
   if (raw.instrument !== undefined) {
     if (raw.instrument !== 'spectrometer' && raw.instrument !== 'radar') {
@@ -640,15 +650,12 @@ function parseShot(raw: unknown, label: string, material?: string): ShotDef {
 
 function parseSample(raw: unknown, label: string): SampleDef {
   if (!isRecord(raw)) throw new Error(`${label}: "sample" must be an object`)
-  const minutes = requireNumber(raw, 'minutes', label)
-  if (minutes < 5 || minutes > 60) throw new Error(`${label}: sample "minutes" must be 5–60`)
   const id = requireString(raw, 'id', label)
   return {
     id,
     // Content names it on every sample (content.test.ts); test fixtures may leave it to the id.
     material: raw.material === undefined ? id : requireString(raw, 'material', label),
     name: requireString(raw, 'name', label),
-    minutes,
     result: requireString(raw, 'result', label),
   }
 }
@@ -831,11 +838,12 @@ export function normalizeMissions(
     if (status) firstSaved = false
   }
 
+  const owed = legacy ? undefined : owedAfterReorder(byId, defs, passed)
   let current = true
   return defs.map((def, i) => {
     const found = byId.get(def.id)
     let status = statuses.find((item) => item === found?.status) ?? 'locked'
-    if (!def.urgent) {
+    if (!def.urgent && def.id !== owed) {
       if (i <= passed) status = 'complete'
       else if (!current || status === 'expired') status = 'locked'
       current = status === 'complete'
@@ -865,6 +873,28 @@ export function normalizeMissions(
     if (typeof found?.availableStop === 'number') state.availableStop = found.availableStop
     return state
   })
+}
+
+/** Scout Percy's path now comes before the bead sample; it used to come after. */
+const reordered = { mission: 'route-bend', cameBefore: 'spherule-patch' } as const
+
+/**
+ * The mission a save from before the reorder still has to do, though the one after it is
+ * started or done: it keeps its place instead of counting as passed.
+ */
+function owedAfterReorder(
+  byId: ReadonlyMap<string | undefined, Partial<MissionState>>,
+  defs: readonly MissionDef[],
+  passed: number,
+): string | undefined {
+  const at = defs.findIndex((def) => def.id === reordered.mission)
+  const next = defs.findIndex((def) => def.id === reordered.cameBefore)
+  const saved = byId.get(reordered.mission)
+  if (at < 0 || next < 0 || !saved || saved.status === 'complete') return undefined
+  // `passed` is one short of a mission under way, and right on a finished one.
+  const status = byId.get(reordered.cameBefore)?.status
+  const begun = (status === 'complete' && passed === next) || ((status === 'active' || status === 'captured') && passed === next - 1)
+  return begun ? reordered.mission : undefined
 }
 
 function copyStates(states: readonly MissionState[]): MissionState[] {
@@ -1081,6 +1111,7 @@ export type ShotTarget = { x: number; z: number; label: string }
 export function subjectSize(shot: ShotDef): number {
   if (shot.frame === roverSite) return missionTuning.roverSize
   if (shot.frame === dustDevilFrame) return dustDevilTuning.size
+  if (shot.frame === patchFrame) return missionTuning.patchSize
   const site = shot.site ? siteById(shot.site) : undefined
   return site ? siteSize(site) : missionTuning.roverSize
 }
@@ -1091,8 +1122,14 @@ function defaultReach(shot: ShotDef): number {
   return base + perSize * subjectSize(shot)
 }
 
+/** The patch a picture of any patch is judged by, or undefined when none of the material is near. */
+function patchInFrame(shot: ShotDef, ctx: Pick<ShutterContext, 'framedPatch'>): ShutterContext['framedPatch'] {
+  return shot.frame === patchFrame && ctx.framedPatch?.material === shot.patch ? ctx.framedPatch : undefined
+}
+
 /**
- * Where a shot has to be taken from or of, or null for anywhere. A framed picture's
+ * Where a shot has to be taken from or of, or null for anywhere. A shot of any patch of a
+ * material has no target here, so the compass and map never give one away. A framed picture's
  * target is its subject. For long tracks, pass the observer's position to get
  * the closest point along the line instead of the map anchor.
  */
@@ -1113,8 +1150,8 @@ export function shotTarget(
   return { x: point.x, z: point.z, label: site.label }
 }
 
-export function shotDistance(shot: ShotDef, ctx: Pick<ShutterContext, 'x' | 'z' | 'rover' | 'dustDevil'>): number | null {
-  const target = shotTarget(shot, ctx.rover, ctx.dustDevil, ctx)
+export function shotDistance(shot: ShotDef, ctx: Pick<ShutterContext, 'x' | 'z' | 'rover' | 'dustDevil' | 'framedPatch'>): number | null {
+  const target = patchInFrame(shot, ctx) ?? shotTarget(shot, ctx.rover, ctx.dustDevil, ctx)
   return target ? Math.hypot(ctx.x - target.x, ctx.z - target.z) : null
 }
 
@@ -1182,11 +1219,14 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   if (!shot.landed && !shot.orLanded && !shot.sample && !ctx.airborne) {
     return { ok: false, reason: 'lift-off', message: `Lift off first. ${what} is taken in the air.` }
   }
-  const target = shotTarget(shot, ctx.rover, ctx.dustDevil, ctx)
+  const framed = patchInFrame(shot, ctx)
+  // Any deposit of the mission's material will do, wherever it is, but it has to be one.
+  if (shot.patch !== undefined && !framed && (shot.frame === patchFrame || ctx.patch?.material !== shot.patch)) {
+    return { ok: false, reason: 'too-far', message: noPatchMessage(shot.patch) }
+  }
+  const target = framed ?? shotTarget(shot, ctx.rover, ctx.dustDevil, ctx)
   const radius = shotRadius(shot, ctx.radiusScale)
-  // Any deposit of the mission's material will do, wherever it is.
-  const onPatch = shot.patch !== undefined && ctx.patch?.material === shot.patch
-  if (target && radius !== undefined && !onPatch) {
+  if (target && radius !== undefined) {
     const distance = Math.hypot(ctx.x - target.x, ctx.z - target.z)
     if (distance > radius) {
       return {
@@ -1258,6 +1298,11 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   return { ok: true }
 }
 
+/** "No basalt sand here. Look for dark drifts." */
+export function noPatchMessage(material: string): string {
+  return `No ${materialName(material).toLowerCase()} here. ${materialById(material)?.hint ?? ''}`.trim()
+}
+
 /** Phobos crossing the sun: the camera on the sun, nothing in the way, and Phobos on the disc. */
 function judgePhobos(ctx: ShutterContext): ShotVerdict {
   const { phobos, view } = ctx
@@ -1314,7 +1359,7 @@ function judgePart(shot: ShotDef, part: CraterPart, ctx: ShutterContext): ShotVe
 
 /** Whether the camera points at a shot's place: its bearing within the frame, as it looks on screen. */
 export function aimedAt(shot: ShotDef, ctx: ShutterContext): boolean {
-  const target = shotTarget(shot, ctx.rover, ctx.dustDevil, ctx)
+  const target = patchInFrame(shot, ctx) ?? shotTarget(shot, ctx.rover, ctx.dustDevil, ctx)
   const view = ctx.view
   if (!target || !view) return false
   const x = target.x - view.x
@@ -1374,7 +1419,7 @@ export function judgeSide(side: RoverSide, ctx: Pick<ShutterContext, 'x' | 'z' |
 /** The thing a framed shot must have in the picture, in world metres, or null when it frames nothing. */
 export function shotSubject(
   shot: ShotDef,
-  ctx: Pick<ShutterContext, 'rover' | 'dustDevil'>,
+  ctx: Pick<ShutterContext, 'rover' | 'dustDevil' | 'framedPatch'>,
 ): { x: number; y: number; z: number; label: string; isRover: boolean } | null {
   if (!shot.frame) return null
   if (shot.frame === roverSite) {
@@ -1383,7 +1428,7 @@ export function shotSubject(
   if (shot.frame === dustDevilFrame) {
     return ctx.dustDevil ? { ...ctx.dustDevil, label: 'the dust devil', isRover: false } : null
   }
-  const site = shot.site ? siteById(shot.site) : undefined
+  const site = patchInFrame(shot, ctx) ?? (shot.site ? siteById(shot.site) : undefined)
   if (!site) return null
   const height = shot.subjectHeight ?? missionTuning.subjectHeight
   return { x: site.x, y: terrainHeight(site.x, site.z, terrainTuning) + height, z: site.z, label: site.label, isRover: false }

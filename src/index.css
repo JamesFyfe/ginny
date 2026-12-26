@@ -1620,11 +1620,6 @@ body {
   color: var(--ui-warn);
 }
 
-.upgrade-track.on {
-  color: #1c120c;
-  background: var(--ui-accent);
-}
-
 .workshop-lines {
   margin: 8px 4px 12px;
   padding: 0;
@@ -3067,6 +3062,14 @@ button.danger:hover {
 
 .resource-name {
   font-weight: 600;
+}
+
+.resource-scan {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 7px;
+  border-radius: 50%;
 }
 
 .resource-held {

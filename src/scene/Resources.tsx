@@ -82,7 +82,10 @@ export function ResourcesPanel() {
             <MaterialArt def={def} found={known} />
             <div className="resource-main">
               <div className="resource-head">
-                <span className="resource-name">{known ? def.name : 'Not found yet'}</span>
+                <span className="resource-name">
+                  {known ? <i className="resource-scan" style={{ background: def.scanColour }} title="Its colour on the scanner" /> : null}
+                  {known ? def.name : 'Not found yet'}
+                </span>
                 <span className="resource-held">{count > 0 ? `${count} in store` : found ? '' : known ? 'Tagged only' : ''}</span>
               </div>
               {known ? (

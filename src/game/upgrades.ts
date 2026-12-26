@@ -20,7 +20,7 @@ import { cameraTuning, flightTuning } from '../config/tuning.ts'
 import { workshopTuning } from '../config/workshop.ts'
 import type { Campaign } from './campaign.ts'
 import type { DustConfig } from './dust.ts'
-import type { FlightConfig } from './flight.ts'
+import { hoverRotorCap, levelTiltLimit, type FlightConfig } from './flight.ts'
 import type { BatteryConfig } from './power.ts'
 import { formatCounts, materialById, type MaterialCounts } from './materials.ts'
 import { missions, type InstrumentKind, type MissionDef, type SampleTool } from './mission.ts'
@@ -754,7 +754,7 @@ export function radioConfigFor(
  *   P_hover = P₀ · (m / m₀)^1.5 · hoverPowerScale.
  * Power at full rotor (P_hover · TWR^1.5) is then unchanged by mass alone.
  * Inertia scales with mass, and the assisted tilt limit never passes
- * acos(1 / TWR), where full thrust stops holding altitude. Leg parts raise the
+ * levelTiltLimit, where climb thrust stops holding altitude. Leg parts raise the
  * touchdown speed the legs survive (the highest owned target), and the airframe
  * break-up speed with it so the legs stay the weak point; they also add shock
  * damping and a touchdown brake. Fairings scale the drag down.
@@ -786,14 +786,13 @@ export function flightConfigFor(
     const mass = base.mass + total.massKg
     const ratio = mass / base.mass
     const thrustToWeight = (base.thrustToWeight * total.thrustScale) / ratio
-    const tiltLimit = thrustToWeight > 1 ? Math.acos(1 / thrustToWeight) : 0
+    const tiltLimit = levelTiltLimit({ thrustToWeight, climbRotorMax: base.climbRotorMax })
     config = {
       ...config,
       mass,
       thrustToWeight,
-      // Keep the stock fall-recovery margin when the added mass would make
-      // the assisted rotor cap too low to lift the craft. Full power is unchanged.
-      hoverRotorMax: Math.min(1, base.hoverRotorMax * Math.sqrt(Math.max(1, ratio / total.thrustScale))),
+      // Raised only when the added mass would leave the hands-off cap too low to hold her up.
+      hoverRotorMax: hoverRotorCap(base.hoverRotorMax, thrustToWeight),
       hoverPowerWatts: base.hoverPowerWatts * ratio ** 1.5 * total.hoverPowerScale,
       inertia: base.inertia * ratio,
       maxTilt: Math.min(base.maxTilt, tiltLimit),
