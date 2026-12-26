@@ -63,6 +63,8 @@ export const sites = {
   // The wall straight below Percy on the lip: stock radio reaches Percy from here.
   'quarry-east-wall': { id: 'quarry-east-wall', label: 'Crater wall', kind: 'feature', x: -975, z: -793 },
   'quarry-floor': { id: 'quarry-floor', label: 'Foot of the crater wall', kind: 'feature', x: -1072, z: -616 },
+  // Where Ginny can wait between the crater's jobs: files reach Percy on the lip, and the floor is in view.
+  'crater-bench': { id: 'crater-bench', label: 'Crater bench', kind: 'bench', x: -988, z: -752 },
   'hematite-nodules': { id: 'hematite-nodules', label: 'Hematite nodules', kind: 'rocks', x: -1155, z: -620 },
   // The layered hill at the lake's edge (map.ts, "Shore hill"): clay at its foot, a pale cap of carbonate.
   'shore-foot': { id: 'shore-foot', label: 'Foot of the shore hill', kind: 'feature', x: -1106, z: -1347 },
@@ -166,7 +168,7 @@ export function siteSize(site: Site): number {
 /**
  * Sites the craft sets down on (arrive, landed, sample and instrument shots in
  * docs/missions.md), with the radius the mission allows (see missions.json) and
- * the rock-free circle kept around it, metres. The ground is level across each
+ * the rock-free circle kept around it, metres: barely wider, or it shows as a bare ring. The ground is level across each
  * radius (sites.test.ts). Sites past stop 1 use 4 m until their missions are built.
  * The first hill (`first-hop`) has rocks on top like the ground round it, with a
  * small bare spot in the middle so there is always somewhere to set down.
@@ -178,14 +180,14 @@ export const landingSites: readonly { id: SiteId; radius: number; clear: number 
   ...(
     [
       'basalt-sand', 'knoll-top', 'knoll-summit-1', 'knoll-summit-2', 'knoll-summit-3',
-      'quarry-floor', 'hematite-nodules',
+      'quarry-floor', 'crater-bench', 'hematite-nodules',
       'butte-summit', 'shore-foot', 'shore-cap', 'delta-foot',
       'gypsum-veins', 'sunbar', 'alcove', 'temple', 'temple-foot', 'plunge-pool',
       'sinter', 'olivine-sand', 'tone-1', 'tone-2', 'tone-3',
       'first-light', 'middle-eye', 'dim-eye', 'the-choke', 'ear-1', 'ear-2', 'ear-3',
       'lava-bench', 'spatter-rim', 'collapse-shelf', 'shoulder', 'summit-rim', 'summit-vent', 'side-cone',
     ] as const
-  ).map((id) => ({ id, radius: 4, clear: 7 })),
+  ).map((id) => ({ id, radius: 4, clear: 4.6 })),
 ]
 
 function assetIndex(file: string): number {

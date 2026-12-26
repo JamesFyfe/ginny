@@ -144,10 +144,18 @@ export type FlightConfig = SurfaceTuning &
   flareGain: number
   /** Largest vertical-speed error, m/s, that the power loop is allowed to chase at once. */
   assistedVerticalBand: number
-  /** Letting go of power in a climb: weight dropped per m/s of climb, 1/s, the most of it, 0..1, and how fast the rotor moves, per second. */
+  /** Letting go of power up in a climb: weight dropped per m/s of climb, 1/s, the most of it, 0..1, and how fast the rotor moves, per second. */
   climbCutGain: number
   climbCut: number
   climbCutRate: number
+  /** How fast the rotor comes back when power down is let go above flareHeight, per second. The flare is quicker. */
+  descentReleaseRate: number
+  /** The same three for power down pressed in a climb, or held past descentCutSeconds. */
+  descentCutGain: number
+  descentCut: number
+  descentCutRate: number
+  /** Letting go of power up while leaning: how fast the lean eases back to the hover limit, rad/s. */
+  tiltEaseRate: number
   /** The speed the auto-flare brings a descent down to by the ground, m/s. */
   assistedDescent: number
   /** The fastest descent asked for above flareHeight, m/s (descentLimit). */
@@ -922,6 +930,9 @@ function descentLiftFactor(verticalSpeed: number, drop: number, config: FlightCo
   return 1 + cushion + config.descentLift * clamp(-verticalSpeed - config.descentLiftFrom, 0, 8)
 }
 
+/** Metres above flareHeight over which the quick catch near the ground gives way to descentReleaseRate. */
+const releaseBlend = 6
+
 function lerp(from: number, to: number, t: number): number {
   return from + (to - from) * t
 }
@@ -955,7 +966,7 @@ function assistedCollective(
   // Still rising with power up let go: the rotor drops as far as the speed asks.
   // Past the flare's limit it may ask for all the lift its cap allows.
   if (climb > 0 || climb < -limit) band = Number.POSITIVE_INFINITY
-  let target = hoverCollective(s, agl, drop, s.assistedClimb, config, band, config.climbCut)
+  let target = hoverCollective(s, agl, drop, s.assistedClimb, config, band, down ? config.descentCut : config.climbCut, down)
   if (tilting && !down) {
     // A pitch or roll spends lift sideways. Power makes up part of it, so a turn sinks only a little.
     const hold = tiltHoverCollective(s, agl, config.tiltLiftAssist, config)
@@ -970,9 +981,13 @@ function assistedCollective(
   // Held long enough, power down stops the rotor, and not even the flare brings it back.
   const aim = cut ? 0 : Math.min(target, cap)
   let rate = lerp(config.hoverCollectiveRate, config.descentQuickRate, quick)
-  if (climb > 0 || cut) rate = Math.max(rate, config.climbCutRate)
-  // Falling with the rotor low, or cut: bring it back at once.
-  if (aim > s.collective && climb < -config.assistedDescent) rate = Math.max(rate, config.catchRate)
+  if (cut || (down && climb > 0)) rate = Math.max(rate, config.descentCutRate)
+  else if (climb > 0) rate = config.climbCutRate
+  // Falling with the rotor low, or cut: bring it back at once by the ground, gently higher up.
+  if (aim > s.collective && climb < -config.assistedDescent) {
+    const near = clamp((config.flareHeight + releaseBlend - drop) / releaseBlend, 0, 1)
+    rate = down ? Math.max(rate, config.catchRate) : lerp(config.descentReleaseRate, config.catchRate, near)
+  }
   return clamp(s.collective + clamp(aim - s.collective, -rate * dt, rate * dt), 0, cap)
 }
 
@@ -996,6 +1011,7 @@ function hoverCollective(
   config: FlightConfig,
   band = config.assistedVerticalBand,
   mostCut = 1,
+  down = false,
 ): number {
   // Level-flight thrust for the climb target. Tilt is left out on purpose:
   // pitching spends lift sideways, and power stays put until the player adds it.
@@ -1003,7 +1019,7 @@ function hoverCollective(
   const error = clamp(state.velocity.y - climb, -band, band)
   // Sinking past the target is answered harder: that is the flare keeping its landing speed.
   // So is a climb left over from power up.
-  const gain = error < 0 && climb < 0 ? config.flareGain : state.velocity.y > 0 ? config.climbCutGain : config.hoverVerticalGain
+  const gain = error < 0 && climb < 0 ? config.flareGain : state.velocity.y > 0 ? (down ? config.descentCutGain : config.climbCutGain) : config.hoverVerticalGain
   const neededAccel = Math.max(config.gravity * (1 - mostCut), config.gravity - error * gain)
   const rotor2 = neededAccel / (config.thrustToWeight * config.gravity * ge)
   if (rotor2 <= 0) return 0
@@ -1080,7 +1096,7 @@ function applyAttitude(
   // Positive euler roll raises the right wing. The stick's positive direction is right wing down.
   // The stick aims inside a power-dependent limit; the hard clamp stays at maxTilt,
   // so letting go of power eases the disc back rather than snapping it.
-  const stickTilt = assistedTiltLimit(collectiveCmd, config)
+  const stickTilt = Math.max(assistedTiltLimit(collectiveCmd, config), collectiveCmd === 0 ? easedTilt(state, config) : 0)
   const aimed = limitTilt(
     state.pitchCommand * stickTilt,
     -state.rollCommand * stickTilt,
@@ -1116,6 +1132,15 @@ function assistedTiltLimit(collectiveCmd: number, config: FlightConfig): number 
     ? hover + (1 - hover) * collectiveCmd
     : hover + (config.descentTiltShare - hover) * -collectiveCmd
   return config.maxTilt * share
+}
+
+/**
+ * With power up just let go she may still lean past the hover limit. The stick then aims this
+ * far, a little inside her lean, so the spring draws her back at tiltEaseRate.
+ */
+function easedTilt(state: FlightState, config: FlightConfig): number {
+  const lean = Math.acos(clamp(Math.cos(state.pitch) * Math.cos(state.roll), -1, 1))
+  return Math.min(lean, config.maxTilt) - (config.tiltEaseRate * config.attitudeDamping) / config.attitudeStiffness
 }
 
 function shapedStick(cmd: number, expo: number): number {

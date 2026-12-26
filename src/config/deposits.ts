@@ -259,15 +259,15 @@ export const deposits: readonly Deposit[] = [
   { id: 'sinter-olivine', material: 'olivine-sand', label: 'Hot springs olivine sand', x: 2375, z: -1800, radius: 4, tool: scoop, stop: 8 },
   { id: 'table-olivine', material: 'olivine-sand', label: 'Plateau olivine sand', x: 2520, z: -1795, radius: 4, tool: scoop, stop: 8 },
   { id: 'table-drift', material: 'basalt-sand', label: 'Plateau drift', x: 2216, z: -1724, radius: 4, tool: scoop, stop: 8 },
-  // River gravel on the floor of the upper valley, dark magnetite sand among the lava, a drift on the north table.
-  { id: 'wash-pebbles', material: 'river-pebbles', label: 'Old river gravel', x: 1950, z: -1897, radius: 4, tool: scoop, stop: 8 },
+  // River gravel on the floor of the east valley, dark magnetite sand among the lava, a drift on the north table.
+  { id: 'wash-pebbles', material: 'river-pebbles', label: 'Old river gravel', x: 1974, z: -1902, radius: 4, tool: scoop, stop: 8 },
   { id: 'table-magnetite', material: 'magnetite', label: 'Plateau magnetite sand', x: 2462, z: -1655, radius: 4, tool: scoop, stop: 8 },
   { id: 'table-drift-north', material: 'basalt-sand', label: 'Plateau drift, north', x: 2624, z: -2002, radius: 4, tool: scoop, stop: 8 },
   { id: 'springs-opal-north', material: 'opal', label: 'Hot springs opal, north', x: 2200, z: -1860, radius: 4, tool: drill, stop: 8 },
   { id: 'springs-opal-east', material: 'opal', label: 'Hot springs opal, east', x: 2296, z: -1846, radius: 4, tool: drill, stop: 8 },
   { id: 'springs-olivine-south', material: 'olivine-sand', label: 'Olivine sand south of the hot springs', x: 2242, z: -1600, radius: 4, tool: scoop, stop: 8 },
   { id: 'table-magnetite-south', material: 'magnetite', label: 'Lava plateau magnetite sand, south', x: 2364, z: -1467, radius: 4, tool: scoop, stop: 8 },
-  { id: 'wash-gravel-east', material: 'river-pebbles', label: 'Old river gravel, east', x: 2064, z: -1950, radius: 4, tool: scoop, stop: 8 },
+  { id: 'wash-gravel-east', material: 'river-pebbles', label: 'Old river gravel, east', x: 2054, z: -1944, radius: 4, tool: scoop, stop: 8 },
   // Stop 9, the lava tube: silica crust by the first skylight, ice in the tube's shade.
   { id: 'skylight-opal', material: 'opal', label: 'First skylight silica', x: 2700, z: -1045, radius: 4, tool: drill, stop: 9 },
   { id: 'tube-ice', material: 'ice', label: 'Lava tube ice', x: 2785, z: -1074, radius: 4, tool: drill, stop: 9 },

@@ -388,13 +388,39 @@ describe('map layout', () => {
   it('keeps falling along the river from the high ground above the springs to the lake', () => {
     const { stations } = mapLayout.canyons[0]
     for (let i = 1; i < stations.length; i += 1) expect(stations[i].floor).toBeGreaterThanOrEqual(stations[i - 1].floor)
-    const valley = stations.filter((station) => station.at[0] > 1800)
-    // A shallow valley above the falls, well past the springs, that the lava buried.
+    const valley = stations.filter((station) => station.at[0] > 1740)
+    // The east valley above the falls, well past the springs, that the lava buried.
     expect(valley.at(-1)!.at[0]).toBeGreaterThan(sites.sinter.x + 300)
-    for (const { floor, rim } of valley) expect(rim - floor).toBeLessThan(32)
     for (const vent of mapLayout.mounds.filter((mound) => mound.tint)) {
       const drop = heightAt(vent.at) - vent.height - Math.min(...valley.map((station) => (Math.abs(station.at[0] - vent.at[0]) < 110 ? station.floor : Infinity)))
       expect(drop, `${vent.at}`).toBeGreaterThan(5)
+    }
+  })
+
+  it('forks into two arms, each cut half as deep as the canyon and rising over a kilometre to a river bed', () => {
+    const trunk = mapLayout.canyons[0].stations
+    const pool = trunk.find((station) => station.at[0] === 1560)!
+    const deep = pool.rim - pool.floor
+    const arms = [
+      trunk.filter((station) => station.at[0] >= 1750),
+      mapLayout.canyons.find((canyon) => canyon.name === 'North arm')!.stations.filter((station) => station.at[1] >= 2190),
+    ]
+    for (const arm of arms) {
+      const depths = arm.map(({ at, floor }) => {
+        // The ground really is that far below the plain.
+        expect(Math.abs(heightAt(at) - floor), `${at}`).toBeLessThan(1)
+        return 291 - floor
+      })
+      expect(depths[0] / deep).toBeGreaterThan(0.45)
+      expect(depths[0] / deep).toBeLessThan(0.75)
+      expect(depths.at(-1)!).toBeLessThan(10)
+      for (let i = 1; i < depths.length; i += 1) {
+        const run = Math.hypot(arm[i].at[0] - arm[i - 1].at[0], arm[i].at[1] - arm[i - 1].at[1])
+        expect(depths[i], `${arm[i].at}`).toBeLessThan(depths[i - 1])
+        expect((depths[i - 1] - depths[i]) / run, `${arm[i].at}`).toBeLessThan(0.21)
+      }
+      const length = arm.reduce((sum, { at }, i) => (i ? sum + Math.hypot(at[0] - arm[i - 1].at[0], at[1] - arm[i - 1].at[1]) : 0), 0)
+      expect(length).toBeGreaterThan(950)
     }
   })
 

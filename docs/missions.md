@@ -211,11 +211,11 @@ One climb: the butte is the highest ground for a kilometre, and from its top the
 
 ## 3 · The crater: What is buried under the plain?
 
-A descent into a bowl and a climb out. Percy parks on the lip; the wall is in stock radio range, the floor is not, so charge in the sun down there. The Drill sampler and then the Spectrometer are bought here.
+A descent into a bowl and a climb out. Percy parks on the lip; the wall is in stock radio range, most of the floor is not. The wall's briefing sends Ginny to the **crater bench** (`crater-bench`), a gentle spot on the lower slope about 110 m from Percy with the floor in view: the pictures send from there while she charges, and the nodules are the next job below. So she stays in the crater from the first picture until the nodules are aboard. She climbs out with them because the Drill sampler needs hematite, which is why the core comes last. The Drill sampler and then the Spectrometer are bought here.
 
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
-| The crater wall | `wall-strata` | Cliff under the rim; Lower slope, near the floor |  | 30 |
+| The crater wall | `wall-strata` | Cliff under the rim, talus slope and lower slope, from within 30 m each, in any order; then land on the crater bench (advice, not a step) |  | 30 |
 | Hematite nodules | `hematite-nodules` | Scoop the nodules; analysis: hematite nodules | Sample scoop | 30 |
 | The oldest mud | `quarry-floor` | Hover low to clear the dust; Drill the bed at the foot of the wall; analysis: crater wall mudstone | Drill sampler | 45 |
 | Dust devil | `dust-devil` | **Urgent.** Whole column; Low close-up (6 s clip) | find `dust-devil` | 24 |

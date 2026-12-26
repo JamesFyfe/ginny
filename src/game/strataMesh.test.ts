@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { terrainTuning } from '../config/tuning.ts'
 import { contacts, lavaBeds, strata, strataFoot, strataHeight, strataLevel, strataTints, strataTintSteps, strataTop, type Bed } from './strata.ts'
+import { mapHeight } from './map.ts'
 import { cutLedges, ledgeReach } from './strataMesh.ts'
 import { buildChunk, chunkSize } from './terrainChunks.ts'
 
@@ -107,6 +108,36 @@ describe('the beds', () => {
     expect(strataTints(lavaBeds)).toHaveLength(strataHeight * strataTintSteps)
     // Every step lies wholly within the column, so none comes out dark.
     for (const tint of [...strataTints(strata), ...strataTints(lavaBeds)]) expect(Math.min(...tint)).toBeGreaterThan(0.6)
+  })
+
+  it('climb with the plateau, the lake beds less than the river beds over them', () => {
+    /** The slope of the bed at a point, along the canyon: how far up it is one metre farther east. */
+    const slope = (x: number, y: number, z: number) => {
+      const run = 300
+      return (strataLevel(x, y, z) - strataLevel(x + run, y, z)) / run
+    }
+    // From the canyon's mouth to the narrows its rim climbs about 17 m in 100.
+    for (const x of [0, 250, 500, 750]) {
+      expect(slope(x, 160, -1700)).toBeGreaterThan(0.14)
+      expect(slope(x, 160, -1700)).toBeLessThan(0.2)
+    }
+    expect(slope(0, 30, -1600)).toBeGreaterThan(0.03)
+    expect(slope(0, 30, -1600)).toBeLessThan(0.1)
+    // The east plateau is level, and so are its beds.
+    expect(Math.abs(slope(2000, 200, -1950))).toBeLessThan(0.03)
+  })
+
+  it('reach past every cliff', () => {
+    for (let x = -1500; x < 2900; x += 60) {
+      for (let north = 400; north < 3300; north += 60) {
+        const top = mapHeight(x, -north, terrainTuning.map!)
+        if (top > contacts.river + 10) {
+          const level = strataLevel(x, top, -north)
+          expect(level, `${x}, ${north}`).toBeGreaterThan(contacts.river)
+          expect(level, `${x}, ${north}`).toBeLessThan(strataTop + 25)
+        }
+      }
+    }
   })
 
   it('keep their order where the contacts are uneven', () => {

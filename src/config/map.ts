@@ -76,7 +76,11 @@ export type MapCrater = { at: PlanPoint; radius: number; depth: number; rim: num
 /** Crescent dune. Horns point downwind (south). */
 export type MapDune = { at: PlanPoint; radius: number; height: number }
 /** A small level spot at an absolute height, cut or filled: a landing notch, a flat bit of rim. */
-export type MapPad = { name: string; at: PlanPoint; radius: number; top: number }
+/**
+ * Gentler ground to land on. Its edge is ragged and it keeps `follow` of the slope and lumps
+ * that were there, 0 to 1, so it reads as part of the hillside, not a levelled disc.
+ */
+export type MapPad = { name: string; at: PlanPoint; radius: number; top: number; follow: number }
 
 /**
  * From the lake outlet up to the collapse. The first segment runs south
@@ -113,7 +117,15 @@ export type MapTubeBranch = {
  * shadow. Stations advance east or north along the indicated axis.
  */
 export type MapCanyonStation = { at: PlanPoint; floor: number; halfWidth: number; rimHalfWidth: number; rim: number }
-export type MapCanyon = { name: string; axis: 'east' | 'north'; stations: readonly MapCanyonStation[] }
+export type MapCanyon = {
+  name: string
+  axis: 'east' | 'north'
+  /** For the river's own courses: metres along the axis past which the walls wear down to soft slopes as they get lower. */
+  soft?: number
+  /** Dry falls: the floor drops in horseshoes where it is steep. */
+  falls?: boolean
+  stations: readonly MapCanyonStation[]
+}
 
 /**
  * The volcano. A concave cone (`profile` > 1 steepens it toward the top) rising
@@ -579,6 +591,8 @@ export const mapLayout: MapLayout = {
       // the dry fall, the head. Rims follow the plateau's rise.
       name: 'Canyon',
       axis: 'east',
+      soft: 1760,
+      falls: true,
       stations: [
         { at: [-360, 1560], floor: 14, halfWidth: 110, rimHalfWidth: 235, rim: 27 },
         { at: [-160, 1600], floor: 16, halfWidth: 65, rimHalfWidth: 160, rim: 95 },
@@ -597,22 +611,22 @@ export const mapLayout: MapLayout = {
         // The 25 m dry fall and the plunge basin.
         { at: [1475, 1903], floor: 85, halfWidth: 18, rimHalfWidth: 112, rim: 290 },
         { at: [1560, 1960], floor: 85, halfWidth: 75, rimHalfWidth: 150, rim: 290 },
-        // A retreating series of dry falls up to the plateau.
-        { at: [1640, 1990], floor: 90, halfWidth: 48, rimHalfWidth: 144, rim: 290 },
-        { at: [1685, 1982], floor: 120, halfWidth: 26, rimHalfWidth: 120, rim: 290 },
-        { at: [1710, 1960], floor: 176, halfWidth: 19, rimHalfWidth: 111, rim: 290 },
-        { at: [1760, 1920], floor: 202, halfWidth: 23, rimHalfWidth: 88, rim: 290 },
-        { at: [1790, 1924], floor: 262, halfWidth: 13, rimHalfWidth: 78, rim: 291 },
-        // Above the falls the river had cut only a shallow valley, winding down from the east past
-        // the springs. The last lava buried the rest of it.
-        { at: [1860, 1893], floor: 265, halfWidth: 18, rimHalfWidth: 92, rim: 292 },
-        { at: [1960, 1899], floor: 268, halfWidth: 26, rimHalfWidth: 104, rim: 294 },
-        { at: [2060, 1950], floor: 271, halfWidth: 30, rimHalfWidth: 104, rim: 296 },
-        { at: [2170, 1974], floor: 274, halfWidth: 25, rimHalfWidth: 92, rim: 297 },
-        { at: [2280, 1944], floor: 278, halfWidth: 26, rimHalfWidth: 88, rim: 299 },
-        { at: [2390, 1926], floor: 282, halfWidth: 22, rimHalfWidth: 76, rim: 299 },
-        { at: [2500, 1966], floor: 286, halfWidth: 20, rimHalfWidth: 66, rim: 300 },
-        { at: [2610, 1990], floor: 290, halfWidth: 16, rimHalfWidth: 54, rim: 300 },
+        // The falls at the fork. The river wore them back this far, so the valley above hangs over the pool.
+        { at: [1640, 1990], floor: 89, halfWidth: 48, rimHalfWidth: 144, rim: 290 },
+        { at: [1680, 1978], floor: 118, halfWidth: 28, rimHalfWidth: 124, rim: 290 },
+        { at: [1705, 1960], floor: 152, halfWidth: 22, rimHalfWidth: 114, rim: 290 },
+        // The east valley: still a canyon here, with rock walls. Its floor climbs steadily and its sides
+        // wear down, past the springs, to a shallow river bed. The last lava buried the rest of it.
+        { at: [1750, 1932], floor: 164, halfWidth: 22, rimHalfWidth: 110, rim: 290 },
+        { at: [1810, 1915], floor: 175, halfWidth: 24, rimHalfWidth: 112, rim: 291 },
+        { at: [1880, 1908], floor: 186, halfWidth: 26, rimHalfWidth: 112, rim: 292 },
+        { at: [1970, 1920], floor: 201, halfWidth: 29, rimHalfWidth: 114, rim: 294 },
+        { at: [2060, 1956], floor: 206, halfWidth: 32, rimHalfWidth: 114, rim: 296 },
+        { at: [2170, 1978], floor: 226, halfWidth: 28, rimHalfWidth: 104, rim: 297 },
+        { at: [2280, 1950], floor: 248, halfWidth: 27, rimHalfWidth: 96, rim: 299 },
+        { at: [2390, 1928], floor: 264, halfWidth: 24, rimHalfWidth: 82, rim: 299 },
+        { at: [2500, 1966], floor: 278, halfWidth: 21, rimHalfWidth: 70, rim: 300 },
+        { at: [2610, 1990], floor: 288, halfWidth: 17, rimHalfWidth: 56, rim: 300 },
         { at: [2710, 1962], floor: 294, halfWidth: 11, rimHalfWidth: 40, rim: 300 },
       ],
     },
@@ -661,13 +675,27 @@ export const mapLayout: MapLayout = {
       ],
     },
     {
-      name: 'Head fork',
+      // The river's other branch. About half as deep as the canyon where they meet, it winds north for
+      // a kilometre and slowly climbs until it is only a river bed on the plain.
+      name: 'North arm',
       axis: 'north',
+      soft: 2300,
+      falls: true,
       stations: [
-        { at: [1610, 2040], floor: 88, halfWidth: 12, rimHalfWidth: 70, rim: 290 },
-        { at: [1615, 2090], floor: 153, halfWidth: 9, rimHalfWidth: 79, rim: 290 },
-        { at: [1665, 2165], floor: 232, halfWidth: 7, rimHalfWidth: 56, rim: 290 },
-        { at: [1672, 2220], floor: 282, halfWidth: 3, rimHalfWidth: 24, rim: 290 },
+        { at: [1610, 2030], floor: 88, halfWidth: 20, rimHalfWidth: 84, rim: 290 },
+        { at: [1613, 2085], floor: 120, halfWidth: 20, rimHalfWidth: 102, rim: 290 },
+        { at: [1626, 2125], floor: 166, halfWidth: 18, rimHalfWidth: 100, rim: 290 },
+        { at: [1660, 2190], floor: 178, halfWidth: 20, rimHalfWidth: 102, rim: 290 },
+        { at: [1708, 2280], floor: 187, halfWidth: 25, rimHalfWidth: 110, rim: 290 },
+        { at: [1722, 2380], floor: 197, halfWidth: 28, rimHalfWidth: 114, rim: 290 },
+        { at: [1690, 2480], floor: 208, halfWidth: 26, rimHalfWidth: 108, rim: 290 },
+        { at: [1712, 2590], floor: 221, halfWidth: 28, rimHalfWidth: 106, rim: 290 },
+        { at: [1790, 2690], floor: 235, halfWidth: 27, rimHalfWidth: 98, rim: 291 },
+        { at: [1850, 2790], floor: 249, halfWidth: 25, rimHalfWidth: 88, rim: 291 },
+        { at: [1838, 2890], floor: 262, halfWidth: 23, rimHalfWidth: 76, rim: 291 },
+        { at: [1872, 2990], floor: 274, halfWidth: 20, rimHalfWidth: 64, rim: 291 },
+        { at: [1945, 3090], floor: 282, halfWidth: 17, rimHalfWidth: 52, rim: 291 },
+        { at: [1990, 3190], floor: 287, halfWidth: 12, rimHalfWidth: 38, rim: 291 },
       ],
     },
   ],
@@ -744,12 +772,14 @@ export const mapLayout: MapLayout = {
   },
   pads: [
     // Somewhere to set down on top of the butte, and on the shore hill's cap.
-    { name: 'Butte summit', at: [-598, 688], radius: 12, top: 115.5 },
-    { name: 'Shore hill cap', at: [-1154, 1459], radius: 12, top: 59.6 },
+    { name: 'Butte summit', at: [-598, 688], radius: 11, top: 115.5, follow: 0.05 },
+    { name: 'Shore hill cap', at: [-1154, 1459], radius: 10, top: 59.6, follow: 0.3 },
     // The alcove: a notch in the Narrows' north wall at the entrance, 3 m above the floor.
-    { name: 'Alcove', at: [1045.4, 1862.2], radius: 9, top: 51.9 },
+    { name: 'Alcove', at: [1045.4, 1862.2], radius: 9, top: 51.9, follow: 0 },
     // A level stretch of the side cone's north rim.
-    { name: 'Side cone rim', at: [3450, 1447], radius: 14, top: 372 },
+    { name: 'Side cone rim', at: [3450, 1447], radius: 12, top: 372, follow: 0.05 },
+    // A natural bench in the rubble below Percy's lip: in stock radio range, over the crater floor.
+    { name: 'Crater bench', at: [-988, 752], radius: 9, top: -5.5, follow: 0.35 },
   ],
   skylights: [
     { name: 'First skylight', at: [2705, 1020], radius: 8 },
@@ -956,7 +986,8 @@ export const mapLabels: readonly { name: string; at: PlanPoint; minor?: boolean 
   { name: 'Sand bar', at: [835, 1743], minor: true },
   { name: 'Narrows', at: [1200, 1930], minor: true },
   { name: 'Plunge pool', at: [1551, 1953], minor: true },
-  { name: 'Upper valley', at: [2340, 1936], minor: true },
+  { name: 'North arm', at: [1715, 2430], minor: true },
+  { name: 'East valley', at: [2080, 1958], minor: true },
   { name: 'Hot springs', at: [2230, 1800], minor: true },
   { name: 'Plateau', at: [2700, 2100] },
   { name: 'First skylight', at: [2705, 1020], minor: true },

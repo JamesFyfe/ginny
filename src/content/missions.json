@@ -403,22 +403,29 @@
       "butte-lookout"
     ],
     "ordered": false,
-    "briefing": "Any stretch of wall will do. The nearest is {dist:quarry-east-wall} {dir:quarry-east-wall} of Percy, within radio range. There's sunlight on the floor for charging.",
-    "objective": "Photograph the crater's cliff and its lower slope from within 10 m each.",
+    "briefing": "Any stretch of wall will do. The nearest is {dist:quarry-east-wall} {dir:quarry-east-wall} of Percy. After the photos, land inside the crater to save a climb. Percy's maps show a gentle bench {dist:crater-bench} {dir:crater-bench} of the rover, in radio range with a view of the floor.",
+    "objective": "Photograph the crater's cliff, talus slope and lower slope from within 30 m each.",
     "shots": [
       {
-        "label": "Photograph the cliff under the rim (within 10 m)",
+        "label": "Photograph the cliff under the rim (within 30 m)",
         "part": "cliff",
-        "maxRange": 10,
+        "maxRange": 30,
         "orLanded": true,
-        "bytes": 2000000
+        "bytes": 1400000
       },
       {
-        "label": "Photograph the lower slope (within 10 m)",
-        "part": "slope",
-        "maxRange": 10,
+        "label": "Photograph the talus slope below the cliff (within 30 m)",
+        "part": "talus",
+        "maxRange": 30,
         "orLanded": true,
-        "bytes": 2000000
+        "bytes": 1400000
+      },
+      {
+        "label": "Photograph the lower slope (within 30 m)",
+        "part": "slope",
+        "maxRange": 30,
+        "orLanded": true,
+        "bytes": 1400000
       }
     ],
     "insight": 30
@@ -437,7 +444,7 @@
     "upgrades": [
       "scoop-1"
     ],
-    "briefing": "Look for grey beads on the crater floor. Recharge before the climb back.",
+    "briefing": "Look for grey beads on the crater floor. If Ginny is already inside the crater, start from there. Recharge before the climb back.",
     "objective": "Scoop the grey nodules on the crater floor.",
     "shots": [
       {

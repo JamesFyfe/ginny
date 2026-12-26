@@ -8,6 +8,7 @@ import { deposits } from '../config/deposits.ts'
 import { landingSites, sites, spheruleStains } from '../config/sites.ts'
 import { fbm, hash2 } from './noise.ts'
 import { compileHill, dipOffset, hillRise, ledges, type Hill } from './hills.ts'
+import { bedClimb } from './strata.ts'
 import { compileLava, compileSheet, lavaAt, lavaSample } from './lava.ts'
 import { volcanoFoot, volcanoHeight, type VolcanoShape } from './volcano.ts'
 
@@ -61,10 +62,10 @@ export type Compiled = {
   dunes: { p: P; radius: number; height: number }[]
   quarry: { p: P; radius: number; floorRadius: number; rim: number; floor: number }
   fracture: { poly: Poly; spacing: number; depth: number; acrossX: number; acrossZ: number }
-  canyons: { east: boolean; stations: CanyonStation[]; reach: Box }[]
+  canyons: { east: boolean; soft: number; falls: boolean; stations: CanyonStation[]; reach: Box }[]
   fans: { p: P; top: number; angle: number; length: number; drop: number; spread: number }[]
   volcano: VolcanoShape
-  pads: { p: P; radius: number; top: number }[]
+  pads: { p: P; radius: number; top: number; follow: number }[]
   skylights: { p: P; radius: number }[]
   tubeFloor: number
   tube: CompiledTube
@@ -383,7 +384,7 @@ export function compileMap(layout: MapLayout): Compiled {
         across: station.at[east ? 1 : 0],
       }))
       const widest = Math.max(...stations.map((station) => station.rimHalfWidth))
-      return { east, stations, reach: box(stations.map((station) => station.p), widest * 1.5) }
+      return { east, soft: canyon.soft ?? Infinity, falls: canyon.falls ?? false, stations, reach: box(stations.map((station) => station.p), widest * 1.5) }
     }),
     fans: layout.fans.map((fan) => {
       const p = toWorld(fan.head)
@@ -414,7 +415,7 @@ export function compileMap(layout: MapLayout): Compiled {
         ...[...layout.plainFlows, ...layout.volcano.lava].map((flow) => compileLava(flow.points.map(toWorld), flow.halfWidths, flow.thickness)),
       ],
     },
-    pads: layout.pads.map((pad) => ({ p: toWorld(pad.at), radius: pad.radius, top: pad.top })),
+    pads: layout.pads.map((pad) => ({ p: toWorld(pad.at), radius: pad.radius, top: pad.top, follow: pad.follow })),
     skylights: layout.skylights.map((light) => ({ p: toWorld(light.at), radius: light.radius })),
     tubeFloor: layout.tubeFloor,
     tube: compileTube(layout.tube, -layout.skylights[0].at[1]),
@@ -553,7 +554,7 @@ function fallsFloor(along: number, offset: number, i: number, stations: CanyonSt
 
 // Interpolate each bank along a single axis. Nearest-segment projections can
 // jump across an entire bend on the inside wall of a wide canyon.
-function canyonFrame(x: number, z: number, { stations, east }: Compiled['canyons'][number]) {
+function canyonFrame(x: number, z: number, { stations, east, soft, falls }: Compiled['canyons'][number]) {
   const along = east ? x : -z
   const across = east ? -z : x
   let i = 0
@@ -575,15 +576,17 @@ function canyonFrame(x: number, z: number, { stations, east }: Compiled['canyons
   }
   // The short side canyons follow the joints in the rock, never quite straight.
   const kink = east ? 0 : 1.5 * curve('halfWidth') * fbm(along, stations[0].across, 88, 3, 649)
-  const offset = across - curve('across') + kink
+  const middle = across - curve('across')
+  const offset = middle + kink
   return {
-    east,
     offset,
     distance: Math.hypot(offset, along - lerp(a.along, b.along, t)),
     halfWidth: curve('halfWidth'),
     rimHalfWidth: curve('rimHalfWidth'),
-    floor: east ? fallsFloor(along, offset, i, stations) : curve('floor'),
+    floor: falls ? fallsFloor(along, middle, i, stations) : curve('floor'),
     rim: lerp(a.rim, b.rim, t),
+    /** How far the walls have worn down to soft slopes: more, the lower they are. */
+    worn: smoothstep(soft - 60, soft + 60, along) * (1 - smoothstep(28, 80, lerp(a.rim - a.floor, b.rim - b.floor, t))),
   }
 }
 
@@ -635,34 +638,40 @@ export function cliffRubble(x: number, z: number, layout: MapLayout): number {
     const below = down - mouthFront(dx)
     return side * smoothstep(0, 3, below) * (1 - smoothstep(9, 40, below))
   }
-  const trunk = map.canyons[0]
-  if (!trunk || !inBox(x, z, trunk.reach)) return 0
-  const { distance, halfWidth, rimHalfWidth } = canyonFrame(x, z, trunk)
-  const bank = (distance - halfWidth) / (rimHalfWidth - halfWidth)
-  const apron = talusExtent(x, halfWidth) * smoothstep(8, 32, distance) * (1 - smoothstep(0, 0.46, bank))
-  // Piles on broken benches and just above the lip, with clear stretches between.
-  const ledges = smoothstep(0.25, 0.6, bank) * (1 - smoothstep(1, 1.23, bank))
-  return Math.max(apron, ledges * 0.74 * smoothstep(-0.3, 0.48, fbm(x, z, 34, 3, 967)))
+  let most = 0
+  for (const canyon of map.canyons) {
+    if (canyon.soft === Infinity || !inBox(x, z, canyon.reach)) continue
+    const { distance, halfWidth, rimHalfWidth, worn } = canyonFrame(x, z, canyon)
+    const bank = (distance - halfWidth) / (rimHalfWidth - halfWidth)
+    const apron = talusExtent(x, halfWidth) * smoothstep(8, 32, distance) * (1 - smoothstep(0, 0.46, bank))
+    // Piles on broken benches and just above the lip, with clear stretches between.
+    const ledges = (1 - worn) * smoothstep(0.25, 0.6, bank) * (1 - smoothstep(1, 1.23, bank))
+    most = Math.max(most, apron, ledges * 0.74 * smoothstep(-0.3, 0.48, fbm(x, z, 34, 3, 967)))
+  }
+  return most
 }
 
-/** Wind-scoured gravel between pale sand bars along the old trunk channel. */
+/** Wind-scoured gravel between pale sand bars along the river's old courses. Dust covers most of it where they are shallow. */
 export function channelGravel(x: number, z: number, height: number, map: Compiled): number {
-  const trunk = map.canyons[0]
-  if (!trunk || !inBox(x, z, trunk.reach)) return 0
-  const { distance, halfWidth, offset, floor } = canyonFrame(x, z, trunk)
-  if (distance >= halfWidth || height > floor + 4) return 0
-  const bank = 1 - smoothstep(0.72, 1, distance / halfWidth)
-  const bend = fbm(x, z * 0.35, 185, 3, 959) * 0.58
-  const bar = fbm(x, z * 3, 85, 3, 961)
-  const course = Math.abs(offset / halfWidth - bend + 0.15 * bar)
-  return bank * (1 - smoothstep(0.06, 0.39, course)) * (0.72 + 0.28 * bar)
+  let most = 0
+  for (const canyon of map.canyons) {
+    if (canyon.soft === Infinity || !inBox(x, z, canyon.reach)) continue
+    const { distance, halfWidth, offset, floor, worn } = canyonFrame(x, z, canyon)
+    if (distance >= halfWidth || height > floor + 4) continue
+    const bank = 1 - smoothstep(0.72, 1, distance / halfWidth)
+    const bend = fbm(x, z * 0.35, 185, 3, 959) * 0.58
+    const bar = fbm(x, z * 3, 85, 3, 961)
+    const course = Math.abs(offset / halfWidth - bend + 0.15 * bar)
+    most = Math.max(most, bank * (1 - smoothstep(0.06, 0.39, course)) * (0.72 + 0.28 * bar) * (1 - 0.65 * worn))
+  }
+  return most
 }
 
 /** Resistant ledges stand at the same heights on both banks and on the rock tower.
  * Ease out at the top and bottom to preserve the surveyed surfaces. */
 function erodedBeds(x: number, z: number, base: number, top: number, rise: number) {
   const height = lerp(base, top, rise)
-  const level = height + 1.8 * fbm(x, z, 48, 3, 950)
+  const level = height - bedClimb(x, z) + 1.8 * fbm(x, z, 48, 3, 950)
   const phase = level / 12 - Math.floor(level / 12)
   const ledge = smoothstep(0.24, 0.76, phase) - phase
   const strength = smoothstep(0, 12, Math.min(height - base, top - height))
@@ -672,7 +681,7 @@ function erodedBeds(x: number, z: number, base: number, top: number, rise: numbe
 /** Scree slopes between resistant beds. Erosion pushes the rim back
  * farther than the foot, leaving projecting spurs between drainage cuts. */
 function canyonSurface(x: number, z: number, frame: ReturnType<typeof canyonFrame>, ground: number) {
-  const { distance, halfWidth, rimHalfWidth, floor, east } = frame
+  const { distance, halfWidth, rimHalfWidth, floor, worn: upper } = frame
   const width = rimHalfWidth - halfWidth
   // Small fans of rubble project onto the wide flats. Leave narrow
   // channels clear and keep the foot well inside the matching rim.
@@ -704,8 +713,7 @@ function canyonSurface(x: number, z: number, frame: ReturnType<typeof canyonFram
   const lower = 0.24 + 0.08 * fbm(x, z, 86, 2, 940)
   const middle = 0.53 + 0.09 * fbm(x, z, 116, 3, 941)
   const cap = 0.84 + 0.07 * fbm(x, z, 74, 2, 942)
-  // Above the falls the river had cut only soft ground: worn slopes, no cliffs.
-  const upper = east ? smoothstep(1790, 1880, x) : 0
+  // Far up its courses the river had cut only soft ground: worn slopes, no cliffs.
   const worn = lerp(base, ground, smoothstep(0, 1, u) + 0.4 * joints * u * (1 - u))
   if (upper >= 1) return worn
   const rise = 0.31 * u + 0.12 * smoothstep(0, 0.32, u)
@@ -1863,7 +1871,7 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     if (hill) {
       const raw = h + rise
       // Where two hills run together their beds fade out, so neither's steps are cut off at the join.
-      h = ledges(x, z, raw, hill.bed, Math.min(rise, hill.height * 1.02 - rise, next > 0 ? 2 * (rise - next) : Infinity), dipOffset(x, z, raw, hill))
+      h = ledges(x, z, raw, hill.bed, Math.min(rise, hill.height * 1.02 - rise, next > 0 ? 2 * (rise - next) : Infinity), dipOffset(x, z, raw, hill) + bedClimb(x, z))
     }
   }
 
@@ -2006,8 +2014,11 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
 
   for (const pad of map.pads) {
     const r = Math.hypot(x - pad.p.x, z - pad.p.z)
-    const w = 1 - smoothstep(pad.radius * 0.7, pad.radius, r)
-    if (w > 0) h = lerp(h, pad.top, w)
+    if (r >= pad.radius) continue
+    // The edge wanders inward, so no circle shows, and some of the ground's own shape stays.
+    const ragged = pad.follow > 0 ? pad.radius * 0.18 * (1 + fbm(x, z, 7, 2, 973)) : 0
+    const w = 1 - smoothstep(pad.radius * (pad.follow > 0 ? 0.45 : 0.7), pad.radius - ragged, r)
+    if (w > 0) h = lerp(h, pad.top + (h - pad.top) * pad.follow + (pad.follow > 0 ? 0.1 * fbm(x, z, 6, 2, 974) : 0), w)
   }
 
   // Below the mouth the old lava bed is ordinary terrain: a shallow swale that widens

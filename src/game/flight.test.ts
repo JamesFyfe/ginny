@@ -636,14 +636,15 @@ describe('assisted flight', () => {
     }
     const slow = release(1)
     const fast = release(5)
-    expect(slow.lowest).toBeLessThan(hoverRotor() - 0.1)
-    // Low, but not so low that she seems to lose her rotor.
-    expect(fast.lowest).toBeLessThan(0.42)
-    expect(fast.lowest).toBeGreaterThan(0.3)
-    expect(fast.lowest).toBeLessThan(slow.lowest - 0.2)
+    expect(slow.lowest).toBeLessThan(hoverRotor() - 0.05)
+    // Low enough to hear, but she floats on up and levels off gently.
+    expect(fast.lowest).toBeLessThan(0.65)
+    expect(fast.lowest).toBeGreaterThan(0.5)
+    expect(fast.lowest).toBeLessThan(slow.lowest - 0.1)
     // With the rotor stopped dead 5 m/s would still carry her 3.4 m.
-    expect(fast.gained).toBeLessThan(6.2)
-    expect(release(5, -0.5).gained).toBeLessThan(6.8)
+    expect(fast.gained).toBeGreaterThan(7)
+    expect(fast.gained).toBeLessThan(10)
+    expect(release(5, -0.5).gained).toBeLessThan(11)
     for (const { state } of [slow, fast]) {
       expect(Math.abs(state.velocity.y)).toBeLessThan(0.1)
       expect(state.rotorSpeed).toBeCloseTo(hoverRotor(), 2)
@@ -740,6 +741,27 @@ describe('assisted flight', () => {
     expect(later.crashed).toBe(false)
     expect(later.velocity.y).toBeGreaterThan(diving.velocity.y + 0.4)
     expect(later.position.y).toBeLessThan(diving.position.y - 2)
+  })
+
+  it('brings the rotor back gently when power down is let go high up, and at once near the ground', () => {
+    const after = (y: number) =>
+      simulateFlight(
+        flying({ position: { x: 0, y, z: 0 }, velocity: { x: 0, y: -3, z: 0 }, assistedClimb: -3, collective: 0.3, rotorSpeed: 0.35 }),
+        assisted, 0.5, calm(), level,
+      )
+    expect(after(60).rotorSpeed).toBeLessThan(0.62)
+    expect(after(8).rotorSpeed).toBeGreaterThan(after(60).rotorSpeed + 0.08)
+    expect(after(60).velocity.y).toBeLessThan(after(8).velocity.y - 0.3)
+  })
+
+  it('eases the lean back over about a second when power up is let go with the stick held', () => {
+    const config = calm()
+    const fast = simulateFlight(flying({ position: { x: 0, y: 140, z: 0 } }), { ...assisted, pitch: -1, collective: 1 }, 1.5, config, terrain)
+    const lean = (seconds: number) => -simulateFlight(fast, { ...assisted, pitch: -1 }, seconds, config, terrain).pitch
+    const hover = config.maxTilt * config.hoverTiltShare
+    expect(lean(0)).toBeCloseTo(config.maxTilt, 2)
+    expect(lean(0.4)).toBeGreaterThan(hover + 0.1)
+    expect(lean(2)).toBeCloseTo(hover, 2)
   })
 
   it('crashes with power down held to the ground from any real height, and not from a low hover', () => {

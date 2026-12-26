@@ -7,7 +7,7 @@
  */
 import { compileMap, hillCover, type HillCover } from './map.ts'
 import { valueNoise } from './noise.ts'
-import { contacts, lavaBeds, lavaFadeIn, lavaFill, strata, strataHeight, strataLevel, type Bed } from './strata.ts'
+import { contacts, gorges, lavaBeds, lavaFadeIn, lavaFill, strata, strataHeight, strataLevels, type Bed } from './strata.ts'
 import { chunkSize, type ChunkArrays } from './terrainChunks.ts'
 import type { TerrainConfig } from './terrain.ts'
 
@@ -25,10 +25,13 @@ const borderFade = 5
 /** Levels where the ground steps in or out, bottom to top. Bed n lies under cut n, and the last over them all. */
 type Column = { cuts: number[]; outs: number[] }
 
-/** What a chunk's cliffs are made of: beds alone, beds under the lava, or lava all the way down. */
+const river = strata.filter((bed) => bed.facies === 'river')
+
+/** What a chunk's cliffs are made of: lake beds, river beds, those under the lava, or lava all the way down. */
 const stacks = {
-  beds: strata,
-  capped: [...strata.filter((bed) => bed.from < contacts.lava).map((bed) => ({ ...bed, to: Math.min(bed.to, contacts.lava) })), ...lavaFrom(0, 4)],
+  lake: strata.filter((bed) => bed.facies === 'lake'),
+  river,
+  capped: [...river.filter((bed) => bed.from < contacts.lava).map((bed) => ({ ...bed, to: Math.min(bed.to, contacts.lava) })), ...lavaFrom(0, 4)],
   lava: lavaFrom(-2, 4),
 } satisfies Record<string, readonly Bed[]>
 
@@ -65,7 +68,8 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
 
 /** How far the ground belongs to the canyon. The same box as in scene/terrainMaterial.ts. */
 function gorgeCover(x: number, z: number): number {
-  return smoothstep(-400, -120, x) * (1 - smoothstep(2780, 2900, x)) * smoothstep(1150, 1450, -z) * smoothstep(-2450, -2220, z)
+  return Math.max(...gorges.map(({ east, north }) => smoothstep(east[0], east[1], x) * (1 - smoothstep(east[2], east[3], x))
+    * smoothstep(north[0], north[1], -z) * (1 - smoothstep(north[2], north[3], -z))))
 }
 
 /** Slice the layered cliffs of a finished chunk. Returns the chunk itself where it has none. */
@@ -80,6 +84,10 @@ export function cutLedges(chunk: ChunkArrays, config: TerrainConfig): ChunkArray
   const map = compileMap(config.map)
   const weight = new Float32Array(grid)
   const level = new Float32Array(grid)
+  const lakeLevel = new Float32Array(grid)
+  /** Metres over the top of the lake beds. */
+  const above = new Float32Array(grid)
+  let lakeShare = 0
   const hill: HillCover = { cover: 0, dip: 0, from: 0, to: 0 }
   const minX = chunk.ix * chunkSize, minZ = chunk.iz * chunkSize
   let any = false
@@ -94,11 +102,15 @@ export function cutLedges(chunk: ChunkArrays, config: TerrainConfig): ChunkArray
       cover = Math.max(gorge, hill.cover)
       if (hill.dip) dip = hill.dip * smoothstep(hill.from - 1.5, hill.from + 1.5, y) * (1 - smoothstep(hill.to - 1.5, hill.to + 1.5, y))
     }
-    level[v] = strataLevel(x, y, z, dip)
+    const levels = strataLevels(x, y, z, dip)
+    level[v] = levels.river
+    lakeLevel[v] = levels.lake
+    above[v] = levels.above
     // The neighbour may be drawn at another level, so meet it on the smooth surface.
     const rim = Math.min(x - minX, minX + chunkSize - x, z - minZ, minZ + chunkSize - z)
     weight[v] = steep * cover * smoothstep(0, borderFade, rim)
     if (weight[v] > 0) any = true
+    lakeShare += weight[v] * Math.sign(-levels.above)
   }
   if (!any) return chunk
 
@@ -106,7 +118,11 @@ export function cutLedges(chunk: ChunkArrays, config: TerrainConfig): ChunkArray
   const lip = map.tube.points[1]
   const midX = minX + chunkSize / 2, midZ = minZ + chunkSize / 2
   const stack = Math.hypot(midX - lip.x, midZ - lip.z) < (lavaFill.from + lavaFill.to) / 2 ? 'lava'
-    : midX > (lavaFadeIn.from + lavaFadeIn.to) / 2 ? 'capped' : 'beds'
+    : midX > (lavaFadeIn.from + lavaFadeIn.to) / 2 ? 'capped' : lakeShare > 0 ? 'lake' : 'river'
+  // The lake beds and the river beds over them lie at different angles. A chunk is cut along the kind it
+  // has more of, and the other keeps its smooth face.
+  if (stack === 'lake') level.set(lakeLevel)
+  if (stack !== 'lava') for (let v = 0; v < grid; v += 1) weight[v] *= smoothstep(0, 4, stack === 'lake' ? -above[v] : above[v])
   const { cuts, outs } = columnOf(stack, least)
   /** The first cut whose step reaches over a level. */
   const firstCut = (height: number) => {

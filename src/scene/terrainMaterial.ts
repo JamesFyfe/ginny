@@ -6,7 +6,7 @@ import { sandStreamers } from './dustNodes.ts'
 import { devilShadow } from './dustDevilColumn.ts'
 import { dustDevilTracks } from './trackNodes.ts'
 import { wheelTracks } from './wheelTrackNodes.ts'
-import { contactReach, contacts, contactWaves, lavaFadeIn, lavaFill, strataWaves } from '../game/strata.ts'
+import { bedTilt, contactReach, contacts, contactWaves, gorges, lavaFadeIn, lavaFill, riverFoot, strataWaves } from '../game/strata.ts'
 import { strataRelief } from './strataRelief.ts'
 import { hillMap } from './hillTexture.ts'
 import { lavaMap, lavaTexture } from './lavaTexture.ts'
@@ -37,8 +37,9 @@ export function terrainMaterial(grain: Texture) {
   const p = positionWorld
   // The mesh's own normal. `normalWorld` would be the finished one, and make the shader work all of this out twice.
   const facing = normalWorldGeometry
-  const gorge = smoothstep(-400, -120, p.x).mul(float(1).sub(smoothstep(2780, 2900, p.x)))
-    .mul(smoothstep(1150, 1450, p.z.negate())).mul(smoothstep(-2450, -2220, p.z))
+  const gorge = gorges.map(({ east, north }) => smoothstep(east[0], east[1], p.x).mul(float(1).sub(smoothstep(east[2], east[3], p.x)))
+    .mul(smoothstep(north[0], north[1], p.z.negate())).mul(float(1).sub(smoothstep(north[2], north[3], p.z.negate()))))
+    .reduce((a, b) => max(a, b))
   const face = float(1).sub(smoothstep(0.32, 0.78, facing.y))
   const slope = float(1).sub(smoothstep(0.89, 0.99, facing.y))
   // The layered hills show the canyon's beds. On the delta's front the middle ones lie tilted.
@@ -52,7 +53,17 @@ export function terrainMaterial(grain: Texture) {
   const even = p.y.sub(hill.g.mul(tilted)).add(waves(strataWaves)).toVar()
   const nearContact = [contacts.river, contacts.lava]
     .map((contact) => float(1).sub(even.sub(contact).div(contactReach).pow2()).max(0).pow2()).reduce((a, b) => a.add(b))
-  const level = even.add(nearContact.mul(waves(contactWaves))).toVar()
+  const height = even.add(nearContact.mul(waves(contactWaves))).toVar()
+  // The beds climb east with the land: bedClimb there.
+  const eased = (d: Node<'float'>, round: number) => {
+    const over = d.add(round).clamp(0, 2 * round)
+    return over.mul(over).div(4 * round).add(d.sub(round).max(0))
+  }
+  const climb = ({ from, to, round, slope }: typeof bedTilt.river | typeof bedTilt.lake) =>
+    eased(p.x.sub(from), round).sub(eased(p.x.sub(to), round)).mul(slope)
+  const { north } = bedTilt
+  const northward = p.z.negate().sub(north.from).clamp(0, north.to - north.from).mul(north.slope).mul(float(1).sub(smoothstep(north.fade[0], north.fade[1], p.x)))
+  const level = height.add(select(height.lessThan(contacts.river), climb(bedTilt.lake).negate(), northward.sub(climb(bedTilt.river)).add(riverFoot))).toVar()
 
   // At grazing angles one pixel can span metres of ground. Blend repeating
   // detail towards its mean before individual repeats become a screen pattern.

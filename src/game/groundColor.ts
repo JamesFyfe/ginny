@@ -300,8 +300,7 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
   if (oldBed.cover > 0) vertex.lerp(tints.gravel, oldBed.cover * (0.2 + 0.42 * oldBed.stands) * (0.75 + 0.5 * fbm(x, z, 21, 3, 768)))
   const silica = sinterShade(x, z, map)
   if (silica > 0) vertex.lerp(tints.sinter, silica * (0.36 + 0.5 * fbm(x, z, 12, 3, 794)))
-  // Above the falls the old soft-sided valley is mostly dust.
-  if (slope < 0.28) vertex.lerp(tints.scoured, 0.68 * channelGravel(x, z, height, map) * (1 - 0.65 * smoothstep(1790, 1900, x)))
+  if (slope < 0.28) vertex.lerp(tints.scoured, 0.68 * channelGravel(x, z, height, map))
 
   // The sedimentary layers disappear under the volcanic table east of the canyon head.
   const head = map.canyons[0]?.stations.at(-1)

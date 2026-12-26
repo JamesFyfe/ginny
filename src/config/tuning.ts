@@ -122,12 +122,21 @@ export const flightTuning = {
   /**
    * Letting go of power up in a climb cuts the rotor by how fast she is rising, and it comes
    * back as she levels off. `climbCutGain` is the braking asked for per m/s of climb, 1/s, and
-   * `climbCut` the most weight it drops, as a share: about 33% rotor from 2 m/s up.
+   * `climbCut` the most weight it drops, as a share: about 58% rotor from 2.3 m/s up, so a
+   * 4 m/s climb takes about 3 s to level off.
    */
-  climbCutGain: 1.6,
-  climbCut: 0.85,
+  climbCutGain: 0.9,
+  climbCut: 0.55,
   /** How fast the rotor drops and returns doing that, per second. */
-  climbCutRate: 5,
+  climbCutRate: 2.5,
+  /** How fast the rotor comes back when power down is let go well above flareHeight, per second. */
+  descentReleaseRate: 0.9,
+  /** The same three for power down pressed in a climb, or held until it cuts the rotor: quicker, since it was asked for. */
+  descentCutGain: 1.6,
+  descentCut: 0.85,
+  descentCutRate: 5,
+  /** Letting go of power up while leaning: how fast the lean eases back to the hover limit, rad/s. */
+  tiltEaseRate: 0.25,
   /**
    * The speed the auto-flare brings a descent down to by the ground, m/s, well inside what
    * stock legs take (hardLandingSpeed). It works only below flareHeight, and never brings

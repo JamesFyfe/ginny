@@ -1,8 +1,8 @@
 /**
- * The beds of the layered cliffs, bottom to top. They lie flat across the whole map,
- * and each kind of rock comes once, as the country was built:
- * - lake beds up to the old lake's level: mudstone and thin plates, with pale sulfate seams;
- * - river beds over them: cliffs of cross-bedded sandstone, ledges, rubbly channel gravel
+ * The beds of the layered cliffs, bottom to top. Each kind of rock comes once, as the
+ * country was built. The beds climb east with the land they were laid down on (`bedTilt`):
+ * - lake beds up to the old lake's level, lying nearly flat: mudstone and thin plates, with pale sulfate seams;
+ * - river beds over them, which slope with the plateau and so meet the lake beds at an angle: cliffs of cross-bedded sandstone, ledges, rubbly channel gravel
  *   and thin red mudstone, each river's deposit unlike the next;
  * - in the east, lava on top: flows of dark basalt, jointed into columns, rubble between them.
  * Differential erosion shapes them: hard beds stand out and break into blocks along
@@ -40,7 +40,7 @@ export const lavaFill = { base: 205, from: 90, to: 170 } as const
 /** Metres of the column one layer of the shader's texture holds. */
 export const strataHeight = 84
 /** Layers that hold the lake and river beds, and the level the lowest starts at. */
-export const strataSlabs = 4
+export const strataSlabs = 5
 export const strataFoot = -36
 export const strataTop = strataFoot + strataSlabs * strataHeight
 /** Metres between the deepest hollow and the boldest ledge. */
@@ -65,8 +65,47 @@ const waveAt = (waves: typeof strataWaves | typeof contactWaves, x: number, z: n
   return sum
 }
 
-/** Level among the beds at a world point. `dip`: metres the beds are tilted up there. */
+/**
+ * How the beds climb eastward, metres up per metre: as the plateau does from the lake shore to
+ * the narrows. They ease in and out over `round`. The river beds also dip a little north, out to
+ * where the lava lies level on them, and are placed so a level there is a height.
+ */
+export const bedTilt = {
+  river: { from: -300, to: 1230, round: 150, slope: 0.17 },
+  lake: { from: -300, to: 450, round: 100, slope: 0.064 },
+  north: { from: 1100, to: 2700, slope: 0.03, fade: [1230, 1900] },
+} as const
+
+const eased = (d: number, round: number) => (d <= -round ? 0 : d >= round ? d : (d + round) ** 2 / (4 * round))
+const climb = (x: number, { from, to, round, slope }: typeof bedTilt.river | typeof bedTilt.lake) =>
+  slope * (eased(x - from, round) - eased(x - to, round))
+
+/** Metres the river beds have climbed at a point, from the lake shore. */
+export function bedClimb(x: number, z: number): number {
+  const { from, to, slope, fade } = bedTilt.north
+  const t = Math.min(1, Math.max(0, (x - fade[0]) / (fade[1] - fade[0])))
+  return climb(x, bedTilt.river) - slope * Math.min(to - from, Math.max(0, -z - from)) * (1 - t * t * (3 - 2 * t))
+}
+
+/** The river beds' level less the height, at the lake shore. */
+export const riverFoot = bedTilt.river.slope * (bedTilt.river.to - bedTilt.river.from)
+
+/**
+ * A point's level in each set of beds, and how many metres it lies above the lake beds' top.
+ * `dip`: metres the beds are tilted up there.
+ */
+export function strataLevels(x: number, y: number, z: number, dip = 0) {
+  const even = evenLevel(x, y, z, dip)
+  return { above: even - contacts.river, lake: even - climb(x, bedTilt.lake), river: even - bedClimb(x, z) + riverFoot }
+}
+
+/** Level among the beds at a world point. */
 export function strataLevel(x: number, y: number, z: number, dip = 0): number {
+  const { above, lake, river } = strataLevels(x, y, z, dip)
+  return above < 0 ? lake : river
+}
+
+function evenLevel(x: number, y: number, z: number, dip: number): number {
   const level = y - dip + waveAt(strataWaves, x, z)
   let near = 0
   for (const contact of [contacts.river, contacts.lava]) {
@@ -192,7 +231,7 @@ function column(): Bed[] {
   shore.plates(11)
   shore.mudstone(2.2, true)
 
-  const [first, second, third] = [layer('river', 21), layer('river', 22), layer('river', 23)]
+  const [first, second, third, fourth] = [layer('river', 21), layer('river', 22), layer('river', 23), layer('river', 24)]
   first.gravel(1.6)
   first.sandstone(10)
   first.ledges(4)
@@ -251,10 +290,31 @@ function column(): Bed[] {
   third.ledges(4)
   third.sandstone(5)
 
-  const joins = [0, 1, 2, 3, 4].map((n) => strataFoot + n * strataHeight)
+  fourth.sandstone(5)
+  fourth.parting(1.6)
+  fourth.recast()
+  fourth.ledges(5)
+  fourth.gravel(1.8)
+  fourth.sandstone(11)
+  fourth.parting(0.7)
+  fourth.recast()
+  fourth.ledges(8)
+  fourth.sandstone(4)
+  fourth.parting(2.1)
+  fourth.recast()
+  fourth.gravel(3)
+  fourth.ledges(4)
+  fourth.sandstone(8)
+  fourth.parting(1)
+  fourth.recast()
+  fourth.ledges(7)
+  fourth.sandstone(12)
+
+  const joins = [0, 1, 2, 3, 4, 5].map((n) => strataFoot + n * strataHeight)
   const parts = [
     deep.between(joins[0], joins[1]), shore.between(joins[1], contacts.river),
     first.between(contacts.river, joins[2]), second.between(joins[2], joins[3]), third.between(joins[3], joins[4]),
+    fourth.between(joins[4], joins[5]),
   ]
   // Where one layer of the texture ends and the next begins, a single even bed spans the join: filtering would draw a line there.
   const beds: Bed[] = []
@@ -300,3 +360,9 @@ export function strataTints(beds: readonly Bed[]): [number, number, number][] {
   }
   return sums
 }
+
+/** Boxes of ground that belong to the canyon and its arms, faded at the edges: metres east, then north. */
+export const gorges = [
+  { east: [-400, -120, 2780, 2900], north: [1150, 1450, 2220, 2450] },
+  { east: [1380, 1560, 2150, 2300], north: [2100, 2250, 3200, 3330] },
+] as const

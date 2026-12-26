@@ -54,7 +54,7 @@ describe('multi-shot sites', () => {
 
 describe('multi-shot missions', () => {
   it('cuts similar repeats to one or two shots', () => {
-    for (const id of ['ventifacts', 'wall-strata', 'stair-scout', 'delta-front']) {
+    for (const id of ['ventifacts', 'stair-scout', 'delta-front']) {
       const shots = byId.get(id)!.shots
       expect(shots.length, id).toBeGreaterThanOrEqual(1)
       expect(shots.length, id).toBeLessThanOrEqual(2)
@@ -76,12 +76,12 @@ describe('multi-shot missions', () => {
     }
   })
 
-  it('takes the crater\'s cliff and its lower slope, in any order, from within 10 m', () => {
+  it('takes all three levels of the crater\'s edge, in any order, from within 30 m', () => {
     const def = byId.get('wall-strata')!
     expect(def.ordered).toBe(false)
-    expect(def.shots.map((shot) => shot.part)).toEqual(['cliff', 'slope'])
+    expect(def.shots.map((shot) => shot.part)).toEqual(['cliff', 'talus', 'slope'])
     for (const shot of def.shots) {
-      expect(shot).toMatchObject({ reach: 10, orLanded: true })
+      expect(shot).toMatchObject({ reach: 30, orLanded: true })
       expect(shot.site ?? shot.minAgl ?? shot.maxAgl).toBeUndefined()
     }
   })
@@ -100,6 +100,6 @@ describe('multi-shot missions', () => {
 
   it('reserves longer sequences of one action for routes, wall heights and rescue views', () => {
     const longer = missions.filter((def) => def.shots.length > 2 && new Set(def.shots.map(actionKind)).size === 1)
-    expect(longer.map((def) => def.id).sort()).toEqual(['stuck-stair', 'the-climb', 'three-ears'])
+    expect(longer.map((def) => def.id).sort()).toEqual(['stuck-stair', 'the-climb', 'three-ears', 'wall-strata'])
   })
 })

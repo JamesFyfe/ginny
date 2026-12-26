@@ -3,7 +3,8 @@ import { mineralShade, furrowShade, trackShade } from '../game/siteGround.ts'
 import { withFixedRocks } from '../game/obstacles.ts'
 import { scatterRocks, type RockKeepOut } from '../game/rocks.ts'
 import { terrainHeight, terrainNormal } from '../game/terrain.ts'
-import { mapLayout, plan, roverRoutePlan } from './map.ts'
+import { mapLayout, plan, roverRoutePlan, routeStops } from './map.ts'
+import { radioTuning } from './radio.ts'
 import { rockKeepOuts } from './keepOuts.ts'
 import { deposits } from './deposits.ts'
 import { rockAssets } from './rocks.ts'
@@ -85,6 +86,33 @@ describe('mission sites', () => {
     for (const id of ['first-hop', 'spherules', 'float-rock'] as const) {
       expect(maxSlopeDeg(sites[id].x, sites[id].z, 6), id).toBeLessThan(5)
     }
+  })
+
+  it('waits between the crater jobs on a small bench in stock radio range, with the floor in view', () => {
+    const bench = sites['crater-bench']
+    const eye = terrainHeight(bench.x, bench.z, terrainTuning) + 0.6
+    const [east, north] = routeStops[2].at
+    const up = terrainHeight(east, -north, terrainTuning) - eye
+    // Well inside it, so three wall pictures send in about the time a charge takes.
+    expect(Math.hypot(bench.x - east, bench.z + north, up)).toBeLessThan(radioTuning.maxRangeMetres / 2)
+    const { at, floorRadius } = mapLayout.quarry
+    let seen = 0
+    let looked = 0
+    for (let dx = -200; dx <= 200; dx += 50) {
+      for (let dz = -200; dz <= 200; dz += 50) {
+        if (Math.hypot(dx, dz) > floorRadius) continue
+        const x = at[0] + dx
+        const z = -at[1] + dz
+        const y = terrainHeight(x, z, terrainTuning) + 0.6
+        const steps = Math.ceil(Math.hypot(x - bench.x, z - bench.z) / 2)
+        looked += 1
+        if (Array.from({ length: steps - 1 }, (_, i) => (i + 1) / steps).every((t) =>
+          terrainHeight(bench.x + (x - bench.x) * t, bench.z + (z - bench.z) * t, terrainTuning) < eye + (y - eye) * t)) seen += 1
+      }
+    }
+    expect(seen / looked).toBeGreaterThan(0.7)
+    // It leans with the hillside instead of lying dead level.
+    expect(maxSlopeDeg(bench.x, bench.z, 4)).toBeGreaterThan(1.5)
   })
 
   it('lists every landing site once, inside the map', () => {

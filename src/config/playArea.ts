@@ -28,7 +28,8 @@ export type PlayAreaLayout = {
 /** Plain sand added past the map square on every side, metres. */
 export const sandMargin = 1000
 
-const canyon = mapLayout.canyons[0].stations.map((station) => station.at)
+/** The river's two courses: the canyon with its east valley, and the north arm. */
+const rivers = mapLayout.canyons.filter((canyon) => canyon.soft !== undefined).map((canyon) => canyon.stations.map((station) => station.at))
 
 export const playArea: PlayAreaLayout = {
   corridors: [
@@ -37,7 +38,7 @@ export const playArea: PlayAreaLayout = {
     // Into the crater, and up the volcano by its ledges.
     ...offRouteFlights.map((points) => ({ points, radius: 220 })),
     // The canyon, both rims: the north rim is the far wall in every canyon picture.
-    { points: canyon, radius: 360 },
+    ...rivers.map((points) => ({ points, radius: 360 })),
     // Keep the outlet and both banks on the detailed collision grid.
     { points: mapLayout.tube.points, radius: 150 },
     // The plateau's south edge: its scarp is steeper than the softened one on the plain sand, so all of it is whole.
