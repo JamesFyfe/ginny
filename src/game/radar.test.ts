@@ -71,11 +71,11 @@ describe('what is under the ground', () => {
     expect(underground(eye.x, eye.z).hollow!.depth).toBe(0)
   })
 
-  it('has ice a metre or two down under the cracked ground, thinning to nothing at its edge', () => {
+  it('has ice too deep for the seasons to reach under the cracked ground, thinning to nothing at its edge', () => {
     const { survey } = polygons
     const { x, z } = sites.polygons
-    expect(underground(x, z).ice!.depth).toBeGreaterThan(1)
-    expect(underground(x, z).ice!.depth).toBeLessThan(2.2)
+    expect(underground(x, z).ice!.depth).toBeGreaterThan(6)
+    expect(underground(x, z).ice!.depth).toBeLessThan(9)
     for (const station of survey.stations) {
       const out = Math.hypot(station.x - x, station.z - z)
       const toward = (metres: number) => ({ x: x + ((station.x - x) / out) * (out + metres), z: z + ((station.z - z) / out) * (out + metres) })

@@ -153,18 +153,26 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
   }
 }
 
-/** Metres to each stop on the graded route Percy drove before it was planned over the natural ground. */
-const gradedStops = [0, 371.49, 746.22, 1501.23, 1884.28, 2371.09, 2648.82, 5674.98, 6341.95, 7036.42, 8154.4]
+/**
+ * Metres to each stop on the routes Percy drove before this one. The first was graded, and its
+ * saves hold no length. The second went over the plateau before it was cut into benches.
+ */
+const olderRoutes: readonly { saved?: number; stops: readonly number[] }[] = [
+  { stops: [0, 371.49, 746.22, 1501.23, 1884.28, 2371.09, 2648.82, 5674.98, 6341.95, 7036.42, 8154.4] },
+  { saved: 7774.28, stops: [0, 372.67, 748.24, 1509.71, 1948.49, 2441.75, 2724.43, 5308.17, 5996.54, 6557.98, 7774.28] },
+]
 
-/** A save from the graded route, with Percy the same share of the way along the same leg of this one. */
+/** A save from an older route, with Percy the same share of the way along the same leg of this one. */
 export function onCurrentRoute(state: SaveState): SaveState {
-  if (state.routeLength !== undefined) return state
-  const { stop, distance } = state.rover
   const now = roverRoute.stopDistances
   const routeLength = now.at(-1)
-  const was = gradedStops[stop + 1] - gradedStops[stop]
+  const older = olderRoutes.find(({ saved }) => (state.routeLength === undefined ? saved === undefined : saved !== undefined && Math.abs(saved - state.routeLength) < 0.1))
+  if (!older || state.routeLength === routeLength) return state
+  const { stops } = older
+  const { stop, distance } = state.rover
+  const was = stops[stop + 1] - stops[stop]
   if (!(was > 0) || !(stop + 1 < now.length)) return { ...state, routeLength, rover: { ...state.rover, distance: now[stop] ?? distance } }
-  const share = Math.min(1, Math.max(0, (distance - gradedStops[stop]) / was))
+  const share = Math.min(1, Math.max(0, (distance - stops[stop]) / was))
   // A parked Percy sits on its stop exactly; the table is rounded.
   const along = share * was < 0.05 ? 0 : share
   return { ...state, routeLength, rover: { ...state.rover, distance: now[stop] + along * (now[stop + 1] - now[stop]) } }

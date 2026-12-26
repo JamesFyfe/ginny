@@ -158,7 +158,7 @@ export const deposits: readonly Deposit[] = [
   { id: 'flats-glass-northwest', material: 'spherule-glass', label: 'Spherule beads in the flats, north-west', x: -458, z: -342, radius: 4, tool: scoop, stop: 2 },
   { id: 'hills-glass-north', material: 'spherule-glass', label: 'Spherule beads, north of the hills', x: -560, z: -986, radius: 4, tool: scoop, stop: 2 },
   // Stop 3, the crater rim: gravel on the south-west hill, nodules and sand on the crater floor.
-  { id: 'west-knoll-pebbles', material: 'river-pebbles', label: 'South-west hill gravel', x: -718, z: -606, radius: 4, tool: scoop, stop: 3 },
+  { id: 'west-knoll-pebbles', material: 'river-pebbles', label: 'South-west hill gravel', x: -716, z: -600, radius: 4, tool: scoop, stop: 3 },
   { id: 'quarry-nodules', material: 'hematite', label: 'Crater floor nodules', x: -1130, z: -600, radius: 4, tool: scoop, stop: 3 },
   { id: 'quarry-clay', material: 'clay', label: 'Crater floor clay', x: -1280, z: -700, radius: 4, tool: scoop, stop: 3 },
   { id: 'quarry-sand', material: 'basalt-sand', label: 'Crater floor sand', x: -1200, z: -480, radius: 4, tool: scoop, stop: 3 },
@@ -179,7 +179,7 @@ export const deposits: readonly Deposit[] = [
   { id: 'crater-clay-east', material: 'clay', label: 'Crater floor clay, east', x: -1088, z: -680, radius: 4, tool: scoop, stop: 3 },
   { id: 'crater-clay-south', material: 'clay', label: 'Crater floor clay, south', x: -1330, z: -420, radius: 4, tool: scoop, stop: 3 },
   { id: 'crater-sand-west', material: 'basalt-sand', label: 'Crater floor sand, west', x: -1432, z: -458, radius: 4, tool: scoop, stop: 3 },
-  { id: 'crater-nodules-rim', material: 'hematite', label: 'Nodules outside the crater rim', x: -880, z: -1000, radius: 4, tool: scoop, stop: 3 },
+  { id: 'crater-nodules-rim', material: 'hematite', label: 'Nodules outside the crater rim', x: -878, z: -1003, radius: 4, tool: scoop, stop: 3 },
   // Stop 4, the lake shore: clay on the plain, carbonate on and round the shore hill, nodules on the lake floor, magnetite on the dune crests.
   { id: 'lower-bench-clay', material: 'clay', label: 'Lake shore clay, north', x: -870, z: -1470, radius: 4, tool: scoop, stop: 4 },
   { id: 'shore-clay', material: 'clay', label: 'Lake shore clay, north-east', x: -800, z: -1440, radius: 4, tool: scoop, stop: 4 },
@@ -211,7 +211,7 @@ export const deposits: readonly Deposit[] = [
   { id: 'butte-clay', material: 'clay', label: 'Delta clay', x: -595, z: -1520, radius: 4, tool: scoop, stop: 5 },
   { id: 'butte-nodules', material: 'hematite', label: 'Lake floor nodules, west', x: -720, z: -1420, radius: 4, tool: scoop, stop: 5 },
   // Gravel off the delta, more ripples and nodules, a drift.
-  { id: 'channel-pebbles', material: 'river-pebbles', label: 'Delta gravel', x: -718, z: -1328, radius: 4, tool: scoop, stop: 5 },
+  { id: 'channel-pebbles', material: 'river-pebbles', label: 'Delta gravel', x: -710, z: -1330, radius: 4, tool: scoop, stop: 5 },
   { id: 'slipface-south-magnetite', material: 'magnetite', label: 'Dune crests, far east', x: -300, z: -1192, radius: 4, tool: scoop, stop: 5 },
   { id: 'kite-nodules-east', material: 'hematite', label: 'Lake floor nodules, east of the delta', x: -408, z: -1426, radius: 4, tool: scoop, stop: 5 },
   { id: 'butte-drift', material: 'basalt-sand', label: 'Drift by the delta', x: -446, z: -1508, radius: 4, tool: scoop, stop: 5 },
@@ -243,11 +243,11 @@ export const deposits: readonly Deposit[] = [
   // Stop 7, canyon head.
   { id: 'narrows-gypsum', material: 'gypsum', label: 'Narrows foot veins', x: 1435, z: -1900, radius: 4, tool: drill, stop: 7 },
   { id: 'head-opal', material: 'opal', label: 'Canyon head opal', x: 1568, z: -1969, radius: 4, tool: drill, stop: 7 },
-  { id: 'head-pebbles', material: 'river-pebbles', label: 'Canyon head gravel', x: 1556, z: -1963, radius: 4, tool: scoop, stop: 7 },
+  { id: 'head-pebbles', material: 'river-pebbles', label: 'Canyon head gravel', x: 1567, z: -1959, radius: 4, tool: scoop, stop: 7 },
   { id: 'rim-opal', material: 'opal', label: 'Canyon rim opal', x: 1460, z: -1720, radius: 4, tool: drill, stop: 7 },
   { id: 'rim-drift', material: 'basalt-sand', label: 'Canyon rim drift', x: 1600, z: -1720, radius: 4, tool: scoop, stop: 7 },
   // On the drive up: a drift by the ramp, impact glass and a drift on the canyon rim.
-  { id: 'stair-drift', material: 'basalt-sand', label: 'Drift by the ramp', x: 69, z: -1311, radius: 4, tool: scoop, stop: 7 },
+  { id: 'stair-drift', material: 'basalt-sand', label: 'Drift by the ramp', x: 68, z: -1303, radius: 4, tool: scoop, stop: 7 },
   { id: 'plateau-glass', material: 'spherule-glass', label: 'Canyon rim glass', x: 1276, z: -1468, radius: 4, tool: scoop, stop: 7 },
   { id: 'plateau-drift', material: 'basalt-sand', label: 'Canyon rim drift, east', x: 1788, z: -1618, radius: 4, tool: scoop, stop: 7 },
   { id: 'rim-gypsum', material: 'gypsum', label: 'Rim veins near the canyon head', x: 1420, z: -1660, radius: 4, tool: drill, stop: 7 },
@@ -255,26 +255,26 @@ export const deposits: readonly Deposit[] = [
   { id: 'ramp-drift-top', material: 'basalt-sand', label: 'Drift above the ramp, on the rim', x: 1292, z: -1414, radius: 4, tool: scoop, stop: 7 },
   { id: 'rim-olivine', material: 'olivine-sand', label: 'Canyon rim olivine sand', x: 1694, z: -1680, radius: 4, tool: scoop, stop: 7 },
   // Stop 8, the hot springs and the lava plateau.
-  { id: 'sinter-opal', material: 'opal', label: 'Hot springs opal', x: 2260, z: -1800, radius: 4, tool: drill, stop: 8 },
+  { id: 'sinter-opal', material: 'opal', label: 'Hot springs opal', x: 2262, z: -1770, radius: 4, tool: drill, stop: 8 },
   { id: 'sinter-olivine', material: 'olivine-sand', label: 'Hot springs olivine sand', x: 2375, z: -1800, radius: 4, tool: scoop, stop: 8 },
   { id: 'table-olivine', material: 'olivine-sand', label: 'Plateau olivine sand', x: 2520, z: -1795, radius: 4, tool: scoop, stop: 8 },
   { id: 'table-drift', material: 'basalt-sand', label: 'Plateau drift', x: 2216, z: -1724, radius: 4, tool: scoop, stop: 8 },
-  // Old river gravel, dark magnetite sand between the flows, a drift on the north table.
-  { id: 'wash-pebbles', material: 'river-pebbles', label: 'Old river gravel', x: 1956, z: -1894, radius: 4, tool: scoop, stop: 8 },
-  { id: 'table-magnetite', material: 'magnetite', label: 'Plateau magnetite sand', x: 2450, z: -1656, radius: 4, tool: scoop, stop: 8 },
-  { id: 'table-drift-north', material: 'basalt-sand', label: 'Plateau drift, north', x: 2622, z: -2022, radius: 4, tool: scoop, stop: 8 },
+  // River gravel on the floor of the upper valley, dark magnetite sand among the lava, a drift on the north table.
+  { id: 'wash-pebbles', material: 'river-pebbles', label: 'Old river gravel', x: 1950, z: -1897, radius: 4, tool: scoop, stop: 8 },
+  { id: 'table-magnetite', material: 'magnetite', label: 'Plateau magnetite sand', x: 2462, z: -1655, radius: 4, tool: scoop, stop: 8 },
+  { id: 'table-drift-north', material: 'basalt-sand', label: 'Plateau drift, north', x: 2624, z: -2002, radius: 4, tool: scoop, stop: 8 },
   { id: 'springs-opal-north', material: 'opal', label: 'Hot springs opal, north', x: 2200, z: -1860, radius: 4, tool: drill, stop: 8 },
-  { id: 'springs-opal-east', material: 'opal', label: 'Hot springs opal, east', x: 2300, z: -1720, radius: 4, tool: drill, stop: 8 },
+  { id: 'springs-opal-east', material: 'opal', label: 'Hot springs opal, east', x: 2296, z: -1846, radius: 4, tool: drill, stop: 8 },
   { id: 'springs-olivine-south', material: 'olivine-sand', label: 'Olivine sand south of the hot springs', x: 2242, z: -1600, radius: 4, tool: scoop, stop: 8 },
-  { id: 'table-magnetite-south', material: 'magnetite', label: 'Lava plateau magnetite sand, south', x: 2368, z: -1474, radius: 4, tool: scoop, stop: 8 },
-  { id: 'wash-gravel-east', material: 'river-pebbles', label: 'Old river gravel, east', x: 2054, z: -1794, radius: 4, tool: scoop, stop: 8 },
+  { id: 'table-magnetite-south', material: 'magnetite', label: 'Lava plateau magnetite sand, south', x: 2364, z: -1467, radius: 4, tool: scoop, stop: 8 },
+  { id: 'wash-gravel-east', material: 'river-pebbles', label: 'Old river gravel, east', x: 2064, z: -1950, radius: 4, tool: scoop, stop: 8 },
   // Stop 9, the lava tube: silica crust by the first skylight, ice in the tube's shade.
   { id: 'skylight-opal', material: 'opal', label: 'First skylight silica', x: 2700, z: -1045, radius: 4, tool: drill, stop: 9 },
   { id: 'tube-ice', material: 'ice', label: 'Lava tube ice', x: 2785, z: -1074, radius: 4, tool: drill, stop: 9 },
   { id: 'tube-ice-east', material: 'ice', label: 'Lava tube ice, east', x: 3040, z: -1161, radius: 4, tool: drill, stop: 9 },
   { id: 'table-olivine-south', material: 'olivine-sand', label: 'Plateau olivine sand, east', x: 2660, z: -1810, radius: 4, tool: scoop, stop: 9 },
   // Olivine sand on the north table and by the second skylight.
-  { id: 'table-olivine-north', material: 'olivine-sand', label: 'Plateau olivine sand, north', x: 2856, z: -1938, radius: 4, tool: scoop, stop: 9 },
+  { id: 'table-olivine-north', material: 'olivine-sand', label: 'Plateau olivine sand, north', x: 2852, z: -1927, radius: 4, tool: scoop, stop: 9 },
   { id: 'skylight-olivine', material: 'olivine-sand', label: 'Second skylight olivine sand', x: 2906, z: -1332, radius: 4, tool: scoop, stop: 9 },
   { id: 'tube-ice-mid', material: 'ice', label: 'Lava tube ice, middle', x: 2835, z: -1080, radius: 4, tool: drill, stop: 9 },
   { id: 'tube-ice-deep', material: 'ice', label: 'Lava tube ice, deep', x: 2960, z: -1142, radius: 4, tool: drill, stop: 9 },
@@ -282,14 +282,14 @@ export const deposits: readonly Deposit[] = [
   { id: 'tube-magnetite', material: 'magnetite', label: 'Magnetite sand above the lava tube', x: 2720, z: -1400, radius: 4, tool: scoop, stop: 9 },
   { id: 'tube-olivine', material: 'olivine-sand', label: 'Olivine sand above the lava tube', x: 2850, z: -1480, radius: 4, tool: scoop, stop: 9 },
   // Stop 10, foothills.
-  { id: 'foothills-olivine', material: 'olivine-sand', label: 'Foothills olivine sand', x: 3650, z: -1680, radius: 4, tool: scoop, stop: 10 },
+  { id: 'foothills-olivine', material: 'olivine-sand', label: 'Foothills olivine sand', x: 3626, z: -1675, radius: 4, tool: scoop, stop: 10 },
   { id: 'foothills-drift', material: 'basalt-sand', label: 'Foothills drift', x: 3590, z: -1760, radius: 4, tool: scoop, stop: 10 },
   // Between the a'a flows: olivine, magnetite, and a drift by the side cone.
   { id: 'foothills-olivine-north', material: 'olivine-sand', label: 'Foothills olivine sand, north', x: 3472, z: -1940, radius: 4, tool: scoop, stop: 10 },
   { id: 'foothills-magnetite', material: 'magnetite', label: 'Foothills magnetite sand', x: 3358, z: -1736, radius: 4, tool: scoop, stop: 10 },
   { id: 'cone-drift', material: 'basalt-sand', label: 'Side cone drift', x: 3310, z: -1328, radius: 4, tool: scoop, stop: 10 },
-  { id: 'foothills-olivine-west', material: 'olivine-sand', label: 'Foothills olivine sand, west', x: 3132, z: -1584, radius: 4, tool: scoop, stop: 10 },
-  { id: 'foothills-magnetite-camp', material: 'magnetite', label: 'Foothills magnetite sand, east', x: 3548, z: -1718, radius: 4, tool: scoop, stop: 10 },
+  { id: 'foothills-olivine-west', material: 'olivine-sand', label: 'Foothills olivine sand, west', x: 3124, z: -1585, radius: 4, tool: scoop, stop: 10 },
+  { id: 'foothills-magnetite-camp', material: 'magnetite', label: 'Foothills magnetite sand, east', x: 3575, z: -1704, radius: 4, tool: scoop, stop: 10 },
   { id: 'foothills-glass', material: 'spherule-glass', label: 'Foothills impact glass', x: 3420, z: -1542, radius: 4, tool: scoop, stop: 10 },
   { id: 'foothills-drift-north', material: 'basalt-sand', label: 'Foothills drift, north', x: 3544, z: -1794, radius: 4, tool: scoop, stop: 10 },
 ]

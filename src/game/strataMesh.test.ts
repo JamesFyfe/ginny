@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { terrainTuning } from '../config/tuning.ts'
-import { strata, strataHeight, strataTints, strataTintSteps } from './strata.ts'
+import { contacts, lavaBeds, strata, strataFoot, strataHeight, strataLevel, strataTints, strataTintSteps, strataTop, type Bed } from './strata.ts'
 import { cutLedges, ledgeReach } from './strataMesh.ts'
 import { buildChunk, chunkSize } from './terrainChunks.ts'
 
@@ -58,28 +58,61 @@ function holes(chunk: ReturnType<typeof buildChunk>, plain: ReturnType<typeof bu
 }
 
 describe('the beds', () => {
-  it('fill the column from foot to top without gaps', () => {
-    expect(strata[0].from).toBe(0)
-    expect(strata.at(-1)!.to).toBeCloseTo(strataHeight, 6)
-    strata.forEach((bed, k) => {
-      expect(bed.to).toBeGreaterThan(bed.from)
-      if (k) expect(bed.from).toBeCloseTo(strata[k - 1].to, 6)
-    })
+  const thickness = (beds: readonly Bed[]) => beds.map((bed) => bed.to - bed.from)
+  const lake = strata.filter((bed) => bed.facies === 'lake')
+  const river = strata.filter((bed) => bed.facies === 'river')
+
+  it('fill each column from foot to top without gaps', () => {
+    expect(strata[0].from).toBeCloseTo(strataFoot, 6)
+    expect(strata.at(-1)!.to).toBeCloseTo(strataTop, 6)
+    expect(lavaBeds[0].from).toBeCloseTo(contacts.lava, 6)
+    // The lava repeats, a layer of the texture at a time.
+    expect(lavaBeds.at(-1)!.to).toBeCloseTo(contacts.lava + strataHeight, 6)
+    for (const beds of [strata, lavaBeds]) {
+      beds.forEach((bed, k) => {
+        expect(bed.to).toBeGreaterThan(bed.from)
+        if (k) expect(bed.from).toBeCloseTo(beds[k - 1].to, 6)
+      })
+    }
   })
 
-  it('mix thick and thin, with few deep hollows', () => {
-    const thickness = strata.map((bed) => bed.to - bed.from)
-    expect(Math.max(...thickness)).toBeGreaterThan(8)
-    expect(Math.min(...thickness)).toBeLessThan(0.2)
-    const hollow = strata.reduce((sum, bed, k) => sum + (bed.out < 0.3 ? thickness[k] : 0), 0)
-    expect(hollow / strataHeight).toBeLessThan(0.05)
+  it('change once from lake beds to river beds, at the old lake level', () => {
+    expect(strata).toEqual([...lake, ...river])
+    expect(river[0].from).toBeCloseTo(contacts.river, 6)
+  })
+
+  it('mix thick and thin in the river beds, with few deep hollows', () => {
+    expect(Math.max(...thickness(river))).toBeGreaterThan(8)
+    expect(Math.min(...thickness(river))).toBeLessThan(0.2)
+    const hollow = river.reduce((sum, bed) => sum + (bed.out < 0.3 ? bed.to - bed.from : 0), 0)
+    expect(hollow / (strataTop - contacts.river)).toBeLessThan(0.05)
+  })
+
+  it('are finer and softer in the lake beds than in the river beds', () => {
+    const mean = (beds: readonly Bed[], of: (bed: Bed) => number) => beds.reduce((sum, bed) => sum + of(bed) * (bed.to - bed.from), 0) / beds.reduce((sum, bed) => sum + bed.to - bed.from, 0)
+    const range = (beds: readonly Bed[]) => Math.max(...beds.map((bed) => bed.out)) - Math.min(...beds.map((bed) => bed.out))
+    expect(Math.max(...thickness(lake))).toBeLessThan(6)
+    expect(mean(lake, (bed) => bed.out)).toBeLessThan(mean(river, (bed) => bed.out) - 0.15)
+    expect(range(lake)).toBeLessThan(0.5 * range(river))
+  })
+
+  it('never repeat', () => {
+    // No run of eight beds has the same thicknesses as another.
+    const runs = thickness(strata).map((_, k, all) => all.slice(k, k + 8).map((metres) => metres.toFixed(2)).join()).slice(0, -8)
+    expect(new Set(runs).size).toBe(runs.length)
   })
 
   it('colour every step of the column', () => {
-    const tints = strataTints()
-    expect(tints).toHaveLength(strataTintSteps)
+    expect(strataTints(strata)).toHaveLength((strataTop - strataFoot) * strataTintSteps)
+    expect(strataTints(lavaBeds)).toHaveLength(strataHeight * strataTintSteps)
     // Every step lies wholly within the column, so none comes out dark.
-    for (const tint of tints) expect(Math.min(...tint)).toBeGreaterThan(0.7)
+    for (const tint of [...strataTints(strata), ...strataTints(lavaBeds)]) expect(Math.min(...tint)).toBeGreaterThan(0.6)
+  })
+
+  it('keep their order where the contacts are uneven', () => {
+    for (const [x, z] of [[0, 0], [835, -1743], [1210, -1930], [2540, -746]]) {
+      for (let y = -30; y < 400; y += 0.5) expect(strataLevel(x, y + 0.5, z)).toBeGreaterThan(strataLevel(x, y, z))
+    }
   })
 })
 

@@ -1,6 +1,6 @@
 /**
- * The shape of the volcano: a broad concave cone cut by branching gullies, with
- * crags under a ragged rim and a crater that opens west, toward the approach.
+ * The shape of the volcano: a broad cone of loose cinder over broken lava, with
+ * straight ribs and chutes, old slides, crags under a ragged rim and a crater that opens west, toward the approach.
  * groundColor.ts reads the same shape back through `VolcanoTone`, so dark scree
  * lies in the gullies and dust on the ridges between them.
  */
@@ -117,6 +117,30 @@ function cone(rise: number, base: number, crest: number, v: VolcanoShape): numbe
   return lerp(base, crest, rise ** v.profile)
 }
 
+/** Old slides: metres the ground dropped in each scar and piled up below it. */
+function slides(x: number, z: number, down: number, v: VolcanoShape): number {
+  if (down < 0.12 || down > 0.92) return 0
+  const angle = Math.atan2(z, x) + 0.05 * fbm(x, z, 210, 2, 840)
+  const sectors = 11
+  const at = (angle / (Math.PI * 2)) * sectors
+  let sum = 0
+  for (let k = Math.floor(at); k <= Math.floor(at) + 1; k += 1) {
+    const cell = ((k % sectors) + sectors) % sectors
+    if (hash2(cell, 1, 841) < 0.35) continue
+    const head = 0.2 + 0.28 * hash2(cell, 2, 841)
+    const length = 0.3 + 0.16 * hash2(cell, 3, 841)
+    const side = (at - k - 0.36 * (hash2(cell, 4, 841) - 0.5)) / (0.16 + 0.12 * hash2(cell, 5, 841))
+    // The head bows uphill in the middle.
+    const t = (down - head - 0.05 * side * side) / length
+    if (t <= 0 || t >= 1 || Math.abs(side) >= 1.3) continue
+    const wide = 1 - smoothstep(0.55 + 0.25 * t, 1.05 + 0.25 * t, Math.abs(side) + 0.2 * fbm(x, z, 60, 2, 842))
+    const scar = smoothstep(0, 0.09, t) * (1 - smoothstep(0.34, 0.6, t))
+    const tongue = smoothstep(0.45, 0.68, t) * (1 - smoothstep(0.84, 1, t))
+    sum += wide * (tongue * (7 + 4 * fbm(x, z, 45, 3, 843)) - scar * 11)
+  }
+  return sum * (v.roughness / 15)
+}
+
 /** Metres east and south of the vent, `r` from it. `base` is the ground the cone stands on. */
 export function volcanoHeight(
   x: number,
@@ -147,7 +171,7 @@ export function volcanoHeight(
   if (r < rim) {
     const t = r / rim
     // Fluted cliffs under the rim stand on a cone of fallen rock.
-    const flute = free * (0.075 * fbm(east, south, 0.13, 3, 822) + 0.03 * fbm(x, z, 24, 2, 823))
+    const flute = free * (1 - smoothstep(0.93, 1, t)) * (0.075 * fbm(east, south, 0.13, 3, 822) + 0.03 * fbm(x, z, 24, 2, 823))
     const talus = smoothstep(0.3, 0.9, t + flute * 0.6)
     const cliff = smoothstep(0.74, 0.97, t + flute)
     const up = 0.42 * talus + 0.58 * cliff
@@ -163,8 +187,9 @@ export function volcanoHeight(
   let lip = crest
   if (south > 0.6) {
     const wide = 1 - smoothstep(0.7, 1, south)
-    edge = lerp(edge, rimRadius(east, south, v, wide), below)
-    lip = lerp(crest, rimCrest(east, south, v, wide), below)
+    const turn = below * smoothstep(0.6, 0.75, south)
+    edge = lerp(edge, rimRadius(east, south, v, wide), turn)
+    lip = lerp(crest, rimCrest(east, south, v, wide), turn)
   }
   const down = Math.min(1, Math.max(0, r - edge) / (volcanoFoot(east, south, v) - edge))
   const rise = 1 - down
@@ -201,15 +226,15 @@ export function volcanoHeight(
   const main = v.roughness * Math.min(1, across / 230)
   let relief = main * stripe.crest
   let shade = 0.55 * stripe.crest
-  // Finer gullies start down the fall line and drain off the sides of the ridge
-  // above them, each set branching from the one before.
+  // No water ran here. Finer ribs and chutes of loose cinder lie straight down the fall
+  // line, and only bend a little off the sides of the broad ridges.
   const fall = 0.66 - 0.26 * down
-  const lean = (main / across) * stripe.slope * 0.7
+  const lean = (main / across) * stripe.slope * 0.22
   let gx = -east * fall - south * lean + 0.14 * fbm(x, z, 300, 2, 815)
   let gz = -south * fall + east * lean + 0.14 * fbm(x, z, 300, 2, 819)
   let width = 105
   // The toes are buried in dust, so only the broad ridges show there.
-  let height = v.roughness * 0.4 * (0.6 + 0.4 * smoothstep(0.12, 0.34, down) - 0.45 * smoothstep(0.35, 0.8, down))
+  let height = v.roughness * 0.3 * (0.6 + 0.4 * smoothstep(0.12, 0.34, down) - 0.45 * smoothstep(0.35, 0.8, down))
   for (let octave = 0; octave < 3; octave += 1) {
     const steep = Math.hypot(gx, gz) || 1
     const dirX = -gz / steep
@@ -217,7 +242,7 @@ export function volcanoHeight(
     stripes(x / width + octave * 7.3, z / width - octave * 3.1, dirX, dirZ, 834 + octave * 2)
     relief += height * stripe.crest
     shade += stripe.crest * (0.32 - 0.07 * octave)
-    const pull = (height / width) * stripe.slope * 0.7
+    const pull = (height / width) * stripe.slope * 0.2
     gx += pull * dirX
     gz += pull * dirZ
     width *= 0.48
@@ -227,6 +252,10 @@ export function volcanoHeight(
   // Ridges start under the rim, are deepest on the open flank and end in blunt toes on the apron.
   const body = smoothstep(0, 0.15, down) * (1 - 0.3 * down) * (1 - smoothstep(0.8, 1, down))
   h += relief * body * (0.85 + 0.6 * fbm(x, z, 480, 2, 816)) * quiet
+
+  // Here and there the loose flank let go: a shallow scar under a curved head, and the
+  // slumped cinder in a low tongue below it.
+  h += slides(x, z, down, v) * quiet
 
   // Broken ribs of harder lava stand out high on the cone.
   const high = 1 - smoothstep(0.08, 0.5, down)

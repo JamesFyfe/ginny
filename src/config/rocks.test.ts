@@ -129,7 +129,7 @@ function worldBounds(gltf: Gltf): { min: number[]; max: number[]; size: number[]
 
 describe('mars rocks', () => {
   for (const asset of rockAssets) {
-    it(`loads ${asset.file} on the ground`, () => {
+    it(`loads ${asset.file} on the ground as a ${asset.role}`, () => {
       const gltf = loadGlb(asset.file)
       let sawPosition = false
       for (const node of gltf.nodes ?? []) {
@@ -146,8 +146,9 @@ describe('mars rocks', () => {
       expect(bounds.min[1]).toBeGreaterThan(-0.02)
       expect(bounds.min[1]).toBeLessThan(0.04)
       expect(bounds.size[1]).toBeGreaterThan(0.03)
-      expect(horizontal).toBeLessThan(horizontalMax[asset.role])
-      if (asset.role === 'slab') expect(bounds.size[1]).toBeLessThan(0.4)
+      expect(horizontal).toBeLessThan(asset.ground === 'lava' ? 2.6 : horizontalMax[asset.role])
+      // Lava slabs are two or three plates deep.
+      if (asset.role === 'slab') expect(bounds.size[1]).toBeLessThan(asset.ground === 'lava' ? 0.5 : 0.4)
       if (asset.role === 'paver' || asset.role === 'flag') expect(bounds.size[1]).toBeLessThan(0.2)
       if (asset.role === 'boulder') expect(bounds.size[1]).toBeGreaterThan(0.35)
       const half = horizontal / 2

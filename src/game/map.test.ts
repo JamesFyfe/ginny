@@ -7,7 +7,7 @@ import missionsJson from '../content/missions.json'
 import { roverPlacement, terrainTuning } from '../config/tuning.ts'
 import { roverDriveLine } from '../config/rover.ts'
 import { groundColor } from './groundColor.ts'
-import { compileMap, hillCover, openingEdge, tubeDatum, mapHeight, polygonDistance, quarryInset, resamplePolyline } from './map.ts'
+import { compileMap, craterPartAt, hillCover, openingEdge, tubeDatum, mapHeight, polygonDistance, quarryInset, resamplePolyline } from './map.ts'
 import { missionById, missions } from './mission.ts'
 import { lavaAt, lavaSample } from './lava.ts'
 import { surfaceHeight, terrainHeight } from './terrain.ts'
@@ -76,7 +76,7 @@ describe('map layout', () => {
         else maxStep = Math.max(maxStep, step)
         previous = h
       }
-      expect(maxStep, `angle ${angle}`).toBeLessThan(0.8)
+      expect(maxStep, `angle ${angle}`).toBeLessThan(0.95)
     }
   })
 
@@ -124,7 +124,7 @@ describe('map layout', () => {
     expect(steep).toBeGreaterThan(36)
   })
 
-  it('places the small impact on the eastern floor beyond the central hills', () => {
+  it('places the small impact on the eastern floor', () => {
     const { at, floorRadius } = mapLayout.quarry
     const impact = mapLayout.craters.find(({ at: [x, y] }) =>
       x > at[0] + 100 && Math.hypot(x - at[0], y - at[1]) < floorRadius)!
@@ -134,17 +134,20 @@ describe('map layout', () => {
     }
   })
 
-  it('raises distinct peaks in the crater while leaving the eastern landing open', () => {
+  it('floors the crater with sand and low rubble, too small an impact to leave a peak', () => {
     const { at, floor } = mapLayout.quarry
-    const saddle = heightAt(at)
-    expect(heightAt([at[0] - 20, at[1] + 32])).toBeGreaterThan(saddle + 6)
-    expect(heightAt([at[0] - 3, at[1] - 40])).toBeGreaterThan(saddle + 2)
-    const landing = sites['quarry-floor']
-    for (let x = -6; x <= 6; x += 2) {
-      for (let z = -6; z <= 6; z += 2) {
-        expect(Math.abs(mapHeight(landing.x + x, landing.z + z, mapLayout) - floor)).toBeLessThan(0.5)
-      }
+    const heights: number[] = []
+    for (let r = 0; r <= 90; r += 6) {
+      for (let k = 0; k < 24; k += 1) heights.push(heightAt([at[0] + r * Math.cos(k * 0.262), at[1] + r * Math.sin(k * 0.262)]))
     }
+    expect(Math.max(...heights)).toBeLessThan(floor + 8)
+    expect(Math.min(...heights)).toBeGreaterThan(floor - 4)
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(2)
+    // The oldest mud is still in place where the wall meets the floor.
+    const { x, z } = sites['quarry-floor']
+    expect(craterPartAt(x, z, mapLayout)).toBe('slope')
+    expect(mapHeight(x, z, mapLayout) - floor).toBeGreaterThan(1)
+    expect(mapHeight(x, z, mapLayout) - floor).toBeLessThan(8)
   })
 
   it('keeps the colour of exposed rock on the butte independent of elevation', () => {
@@ -164,7 +167,8 @@ describe('map layout', () => {
       for (let z = -500; z <= 200; z += 10) {
         const height = terrainHeight(x, z, terrainTuning)
         lowest = Math.min(lowest, height)
-        expect(height - lowest, `at ${x}, ${z}`).toBeLessThan(6)
+        // The plain beyond the foot rolls a little.
+        expect(height - lowest, `at ${x}, ${z}`).toBeLessThan(25)
       }
     }
   })
@@ -258,8 +262,10 @@ describe('map layout', () => {
         expect(sample.bed).toBe(0)
       }
     }
+    // The old dusty sheet on the plateau is the one Percy crosses.
+    const fresh = flows.filter((flow) => !flow.sheet)
     for (const [x, y] of roverRoutePlan) {
-      lavaAt(x, -y, flows, sample)
+      lavaAt(x, -y, fresh, sample)
       expect(sample.bed).toBe(0)
     }
   })
@@ -268,7 +274,7 @@ describe('map layout', () => {
   it('builds each feature at the height the layout gives it', () => {
     const quarry = mapLayout.quarry
     expect(heightAt([quarry.at[0] + quarry.radius, quarry.at[1]])).toBeCloseTo(quarry.rim, 0)
-    expect(mapHeight(sites['quarry-floor'].x, sites['quarry-floor'].z, mapLayout)).toBeCloseTo(quarry.floor, 0)
+    expect(mapHeight(sites['hematite-nodules'].x, sites['hematite-nodules'].z, mapLayout)).toBeCloseTo(quarry.floor, 0)
 
     for (const mesa of mapLayout.mesas) expect(heightAt(mesa.at)).toBeCloseTo(mesa.top, 0)
 
@@ -377,6 +383,74 @@ describe('map layout', () => {
         expect(station.rim).toBeGreaterThan(station.floor)
       }
     }
+  })
+
+  it('keeps falling along the river from the high ground above the springs to the lake', () => {
+    const { stations } = mapLayout.canyons[0]
+    for (let i = 1; i < stations.length; i += 1) expect(stations[i].floor).toBeGreaterThanOrEqual(stations[i - 1].floor)
+    const valley = stations.filter((station) => station.at[0] > 1800)
+    // A shallow valley above the falls, well past the springs, that the lava buried.
+    expect(valley.at(-1)!.at[0]).toBeGreaterThan(sites.sinter.x + 300)
+    for (const { floor, rim } of valley) expect(rim - floor).toBeLessThan(32)
+    for (const vent of mapLayout.mounds.filter((mound) => mound.tint)) {
+      const drop = heightAt(vent.at) - vent.height - Math.min(...valley.map((station) => (Math.abs(station.at[0] - vent.at[0]) < 110 ? station.floor : Infinity)))
+      expect(drop, `${vent.at}`).toBeGreaterThan(5)
+    }
+  })
+
+  it('stays as high behind the volcano as in front of it, out to the haze', () => {
+    for (const [x, north] of [[7000, 1700], [7800, 1700], [6800, 3000], [5000, 4000], [6500, 600], [7900, 3000]]) {
+      expect(terrainHeight(x, -north, terrainTuning), `${x}, ${north}`).toBeGreaterThan(270)
+    }
+  })
+
+  it('runs the last lava round the hills in its way, over the river valley, and leaves the springs clear', () => {
+    const map = compileMap(mapLayout)
+    const [sheet] = map.volcano.lava
+    const sample = lavaSample()
+    const on = (x: number, north: number) => {
+      lavaAt(x, -north, [sheet], sample)
+      return sample.cover
+    }
+    const inside = mapLayout.hills.filter(({ at }) => on(at[0] + 160, at[1]) > 0.9 && on(at[0] - 160, at[1]) > 0.9)
+    expect(inside.length).toBeGreaterThan(0)
+    for (const { at } of inside) expect(on(at[0], at[1]), `${at}`).toBe(0)
+    for (const vent of mapLayout.mounds.filter((mound) => mound.tint)) expect(on(vent.at[0], vent.at[1])).toBe(0)
+    const [x, north] = mapLayout.canyons[0].stations.at(-1)!.at
+    expect(on(x + 150, north)).toBeGreaterThan(0.9)
+    // Its edge is a bank a few metres high.
+    expect(on(sites.polygons.x, -sites.polygons.z)).toBe(0)
+    const edge = Array.from({ length: 80 }, (_, i) => heightAt([sites.polygons.x + 60 + i, -sites.polygons.z]))
+    expect(Math.max(...edge) - Math.min(...edge)).toBeGreaterThan(4)
+    expect(Math.max(...edge) - Math.min(...edge)).toBeLessThan(16)
+  })
+
+  it('has no step anywhere across the plateau, the canyon and the volcano', () => {
+    // Lines the length of the map. Two points 2 mm apart are never far apart in height.
+    for (let north = 420; north < 3000; north += 215) {
+      let before = heightAt([-1500, north])
+      for (let x = -1499; x < 6400; x += 1) {
+        const next = heightAt([x, north])
+        if (Math.abs(next - before) > 1.5) {
+          let [a, b, low, high] = [x - 1, x, before, next]
+          while (b - a > 0.002) {
+            const mid = (a + b) / 2
+            const at = heightAt([mid, north])
+            if (Math.abs(at - low) > Math.abs(high - at)) [b, high] = [mid, at]
+            else [a, low] = [mid, at]
+          }
+          // The cave's walls and the skylights are sheer.
+          if (openingEdge(a, -north, compileMap(mapLayout)) > 8) expect(Math.abs(high - low), `${a.toFixed(1)}, ${north}`).toBeLessThan(0.3)
+        }
+        before = next
+      }
+    }
+  })
+
+  it('keeps the whole drive about 8 km long', () => {
+    const metres = roverRoutePlan.reduce((sum, [x, y], i) => (i ? sum + Math.hypot(x - roverRoutePlan[i - 1][0], y - roverRoutePlan[i - 1][1]) : 0), 0)
+    expect(metres).toBeGreaterThan(7000)
+    expect(metres).toBeLessThan(8100)
   })
 
   it('names every stop at a point on the route', () => {

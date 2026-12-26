@@ -57,20 +57,29 @@ export function lavaTexture() {
   return texture
 }
 
+/** Finest spacing of lavaMap, metres, and the most texels along its longer side. */
+const mapStep = 4
+const mapTexels = 1024
+
 /**
  * Where the flows lie, for the material: RG are the rope tile's coordinates at
- * each point and BA the direction across the flow, as long as the flow covers
- * the ground (0 off it).
+ * each point and BA the direction across the flow. Its length is 0 off the flow, and
+ * in the seam where one flow meets another, 0.5 at the margin and 1 from `lavaMargin` metres in.
  */
+export const lavaMargin = 26
+
 export function lavaMap() {
   const { lava } = compileMap(terrainTuning.map).volcano
-  const step = 4
   const minX = Math.min(...lava.map((flow) => flow.reach.minX))
   const minZ = Math.min(...lava.map((flow) => flow.reach.minZ))
-  const width = Math.ceil((Math.max(...lava.map((flow) => flow.reach.maxX)) - minX) / step)
-  const height = Math.ceil((Math.max(...lava.map((flow) => flow.reach.maxZ)) - minZ) / step)
+  const sizeX = Math.max(...lava.map((flow) => flow.reach.maxX)) - minX
+  const sizeZ = Math.max(...lava.map((flow) => flow.reach.maxZ)) - minZ
+  const step = Math.max(mapStep, Math.max(sizeX, sizeZ) / mapTexels)
+  const width = Math.ceil(sizeX / step)
+  const height = Math.ceil(sizeZ / step)
   const cover = new Float32Array(width * height)
   const across = new Float32Array(width * height)
+  const along = new Float32Array(width * height)
   const data = new Uint16Array(width * height * 4)
   const sample = lavaSample()
   for (let j = 0; j < height; j++) {
@@ -78,20 +87,37 @@ export function lavaMap() {
       const k = j * width + i
       lavaAt(minX + (i + 0.5) * step, minZ + (j + 0.5) * step, lava, sample)
       cover[k] = sample.cover
+      if (!sample.cover) continue
       across[k] = sample.across
-      data[k * 4] = DataUtils.toHalfFloat(sample.across / tile.across)
-      data[k * 4 + 1] = DataUtils.toHalfFloat(sample.along / tile.along)
+      along[k] = sample.along
     }
   }
-  for (let j = 1; j < height - 1; j++) {
-    for (let i = 1; i < width - 1; i++) {
+  // Metres in from the edge, near enough: one sweep each way.
+  const inside = new Float32Array(width * height)
+  for (let k = width; k < inside.length; k++) if (cover[k]) inside[k] = Math.min(lavaMargin, step + Math.min(inside[k - 1], inside[k - width]))
+  for (let k = inside.length - width - 1; k >= 0; k--) inside[k] = Math.min(inside[k], step + Math.min(inside[k + 1], inside[k + width]))
+  const ways = [1, -1, width, -width]
+  for (let j = 2; j < height - 2; j++) {
+    for (let i = 2; i < width - 2; i++) {
       const k = j * width + i
-      if (!cover[k]) continue
-      const dx = across[k + 1] - across[k - 1]
-      const dz = across[k + width] - across[k - width]
-      const length = Math.hypot(dx, dz) || 1
-      data[k * 4 + 2] = DataUtils.toHalfFloat((dx / length) * cover[k])
-      data[k * 4 + 3] = DataUtils.toHalfFloat((dz / length) * cover[k])
+      if (!cover[k]) {
+        // Carry the ropes on past the edge, or the texture would squeeze them up against it.
+        const way = ways.find((way) => cover[k + way] && cover[k + 2 * way])
+        if (way === undefined) continue
+        data[k * 4] = DataUtils.toHalfFloat((2 * across[k + way] - across[k + 2 * way]) / tile.across)
+        data[k * 4 + 1] = DataUtils.toHalfFloat((2 * along[k + way] - along[k + 2 * way]) / tile.along)
+        continue
+      }
+      data[k * 4] = DataUtils.toHalfFloat(across[k] / tile.across)
+      data[k * 4 + 1] = DataUtils.toHalfFloat(along[k] / tile.along)
+      // Each flow counts from its own source. Where two meet the count jumps, so dust fills the seam.
+      if (ways.some((way) => cover[k + way] && Math.max(Math.abs(across[k + way] - across[k]), Math.abs(along[k + way] - along[k])) > 3.5 * step)) continue
+      const slope = (one: number, other: number) => (cover[one] ? across[one] : across[k]) - (cover[other] ? across[other] : across[k])
+      const dx = slope(k + 1, k - 1)
+      const dz = slope(k + width, k - width)
+      const length = (Math.hypot(dx, dz) || 1) / (cover[k] * (0.5 + 0.5 * inside[k] / lavaMargin))
+      data[k * 4 + 2] = DataUtils.toHalfFloat(dx / length)
+      data[k * 4 + 3] = DataUtils.toHalfFloat(dz / length)
     }
   }
   const texture = new DataTexture(data, width, height, RGBAFormat, HalfFloatType)

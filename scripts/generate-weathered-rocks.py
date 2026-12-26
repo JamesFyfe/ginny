@@ -289,6 +289,11 @@ def sculpt(size, kind, seed):
 def build(name):
     size, kind, triangles, seed = ROCKS[name]
     p, faces, _, data = sculpt(size, kind, seed)
+    return finish(name, p, faces, data, triangles)
+
+
+def finish(name, p, faces, data, triangles):
+    """The game's mesh: the dense one cut to its triangle budget, still shading like the sculpt."""
     dense = bpy.data.meshes.new(name + "_dense")
     dense.from_pydata(p.tolist(), [], faces.tolist())
     dense.shade_smooth()
@@ -366,4 +371,5 @@ def main():
         print("ROCK", name, len(obj.data.loop_triangles) or len(obj.data.polygons), "tris", [round(v, 3) for v in obj.dimensions])
 
 
-main()
+if __name__ == "__main__":
+    main()

@@ -5,14 +5,21 @@ import { terrainTuning } from './tuning.ts'
 
 export type RockRole = 'pebble' | 'cobble' | 'stone' | 'slab' | 'boulder' | 'paver' | 'flag' | 'block' | 'ledge'
 
+/** Ground with loose rock of its own (groundKind in src/game/map.ts). Everywhere else is lake bed and dust. */
+export type RockGround = 'lava' | 'breccia' | 'sinter'
+
 export type RockAsset = {
   file: string // 'models/rocks/pebble_sharp.glb' relative to public/, same style as src/config/models.ts
   role: RockRole
   /** Half of the larger horizontal size, metres. Used to space instances. */
   radius: number
+  /** Lies only on this ground. Shapes from scripts/generate-geology-rocks.py. */
+  ground?: RockGround
+  /** Smallest and largest it comes, metres across, when that is not its role's range. */
+  across?: readonly [number, number]
 }
 
-export const rockAssets = [
+export const rockAssets: readonly RockAsset[] = [
   { file: 'models/rocks/pebble_sharp.glb', role: 'pebble', radius: 0.07 },
   { file: 'models/rocks/pebble_round.glb', role: 'pebble', radius: 0.08 },
   { file: 'models/rocks/pebble_flat.glb', role: 'pebble', radius: 0.09 },
@@ -50,7 +57,20 @@ export const rockAssets = [
   { file: 'models/rocks/ledge_a.glb', role: 'ledge', radius: 2.3 },
   { file: 'models/rocks/ledge_b.glb', role: 'ledge', radius: 1.9 },
   { file: 'models/rocks/ledge_c.glb', role: 'ledge', radius: 2.6 },
-] as const
+  // Rafts of crust, whole and in stacked plates.
+  { file: 'models/rocks/lava_slab_a.glb', role: 'boulder', radius: 1.2, ground: 'lava', across: [1, 3] },
+  { file: 'models/rocks/lava_slab_b.glb', role: 'slab', radius: 1.1, ground: 'lava', across: [1, 3] },
+  // A shape listed twice is the same mesh at two sizes: big blocks are placed with more care.
+  { file: 'models/rocks/lava_block_a.glb', role: 'boulder', radius: 0.95, ground: 'lava', across: [0.5, 1.7] },
+  { file: 'models/rocks/lava_block_b.glb', role: 'boulder', radius: 0.975, ground: 'lava', across: [0.6, 1.7] },
+  { file: 'models/rocks/lava_block_a.glb', role: 'block', radius: 0.95, ground: 'lava', across: [1.7, 3] },
+  { file: 'models/rocks/lava_block_b.glb', role: 'block', radius: 0.975, ground: 'lava', across: [1.7, 3] },
+  { file: 'models/rocks/breccia_a.glb', role: 'boulder', radius: 0.95, ground: 'breccia', across: [0.5, 1.7] },
+  { file: 'models/rocks/breccia_b.glb', role: 'stone', radius: 0.575, ground: 'breccia' },
+  { file: 'models/rocks/breccia_a.glb', role: 'block', radius: 0.95, ground: 'breccia', across: [1.7, 2.5] },
+  { file: 'models/rocks/sinter_a.glb', role: 'flag', radius: 0.24, ground: 'sinter', across: [0.2, 0.6] },
+  { file: 'models/rocks/sinter_b.glb', role: 'slab', radius: 0.46, ground: 'sinter', across: [0.4, 1] },
+]
 
 /** Camera distances, metres. Full detail inside `full`, the middle mesh to `mid`, the coarsest to `max`. */
 export type RockLodRange = {
@@ -130,6 +150,7 @@ export const stoneColors = {
   rust: '#7d5848',
   tan: '#a38d7a',
   pale: '#b5a18d',
+  silica: '#cfc1ab',
 } as const
 
 export type StoneColor = keyof typeof stoneColors
@@ -146,6 +167,27 @@ export const roleStones: Record<RockRole, readonly StoneColor[]> = {
   flag: ['tan', 'pale', 'pale', 'brown'],
   ledge: ['pale', 'pale', 'tan'],
 }
+
+/** What loose rock is made of on ground of its own, whatever its shape. */
+export const groundStones: Record<RockGround, readonly StoneColor[]> = {
+  lava: ['basalt', 'basalt', 'slate', 'slate', 'brown'],
+  breccia: ['brown', 'brown', 'basalt', 'rust', 'tan'],
+  sinter: ['silica', 'silica', 'silica', 'pale'],
+}
+
+/** How loose rock changes with the ground under it (src/game/rocks.ts). */
+export const groundRocks = {
+  /** Metres between the points where the ground is read. It is blended between them. */
+  grid: 6,
+  /** How likely a shape of that ground is, against each ordinary one of its size. */
+  weight: { lava: 3, breccia: 2, sinter: 1 },
+  /** Lava this strong is all lava rock. Only its broken edges are stronger, up to 1. */
+  lavaFull: 0.4,
+  /** Where along that range the blocks crowd in, and the chance of each size there. */
+  margin: { from: 0.55, to: 0.95, chance: { block: 0.12, boulder: 0.42, slab: 0.42, stone: 0.3, cobble: 0.2 } },
+  /** Bits of crust on the silica, in place of lake bed plates. */
+  crust: { flag: 0.24, slab: 0.16 },
+} as const
 
 /** Bedded shapes are lake rock whatever their size. */
 export const beddedRocks: ReadonlySet<string> = new Set(['models/rocks/boulder_pale.glb', 'models/rocks/block_c.glb', 'models/rocks/stone_block.glb'])
@@ -167,7 +209,7 @@ export const rockLook = {
 /** Boulder fields and bare lake bed (src/game/outcrops.ts). `from` and `to` are the noise levels, about -1..1, where each starts and is full. */
 export const outcropTuning = {
   boulders: { seed: 5310, wavelength: 170, from: 0.14, to: 0.42 },
-  bedrock: { seed: 5320, wavelength: 95, from: 0.12, to: 0.34, lavaFrom: 2300, lavaFull: 2900 },
+  bedrock: { seed: 5320, wavelength: 95, from: 0.12, to: 0.34 },
   /** The ground's paler colour there: it fades in over a wider band than the flat rocks, so the patch has no outline. */
   bedrockTint: { from: -0.12, to: 0.62, strength: 0.42 },
   /** Metres from the pad where boulder fields may begin, and may be full. */

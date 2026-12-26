@@ -84,7 +84,7 @@ For every material, a mission collects 1 unit: the briefing says what it looks l
 | Spherule glass | Spherule patch | Briefing also says the glass is workshop stock |
 | River pebbles | Rounded pebbles | Already a mission sample |
 | Hematite | `hematite-nodules` on the crater floor | Drill sampler needs it |
-| Clay | `quarry-floor` on the crater floor | Science sample; briefing names clay as workshop stock |
+| Clay | `quarry-floor` at the foot of the crater wall | Science sample; briefing names clay as workshop stock |
 | Magnetite | `ripples` in the dunes | Already scoops it for the workshop |
 | Carbonate | `shore-hill`, on the cap | Drill; the Long lens uses it |
 | Olivine sand | `olivine-sand` on the plateau | Percy's find stays a bonus |

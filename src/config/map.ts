@@ -10,14 +10,6 @@ import route from './route.json' with { type: 'json' }
 
 export type PlanPoint = readonly [number, number]
 
-/** The canyon beds climb with the plateau and level off at either end. */
-export const plateauProfile = {
-  level: 95,
-  rise: { from: [100, 0], to: [1250, 0], toLevel: 290 },
-} as const
-export const plateauGrade = (plateauProfile.rise.toLevel - plateauProfile.level)
-  / (plateauProfile.rise.to[0] - plateauProfile.rise.from[0])
-
 export type MapRegion = {
   name: string
   outline: readonly PlanPoint[]
@@ -25,6 +17,11 @@ export type MapRegion = {
   level: number
   /** Level that rises across the region: `level` at or before `from`, `toLevel` at or past `to`. */
   rise?: { from: PlanPoint; to: PlanPoint; toLevel: number }
+  /**
+   * Steps in the ground: layered cliffs `rise` metres high along `edge`, which runs from south to
+   * north with the high ground on its east, and level benches between. They lie back to a slope near `gentle`.
+   */
+  benches?: { steps: readonly { edge: readonly PlanPoint[]; rise: number }[]; gentle: { north: number; within: number; beyond: number; half: number } }
   /** Metres either side of the border over which the level blends in. */
   feather: number
   /**
@@ -167,6 +164,25 @@ export type MapFan = {
   spread: number
 }
 
+/** A plain of lava that ran round older hills (game/lava.ts). Its edge is `thickness` metres high. */
+export type MapLavaSheet = {
+  outline: readonly PlanPoint[]
+  thickness: number
+  windows: readonly { at: PlanPoint; radius: number }[]
+  ramp: { at: PlanPoint; radius: number }
+  mouth: { at: PlanPoint; radius: number }
+  under: { from: number; to: number }
+}
+
+/**
+ * The river's old bed on the plain. Its gravel set hard and the softer mud round it blew
+ * away, so it stands up now as a low, broken ridge. `points` run downstream.
+ */
+export type MapOldRiver = { points: readonly PlanPoint[]; halfWidth: number; height: number }
+
+/** Where spring water ran and left silica: a pale, stepped skin on the ground. `halfWidths` go with the points. */
+export type MapSinterApron = { points: readonly PlanPoint[]; halfWidths: readonly number[] }
+
 export type MapLayout = {
   /** World-space bounds of the meshed map, metres. */
   bounds: { minX: number; maxX: number; minZ: number; maxZ: number }
@@ -192,6 +208,13 @@ export type MapLayout = {
   skylights: readonly { name: string; at: PlanPoint; radius: number }[]
   tubeFloor: number
   tube: MapTube
+  lavaSheet: MapLavaSheet
+  /** Flows away from the volcano, in the same form as its own. */
+  plainFlows: MapVolcano['lava']
+  oldRiver: readonly MapOldRiver[]
+  sinter: readonly MapSinterApron[]
+  /** Benches the lake's waves cut where it stood: height, and how far above and below the slope is reshaped. */
+  shorelines: readonly { level: number; band: number; strength: number }[]
   /** Broad undulation off the pad, metres. */
   swell: { wavelength: number; amplitude: number }
 }
@@ -203,7 +226,7 @@ const fracturePavement: readonly PlanPoint[] = [
 ]
 
 export const mapLayout: MapLayout = {
-  bounds: { minX: -2050, maxX: 6500, minZ: -3300, maxZ: 620 },
+  bounds: { minX: -2050, maxX: 7000, minZ: -3300, maxZ: 620 },
   quietRadius: 110,
   skirt: [
     { at: [0, 35], level: 0 },
@@ -226,6 +249,10 @@ export const mapLayout: MapLayout = {
     { at: [3800, 200], level: 80 },
     { at: [5200, 200], level: 200 },
     { at: [6300, 700], level: 320 },
+    { at: [3900, -1000], level: 70 },
+    { at: [5200, -1100], level: 170 },
+    { at: [6500, -1200], level: 300 },
+    { at: [7800, -1400], level: 340 },
   ],
   regions: [
     {
@@ -272,29 +299,66 @@ export const mapLayout: MapLayout = {
       tintStrength: 0.78,
     },
     {
-      // +95 m at the scarp above the canyon mouth, rising east to +290 m at the canyon head.
-      // The outline runs past the sand margin on the north and east so the plateau does not sag there.
+      // +95 m at the scarp above the canyon mouth, then up two cliffs to +290 m at the canyon head.
+      // Bays and spurs break its edge, as they do wherever a layered plateau wears back.
+      // The outline runs past the sand margin on the north, and turns south behind the volcano,
+      // so the high ground carries on out of sight.
       name: 'Plateau',
       outline: [
-        [-330, 3700], [6600, 3700], [6600, 720], [1500, 760], [900, 1060], [450, 1300],
-        [150, 1390], [-60, 1540], [-200, 1700], [-280, 1830], [-320, 2050],
+        [-420, 6000], [9500, 6000], [9500, -3000], [7000, -3000], [6700, -900], [6350, 260], [5700, 700],
+        [3700, 740], [3300, 690], [2900, 770], [2560, 730], [2200, 800], [1960, 690], [1700, 790], [1500, 740],
+        [1290, 850], [1080, 880], [900, 1060], [640, 1130], [450, 1300],
+        [150, 1390], [-60, 1540], [-200, 1700], [-250, 1830], [-150, 1980], [-260, 2110], [-440, 2200],
+        [-330, 2370], [-60, 2480], [30, 2610], [-170, 2740], [-430, 2830], [-520, 2990], [-300, 3120],
+        [-70, 3230], [-140, 3400], [-390, 3560], [-420, 3800],
       ],
-      ...plateauProfile,
+      level: 95,
+      benches: {
+        steps: [
+          {
+            rise: 88,
+            edge: [
+              [410, -3000], [410, 900], [405, 1250], [420, 1560], [390, 1800], [310, 2010], [240, 2130], [330, 2230], [520, 2290],
+              [600, 2390], [470, 2480], [290, 2520], [170, 2620], [230, 2760], [430, 2830], [660, 2870], [720, 2970],
+              [560, 3060], [330, 3110], [210, 3230], [300, 3380], [520, 3470], [430, 3650], [260, 3900], [420, 4300], [300, 6000],
+            ],
+          },
+          {
+            rise: 107,
+            edge: [
+              [1010, -3000], [1010, 900], [1000, 1250], [1010, 1500], [985, 1760], [940, 2010], [1010, 2150], [1180, 2230], [1330, 2350],
+              [1250, 2470], [1040, 2520], [950, 2640], [1060, 2770], [1290, 2820], [1500, 2900], [1430, 3030],
+              [1190, 3080], [1080, 3200], [1190, 3340], [1420, 3430], [1300, 3640], [1100, 3900], [1250, 4300], [1150, 6000],
+            ],
+          },
+        ],
+        // Percy's way up the South Rim: rubble buries the cliffs there.
+        gentle: { north: 1380, within: 250, beyond: 560, half: 330 },
+      },
       feather: 760,
       scarp: true,
       tint: '#9a7556',
       tintStrength: 0.35,
     },
     {
-      name: 'Plateau',
-      outline: [[2150, 2300], [3250, 2400], [3250, 950], [2150, 1050], [2100, 1500]],
-      level: 305,
-      feather: 60,
+      // Behind the volcano the plateau climbs on toward the highlands.
+      name: 'Highlands',
+      outline: [[5300, 6000], [9500, 6000], [9500, -3000], [7300, -3000], [7000, -600], [6500, 900], [6300, 2400], [5600, 3600]],
+      level: 330,
+      rise: { from: [6000, 0], to: [8000, 0], toLevel: 395 },
+      feather: 480,
+    },
+    {
+      // Older ground the last lava flooded (lavaSheet).
+      name: 'Lava plain',
+      outline: [[2320, 2480], [3300, 2560], [3500, 1700], [3450, 900], [2320, 940], [2260, 1500]],
+      level: 299,
+      feather: 170,
     },
     {
       name: 'Olivine sand',
       outline: [[2500, 1760], [2720, 1780], [2710, 1850], [2510, 1830]],
-      level: 305,
+      level: 299,
       feather: 30,
       tint: '#3e3129',
       tintStrength: 0.6,
@@ -362,14 +426,24 @@ export const mapLayout: MapLayout = {
     // The crater's lobate ejecta to the southeast.
     { at: [-960, 140], rx: 240, ry: 105, yaw: -0.2, height: 4 },
     { at: [-1200, 40], rx: 160, ry: 90, height: 3 },
-    // The hot springs, a pale mound on the plateau's west edge.
-    { at: [2230, 1800], rx: 75, ry: 40, height: 4, tint: '#c4ab8d' },
-    // Rootless cones where the last flows crossed wet ground.
-    { at: [2300, 1860], rx: 11, ry: 11, height: 5 },
-    { at: [2325, 1830], rx: 14, ry: 14, height: 6 },
-    { at: [2280, 1890], rx: 10, ry: 10, height: 4 },
-    { at: [2345, 1880], rx: 10, ry: 10, height: 4 },
-    { at: [2310, 1915], rx: 9, ry: 9, height: 3 },
+    // The hot springs: mounds of silica in a line, along a crack that points at the volcano.
+    { at: [2230, 1800], rx: 52, ry: 40, height: 4.4, flat: 0.2, tint: '#cdb898' },
+    { at: [2292, 1794], rx: 30, ry: 25, height: 2.7, tint: '#cdb898' },
+    { at: [2171, 1809], rx: 25, ry: 21, height: 2.1, tint: '#c4ab8d' },
+    { at: [2344, 1786], rx: 21, ry: 17, height: 1.7, tint: '#c4ab8d' },
+    { at: [2120, 1820], rx: 15, ry: 12, height: 1.1, tint: '#c4ab8d' },
+    // Rootless cones: the last lava ran over the wet valley floor, and steam blew these up through it.
+    { at: [2846, 1931], rx: 21, ry: 19, height: 5.6 },
+    { at: [2884, 1957], rx: 26, ry: 24, height: 7 },
+    { at: [2871, 1899], rx: 15, ry: 14, height: 4 },
+    { at: [2921, 1921], rx: 18, ry: 17, height: 4.8 },
+    { at: [2935, 1972], rx: 14, ry: 13, height: 3.6 },
+    { at: [2829, 1974], rx: 13, ry: 12, height: 3.2 },
+    { at: [2966, 1941], rx: 22, ry: 20, height: 5.8 },
+    { at: [2899, 2003], rx: 17, ry: 16, height: 4.4 },
+    { at: [3004, 1968], rx: 13, ry: 12, height: 3.2 },
+    { at: [2951, 2014], rx: 11, ry: 10, height: 2.8 },
+    { at: [3012, 1917], rx: 15, ry: 14, height: 3.9 },
     // Side cones in the foothills; their summit craters are in `craters`.
     { at: [3450, 1420], rx: 110, ry: 110, height: 55 },
     { at: [3620, 2000], rx: 140, ry: 140, height: 75 },
@@ -397,51 +471,57 @@ export const mapLayout: MapLayout = {
     // The butte, between the hills and the crater's rim: Percy cannot see past it to choose a way round.
     { at: [-605, 644], radius: 276, eastRadius: 109, top: 112 },
     // The rock tower, on the north bank of the canyon, its cap below the rim.
-    { at: [480, 1910], radius: 65, top: 144, terraced: true },
+    { at: [480, 1910], radius: 65, top: 158, terraced: true },
   ],
+  // What is left of the plateau's lower beds, thickest near the edge it wore back from. The tops
+  // stand at three levels, +58, +82 and +113 m, where hard beds held up the rest.
   hills: [
     // Round the flats and the pad: worn remnants, near enough to make a skyline.
-    { at: [345, 610], rx: 175, ry: 105, yaw: 0.5, height: 66, crag: 0.6, seed: 11 },
-    { at: [610, 215], rx: 215, ry: 130, yaw: -0.35, height: 88, crag: 0.75, seed: 12 },
-    { at: [420, -345], rx: 165, ry: 95, yaw: 0.25, height: 52, crag: 0.4, seed: 13 },
-    { at: [-395, -350], rx: 190, ry: 110, yaw: -0.3, height: 74, crag: 0.65, seed: 14 },
-    { at: [-840, -190], rx: 150, ry: 90, yaw: 0.6, height: 48, crag: 0.45, seed: 15 },
-    { at: [90, -470], rx: 120, ry: 70, yaw: -0.15, height: 30, crag: 0.3, seed: 16 },
+    { at: [345, 610], rx: 175, ry: 105, yaw: 0.5, height: 70, crag: 0.6, seed: 11 },
+    { at: [610, 215], rx: 215, ry: 130, yaw: -0.35, height: 99, crag: 0.75, seed: 12 },
+    { at: [905, 640], rx: 165, ry: 95, yaw: 0.25, height: 42, crag: 0.4, seed: 13 },
+    { at: [-395, -350], rx: 190, ry: 110, yaw: -0.3, height: 54, crag: 0.65, seed: 14 },
+    { at: [-760, 2400], rx: 150, ry: 90, yaw: 0.6, height: 52, crag: 0.45, seed: 15 },
+    { at: [1430, 400], rx: 120, ry: 70, yaw: -0.15, height: 34, crag: 0.3, seed: 16 },
     { at: [300, 300], rx: 78, ry: 46, yaw: 0.9, height: 22, crag: 0.5, seed: 17 },
-    { at: [745, 545], rx: 120, ry: 78, yaw: 0.1, height: 44, crag: 0.55, seed: 18 },
+    { at: [745, 545], rx: 120, ry: 78, yaw: 0.1, height: 42, crag: 0.55, seed: 18 },
     // The hills, and the drive on to the dunes.
-    { at: [95, 830], rx: 150, ry: 88, yaw: -0.45, height: 58, crag: 0.7, seed: 21 },
+    { at: [95, 830], rx: 150, ry: 88, yaw: -0.45, height: 54, crag: 0.7, seed: 21 },
     { at: [-55, 960], rx: 84, ry: 52, yaw: 0.4, height: 27, crag: 0.45, seed: 22 },
     { at: [-395, 1330], rx: 74, ry: 44, yaw: 0.2, height: 20, crag: 0.5, seed: 23 },
     // North and west of the crater.
     { at: [-1450, 1245], rx: 112, ry: 68, yaw: -0.2, height: 40, crag: 0.6, seed: 31 },
-    { at: [-1720, 1220], rx: 190, ry: 115, yaw: 0.55, height: 82, crag: 0.7, seed: 32 },
+    { at: [-1720, 1220], rx: 190, ry: 115, yaw: 0.55, height: 94, crag: 0.7, seed: 32 },
     { at: [-1950, 1075], rx: 150, ry: 100, yaw: 1.2, height: 64, crag: 0.5, seed: 33 },
     // The shore. Its clay foot and pale cap are the lake's story (mission "The lake's edge").
     { name: 'Shore hill', at: [-1150, 1455], rx: 142, ry: 92, yaw: 0.2, height: 46, crag: 0.55, seed: 41 },
-    { at: [-1390, 1640], rx: 210, ry: 125, yaw: -0.4, height: 92, crag: 0.8, seed: 42 },
-    { at: [-1000, 1790], rx: 165, ry: 100, yaw: 0.3, height: 62, crag: 0.6, seed: 43 },
-    { at: [-1200, 2060], rx: 240, ry: 150, yaw: 0.15, height: 112, crag: 0.75, seed: 44 },
-    { at: [-590, 2090], rx: 200, ry: 120, yaw: -0.5, height: 84, crag: 0.65, seed: 45 },
+    { at: [-1390, 1640], rx: 210, ry: 125, yaw: -0.4, height: 89, crag: 0.8, seed: 42 },
+    { at: [-1000, 1790], rx: 165, ry: 100, yaw: 0.3, height: 60, crag: 0.6, seed: 43, dip: { from: 26, to: 56, toward: 2.95, slope: 0.36 } },
+    { at: [-1200, 2060], rx: 240, ry: 150, yaw: 0.15, height: 83, crag: 0.75, seed: 44 },
+    { at: [-660, 2080], rx: 200, ry: 120, yaw: -0.5, height: 52, crag: 0.65, seed: 45, dip: { from: 28, to: 57, toward: 2.35, slope: 0.4 } },
     // The delta's front, cut off from the rest by the wind. River mud slid down its face into deep water.
     {
       name: 'Delta hill', at: [-745, 1745], rx: 128, ry: 78, yaw: -0.3, height: 58, crag: 0.8, seed: 46,
       dip: { from: 26, to: 56, toward: 3.4, slope: 0.42 },
     },
+    // More of the same front, fanning out from the canyon's mouth, all planed off at one level.
+    { at: [-458, 1812], rx: 78, ry: 46, yaw: 0.7, height: 54, crag: 0.75, seed: 47, dip: { from: 27, to: 56, toward: 2.4, slope: 0.4 } },
+    { at: [-905, 1985], rx: 96, ry: 58, yaw: -0.5, height: 54, crag: 0.6, seed: 48, dip: { from: 27, to: 56, toward: 2.7, slope: 0.34 } },
+    { at: [-400, 1985], rx: 66, ry: 42, yaw: 0.2, height: 44, crag: 0.7, seed: 49, dip: { from: 28, to: 57, toward: 2.1, slope: 0.42 } },
     // Out on the plain below the scarp.
-    { at: [610, 800], rx: 140, ry: 82, yaw: -0.2, height: 46, crag: 0.5, seed: 51 },
+    { at: [610, 800], rx: 140, ry: 82, yaw: -0.2, height: 43, crag: 0.5, seed: 51 },
     { at: [1130, 330], rx: 230, ry: 140, yaw: 0.3, height: 96, crag: 0.7, seed: 52 },
-    { at: [1560, 60], rx: 170, ry: 100, yaw: -0.5, height: 58, crag: 0.55, seed: 53 },
+    { at: [1560, 60], rx: 170, ry: 100, yaw: -0.5, height: 59, crag: 0.55, seed: 53 },
     // On the plateau: the last of the beds that once lay over it.
-    { at: [780, 2290], rx: 190, ry: 115, yaw: 0.25, height: 58, crag: 0.7, seed: 61 },
-    { at: [1210, 2260], rx: 150, ry: 92, yaw: -0.4, height: 44, crag: 0.6, seed: 62 },
+    { at: [780, 2290], rx: 190, ry: 115, yaw: 0.25, height: 57, crag: 0.7, seed: 61 },
+    { at: [1210, 2260], rx: 150, ry: 92, yaw: -0.4, height: 53, crag: 0.6, seed: 62 },
     { at: [1130, 1230], rx: 135, ry: 82, yaw: 0.5, height: 38, crag: 0.6, seed: 63 },
-    { at: [1880, 2160], rx: 165, ry: 98, yaw: 0.1, height: 52, crag: 0.7, seed: 64 },
-    { at: [1905, 1420], rx: 170, ry: 104, yaw: -0.25, height: 56, crag: 0.7, seed: 65 },
-    { at: [2330, 1330], rx: 105, ry: 64, yaw: 0.7, height: 30, crag: 0.5, seed: 66 },
-    { at: [2480, 2130], rx: 180, ry: 110, yaw: -0.3, height: 60, crag: 0.75, seed: 67 },
-    { at: [2905, 1790], rx: 150, ry: 92, yaw: 0.35, height: 47, crag: 0.6, seed: 68 },
-    { at: [2330, 1050], rx: 140, ry: 86, yaw: 0.2, height: 42, crag: 0.55, seed: 69 },
+    { at: [1880, 2160], rx: 165, ry: 98, yaw: 0.1, height: 55, crag: 0.7, seed: 64 },
+    { at: [1905, 1420], rx: 170, ry: 104, yaw: -0.25, height: 57, crag: 0.7, seed: 65 },
+    { at: [2330, 1330], rx: 105, ry: 64, yaw: 0.7, height: 40, crag: 0.5, seed: 66 },
+    { at: [2480, 2130], rx: 180, ry: 110, yaw: -0.3, height: 47, crag: 0.75, seed: 67 },
+    { at: [2905, 1790], rx: 150, ry: 92, yaw: 0.35, height: 35, crag: 0.6, seed: 68 },
+    { at: [2330, 1050], rx: 140, ry: 86, yaw: 0.2, height: 40, crag: 0.55, seed: 69 },
   ],
   craters: [
     // A chain on the flats, thrown out by the big impact.
@@ -460,6 +540,15 @@ export const mapLayout: MapLayout = {
     { at: [3450, 1420], radius: 25, depth: 12, rim: 2 },
     { at: [3620, 2000], radius: 32, depth: 15, rim: 2 },
     { at: [3950, 1980], radius: 22, depth: 10, rim: 2 },
+    // The throats of the bigger rootless cones, and of the springs.
+    { at: [2846, 1931], radius: 7, depth: 2.6, rim: 0.3 },
+    { at: [2884, 1957], radius: 9, depth: 3.4, rim: 0.4 },
+    { at: [2921, 1921], radius: 6, depth: 2.2, rim: 0.3 },
+    { at: [2966, 1941], radius: 7.5, depth: 2.8, rim: 0.3 },
+    { at: [2899, 2003], radius: 5.5, depth: 1.9, rim: 0.2 },
+    { at: [3012, 1917], radius: 5, depth: 1.7, rim: 0.2 },
+    { at: [2292, 1794], radius: 5.5, depth: 1.4, rim: 0.2 },
+    { at: [2171, 1809], radius: 4.5, depth: 1.1, rim: 0.15 },
     // The volcano's summit crater and vent are in `volcano`.
   ],
   dunes: [
@@ -493,16 +582,16 @@ export const mapLayout: MapLayout = {
       stations: [
         { at: [-360, 1560], floor: 14, halfWidth: 110, rimHalfWidth: 235, rim: 27 },
         { at: [-160, 1600], floor: 16, halfWidth: 65, rimHalfWidth: 160, rim: 95 },
-        { at: [100, 1660], floor: 20, halfWidth: 60, rimHalfWidth: 160, rim: 95 },
-        { at: [300, 1770], floor: 26, halfWidth: 70, rimHalfWidth: 190, rim: 129 },
+        { at: [100, 1660], floor: 20, halfWidth: 60, rimHalfWidth: 160, rim: 97 },
+        { at: [300, 1770], floor: 26, halfWidth: 70, rimHalfWidth: 190, rim: 120 },
         // The channel passes south of the rock tower.
-        { at: [480, 1840], floor: 32, halfWidth: 110, rimHalfWidth: 250, rim: 159 },
+        { at: [480, 1840], floor: 32, halfWidth: 110, rimHalfWidth: 250, rim: 172 },
         // The wide bend.
-        { at: [700, 1800], floor: 38, halfWidth: 150, rimHalfWidth: 320, rim: 197 },
-        { at: [880, 1730], floor: 42, halfWidth: 154, rimHalfWidth: 296, rim: 227 },
+        { at: [700, 1800], floor: 38, halfWidth: 150, rimHalfWidth: 320, rim: 184 },
+        { at: [880, 1730], floor: 42, halfWidth: 154, rimHalfWidth: 296, rim: 200 },
         // The Narrows.
-        { at: [1030, 1830], floor: 48, halfWidth: 14, rimHalfWidth: 106, rim: 253 },
-        { at: [1200, 1930], floor: 53, halfWidth: 12, rimHalfWidth: 94, rim: 282 },
+        { at: [1030, 1830], floor: 48, halfWidth: 14, rimHalfWidth: 103, rim: 252 },
+        { at: [1200, 1930], floor: 53, halfWidth: 12, rimHalfWidth: 94, rim: 288 },
         { at: [1380, 1890], floor: 57, halfWidth: 12, rimHalfWidth: 102, rim: 290 },
         { at: [1460, 1900], floor: 60, halfWidth: 12, rimHalfWidth: 108, rim: 290 },
         // The 25 m dry fall and the plunge basin.
@@ -512,10 +601,19 @@ export const mapLayout: MapLayout = {
         { at: [1640, 1990], floor: 90, halfWidth: 48, rimHalfWidth: 144, rim: 290 },
         { at: [1685, 1982], floor: 120, halfWidth: 26, rimHalfWidth: 120, rim: 290 },
         { at: [1710, 1960], floor: 176, halfWidth: 19, rimHalfWidth: 111, rim: 290 },
-        { at: [1760, 1920], floor: 190, halfWidth: 23, rimHalfWidth: 88, rim: 290 },
-        { at: [1790, 1924], floor: 241, halfWidth: 11, rimHalfWidth: 68, rim: 290 },
-        { at: [1850, 1900], floor: 270, halfWidth: 9, rimHalfWidth: 47, rim: 290 },
-        { at: [1900, 1880], floor: 285, halfWidth: 6, rimHalfWidth: 23, rim: 290 },
+        { at: [1760, 1920], floor: 202, halfWidth: 23, rimHalfWidth: 88, rim: 290 },
+        { at: [1790, 1924], floor: 262, halfWidth: 13, rimHalfWidth: 78, rim: 291 },
+        // Above the falls the river had cut only a shallow valley, winding down from the east past
+        // the springs. The last lava buried the rest of it.
+        { at: [1860, 1893], floor: 265, halfWidth: 18, rimHalfWidth: 92, rim: 292 },
+        { at: [1960, 1899], floor: 268, halfWidth: 26, rimHalfWidth: 104, rim: 294 },
+        { at: [2060, 1950], floor: 271, halfWidth: 30, rimHalfWidth: 104, rim: 296 },
+        { at: [2170, 1974], floor: 274, halfWidth: 25, rimHalfWidth: 92, rim: 297 },
+        { at: [2280, 1944], floor: 278, halfWidth: 26, rimHalfWidth: 88, rim: 299 },
+        { at: [2390, 1926], floor: 282, halfWidth: 22, rimHalfWidth: 76, rim: 299 },
+        { at: [2500, 1966], floor: 286, halfWidth: 20, rimHalfWidth: 66, rim: 300 },
+        { at: [2610, 1990], floor: 290, halfWidth: 16, rimHalfWidth: 54, rim: 300 },
+        { at: [2710, 1962], floor: 294, halfWidth: 11, rimHalfWidth: 40, rim: 300 },
       ],
     },
     {
@@ -523,10 +621,10 @@ export const mapLayout: MapLayout = {
       name: 'Side canyon',
       axis: 'north',
       stations: [
-        { at: [822, 1412], floor: 210, halfWidth: 4, rimHalfWidth: 18, rim: 219 },
-        { at: [815, 1450], floor: 140, halfWidth: 10, rimHalfWidth: 40, rim: 216 },
-        { at: [800, 1600], floor: 62, halfWidth: 18, rimHalfWidth: 60, rim: 214 },
-        { at: [776, 1740], floor: 40, halfWidth: 9, rimHalfWidth: 49, rim: 210 },
+        { at: [822, 1412], floor: 177, halfWidth: 4, rimHalfWidth: 18, rim: 184 },
+        { at: [815, 1450], floor: 128, halfWidth: 10, rimHalfWidth: 40, rim: 184 },
+        { at: [800, 1600], floor: 62, halfWidth: 18, rimHalfWidth: 60, rim: 184 },
+        { at: [776, 1740], floor: 40, halfWidth: 9, rimHalfWidth: 49, rim: 184 },
       ],
     },
     {
@@ -534,21 +632,21 @@ export const mapLayout: MapLayout = {
       name: 'North fork',
       axis: 'north',
       stations: [
-        { at: [652, 1815], floor: 37, halfWidth: 8, rimHalfWidth: 52, rim: 189 },
+        { at: [652, 1815], floor: 37, halfWidth: 8, rimHalfWidth: 52, rim: 184 },
         { at: [625, 1950], floor: 55, halfWidth: 17, rimHalfWidth: 98, rim: 184 },
-        { at: [606, 2045], floor: 72, halfWidth: 13, rimHalfWidth: 105, rim: 181 },
-        { at: [550, 2150], floor: 121, halfWidth: 6, rimHalfWidth: 71, rim: 171 },
-        { at: [574, 2250], floor: 171, halfWidth: 3, rimHalfWidth: 29, rim: 175 },
+        { at: [606, 2045], floor: 72, halfWidth: 13, rimHalfWidth: 105, rim: 184 },
+        { at: [550, 2150], floor: 117, halfWidth: 6, rimHalfWidth: 71, rim: 184 },
+        { at: [596, 2232], floor: 163, halfWidth: 3, rimHalfWidth: 29, rim: 176 },
       ],
     },
     {
       name: 'Hanging valley',
       axis: 'north',
       stations: [
-        { at: [902, 1820], floor: 60, halfWidth: 7, rimHalfWidth: 48, rim: 230 },
-        { at: [925, 1915], floor: 103, halfWidth: 11, rimHalfWidth: 88, rim: 235 },
-        { at: [948, 2010], floor: 167, halfWidth: 9, rimHalfWidth: 72, rim: 239 },
-        { at: [932, 2110], floor: 228, halfWidth: 3, rimHalfWidth: 34, rim: 236 },
+        { at: [902, 1820], floor: 58, halfWidth: 7, rimHalfWidth: 48, rim: 188 },
+        { at: [925, 1915], floor: 90, halfWidth: 11, rimHalfWidth: 88, rim: 185 },
+        { at: [948, 2010], floor: 134, halfWidth: 9, rimHalfWidth: 72, rim: 186 },
+        { at: [932, 2110], floor: 177, halfWidth: 3, rimHalfWidth: 34, rim: 186 },
       ],
     },
     {
@@ -556,10 +654,10 @@ export const mapLayout: MapLayout = {
       axis: 'north',
       stations: [
         { at: [1065, 1490], floor: 250, halfWidth: 3, rimHalfWidth: 24, rim: 259 },
-        { at: [1030, 1550], floor: 196, halfWidth: 8, rimHalfWidth: 59, rim: 253 },
-        { at: [1020, 1620], floor: 137, halfWidth: 12, rimHalfWidth: 76, rim: 251 },
-        { at: [956, 1690], floor: 57, halfWidth: 10, rimHalfWidth: 65, rim: 240 },
-        { at: [927, 1750], floor: 44, halfWidth: 6, rimHalfWidth: 38, rim: 235 },
+        { at: [1030, 1550], floor: 196, halfWidth: 8, rimHalfWidth: 59, rim: 250 },
+        { at: [1020, 1620], floor: 137, halfWidth: 12, rimHalfWidth: 76, rim: 247 },
+        { at: [956, 1690], floor: 57, halfWidth: 10, rimHalfWidth: 65, rim: 223 },
+        { at: [927, 1750], floor: 44, halfWidth: 6, rimHalfWidth: 38, rim: 208 },
       ],
     },
     {
@@ -577,11 +675,11 @@ export const mapLayout: MapLayout = {
   // cone reaches their height, on the west and south flanks, about every 150 m of climb.
   volcano: {
     at: [5000, 1700],
-    baseRadius: 1300,
-    spread: 420,
+    baseRadius: 1330,
+    spread: 430,
     top: 1000,
-    profile: 1.6,
-    roughness: 27,
+    profile: 1.36,
+    roughness: 15,
     gullies: 17,
     craterRadius: 160,
     craterDepth: 105,
@@ -589,10 +687,10 @@ export const mapLayout: MapLayout = {
     ventRadius: 15,
     ventDepth: 35,
     ledges: [
-      { name: 'First ledge', at: [3953, 1515], radius: 45, top: 450 },
-      { name: 'Second ledge', at: [4398, 1278], radius: 40, top: 600 },
-      { name: 'Third ledge', at: [4752, 1270], radius: 35, top: 750 },
-      { name: 'Fourth ledge', at: [4944, 1383], radius: 30, top: 880 },
+      { name: 'First ledge', at: [3906, 1507], radius: 45, top: 442 },
+      { name: 'Second ledge', at: [4300, 1209], radius: 40, top: 566 },
+      { name: 'Third ledge', at: [4692, 1166], radius: 35, top: 710 },
+      { name: 'Fourth ledge', at: [4931, 1308], radius: 30, top: 842 },
       // A level spot on the crater's south rim, where the climb ends.
       { name: 'Summit rim', at: [5000, 1545], radius: 24, top: 1000 },
     ],
@@ -669,7 +767,7 @@ export const mapLayout: MapLayout = {
     wall: 2,
     floor: 285,
     ceiling: 297,
-    outletDrop: 48,
+    outletDrop: 52,
     chokeLength: 40,
     branches: [
       // Tall and narrow: an older channel round the west of the bend.
@@ -694,6 +792,62 @@ export const mapLayout: MapLayout = {
       { at: [2862, 1035], radius: 1.1 },
     ],
   },
+  lavaSheet: {
+    outline: [
+      [2560, 700], [2430, 790], [2330, 870], [2235, 960], [2300, 1090], [2240, 1240], [2310, 1390], [2275, 1520],
+      [2320, 1650], [2450, 1730], [2620, 1800], [2760, 1880], [2775, 1975], [2690, 2060], [2590, 2150],
+      [2560, 2290], [2690, 2420], [2900, 2530], [3300, 2640], [3650, 2500], [3650, 800], [3300, 720],
+      [3060, 800], [2880, 740], [2700, 770],
+    ],
+    thickness: 7,
+    windows: [{ at: [2800, 1300], radius: 92 }],
+    ramp: { at: [2345, 1640], radius: 150 },
+    mouth: { at: [2540, 712], radius: 58 },
+    under: { from: 3120, to: 3480 },
+  },
+  plainFlows: [
+    {
+      // What came out of the tube ran on down the slope and stopped on the plain.
+      name: 'Tube flow',
+      points: [[2541, 722], [2538, 640], [2536, 560], [2558, 470], [2528, 385], [2560, 300], [2530, 215], [2495, 130], [2440, 60]],
+      halfWidths: [12, 14, 17, 22, 29, 41, 58, 66, 44],
+      thickness: 8,
+    },
+    {
+      name: 'Tube flow, east lobe',
+      points: [[2556, 330], [2620, 250], [2690, 175], [2745, 95]],
+      halfWidths: [22, 38, 50, 36],
+      thickness: 7,
+    },
+  ],
+  oldRiver: [
+    {
+      // Out of the canyon and under the dunes.
+      points: [[-352, 1548], [-398, 1470], [-352, 1392], [-296, 1318], [-318, 1232], [-296, 1090], [-352, 1010], [-452, 930]],
+      halfWidth: 13,
+      height: 2.6,
+    },
+    // Between the hills and the butte only a stony strip is left, past the pebble patch.
+    { points: [[-420, 962], [-468, 912], [-502, 868], [-478, 792], [-428, 728], [-446, 652], [-398, 566], [-350, 530]], halfWidth: 14, height: 0.4 },
+    // Out on the flats.
+    { points: [[-366, 540], [-322, 508], [-292, 436], [-206, 424], [-62, 424], [42, 474]], halfWidth: 13, height: 2.6 },
+    { points: [[-330, 512], [-388, 446], [-370, 384], [-424, 322], [-520, 306]], halfWidth: 7, height: 1.5 },
+    // Older courses to the west, over the delta's foot.
+    { points: [[-352, 1548], [-470, 1590], [-566, 1560], [-660, 1592], [-790, 1568], [-880, 1604], [-1010, 1588]], halfWidth: 8, height: 1.8 },
+    { points: [[-566, 1560], [-640, 1500], [-742, 1486], [-830, 1430], [-905, 1390]], halfWidth: 6, height: 1.3 },
+  ],
+  sinter: [
+    { points: [[2232, 1806], [2222, 1838], [2240, 1866], [2226, 1892]], halfWidths: [44, 40, 34, 20] },
+    { points: [[2292, 1798], [2308, 1828], [2292, 1858]], halfWidths: [30, 28, 16] },
+    { points: [[2171, 1812], [2158, 1838], [2176, 1868], [2160, 1896]], halfWidths: [26, 27, 22, 12] },
+    { points: [[2344, 1788], [2356, 1812]], halfWidths: [21, 13] },
+    { points: [[2120, 1821], [2112, 1840]], halfWidths: [16, 11] },
+  ],
+  shorelines: [
+    { level: 58, band: 8, strength: 0.75 },
+    // A shorter stand, on the way down.
+    { level: 44, band: 5, strength: 0.4 },
+  ],
   swell: { wavelength: 560, amplitude: 5.5 },
 }
 
@@ -731,7 +885,7 @@ export const routeWaypoints: readonly PlanPoint[] = [
   // Lava tube camp, overlooking the approaches to the two skylights.
   [2664, 1448],
   // Through the foothills to the relay ridge.
-  [3693, 1772],
+  [3657, 1733],
 ]
 
 /**
@@ -763,7 +917,7 @@ export const routeStops: readonly { name: string; at: PlanPoint }[] = [
   { name: '7 · Canyon head', at: [1540, 1770] },
   { name: '8 · Hot springs', at: [2200, 1750] },
   { name: '9 · Lava tube', at: [2664, 1448] },
-  { name: '10 · Foothills camp', at: [3693, 1772] },
+  { name: '10 · Foothills camp', at: [3657, 1733] },
 ]
 
 /** Flight from the crater's rim down to the floor. Full terrain follows it; it is not painted in the world. */
@@ -774,11 +928,11 @@ export const quarryFlight: readonly PlanPoint[] = [
 
 /** Dashed climb up the volcano by its ledges. */
 export const cinderMonsFlight: readonly PlanPoint[] = [
-  [3693, 1772],
-  [3953, 1515],
-  [4398, 1278],
-  [4752, 1270],
-  [4944, 1383],
+  [3657, 1733],
+  [3906, 1507],
+  [4300, 1209],
+  [4692, 1166],
+  [4931, 1308],
   [5000, 1520],
 ]
 
@@ -801,13 +955,14 @@ export const mapLabels: readonly { name: string; at: PlanPoint; minor?: boolean 
   { name: 'Wide bend', at: [790, 1850], minor: true },
   { name: 'Sand bar', at: [835, 1743], minor: true },
   { name: 'Narrows', at: [1200, 1930], minor: true },
-  { name: 'Plunge pool', at: [1515, 1932], minor: true },
+  { name: 'Plunge pool', at: [1551, 1953], minor: true },
+  { name: 'Upper valley', at: [2340, 1936], minor: true },
   { name: 'Hot springs', at: [2230, 1800], minor: true },
   { name: 'Plateau', at: [2700, 2100] },
   { name: 'First skylight', at: [2705, 1020], minor: true },
   { name: 'Second skylight', at: [3000, 1155], minor: true },
   { name: 'Ice patch', at: [3075, 1175], minor: true },
-  { name: 'Lake outlet', at: [2540, 746], minor: true },
+  { name: 'Tube mouth', at: [2540, 746], minor: true },
   { name: 'Cave-in', at: [3155, 1232], minor: true },
   { name: 'Foothills', at: [3500, 2250] },
   { name: 'Volcano', at: [5000, 1700] },

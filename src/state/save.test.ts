@@ -65,6 +65,13 @@ describe('save store', () => {
       expect(onCurrentRoute(saved(6, (2648.82 + 5674.98) / 2)).rover.distance).toBeCloseTo((d[6] + d[7]) / 2, 3)
     })
 
+    it('keeps its place from the route before the plateau had benches', () => {
+      const before = (stop: number, distance: number) => ({ ...saved(stop, distance), routeLength: 7774.281 })
+      expect(onCurrentRoute(before(7, 5308.17)).rover.distance).toBe(d[7])
+      expect(onCurrentRoute(before(10, 7774.28)).rover.distance).toBe(d[10])
+      expect(onCurrentRoute(before(8, (5996.54 + 6557.98) / 2)).rover.distance).toBeCloseTo((d[8] + d[9]) / 2, 3)
+    })
+
     it('moves once, and leaves a save from this route alone', () => {
       const once = onCurrentRoute(saved(7, 5900))
       expect(onCurrentRoute(once)).toBe(once)

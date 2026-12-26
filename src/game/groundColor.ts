@@ -6,7 +6,7 @@
 import { Color } from 'three'
 import { boulderTrack, siteStains, sites, type SiteStain } from '../config/sites.ts'
 import type { MapLayout } from '../config/map.ts'
-import { channelGravel, compileMap, hillCover, polygonDistance, quarryInset, regionWeight, rippleShade, type HillCover } from './map.ts'
+import { channelGravel, compileMap, hillCover, oldRiverShade, polygonDistance, quarryInset, regionWeight, rippleShade, sinterShade, type HillCover } from './map.ts'
 import { fbm } from './noise.ts'
 import { bedrockTintAt } from './outcrops.ts'
 import { furrowShade, mineralShade, trackShade } from './siteGround.ts'
@@ -46,6 +46,9 @@ const tints = {
   flow: new Color('#36383b'),
   /** The frozen flows, and the dust lying in them. */
   lava: new Color('#2c2e32'),
+  /** The old river's cemented bed, and the hot springs' silica. */
+  gravel: new Color('#6a5344'),
+  sinter: new Color('#cdbb9f'),
   silted: new Color('#665850'),
   /** Dust-devil tracks and the boulder's furrow: darker ground where the dust is gone. */
   scoured: new Color('#4a3427'),
@@ -220,9 +223,12 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
   const dz = z - map.volcano.p.z
   const radius = Math.hypot(dx, dz)
   const volcanoReach = radius / volcanoFoot(dx / (radius || 1), dz / (radius || 1), map.volcano)
-  volcanic = Math.max(volcanic, 1 - smoothstep(1, 1.22, volcanoReach))
+  volcanic = Math.max(volcanic, 1 - smoothstep(0.94, 1.3, volcanoReach + 0.2 * fbm(x, z, 260, 3, 990)))
+  const onLava = lavaAt(x, z, map.volcano.lava, lava)
+  const buried = onLava ? lava.cover : 0
+  volcanic = Math.max(volcanic, buried)
   // Tongues of scree and dust overlap where the cone meets the plain.
-  const cone = volcanoReach > 1.2 ? 0 : 1 - smoothstep(0.88, 1.05, volcanoReach + 0.16 * fbm(x, z, 170, 3, 988))
+  const cone = volcanoReach > 1.25 ? 0 : 1 - smoothstep(0.74, 1.06, volcanoReach + 0.3 * fbm(x, z, 210, 3, 988) + 0.12 * fbm(x, z, 48, 2, 991))
   if (volcanic > 0) {
     // Rusty fines collect on gentler ground. Fractured basalt shows on
     // steep slopes, with patchy exposure instead of horizontal bedding.
@@ -254,11 +260,16 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
     vertex.b *= 1 + 0.28 * ash
   }
 
-  if (volcanoReach < 1.7 && lavaAt(x, z, map.volcano.lava, lava) && lava.cover > 0) {
+  // volcanoHeight has read other flows since.
+  if (onLava && lavaAt(x, z, map.volcano.lava, lava) && lava.cover > 0) {
     // Bare dark rock on the crests, with blown dust caught between the bands.
-    const caught = smoothstep(0.1, 0.8, 0.3 - 0.5 * lava.band + 1.1 * fbm(x, z, 75, 3, 989))
-    monsColor.copy(tints.lava).lerp(tints.silted, 0.66 * caught).multiplyScalar(1 + 0.16 * lava.band)
-    vertex.lerp(monsColor, lava.cover * 0.94)
+    // Out on the level sheet it has buried most of the rock. The broken edges stay bare.
+    const sheet = lava.sheet > 0 && lava.height === 0 ? smoothstep(0.75, 1, lava.sheet / layout.lavaSheet.thickness) * (1 - smoothstep(0.1, 0.35, slope)) : 0
+    const caught = smoothstep(0.1, 0.8, 0.3 + 0.38 * sheet - (0.5 - 0.3 * sheet) * lava.band + 1.1 * fbm(x, z, 75, 3, 989))
+    monsColor.copy(tints.lava).lerp(tints.silted, (0.66 + 0.2 * sheet) * caught).multiplyScalar(1 + 0.16 * lava.band)
+    // Thin and dusty where a flow leaves its vent, so its margins don't stand out as two dark lines.
+    const grown = lava.sheet > 0 && lava.height === 0 ? 1 : smoothstep(30, 120, lava.along)
+    vertex.lerp(monsColor, lava.cover * 0.94 * grown)
   }
 
   for (const mound of tone.mounds) {
@@ -284,11 +295,18 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
     vertex.lerp(tints.troughs, 0.38 * ripple.cover * (1 - ripple.crest))
     vertex.lerp(tints.crests, 0.7 * ripple.cover * smoothstep(0.25, 0.8, ripple.crest))
   }
-  if (slope < 0.28) vertex.lerp(tints.scoured, 0.68 * channelGravel(x, z, height, map))
+  const oldBed = oldRiverShade(x, z, map)
+  // Cemented gravel, darker than the dust round it, with a stony strip where the ridge is gone.
+  if (oldBed.cover > 0) vertex.lerp(tints.gravel, oldBed.cover * (0.2 + 0.42 * oldBed.stands) * (0.75 + 0.5 * fbm(x, z, 21, 3, 768)))
+  const silica = sinterShade(x, z, map)
+  if (silica > 0) vertex.lerp(tints.sinter, silica * (0.36 + 0.5 * fbm(x, z, 12, 3, 794)))
+  // Above the falls the old soft-sided valley is mostly dust.
+  if (slope < 0.28) vertex.lerp(tints.scoured, 0.68 * channelGravel(x, z, height, map) * (1 - 0.65 * smoothstep(1790, 1900, x)))
 
   // The sedimentary layers disappear under the volcanic table east of the canyon head.
   const head = map.canyons[0]?.stations.at(-1)
   plateau *= head ? 1 - smoothstep(head.p.x, head.p.x + 230, x) : 0
+  plateau *= 1 - buried
   // The layered hills are the same beds, left standing out on the plain.
   plateau = Math.max(plateau, hillCover(x, z, map, hill).cover * (1 - 0.65 * volcanic))
   // Dust settles on rubble and tilted benches, with bare rock showing through

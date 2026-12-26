@@ -133,7 +133,7 @@ Rules in `src/game/radar.ts`, what is underground in `src/game/survey.ts`, surve
 
 | Survey | Mission | What she follows |
 | --- | --- | --- |
-| `polygon-ice` | Cracked ground | The edge of a sheet of ice 1–2 m down, all the way round (about 300 m), so it can be joined anywhere and flown either way. It wanders off the shape of the cracked ground |
+| `polygon-ice` | Cracked ground | The edge of a sheet of ice about 7.5 m down, all the way round (about 300 m), so it can be joined anywhere and flown either way. It wanders off the shape of the cracked ground |
 | `tube-ice` | Ice underground | About 60 m of the tube's floor. The ice is thickest at the patch she drills |
 | `foothills-hollows` | Through the lava | Four hollow tubes of about 50 m, weaving across Percy's planned track, which is dashed on the ground meanwhile. Solid rock between them |
 
@@ -217,7 +217,7 @@ A descent into a bowl and a climb out. Percy parks on the lip; the wall is in st
 | --- | --- | --- | --- | --- |
 | The crater wall | `wall-strata` | Cliff under the rim; Lower slope, near the floor |  | 30 |
 | Hematite nodules | `hematite-nodules` | Scoop the nodules; analysis: hematite nodules | Sample scoop | 30 |
-| The oldest mud | `quarry-floor` | Hover low to clear the dust; Drill the floor; analysis: crater floor mud | Drill sampler | 45 |
+| The oldest mud | `quarry-floor` | Hover low to clear the dust; Drill the bed at the foot of the wall; analysis: crater wall mudstone | Drill sampler | 45 |
 | Dust devil | `dust-devil` | **Urgent.** Whole column; Low close-up (6 s clip) | find `dust-devil` | 24 |
 
 ## 4 · The lake shore: How deep was the lake?
@@ -245,7 +245,7 @@ The set piece. At least two flights up the canyon, charging on the sand bar. Per
 | --- | --- | --- | --- | --- |
 | The canyon mouth | `the-gate` | Entrance walls |  | 32 |
 | A way up | `stair-scout` | Marker on the ramp middle; Marker at the ramp top | Winch | 26 |
-| The river, layer by layer | `canyon-section` | Land on the sand bar; Lowest beds (5–40 m); Middle beds (45–90 m); Top beds (110–170 m) |  | 55 |
+| The river, layer by layer | `canyon-section` | Land on the sand bar; Lowest beds (5–30 m); Middle beds (35–60 m); Top beds (70–110 m) |  | 55 |
 | White veins | `gypsum-veins` | Drill a gypsum vein; analysis: gypsum | Drill sampler | 16 |
 | The rock tower | `the-temple` | Reading on the cap | Spectrometer | 30 |
 | Percy on the ramp | `percy-stair` | Percy on the ramp (8 s clip) |  | 18 |

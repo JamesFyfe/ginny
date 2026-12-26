@@ -18,16 +18,29 @@ export function hillMap() {
   const height = Math.ceil((maxZ - minZ) / step)
   const data = new Uint16Array(width * height * 4)
   const sample: HillCover = { cover: 0, dip: 0, from: 0, to: 0 }
-  for (let j = 0; j < height; j++) {
-    for (let i = 0; i < width; i++) {
-      hillCover(minX + (i + 0.5) * step, minZ + (j + 0.5) * step, map, sample)
-      if (!sample.cover) continue
-      const k = (j * width + i) * 4
-      data[k] = DataUtils.toHalfFloat(sample.cover)
-      data[k + 1] = DataUtils.toHalfFloat(sample.dip)
-      data[k + 2] = DataUtils.toHalfFloat(sample.from)
-      data[k + 3] = DataUtils.toHalfFloat(sample.to)
-    }
+  const read = (i: number, j: number) => {
+    hillCover(minX + (i + 0.5) * step, minZ + (j + 0.5) * step, map, sample)
+    if (!sample.cover) return
+    const k = (j * width + i) * 4
+    data[k] = DataUtils.toHalfFloat(sample.cover)
+    data[k + 1] = DataUtils.toHalfFloat(sample.dip)
+    data[k + 2] = DataUtils.toHalfFloat(sample.from)
+    data[k + 3] = DataUtils.toHalfFloat(sample.to)
+  }
+  // Most of the map is open ground. Look at every other point, as on a chessboard, then at whatever lies
+  // next to a hill, until all its edge is found.
+  const seen = new Uint8Array(width * height)
+  const next: number[] = []
+  const look = (i: number, j: number) => {
+    if (i < 0 || j < 0 || i >= width || j >= height || seen[j * width + i]) return
+    seen[j * width + i] = 1
+    read(i, j)
+    if (data[(j * width + i) * 4]) next.push(i, j)
+  }
+  for (let j = 0; j < height; j++) for (let i = j & 1; i < width; i += 2) look(i, j)
+  while (next.length) {
+    const j = next.pop()!, i = next.pop()!
+    for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) look(i + di, j + dj)
   }
   const texture = new DataTexture(data, width, height, RGBAFormat, HalfFloatType)
   texture.wrapS = texture.wrapT = ClampToEdgeWrapping

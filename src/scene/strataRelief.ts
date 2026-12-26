@@ -1,18 +1,17 @@
-import { Break, Fn, If, Loop, abs, cameraPosition, float, floor, fract, int, log2, max, mix, normalWorldGeometry, positionWorld, select, step, texture, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl'
+import { Break, Fn, If, Loop, abs, cameraPosition, float, floor, int, log2, max, mix, normalWorldGeometry, positionWorld, select, step, texture, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl'
 import { Vector3, type Node } from 'three/webgpu'
-import { plateauGrade } from '../config/map.ts'
-import { strataDepth, strataHeight, strataTints, strataTintSteps } from '../game/strata.ts'
+import { contacts, lavaBeds, strata, strataDepth, strataFoot, strataHeight, strataTints, strataTintSteps } from '../game/strata.ts'
 import { skyUniforms } from './skyNodes.ts'
-import { strataSlopeRange, strataTexels, strataTile, rockTiles, cliffRepeats } from './strataTexture.ts'
+import { strataSlopeRange, strataTexels, strataTile, rockLayers, rockTiles, cliffRepeats } from './strataTexture.ts'
 
 /** Looks along each line of sight, and toward the sun. The Graphics setting picks them (Terrain.tsx). */
 export const strataSteps = { view: uniform(12, 'int'), sun: uniform(5, 'int') }
 
 type Inputs = {
-  /** Height among the beds, metres: world height with the climb and tilt of the beds taken off. */
+  /** Height among the beds, metres: strataLevel in game/strata.ts. */
   level: Node<'float'>
-  /** Where the beds climb eastward with the plateau, 1, or lie level, 0. */
-  climbs: Node<'float'>
+  /** The level above which the rock is lava, or far overhead where there is none. */
+  lavaFrom: Node<'float'>
   /** How much of the relief there is, 0..1. */
   strength: Node<'float'>
   /** Metres of ground one pixel spans. */
@@ -25,9 +24,14 @@ type Inputs = {
  * across them as Ginny moves; a second, shorter walk toward the sun finds the shadow
  * each ledge throws on the beds below. The mesh stays as it is.
  */
-export function strataRelief({ level, climbs, strength, footprint }: Inputs) {
+export function strataRelief({ level, lavaFrom, strength, footprint }: Inputs) {
   const map = rockTiles()
   const texel = strataTile.width / strataTexels
+  const lavaFoot = lavaFrom.toVar()
+  /** The layer of the texture that holds a level. Every layer has a level at the same row. */
+  const layerAt = (level: Node<'float'>) => select(level.greaterThan(lavaFoot), int(rockLayers.lava),
+    int(floor(level.sub(strataFoot).div(strataHeight)).clamp(0, rockLayers.slabs - 1))) as unknown as Node<'int'>
+  const tileUv = (at: Node<'vec2'>) => at.sub(vec2(0, strataFoot)).div(vec2(strataTile.width, strataTile.height))
   /** Where the sight meets rock: metres along the wall's axis, metres up, metres in, and light from the sun. */
   const found = Fn(() => {
     const p = positionWorld
@@ -38,15 +42,14 @@ export function strataRelief({ level, climbs, strength, footprint }: Inputs) {
     const alongZ = step(abs(normal.z), abs(normal.x)).toVar()
     const rise = level.toVar()
     const bearing = mix(p.x, p.z, alongZ).toVar()
-    const grade = climbs.mul(plateauGrade).toVar()
     const start = vec2(bearing, rise).toVar()
     const at = start.toVar()
     const depth = float(0).toVar()
     const lit = float(1).toVar()
     If(amount.greaterThan(0.02).and(footprint.lessThan(0.9)), () => {
       const room = amount.mul(strataDepth).toVar()
-      const height = (uv: Node<'vec2'>) => texture(map, uv.div(vec2(strataTile.width, strataTile.height))).depth(int(0)).level(lod).r
-      const onWall = (d: Node<'vec3'>) => vec2(mix(d.x, d.z, alongZ), d.y.sub(d.x.mul(grade)))
+      const height = (at: Node<'vec2'>) => texture(map, tileUv(at)).depth(layerAt(at.y)).level(lod).r
+      const onWall = (d: Node<'vec3'>) => vec2(mix(d.x, d.z, alongZ), d.y)
       const eye = cameraPosition.sub(p).normalize().toVar()
       const facing = max(eye.dot(normal), 0.14).toVar()
       const reach = onWall(eye).mul(room.div(facing).negate()).toVar()
@@ -86,30 +89,39 @@ export function strataRelief({ level, climbs, strength, footprint }: Inputs) {
     })
     return vec4(at, depth, lit)
   })().toVar()
-  const uv = found.xy.div(vec2(strataTile.width, strataTile.height))
+  const uv = tileUv(found.xy)
+  const layer = layerAt(found.y).toVar()
   const lod = log2(max(footprint.div(texel), 1))
-  const rock = texture(map, uv).depth(int(0)).level(lod)
+  const rock = texture(map, uv).depth(layer).level(lod)
   // Rock that stands behind its surroundings sees less of the sky.
-  const around = texture(map, uv).depth(int(0)).level(lod.add(3.6)).r
+  const around = texture(map, uv).depth(layer).level(lod.add(3.6)).r
   const open = float(1).sub(around.sub(rock.r).mul(1.15).clamp(0, 0.5).mul(strength))
   // Each kind of rock has its own colour. Halfway between two steps the colours are mixed.
-  const tints = uniformArray(strataTints().map((tint) => new Vector3(...tint)), 'vec3')
-  const place = fract(found.y.div(strataHeight)).mul(strataTintSteps).sub(0.5).add(strataTintSteps).toVar()
-  const tintAt = (n: Node<'float'>) => tints.element(int(n).mod(int(strataTintSteps))) as unknown as Node<'vec3'>
-  const kind = mix(tintAt(floor(place)), tintAt(floor(place).add(1)), fract(place))
+  const beds = strataTints(strata), flows = strataTints(lavaBeds)
+  const tints = uniformArray([...beds, ...flows].map((tint) => new Vector3(...tint)), 'vec3')
+  const tintAt = (n: Node<'int'>) => tints.element(n) as unknown as Node<'vec3'>
+  const place = found.y.sub(strataFoot).mul(strataTintSteps).sub(0.5).clamp(0, beds.length - 1.001).toVar()
+  const sediment = mix(tintAt(int(place)), tintAt(int(place).add(1)), place.fract())
+  const flowPlace = found.y.sub(contacts.lava).mul(strataTintSteps).sub(0.5).add(flows.length * 8).toVar()
+  const flowAt = (n: Node<'int'>) => tintAt(n.mod(int(flows.length)).add(int(beds.length)))
+  const basalt = mix(flowAt(int(flowPlace)), flowAt(int(flowPlace).add(1)), flowPlace.fract())
   const slope = rock.gb.sub(128 / 255).mul(2 * 255 / 254 * strataSlopeRange * strataDepth)
   const axis = select(abs(normalWorldGeometry.x).greaterThan(abs(normalWorldGeometry.z)), vec3(0, 0, 1), vec3(1, 0, 0))
   return {
     /** The broken rock of cliffTexture.ts, which shares this texture. `smooth` is the same place without jumps, to pick the mip level by. */
     cliff: (at: Node<'vec2'>, smooth = at) => {
       const drawn = smooth.div(cliffRepeats)
-      return texture(map, at.div(cliffRepeats)).depth(int(1)).grad(drawn.dFdx(), drawn.dFdy())
+      return texture(map, at.div(cliffRepeats)).depth(int(rockLayers.cliff)).grad(drawn.dFdx(), drawn.dFdy())
     },
     dispose: () => map.dispose(),
     out: rock.r,
     shade: rock.a,
-    /** Multiplies the colour: what kind of rock this bed is. */
-    kind,
+    /** Level among the beds of the rock seen at this pixel. */
+    level: found.y,
+    /** Multiplies the colour of the cliff where it is lake or river beds. */
+    sediment,
+    /** Multiplies the colour of the lava where it is lava. */
+    basalt,
     /** 0 in the shadow of a ledge. */
     lit: found.w,
     open,

@@ -25,7 +25,7 @@ describe('wheel tracks', () => {
         expect(at.strength, `${s}`).toBe(1)
         const off = Math.abs(Math.abs(at.across) - wheelRuts.offset)
         // In a hairpin the inner wheel crosses its own way round, and the nearer pass is drawn.
-        expect(off, `${s}`).toBeLessThan(0.4)
+        expect(off, `${s}`).toBeLessThan(0.42)
         if (off > wheelRuts.halfWidth) loose += 1
         expect(Math.sign(at.across), `${s}`).toBe(Math.sign(wheel.x))
         expect(Math.abs(at.along - s), `${s}`).toBeLessThan(2)

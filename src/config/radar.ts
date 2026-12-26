@@ -94,10 +94,11 @@ export const surveyDefs: readonly SurveyDef[] = [
       { count: 2, size: 8, turn: 0.9 },
       { count: 3, size: 5, turn: 2.4 },
     ],
-    ice: { depth: 1.5, thickness: 1.7, taper: 5 },
+    // Too deep for a warm season to reach.
+    ice: { depth: 7.5, thickness: 3, taper: 5 },
     spacing: 9,
     read: 6,
-    depth: 6,
+    depth: 14,
   },
   {
     // The tube's floor from short of the ice patch to just past it, down the middle.

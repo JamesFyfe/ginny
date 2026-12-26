@@ -58,7 +58,7 @@ export const playArea: PlayAreaLayout = {
     { at: [2700, 1550], radius: 550 },
     // The foothills and the whole of the volcano.
     { at: [3500, 1700], radius: 760 },
-    { at: mapLayout.volcano.at, radius: mapLayout.volcano.baseRadius + mapLayout.volcano.spread + 200 },
+    { at: mapLayout.volcano.at, radius: mapLayout.volcano.baseRadius + mapLayout.volcano.spread + 360 },
     // The big hills off the drive, each with its foot.
     ...mapLayout.hills.map((hill) => ({ at: hill.at, radius: Math.max(hill.rx, hill.ry) + 40 })),
   ],

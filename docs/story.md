@@ -19,18 +19,18 @@ The findings build one expectation: **this place could have held microbial life*
 
 ## Spine
 
-Impacts and wind → a river → a lake → organics → hot water → a warm sealed cave → a sound in the rock → the volcano that fed it all.
+Impacts and wind → a river → a lake → organics → a lake that shrank while the river cut its canyon → hot water → a warm sealed cave → a sound in the rock → the volcano that fed it all.
 
 | Area | What the player learns | How |
 | --- | --- | --- |
 | Pad | The two dark lines are dust devil tracks. Swirling air lifted pale dust and exposed darker sand. | Lines in the sand |
 | The flats | The glass beads may have formed in a meteorite impact. A meteorite with hardly a spot of rust, even where sand covered it: this ground has been dry since it fell. Rounded pebbles cemented in rock: a river | Spherule analysis; the black boulder; Percy's find and Ginny's pebbles |
 | The hills | From the top of the butte: a gap in the scarp to the north. If a river came from there, this plain was its lake | The view from the butte |
-| The crater | A cross-section of the plain: layers all the way down, the lowest of them fine mud that settles only in still water | Wall photos; floor sample analysis |
+| The crater | A cross-section of the plain: layers all the way down, the lowest of them fine mud that settles only in still water | Wall photos; analysis of the mud at the foot of the wall |
 | The lake shore | Clay at the foot of the Shore hill, carbonate on its cap: deep water, then shallow. The science team concludes that a lake filled the basin. You landed on its floor | Spectrometer readings; science team message |
 | The delta | Tilted beds: the river met the lake here. A weak organic signal in the mudstone that could still have come from meteorites | The old delta |
-| The canyon | The river at full size: hundreds of floods in the walls with quiet years between, and salt water in the rock long after. Organics in the shaded alcove are better kept, and more varied than meteorite material | Canyon section; veins; rock tower; alcove and plunge pool analyses |
-| The hot springs | Hot-spring silica where lava met water. On Earth this layered texture is built by microbial mats. **Percy's microphone records a faint repeating tone** during a laser shot | Sinter analysis; Percy's find |
+| The canyon | The river at full size: lake mud low in the walls, then hundreds of floods with quiet years between, and salt water in the rock long after. The floor lies below the old shoreline, so the lake fell before the river cut this deep. Organics in the shaded alcove are better kept, and more varied than meteorite material | Canyon section; veins; rock tower; alcove and plunge pool analyses |
+| The hot springs | Hot-spring silica along a crack beside the river. The valley carries on above the springs, so rain or melting snow fed the river first. On Earth this layered texture is built by microbial mats. **Percy's microphone records a faint repeating tone** during a laser shot | Sinter analysis; Percy's find |
 | The lava tube | Skylights stay warm at night and breathe vapour (Ginny's probe): a warm, humid cave. Ice inside with salts and traces of organics, the best place yet for life. The tube is blocked at its far end under the foothills; its flow marks show it drained from the volcano | Night flight; the lava tube ice sample; the cave-in; the three microphones |
 | Foothills | Rough lava over small hollow tubes, some fallen in. Percy's last drive. The tone is strongest toward the summit | Radar survey and relay ridge |
 | The volcano | The longest, hardest climb, in stages, sleeping on ledges. Warm air rises from a vent in the summit crater. Following the tone down the vent ends the game | The climb; the source |

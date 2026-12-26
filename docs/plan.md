@@ -110,4 +110,5 @@ NASA's Perseverance and Ingenuity models, exported as GLB in metres, rotors sepa
 4. Refine the tube interior, foothills rocks and resource art.
 5. Playtest dust storms: how often they come, the 30 s warning, the dark inside, the gusts, landing in one, and the dust on an open panel.
 6. Playtest the tone: how loud it is against the music, on headphones and laptop speakers, and whether players turn to find it.
-7. Menu, tutorial, settings and credit polish.
+7. Playtest the December map rework: Percy's climb up the plateau's benches and onto the lava, the hops between the moved volcano ledges, the heights asked for in The river, layer by layer, tracing the deeper ice on the radar, and the frame rate and start-up time with the new rock layers and lava.
+8. Menu, tutorial, settings and credit polish.

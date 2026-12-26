@@ -126,11 +126,30 @@ export function encodeMask(mask: Uint8Array): string {
 
 const lookup = new Map([...alphabet].map((char, index) => [char, index]))
 
+/** The grid before the map grew east, 500 m narrower. */
+const narrowerGrid: ExploreGrid = { ...exploreGrid, cols: exploreGrid.cols - 500 / cellMetres }
+
 /**
- * A saved mask back from base64. Anything that does not fit the grid (a corrupt
- * save, or a grid that changed size) gives null, and the caller starts afresh.
+ * A saved mask back from base64, moved onto the grid if it is from before the map grew.
+ * Anything else that does not fit (a corrupt save) gives null, and the caller starts afresh.
  */
 export function decodeMask(text: unknown, grid: ExploreGrid = exploreGrid): Uint8Array | null {
+  const mask = readMask(text, grid)
+  if (mask || grid !== exploreGrid) return mask
+  const older = readMask(text, narrowerGrid)
+  if (!older) return null
+  const out = emptyMask()
+  for (let row = 0; row < narrowerGrid.rows; row += 1) {
+    for (let col = 0; col < narrowerGrid.cols; col += 1) {
+      if (!cellExplored(older, col, row, narrowerGrid)) continue
+      const index = row * grid.cols + col
+      out[index >> 3] |= 1 << (index & 7)
+    }
+  }
+  return out
+}
+
+function readMask(text: unknown, grid: ExploreGrid): Uint8Array | null {
   if (typeof text !== 'string') return null
   const bytes = maskBytes(grid)
   if (text.length !== Math.ceil(bytes / 3) * 4) return null

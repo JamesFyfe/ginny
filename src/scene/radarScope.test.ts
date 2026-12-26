@@ -39,7 +39,7 @@ describe('the radar panel', () => {
     const trace = openTrace(live)!
     const say = (state: HudState, from = live) => scopeCaption(trace, scopeReading(trace, state, from))
     const { x, z } = ice.stations[0]
-    expect(say(hud(ice.centre))).toEqual({ text: expect.stringMatching(/^Ice 1\.\d m down$/), tone: 'plain' })
+    expect(say(hud(ice.centre))).toEqual({ text: expect.stringMatching(/^Ice [78]\.\d m down$/), tone: 'plain' })
     expect(say(hud({ x: x + 5, z }))).toEqual({ text: 'No ice', tone: 'plain' })
     expect(say(hud({ x, z }, { agl: 30 }))).toEqual({ text: 'Too high · under 20 m', tone: 'warn' })
     expect(say(hud({ x, z }, { speed: 12 }))).toEqual({ text: 'Too fast · under 9 m/s', tone: 'warn' })
@@ -80,10 +80,10 @@ describe('the radar picture', () => {
   it('shows the ice as a bright band on the side it is on', () => {
     const across = picture(60, 60)
     const { x, z } = ice.stations[0]
-    // Heading north on the east edge: the ice is to the left, 2 m down of 6.
-    paintAcross(across, x, z, 0, 14, false, 6, 1, half)
-    expect(bright(across, 12, 20)).toBeGreaterThan(400)
-    expect(bright(across, 48, 20)).toBeLessThan(330)
+    // Heading north on the east edge: the ice is to the left, about 9 m down of 14.
+    paintAcross(across, x, z, 0, 14, false, 14, 1, half)
+    expect(bright(across, 12, 39)).toBeGreaterThan(400)
+    expect(bright(across, 48, 39)).toBeLessThan(330)
   })
 
   it('shows a hollow dark under a bright crown, and only static with no signal', () => {

@@ -3,7 +3,11 @@
  * line of points downhill and widens as it goes. Everything about a flow is
  * read from how far across it a point lies, so its bands run along it, bend
  * with it and close in nested loops round its tip.
+ *
+ * A sheet is the broad kind: a plain of lava with a lobed edge a few metres high,
+ * which ran round the hills in its way and left them standing as islands.
  */
+import { hillRise, type Hill } from './hills.ts'
 import { fbm } from './noise.ts'
 
 type P = { x: number; z: number }
@@ -15,6 +19,21 @@ export type LavaFlow = {
   along: number[]
   thickness: number
   reach: { minX: number; maxX: number; minZ: number; maxZ: number }
+  sheet?: LavaSheet
+}
+
+export type LavaSheet = {
+  outline: P[]
+  /** Hollows it never filled, where the older ground shows. */
+  windows: { p: P; radius: number }[]
+  /** Hills it ran round. */
+  islands: Hill[]
+  /** Where its edge slopes gently enough to drive up, and how far that reaches. */
+  ramp: { p: P; radius: number }
+  /** Where a cave mouth breaks its edge: it thins to nothing there. */
+  mouth: { p: P; radius: number }
+  /** East of `from` it passes under younger flows, and is gone by `to`. */
+  under: { from: number; to: number }
 }
 
 export type LavaSample = {
@@ -22,8 +41,10 @@ export type LavaSample = {
   cover: number
   /** 1 on the flow and on the ground it buried beside it. */
   bed: number
-  /** Metres the flow stands above the ground under it. */
+  /** Metres the flows stand above the ground under them. */
   height: number
+  /** The same for the sheet. Hills stand through it, so it is a level to fill to, not to add. */
+  sheet: number
   /** -1 in the trough between two bands, 1 on a crest. */
   band: number
   /** Metres out from the middle and down the line. */
@@ -32,7 +53,7 @@ export type LavaSample = {
 }
 
 export function lavaSample(): LavaSample {
-  return { cover: 0, bed: 0, height: 0, band: 0, across: 0, along: 0 }
+  return { cover: 0, bed: 0, height: 0, sheet: 0, band: 0, across: 0, along: 0 }
 }
 
 export function compileLava(points: P[], widths: readonly number[], thickness: number): LavaFlow {
@@ -40,7 +61,7 @@ export function compileLava(points: P[], widths: readonly number[], thickness: n
   for (let i = 1; i < points.length; i += 1) {
     along.push(along[i - 1] + Math.hypot(points[i].x - points[i - 1].x, points[i].z - points[i - 1].z))
   }
-  const pad = Math.max(...widths) * 1.8 + 60
+  const pad = Math.max(...widths) * 2.7 + 72
   const xs = points.map((p) => p.x)
   const zs = points.map((p) => p.z)
   return {
@@ -49,6 +70,20 @@ export function compileLava(points: P[], widths: readonly number[], thickness: n
     along,
     thickness,
     reach: { minX: Math.min(...xs) - pad, maxX: Math.max(...xs) + pad, minZ: Math.min(...zs) - pad, maxZ: Math.max(...zs) + pad },
+  }
+}
+
+export function compileSheet(sheet: LavaSheet, thickness: number): LavaFlow {
+  const pad = 150
+  const xs = sheet.outline.map((p) => p.x)
+  const zs = sheet.outline.map((p) => p.z)
+  return {
+    points: [],
+    widths: [],
+    along: [],
+    thickness,
+    reach: { minX: Math.min(...xs) - pad, maxX: Math.max(...xs) + pad, minZ: Math.min(...zs) - pad, maxZ: Math.max(...zs) + pad },
+    sheet,
   }
 }
 
@@ -66,13 +101,17 @@ const bands = 4.5
  * the ground never steps between them.
  */
 export function lavaAt(x: number, z: number, flows: readonly LavaFlow[], out: LavaSample): boolean {
-  out.cover = out.bed = out.height = out.band = out.across = out.along = 0
+  out.cover = out.bed = out.height = out.sheet = out.band = out.across = out.along = 0
   let near = false
   let bent = false
   let px = x
   let pz = z
   for (const flow of flows) {
     if (x < flow.reach.minX || x > flow.reach.maxX || z < flow.reach.minZ || z > flow.reach.maxZ) continue
+    if (flow.sheet) {
+      if (sheetAt(x, z, flow, flow.sheet, out)) near = true
+      continue
+    }
     if (!bent) {
       // The melt wandered: bend the straight stretches between points.
       px = x + 52 * fbm(x, z, 230, 2, 870) + 19 * fbm(x, z, 88, 2, 871)
@@ -105,7 +144,8 @@ function flowAt(x: number, z: number, px: number, pz: number, flow: LavaFlow, ou
     along += (flow.along[i - 1] + (flow.along[i] - flow.along[i - 1]) * t) * share
     total += share
   }
-  if (q > 1.9) return false
+  // The bulges below reach well past the line. Cut short, they would end in a step.
+  if (q > 2.7) return false
   width /= total
   along /= total
   // Bulges and embayments along the margin, larger where the flow spreads out.
@@ -139,8 +179,68 @@ function flowAt(x: number, z: number, px: number, pz: number, flow: LavaFlow, ou
   }
   out.cover = Math.max(out.cover, cover)
   out.height = Math.max(0, height)
-  out.band = band
+  // No ridges yet where it left the vent, so no stripes either.
+  out.band = band * smoothstep(20, 130, along)
   out.across = q * width
   out.along = along
+  return true
+}
+
+/** Metres to an outline, negative inside. */
+function edgeDistance(x: number, z: number, points: readonly P[]): number {
+  let best = Infinity
+  let inside = false
+  for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
+    const a = points[j]
+    const b = points[i]
+    const ux = b.x - a.x
+    const uz = b.z - a.z
+    const t = Math.min(1, Math.max(0, ((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz)))
+    best = Math.min(best, (x - a.x - ux * t) ** 2 + (z - a.z - uz * t) ** 2)
+    if (a.z > z !== b.z > z && x < (ux * (z - a.z)) / uz + a.x) inside = !inside
+  }
+  return inside ? -Math.sqrt(best) : Math.sqrt(best)
+}
+
+/** Adds a sheet to `out`. List it before the flows that ran over it. */
+function sheetAt(x: number, z: number, flow: LavaFlow, sheet: LavaSheet, out: LavaSample): boolean {
+  let d = edgeDistance(x, z, sheet.outline)
+  if (d > 130) return false
+  for (const { p, radius } of sheet.windows) {
+    const away = Math.hypot(x - p.x, z - p.z)
+    if (away < radius + 90) d = Math.max(d, radius - away)
+  }
+  // Fingers and bays along the edge: broad lobes, each with smaller ones breaking out of it.
+  const toRamp = Math.hypot(x - sheet.ramp.p.x, z - sheet.ramp.p.z)
+  const ramp = 1 - smoothstep(sheet.ramp.radius * 0.45, sheet.ramp.radius, toRamp)
+  if (d > -150) {
+    d += (1 - 0.7 * ramp) * (105 * fbm(x, z, 250, 2, 890) + 44 * fbm(x, z, 84, 2, 891)) + (1 - ramp) * 12 * fbm(x, z, 24, 2, 892)
+  }
+  if (d >= 0) return false
+  const inside = -d
+  // Most of the edge is a steep, rounded bank of broken crust. In places it thinned out instead.
+  const thin = smoothstep(0.06, 0.3, fbm(x, z, 190, 2, 893))
+  const run = (12 + 34 * thin) * (1 - ramp) + 118 * ramp
+  const t = Math.min(1, inside / run)
+  const bank = ramp > 0 ? (1 - ramp) * (1 - (1 - t) ** 2.2) + ramp * t * t * (3 - 2 * t) : 1 - (1 - t) ** 2.2
+  const east = 1 - smoothstep(sheet.under.from, sheet.under.to, x + 240 * fbm(x, z, 330, 3, 899))
+  const mouth = smoothstep(sheet.mouth.radius * 0.45, sheet.mouth.radius, Math.hypot(x - sheet.mouth.p.x, z - sheet.mouth.p.z))
+  const full = flow.thickness * bank * mouth
+  let stand = 0
+  for (const island of sheet.islands) {
+    if (Math.abs(x - island.x) > island.rx + island.ry || Math.abs(z - island.z) > island.rx + island.ry) continue
+    stand = Math.max(stand, island.height * hillRise(x, z, island))
+  }
+  const dry = 1 - smoothstep(full - 1.5, full + 1, stand)
+  out.sheet = full * east
+  out.bed = Math.max(out.bed, smoothstep(0, 0.35, t) * east * mouth * dry)
+  out.cover = Math.max(out.cover, smoothstep(0, 5, inside) * east * mouth * dry)
+  // Bands follow the edge where it slowed and wander across the open plain.
+  const buckle = fbm(x, z, 120, 3, 876)
+  const open = smoothstep(40, 150, inside)
+  const course = inside * (1 - open) + open * (0.8 * z + 0.45 * x)
+  out.band = Math.sin(course / 7 + 6 * buckle)
+  out.across = 0.8 * z + 0.45 * x + 34 * buckle
+  out.along = 0.87 * x - 0.4 * z + 40 * fbm(x, z, 170, 2, 894)
   return true
 }

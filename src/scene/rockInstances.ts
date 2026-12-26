@@ -1,10 +1,11 @@
 import { Color, Object3D } from 'three'
-import { beddedRocks, roleStones, rockAssets, rockLodSettings, rockLook, stoneColors, type RockRole } from '../config/rocks.ts'
+import { beddedRocks, groundStones, roleStones, rockAssets, rockLodSettings, rockLook, stoneColors, type RockRole } from '../config/rocks.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { buildLodGrid, type LodGrid } from '../game/rockLod.ts'
 import { groundColor } from '../game/groundColor.ts'
+import { compileMap } from '../game/map.ts'
 import { hash2 } from '../game/noise.ts'
-import { rockHeightRatio, rockOrientation, type RockInstance } from '../game/rocks.ts'
+import { rockGround, rockHeightRatio, rockOrientation, type RockInstance } from '../game/rocks.ts'
 import { surfaceHeight } from '../game/terrain.ts'
 
 /** Every placement of one rock asset, ready to copy into an instance buffer. */
@@ -26,8 +27,8 @@ const stones = Object.fromEntries(Object.entries(stoneColors).map(([name, hex]) 
 const up = { x: 0, y: 1, z: 0 }
 /** The terrain's shader takes this much off its vertex colours (terrainMaterial.ts groundTint). */
 const groundShade = [0.71, 0.69, 0.68] as const
-/** East of here the ground is lava, and so is loose stone. */
-const lavaFrom = 2900
+
+const bedded = ['pale'] as const
 
 const noRocks: RockVariantData = {
   count: 0,
@@ -52,12 +53,13 @@ export function variantTransfer(variants: readonly RockVariantData[]): ArrayBuff
 
 /** What the rock is made of, the dust on it, and how high the sand lies against it. */
 function writeLook(rock: RockInstance, ground: number, bodies: Float32Array, dusts: Float32Array, offset: number) {
-  const { file, role, radius } = rockAssets[rock.asset]
+  const { file, role, radius, ground: own } = rockAssets[rock.asset]
   const ix = Math.round(rock.x * 50)
   const iz = Math.round(rock.z * 50)
-  const choices = roleStones[role]
-  let stone = beddedRocks.has(file) ? 'pale' : choices[Math.floor(hash2(ix, iz, 301) * choices.length)]
-  if (rock.x > lavaFrom && (stone === 'tan' || stone === 'pale')) stone = hash2(ix, iz, 303) < 0.6 ? 'basalt' : 'slate'
+  // A shape that belongs to one ground is made of it. On lava and silica so is everything else.
+  const under = own ?? (terrainTuning.map ? rockGround(rock.x, rock.z, compileMap(terrainTuning.map)) : null)
+  const choices = under && (own || under !== 'breccia') ? groundStones[under] : beddedRocks.has(file) ? bedded : roleStones[role]
+  const stone = choices[Math.floor(hash2(ix, iz, 301) * choices.length)]
   const light = 0.84 + 0.34 * hash2(ix, iz, 302)
   const color = stones[stone]
   bodies[offset] = color.r * light

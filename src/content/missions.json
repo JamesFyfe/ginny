@@ -468,8 +468,8 @@
     "upgrades": [
       "sampler-1"
     ],
-    "briefing": "Look for a grey patch {dist:quarry-floor} {dir:quarry-floor} of Percy on the crater floor. Charge in the sun before climbing out.",
-    "objective": "Clear the dust and bring Percy a core from the crater floor.",
+    "briefing": "Look for a grey patch {dist:quarry-floor} {dir:quarry-floor} of Percy, where the crater wall meets the floor. Charge in the sun before climbing out.",
+    "objective": "Clear the dust and bring Percy a core from the foot of the crater wall.",
     "shots": [
       {
         "label": "Hover to clear the dust",
@@ -491,7 +491,7 @@
     "sample": {
       "id": "quarry-mud",
       "material": "clay",
-      "name": "Crater floor mud",
+      "name": "Crater wall mudstone",
       "result": "The core holds hundreds of paper-thin layers of mudstone. The workshop can use the clay to coat solar panels."
     },
     "insight": 45
@@ -741,7 +741,7 @@
         "site": "north-wall",
         "radius": 60,
         "minAgl": 5,
-        "maxAgl": 40,
+        "maxAgl": 30,
         "bytes": 2200000,
         "frame": "none"
       },
@@ -749,8 +749,8 @@
         "label": "Photograph the middle beds",
         "site": "north-wall",
         "radius": 60,
-        "minAgl": 45,
-        "maxAgl": 90,
+        "minAgl": 35,
+        "maxAgl": 60,
         "bytes": 2200000,
         "frame": "none"
       },
@@ -758,8 +758,8 @@
         "label": "Photograph the top beds",
         "site": "north-wall",
         "radius": 60,
-        "minAgl": 110,
-        "maxAgl": 170,
+        "minAgl": 70,
+        "maxAgl": 110,
         "bytes": 2200000,
         "frame": "none"
       }
@@ -1054,8 +1054,8 @@
     "upgrades": [
       "sampler-1"
     ],
-    "briefing": "Look for a pale, wrinkled mound {dist:sinter} {dir:sinter} of Percy. The opal is on the mound and in patches around it.",
-    "objective": "Land on the mound, photograph the surface, and drill some opal.",
+    "briefing": "Look for a line of pale, wrinkled mounds. The largest is {dist:sinter} {dir:sinter} of Percy. The opal is on the mounds and in patches around them.",
+    "objective": "Land on the largest mound, photograph the surface, and drill some opal.",
     "shots": [
       {
         "label": "Land and photograph the wrinkled surface",
@@ -1156,7 +1156,7 @@
     "upgrades": [
       "radar-1"
     ],
-    "briefing": "Fly slowly over the cracked ground {dist:polygons} {dir:polygons} of Percy. Watch the radar as you fly outwards. Where the bright band ends, turn and keep that edge centred.",
+    "briefing": "Fly slowly over the cracked ground {dist:polygons} {dir:polygons} of Percy, in a gap in the lava. Watch the radar as you fly outwards. Where the bright band ends, turn and keep that edge centred.",
     "objective": "Map the edge of the bright radar band beneath the cracks.",
     "shots": [
       {

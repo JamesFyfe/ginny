@@ -60,6 +60,10 @@ describe('explored mask', () => {
     expect(decodeMask(text.slice(4))).toBeNull()
     expect(decodeMask(`!${text.slice(1)}`)).toBeNull()
     expect(decodeMask(undefined)).toBeNull()
+    // A save from before the map grew 500 m east keeps every cell where it was.
+    const narrower = { ...exploreGrid, cols: exploreGrid.cols - 20 }
+    const old = revealCircle(emptyMask(narrower), 1200, -900, 200, narrower)
+    expect(decodeMask(encodeMask(old))).toEqual(revealCircle(emptyMask(), 1200, -900, 200))
   })
 
   it('is saved with the campaign, and an older save starts from the pad and Percy', () => {

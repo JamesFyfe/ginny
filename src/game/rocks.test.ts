@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { roverRoutePlan } from '../config/map.ts'
-import { rockAssets } from '../config/rocks.ts'
+import { beddedRocks, rockAssets, type RockGround } from '../config/rocks.ts'
 import { roverPlacement, spawnKeepOuts, terrainTuning } from '../config/tuning.ts'
 import { compileMap, rippleShade } from './map.ts'
 import { eulerXYZToQuat, quatRotate } from './quat.ts'
-import { maxRockSlopeDegrees, rockOrientation, rockVisibleAtLod, scatterRocks, type RockKeepOut } from './rocks.ts'
+import { maxRockSlopeDegrees, rockGround, rockGroundKind, rockOrientation, rockVisibleAtLod, scatterRocks, type RockKeepOut } from './rocks.ts'
 import { surfaceHeight, terrainNormal, type TerrainConfig } from './terrain.ts'
 
 const padSmall = new Set(['pebble', 'cobble'])
@@ -293,6 +293,68 @@ describe('rock scatter', () => {
     expect(rockVisibleAtLod('paver', 2)).toBe(true)
     expect(rockVisibleAtLod('flag', 1)).toBe(true)
     expect(rockVisibleAtLod('flag', 2)).toBe(false)
+  })
+})
+
+describe('rock on its own ground', () => {
+  const map = compileMap(terrainTuning.map)
+  const around = (x: number, z: number, half = 60) => ({ minX: x - half, maxX: x + half, minZ: z - half, maxZ: z + half })
+  const strong = (kind: RockGround, atLeast: number, box: { minX: number; maxX: number; minZ: number; maxZ: number }) => {
+    let best = { x: 0, z: 0, share: -1 }
+    for (let x = box.minX; x < box.maxX; x += 60) {
+      for (let z = box.minZ; z < box.maxZ; z += 60) {
+        let share = 0
+        for (let a = -50; a <= 50; a += 20) for (let b = -50; b <= 50; b += 20) if (rockGroundKind(x + a, z + b, map)[kind] >= atLeast) share += 1 / 36
+        if (share > best.share) best = { x, z, share }
+      }
+    }
+    return best
+  }
+  const plateau = { minX: 2250, maxX: 3300, minZ: -2500, maxZ: -600 }
+
+  it('puts lava slabs and blocks on the lava, and no lake bed', () => {
+    const spot = strong('lava', 0.45, plateau)
+    expect(spot.share).toBeGreaterThan(0.9)
+    let checked = 0
+    const rocks = scatterRocks(terrainTuning, rockAssets, around(spot.x, spot.z), [], new Set(['block', 'boulder', 'slab', 'ledge']))
+    for (const rock of rocks) {
+      const spec = rockAssets[rock.asset]
+      if (rockGround(rock.x, rock.z, map) !== 'lava') continue
+      checked += 1
+      expect(beddedRocks.has(spec.file), spec.file).toBe(false)
+      expect(['slab', 'ledge'].includes(spec.role) ? spec.ground : 'lava', spec.file).toBe('lava')
+    }
+    expect(checked).toBeGreaterThan(5)
+  })
+
+  it('crowds blocks along the broken edge of a flow', () => {
+    const edge = strong('lava', 0.85, plateau)
+    const plain = strong('lava', 0.45, plateau)
+    const count = ({ x, z }: { x: number; z: number }) =>
+      scatterRocks(terrainTuning, rockAssets, around(x, z), [], new Set(['block', 'boulder', 'slab'])).filter((rock) => rockAssets[rock.asset].ground === 'lava')
+    const broken = count(edge)
+    expect(broken.length).toBeGreaterThan(30)
+    expect(broken.length).toBeGreaterThan(count(plain).length)
+    for (const rock of broken) {
+      const across = 2 * rockAssets[rock.asset].radius * rock.scale
+      expect(across).toBeGreaterThanOrEqual(0.499)
+      expect(across).toBeLessThanOrEqual(3.001)
+    }
+  })
+
+  it('uses breccia on the crater floor and scraps of silica by the springs', () => {
+    const floor = scatterRocks(terrainTuning, rockAssets, around(map.quarry.p.x, map.quarry.p.z), [], new Set(['block', 'boulder', 'stone']))
+    const breccia = floor.filter((rock) => rockAssets[rock.asset].ground === 'breccia')
+    expect(breccia.length).toBeGreaterThan(floor.length * 0.15)
+    const spring = strong('sinter', 0.7, { minX: 2080, maxX: 2400, minZ: -1950, maxZ: -1740 })
+    const springs = scatterRocks(terrainTuning, rockAssets, around(spring.x, spring.z), [], new Set(['flag', 'paver', 'slab']))
+    const silica = springs.filter((rock) => rockAssets[rock.asset].ground === 'sinter')
+    expect(silica.length).toBeGreaterThan(200)
+    for (const rock of silica) expect(2 * rockAssets[rock.asset].radius * rock.scale).toBeLessThanOrEqual(1.001)
+  })
+
+  it('keeps those shapes off ordinary ground', () => {
+    for (const rock of scatterRocks(terrainTuning, rockAssets, around(0, 0))) expect(rockAssets[rock.asset].ground).toBeUndefined()
   })
 })
 

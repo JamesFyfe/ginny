@@ -60,7 +60,7 @@
     "learned": "Water soaked these beds long enough for iron to collect around tiny grains. Percy has enough iron for a drill bit."
   },
   "quarry-floor": {
-    "why": "The oldest mud lies below the crater walls. Does it show the same fine layers we saw higher up?",
+    "why": "The impact dug down to older mud. Most of the crater floor is broken rock, but the bed at the foot of the wall is still in place. Does it show the same fine layers we saw higher up?",
     "learned": "Even the oldest layers are flat and fine. The mud settled in deep, quiet water."
   },
   "dust-devil": {
@@ -73,7 +73,7 @@
   },
   "ripples": {
     "why": "The dunes are much darker than the lake bed beneath them. Where did the sand come from?",
-    "learned": "The grains match lava east of the lake. Wind carried them here and sorted the heavier grains into dark ripples."
+    "learned": "These grains began as lava. Our best guess is that the river washed them into the lake. After the lake dried up, the north wind piled them into dunes and sorted the heaviest into dark ripples."
   },
   "delta-front": {
     "why": "Where a river slows as it enters a lake, fine mud settles out. What did that mud trap on its way down?",
@@ -81,7 +81,7 @@
   },
   "the-gate": {
     "why": "The river carried gravel out of the canyon. The size of the stones tells us how fast the water ran.",
-    "learned": "Some stones are as big as a fist. It took a strong current to move them, and the gravel beds slope towards the plain."
+    "learned": "Some stones are as big as a fist, so the current was strong. This floor lies about 40 m below the old shoreline. The lake must have dropped before the river could cut this deep."
   },
   "stair-scout": {
     "why": "An old landslide forms a ramp up the cliff. The drivers need landmarks to steer by on the loose rock.",
@@ -89,7 +89,7 @@
   },
   "canyon-section": {
     "why": "Did one great flood carve this canyon, or did the river return many times? The tallest wall holds the longest record.",
-    "learned": "Each band starts with coarse gravel and ends with fine mud. That's the pattern a river leaves as a flood subsides."
+    "learned": "The lowest beds are lake mud. Above them, each band starts with coarse gravel and ends with fine silt. That's the pattern a river leaves as a flood subsides."
   },
   "gypsum-veins": {
     "why": "White veins cut across the river beds. Whatever filled those cracks came later. The workshop can use the crystals.",
@@ -97,7 +97,7 @@
   },
   "the-temple": {
     "why": "Percy has measured the rock on the canyon rim. Was the top of this isolated tower once part of the same layer?",
-    "learned": "The cap matches the rim. The river wore away hundreds of metres of rock between them and left this one tower standing."
+    "learned": "The cap matches the rim. The river wore away the rock between them and left this one tower standing."
   },
   "percy-stair": {
     "why": "The drivers can't see how Percy's wheels grip the loose rock. Ginny has a clear view from the air.",
@@ -120,8 +120,8 @@
     "learned": "The current once moved heavy stones. By the end it could barely carry sand. The river dwindled gradually."
   },
   "sinter-texture": {
-    "why": "The river gravel leads back to a pale mound. From orbit it looks like silica, a mineral that hot springs leave behind.",
-    "learned": "Hot springs fed the river here. On Earth, mats of microbes can leave similar wrinkles in the minerals that form around them."
+    "why": "A line of pale mounds runs beside the old river valley. From orbit they look like silica, a mineral that hot springs leave behind.",
+    "learned": "Hot water rose along a crack here and ran down to the river. The valley carries on past the springs, so rain or melting snow higher up must have fed it first. On Earth, mats of microbes can leave similar wrinkles in the minerals round hot springs."
   },
   "the-tone": {
     "why": "Percy's microphone picked up a repeating tone. Can Ginny hear it away from the rover's motors?",
@@ -132,8 +132,8 @@
     "learned": "The grains show little weathering. This surface has stayed mostly dry since the lava cooled. The workshop can use the sand for stiffer rotor blades."
   },
   "polygons": {
-    "why": "Cracks divide the plain into many-sided patches. Do they follow a pattern below the surface?",
-    "learned": "The bright band is ice, just a metre or two down. The cracks on the surface outline frozen ground."
+    "why": "The lava flowed round this patch of older ground. Cracks divide it into many-sided plates. Do they follow a pattern below the surface?",
+    "learned": "The bright band is ice, seven or eight metres down. It's too warm for ice to form here now. Our best guess is that it's left from a time when Mars leaned further over, and these cracks opened while the ground above was frozen too."
   },
   "phobos-sun": {
     "why": "Phobos edges closer to Mars on every orbit. Timing the crossing helps us measure how much Mars flexes under the moon's pull.",
@@ -169,7 +169,7 @@
   },
   "summit-panorama": {
     "why": "From this high up we can see the whole river system. How do the springs, canyon and lake fit together?",
-    "learned": "One picture takes in the whole journey. We can follow the old river from the springs, through the canyon and out onto the lake bed."
+    "learned": "One picture takes in the whole journey. We can follow the old river from the high ground, past the springs, through the canyon and out onto the lake bed. Lava has buried the start of it."
   },
   "the-source": {
     "why": "The tone is loudest where warm air rises through the vent. How does it sound inside?",

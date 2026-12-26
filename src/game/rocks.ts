@@ -1,6 +1,7 @@
-import { cliffRubble, compileMap, rippleShade } from './map.ts'
+import { beddedRocks, groundRocks, type RockGround } from '../config/rocks.ts'
+import { cliffRubble, compileMap, groundKind, rippleShade, type GroundKind } from './map.ts'
 import { fbm, hash2 } from './noise.ts'
-import { bedrockAt, boulderField } from './outcrops.ts'
+import { bedrockAt, boulderField, lakeShare } from './outcrops.ts'
 import { playCoverage, playDetail } from './playArea.ts'
 import { eulerXYZToQuat, quatMul, quatNormalize, type Quat } from './quat.ts'
 import { surfaceHeight, terrainBounds, terrainLocalHeight, terrainNormal, terrainRockiness, type TerrainConfig } from './terrain.ts'
@@ -12,6 +13,8 @@ export type ScatterAsset = {
   role: ScatterRole
   radius: number
   file?: string
+  ground?: RockGround
+  across?: readonly [number, number]
 }
 
 export type RockInstance = {
@@ -83,6 +86,94 @@ const fieldChance: Partial<Record<ScatterRole, number>> = {
 /** Bare lake bed: ledges standing out of it, and the plates that come off them. */
 const bedrockChance: Partial<Record<ScatterRole, number>> = {
   ledge: 0.5, slab: 0.4, paver: 0.5, flag: 0.5, stone: 0.12,
+}
+
+type Compiled = ReturnType<typeof compileMap>
+
+/** The ground kinds read so far, on a coarse grid: three numbers a point, by grid cell. */
+const kindGrids = new WeakMap<Compiled, Map<number, Float32Array>>()
+const kindLimit = 20000
+const blended: GroundKind = { lava: 0, sinter: 0, breccia: 0 }
+
+function kindPoint(ix: number, iz: number, map: Compiled): Float32Array {
+  let grid = kindGrids.get(map)
+  if (!grid) kindGrids.set(map, (grid = new Map()))
+  const key = binKey(ix, iz)
+  const hit = grid.get(key)
+  if (hit) return hit
+  const { lava, sinter, breccia } = groundKind(ix * groundRocks.grid, iz * groundRocks.grid, map, { lava: 0, sinter: 0, breccia: 0 })
+  const point = new Float32Array([lava, sinter, breccia])
+  if (grid.size >= kindLimit) grid.clear()
+  grid.set(key, point)
+  return point
+}
+
+/**
+ * groundKind, blended between points a few metres apart: a chunk asks thousands of times and it
+ * is slow. The points are fixed in the world, so the answer depends on the place alone.
+ * The object returned is reused by the next call.
+ */
+export function rockGroundKind(x: number, z: number, map: Compiled): GroundKind {
+  const gx = x / groundRocks.grid
+  const gz = z / groundRocks.grid
+  const ix = Math.floor(gx)
+  const iz = Math.floor(gz)
+  const tx = gx - ix
+  const tz = gz - iz
+  const a = kindPoint(ix, iz, map)
+  const b = kindPoint(ix + 1, iz, map)
+  const c = kindPoint(ix, iz + 1, map)
+  const d = kindPoint(ix + 1, iz + 1, map)
+  const mix = (k: number) => (a[k] * (1 - tx) + b[k] * tx) * (1 - tz) + (c[k] * (1 - tx) + d[k] * tx) * tz
+  blended.lava = mix(0)
+  blended.sinter = mix(1)
+  blended.breccia = mix(2)
+  return blended
+}
+
+/** What the rock lying at a point is made of, or null for ordinary stones. Kinds mingle where grounds meet. */
+export function rockGround(x: number, z: number, map: Compiled): RockGround | null {
+  const { lava, sinter, breccia } = rockGroundKind(x, z, map)
+  if (lava === 0 && sinter === 0 && breccia === 0) return null
+  const pick = hash2(Math.round(x * 50), Math.round(z * 50), 305)
+  if (pick < sinter * 1.3) return 'sinter'
+  if (pick < lava / groundRocks.lavaFull) return 'lava'
+  return pick < breccia ? 'breccia' : null
+}
+
+/** Extra chance the ground itself brings: broken crust along a flow's edges, scraps of silica by the springs. */
+function groundChance(role: ScatterRole, kind: GroundKind): number {
+  const { margin, crust } = groundRocks
+  const edge = (margin.chance as Partial<Record<ScatterRole, number>>)[role] ?? 0
+  const scraps = (crust as Partial<Record<ScatterRole, number>>)[role] ?? 0
+  return Math.max(
+    edge > 0 ? edge * smoothstep(margin.from, margin.to, kind.lava) : 0,
+    scraps > 0 ? scraps * smoothstep(0.2, 0.7, kind.sinter) : 0,
+  )
+}
+
+/** Every kind at once, for the most a role's chance can be. */
+const everyGround: GroundKind = { lava: 1, sinter: 1, breccia: 1 }
+
+type Choices = Record<RockGround | 'plain', readonly number[]>
+
+/** The shapes each role takes on each ground, as asset indices. A repeat makes one likelier. */
+function choicesByRole(assets: readonly ScatterAsset[]): Map<ScatterRole, Choices> {
+  const out = new Map<ScatterRole, Choices>()
+  for (const role of new Set(assets.map((asset) => asset.role))) {
+    const having = (test: (asset: ScatterAsset) => boolean) =>
+      assets.flatMap((asset, index) => (asset.role === role && test(asset) ? [index] : []))
+    const plain = having((asset) => !asset.ground)
+    const withOwn = (ground: RockGround, others: readonly number[]) => {
+      const own = having((asset) => asset.ground === ground)
+      return [...Array.from({ length: groundRocks.weight[ground] }, () => own).flat(), ...others]
+    }
+    // No bedded blocks or lake bed slabs lie on lava, and nothing but crust among the flat pieces on silica.
+    const lava = withOwn('lava', having((asset) => !asset.ground && role !== 'slab' && !beddedRocks.has(asset.file ?? '')))
+    const crust = withOwn('sinter', [])
+    out.set(role, { plain, lava, breccia: withOwn('breccia', plain), sinter: crust.length > 0 ? crust : plain })
+  }
+  return out
 }
 
 /** Roles that belong to those places, and to the feet of cliffs. Elsewhere only the odd one lies about. */
@@ -239,7 +330,8 @@ function rollPasses(role: ScatterRole, roll: number, site: Site): boolean {
   }
 }
 
-function scaleFor(role: ScatterRole, radius: number, unit: number): number {
+function scaleFor(role: ScatterRole, { radius, across }: ScatterAsset, unit: number): number {
+  if (across) return (across[0] + (across[1] - across[0]) * Math.pow(unit, 2.4)) / (2 * radius)
   // Few large ones, many just big enough to count: the way boulder sizes fall off on Mars.
   if (role === 'block') return (1.7 + 3.5 * Math.pow(unit, 2.8)) / (2 * radius)
   if (role === 'ledge') return (2 + 3.4 * Math.pow(unit, 1.6)) / (2 * radius)
@@ -255,10 +347,12 @@ function scaleFor(role: ScatterRole, radius: number, unit: number): number {
   return diameter / (2 * radius)
 }
 
-function sinkFor(role: ScatterRole, radius: number, scale: number, unit: number): number {
+function sinkFor(role: ScatterRole, { radius, ground }: ScatterAsset, scale: number, unit: number): number {
   const height = radius * scale * rockHeightRatio[role]
   let buried = 0.2 + unit * 0.22
-  if (role === 'paver') buried = 0.6 + unit * 0.3
+  // Silica grew where it lies: a crust on the ground, not a stone settled into it.
+  if (ground === 'sinter') buried = 0.12 + unit * 0.3
+  else if (role === 'paver') buried = 0.6 + unit * 0.3
   else if (role === 'flag') buried = 0.48 + unit * 0.36
   else if (role === 'slab') buried = 0.38 + unit * 0.32
   else if (role === 'block') buried = 0.2 + unit * 0.3
@@ -386,14 +480,8 @@ export function scatterRocks(
   keepOuts: readonly RockKeepOut[] = [],
   roles?: ReadonlySet<ScatterRole>,
 ): RockInstance[] {
-  const byRole = new Map<ScatterRole, number[]>()
-  for (let index = 0; index < assets.length; index += 1) {
-    const asset = assets[index]
-    const list = byRole.get(asset.role)
-    if (list) list.push(index)
-    else byRole.set(asset.role, [index])
-  }
-
+  const byRole = choicesByRole(assets)
+  const map = config.map ? compileMap(config.map) : null
   const rocks: RockInstance[] = []
   const bins = new Map<number, { x: number; z: number; radius: number }[]>()
   const padClear = config.padRadius + 0.6
@@ -422,9 +510,10 @@ export function scatterRocks(
     const rubble = talusChance[layer.role] ?? 0
     const strewn = fieldChance[layer.role] ?? 0
     const bare = bedrockChance[layer.role] ?? 0
+    const extra = groundChance(layer.role, everyGround)
     const keep = !roles || roles.has(layer.role)
     const choices = byRole.get(layer.role)
-    if (!choices || choices.length === 0) continue
+    if (!choices || choices.plain.length === 0) continue
     const cellPad = Math.ceil(0.5 * layer.jitter + 1.5)
     const i0 = Math.floor(field.minX / layer.spacing) - cellPad
     const i1 = Math.floor(field.maxX / layer.spacing) + cellPad
@@ -445,16 +534,23 @@ export function scatterRocks(
         site.known = 0
         const stray = strays[layer.role]
         if (stray !== undefined ? roll >= stray : !rollPasses(layer.role, roll, site)) {
-          if (!config.map) continue
+          if (!map || !config.map) continue
           if (!(roll < rubble && roll < rubble * cliffRubble(x, z, config.map))
             && !(roll < strewn && roll < strewn * boulderField(x, z))
-            && !(roll < bare && roll < bare * bedrockAt(x, z))) continue
+            && !(roll < bare && roll < bare * bedrockAt(x, z) * lakeShare(rockGroundKind(x, z, map)))
+            && !(roll < extra && roll < groundChance(layer.role, rockGroundKind(x, z, map)))) continue
         }
 
-        const asset = choices[Math.floor(hash2(ix, iz, layer.salt + 9) * choices.length)]
+        const ground = map && rockGround(x, z, map)
+        // Lava and the springs' crust both cover the lake bed. Lava breaks into plates of its own.
+        if (layer.role === 'ledge' && (ground === 'lava' || ground === 'sinter')) continue
+        if (layer.role === 'paver' && ground === 'sinter') continue
+        const shapes = choices[ground ?? 'plain']
+        if (shapes.length === 0) continue
+        const asset = shapes[Math.floor(hash2(ix, iz, layer.salt + 9) * shapes.length)]
         const spec = asset === undefined ? undefined : assets[asset]
         if (asset === undefined || !spec || spec.radius <= 0) continue
-        const scale = scaleFor(layer.role, spec.radius, hash2(ix, iz, layer.salt + 13))
+        const scale = scaleFor(layer.role, spec, hash2(ix, iz, layer.salt + 13))
         const radius = spec.radius * scale
         if (rockHitsKeepOut(x, z, radius, zones, padRoles.has(layer.role))) continue
         if (overlaps(x, z, radius, layer.pack, bins)) continue
@@ -463,9 +559,9 @@ export function scatterRocks(
         // Reuse the slope if the density calculation already sampled it.
         const normalY = site.known === siteInputs ? site.normalY : terrainNormal(x, z, config, surfaceHeight).y
         if (normalY < minRockNormalY) continue
-        if (wideRoles.has(layer.role) && !supported(x, z, radius, config)) continue
+        if ((wideRoles.has(layer.role) || (spec.ground && radius > 0.8)) && !supported(x, z, radius, config)) continue
         // The sand of a ripple train has drifted over whatever lay there.
-        if (config.map && rippleShade(x, z, compileMap(config.map)).cover > 0.3) continue
+        if (map && rippleShade(x, z, map).cover > 0.3) continue
 
         const inside = x >= bounds.minX && x < bounds.maxX && z >= bounds.minZ && z < bounds.maxZ
         if (inside && keep) {
@@ -477,7 +573,7 @@ export function scatterRocks(
             tilt: (hash2(ix, iz, layer.salt + 21) - 0.5) * layer.tilt,
             roll: (hash2(ix, iz, layer.salt + 23) - 0.5) * layer.tilt,
             scale,
-            sink: sinkFor(layer.role, spec.radius, scale, hash2(ix, iz, layer.salt + 27)),
+            sink: sinkFor(layer.role, spec, scale, hash2(ix, iz, layer.salt + 27)),
           })
         }
         const placed = { x, z, radius }

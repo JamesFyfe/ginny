@@ -3,16 +3,25 @@
  * config/map.ts. Everything here is in world metres; the layout is converted
  * once and cached.
  */
-import { plateauGrade, plateauProfile, roverRoutePlan, routeWaypoints, type MapLayout, type PlanPoint, windTuning } from '../config/map.ts'
+import { roverRoutePlan, routeWaypoints, type MapLayout, type MapRegion, type PlanPoint, windTuning } from '../config/map.ts'
 import { deposits } from '../config/deposits.ts'
 import { landingSites, sites, spheruleStains } from '../config/sites.ts'
 import { fbm, hash2 } from './noise.ts'
 import { compileHill, dipOffset, hillRise, ledges, type Hill } from './hills.ts'
-import { compileLava, lavaAt, lavaSample } from './lava.ts'
+import { compileLava, compileSheet, lavaAt, lavaSample } from './lava.ts'
 import { volcanoFoot, volcanoHeight, type VolcanoShape } from './volcano.ts'
 
 type P = { x: number; z: number }
-type Poly = { points: P[]; minX: number; maxX: number; minZ: number; maxZ: number }
+type Poly = {
+  points: P[]
+  minX: number
+  maxX: number
+  minZ: number
+  maxZ: number
+  /** The edges that can be nearest to a point in each cell, and those that cross each row of cells. Filled as they are asked for. */
+  near: Map<number, number[]>
+  rows: Map<number, number[]>
+}
 type Box = { minX: number; maxX: number; minZ: number; maxZ: number }
 type Rise = { from: P; dirX: number; dirZ: number; length: number; toLevel: number }
 type CanyonStation = { p: P; along: number; across: number; floor: number; halfWidth: number; rimHalfWidth: number; rim: number }
@@ -32,6 +41,8 @@ type Field = {
   hills: Map<number, Hill[]>
 }
 
+type Benches = { steps: { above: Poly; minX: number; maxX: number; rise: number }[]; gentle: NonNullable<MapRegion['benches']>['gentle'] }
+
 export type Compiled = {
   skirt: { p: P; level: number }[]
   regions: {
@@ -40,6 +51,7 @@ export type Compiled = {
     level: number
     feather: number
     rise?: Rise
+    benches?: Benches
     rough?: { amplitude: number; wavelength: number }
     scarp?: boolean
   }[]
@@ -56,6 +68,9 @@ export type Compiled = {
   skylights: { p: P; radius: number }[]
   tubeFloor: number
   tube: CompiledTube
+  oldRiver: { points: P[]; reach: Box; halfWidth: number; height: number; seed: number }[]
+  sinter: { points: P[]; reach: Box; halfWidths: readonly number[] }[]
+  shorelines: MapLayout['shorelines']
   quietRadius: number
   swell: { wavelength: number; amplitude: number }
   field: Field
@@ -131,7 +146,7 @@ function inBox(x: number, z: number, b: Box): boolean {
 
 function compilePoly(points: readonly PlanPoint[]): Poly {
   const world = points.map((point) => toWorld(point))
-  return { points: world, ...box(world, 0) }
+  return { points: world, ...box(world, 0), near: new Map(), rows: new Map() }
 }
 
 function compileTube(tube: MapLayout['tube'], levelZ: number): CompiledTube {
@@ -316,10 +331,11 @@ export function compileMap(layout: MapLayout): Compiled {
     skirt: layout.skirt.map((anchor) => ({ p: toWorld(anchor.at), level: anchor.level })),
     regions: layout.regions.map((region) => ({
       name: region.name,
-      poly: compilePoly(region.outline),
+      poly: compilePoly(region.scarp ? rounded(region.outline, true) : region.outline),
       level: region.level,
       feather: region.feather,
       rise: region.rise ? compileRise(region.rise) : undefined,
+      benches: region.benches && compileBenches(region.benches),
       rough: region.rough,
       scarp: region.scarp,
     })),
@@ -385,18 +401,68 @@ export function compileMap(layout: MapLayout): Compiled {
       ...layout.volcano,
       p: toWorld(layout.volcano.at),
       ledges: layout.volcano.ledges.map((ledge) => ({ p: toWorld(ledge.at), radius: ledge.radius, top: ledge.top })),
-      lava: layout.volcano.lava.map((flow) => compileLava(flow.points.map(toWorld), flow.halfWidths, flow.thickness)),
+      // The sheet first: the others ran over it.
+      lava: [
+        compileSheet({
+          outline: layout.lavaSheet.outline.map(toWorld),
+          windows: layout.lavaSheet.windows.map(({ at, radius }) => ({ p: toWorld(at), radius })),
+          islands: layout.hills.map(compileHill),
+          ramp: { p: toWorld(layout.lavaSheet.ramp.at), radius: layout.lavaSheet.ramp.radius },
+          mouth: { p: toWorld(layout.lavaSheet.mouth.at), radius: layout.lavaSheet.mouth.radius },
+          under: layout.lavaSheet.under,
+        }, layout.lavaSheet.thickness),
+        ...[...layout.plainFlows, ...layout.volcano.lava].map((flow) => compileLava(flow.points.map(toWorld), flow.halfWidths, flow.thickness)),
+      ],
     },
     pads: layout.pads.map((pad) => ({ p: toWorld(pad.at), radius: pad.radius, top: pad.top })),
     skylights: layout.skylights.map((light) => ({ p: toWorld(light.at), radius: light.radius })),
     tubeFloor: layout.tubeFloor,
     tube: compileTube(layout.tube, -layout.skylights[0].at[1]),
+    oldRiver: layout.oldRiver.map((river, k) => {
+      const points = rounded(river.points, false).map(toWorld)
+      return { points, reach: box(points, 60), halfWidth: river.halfWidth, height: river.height, seed: 760 + k * 5 }
+    }),
+    sinter: layout.sinter.map((apron) => {
+      const points = apron.points.map(toWorld)
+      return { points, reach: box(points, 45), halfWidths: apron.halfWidths }
+    }),
+    shorelines: layout.shorelines,
     quietRadius: layout.quietRadius,
     swell: layout.swell,
     field: buildField(layout),
   }
   cache.set(layout, compiled)
   return compiled
+}
+
+/** Corners cut twice, so a drawn line bends like worn rock instead of a fold. */
+function rounded(points: readonly PlanPoint[], closed: boolean): PlanPoint[] {
+  let line = [...points]
+  for (let pass = 0; pass < 2; pass += 1) {
+    const next: PlanPoint[] = closed ? [] : [line[0]]
+    for (let i = 0; i < line.length - (closed ? 0 : 1); i += 1) {
+      const a = line[i], b = line[(i + 1) % line.length]
+      next.push([lerp(a[0], b[0], 0.25), lerp(a[1], b[1], 0.25)], [lerp(a[0], b[0], 0.75), lerp(a[1], b[1], 0.75)])
+    }
+    if (!closed) next.push(line[line.length - 1])
+    line = next
+  }
+  return line
+}
+
+/** Farthest from its drawn line that a cliff's slope reaches, metres. */
+const benchReach = 460
+
+function compileBenches({ steps, gentle }: NonNullable<MapRegion['benches']>): Benches {
+  return {
+    gentle,
+    steps: steps.map(({ edge, rise }) => {
+      const line = rounded(edge, false)
+      const xs = line.map(([x]) => x)
+      const far: PlanPoint[] = [[20000, line[line.length - 1][1]], [20000, line[0][1]]]
+      return { above: compilePoly([...line, ...far]), minX: Math.min(...xs) - benchReach, maxX: Math.max(...xs) + benchReach, rise }
+    }),
+  }
 }
 
 function compileRise(rise: { from: PlanPoint; to: PlanPoint; toLevel: number }): Rise {
@@ -406,16 +472,83 @@ function compileRise(rise: { from: PlanPoint; to: PlanPoint; toLevel: number }):
   return { from, dirX: (to.x - from.x) / length, dirZ: (to.z - from.z) / length, length, toLevel: rise.toLevel }
 }
 
-function regionLevel(x: number, z: number, region: { level: number; rise?: Rise }): number {
+function regionLevel(x: number, z: number, region: { level: number; rise?: Rise; benches?: Benches }): number {
+  if (region.benches) return region.level + benchRise(x, z, region.benches).height
   const rise = region.rise
   if (!rise) return region.level
   const along = ((x - rise.from.x) * rise.dirX + (z - rise.from.z) * rise.dirZ) / rise.length
   return lerp(region.level, rise.toLevel, Math.min(1, Math.max(0, along)))
 }
 
+const bench = { height: 0, cliff: 0 }
+
+/**
+ * How far the ground has climbed the plateau's cliffs at a point, and how much of a cliff is there.
+ * Each stands on a long skirt of rubble, cut by washes.
+ */
+function benchRise(x: number, z: number, { steps, gentle }: Benches) {
+  const soft = 1 - smoothstep(gentle.within, gentle.beyond, Math.abs(-z - gentle.north))
+  bench.height = 0
+  bench.cliff = 0
+  steps.forEach(({ above, minX, maxX, rise }, k) => {
+    if (x < minX) return
+    if (x > maxX) {
+      bench.height += rise
+      return
+    }
+    const washes = fbm(x, z, 210, 3, 651 + k * 7)
+    const wander = 60 * washes - 45 * Math.max(0, 1 - Math.abs(washes) * 6) + 26 * fbm(x, z, 62, 2, 653 + k * 7) + 8 * fbm(x, z, 22, 3, 652 + k * 7)
+    // Some stretches stand sheer. Others have slumped into long slopes.
+    const half = lerp(66 + 105 * smoothstep(-0.05, 0.3, fbm(x, z, 420, 2, 654 + k * 7)), gentle.half, soft)
+    const t = 0.5 + ((1 - 0.85 * soft) * wander - outlineDistance(x, z, above)) / (2 * half)
+    if (t <= 0) return
+    if (t >= 1) {
+      bench.height += rise
+      return
+    }
+    // Rubble to about half way, then the cliff, then a worn brow.
+    const cliff = 0.5 * t * t * (1.6 - 0.6 * t) + 0.31 * smoothstep(0.52, 0.66, t) + 0.19 * smoothstep(0.75, 0.86, t)
+    bench.height += rise * lerp(cliff, 0.5 * t + 0.5 * smoothstep(0, 1, t), soft)
+    bench.cliff = Math.max(bench.cliff, (1 - soft) * smoothstep(0.4, 0.5, t) * (1 - smoothstep(0.88, 0.96, t)))
+  })
+  return bench
+}
+
 /** Ridged noise around zero: sharp crests and broad hollows. */
 function ridged(x: number, z: number, wavelength: number, seed: number): number {
   return (1 - Math.abs(fbm(x, z, wavelength, 3, seed))) ** 3 - 0.35
+}
+
+/** How near a dry fall is: 1 at any stretch this steep, easing out over the reach up and down stream. */
+function fallsNear(along: number, stations: CanyonStation[]) {
+  let near = 0
+  for (let k = 0; k + 1 < stations.length; k += 1) {
+    const [a, b] = [stations[k], stations[k + 1]]
+    const steep = Math.min(1, Math.max(0, (b.floor - a.floor) / (b.along - a.along) - 0.12) * 2)
+    if (steep <= 0) continue
+    near = Math.max(near, steep * smoothstep(a.along - 130, a.along - 30, along) * (1 - smoothstep(b.along, b.along + 160, along)))
+  }
+  return near
+}
+
+/**
+ * Height of the channel's bed. Where it drops steeply the fall wears back fastest in the middle of
+ * the stream, so its brink bows upstream like a horseshoe and the walls close round its foot.
+ */
+function fallsFloor(along: number, offset: number, i: number, stations: CanyonStation[]) {
+  let k = i
+  const near = fallsNear(along, stations)
+  let at = along
+  if (near > 0) {
+    const side = Math.abs(offset)
+    // Tight at the brink, then opening out up the walls.
+    const bow = Math.min(26, side) * (0.55 + 0.7 * fbm(along * 0.3, offset, 11, 2, 648)) + 0.42 * Math.min(90, Math.max(0, side - 26))
+    at += near * (bow + smoothstep(12, 50, side) * (20 * fbm(along * 0.4, offset, 46, 3, 646)))
+  }
+  while (k + 2 < stations.length && at > stations[k + 1].along) k++
+  while (k > 0 && at < stations[k].along) k--
+  const [a, b] = [stations[k], stations[k + 1]]
+  return lerp(a.floor, b.floor, Math.min(1, Math.max(0, (at - a.along) / (b.along - a.along))))
 }
 
 // Interpolate each bank along a single axis. Nearest-segment projections can
@@ -430,7 +563,7 @@ function canyonFrame(x: number, z: number, { stations, east }: Compiled['canyons
   const span = b.along - a.along
   const t = Math.min(1, Math.max(0, (along - a.along) / span))
   // Monotone Hermite slopes keep tight bends and narrowing throats from overshooting.
-  function curve(key: 'across' | 'halfWidth' | 'rimHalfWidth') {
+  function curve(key: 'across' | 'halfWidth' | 'rimHalfWidth' | 'floor') {
     const slope = (b[key] - a[key]) / span
     function tangent(p: CanyonStation, q: CanyonStation) {
       const d = (q[key] - p[key]) / (q.along - p.along)
@@ -440,13 +573,16 @@ function canyonFrame(x: number, z: number, { stations, east }: Compiled['canyons
     const right = i + 2 < stations.length ? tangent(b, stations[i + 2]) : 0
     return lerp(a[key], b[key], t * t * (3 - 2 * t)) + span * t * (1 - t) * ((1 - t) * left - t * right)
   }
-  const offset = across - curve('across')
+  // The short side canyons follow the joints in the rock, never quite straight.
+  const kink = east ? 0 : 1.5 * curve('halfWidth') * fbm(along, stations[0].across, 88, 3, 649)
+  const offset = across - curve('across') + kink
   return {
+    east,
     offset,
     distance: Math.hypot(offset, along - lerp(a.along, b.along, t)),
     halfWidth: curve('halfWidth'),
     rimHalfWidth: curve('rimHalfWidth'),
-    floor: lerp(a.floor, b.floor, t),
+    floor: east ? fallsFloor(along, offset, i, stations) : curve('floor'),
     rim: lerp(a.rim, b.rim, t),
   }
 }
@@ -522,13 +658,11 @@ export function channelGravel(x: number, z: number, height: number, map: Compile
   return bank * (1 - smoothstep(0.06, 0.39, course)) * (0.72 + 0.28 * bar)
 }
 
-/** Resistant ledges follow the same dip on both banks and the rock tower.
+/** Resistant ledges stand at the same heights on both banks and on the rock tower.
  * Ease out at the top and bottom to preserve the surveyed surfaces. */
 function erodedBeds(x: number, z: number, base: number, top: number, rise: number) {
   const height = lerp(base, top, rise)
-  const { from, to } = plateauProfile.rise
-  const uplift = (Math.max(from[0], Math.min(to[0], x)) - from[0]) * plateauGrade
-  const level = height - uplift + 1.8 * fbm(x, z, 48, 3, 950)
+  const level = height + 1.8 * fbm(x, z, 48, 3, 950)
   const phase = level / 12 - Math.floor(level / 12)
   const ledge = smoothstep(0.24, 0.76, phase) - phase
   const strength = smoothstep(0, 12, Math.min(height - base, top - height))
@@ -538,7 +672,7 @@ function erodedBeds(x: number, z: number, base: number, top: number, rise: numbe
 /** Scree slopes between resistant beds. Erosion pushes the rim back
  * farther than the foot, leaving projecting spurs between drainage cuts. */
 function canyonSurface(x: number, z: number, frame: ReturnType<typeof canyonFrame>, ground: number) {
-  const { distance, halfWidth, rimHalfWidth, floor } = frame
+  const { distance, halfWidth, rimHalfWidth, floor, east } = frame
   const width = rimHalfWidth - halfWidth
   // Small fans of rubble project onto the wide flats. Leave narrow
   // channels clear and keep the foot well inside the matching rim.
@@ -555,7 +689,7 @@ function canyonSurface(x: number, z: number, frame: ReturnType<typeof canyonFram
   const channel = Math.min(halfWidth * 0.42, 13 + 5 * fbm(x, z, 105, 2, 957))
   const run = Math.max(1, foot - channel)
   const v = Math.min(1, Math.max(0, (distance - channel) / run))
-  const scree = extent * Math.min(run * 0.36, (ground - floor) * 0.30)
+  const scree = extent * Math.min(run * 0.36, (ground - floor) * 0.36)
   const rough = fbm(x, z, 30, 3, 956) * 0.09 + fbm(x, z, 8, 2, 962) * 0.035
   const base = floor + scree * v * (0.53 + 0.47 * v + rough)
   if (t <= 0) return base
@@ -570,11 +704,16 @@ function canyonSurface(x: number, z: number, frame: ReturnType<typeof canyonFram
   const lower = 0.24 + 0.08 * fbm(x, z, 86, 2, 940)
   const middle = 0.53 + 0.09 * fbm(x, z, 116, 3, 941)
   const cap = 0.84 + 0.07 * fbm(x, z, 74, 2, 942)
+  // Above the falls the river had cut only soft ground: worn slopes, no cliffs.
+  const upper = east ? smoothstep(1790, 1880, x) : 0
+  const worn = lerp(base, ground, smoothstep(0, 1, u) + 0.4 * joints * u * (1 - u))
+  if (upper >= 1) return worn
   const rise = 0.31 * u + 0.12 * smoothstep(0, 0.32, u)
     + 0.15 * smoothstep(lower, lower + 0.07, u)
     + 0.22 * smoothstep(middle, middle + 0.085, u)
     + 0.2 * smoothstep(cap, cap + 0.065, u)
-  return erodedBeds(x, z, base, ground, rise)
+  const cliffs = erodedBeds(x, z, base, ground, rise)
+  return upper > 0 ? lerp(cliffs, worn, upper) : cliffs
 }
 
 /** Signed distance to a polygon outline: negative inside. */
@@ -584,18 +723,70 @@ export function polygonDistance(x: number, z: number, points: readonly P[]): num
   for (let i = 0, j = points.length - 1; i < points.length; j = i, i += 1) {
     const a = points[j]
     const b = points[i]
-    best = Math.min(best, segmentDistance(x, z, a, b).distance)
+    best = Math.min(best, segmentGap(x, z, a, b))
     if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) inside = !inside
   }
-  return inside ? -best : best
+  return inside ? -Math.sqrt(best) : Math.sqrt(best)
 }
 
-function segmentDistance(x: number, z: number, a: P, b: P): { distance: number; t: number } {
+const polyCell = 64
+
+/** polygonDistance for a region's outline: only the edges near the point are measured. */
+function outlineDistance(x: number, z: number, poly: Poly): number {
+  const { points } = poly
+  const last = points.length - 1
+  const ix = Math.floor(x / polyCell)
+  const iz = Math.floor(z / polyCell)
+  let near = poly.near.get(fieldKey(ix, iz))
+  if (!near) {
+    const cx = (ix + 0.5) * polyCell
+    const cz = (iz + 0.5) * polyCell
+    const gaps = points.map((b, i) => Math.sqrt(segmentGap(cx, cz, points[i ? i - 1 : last], b)))
+    // Nothing farther from the middle of the cell than this can be nearest anywhere in it.
+    const limit = Math.min(...gaps) + polyCell * Math.SQRT2 + 0.01
+    near = []
+    for (let i = 0; i <= last; i += 1) if (gaps[i] <= limit) near.push(i)
+    poly.near.set(fieldKey(ix, iz), near)
+  }
+  let row = poly.rows.get(iz)
+  if (!row) {
+    row = []
+    for (let i = 0; i <= last; i += 1) {
+      const a = points[i ? i - 1 : last].z
+      const b = points[i].z
+      if (Math.max(a, b) >= iz * polyCell && Math.min(a, b) <= (iz + 1) * polyCell) row.push(i)
+    }
+    poly.rows.set(iz, row)
+  }
+  let best = Infinity
+  for (const i of near) best = Math.min(best, segmentGap(x, z, points[i ? i - 1 : last], points[i]))
+  let inside = false
+  for (const i of row) {
+    const a = points[i ? i - 1 : last]
+    const b = points[i]
+    if (a.z > z !== b.z > z && x < ((b.x - a.x) * (z - a.z)) / (b.z - a.z) + a.x) inside = !inside
+  }
+  return inside ? -Math.sqrt(best) : Math.sqrt(best)
+}
+
+/** Share of the way from `a` to `b` of the segment's nearest point. */
+function segmentShare(x: number, z: number, a: P, b: P): number {
   const dx = b.x - a.x
   const dz = b.z - a.z
   const lengthSq = dx * dx + dz * dz
-  const t = lengthSq > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / lengthSq)) : 0
-  return { distance: Math.hypot(x - (a.x + dx * t), z - (a.z + dz * t)), t }
+  return lengthSq > 0 ? Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / lengthSq)) : 0
+}
+
+/** Square of the distance to a segment. The loops over outlines keep to this: every height asks for it. */
+function segmentGap(x: number, z: number, a: P, b: P): number {
+  const t = segmentShare(x, z, a, b)
+  const dx = x - (a.x + (b.x - a.x) * t)
+  const dz = z - (a.z + (b.z - a.z) * t)
+  return dx * dx + dz * dz
+}
+
+function segmentDistance(x: number, z: number, a: P, b: P): { distance: number; t: number } {
+  return { distance: Math.sqrt(segmentGap(x, z, a, b)), t: segmentShare(x, z, a, b) }
 }
 
 /** Nearest point on a polyline: distance and the segment index and fraction. */
@@ -604,12 +795,17 @@ export function polylineDistance(
   z: number,
   points: readonly P[],
 ): { distance: number; segment: number; t: number } {
-  let best = { distance: Infinity, segment: 0, t: 0 }
+  let gap = Infinity
+  let segment = 0
   for (let i = 1; i < points.length; i += 1) {
-    const hit = segmentDistance(x, z, points[i - 1], points[i])
-    if (hit.distance < best.distance) best = { distance: hit.distance, segment: i - 1, t: hit.t }
+    const next = segmentGap(x, z, points[i - 1], points[i])
+    if (next < gap) {
+      gap = next
+      segment = i - 1
+    }
   }
-  return best
+  if (gap === Infinity) return { distance: Infinity, segment: 0, t: 0 }
+  return { distance: Math.sqrt(gap), segment, t: segmentShare(x, z, points[segment], points[segment + 1]) }
 }
 
 const FIELD_CELL = 72
@@ -777,9 +973,12 @@ function buildField(layout: MapLayout): Field {
 
   // Loose landforms that would not be where a rover drives. The route was planned without them.
   const track = roverRoutePlan.map(toWorld)
+  const sheet = layout.lavaSheet.outline.map(toWorld)
   const open = (x: number, z: number, reach: number) =>
     !blocked(x, z, reach)
     && polylineDistance(x, z, track).distance > reach + windTuning.offRoute
+    // The last lava is too young and too hard for the wind to have carved.
+    && polygonDistance(x, z, sheet) > reach + 25
     && !big.some((hill) => Math.hypot(hill.x - x, hill.z - z) < reach + Math.max(hill.rx, hill.ry))
     && !layout.mesas.some((mesa) => Math.hypot(mesa.at[0] - x, -mesa.at[1] - z) < reach + mesa.radius)
     && !layout.mounds.some((mound) => mound.height > 6 && Math.hypot(mound.at[0] - x, -mound.at[1] - z) < reach * 0.6 + Math.max(mound.rx, mound.ry))
@@ -820,6 +1019,7 @@ function buildField(layout: MapLayout): Field {
   accept({ k: 'w', x: 260, z: -2360, yaw: 0.55, length: 640, half: 46, height: 11, seed: 8 })
 
   const { minX, maxX, minZ, maxZ } = layout.bounds
+  const plateau = layout.regions.find((region) => region.scarp)!.outline.map(toWorld)
   const step = 250
   for (let gx = minX; gx < maxX; gx += step) {
     for (let gz = minZ; gz < maxZ; gz += step) {
@@ -858,9 +1058,12 @@ function buildField(layout: MapLayout): Field {
           seed: 30 + ix * 13 + iz,
         })
       }
-      // One or two small layered hills to a cell, often side by side.
+      // Small layered hills, often side by side: many along the foot of the plateau they were
+      // cut from, fewer and fewer out on the plain, and only a few on top.
+      const off = polygonDistance(x, z, plateau)
+      const spared = off < -150 ? 0.16 : 0.62 * (1 - smoothstep(200, 1150, off)) + 0.1
       for (let k = 0; k < 2; k += 1) {
-        if (hash2(ix, iz, 34 + k) > (low ? 0.5 : 0.42)) continue
+        if (hash2(ix, iz, 34 + k) > spared) continue
         const size = 26 + 46 * hash2(ix, iz, 36 + k) ** 1.6
         knob(compileHill({
           at: [x - 90 + 180 * hash2(ix, iz, 38 + k), -z - 90 + 180 * hash2(ix, iz, 40 + k)],
@@ -946,14 +1149,15 @@ function craterShape(r: number, radius: number, depth: number, rim: number, floo
     const shape = floorRadius > 0 ? smooth : u ** 1.55
     let height = -depth + (depth + rim) * shape
     if (radius > 28 && u > 0.22 && u < 0.9) {
-      height -= depth * 0.055 * Math.max(0, Math.sin(angle * 7 + seed)) ** 4 * Math.sin(Math.PI * u)
+      height -= depth * 0.05 * (0.5 + 0.5 * Math.sin(angle * 2 + seed * 3)) * Math.max(0, Math.sin(angle * 7 + seed + 1.6 * Math.sin(angle * 3 + seed))) ** 4 * Math.sin(Math.PI * u)
     }
     return height
   }
   if (t > 2.4) return 0
   const fall = Math.exp(-((t - 1) * 2.35))
-  const rays = 0.6 + 0.4 * Math.abs(Math.sin(angle * 6 + seed))
-  return rim * fall * rays
+  // The rim is whole. The rays start on the blanket outside it.
+  const rays = 0.4 * (1 - Math.abs(Math.sin(angle * 6 + seed + 1.3 * Math.sin(angle * 2 + seed)))) * smoothstep(1, 1.3, t)
+  return rim * fall * (1 - rays)
 }
 
 function hummockHeight(x: number, z: number, feat: Extract<Feat, { k: 'h' }>): number {
@@ -1077,6 +1281,93 @@ export function mapRockiness(x: number, z: number, layout: MapLayout): number {
   return rock
 }
 
+const riverbed = { cover: 0, stands: 0, height: 0 }
+
+/**
+ * The old river's bed: `cover` on its gravel, `stands` where that is a ridge and not just a
+ * stony strip, and metres it stands. The top is flat, the sides are short and steep.
+ */
+function oldRiverAt(x: number, z: number, river: Compiled['oldRiver'][number]) {
+  riverbed.cover = riverbed.stands = riverbed.height = 0
+  // Farther than its wander and its widest bar.
+  if (polylineDistance(x, z, river.points).distance > 75) return riverbed
+  const px = x + 20 * fbm(x, z, 110, 2, river.seed) + 6 * fbm(x, z, 26, 3, river.seed + 1)
+  const pz = z + 20 * fbm(x, z, 110, 2, river.seed + 2) + 6 * fbm(x, z, 26, 3, river.seed + 3)
+  const { distance, segment, t } = polylineDistance(px, pz, river.points)
+  const along = (segment + t) / (river.points.length - 1)
+  // Swelling to a bar and pinching to nothing much.
+  const half = river.halfWidth * Math.max(0.6, 1.1 + 1.2 * fbm(x, z, 74, 2, river.seed + 4))
+  const ends = smoothstep(0, 0.05, along) * (1 - smoothstep(0.8, 1, along))
+  riverbed.cover = ends * (1 - smoothstep(half * 0.7, half * 1.5, distance)) * (0.75 + 0.6 * fbm(x, z, 19, 3, river.seed + 5))
+  // Whole lengths of it are gone, or were never set hard.
+  riverbed.stands = smoothstep(-0.12, 0.06, fbm(x, z, 104, 2, river.seed + 6))
+  riverbed.height = ends * riverbed.stands * river.height
+    * (1 - smoothstep(half * 0.55, half * 1.3, distance)) * (0.85 + 0.6 * fbm(x, z, 15, 2, river.seed + 7))
+  return riverbed
+}
+
+const silica = { cover: 0, height: 0 }
+
+/** Silica laid down by a spring's run-off: low scalloped steps that thin out downhill. */
+function sinterAt(x: number, z: number, apron: Compiled['sinter'][number]) {
+  silica.cover = silica.height = 0
+  if (!inBox(x, z, apron.reach)) return silica
+  const { distance, segment, t } = polylineDistance(x + 5 * fbm(x, z, 27, 2, 790), z + 5 * fbm(x, z, 27, 2, 791), apron.points)
+  const half = lerp(apron.halfWidths[segment], apron.halfWidths[segment + 1], t)
+  const q = distance / half + 0.4 * fbm(x, z, 15, 3, 792)
+  silica.cover = 1 - smoothstep(0.7, 1.05, q)
+  if (silica.cover <= 0) return silica
+  const rise = 4 * (1 - q) + 0.8 * fbm(x, z, 9, 2, 793)
+  const step = Math.floor(rise)
+  silica.height = 0.3 * silica.cover * Math.max(0, step + smoothstep(0.55, 0.95, rise - step))
+  return silica
+}
+
+export type GroundKind = {
+  /** The last lava, 1 near its broken edges and about a half out on the dusty plain. */
+  lava: number
+  /** Silica from the hot springs. */
+  sinter: number
+  /** Rock shattered by the big impact. */
+  breccia: number
+}
+
+/** What the loose rock at a point is made of (game/rocks.ts), each 0 to 1. */
+export function groundKind(x: number, z: number, map: Compiled, out: GroundKind): GroundKind {
+  out.lava = out.sinter = out.breccia = 0
+  if (lavaAt(x, z, map.volcano.lava, lava)) {
+    const bank = lava.sheet > 0 ? 1 - smoothstep(0.7, 1, lava.sheet / 7) : 1
+    out.lava = lava.cover * (0.5 + 0.5 * bank)
+  }
+  for (const apron of map.sinter) out.sinter = Math.max(out.sinter, sinterAt(x, z, apron).cover)
+  for (const mound of map.mounds) {
+    if (!mound.tint) continue
+    out.sinter = Math.max(out.sinter, 1 - smoothstep(0.6, 1.1, Math.hypot((x - mound.p.x) / mound.rx, (z - mound.p.z) / mound.ry)))
+  }
+  const r = Math.hypot(x - map.quarry.p.x, z - map.quarry.p.z) / map.quarry.radius
+  if (r < 1.7) out.breccia = r < 0.8 ? 1 : r < 1 ? 0.6 : 0.8 * (1 - smoothstep(1.05, 1.7, r))
+  return out
+}
+
+/** Gravel of the old river on the plain, for the ground's colour: 0 to 1, and how far it stands up as a ridge. */
+export function oldRiverShade(x: number, z: number, map: Compiled): { cover: number; stands: number } {
+  let cover = 0
+  let stands = 0
+  for (const river of map.oldRiver) {
+    if (!inBox(x, z, river.reach)) continue
+    const bed = oldRiverAt(x, z, river)
+    if (bed.cover > cover) [cover, stands] = [bed.cover, bed.stands]
+  }
+  return { cover, stands }
+}
+
+/** Silica skin round the hot springs, 0 to 1. */
+export function sinterShade(x: number, z: number, map: Compiled): number {
+  let cover = 0
+  for (const apron of map.sinter) cover = Math.max(cover, sinterAt(x, z, apron).cover)
+  return cover
+}
+
 /** Height of a debris fan's surface. It steepens gently toward its head and runs out in uneven lobes. */
 function fanHeight(x: number, z: number, fan: Compiled['fans'][number]): number {
   if (Math.hypot(x - fan.p.x, z - fan.p.z) > fan.length * 1.8) return -Infinity
@@ -1106,16 +1397,26 @@ function buriedUnder(ground: number, cover: number, blend: number): number {
 /** The higher eastern table sheds a much wider apron onto the lake bed.
  * Keep the western shoulder compact where the ramp climbs to the canyon entrance. */
 function scarpWeight(x: number, z: number, distance: number, reach: number): number {
+  // Past anywhere the bays and the widest slope can reach.
+  if (distance > reach * 0.9 + 170) return 0
+  if (distance < -470) return 1
   const shoulder = smoothstep(0, 720, x)
   const east = smoothstep(530, 1500, x)
   const west = 1 - smoothstep(-390, 40, x)
+  // Bays and spurs. The ramp and the canyon mouth keep the edge they were laid out on.
+  const free = 1 - (1 - smoothstep(620, 1000, x)) * smoothstep(900, 1100, -z) * (1 - smoothstep(1950, 2250, -z))
+  distance += free * (120 * fbm(x, z, 540, 2, 642) + 46 * fbm(x, z, 170, 3, 643))
   const toe = reach * (0.16 + 0.35 * shoulder + 0.39 * east + 0.24 * west)
   const crest = 64 + 172 * shoulder + 60 * west
   if (distance <= -crest) return 1
   if (distance >= toe) return 0
   const u = (distance + crest) / (toe + crest)
   const folds = fbm(x, z, 310, 3, 640) + 0.32 * fbm(x, z, 105, 2, 641)
-  return 1 - smoothstep(0, 1, u + 0.32 * folds * u * (1 - u))
+  const w = 1 - smoothstep(0, 1, u + 0.32 * folds * u * (1 - u))
+  // Along stretches of the edge the hardest beds still stand as a cliff over the rubble.
+  if (w <= 0.6 || w >= 0.95) return w
+  const bare = 0.62 * smoothstep(-0.12, 0.22, fbm(x, z, 230, 3, 644)) * Math.max(smoothstep(2150, 2350, -z), smoothstep(1520, 1760, x))
+  return lerp(w, 0.6 + 0.35 * smoothstep(0.36, 0.72, (w - 0.6) / 0.35), bare)
 }
 
 /** 1 well inside, 0 beyond the feather outside. `scarp` spreads the plateau rise across the shore. */
@@ -1123,7 +1424,7 @@ export function regionWeight(x: number, z: number, poly: Poly, feather: number, 
   if (x < poly.minX - feather || x > poly.maxX + feather || z < poly.minZ - feather || z > poly.maxZ + feather) {
     return 0
   }
-  const distance = polygonDistance(x, z, poly.points)
+  const distance = outlineDistance(x, z, poly)
   if (!scarp) return 1 - smoothstep(-feather, feather, distance)
   return scarpWeight(x, z, distance, feather)
 }
@@ -1319,6 +1620,12 @@ export function hillCover(x: number, z: number, map: Compiled, out: HillCover): 
     const rise = mound.height * rockySpur(x, z, (dx * mound.cos + dz * mound.sin) / mound.rx, (-dx * mound.sin + dz * mound.cos) / mound.ry)
     out.cover = Math.max(out.cover, smoothstep(1, 4, rise))
   }
+  // So do the plateau's own cliffs.
+  for (const region of map.regions) {
+    if (!region.benches) continue
+    const { cliff } = benchRise(x, z, region.benches)
+    if (cliff > 0 && polygonDistance(x, z, region.poly.points) < 0) out.cover = Math.max(out.cover, cliff)
+  }
   // The cliff over the lava tube's mouth shows the flows it is built of.
   const lip = map.tube.points[1]
   const dx = x - lip.x, down = z - lip.z
@@ -1474,19 +1781,16 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
       h = wall
         + erosion * (4.5 * fbm(x, z, 78, 3, 224) - 2.2 * Math.max(0, 1 - Math.abs(spurs) * 3))
       if (qr < quarry.floorRadius + 90) {
-        // A low, broken uplift crosses the middle of the basin. Keep its
-        // apron clear of the landing and sampling sites around the edges.
-        const across = dx + dz * 0.38 + 7 * fbm(x, z, 40, 3, 225)
-        const knoll = (east: number, south: number, width: number, length: number) =>
-          (1 - smoothstep(0, 1, Math.hypot((across - east) / width, (dz - south) / length))) ** 1.4
-        const peaks = 20 * knoll(-32, -32, 76, 86) + 13 * knoll(12, 40, 51, 66)
-          + 8 * knoll(-54, 63, 46, 54) + 7 * knoll(47, -17, 50, 41)
-        const rolls = 5 * fbm(x, z, 94, 3, 226) + 1.4 * fbm(x, z, 32, 3, 227)
-        const blocks = rockySpur(x, z, (across + 32) / 52, (dz + 32) / 63)
-          + 0.8 * rockySpur(x, z, (across - 12) / 38, (dz - 40) / 47)
-        const broken = fbm(x, z, 17, 3, 228) * 2.4 + ridged(x, z, 8, 229) * 1.2
-        h += peaks * 0.83 + 6 * blocks + smoothstep(1, 9, peaks) * broken
-          + rolls * (1 - smoothstep(110, 255, qr)) * shelterAt(x, z, map.field)
+        // Too small an impact to leave a peak. Sand has part filled the bowl and lies in long
+        // ripples across the floor, with low heaps of shattered rock standing through it.
+        const open = (1 - smoothstep(quarry.floorRadius * 0.75, quarry.floorRadius + 60, qr)) * shelterAt(x, z, map.field)
+        const heaps = smoothstep(0.12, 0.42, fbm(x, z, 72, 3, 225))
+        const rolls = 2.6 * fbm(x, z, 130, 2, 226)
+        const broken = heaps * (2.1 + 1.5 * fbm(x, z, 15, 3, 228) + 1.1 * ridged(x, z, 7, 229))
+        const phase = dz / 13 + 2.4 * fbm(x, z, 90, 2, 227) + 0.5 * fbm(x, z, 28, 2, 230)
+        const crest = Math.abs((phase - Math.floor(phase)) * 2 - 1)
+        const sand = (1 - heaps) * smoothstep(-0.2, 0.15, fbm(x, z, 105, 2, 231))
+        h += open * (rolls + broken + sand * 1.05 * crest ** 1.7)
       }
     } else {
       // Return to the undisturbed ejecta profile away from the crest.
@@ -1501,8 +1805,11 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     }
   }
 
+  /** The ground the last lava found, without the hills it ran round. */
+  const flooded = h
   let outcrop = 0
   let outcropTop = 0
+  let outcropNext = 0
   let moundCover = 0
   for (const mound of map.mounds) {
     const dx = x - mound.p.x
@@ -1514,9 +1821,10 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     if (mound.rocky) {
       const rise = mound.height * rockySpur(x, z, lx / mound.rx, lz / mound.ry)
       if (rise > outcrop) {
+        outcropNext = outcrop
         outcrop = rise
         outcropTop = mound.height
-      }
+      } else outcropNext = Math.max(outcropNext, rise)
       continue
     }
     const radial = Math.hypot(lx / mound.rx, lz / mound.ry)
@@ -1536,23 +1844,37 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
   }
 
   if (outcropTop >= layeredFrom) {
-    h = ledges(x, z, h + outcrop, Math.min(9, outcropTop / 5), Math.min(outcrop, outcropTop * 1.05 - outcrop))
+    h = ledges(x, z, h + outcrop, Math.min(9, outcropTop / 5), Math.min(outcrop, outcropTop * 1.05 - outcrop, outcropNext > 0 ? 2 * (outcrop - outcropNext) : Infinity))
   } else h += outcrop
 
   const hills = map.field.hills.get(fieldKey(Math.floor(x / FIELD_CELL), Math.floor(z / FIELD_CELL)))
   if (hills) {
     let rise = 0
+    let next = 0
     let hill: Hill | undefined
     for (const item of hills) {
       const up = item.height * hillRise(x, z, item)
       if (up > rise) {
+        next = rise
         rise = up
         hill = item
-      }
+      } else next = Math.max(next, up)
     }
     if (hill) {
       const raw = h + rise
-      h = ledges(x, z, raw, hill.bed, Math.min(rise, hill.height * 1.02 - rise), dipOffset(x, z, raw, hill))
+      // Where two hills run together their beds fade out, so neither's steps are cut off at the join.
+      h = ledges(x, z, raw, hill.bed, Math.min(rise, hill.height * 1.02 - rise, next > 0 ? 2 * (rise - next) : Infinity), dipOffset(x, z, raw, hill))
+    }
+  }
+
+  // The lake stood at these heights long enough to cut into any slope it lapped against. Later
+  // wear has left the benches in pieces.
+  if (x < 3500) {
+    for (const { level, band, strength } of map.shorelines) {
+      const u = (h - level) / band
+      if (Math.abs(u) >= 1) continue
+      const kept = strength * smoothstep(-0.2, 0.16, fbm(x, z, 175, 3, 740 + level))
+      h = level + band * Math.sign(u) * Math.abs(u) ** (1 + kept)
     }
   }
 
@@ -1569,6 +1891,13 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     const bite = Math.max(0, 1 - Math.hypot(x - dune.p.x, z - dune.p.z - dune.radius * 0.7) / (dune.radius * 0.85))
     h += dune.height * Math.max(0, body - bite * 1.2)
   }
+
+  for (const river of map.oldRiver) {
+    if (!inBox(x, z, river.reach)) continue
+    const bed = oldRiverAt(x, z, river)
+    if (bed.cover > 0) h += (bed.height - 0.25 * bed.cover * (1 - bed.stands)) * shelterAt(x, z, map.field)
+  }
+  for (const apron of map.sinter) h += sinterAt(x, z, apron).height * shelterAt(x, z, map.field)
 
   // Before the canyons, so the river's walls cut through a fan like any other ground.
   for (const fan of map.fans) h = buriedUnder(h, fanHeight(x, z, fan), 9)
@@ -1644,6 +1973,16 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     grain *= smoothstep(0.24, 0.38, reach) * (0.1 + 0.9 * smoothstep(0.75, 1, reach))
   }
   if (lavaAt(x, z, volcano.lava, lava)) {
+    if (lava.sheet > 0) {
+      // Pressure ridges and swollen humps broke the crust. Dust levels the ground between them.
+      const shelter = shelterAt(x, z, map.field)
+      const swell = 2.2 * smoothstep(0.1, 0.5, fbm(x, z, 58, 2, 895)) + 1.3 * fbm(x, z, 120, 2, 896)
+      const crust = 1.1 * Math.max(0, 1 - Math.abs(fbm(x, z * 0.45, 62, 4, 897)) * 4.5) * smoothstep(0.02, 0.3, fbm(x, z, 85, 2, 899)) + 0.3 * fbm(x, z, 9, 2, 898)
+      const top = Math.max(flooded, Math.min(h, flooded + 2)) + lava.sheet + lava.bed * shelter * (swell + crust)
+      // It lapped against the hills in its way.
+      // Out at its edge it thins to nothing on whatever ground it reached, a valley's side included.
+      h = lerp(h, buriedUnder(h, top, 0.8), smoothstep(0, 0.45 * 7, lava.sheet))
+    }
     h += lava.height
     grain *= 1 - lava.bed
   }

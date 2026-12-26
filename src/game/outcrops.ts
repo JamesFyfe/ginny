@@ -3,7 +3,9 @@
  * showing through the sand. The rock scatter and the ground colour both read these,
  * so ledges stand on bare rock. 0..1, a pure function of world position.
  */
-import { outcropTuning } from '../config/rocks.ts'
+import { groundRocks, outcropTuning } from '../config/rocks.ts'
+import { terrainTuning } from '../config/tuning.ts'
+import { compileMap, groundKind, type GroundKind } from './map.ts'
 import { fbm } from './noise.ts'
 
 function smoothstep(edge0: number, edge1: number, value: number): number {
@@ -24,7 +26,7 @@ export function boulderField(x: number, z: number): number {
   return clear * smoothstep(from, to, fbm(x, z, wavelength, 3, seed))
 }
 
-/** Where the flat rocks lie. */
+/** Where the flat rocks lie. No lake bed shows through lava: scale it by `lakeShare`. */
 export function bedrockAt(x: number, z: number): number {
   const { from, to } = outcropTuning.bedrock
   return bareBed(x, z, from, to)
@@ -33,16 +35,22 @@ export function bedrockAt(x: number, z: number): number {
 /** How far the ground takes the colour of the bed, fading out well past the rocks. */
 export function bedrockTintAt(x: number, z: number): number {
   const { from, to, strength } = outcropTuning.bedrockTint
-  return strength * bareBed(x, z, from, to)
+  const bed = bareBed(x, z, from, to)
+  if (bed === 0 || !terrainTuning.map) return strength * bed
+  return strength * bed * lakeShare(groundKind(x, z, compileMap(terrainTuning.map), kind))
+}
+
+const kind: GroundKind = { lava: 0, sinter: 0, breccia: 0 }
+
+/** How much of the old lake bed is still at the surface, 0..1. Lava and silica lie over it. */
+export function lakeShare({ lava, sinter }: GroundKind): number {
+  return (1 - smoothstep(0, groundRocks.lavaFull, lava)) * (1 - smoothstep(0, 0.6, sinter))
 }
 
 function bareBed(x: number, z: number, from: number, to: number): number {
-  const { seed, wavelength, lavaFrom, lavaFull } = outcropTuning.bedrock
-  // The plateau's east is lava: no lake bed there.
-  const lake = 1 - smoothstep(lavaFrom, lavaFull, x)
-  if (lake === 0) return 0
+  const { seed, wavelength } = outcropTuning.bedrock
   // Long patches, as beds crop out along their strike, with a ragged edge.
   const broad = fbm(x * 0.82 + z * 0.57, (z * 0.82 - x * 0.57) * 1.9, wavelength, 2, seed)
   if (broad < from - 0.2) return 0
-  return lake * smoothstep(from, to, broad + 0.2 * fbm(x, z, 7, 2, seed + 1))
+  return smoothstep(from, to, broad + 0.2 * fbm(x, z, 7, 2, seed + 1))
 }

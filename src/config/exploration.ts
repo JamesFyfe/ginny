@@ -9,7 +9,7 @@ import { playArea } from './playArea.ts'
 export const exploreTuning = {
   /** World bounds of the grid and the map image: the map square plus its sand margin. */
   bounds: playArea.bounds,
-  /** Metres per cell. 25 m gives 422 × 237 cells, about 12.5 kB as bits. */
+  /** Metres per cell. 25 m gives 442 × 237 cells, about 13 kB as bits. */
   cellMetres: 25,
   /** Reveal radius around Ginny on the ground, m. */
   groundRadius: 90,
