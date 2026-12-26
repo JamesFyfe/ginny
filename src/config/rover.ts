@@ -528,6 +528,9 @@ export const padDeployTuning = {
  * arm (which fits upgrades, cleans the panel and takes samples). Power flows once
  * it is in, over campaignTuning.chargeLinkSeconds.
  */
+/** The Sample rack on Percy's deck, between the pad's mount and the box on the right: its middle, metres in the rover's frame. */
+export const sampleRackTuning = { x: 0.142, y: roverPadTuning.deckY, z: 0.4 } as const
+
 export const roverChargeArmTuning = {
   /** Pin radius and the well it rises from, matching scripts/generate-pad.py. */
   pinRadius: 0.011,
@@ -761,7 +764,7 @@ export const installAreas: Record<UpgradePart, InstallArea> = {
   radar: 'body',
   winch: 'body',
   flashlight: 'body',
-  // The Sample rack goes on Percy's own deck; the arm still makes its passes over Ginny for now.
+  // The Sample rack goes on Percy's own deck (sampleRack.ts); the arm still makes its passes over Ginny.
   rack: 'body',
   scanner: 'body',
   sampleBox: 'body',

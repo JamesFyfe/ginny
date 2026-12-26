@@ -1,6 +1,6 @@
 # Upgrades
 
-Updated Dec 25, 2026. Built upgrades are in `src/content/upgrades.json`. Rules and effects are in `src/game/upgrades.ts`. Materials: [resources.md](resources.md).
+Updated Dec 26, 2026. Built upgrades are in `src/content/upgrades.json`. Rules and effects are in `src/game/upgrades.ts`. Materials: [resources.md](resources.md).
 
 An upgrade costs Insight and usually a few units of **materials** from Percy's store, which the install uses up. Buying it changes the model and the stats. See [Writing for Ginny](copy.md) for workshop descriptions and price labels.
 
@@ -101,7 +101,7 @@ The player is told how it works by an update when it is fitted (`howTo`), its wo
 
 Stock pack 10 Wh, panel 14 W, Percy charge 10 W, radio 280 m. Every battery part together gives 28 Wh, every cell part 38 W, every charge part 40 W. The mast reaches 1530 m and covers the climb from the relay ridge, including the height difference. The 4 MB summit panorama takes under four game hours to send with the mast, under one with the transmitter fitted as well. With stock radio, descend to send.
 
-Installed flight parts draw placeholder hardware on Ginny (`src/scene/Drone.tsx`). The sample rack sits on Percy's deck and has no model yet. The telephoto has no model yet.
+**Models.** Every upgrade with something to bolt on has its own model, made by `scripts/generate-upgrades.py`: Ginny's in `ginny_parts.glb`, named by upgrade id and modelled where they sit, and the Sample rack's eight tubes on Percy's deck. `src/scene/upgradeParts.ts` fits them; panel parts hang on the solar panel and leg parts on the legs, so they break off together. The Long lens takes the Telephoto lens's place. Efficient and Carbon blades are paint, the Dust-shedding coat is a sheen on the cells, and the Long-range scanner is only a program. Nothing may hang under the belly's charge socket.
 
 Heavier loadouts raise the rotor speed needed to hover. The hands-off rotor limit stays at 90% until that is too little to hover, then rises just enough (`hoverRotorCap`). Full thrust stays the same.
 

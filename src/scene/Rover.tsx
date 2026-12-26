@@ -57,14 +57,17 @@ import { cleaningElapsed, handOverGrip, installing, markArmReached, roverLive, r
 import { animateChargeArm, createChargeArm, type ChargeArm } from './chargeArm.ts'
 import { poseChassis, rigChassis, type Chassis, type ChassisDrive } from './roverChassis.ts'
 import { animateDeckPad, fitDeckPad, type DeckPad } from './deckPad.ts'
+import { animateSampleRack, fitSampleRack } from './sampleRack.ts'
 import { markCraftShadows } from './craftShadows.ts'
 import { softGlow } from './glow.ts'
 import { reportLoading } from '../state/loading.ts'
 
 const perseveranceUrl = modelUrl(modelFiles.perseverance)
 const deckPadUrl = modelUrl(modelFiles.deckPad)
+const sampleRackUrl = modelUrl(modelFiles.sampleRack)
 useGLTF.preload(perseveranceUrl)
 useGLTF.preload(deckPadUrl)
+useGLTF.preload(sampleRackUrl)
 
 /**
  * Percy. The suspension and the wheels are hung on bones at load (roverChassis.ts), so
@@ -80,9 +83,10 @@ useGLTF.preload(deckPadUrl)
 export function Rover() {
   const { scene } = useGLTF(perseveranceUrl)
   const { scene: padParts } = useGLTF(deckPadUrl)
+  const { scene: rackParts } = useGLTF(sampleRackUrl)
   useEffect(() => reportLoading('percy'), [])
   const world = useThree((state) => state.scene)
-  const rig = useMemo(() => rigFor(scene, padParts), [scene, padParts])
+  const rig = useMemo(() => rigFor(scene, padParts, rackParts), [scene, padParts, rackParts])
   useLayoutEffect(() => {
     markCraftShadows(scene)
   }, [scene, rig])
@@ -256,6 +260,8 @@ type Rig = {
   chargeArm: ChargeArm
   /** Ginny's landing pad, folding away and fanning out (deckPad.ts). */
   deckPad: DeckPad
+  /** The Sample rack upgrade on the deck (sampleRack.ts). */
+  sampleRack: Object3D
   mast: Mast | null
   antenna: Antenna | null
   dustCarry: { value: number }
@@ -266,7 +272,7 @@ type Rig = {
   slipCarry: { value: number }
 }
 
-function rigFor(root: Object3D, padParts: Object3D): Rig {
+function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
   const cached = root.userData.percyRig as Rig | undefined
   if (cached) return cached
   root.updateMatrixWorld(true)
@@ -284,6 +290,7 @@ function rigFor(root: Object3D, padParts: Object3D): Rig {
     chargeArm: createChargeArm(root, padParts),
     // Ginny's landing pad on the rear deck.
     deckPad: fitDeckPad(root, padParts),
+    sampleRack: fitSampleRack(root, rackParts),
     mast: rigMast(root),
     antenna: rigAntenna(root),
     dustCarry: { value: 0 },
@@ -506,6 +513,7 @@ function animate(rig: Rig, dt: number, time: number) {
   else ledFx.group.visible = false
   animateChargeArm(rig.chargeArm, rig.root, dt, time)
   animateDeckPad(rig.deckPad, dt)
+  animateSampleRack(rig.sampleRack)
   if (rig.mast) animateMast(rig, rig.mast, dt, time)
   if (rig.antenna) animateAntenna(rig, rig.antenna, dt, time)
 }
