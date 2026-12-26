@@ -271,7 +271,8 @@ export function buildChunk(config: TerrainConfig, ix: number, iz: number, lod: n
   rim.forEach((top, k) => {
     const v = skirtStart + k
     positions[v * 3] = positions[top * 3]
-    positions[v * 3 + 1] = positions[top * 3 + 1] - depth
+    // Beside a skylight the roof is thin, and a deep skirt would hang through it into the light.
+    positions[v * 3 + 1] = positions[top * 3 + 1] - (edge ? Math.min(depth, Math.max(0, edge[top]) * 0.35) : depth)
     positions[v * 3 + 2] = positions[top * 3 + 2]
     for (let c = 0; c < 3; c += 1) {
       normals[v * 3 + c] = normals[top * 3 + c]

@@ -1,15 +1,18 @@
 /**
  * What makes the lava tube a cave and not a pipe: flow ledges along the walls,
- * where lava once stood as it drained, drips under the roof and blocks fallen from it.
- * Ledges and drips are only drawn, and stay near the smooth rock the physics uses.
- * Blocks are solid.
+ * where lava once stood as it drained, drips under the roof (tubeDrips.ts), and blocks
+ * fallen from it, most of all under the skylights (tubeShaft.ts). Ledges and stalactites are
+ * only drawn, and stay near the smooth rock the physics uses. Blocks and stalagmites are solid.
  */
 import { sites } from '../config/sites.ts'
 import { deposits } from '../config/deposits.ts'
 import { compileMap, openingEdge, tubeDatum, tubeFloorAt, tubeWaysAt, type Compiled } from './map.ts'
 import { fbm, hash2, valueNoise } from './noise.ts'
 import type { TerrainConfig } from './terrain.ts'
+import { terrainHeight } from './terrain.ts'
 import { tubeSections, type RockMesh } from './tube.ts'
+import { roofDrips, stackRoom, type DripMesh } from './tubeDrips.ts'
+import { breakShaft, collapse, type Fallen } from './tubeShaft.ts'
 
 /**
  * The wall's outline: metres above the passage floor, and metres it stands into the
@@ -226,12 +229,17 @@ export function tubeParts(config: TerrainConfig): TubePart[] {
   }
   const seams = [...ends]
   const smooth = jointNormals(sections.map((section) => section.ceiling), seams)
-  const cut = sections.map((section, i) => cutCurbs(section.ceiling, smooth[i], map))
+  // The shaft's relief fades out as the ledges fade in, so together they stay within `curbReach`.
+  const shafts = sections.map((section, i) => breakShaft(section.ceiling, smooth[i], map, [1, 5]))
+  const eased = jointNormals(shafts, seams)
+  const cut = shafts.map((mesh, i) => cutCurbs(mesh, eased[i], map))
   const ceilings = jointNormals(cut, seams)
-  const floors = jointNormals(sections.map((section) => section.floor), seams)
+  const level = jointNormals(sections.map((section) => section.floor), seams)
+  const ground = sections.map((section, i) => breakShaft(section.floor, level[i], map, [6, 10]))
+  const floors = jointNormals(ground, seams)
   return sections.map((section, i) => ({
     ceiling: { ...cut[i], normals: ceilings[i] },
-    floor: { ...section.floor, normals: floors[i] },
+    floor: { ...ground[i], normals: floors[i] },
     rimFrom: section.floor.positions.length / 3,
     rimTo: section.ceiling.positions.length / 3,
   }))
@@ -264,21 +272,79 @@ const stones = Array.from({ length: 14 }, (_, i) => stone(6100 + i))
 export const clearLane = 3.6
 export const narrowLane = 2
 const clearSite = 7.5
+/** The same under a skylight, where the walls are close. */
+const clearLight = 5.7
 
-let kept: { config: TerrainConfig; blocks: RockMesh[]; drips: DrawnMesh[] } | null = null
+export type Dressing = {
+  /** Fallen blocks inside, solid. */
+  blocks: RockMesh[]
+  /** Broken rock on the plateau round the skylights, solid. */
+  rim: RockMesh[]
+  /** Stones too small to matter to Ginny, inside and on the rim. */
+  gravel: RockMesh[]
+  rimGravel: RockMesh[]
+  drips: DripMesh[]
+  /** Stalagmites, solid. */
+  stacks: DripMesh[]
+}
 
-/** Fallen blocks and roof drips, one mesh of each per section. */
-export function tubeDressing(config: TerrainConfig): { blocks: RockMesh[]; drips: DrawnMesh[] } {
-  if (kept?.config === config) return kept
+let kept: { config: TerrainConfig; dressing: Dressing } | null = null
+
+/** Everything loose in the tube, and what hangs from its roof. */
+export function tubeDressing(config: TerrainConfig): Dressing {
+  if (kept?.config === config) return kept.dressing
   const map = config.map ? compileMap(config.map) : null
-  if (!map) return { blocks: [], drips: [] }
+  if (!map) return { blocks: [], rim: [], gravel: [], rimGravel: [], drips: [], stacks: [] }
   const { reach } = map.tube
   const landings = [...Object.values(sites), ...deposits].filter((p) => p.x > reach.minX && p.x < reach.maxX && p.z > reach.minZ && p.z < reach.maxZ)
   const sections = tubeSections(config)
-  const blocks = sections.map(({ floor }) => fallenBlocks(floor, map, landings))
-  const drips = sections.map(({ ceiling, floor }) => roofDrips(ceiling, floor.positions.length / 3, map))
-  kept = { config, blocks, drips }
-  return kept
+  const standsAt = (x: number, z: number) => {
+    const room = stackRoom(x, z, map, clearLane)
+    if (room < 0.1 || landings.some((site) => Math.hypot(site.x - x, site.z - z) < clearSite)) return null
+    return { y: terrainHeight(x, z, config), room }
+  }
+  const formed = sections.map(({ ceiling, floor }) => roofDrips(ceiling, floor.positions.length / 3, map, standsAt))
+  // Metres a stone may reach here without closing the way through or the ground under the light.
+  const clear = (x: number, z: number) => {
+    const lanes = tubeWaysAt(x, z, map.tube).map((way) => way.distance - Math.min(clearLane, Math.max(narrowLane, way.width * 0.52)) + 0.5)
+    return Math.min(...lanes, ...landings.map((site) => Math.hypot(site.x - x, site.z - z) - clearLight)) / 1.1
+  }
+  const { below, above } = collapse(config, map, clear)
+  const dressing = {
+    blocks: [...sections.map(({ floor }) => fallenBlocks(floor, map, landings)), piled(below, true)],
+    rim: [piled(above, true)],
+    gravel: [piled(below, false)],
+    rimGravel: [piled(above, false)],
+    drips: formed.map((form) => form.drips),
+    stacks: formed.map((form) => form.stacks),
+  }
+  kept = { config, dressing }
+  return dressing
+}
+
+/** Add one stone to a mesh, sunk a little into the ground at (x, y, z). `tumble` is how far it may have rolled over, radians. */
+function lay(out: number[], faces: number[], x: number, y: number, z: number, size: number, r: (k: number) => number, tumble = 0.35) {
+  const wide = size * (0.8 + 0.5 * r(1)), high = size * (0.4 + 0.45 * r(2)), long = size * (0.9 + 0.7 * r(3))
+  const turn = r(4) * Math.PI * 2, lean = (r(5) - 0.5) * 2 * tumble, roll = (r(9) - 0.5) * 2 * tumble
+  const { points, faces: hull } = stones[Math.floor(r(6) * stones.length)]
+  const first = out.length / 3
+  const placed = points.map(([a, b, c]) => {
+    const px = a * wide, py = b * high, pz = c * long
+    const qx = px * Math.cos(lean) - py * Math.sin(lean), qy = px * Math.sin(lean) + py * Math.cos(lean)
+    const ry = qy * Math.cos(roll) - pz * Math.sin(roll), rz = qy * Math.sin(roll) + pz * Math.cos(roll)
+    return [qx * Math.cos(turn) - rz * Math.sin(turn), ry, qx * Math.sin(turn) + rz * Math.cos(turn)]
+  })
+  const lowest = Math.min(...placed.map((point) => point[1]))
+  for (const [px, py, pz] of placed) out.push(x + px, y + py - lowest * 0.62, z + pz)
+  for (const face of hull) faces.push(first + face[0], first + face[1], first + face[2])
+}
+
+function piled(stones: readonly Fallen[], solid: boolean): RockMesh {
+  const out: number[] = [], faces: number[] = []
+  for (const stone of stones) {
+    if (stone.solid === solid) lay(out, faces, stone.x, stone.y, stone.z, stone.size, (k) => hash2(stone.seed, k, 6530), 1.1)
+  }
+  return { positions: new Float32Array(out), indices: new Uint32Array(faces) }
 }
 
 function fallenBlocks(floor: RockMesh, map: Compiled, landings: readonly { x: number; z: number }[]): RockMesh {
@@ -301,67 +367,7 @@ function fallenBlocks(floor: RockMesh, map: Compiled, landings: readonly { x: nu
     // Many small, few large. The largest lie against the wall.
     const size = Math.min(0.35 + 1.9 * r(0) ** 3 * (0.4 + smoothstep(0.1, 0.5, fall)), 0.5 - inside * 0.7)
     if (ways.some((way) => way.distance - size < Math.min(clearLane, Math.max(narrowLane, way.width * 0.52)) - 0.5)) continue
-    const wide = size * (0.8 + 0.5 * r(1)), high = size * (0.4 + 0.45 * r(2)), long = size * (0.9 + 0.7 * r(3))
-    const turn = r(4) * Math.PI * 2, lean = (r(5) - 0.5) * 0.7
-    const { points, faces: hull } = stones[Math.floor(r(6) * stones.length)]
-    const cx = x + r(7) - 0.5, cz = z + r(8) - 0.5, cy = y + high * 0.28
-    const first = out.length / 3
-    for (const [a, b, c] of points) {
-      const px = a * wide, py = b * high, pz = c * long
-      const qx = px * Math.cos(lean) - py * Math.sin(lean), qy = px * Math.sin(lean) + py * Math.cos(lean)
-      out.push(cx + qx * Math.cos(turn) - pz * Math.sin(turn), cy + qy, cz + qx * Math.sin(turn) + pz * Math.cos(turn))
-    }
-    for (const face of hull) faces.push(first + face[0], first + face[1], first + face[2])
+    lay(out, faces, x + r(7) - 0.5, y, z + r(8) - 0.5, size, r)
   }
   return { positions: new Float32Array(out), indices: new Uint32Array(faces) }
-}
-
-/** Little spikes where the glazed roof dripped before it set. */
-function roofDrips(ceiling: RockMesh, solidTo: number, map: Compiled): DrawnMesh {
-  const { positions: p, indices } = ceiling
-  const out: number[] = [], normals: number[] = [], faces: number[] = []
-  const sides = 4
-  for (let i = 0; i < indices.length; i += 3) {
-    const a = indices[i] * 3, b = indices[i + 1] * 3, c = indices[i + 2] * 3
-    if (Math.max(a, b, c) >= solidTo * 3) continue
-    const x = p[a], z = p[a + 2]
-    const patch = fbm(x, z, 13, 3, 6300)
-    if (patch < 0.12) continue
-    const height = p[a + 1] - tubeDatum(z, map.tube)
-    if (height < 2.6) continue
-    const ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2]
-    const vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2]
-    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx
-    const down = -ny / Math.hypot(nx, ny, nz)
-    if (down < 0.5 || openingEdge(x, z, map) < 5) continue
-    const many = Math.floor(smoothstep(0.12, 0.5, patch) * 1.7 * down + 0.75 * hash2(x, z, 6301 + (i % 2)))
-    for (let k = 0; k < many; k += 1) {
-      const r = (n: number) => hash2(indices[i] * 8 + k, indices[i + 1], 6310 + n)
-      let s = r(0), t = r(1)
-      if (s + t > 1) [s, t] = [1 - s, 1 - t]
-      const cx = p[a] + ux * s + vx * t, cy = p[a + 1] + uy * s + vy * t, cz = p[a + 2] + uz * s + vz * t
-      const long = 0.1 + (0.2 + 0.75 * smoothstep(0.2, 0.6, patch)) * r(2) ** 2.5
-      const wide = 0.035 + 0.085 * long + 0.03 * r(3)
-      const first = out.length / 3
-      const turn = r(4) * 6.28
-      // Broad where it leaves the roof, drawn out to a blunt tip.
-      for (const [up, girth] of [[0.1, 2.2], [-0.4 * long, 0.85]]) {
-        for (let q = 0; q < sides; q += 1) {
-          const angle = turn + (q / sides) * Math.PI * 2
-          out.push(cx + Math.cos(angle) * wide * girth, cy + up, cz + Math.sin(angle) * wide * girth)
-          normals.push(Math.cos(angle) * 0.96, -0.28, Math.sin(angle) * 0.96)
-        }
-      }
-      out.push(cx, cy - long, cz)
-      normals.push(0, -1, 0)
-      for (let ring = 0; ring < 1; ring += 1) {
-        for (let q = 0; q < sides; q += 1) {
-          const e = first + ring * sides + q, f = first + ring * sides + ((q + 1) % sides)
-          faces.push(e, f, e + sides, f, f + sides, e + sides)
-        }
-      }
-      for (let q = 0; q < sides; q += 1) faces.push(first + sides + q, first + sides + ((q + 1) % sides), first + 2 * sides)
-    }
-  }
-  return { positions: new Float32Array(out), normals: new Float32Array(normals), indices: new Uint32Array(faces) }
 }

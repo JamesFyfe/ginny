@@ -3,9 +3,12 @@ import { deposits } from '../config/deposits.ts'
 import { mapLayout } from '../config/map.ts'
 import { sites } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
-import { compileMap, openingEdge, resamplePolyline, tubeDatum, tubeFloorAt, tubeToDaylight } from './map.ts'
+import { compileMap, openingEdge, resamplePolyline, tubeDatum, tubeFloorAt, tubeToDaylight, tubeWaysAt } from './map.ts'
 import { tubeSections, tubeSpace } from './tube.ts'
 import { curbReach, narrowLane, tubeDressing, tubeParts } from './tubeDetail.ts'
+import { longestDrip, tallestStack } from './tubeDrips.ts'
+import { shaftRelief } from './tubeShaft.ts'
+import { terrainHeight } from './terrain.ts'
 
 const map = compileMap(terrainTuning.map)
 const { tube } = map
@@ -122,5 +125,70 @@ describe('the drawn tube', () => {
     }
     expect(least).toBeGreaterThan(narrowLane - 1)
     expect(clear).toBeGreaterThan(5)
+  })
+
+  it('breaks up the skylight shafts close to the rock the physics uses', () => {
+    parts.forEach(({ floor }, i) => {
+      const smooth = tubeSections(terrainTuning)[i].floor.positions
+      for (let v = 0; v < smooth.length; v += 3) {
+        expect(Math.hypot(floor.positions[v] - smooth[v], floor.positions[v + 2] - smooth[v + 2])).toBeLessThanOrEqual(shaftRelief + 0.01)
+        expect(floor.positions[v + 1]).toBe(smooth[v + 1])
+      }
+    })
+    // No face near a skylight is still as tall as the shaft.
+    for (const { p, radius } of map.skylights) {
+      let tallest = 0
+      for (const { floor: { positions, indices } } of parts) {
+        for (let t = 0; t < indices.length; t += 3) {
+          const corners = [0, 1, 2].map((k) => indices[t + k] * 3)
+          if (corners.some((c) => Math.hypot(positions[c] - p.x, positions[c + 2] - p.z) > radius + 12)) continue
+          const heights = corners.map((c) => positions[c + 1])
+          tallest = Math.max(tallest, Math.max(...heights) - Math.min(...heights))
+        }
+      }
+      expect(tallest).toBeGreaterThan(0)
+      expect(tallest).toBeLessThan(2)
+    }
+  })
+
+  it('heaps fallen rock under both skylights and round their rims', () => {
+    const { blocks, rim, gravel } = tubeDressing(terrainTuning)
+    const near = (meshes: { positions: Float32Array }[], p: { x: number; z: number }, reach: number) =>
+      meshes.reduce((sum, { positions: q }) => {
+        for (let v = 0; v < q.length; v += 3) if (Math.hypot(q[v] - p.x, q[v + 2] - p.z) < reach) sum += 1
+        return sum
+      }, 0)
+    for (const { p, radius } of map.skylights) {
+      for (const meshes of [blocks, rim, gravel]) expect(near(meshes, p, radius + 12)).toBeGreaterThan(200)
+      // Room to set down in the light.
+      expect(near(blocks, p, 4.5)).toBe(0)
+    }
+  })
+
+  it('keeps stalactites short, and stalagmites off the way through and off everywhere Ginny lands', () => {
+    const { drips, stacks } = tubeDressing(terrainTuning)
+    const landings = [...Object.values(sites), ...deposits]
+    let hanging = 0, standing = 0
+    for (const { positions: p, tip } of drips) {
+      tip.forEach((t, v) => {
+        if (t < 1) return
+        hanging += 1
+        expect(p[v * 3 + 1] - tubeDatum(p[v * 3 + 2], tube)).toBeGreaterThan(2 - longestDrip)
+      })
+    }
+    for (const { positions: p, tip } of stacks) {
+      tip.forEach((t, v) => {
+        if (t < 1) return
+        standing += 1
+        const x = p[v * 3], z = p[v * 3 + 2]
+        // A spire beside another stands on the first one's ground, which may slope.
+        expect(p[v * 3 + 1] - terrainHeight(x, z, terrainTuning)).toBeLessThan(tallestStack + 0.2)
+        expect(Math.min(...tubeWaysAt(x, z, tube).map((way) => way.distance))).toBeGreaterThan(narrowLane - 0.6)
+        for (const site of landings) expect(Math.hypot(site.x - x, site.z - z)).toBeGreaterThan(5)
+      })
+    }
+    expect(hanging).toBeGreaterThan(1000)
+    expect(standing).toBeGreaterThan(50)
+    expect(standing).toBeLessThan(hanging / 5)
   })
 })

@@ -30,7 +30,7 @@ One dried lake, a scarp, and a plateau rising east to a volcano. Percy drives ab
 2. **Lake shore** (north-west): the Shore hill, the Delta hill, more remnants toward the scarp.
 3. **Scarp and canyon**: a rolling slope rises from the shore to the South Rim. It widens eastward as the plateau climbs. The canyon opens west onto the lake bed.
 4. **Plateau, west part**: two broken benches (`benches` on the region), not one long ramp: about +95 m at the scarp, +184 m from x ≈ 400 and +290 m from x ≈ 1000. Their edges are ragged cliffs with bays and spurs north of the canyon, and long gentle slopes to the south, where Percy climbs. The west edge has deep bays too.
-5. **Plateau, east part**: about +290–310 m. The upper river valley and the hot springs, then the edge of the last lava at x ≈ 2300. The lava tube runs under it.
+5. **Plateau, east part**: about +290–310 m. The canyon's two arms and the hot springs, then the edge of the last lava at x ≈ 2300. The lava tube runs under it.
 6. **Foothills**: about 600 m of rough lava ground climbing from +320 m to +350 m at Percy's camp, then the volcano's foot.
 7. **The volcano**: summit about +1000 m. The plain behind it stays high, at about +360–380 m.
 
@@ -58,7 +58,7 @@ Percy leaves the pad by swinging out west, away from the helicopter, then bends 
 
 ## The canyon
 
-The river ran west down a shallow valley on the plateau, over a horseshoe of dry falls, past the rock tower and out into the lake. The falls wore their way back upstream, so everything below them is deep and everything above is shallow. Dark gravel traces the riverbed between sand bars.
+The river ran west in two arms across the plateau, over a horseshoe of dry falls where they met, past the rock tower and out into the lake. The falls wore their way back upstream, so the canyon is deepest below them. Dark gravel traces the riverbed between sand bars.
 
 The main flight follows about **2 km** of winding floor from the mouth at [−160, 1600] to the plunge basin near [1500, 1950]. Stacked packs and rotor parts can make the floor about one flight; the section landings are what split the trip. No mission needs those upgrades: a stock pack (about 1.15 km) flies mouth → foot of the rock tower → sand bar, charging at each. Percy cannot sit on the floor; floor missions use Percy at the mouth or on the rim as the landmark.
 
@@ -68,11 +68,15 @@ The main flight follows about **2 km** of winding floor from the mouth at [−16
 | The rock tower | ~700 m | 220 m | 500 m | ~125 m | North-bank butte about 130 m across at [480, 1910], cap +158 m, a few metres under the lower bench |
 | The wide bend | 900–1100 m | 280–310 m | 600–640 m | 160–185 m | Widest bowl, stepped terraces. Short side canyon from the south. The sand bar |
 | The narrows | 1280–1750 m | 24–28 m | 188–216 m | 205–235 m | Inner gorge, stepped north wall, gusts and downdrafts. Alcove at the entrance |
-| The head | 1750–2000 m | 96–150 m | 288–300 m | ~205 m | A 25 m dry fall and a plunge pool 70 m across. A tributary cuts the north wall |
+| The head | 1750–2000 m | 96–150 m | 288–300 m | ~205 m | A 25 m dry fall and a plunge pool 70 m across. The two arms hang over it |
 
-The floor rises from +16 m at the mouth through +40 m in the wide bend to +60 m below the dry fall and +85 m in the basin. The falls behind the basin climb the last 180 m in broken steps.
+The floor rises from +16 m at the mouth through +40 m in the wide bend to +60 m below the dry fall and +85 m in the basin. 
+**The fork.** Two arms hang over the plunge basin, each about half as deep as the canyon. The falls below them are where the river's wearing back has got to. Each arm has rock walls at first, then rises for about a kilometre while its sides wear down (`soft` in `map.ts`), until it is only a river bed on the plain. No mission goes into either.
 
-**The upper valley** goes on for another kilometre above the falls, from [1790, 1924] to [2710, 1962]. It is 80–200 m wide with soft, worn sides, about 30 m deep at the falls and 6 m at its head, and its floor rises from +262 m to +294 m. Dust covers most of its gravel. The last lava buried whatever lay above. The hot springs stand on its south side. No mission goes there; two deposits do.
+| Arm | Runs | Floor | Depth at the fork |
+| --- | --- | --- | --- |
+| **North arm**, left coming up the canyon | [1626, 2125] north to [1990, 3190] | +166 to +287 m | ~120 m |
+| **East valley**, right | [1705, 1960] east to [2710, 1962], past the hot springs on its south side, to the lava that buried the rest | +152 to +294 m | ~130 m |
 
 In the wide reaches, a nearly level strip about 20–35 m across follows the channel. Floor missions and deposits use gentle stretches of the existing channel without cutting circular pads into the banks. Fallen blocks and slabs collect on both sides, building rough slopes that steepen toward the cliffs. The rock tower has a tilted, fractured summit with a small level landing patch at its highest point.
 
@@ -103,7 +107,11 @@ Three resistant beds form cliffs separated by sloping terraces. The dusty terrac
     | The cold hall | [2742, 1055] | Dead end, opening into the largest chamber, with a pillar and frosted rock |
     | The low road | [2785, 1074] | Low and wide, passes south of the ice and rejoins at [2935, 1127] |
     | The squeeze | [3040, 1161] | The tightest, ending in a small round chamber crusted white |
-- **Inside the rock** — `halls`, `pillars` and `branches` shape the passages; where several meet, the space is all of them together (`tubeWaysAt`). `game/tubeDetail.ts` adds what is only a cave's: flow ledges cut into the lower walls, where lava once stood, and drips under the roof. Both are only drawn, and ledges stand at most 0.4 m into the smooth rock the physics uses. The fallen blocks are solid. They stay out of the middle of every passage and off all sites and deposits.
+- **Inside the rock** — `halls`, `pillars` and `branches` shape the passages; where several meet, the space is all of them together (`tubeWaysAt`). `game/tubeDetail.ts` adds what is only a cave's. The fallen blocks and stalagmites are solid; the rest is only drawn, and stands at most 0.4 m into the smooth rock the physics uses:
+  - flow ledges cut into the lower walls, where lava once stood;
+  - lava stalactites in patches under the roof, mostly under 15 cm and never over 1.1 m, and knee-high stalagmites under some of the longest (`game/tubeDrips.ts`). These are frozen melt, not limestone, so they stay small, and stalagmites are the rarer;
+  - fallen blocks, which stay out of the middle of every passage and off all sites and deposits.
+- **The skylights** (`game/tubeShaft.ts`) have broken, bedded shafts, heaps of blocks and gravel below, and loose rock round the rim. Red sand drifts in on the floor under them. The roof is bare dark rock: no sand sticks to it. A clear patch in the middle leaves room to land.
 - **Construction** — The streamed plateau spans the tube except at the two broken skylights and the mouth. At the mouth the ground outside meets the cave floor under the arch, and both skylights have slumped rims. The height field follows the floor. `game/tube.ts` builds a variable arch and the skylight walls on the same metre grid as the terrain. Rapier uses the arch for ceiling strikes and the plateau surface for landings above. `scene/basalt.ts` shades the beaded skin of the walls, the rusty and pale stains along them, the ropy floor and the frost (textures in `scene/caveTexture.ts`). Sun and sky light fall off with the way along the passages, so side passages are dark. The landing lamp still lights the rock at night.
 - Skylights stay warmer than the ground at night and breathe vapour (the night mission).
 - **Cracked ground** [2800, 1300]: a gap about 180 m across that the lava flowed round, with patterned polygonal ground in it. A sheet of old ice lies about 7.5 m down (the radar lesson). It is too warm here for shallow ice, so this is left from a colder age.
@@ -151,9 +159,9 @@ Old lake and river beds the wind has cut into separate hills, as in Gale and Mer
 
 ## Layered rock
 
-The canyon walls, the layered hills and the cliff under the crater's rim share one column of beds, `src/game/strata.ts`. It follows world height and never repeats:
+The canyon walls, the layered hills and the cliff under the crater's rim share one column of beds, `src/game/strata.ts`. It never repeats in one cliff. The beds climb east with the land (`bedTilt`), about 17 m in 100 from the lake shore to the narrows, and lie level under the level plateau:
 
-- **Lake beds**, up to the old lake's level at +58 m: grey mudstone, thin plates and pale sulfate seams. Soft.
+- **Lake beds**, up to the old lake's level at +58 m: grey mudstone, thin plates and pale sulfate seams. Soft, and tilted less than the rest, so the river beds meet them at an angle.
 - **River beds** above: buff cross-bedded sandstone, ledges, gravel lenses and thin red mudstone.
 - **Lava** on top, above +285 m and east of x ≈ 2100: dark basalt in columns with rubble between the flows. Round the tube mouth it fills an old valley down to +205 m.
 
@@ -185,7 +193,7 @@ Broad sheets of dark sand, orange gravel and patches of fractured rock cover the
 ## Craters
 
 - **Scattered craters** use a realistic size spread: many small (a few metres), fewer medium, very few large, with raised rims, steeper inner walls and a little ejecta. Placed at random, avoiding the route corridor. No hand-placed patterns.
-- **The crater**: about 960 m across, with an uneven rim near +34 m. Broad spurs and shallow gullies rise to a steeper upper wall. Broken bedrock and loose blocks line the lip, with the canyon's beds showing in the cliff ([Layered rock](#layered-rock)). The outer approach rises gently and rounds over a rough crest. Fractured rock drops about 10 m at roughly 65° on exposed sections, with lower, softer stretches between projecting blocks. The face runs directly into darker talus that eases down to the floor. Nearby terrain and collision tiles use a half-metre grid to resolve these faces. The −34 m floor is rippled sand and low rubble. A crater this size leaves no central peak. The oldest mud is drilled at [−1072, 616], where the bedrock of the wall meets the floor. A small impact crater about 40 m across sits 135 m east of centre at [−1185, 550]. Randomly scattered ridges and craters stay clear of the bowl. Lobate ejecta to the south-east (the ground was icy or muddy when it formed). The two floor missions land on the floor's east side, a few hundred metres from Percy on the lip, so a stock pack makes the trip with a charge on the floor. The stock radio (280 m) reaches Percy from the wall below the lip, where the wall photos are taken, but not from the floor; the floor missions there bring samples, not files.
+- **The crater**: about 960 m across, with an uneven rim near +34 m. Broad spurs and shallow gullies rise to a steeper upper wall. Broken bedrock and loose blocks line the lip, with the canyon's beds showing in the cliff ([Layered rock](#layered-rock)). The outer approach rises gently and rounds over a rough crest. Fractured rock drops about 10 m at roughly 65° on exposed sections, with lower, softer stretches between projecting blocks. The face runs directly into darker talus that eases down to the floor. Nearby terrain and collision tiles use a half-metre grid to resolve these faces. The −34 m floor is rippled sand and low rubble. A crater this size leaves no central peak. The oldest mud is drilled at [−1072, 616], where the bedrock of the wall meets the floor. A small impact crater about 40 m across sits 135 m east of centre at [−1185, 550]. Randomly scattered ridges and craters stay clear of the bowl. Lobate ejecta to the south-east (the ground was icy or muddy when it formed). The two floor missions land on the floor's east side, a few hundred metres from Percy on the lip, so a stock pack makes the trip with a charge on the floor. The stock radio (280 m) reaches Percy from the wall below the lip, where the wall photos are taken, but not from most of the floor; the floor missions there bring samples, not files. The **crater bench** [−988, 752] is a natural easing in the lower slope, about 110 m from Percy, where Ginny can send, charge and see the floor between jobs.
 - **Pad features**, along Percy's first drive: ventifacts and two winding dust-devil tracks near the pad, the basalt drift about 290 m out just short of stop 1.
 - **Features on the flats**, around Percy's first science area: the spherule patch beside the stop-1 hummock, then, well east of the drive toward the hills, the float rock [−130, 400] and a pedestal crater [−95, 510]. Mission sites sit within about 160 m of where Percy waits for them (`holdAt`). The flats region reaches north-west to cover them; the hills start just north. Neither the ventifacts nor the spherules are one-offs: smaller wind-cut clusters dot the pad area (`outcropVentifactRocks`, solid) and smaller dark spherule stains the flats (`spheruleStains`, visual only); the mission's are the biggest. The float rock stays alone: a meteorite is the odd one out.
 - **Finding landmarks.** Mission targets have a readable look: the first hill for the first accuracy landing, Percy's pad, two dust-devil tracks, stains, rocks, veins, walls, ledges and the plunge pool. Clusters of black blocks mark Percy's track through the a'a. Stains stay near the colour of the ground round them, with ragged edges: a pale or round one reads as paint. Drawn looks live in `src/config/sites.ts` (`siteStains`, `siteScatters`) and `src/scene/SiteFeatures.tsx`.
@@ -208,7 +216,7 @@ Deposits sit where the geology fits and the ground is level enough to land on. E
 - Loose rock scatter, including canyon rubble, stops above 38° (`maxRockSlopeDegrees` in `src/game/rocks.ts`). The renderer and physics share the placement list. On the butte and canyon walls, a normal map projected from three directions adds fractures over the finer chipped texture. The canyon and the hills use bedding.
 - The butte rises to about +112 m. Its stepped cliffs and projecting spurs stand above a talus apron about 550 m north to south and 220 m east to west. Warm reddish rock shows through the dust in irregular patches. Percy pauses at [−254, 354], short of it, for the scout. The two scouting targets are about 565 m apart. The drive from the hills to the crater's lip is about 760 m through the north pass.
 - South of the butte, two sets of intersecting joints break the low pavement into tilted shelves. These are part of the collision surface. The north pass skirts the outcrops on the far side.
-- The hills have eroded shoulders with small level landing areas (`flat` on their mounds); the butte's summit, the Shore hill's cap, the side cone's rim and the alcove have level `pads`. Every landing site is checked level across its radius in `sites.test.ts`.
+- The hills have eroded shoulders with small level landing areas (`flat` on their mounds); the butte's summit, the Shore hill's cap, the side cone's rim, the alcove and the crater bench have `pads`. A pad is small, has a ragged edge and keeps some of the ground's own slope and lumps (`follow`), and rocks lie up to about 4.6 m from its middle (`clear` in `sites.ts`), so none shows as a levelled disc. Every landing site is checked level across its radius in `sites.test.ts`.
 - **The old river on the lake bed** (`oldRiver`): a faint, broken line from the canyon mouth past the dunes and hills to the flats, with branches over the delta. In places its gravel stands up as a low ridge up to 2.6 m high, because the wind took the softer mud from round it; elsewhere it is only a stony strip.
 - **The delta** is a wide, broken front: benches and separate hills cut from it, about a kilometre across, with bays between.
 - Transverse aeolian ridges in the wide bend; a gully and a landslide on the canyon walls; a boulder track down the south-west hill [−727, 642]; the pebble patch at the foot of the hill [−430, 720], about 14 m from Percy's track; dust-devil tracks on the flats. Read the wind uses one; six more seeded tracks (`plainTracks`) lie on flat plains at least 400 m from it.
@@ -227,7 +235,7 @@ Deposits sit where the geology fits and the ground is level enough to land on. E
 | +16 to +85 m | Canyon floor, mouth to head |
 | +44, +58 m | Old shorelines, faint and broken |
 | +95 to +290 m | Plateau rim, scarp to canyon head |
-| +262 to +294 m | Floor of the upper valley |
+| +150 to +290 m | Floors of the canyon's two arms, fork to plain |
 | +290–310 m | The east plateau; the lava stands about 7 m above the old ground |
 | +233–285 m | The lava tube floor |
 | +320 to +350 m | Foothills; side cones 35–75 m high |

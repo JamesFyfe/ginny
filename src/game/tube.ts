@@ -153,6 +153,7 @@ export function tubeRoofObstacles(config: TerrainConfig) {
     { ...surface, kind: 'mesh' as const, surface: 'ground' as const },
     { ...ceiling, kind: 'mesh' as const, surface: 'rock' as const },
   ])
-  const blocks = tubeDressing(config).blocks.filter((mesh) => mesh.indices.length)
-  return [...roofs, ...blocks.map((mesh) => ({ ...mesh, kind: 'mesh' as const, surface: 'rock' as const }))]
+  const { blocks, rim, stacks } = tubeDressing(config)
+  const loose = [...blocks, ...rim, ...stacks].filter((mesh) => mesh.indices.length)
+  return [...roofs, ...loose.map(({ positions, indices }) => ({ positions, indices, kind: 'mesh' as const, surface: 'rock' as const }))]
 }

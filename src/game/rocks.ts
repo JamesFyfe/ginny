@@ -1,5 +1,5 @@
 import { beddedRocks, groundRocks, type RockGround } from '../config/rocks.ts'
-import { cliffRubble, compileMap, groundKind, rippleShade, type GroundKind } from './map.ts'
+import { cliffRubble, compileMap, groundKind, openingEdge, rippleShade, type GroundKind } from './map.ts'
 import { fbm, hash2 } from './noise.ts'
 import { bedrockAt, boulderField, lakeShare } from './outcrops.ts'
 import { playCoverage, playDetail } from './playArea.ts'
@@ -560,6 +560,8 @@ export function scatterRocks(
         const normalY = site.known === siteInputs ? site.normalY : terrainNormal(x, z, config, surfaceHeight).y
         if (normalY < minRockNormalY) continue
         if ((wideRoles.has(layer.role) || (spec.ground && radius > 0.8)) && !supported(x, z, radius, config)) continue
+        // Nothing hangs out over a skylight or the lava tube's mouth.
+        if (map && openingEdge(x, z, map) < radius * 1.3) continue
         // The sand of a ripple train has drifted over whatever lay there.
         if (map && rippleShade(x, z, map).cover > 0.3) continue
 
