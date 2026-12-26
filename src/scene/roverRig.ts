@@ -23,6 +23,8 @@ export const roverLive = {
   /** Ginny's feet (craft origin) and attitude in world space, for the install arm. */
   craft: { x: 0, y: 0, z: 0 },
   craftQuat: { x: 0, y: 0, z: 0, w: 1 },
+  /** Where the gripper has the part being fitted, in Ginny's frame. Written by Rover.tsx. */
+  partHeld: { x: 0, y: 0, z: 0 },
   /** How much dust is on Ginny's panel, 0..1, for the dust it blows off. */
   panelDust: 0,
   /** How fast the arm's busiest joint is turning, rad/s, for the servo sound. */

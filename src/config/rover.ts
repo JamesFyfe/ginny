@@ -697,47 +697,58 @@ export const roverLedTuning = {
 } as const
 
 /**
- * Fitting an upgrade on Ginny. The arm holds its turret `standoff` from the part's first
- * spot. The sample gripper slides out and holds the part there, and the welder joins it
- * on, moving to the next spot every stepSeconds of real time. Then both draw back.
- * Spots are in Ginny's frame from its feet: x right, y up, z back.
+ * Fitting an upgrade on Ginny. The arm holds its turret `standoff` from where the gripper
+ * will hold the part, on the side she turns to Percy (src/game/installWork.ts). The gripper
+ * slides out with the part and puts it on; then the welder comes in from its own side and
+ * joins the edge nearest it, moving on every stepSeconds. The torch draws back first, then
+ * the fingers open and the gripper follows. Shares are of the install's progress.
  */
 export const installTuning = {
-  stepSeconds: 1.6,
+  stepSeconds: 1.05,
   /** Share of each step the welder takes to move to its spot, with no arc. */
   moveShare: 0.3,
   standoff: 0.46,
-  /** The gripper has the part in place, and the welding starts, from this share of the install. */
-  weldFrom: 0.14,
-  /** The real part shows in the gripper's fingers from this share, small, and is in its place, full size, by `seated`. */
-  showFrom: 0.11,
-  seated: 0.24,
-  /** From this share the part is on: the gripper lets go, and both tools draw back. */
-  fitFrom: 0.85,
+  /** The part leaves the gripper's fingers for its place from this share, and is there, full size, by `seated`. */
+  showFrom: 0.13,
+  seated: 0.28,
+  /** The welder is out between these shares. */
+  weldFrom: 0.2,
+  weldTo: 0.77,
+  /** From this share the part is on: the gripper lets go and draws back. */
+  fitFrom: 0.8,
   /** The fitting starts once the tool is this near its spot, metres, or as near as it will get. */
   reachDistance: 0.25,
-  spots: {
-    body: [
-      { x: 0, y: 0.2, z: 0.12 },
-      { x: 0.05, y: 0.24, z: 0.12 },
-      { x: -0.05, y: 0.16, z: 0.12 },
-    ],
-    panel: [
-      { x: 0.12, y: 0.52, z: 0.02 },
-      { x: -0.14, y: 0.52, z: 0.05 },
-      { x: 0.02, y: 0.56, z: -0.04 },
-    ],
-    legs: [
-      { x: 0.26, y: 0.08, z: 0.24 },
-      { x: -0.26, y: 0.08, z: 0.24 },
-      { x: 0.26, y: 0.08, z: -0.24 },
-      { x: -0.26, y: 0.08, z: -0.24 },
-    ],
-    rotors: [
-      { x: 0.45, y: 0.42, z: 0.1 },
-      { x: -0.38, y: 0.36, z: -0.18 },
-      { x: 0.08, y: 0.42, z: 0.46 },
-    ],
+  /** Parts longer than this, metres, are carried smaller and open out on the way to their place. */
+  carrySize: 0.15,
+  /** Metres the gripper hangs back from its hold until the part goes on, and how quickly it moves from hold to hold, 1/s. */
+  hangBack: 0.05,
+  holdGlide: 5,
+  /** The torch only strikes with the gripper this near its hold, metres. */
+  weldNear: 0.015,
+  /** The torch's round, metres from the gripper: out to the torch's own side, up, and ahead onto Ginny. */
+  spots: [
+    { side: 0.06, up: 0.022, ahead: 0.012 },
+    { side: 0.066, up: -0.022, ahead: 0.012 },
+    { side: 0.07, up: 0.004, ahead: 0.01 },
+  ],
+  /** On top of the panel the torch leans in from above: its share of up to sideways. */
+  topLean: 1.1,
+  /** Where the gripper works on Ginny, metres in her frame. */
+  work: {
+    /** Her body: half its width, how far off it the part is held, the heights it is held between, and how squarely a wall must face Percy to be worked on (1 is dead on). */
+    wall: { half: 0.08, facing: 0.8, clear: 0.035, bottom: 0.15, middle: 0.2, top: 0.25 },
+    panelReach: 0.05,
+    panelHeight: 0.525,
+    /** On the mast between the rotors. */
+    hubReach: 0.075,
+    hubHeight: 0.37,
+    /** Along a leg from its hip, which is this share of the way out to the foot and this high. */
+    leg: { along: 0.5, hipShare: 0.3, hipHeight: 0.26 },
+    /** At this share of the install the arm goes on to the second leg, as the torch leaves a spot. */
+    legSwitch: 0.4625,
+    /** How far a part swings clear of the belly or the panel, and of a corner of the body, on its way. */
+    lift: 0.03,
+    corner: 0.05,
   },
   /** Sparks per second while the tool is on the spot, and how they fly. */
   sparks: { rate: 110, speed: 1.8, life: 0.45, size: 0.014 },
@@ -746,7 +757,7 @@ export const installTuning = {
   weldLight: 1.6,
 } as const
 
-export type InstallArea = keyof typeof installTuning.spots
+export type InstallArea = 'body' | 'panel' | 'legs' | 'rotors'
 
 /** Which part of Ginny the arm works on for each kind of upgrade. */
 export const installAreas: Record<UpgradePart, InstallArea> = {
@@ -785,19 +796,23 @@ export const cleanTiming = {
   reachDistance: 0.6,
 } as const
 
-/** The welding torch on the arm's turret (src/scene/welder.ts), beside the gripper. Metres and real seconds. */
+/**
+ * The welding torch on the arm's turret (src/scene/welder.ts), on a bracket well to one side
+ * of the gripper: a boom that runs out beside it, and a head that bends in to the part from
+ * the side, so the two never share a line. Metres and real seconds.
+ */
 export const welderTuning = {
   /** How far to the side of the turret's middle it is mounted. */
-  offset: 0.11,
+  offset: 0.24,
   rodRadius: 0.009,
-  /** Grip, nozzle and tip. */
-  headLength: 0.125,
+  /** The bend, from the weld: this far out to the torch's side, and this far back. */
+  elbow: { side: 0.13, back: 0.12 },
   /** How far the tip stands proud of the turret when drawn in. */
   proud: 0.05,
   extendSeconds: 0.8,
-  /** The farthest the tip slides out, and how far off the part it holds. */
-  maxReach: 1.2,
-  standoff: 0.012,
+  /** The farthest the bend slides out, and how far off the part the tip holds. */
+  maxReach: 1.3,
+  standoff: 0.006,
   /** How quickly it moves from spot to spot, 1/s. */
   glide: 9,
 } as const
