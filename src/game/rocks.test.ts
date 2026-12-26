@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { roverRoutePlan } from '../config/map.ts'
 import { rockAssets } from '../config/rocks.ts'
 import { roverPlacement, spawnKeepOuts, terrainTuning } from '../config/tuning.ts'
+import { compileMap, rippleShade } from './map.ts'
 import { eulerXYZToQuat, quatRotate } from './quat.ts'
 import { maxRockSlopeDegrees, rockOrientation, rockVisibleAtLod, scatterRocks, type RockKeepOut } from './rocks.ts'
 import { surfaceHeight, terrainNormal, type TerrainConfig } from './terrain.ts'
@@ -128,12 +130,10 @@ describe('rock scatter', () => {
     expect(large).toBeLessThan(pavers.length * 0.15)
   })
 
-  it('keeps stones and boulders foot-scale, and skips the round boulders', () => {
+  it('keeps loose stones foot-scale, and only blocks and ledges bigger', () => {
     let stones = 0
     for (const rock of rocks) {
       const spec = rockAssets[rock.asset]
-      expect(spec.file).not.toBe('models/rocks/boulder_b.glb')
-      expect(spec.file).not.toBe('models/rocks/boulder_pale.glb')
       if (spec.role === 'pebble' || spec.role === 'cobble' || spec.role === 'flag') {
         expect(rock.scale).toBeGreaterThanOrEqual(0.7)
         expect(rock.scale).toBeLessThanOrEqual(1.4)
@@ -141,11 +141,48 @@ describe('rock scatter', () => {
       }
       if (spec.role === 'paver') continue
       const diameter = 2 * spec.radius * rock.scale
+      if (spec.role === 'block' || spec.role === 'ledge') {
+        expect(diameter).toBeGreaterThanOrEqual(1.7)
+        expect(diameter).toBeLessThan(5.5)
+        continue
+      }
       expect(diameter).toBeGreaterThan(0.35)
       expect(diameter).toBeLessThan(1.55)
       stones += 1
     }
     expect(stones).toBeGreaterThan(15)
+  })
+
+  it('strews boulder fields with blocks, leaves ripple trains bare, and keeps both off the drive', () => {
+    const map = compileMap(terrainTuning.map)
+    const blocks = scatterRocks(terrainTuning, rockAssets,
+      { minX: -700, maxX: -400, minZ: -500, maxZ: -200 }, [], new Set(['block']))
+    expect(blocks.length).toBeGreaterThan(20)
+    const patch = { minX: 130, maxX: 250, minZ: -30, maxZ: 80 }
+    let sand = 0
+    for (let x = patch.minX; x < patch.maxX; x += 4) {
+      for (let z = patch.minZ; z < patch.maxZ; z += 4) if (rippleShade(x, z, map).cover > 0.3) sand += 1
+    }
+    expect(sand).toBeGreaterThan(50)
+    for (const rock of scatterRocks(terrainTuning, rockAssets, patch)) {
+      expect(rippleShade(rock.x, rock.z, map).cover).toBeLessThanOrEqual(0.3)
+    }
+    for (const [east, north] of roverRoutePlan) expect(rippleShade(east, -north, map).cover).toBe(0)
+  })
+
+  it('keeps wide blocks from hanging off the ledges of the butte', () => {
+    const wide = scatterRocks(terrainTuning, rockAssets,
+      { minX: -620, maxX: -420, minZ: -700, maxZ: -420 }, [], new Set(['block', 'ledge']))
+    expect(wide.length).toBeGreaterThan(20)
+    for (const rock of wide) {
+      const radius = rockAssets[rock.asset].radius * rock.scale
+      const centre = surfaceHeight(rock.x, rock.z, terrainTuning)
+      for (let k = 0; k < 16; k += 1) {
+        const angle = (k * Math.PI) / 8
+        const edge = surfaceHeight(rock.x + Math.cos(angle) * radius, rock.z + Math.sin(angle) * radius, terrainTuning)
+        expect(centre - edge).toBeLessThan(radius * 0.75)
+      }
+    }
   })
 
   it('sets pavers down in groups', () => {
@@ -167,7 +204,7 @@ describe('rock scatter', () => {
   it('uses every role and more than one mesh', () => {
     const roles = new Set(rocks.map((rock) => rockAssets[rock.asset].role))
     const assets = new Set(rocks.map((rock) => rock.asset))
-    expect(roles).toEqual(new Set(['pebble', 'cobble', 'stone', 'slab', 'boulder', 'paver', 'flag']))
+    expect(roles).toEqual(new Set(['pebble', 'cobble', 'stone', 'slab', 'boulder', 'paver', 'flag', 'block', 'ledge']))
     expect(assets.size).toBeGreaterThan(16)
     const boulders = rocks.filter((rock) => rockAssets[rock.asset].role === 'boulder')
     const pebbles = rocks.filter((rock) => rockAssets[rock.asset].role === 'pebble')

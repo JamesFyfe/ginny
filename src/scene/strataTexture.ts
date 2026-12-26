@@ -69,11 +69,30 @@ function strataPixels(): Uint8Array {
       const thick = bed.to - bed.from
       let h = bed.out
       let shade = 0.5
+      let dune = 0
       const list = joints[k]
+      // Hollows fill with sand and fallen rock for part of their length, so no dark line runs far.
+      if (!list && bed.grain === 'plain') {
+        const fill = periodicValue2(x * 5 / size, 0.5, 5, 1, 1100 + k) + 0.6 * periodicValue2(x * 17 / size, 0.5, 17, 1, 1300 + k)
+        h += (0.62 - h) * smooth(0.55, 1.05, fill)
+      }
+      if (bed.grain === 'cobbles') {
+        const lumps = Math.abs(noise(64, 84, 305)) + 0.7 * Math.abs(noise(131, 171, 306))
+        h += 0.5 * (0.3 - lumps)
+        shade = 0.5 + 1.1 * (0.28 - lumps)
+      }
+      if (bed.grain === 'dunes') {
+        // Sets of sloping layers, each cut off by the one over it and leaning its own way.
+        const set = Math.floor((v - bed.from) / 1.5 + 0.8 * broad)
+        const lean = Math.round(58 * (hash2(set + 40, k, 617) - 0.35))
+        const phase = x / size * lean + (v - bed.from) / 0.46 + 0.8 * rough
+        const layer = Math.abs((phase - Math.floor(phase)) * 2 - 1)
+        dune = 0.09 * (layer - 0.5)
+      }
       if (list) {
         // Each ledge runs out along the wall, and starts again farther on.
         const run = periodicValue2(x * 7 / size, 0.5, 7, 1, 700 + k) + 0.5 * periodicValue2(x * 19 / size, 0.5, 19, 1, 900 + k)
-        h -= 0.62 * smooth(0.72, 1.2, run) * bed.out
+        h -= (bed.grain === 'dunes' ? 0.2 : 0.5) * smooth(0.72, 1.2, run) * bed.out
         const u = ((x + 0.5) * texel + 0.3 * rough + 0.25 * chips + strataTile.width) % strataTile.width
         let j = 0
         for (let low = 0, high = list.length - 1; low <= high;) {
@@ -92,8 +111,8 @@ function strataPixels(): Uint8Array {
         const crack = Math.max(block.cut * (1 - smooth(0.2, 1.3, left)), next.cut * (1 - smooth(0.2, 1.3, right)))
         // Blocks round off at the top. Their undersides stay sharp.
         const crown = smooth(0, Math.min(0.34, 0.4 * thick), bed.to - v)
-        h -= block.back + crack + 0.3 * (1 - crown)
-        shade = block.shade
+        h -= block.back + crack + 0.3 * smooth(0, 1.1, thick) * (1 - crown) - dune
+        shade = block.shade + 1.4 * dune
       }
       out[i] = Math.min(1, Math.max(0, h + 0.26 * broad + 0.2 * rough + 0.15 * chips))
       data[i * 4 + 3] = 255 * Math.min(1, Math.max(0, 0.5 + 0.34 * (shade - 0.5) + 0.7 * broad + 0.3 * rough + 0.2 * chips))

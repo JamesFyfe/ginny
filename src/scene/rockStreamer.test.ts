@@ -69,7 +69,7 @@ describe('rock streamer', () => {
     for (const chunk of streamer.loaded()) {
       for (let asset = 0; asset < rockAssets.length; asset += 1) {
         if (chunk.variants[asset].count === 0) continue
-        expect(['slab', 'boulder']).toContain(rockAssets[asset].role)
+        expect(['slab', 'boulder', 'block', 'ledge']).toContain(rockAssets[asset].role)
         // Stepping down reuses the arrays already built: rebuilding them drops frames.
         expect(chunk.variants[asset].matrices).toBe(near.get(`${chunk.ix},${chunk.iz}`)![asset].matrices)
       }

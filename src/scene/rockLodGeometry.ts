@@ -39,10 +39,11 @@ export async function simplifyLevels(
 ): Promise<BufferGeometry[]> {
   const triangles = (full.index ? full.index.count : full.attributes.position.count) / 3
   const vertices = full.attributes.position.count
-  // Hard-edged rocks split every corner per face. Those weld by position so the
-  // simplifier can collapse across faces, then split again for flat shading.
+  // Corners split along creases, or on hard-edged rocks at every face. The simplifier takes a
+  // split for the edge of a sheet and will not cross it, so those weld by position first.
+  // Hard-edged rocks split again after for flat shading.
   const faceted = vertices >= triangles * 2
-  const welded = faceted ? weldByPosition(full) : full
+  const welded = vertices > triangles * 0.5 + 2 ? weldByPosition(full) : full
   const levels = [full]
   let previous = triangles
   for (const ratio of ratios) {
@@ -57,8 +58,8 @@ export async function simplifyLevels(
       const split = next.toNonIndexed()
       next.dispose()
       next = split
-      next.computeVertexNormals()
     }
+    if (welded !== full) next.computeVertexNormals()
     next.computeBoundingSphere()
     levels.push(next)
     previous = (next.index ? next.index.count : next.attributes.position.count) / 3

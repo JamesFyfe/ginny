@@ -11,7 +11,7 @@ import {
   type BufferGeometry,
 } from 'three'
 import { MeshStandardNodeMaterial } from 'three/webgpu'
-import { float, mix, normalWorld, smoothstep, vec3, vertexColor } from 'three/tsl'
+import { vec3 } from 'three/tsl'
 import { modelUrl } from '../config/models.ts'
 import { rockAssets } from '../config/rocks.ts'
 import {
@@ -35,6 +35,7 @@ import { caveMaterial } from './basalt.ts'
 import { reportLoading } from '../state/loading.ts'
 import { Deposits } from './Deposits.tsx'
 import { rockFullGeometry } from './rockLodGeometry.ts'
+import { rockMaterial } from './rockMaterial.ts'
 import { SiteDust } from './SiteDust.tsx'
 import { ventifactGeometry } from './ventifactGeometry.ts'
 
@@ -208,23 +209,14 @@ function SiteRocks() {
   useEffect(() => () => fluted.forEach((geometry) => geometry.dispose()), [fluted])
 
   const materials = useMemo(() => {
-    const ventifact = new MeshStandardNodeMaterial()
-    // Same calming of the baked red as the scattered rocks, a shade paler and
-    // smoother where the sand has polished it.
-    const raw = vertexColor()
-    const calmed = vec3(mix(raw.r, raw.g, 0.62), raw.g, mix(raw.b, raw.g, 0.4))
-    ventifact.colorNode = calmed.mul(1.08)
-    ventifact.roughness = 0.72
-    ventifact.metalness = 0
-
-    const boulder = new MeshStandardNodeMaterial()
-    const dark = new Color(floatRock.color)
-    const shade = raw.g.mul(0.6).add(0.7)
-    const body = vec3(dark.r, dark.g, dark.b).mul(shade)
-    // Dust only settles on the top.
-    const dust = vec3(0.42, 0.29, 0.2)
-    boulder.colorNode = mix(body, dust, smoothstep(float(0.6), float(0.98), normalWorld.y).mul(0.4))
-    boulder.roughness = 0.5
+    const linear = (hex: string) => {
+      const { r, g, b } = new Color(hex)
+      return vec3(r, g, b)
+    }
+    const dust = linear('#7d5a40')
+    // Sand has polished them and keeps their tops clean.
+    const ventifact = rockMaterial({ body: linear('#8b7565'), dust, cover: 0.45 })
+    const boulder = rockMaterial({ body: linear(floatRock.color), dust, cover: 0.5 })
     boulder.metalness = 0.12
     return { ventifact, boulder }
   }, [])

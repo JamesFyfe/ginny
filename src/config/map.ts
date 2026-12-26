@@ -252,8 +252,6 @@ export const mapLayout: MapLayout = {
       ],
       level: 14,
       feather: 80,
-      tint: '#a58f78',
-      tintStrength: 0.5,
     },
     {
       name: 'Dunes',
@@ -735,6 +733,21 @@ export const routeWaypoints: readonly PlanPoint[] = [
   // Through the foothills to the relay ridge.
   [3693, 1772],
 ]
+
+/**
+ * What the north wind builds and carves (buildField in src/game/map.ts), placed at random on open
+ * ground clear of landings, deposits and Percy's drive. Ranges are [least, most], in metres.
+ */
+export const windTuning = {
+  /** Metres kept between any of these and the route. */
+  offRoute: 14,
+  /** East of here the ground is lava. */
+  lavaFrom: 2900,
+  /** Trains of megaripples: chance of each of two tries in a 250 m cell, half-lengths along and across the crests. */
+  ripples: { chance: 0.62, long: [24, 58], deep: [22, 66], turn: 0.3, wave: [8, 13], height: [0.7, 1.4] },
+  /** Yardangs: long bedded ridges left standing side by side, pointing into the wind. */
+  yardangs: { chance: 0.3, count: [4, 8], half: [8, 15], stretch: [3, 5.2], apart: 34 },
+} as const
 
 /** Percy's drive from the pad to Foothills camp, found over the natural ground by scripts/plan-route.ts. */
 export const roverRoutePlan = route as unknown as readonly PlanPoint[]

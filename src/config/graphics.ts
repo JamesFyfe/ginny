@@ -44,7 +44,7 @@ export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
     maxDpr: 1.25,
     shadowMapSize: 1024,
     terrainShadowMapSize: 0,
-    rockShadows: false,
+    rockShadows: true,
     bloom: false,
     ao: false,
     msaa: 4,

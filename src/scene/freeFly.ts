@@ -42,4 +42,6 @@ export const freeFlyTuning = {
   /** Fog distances while free flying: far enough that there is none. */
   fogNear: 1e7,
   fogFar: 1e8,
+  /** Brightness of the light the camera carries inside the lava tube, where no daylight reaches. */
+  caveLight: 1,
 } as const

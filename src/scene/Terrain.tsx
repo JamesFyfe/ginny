@@ -70,7 +70,7 @@ export function Terrain({ color }: { color: string }) {
       <group ref={group} />
       <UmbraTube grain={grain} />
       <Suspense fallback={null}>
-        <Rocks quality={quality} dustMap={grain} />
+        <Rocks quality={quality} />
       </Suspense>
     </>
   )

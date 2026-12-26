@@ -1,8 +1,10 @@
 import { Color, Object3D } from 'three'
-import { rockAssets, rockLodSettings, type RockRole } from '../config/rocks.ts'
+import { beddedRocks, roleStones, rockAssets, rockLodSettings, rockLook, stoneColors, type RockRole } from '../config/rocks.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { buildLodGrid, type LodGrid } from '../game/rockLod.ts'
-import { rockOrientation, type RockInstance } from '../game/rocks.ts'
+import { groundColor } from '../game/groundColor.ts'
+import { hash2 } from '../game/noise.ts'
+import { rockHeightRatio, rockOrientation, type RockInstance } from '../game/rocks.ts'
 import { surfaceHeight } from '../game/terrain.ts'
 
 /** Every placement of one rock asset, ready to copy into an instance buffer. */
@@ -11,22 +13,28 @@ export type RockVariantData = {
   maxScale: number
   /** 16 floats per instance, column-major. */
   matrices: Float32Array
-  /** 3 floats per instance. */
-  colors: Float32Array
+  /** 4 floats per instance: clean stone, linear RGB, then the scale from mesh height to skirt heights. */
+  bodies: Float32Array
+  /** 4 floats per instance: the dust round it, linear RGB, then its burial in skirt heights. */
+  dusts: Float32Array
   grid: LodGrid
 }
 
 const dummy = new Object3D()
 const groundAt = (x: number, z: number) => surfaceHeight(x, z, terrainTuning)
-const tint = new Color()
-const lightDust = new Color('#e6d4c0')
-const darkDust = new Color('#b89a80')
+const stones = Object.fromEntries(Object.entries(stoneColors).map(([name, hex]) => [name, new Color(hex)])) as Record<keyof typeof stoneColors, Color>
+const up = { x: 0, y: 1, z: 0 }
+/** The terrain's shader takes this much off its vertex colours (terrainMaterial.ts groundTint). */
+const groundShade = [0.71, 0.69, 0.68] as const
+/** East of here the ground is lava, and so is loose stone. */
+const lavaFrom = 2900
 
 const noRocks: RockVariantData = {
   count: 0,
   maxScale: 0,
   matrices: new Float32Array(0),
-  colors: new Float32Array(0),
+  bodies: new Float32Array(0),
+  dusts: new Float32Array(0),
   grid: buildLodGrid(new Float32Array(0), new Float32Array(0), new Float32Array(0), rockLodSettings.cell),
 }
 
@@ -37,13 +45,35 @@ export function keepRoles(variants: readonly RockVariantData[], roles: readonly 
 
 /** Buffers to hand to postMessage without copying. */
 export function variantTransfer(variants: readonly RockVariantData[]): ArrayBuffer[] {
-  return variants.flatMap(({ matrices, colors, grid }) =>
-    [matrices, colors, grid.start, grid.order, grid.xs, grid.ys, grid.zs].map((array) => array.buffer as ArrayBuffer),
+  return variants.flatMap(({ matrices, bodies, dusts, grid }) =>
+    [matrices, bodies, dusts, grid.start, grid.order, grid.xs, grid.ys, grid.zs].map((array) => array.buffer as ArrayBuffer),
   )
 }
 
+/** What the rock is made of, the dust on it, and how high the sand lies against it. */
+function writeLook(rock: RockInstance, ground: number, bodies: Float32Array, dusts: Float32Array, offset: number) {
+  const { file, role, radius } = rockAssets[rock.asset]
+  const ix = Math.round(rock.x * 50)
+  const iz = Math.round(rock.z * 50)
+  const choices = roleStones[role]
+  let stone = beddedRocks.has(file) ? 'pale' : choices[Math.floor(hash2(ix, iz, 301) * choices.length)]
+  if (rock.x > lavaFrom && (stone === 'tan' || stone === 'pale')) stone = hash2(ix, iz, 303) < 0.6 ? 'basalt' : 'slate'
+  const light = 0.84 + 0.34 * hash2(ix, iz, 302)
+  const color = stones[stone]
+  bodies[offset] = color.r * light
+  bodies[offset + 1] = color.g * light
+  bodies[offset + 2] = color.b * light
+  groundColor(rock.x, rock.z, up, terrainTuning, dusts, offset, ground, false)
+  for (let k = 0; k < 3; k += 1) dusts[offset + k] *= groundShade[k] * rockLook.dustLight
+  const { share, min, max } = rockLook.skirt
+  const shows = radius * rock.scale * rockHeightRatio[role] - rock.sink
+  const skirt = Math.min(max, Math.max(min, shows * share))
+  bodies[offset + 3] = rock.scale / skirt
+  dusts[offset + 3] = rock.sink / skirt
+}
+
 /**
- * Splits one chunk's rocks by asset, with placement matrices, tints and a lookup grid.
+ * Splits one chunk's rocks by asset, with placement matrices, looks and a lookup grid.
  * Samples the ground three times a rock: tens of milliseconds for a full chunk, so the
  * game runs it in the rock worker.
  */
@@ -54,7 +84,8 @@ export function buildVariants(rocks: readonly RockInstance[]): RockVariantData[]
     const count = group.length
     let maxScale = 0
     const matrices = new Float32Array(count * 16)
-    const colors = new Float32Array(count * 3)
+    const bodies = new Float32Array(count * 4)
+    const dusts = new Float32Array(count * 4)
     const xs = new Float32Array(count)
     const ys = new Float32Array(count)
     const zs = new Float32Array(count)
@@ -69,12 +100,11 @@ export function buildVariants(rocks: readonly RockInstance[]): RockVariantData[]
       dummy.scale.setScalar(rock.scale)
       dummy.updateMatrix()
       dummy.matrix.toArray(matrices, index * 16)
-      tint.copy(lightDust).lerp(darkDust, rock.yaw / (Math.PI * 2))
-      tint.toArray(colors, index * 3)
+      writeLook(rock, ground, bodies, dusts, index * 4)
       xs[index] = rock.x
       ys[index] = y
       zs[index] = rock.z
     }
-    return { count, maxScale, matrices, colors, grid: buildLodGrid(xs, ys, zs, rockLodSettings.cell) }
+    return { count, maxScale, matrices, bodies, dusts, grid: buildLodGrid(xs, ys, zs, rockLodSettings.cell) }
   })
 }

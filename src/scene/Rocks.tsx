@@ -3,18 +3,16 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   DirectionalLight,
-  InstancedBufferAttribute,
   InstancedMesh,
   Mesh,
   Object3D,
   PerspectiveCamera,
   Vector3,
   type BufferGeometry,
+  type InstancedBufferAttribute,
   type Group,
-  type Texture,
 } from 'three'
-import { MeshStandardNodeMaterial } from 'three/webgpu'
-import { float, mix, normalWorld, positionWorld, smoothstep, texture, vec3, vertexColor } from 'three/tsl'
+import type { MeshStandardNodeMaterial } from 'three/webgpu'
 import { qualityPresets, type GraphicsQuality } from '../config/graphics.ts'
 import { cameraTuning } from '../config/tuning.ts'
 import { modelUrl } from '../config/models.ts'
@@ -23,6 +21,7 @@ import { bucketByDistance } from '../game/rockLod.ts'
 import { rockChunkDistance } from '../game/rockChunks.ts'
 import type { RockVariantData } from './rockInstances.ts'
 import { rockFullGeometry, rockLodGeometries } from './rockLodGeometry.ts'
+import { rockBatchGeometry, scatterRockMaterial } from './rockMaterial.ts'
 import { RockVisibility } from './rockVisibility.ts'
 import { RockStreamer, type LoadedRockChunk } from './rockStreamer.ts'
 import { failLoading, reportLoading, useLoading } from '../state/loading.ts'
@@ -35,11 +34,12 @@ const levelCount = 1 + rockLodSettings.ratios.length
 /** Re-pick chunks after this much camera travel, metres. Finer than chunks, coarser than the LOD refresh. */
 const repickStep = 8
 const eye = new Vector3()
+/** A pebble's shadow is finer than the map can draw, and the coarsest meshes stand past its edge. */
+const castsShadow = (asset: number, level: number) =>
+  level < levelCount - 1 && rockAssets[asset].role !== 'pebble' && rockAssets[asset].role !== 'flag'
 
 type RocksProps = {
   quality: GraphicsQuality
-  /** Tiling sand and pebble detail. Settles on the upper faces. */
-  dustMap?: Texture
 }
 
 /**
@@ -47,7 +47,7 @@ type RocksProps = {
  * drawn at three detail levels. Must sit under an untransformed parent: the
  * camera is compared in world space.
  */
-export function Rocks({ quality, dustMap }: RocksProps) {
+export function Rocks({ quality }: RocksProps) {
   const shadows = qualityPresets[quality].rockShadows
   const gltfs = useGLTF(urls)
   const sources = useMemo(() => gltfs.map((gltf) => findMesh(gltf.scene)), [gltfs])
@@ -82,24 +82,7 @@ export function Rocks({ quality, dustMap }: RocksProps) {
     }
   }, [])
 
-  const material = useMemo(() => {
-    const next = new MeshStandardNodeMaterial()
-    next.roughness = 0.96
-    next.metalness = 0
-    // Vertex colours are applied here, not by the material flag, so the baked
-    // iron-oxide red can be pulled back toward the dusty brown of Jezero rock.
-    next.vertexColors = false
-    const raw = vertexColor()
-    const calmed = vec3(mix(raw.r, raw.g, 0.62), raw.g, mix(raw.b, raw.g, 0.4))
-    if (dustMap) {
-      const grit = texture(dustMap, positionWorld.xz.mul(1 / 3.5))
-      const cover = smoothstep(float(0.08), float(0.78), normalWorld.y).mul(0.68).add(0.2)
-      next.colorNode = mix(calmed, calmed.mul(grit.rgb), cover)
-    } else {
-      next.colorNode = calmed
-    }
-    return next
-  }, [dustMap])
+  const material = useMemo(() => scatterRockMaterial(), [])
 
   // One batch per asset, one instanced mesh per level. They grow as more rocks come into range.
   const batches = useMemo(
@@ -113,8 +96,8 @@ export function Rocks({ quality, dustMap }: RocksProps) {
       batch.meshes.forEach((mesh, level) => {
         if (!mesh) return
         mesh.material = material
-        mesh.geometry = levels?.[asset][level] ?? fulls[asset]
-        mesh.castShadow = shadows
+        mesh.geometry = rockBatchGeometry(levels?.[asset][level] ?? fulls[asset], mesh.instanceMatrix.count, mesh.geometry)
+        mesh.castShadow = shadows && castsShadow(asset, level)
         mesh.receiveShadow = true
       })
     })
@@ -211,7 +194,7 @@ function fillBatch(
       }
       if (count === 0) continue
       const geometry = geometries[Math.min(level, geometries.length - 1)]
-      const mesh = ensureCapacity(meshes, level, totals[level] + count, root, geometry, material, shadows)
+      const mesh = ensureCapacity(meshes, level, totals[level] + count, root, geometry, material, shadows && castsShadow(asset, level))
       copyInstances(mesh, totals[level], data, scratch[level], count)
       totals[level] += count
     }
@@ -236,16 +219,14 @@ function ensureCapacity(
   const current = meshes[level] ?? null
   if (current && current.instanceMatrix.count >= needed) return current
   const capacity = Math.max(256, Math.ceil(needed * 1.5))
-  const mesh = new InstancedMesh(geometry, material, capacity)
-  mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(capacity * 3), 3)
+  // Also keeps the looks this rebuild already wrote.
+  const mesh = new InstancedMesh(rockBatchGeometry(geometry, capacity, current?.geometry), material, capacity)
   mesh.matrixAutoUpdate = false
   mesh.castShadow = shadows
   mesh.receiveShadow = true
   mesh.count = 0
   if (current) {
-    // Keep what this rebuild already wrote.
     mesh.instanceMatrix.array.set(current.instanceMatrix.array)
-    mesh.instanceColor.array.set(current.instanceColor!.array)
     root.remove(current)
     current.dispose()
   }
@@ -256,16 +237,16 @@ function ensureCapacity(
 
 function copyInstances(mesh: InstancedMesh, offset: number, data: RockVariantData, ids: Int32Array, count: number) {
   const matrices = mesh.instanceMatrix.array as Float32Array
-  const colors = mesh.instanceColor!.array as Float32Array
+  const bodies = mesh.geometry.getAttribute('rockBody').array as Float32Array
+  const dusts = mesh.geometry.getAttribute('rockDust').array as Float32Array
   for (let slot = 0; slot < count; slot += 1) {
     const id = ids[slot]
-    const from = id * 16
-    const to = (offset + slot) * 16
-    for (let k = 0; k < 16; k += 1) matrices[to + k] = data.matrices[from + k]
-    const tint = (offset + slot) * 3
-    colors[tint] = data.colors[id * 3]
-    colors[tint + 1] = data.colors[id * 3 + 1]
-    colors[tint + 2] = data.colors[id * 3 + 2]
+    const to = offset + slot
+    for (let k = 0; k < 16; k += 1) matrices[to * 16 + k] = data.matrices[id * 16 + k]
+    for (let k = 0; k < 4; k += 1) {
+      bodies[to * 4 + k] = data.bodies[id * 4 + k]
+      dusts[to * 4 + k] = data.dusts[id * 4 + k]
+    }
   }
 }
 
@@ -276,9 +257,12 @@ function finishLevel(mesh: InstancedMesh, count: number) {
   mesh.instanceMatrix.clearUpdateRanges()
   mesh.instanceMatrix.addUpdateRange(0, count * 16)
   mesh.instanceMatrix.needsUpdate = true
-  mesh.instanceColor!.clearUpdateRanges()
-  mesh.instanceColor!.addUpdateRange(0, count * 3)
-  mesh.instanceColor!.needsUpdate = true
+  for (const name of ['rockBody', 'rockDust']) {
+    const look = mesh.geometry.getAttribute(name) as InstancedBufferAttribute
+    look.clearUpdateRanges()
+    look.addUpdateRange(0, count * 4)
+    look.needsUpdate = true
+  }
   mesh.computeBoundingSphere()
 }
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { terrainTuning } from '../config/tuning.ts'
-import { strata, strataHeight } from './strata.ts'
+import { strata, strataHeight, strataTints, strataTintSteps } from './strata.ts'
 import { cutLedges, ledgeReach } from './strataMesh.ts'
 import { buildChunk, chunkSize } from './terrainChunks.ts'
 
@@ -66,11 +66,26 @@ describe('the beds', () => {
       if (k) expect(bed.from).toBeCloseTo(strata[k - 1].to, 6)
     })
   })
+
+  it('mix thick and thin, with few deep hollows', () => {
+    const thickness = strata.map((bed) => bed.to - bed.from)
+    expect(Math.max(...thickness)).toBeGreaterThan(8)
+    expect(Math.min(...thickness)).toBeLessThan(0.2)
+    const hollow = strata.reduce((sum, bed, k) => sum + (bed.out < 0.3 ? thickness[k] : 0), 0)
+    expect(hollow / strataHeight).toBeLessThan(0.05)
+  })
+
+  it('colour every step of the column', () => {
+    const tints = strataTints()
+    expect(tints).toHaveLength(strataTintSteps)
+    // Every step lies wholly within the column, so none comes out dark.
+    for (const tint of tints) expect(Math.min(...tint)).toBeGreaterThan(0.7)
+  })
 })
 
 describe('ledges cut into the ground', () => {
-  // The rock tower's south face, the narrows, and the butte.
-  for (const [x, z] of [[480, -1880], [1400, -1900], [-605, -644]]) {
+  // The rock tower's south face, the narrows, the butte, and the crater's east cliff.
+  for (const [x, z] of [[480, -1880], [1400, -1900], [-605, -644], [-850, -600]]) {
     for (const lod of [1, 2]) {
       it(`leaves no holes at ${x}, ${z}, level ${lod}`, () => {
         const plain = chunkAt(x, z, lod)

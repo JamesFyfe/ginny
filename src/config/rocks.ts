@@ -3,7 +3,7 @@
 import { playArea } from './playArea.ts'
 import { terrainTuning } from './tuning.ts'
 
-export type RockRole = 'pebble' | 'cobble' | 'stone' | 'slab' | 'boulder' | 'paver' | 'flag'
+export type RockRole = 'pebble' | 'cobble' | 'stone' | 'slab' | 'boulder' | 'paver' | 'flag' | 'block' | 'ledge'
 
 export type RockAsset = {
   file: string // 'models/rocks/pebble_sharp.glb' relative to public/, same style as src/config/models.ts
@@ -43,6 +43,13 @@ export const rockAssets = [
   { file: 'models/rocks/stone_basalt.glb', role: 'stone', radius: 0.34 },
   { file: 'models/rocks/boulder_pale.glb', role: 'boulder', radius: 0.71 },
   { file: 'models/rocks/cobble_rust.glb', role: 'cobble', radius: 0.17 },
+  { file: 'models/rocks/block_a.glb', role: 'block', radius: 1.45 },
+  { file: 'models/rocks/block_b.glb', role: 'block', radius: 1.65 },
+  { file: 'models/rocks/block_c.glb', role: 'block', radius: 1.375 },
+  { file: 'models/rocks/block_d.glb', role: 'block', radius: 1.8 },
+  { file: 'models/rocks/ledge_a.glb', role: 'ledge', radius: 2.3 },
+  { file: 'models/rocks/ledge_b.glb', role: 'ledge', radius: 1.9 },
+  { file: 'models/rocks/ledge_c.glb', role: 'ledge', radius: 2.6 },
 ] as const
 
 /** Camera distances, metres. Full detail inside `full`, the middle mesh to `mid`, the coarsest to `max`. */
@@ -75,17 +82,19 @@ export const rockArea = { ...playArea.bounds }
  */
 export const rockLod: Record<RockRole, RockLodRange> = {
   pebble: { full: 8, mid: 18, max: 70, performanceMax: 40 },
-  cobble: { full: 12, mid: 30, max: 120, performanceMax: 80 },
+  cobble: { full: 9, mid: 26, max: 120, performanceMax: 80 },
   flag: { full: 15, mid: 45, max: 240, performanceMax: 150 },
-  paver: { full: 20, mid: 60, max: 280, performanceMax: 180 },
-  stone: { full: 25, mid: 70, max: 440, performanceMax: 300 },
-  slab: { full: 30, mid: 90, max: 1200, performanceMax: 900 },
-  boulder: { full: 40, mid: 120, max: 1200, performanceMax: 900 },
+  paver: { full: 16, mid: 50, max: 280, performanceMax: 180 },
+  stone: { full: 18, mid: 56, max: 440, performanceMax: 300 },
+  slab: { full: 24, mid: 75, max: 1200, performanceMax: 900 },
+  boulder: { full: 28, mid: 95, max: 1200, performanceMax: 900 },
+  ledge: { full: 34, mid: 120, max: 900, performanceMax: 650 },
+  block: { full: 45, mid: 150, max: 1200, performanceMax: 1100 },
 }
 
 export const rockLodSettings = {
   /** Fraction of the source triangles kept by each simplified level. */
-  ratios: [0.35, 0.12],
+  ratios: [0.2, 0.055],
   /** A simplified level never drops below this many triangles. */
   minTriangles: 24,
   /** Camera travel, metres, before the visible lists are rebuilt. */
@@ -105,7 +114,62 @@ export const rockLodSettings = {
 export const rockStream: { tiers: readonly { reach: number; keep: number; roles: readonly RockRole[] | null }[] } = {
   tiers: [
     { reach: 160, keep: 220, roles: null },
-    { reach: 500, keep: 580, roles: ['boulder', 'paver', 'slab', 'stone', 'flag'] },
-    { reach: 1260, keep: 1350, roles: ['slab', 'boulder'] },
+    { reach: 500, keep: 580, roles: ['block', 'ledge', 'boulder', 'paver', 'slab', 'stone', 'flag'] },
+    { reach: 1260, keep: 1350, roles: ['block', 'ledge', 'slab', 'boulder'] },
   ],
 }
+
+/**
+ * What the stones are, after Mastcam-Z's Jezero and Mastcam's Gale: dark grey lava blocks,
+ * brown and rusty ones, and pale lake beds. sRGB, before dust.
+ */
+export const stoneColors = {
+  basalt: '#6a6866',
+  slate: '#54565a',
+  brown: '#85695a',
+  rust: '#7d5848',
+  tan: '#a38d7a',
+  pale: '#b5a18d',
+} as const
+
+export type StoneColor = keyof typeof stoneColors
+
+/** The stones each shape comes in. A repeat makes one likelier. */
+export const roleStones: Record<RockRole, readonly StoneColor[]> = {
+  pebble: ['basalt', 'slate', 'brown', 'brown', 'rust', 'tan'],
+  cobble: ['basalt', 'basalt', 'slate', 'brown', 'rust', 'tan'],
+  stone: ['basalt', 'basalt', 'slate', 'brown', 'tan'],
+  boulder: ['basalt', 'basalt', 'slate', 'brown', 'tan'],
+  block: ['basalt', 'basalt', 'slate', 'brown', 'tan'],
+  slab: ['tan', 'pale', 'pale', 'brown'],
+  paver: ['tan', 'pale', 'pale'],
+  flag: ['tan', 'pale', 'pale', 'brown'],
+  ledge: ['pale', 'pale', 'tan'],
+}
+
+/** Bedded shapes are lake rock whatever their size. */
+export const beddedRocks: ReadonlySet<string> = new Set(['models/rocks/boulder_pale.glb', 'models/rocks/block_c.glb', 'models/rocks/stone_block.glb'])
+
+export const rockLook = {
+  /** Metres one tile of the stone texture covers, and how deep it looks. */
+  coarseTile: 1.7,
+  fineTile: 0.41,
+  coarseBump: 1.5,
+  fineBump: 0.95,
+  /** Most of a rock's top the dust can hide, 0..1. */
+  dustCover: 0.78,
+  /** The dust on rocks is a little brighter than the ground it came from. */
+  dustLight: 1.12,
+  /** Sand banked against a rock, as a share of the height that shows, and its limits in metres. */
+  skirt: { share: 0.24, min: 0.006, max: 0.22 },
+} as const
+
+/** Boulder fields and bare lake bed (src/game/outcrops.ts). `from` and `to` are the noise levels, about -1..1, where each starts and is full. */
+export const outcropTuning = {
+  boulders: { seed: 5310, wavelength: 170, from: 0.14, to: 0.42 },
+  bedrock: { seed: 5320, wavelength: 95, from: 0.12, to: 0.34, lavaFrom: 2300, lavaFull: 2900 },
+  /** The ground's paler colour there: it fades in over a wider band than the flat rocks, so the patch has no outline. */
+  bedrockTint: { from: -0.12, to: 0.62, strength: 0.42 },
+  /** Metres from the pad where boulder fields may begin, and may be full. */
+  padClear: { from: 110, to: 190 },
+} as const

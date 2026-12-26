@@ -35,16 +35,24 @@ describe('the gripper', () => {
 })
 
 describe('collecting a sample', () => {
-  it('keeps the sample aboard, with no analysis, until the arm has it', () => {
+  it('keeps the sample aboard until the arm has it', () => {
     const waiting = ticks(carrying, 8, onPad)
     expect(waiting.carried).toHaveLength(1)
-    expect(waiting.analyses).toHaveLength(0)
+    expect(waiting.store).toEqual({})
     expect(collecting(waiting)).toBe(true)
     const taken = stepCampaign(waiting, { ...onPad, arm: 'taken' })
     expect(taken.carried).toHaveLength(0)
     expect(collecting(taken)).toBe(false)
-    // The analysis runs from now, not from the landing.
+    // No mission wants it, so it goes straight into the store.
+    expect(taken.analyses).toHaveLength(0)
+    expect(taken.store).toEqual({ 'basalt-sand': 1 })
+  })
+
+  it("starts a mission sample's analysis when the arm has it, not at the landing", () => {
+    const mission: Campaign = { ...carrying, carried: [{ sampleId: 'basalt-sand', missionId: 'basalt-sand' }] }
+    const taken = stepCampaign(ticks(mission, 8, onPad), { ...onPad, arm: 'taken' })
     expect(taken.analyses[0].startedAt).toBeCloseTo(taken.absSeconds)
+    expect(taken.store).toEqual({})
   })
 
   it('leaves it with her when she spins up or lifts off first, and starts again after', () => {

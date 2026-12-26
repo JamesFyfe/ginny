@@ -2,7 +2,7 @@ import { Color } from 'three'
 
 export const skyTuning = {
   /** Leva default and the daytime horizon colour. */
-  horizon: '#d6a47a',
+  horizon: '#d3ae8b',
   /** How far the overhead colour moves toward white from the horizon colour (first frame only). */
   zenithLift: 0.38,
   /** Haze starts here and hides everything past fogFar (first frame; the palette takes over). About 1.3 km stays readable by day. */
@@ -26,10 +26,10 @@ export const shadowTuning = {
   lightDistance: 180,
   near: 1,
   far: 480,
-  bias: -0.00018,
-  normalBias: 0.04,
-  /** PCF blur radius. */
-  radius: 2.2,
+  bias: -0.00008,
+  normalBias: 0.025,
+  /** PCF blur radius. Wider loses the shadow of any rock under a metre, and they look afloat. */
+  radius: 0.6,
   /** A sun lower than this (sine of its elevation) no longer stretches the shadow's reach. */
   lowSun: 0.14,
   /** Ground this far below Ginny's own still takes her shadow, metres: off the pad, or down a slope. */

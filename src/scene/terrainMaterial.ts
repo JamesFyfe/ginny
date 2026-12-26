@@ -6,6 +6,7 @@ import { sandStreamers } from './dustNodes.ts'
 import { devilShadow } from './dustDevilColumn.ts'
 import { dustDevilTracks } from './trackNodes.ts'
 import { wheelTracks } from './wheelTrackNodes.ts'
+import { strataWaves } from '../game/strata.ts'
 import { strataRelief } from './strataRelief.ts'
 import { hillMap } from './hillTexture.ts'
 import { lavaMap, lavaTexture } from './lavaTexture.ts'
@@ -43,14 +44,18 @@ export function terrainMaterial(grain: Texture) {
   const hill = texture(hills.texture, p.xz.sub(vec2(hills.minX, hills.minZ)).div(vec2(hills.sizeX, hills.sizeZ)))
   const tilted = smoothstep(hill.b.sub(1.5), hill.b.add(1.5), p.y).mul(float(1).sub(smoothstep(hill.a.sub(1.5), hill.a.add(1.5), p.y)))
   const canyon = max(gorge, hill.r)
-  const level = p.y.sub(uplift).sub(hill.g.mul(tilted)).add(sin(p.x.mul(0.033).add(p.z.mul(0.021))).mul(0.8))
+  const wave = strataWaves.map(({ height, east, south }) => sin(p.x.mul(east).add(p.z.mul(south))).mul(height)).reduce((a, b) => a.add(b))
+  const level = p.y.sub(uplift).sub(hill.g.mul(tilted)).add(wave)
 
   // At grazing angles one pixel can span metres of ground. Blend repeating
   // detail towards its mean before individual repeats become a screen pattern.
   // Use the projected footprint so zooming in restores the fine texture.
   const footprint = max(p.dFdx().length(), p.dFdy().length()).toVar()
   // Hard beds stand out of steep rock and the soft ones between wear back.
-  const steep = float(1).sub(smoothstep(0.5, 0.86, facing.y)).mul(canyon)
+  // Stretches of wall are worn smooth, or dusted over, and hardly show them.
+  const drifts = driftTexture()
+  const worn = texture(drifts, vec2(p.x.add(p.z.mul(0.7)), p.y.mul(2.3).add(p.z.mul(0.4))).div(211)).a
+  const steep = float(1).sub(smoothstep(0.5, 0.86, facing.y)).mul(canyon).mul(mix(0.5, 1, smoothstep(0.3, 0.5, worn)))
   const ledges = strataRelief({
     level,
     climbs: step(from[0], p.x).mul(step(p.x, to[0])).mul(gorge),
@@ -88,7 +93,6 @@ export function terrainMaterial(grain: Texture) {
   const mons = float(1).sub(smoothstep(0.86, 1.04, away.length().div(foot)))
   // The lava hills west of it carry a thinner cover of the same rubble.
   const rubble = max(mons, smoothstep(3080, 3420, p.x).mul(float(1).sub(smoothstep(1900, 2300, away.length()))).mul(0.6))
-  const drifts = driftTexture()
   const soil = sandTexture()
   const detail = lakeTexture()
   const ropes = lavaTexture()
@@ -168,22 +172,17 @@ export function terrainMaterial(grain: Texture) {
   const pale = smoothstep(0.03, 0.36, mineral)
   const rust = float(1).sub(smoothstep(-0.36, -0.12, mineral))
   const tint = vec3(0.54, 0.58, 0.53).mul(pale).add(vec3(0.28, -0.04, -0.12).mul(rust))
-    .mul(face).mul(canyon).add(1)
-  const bedding = level.add(drift.mul(0.65)).add(fault.x.sub(0.5).mul(0.6)).add(stone.mul(0.24))
+    .mul(face).mul(canyon).mul(0.3).add(1)
+    .mul(mix(vec3(1), ledges.kind, canyon.mul(smoothstep(0.93, 0.7, facing.y))))
   // Each block weathers to its own shade. Hollows are darker shale, out of the light.
-  const blocky = ledges.shade.sub(0.5).mul(0.5).add(ledges.out.sub(0.55).mul(0.3)).mul(steep)
-  // Thicker bands, pale and dark, that hold together from across the plain.
-  const broad = bedding.mul(0.52).add(sin(bedding.mul(0.23)).mul(1.1))
-  const bands = smoothstep(0.1, 0.7, sin(broad)).sub(0.45).mul(float(1).sub(smoothstep(3, 11, bedding.fwidth())))
-    .mul(smoothstep(0.02, 0.16, float(1).sub(facing.y))).mul(hill.r).mul(float(0.75).add(patch))
-  const beds = blocky.add(bands.mul(0.3))
+  const blocky = ledges.shade.sub(0.5).mul(0.5).add(ledges.out.sub(0.6).mul(0.16)).mul(steep)
   // A coarser pass keeps fragments visible from the opposite bank.
   // Warp it with the dust fields and thin it out on the sandy floor.
   const fragments = behind(grain, (at) => gritUv(at).add(vec2(sheet, patch).mul(9)).div(53)).r
   const scatter = slope.mul(0.65).add(0.35).mul(drift.add(0.85))
-  const relief = grit.sub(0.69).mul(2.1).mul(slope).add(beds)
+  const relief = grit.sub(0.69).mul(2.1).mul(slope).add(blocky)
     .add(fragments.sub(0.70).mul(3.6).mul(scatter))
-    .sub(joints.a.mul(0.76).add(fault.y.mul(0.24)).mul(face))
+    .sub(joints.a.mul(0.5).add(fault.y.mul(0.16)).mul(face))
   // Blocks and rubble at several sizes, so the slope stays rough from across the
   // foothills. The tiles are stretched and turned apart to hide their repeats.
   const heap = rotated.add(vec2(p.y.mul(0.6), p.y.mul(-0.8))).add(vec2(sheet, patch).mul(37))
@@ -207,16 +206,16 @@ export function terrainMaterial(grain: Texture) {
   // Exposed blocks and deep joints continue from the lip into the darker talus.
   const scarp = lip.mul(face)
   const talus = blocks.mul(lip).mul(slope)
-  const fractures = fault.x.sub(0.5).mul(0.75).sub(fault.y.mul(0.65)).add(stone.mul(0.5))
-  const brightness = mix(sand, rock, exposedRock).add(relief.mul(canyon)).sub(talus.mul(0.14))
+  const fractures = float(1).sub(canyon.mul(0.65)).mul(fault.x.sub(0.5).mul(0.75).sub(fault.y.mul(0.65)).add(stone.mul(0.5)))
+  const brightness = mix(sand, rock.mul(mix(1, 0.5, canyon.mul(slope))), exposedRock).add(relief.mul(canyon)).sub(talus.mul(0.14))
     .add(fractures.mul(max(scarp, blocks.mul(wall).mul(0.45))))
     .add(mix(clinker.mul(rubble), lava, melt))
     .add(layers).add(ripples.b.sub(128 / 255).mul(rippleWeight))
-    .add(weathering.mul(exposure)).add(stone.mul(canyon).mul(slope).mul(0.93)).add(1)
+    .add(weathering.mul(exposure).mul(mix(1, 0.4, canyon.mul(slope)))).add(stone.mul(canyon).mul(slope).mul(0.62)).add(1)
   // Match the mean colour of the shared grain map. Pale dust softens the
   // red of the underlying soil, leaving warmer patches where it blows away.
   const powder = vec3(-0.16, 0.2, 0.58).mul(dust).mul(cover).add(1)
-  const sandTint = mix(mix(vec3(1), vec3(0.63, 0.71, 0.79), pavement), vec3(0.42, 0.53, 0.65), dark)
+  const sandTint = mix(mix(vec3(1), vec3(0.9, 0.96, 1.02), pavement), vec3(0.54, 0.62, 0.71), dark)
   const groundTint = materialColor.xyz.mul(mix(sandTint, vec3(1), max(canyon.mul(0.64), mons))).mul(vec3(0.71, 0.69, 0.68)).mul(tint).mul(powder).mul(brightness.clamp(0.35, 1.75)).mul(mix(1, ledges.open, 0.55))
   // Percy's wheels press into sand and only scuff bare rock.
   const softness = float(1).sub(max(max(pavement, melt), slope.mul(0.6)).mul(0.55))

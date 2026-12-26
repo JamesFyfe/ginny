@@ -2,8 +2,8 @@
  * Taking samples at resource deposits (src/config/deposits.ts): F inside a
  * deposit's circle with the right tool and room in the sample box: the scoop landed,
  * the drill landed or hovering low. The sample is carried and handed over like a
- * mission's, then analysed before it reaches the store (src/game/lab.ts). Each deposit gives one sample, to a mission or to the
- * store, then its stones fade away (src/scene/Deposits.tsx).
+ * mission's, then goes straight into the store with no analysis (src/game/lab.ts).
+ * Each deposit gives one sample, to a mission or to the store, then its stones fade away (src/scene/Deposits.tsx).
  */
 import { missionTuning } from '../config/campaign.ts'
 import { depositAt, deposits, depositDistance, depositsNear, storeTuning, type Deposit } from '../config/deposits.ts'

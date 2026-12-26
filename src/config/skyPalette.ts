@@ -109,7 +109,7 @@ export const skyPalette: readonly { elevation: number; sky: SkyKeyframe }[] = [
       aureoleTight: 0.6,
       horizonGlow: 0.4,
       antiSun: 0.35,
-      skyLight: 1,
+      skyLight: 0.74,
       ambient: '#7a6662',
       ambientIntensity: 0.07,
       fogNear: 360,
@@ -122,14 +122,14 @@ export const skyPalette: readonly { elevation: number; sky: SkyKeyframe }[] = [
     // Day, from about 24° up.
     elevation: 0.42,
     sky: {
-      horizon: '#d6a47a',
-      zenith: '#b3845f',
+      horizon: '#d3ae8b',
+      zenith: '#a98a6e',
       aureole: '#f6e8d6',
       aureoleStrength: 0.42,
       aureoleTight: 0.6,
       horizonGlow: 0.12,
       antiSun: 0.08,
-      skyLight: 1,
+      skyLight: 0.66,
       ambient: '#7a6662',
       ambientIntensity: 0.04,
       fogNear: 420,
@@ -147,9 +147,9 @@ export const skyPalette: readonly { elevation: number; sky: SkyKeyframe }[] = [
  */
 export const sunlightTuning = {
   /** Light intensity with the sun at `referenceElevation`. */
-  intensity: 2.05,
+  intensity: 3.7,
   /** Colour of the light above the dust. */
-  color: '#fff0e0',
+  color: '#fff3e8',
   /** Optical depth per air mass, red, green, blue. Game values: real dust would hide the sun sooner. */
   depth: [0.07, 0.11, 0.19] as const,
   /** Radians: the light has `intensity` here, a little more higher up. */

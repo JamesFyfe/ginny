@@ -27,6 +27,7 @@ import { useGraphics } from '../state/graphics.ts'
 import { airNow } from './air.ts'
 import { cloudDrift } from './clouds.ts'
 import { starChartOverlay } from './filterOverlay.ts'
+import { caveLamp } from './basalt.ts'
 import { cameraDetached, freeFlyTuning, useFreeFly } from './freeFly.ts'
 import { useFlightHud } from './hud.ts'
 import { createMilkyWay } from './milkyWay.ts'
@@ -215,6 +216,7 @@ export function SolLight({ dayHorizon }: SkyProps) {
     const storm = freeFly ? null : currentStorm(live)
     const grade = stormGrade(skyAt(live.absSeconds, timeTuning, dayHorizon), storm)
     skyUniforms.storm.value = storm?.haze ?? 0
+    caveLamp.value = freeFly ? freeFlyTuning.caveLight : 0
     if (storm) {
       const air = airNow(storm)
       skyUniforms.stormDrift.value.x += air.x * dt * 0.006

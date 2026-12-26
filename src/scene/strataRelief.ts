@@ -1,7 +1,7 @@
-import { Break, Fn, If, Loop, abs, cameraPosition, float, int, log2, max, mix, normalWorldGeometry, positionWorld, select, step, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
-import type { Node } from 'three/webgpu'
+import { Break, Fn, If, Loop, abs, cameraPosition, float, floor, fract, int, log2, max, mix, normalWorldGeometry, positionWorld, select, step, texture, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl'
+import { Vector3, type Node } from 'three/webgpu'
 import { plateauGrade } from '../config/map.ts'
-import { strataDepth } from '../game/strata.ts'
+import { strataDepth, strataHeight, strataTints, strataTintSteps } from '../game/strata.ts'
 import { skyUniforms } from './skyNodes.ts'
 import { strataSlopeRange, strataTexels, strataTile, rockTiles, cliffRepeats } from './strataTexture.ts'
 
@@ -91,7 +91,12 @@ export function strataRelief({ level, climbs, strength, footprint }: Inputs) {
   const rock = texture(map, uv).depth(int(0)).level(lod)
   // Rock that stands behind its surroundings sees less of the sky.
   const around = texture(map, uv).depth(int(0)).level(lod.add(3.6)).r
-  const open = float(1).sub(around.sub(rock.r).mul(1.5).clamp(0, 0.72).mul(strength))
+  const open = float(1).sub(around.sub(rock.r).mul(1.15).clamp(0, 0.5).mul(strength))
+  // Each kind of rock has its own colour. Halfway between two steps the colours are mixed.
+  const tints = uniformArray(strataTints().map((tint) => new Vector3(...tint)), 'vec3')
+  const place = fract(found.y.div(strataHeight)).mul(strataTintSteps).sub(0.5).add(strataTintSteps).toVar()
+  const tintAt = (n: Node<'float'>) => tints.element(int(n).mod(int(strataTintSteps))) as unknown as Node<'vec3'>
+  const kind = mix(tintAt(floor(place)), tintAt(floor(place).add(1)), fract(place))
   const slope = rock.gb.sub(128 / 255).mul(2 * 255 / 254 * strataSlopeRange * strataDepth)
   const axis = select(abs(normalWorldGeometry.x).greaterThan(abs(normalWorldGeometry.z)), vec3(0, 0, 1), vec3(1, 0, 0))
   return {
@@ -103,6 +108,8 @@ export function strataRelief({ level, climbs, strength, footprint }: Inputs) {
     dispose: () => map.dispose(),
     out: rock.r,
     shade: rock.a,
+    /** Multiplies the colour: what kind of rock this bed is. */
+    kind,
     /** 0 in the shadow of a ledge. */
     lit: found.w,
     open,

@@ -17,7 +17,7 @@ Ginny is a browser game. You fly a stretched Mars helicopter beside the rover Pe
 1. Read the current mission. One chain mission is on the board, with urgent events alongside it. The briefing says how to find the target.
 2. Fly out, using the briefing, the rough compass, the map's search area, and Percy as a landmark. Photograph, sample or scan, land.
 3. Land in radio range of Percy with the rotors stopped: files send. Samples are taken by Percy's arm on their own once Ginny is parked on the pad.
-4. Insight is paid when the last file arrives, and, for sample missions, the sample is in Percy's store. Insight follows how much science or information the mission gained.
+4. Insight is paid when the last file arrives, or when Percy's analysis comes back for sample missions. Insight follows how much science or information the mission gained.
 5. Charge: a little over a minute on Percy's deck pad (its pad charger plugs in on its own), about three minutes on the panel. Ginny uses Percy only from that pad, and rides on it while Percy drives. The clock runs 30× awake, so charging, sending and Percy's drives pass in real minutes; sleep skips nights and long waits. Return to Percy for upgrades, panel cleaning and a save. Upgrades cost Insight and use up materials from Percy's store: samples Ginny brings back from missions and resource deposits, or what Percy finds on the drive (R shows the store anywhere). There is no reward for speed. A crash goes back to just before the last flight.
 
 Files never send in flight, and the panel never charges while the rotors turn. This is deliberate: landing somewhere Percy can see you is the end of every mission, and the canyon's radio shadow depends on it.
@@ -84,7 +84,7 @@ Rare weather, one to three in a playthrough. Rules in `src/game/storm.ts`, numbe
 | Controls | Keyboard and gamepad (see the root README) |
 | Deploy | Pushes to `main` go to GitHub Pages |
 
-Terrain: a painted heightmap for the large shapes, noise for detail, chunks at several levels of detail, instanced rocks, materials by slope and height. Performance: 60 fps at 1080p on a mid-range desktop. The Graphics menu defaults to Performance. Quality adds long terrain shadows, bloom, rock shadows and ambient occlusion, and supports higher pixel densities. Both modes keep 4× anti-aliasing and the same nearby rocks. Performance shortens distant rock visibility and extends it again as the onboard camera zooms in.
+Terrain: a painted heightmap for the large shapes, noise for detail, chunks at several levels of detail, instanced rocks, materials by slope and height. Performance: 60 fps at 1080p on a mid-range desktop. The Graphics menu defaults to Performance. Quality adds long terrain shadows, bloom and ambient occlusion, and supports higher pixel densities. Both modes keep 4× anti-aliasing, rock shadows and the same nearby rocks. Performance shortens distant rock visibility and extends it again as the onboard camera zooms in.
 
 ## Assets
 

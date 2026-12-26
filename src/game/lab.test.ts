@@ -155,7 +155,7 @@ function scooped(id = 'lab-scoop', start = withScoop()): Campaign {
   return sample(focusOn(start, id))
 }
 
-/** A sample from a deposit, in the box: these are analysed before they are stored. */
+/** A sample from a deposit, in the box: no mission wants it, so it is stored without an analysis. */
 const clay = { sampleId: 'clay', missionId: '', depositId: depositsOf('clay')[0].id }
 
 /** On Percy's pad with the rotors stopped: the arm takes the samples. */
@@ -236,7 +236,7 @@ describe('hand-over and analysis', () => {
     // Parked on the pad with the rotors stopped: Percy takes the sample with no key press.
     const auto = stepCampaign(c, besidePercy)
     expect(auto.carried).toHaveLength(0)
-    expect(auto.store).toEqual({ 'lab-glass': 1 })
+    expect(auto.analyses).toHaveLength(1)
     const spinning = stepCampaign(c, { ...besidePercy, rotorSpeed: 0.4 })
     expect(spinning.carried).toHaveLength(1)
     const spinningNow = handOverNow(c, true, false)
@@ -250,45 +250,70 @@ describe('hand-over and analysis', () => {
     expect(ground.hint).toMatch(/Land on Percy's pad/)
     const given = handed(c)
     expect(given.carried).toHaveLength(0)
-    expect(given.hint).toBe('Percy has stored the lab glass.')
-    expect(sampleStage(given, def('lab-scoop'))).toBe('delivered')
+    expect(given.analyses).toHaveLength(1)
+    // A hint, not a logged update: the hand-over itself is not news.
+    expect(given.hint).toBe('Percy has the lab glass: analysis about 12 min.')
+    expect(given.noticeId).toBe(c.noticeId)
+    expect(sampleStage(given, def('lab-scoop'))).toBe('analysing')
     expect(tubesFilled(given)).toBe(1)
   })
 
-  it("analyses a deposit's sample for 25 real seconds, and stores a mission's at once", () => {
-    const start = withScoop(['lab-sampler'])
-    const c = { ...scooped('lab-scoop', start), carried: [...scooped('lab-scoop', start).carried, clay] }
-    const given = handed(c)
-    const duration = missionTuning.analysisRealSeconds * timeTuning.clockRate
-    expect(given.store).toEqual({ 'lab-glass': 1 })
-    expect(status(given, 'lab-scoop')).toBe('complete')
-    expect(given.analyses.map((item) => item.sampleId)).toEqual(['clay'])
-    expect(given.analyses[0].readyAt - c.absSeconds).toBeCloseTo(duration)
-    expect(analysisEtaSeconds(given)).toBeCloseTo(duration)
-    expect(analysisLines(given)).toEqual(['Percy: analysing Clay, 25 s'])
-    expect(given.hint).toBe('Percy has stored the lab glass. Percy has the clay: analysis about 25 s.')
-    const back = waitSeconds(given, duration + 1, 3)
-    expect(back.store).toEqual({ 'lab-glass': 1, clay: 1 })
+  it('stores a sample from outside a mission at once, with no analysis, and pays for it', () => {
+    const given = stepCampaign({ ...withScoop(), carried: [clay] }, besidePercy)
+    expect(given.carried).toEqual([])
+    expect(given.analyses).toEqual([])
+    expect(given.store).toEqual({ clay: 1 })
+    expect(given.insight).toBe(10)
+    expect(given.notice).toMatch(/First clay sample\. Insight \+10/)
+    expect(given.hint).toBe('Percy has stored the clay.')
+    expect(tubesFilled({ ...given, deposits: { [clay.depositId]: 1 } })).toBe(1)
   })
 
-  it("finishes a mission's sample that an older save left in the lab", () => {
-    const c = scooped()
-    const old = { ...c, carried: [], analyses: [{ ...c.carried[0], startedAt: c.absSeconds, readyAt: c.absSeconds + 1e5 }] }
-    const after = stepCampaign(old, besidePercy)
+  it("handed both at once, analyses only the mission's", () => {
+    const c = scooped('lab-scoop', withScoop(['lab-sampler']))
+    const given = handed({ ...c, carried: [...c.carried, clay] })
+    expect(given.store).toEqual({ clay: 1 })
+    expect(given.analyses.map((item) => item.sampleId)).toEqual(['lab-glass'])
+    expect(status(given, 'lab-scoop')).toBe('captured')
+    expect(given.hint).toBe('Percy has stored the clay. Percy has the lab glass: analysis about 12 min.')
+    const back = waitSeconds(given, analysisEtaSeconds(given)! + 1, 3)
+    expect(back.store).toEqual({ clay: 1, 'lab-glass': 1 })
+    expect(status(back, 'lab-scoop')).toBe('complete')
+  })
+
+  it('stores a deposit sample that an older save left in the lab', () => {
+    const c = withScoop()
+    const after = stepCampaign({ ...c, analyses: [{ ...clay, startedAt: c.absSeconds, readyAt: c.absSeconds + 1e5 }] }, besidePercy)
     expect(after.analyses).toEqual([])
-    expect(after.store).toEqual({ 'lab-glass': 1 })
-    expect(status(after, 'lab-scoop')).toBe('complete')
+    expect(after.store).toEqual({ clay: 1 })
   })
 
-  it('completes and pays at the hand-over, then opens the follow-up', () => {
-    const before = scooped()
+  it("runs every mission sample's analysis for 25 real seconds", () => {
+    const start = withScoop(['lab-sampler'])
+    let c = sample(focusOn(start, 'lab-drill'))
+    c = sample(focusOn(reopen(c, 'lab-scoop-2'), 'lab-scoop-2'))
+    const given = handOver(c)
+    const core = given.analyses.find((item) => item.sampleId === 'lab-core')!
+    const sand = given.analyses.find((item) => item.sampleId === 'lab-sand')!
+    const duration = missionTuning.analysisRealSeconds * timeTuning.clockRate
+    expect(core.readyAt - c.absSeconds).toBeCloseTo(duration)
+    expect(sand.readyAt - c.absSeconds).toBeCloseTo(duration)
+    expect(analysisEtaSeconds(given)).toBeCloseTo(duration)
+    expect(analysisLines(given)).toEqual(['Percy: analysing Lab core, 12 min', 'Percy: analysing Lab sand, 12 min'])
+    expect(given.hint).toMatch(/lab core and the lab sand/)
+  })
+
+  it('completes and pays only when the result returns, then opens the follow-up', () => {
+    const given = handed(scooped())
+    const eta = analysisEtaSeconds(given)!
+    const before = waitSeconds(given, eta - 30, 3)
     expect(status(before, 'lab-scoop')).toBe('captured')
     expect(before.insight).toBe(0)
     expect(before.analysed).toEqual([])
     expect(before.store).toEqual({})
     expect(status(before, 'lab-follow')).toBe('locked')
 
-    const after = handed(before)
+    const after = waitSeconds(before, 60, 3)
     expect(status(after, 'lab-scoop')).toBe('complete')
     // The mission's 20, and 10 for the first sample of its material.
     expect(after.insight).toBe(30)
@@ -304,28 +329,31 @@ describe('hand-over and analysis', () => {
     expect(after.notice).not.toMatch(/Impact glass/)
     expect(after.messages.find((m) => m.id === 'analysis-lab-glass')).toMatchObject({
       read: false,
-      text: 'Lab glass: Impact glass from far away.',
+      text: 'Analysis back: Lab glass. Impact glass from far away.',
     })
     expect(after.messages.some((m) => m.id === 'lab-message')).toBe(true)
   })
 
   it('a stepCampaign tick shows the award, with the result and the team message on the card', () => {
-    const after = stepCampaign(scooped(), besidePercy)
+    const given = handed(scooped())
+    const ready = { ...given, absSeconds: given.analyses[0].readyAt + 1 }
+    const after = stepCampaign(ready, besidePercy)
     expect(after.notice).toMatch(/Lab scoop complete/)
     expect(after.messages.map((m) => m.id)).toEqual(['analysis-lab-glass', 'lab-message'])
   })
 
-  it('waits for the files too: a sample handed over before the photo is sent pays on delivery', () => {
+  it('waits for the files too: a result back before the photo is sent pays on delivery', () => {
     const start = focusOn(withScoop(), 'lab-photo-sample')
     let c = takePhoto(start, landed(start))
     c = sample(c)
     expect(c.carried).toHaveLength(1)
     expect(c.outbound).toHaveLength(1)
-    // Out of radio range at the hand-over.
-    c = waitSeconds(handed(c), 60, 1e6)
+    c = handOver(c)
+    // Out of radio range while the lab works.
+    c = waitSeconds(c, analysisEtaSeconds(c)! + 60, 1e6)
     expect(c.analysed).toEqual(['lab-mud'])
     expect(status(c, 'lab-photo-sample')).toBe('captured')
-    // The first sample of a material pays as it is delivered; the mission waits for its photo.
+    // The first sample of a material pays as it is analysed; the mission waits for its photo.
     expect(c.insight).toBe(10)
     c = waitSeconds(c, 600, 3)
     expect(status(c, 'lab-photo-sample')).toBe('complete')
@@ -333,7 +361,7 @@ describe('hand-over and analysis', () => {
   })
 
   it('sleeping until the analysis is done wakes right after the result and pays', () => {
-    let c = handed({ ...withScoop(), carried: [clay] })
+    let c = handed(scooped())
     const readyAt = c.analyses[0].readyAt
     let run = planSleep(c, 'analysis', 3)!
     expect(run.seconds).toBeCloseTo(readyAt - c.absSeconds + 1)
@@ -348,18 +376,18 @@ describe('hand-over and analysis', () => {
     c = wakeFromSleep(c, run, 3)
     expect(c.absSeconds - readyAt).toBeGreaterThanOrEqual(0)
     expect(c.absSeconds - readyAt).toBeLessThanOrEqual(1.01)
-    expect(c.store).toEqual({ clay: 1 })
-    expect(c.insight).toBe(10)
-    expect(c.notice).toMatch(/First clay sample/)
+    expect(status(c, 'lab-scoop')).toBe('complete')
+    expect(c.insight).toBe(30)
+    expect(c.notice).toMatch(/Lab scoop complete/)
     expect(planSleep(c, 'analysis', 3)).toBeNull()
   })
 
   it('formats lab time in Mars hours', () => {
     expect(formatLabTime(2 * hour)).toBe('2 h')
     expect(formatLabTime(1.5 * hour)).toBe('1.5 h')
-    // Under 90 real seconds it reads in real seconds.
-    expect(formatLabTime(62 * timeTuning.clockRate)).toBe('62 s')
-    expect(formatLabTime(missionTuning.analysisRealSeconds * timeTuning.clockRate)).toBe('25 s')
+    // Short waits too: an analysis reads in game time, never real seconds.
+    expect(formatLabTime(missionTuning.analysisRealSeconds * timeTuning.clockRate)).toBe('12 min')
+    expect(formatLabTime(1)).toBe('1 min')
   })
 })
 
@@ -422,16 +450,15 @@ describe("Percy's store", () => {
     const full = { ...c, store: { clay: storeTuning.baseSlots } }
     const refused = handOverNow(full, true, true)
     expect(refused.carried).toHaveLength(1)
-    expect(refused.store).toEqual(full.store)
+    expect(refused.analyses).toHaveLength(0)
     expect(refused.hint).toMatch(new RegExp(`store is full \\(${storeTuning.baseSlots}/${storeTuning.baseSlots}\\)`))
     const again = stepCampaign(refused, besidePercy)
     expect(again.carried).toHaveLength(1)
     expect(again.hintId).toBe(refused.hintId)
     const room = discardMaterial(full, 'clay')
     expect(room.store).toEqual({ clay: storeTuning.baseSlots - 1 })
-    const stored = { clay: storeTuning.baseSlots - 1, 'lab-glass': 1 }
-    expect(handOverNow(room, true, true).store).toEqual(stored)
-    expect(stepCampaign(room, besidePercy).store).toEqual(stored)
+    expect(handOverNow(room, true, true).analyses).toHaveLength(1)
+    expect(stepCampaign(room, besidePercy).analyses).toHaveLength(1)
   })
 
   it('takes only what fits, keeps the hand-over notice and retries the rest after a discard', () => {
@@ -439,19 +466,19 @@ describe("Percy's store", () => {
     const both = sample(focusOn(box, 'lab-scoop-2'))
     const first = stepCampaign({ ...both, store: { clay: storeTuning.baseSlots - 1 } }, besidePercy)
     expect(first.carried.map(item => item.sampleId)).toEqual(['lab-sand'])
-    expect(first.store['lab-glass']).toBe(1)
-    expect(first.hint).toContain('Percy has stored the lab glass')
+    expect(first.analyses.map(item => item.sampleId)).toEqual(['lab-glass'])
+    expect(first.hint).toContain('Percy has the lab glass')
     expect(first.hint).toContain(`store is full (${storeTuning.baseSlots}/${storeTuning.baseSlots})`)
     const retry = stepCampaign(first, besidePercy)
     expect(retry.hintId).toBe(first.hintId)
     const second = stepCampaign(discardMaterial(retry, 'clay'), besidePercy)
     expect(second.carried).toEqual([])
-    expect(second.store).toMatchObject({ 'lab-glass': 1, 'lab-sand': 1 })
+    expect(second.analyses.map(item => item.sampleId)).toEqual(['lab-glass', 'lab-sand'])
     expect(storeRoom(second)).toBe(0)
   })
 
   it('keeps room for samples still in the lab', () => {
-    const c = { ...withScoop(), carried: [clay], store: { clay: storeTuning.baseSlots - 1 } }
+    const c = { ...scooped(), store: { clay: storeTuning.baseSlots - 1 } }
     const given = handed(c)
     expect(storeRoom(given)).toBe(0)
     expect(storeUnits(given)).toBe(storeTuning.baseSlots - 1)
@@ -510,7 +537,7 @@ describe('deposits', () => {
       const at = depositById(id)!
       const before = c.insight
       c = takeSampleNow(c, { ...landed(c), x: at.x, z: at.z })
-      // Nothing until Percy has analysed it.
+      // Nothing until Percy has it.
       expect(c.insight).toBe(before)
       c = waitSeconds(handOver(c), hour, 3)
       earned.push(c.insight - before)

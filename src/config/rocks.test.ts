@@ -25,6 +25,8 @@ const horizontalMax: Record<RockRole, number> = {
   boulder: 2.2,
   paver: 1.8,
   flag: 0.75,
+  block: 3.8,
+  ledge: 5.4,
 }
 
 function loadGlb(file: string): Gltf {

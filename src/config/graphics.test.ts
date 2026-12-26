@@ -10,7 +10,9 @@ describe('graphics presets', () => {
     expect(performance.msaa).toBe(4)
     expect(performance.terrainShadowMapSize).toBe(0)
     expect(quality.terrainShadowMapSize).toBeGreaterThan(0)
-    expect(performance.bloom || performance.ao || performance.rockShadows).toBe(false)
+    expect(performance.bloom || performance.ao).toBe(false)
+    // Without a shadow a rock looks afloat, so both cast them.
+    expect(performance.rockShadows && quality.rockShadows).toBe(true)
     expect(quality.environmentEvery).toBeLessThanOrEqual(performance.environmentEvery)
   })
 

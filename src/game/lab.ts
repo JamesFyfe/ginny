@@ -2,9 +2,10 @@
  * Samples and Percy's lab (docs/percy.md "Lab"). Ginny takes a sample on a
  * `sample` shot, or at a deposit (src/config/deposits.ts), and carries it (one at
  * a time, two with the Drill sampler); the arm takes it automatically on
- * Percy’s pad if its store has room. A mission's sample goes straight into the store, and
- * the mission completes and pays. A deposit's is analysed first, about 25 real seconds.
- * Either way it adds a unit of its material to Percy's store. Upgrades use the units up.
+ * Percy’s pad if its store has room. A mission's sample is analysed, about 25 real
+ * seconds; when the result returns, the mission completes and pays. Any other sample
+ * skips the analysis. Either way it adds a unit of its material to Percy's store.
+ * Upgrades use the units up.
  *
  * A mission's result text is kept in the science team's message log (id
  * `analysis-<sampleId>`), so the board can show it again.
@@ -32,8 +33,8 @@ export function materialSource(id: string): string {
 export type CarriedSample = { sampleId: string; missionId: string; depositId?: string }
 
 /**
- * A sample in Percy's lab: a deposit's, until its analysis is back. (Saves from before missions
- * skipped the analysis may hold a mission's.) `readyAt` and `startedAt` are campaign absSeconds.
+ * A mission's sample in Percy's lab. (Saves from when deposits were analysed too may hold a
+ * deposit's; stepLab stores those at once.) `readyAt` and `startedAt` are campaign absSeconds.
  */
 export type Analysis = CarriedSample & { readyAt: number; startedAt?: number }
 
@@ -108,8 +109,8 @@ export function sampleInsight(before: number): number {
   return steps[Math.min(Math.max(0, before), steps.length - 1)]
 }
 
-/** Where a mission's sample is: in Ginny's box, or with Percy. Null before it is taken. */
-export type SampleStage = 'carried' | 'delivered'
+/** Where a mission's sample is: in Ginny's box, in Percy's lab, or analysed. Null before it is taken. */
+export type SampleStage = 'carried' | 'analysing' | 'analysed'
 
 /** Samples Ginny can still take before a hand-over. */
 export function freeSlots(campaign: Pick<Campaign, 'carried' | 'owned'>): number {
@@ -130,7 +131,8 @@ export function sampleStage(
   def: MissionDef,
 ): SampleStage | null {
   if (!def.sample) return null
-  if (campaign.analysed.includes(def.sample.id) || campaign.analyses.some((item) => item.missionId === def.id)) return 'delivered'
+  if (campaign.analysed.includes(def.sample.id)) return 'analysed'
+  if (campaign.analyses.some((item) => item.missionId === def.id)) return 'analysing'
   if (campaign.carried.some((item) => item.missionId === def.id)) return 'carried'
   return null
 }
@@ -142,8 +144,8 @@ export function sampleName(sampleId: string, defs: readonly MissionDef[] = missi
 
 /**
  * The sample shot `index` of `def` was taken: Ginny now carries it. No file.
- * A mission's sample is taken once: a second press while it is carried or delivered
- * changes nothing.
+ * A mission's sample is taken once: a second press while it is carried, in the
+ * lab or analysed changes nothing.
  */
 export function takeSample(campaign: Campaign, def: MissionDef, index: number): Campaign {
   if (!def.sample || sampleStage(campaign, def) != null) return campaign
@@ -161,8 +163,8 @@ export function canCollect(campaign: Campaign): boolean {
 
 /**
  * Landed on Percy's pad with the rotors stopped: the arm takes every carried sample
- * its store has room for: a mission's for the store at once (stepLab puts it there), a
- * deposit's for the lab. A sample that would not fit stays in the box,
+ * its store has room for: a mission's into the lab, any other for the store at once
+ * (stepLab puts it there). A sample that would not fit stays in the box,
  * with a hint to make room in the Resources window.
  */
 export function handOver(campaign: Campaign): Campaign {
@@ -184,11 +186,11 @@ export function handOver(campaign: Campaign): Campaign {
   const started: Analysis[] = taken.map((item) => ({
     ...item,
     startedAt: campaign.absSeconds,
-    readyAt: campaign.absSeconds + (item.depositId ? duration : 0),
+    readyAt: campaign.absSeconds + (item.depositId ? 0 : duration),
   }))
   const names = (items: readonly Analysis[]) => items.map((item) => sampleName(item.sampleId).toLowerCase()).join(' and the ')
-  const stored = started.filter((item) => !item.depositId)
-  const analysing = started.filter((item) => item.depositId)
+  const stored = started.filter((item) => item.depositId)
+  const analysing = started.filter((item) => !item.depositId)
   const line = [
     ...(stored.length > 0 ? [`Percy has stored the ${names(stored)}.`] : []),
     ...(analysing.length > 0 ? [`Percy has the ${names(analysing)}: analysis about ${formatLabTime(duration)}.`] : []),
@@ -203,20 +205,20 @@ export function handOver(campaign: Campaign): Campaign {
   }
 }
 
-/** Whether a sample mission may complete: its sample is in Percy's store. Missions without a sample always may. */
-export function sampleDelivered(campaign: Pick<Campaign, 'analysed'>, def: MissionDef): boolean {
+/** Whether a sample mission may complete: its analysis is back. Missions without a sample always may. */
+export function analysisBack(campaign: Pick<Campaign, 'analysed'>, def: MissionDef): boolean {
   return !def.sample || campaign.analysed.includes(def.sample.id)
 }
 
 /**
- * Finishes what the lab is done with: a mission's sample at once, a deposit's when its
- * analysis is back. Each adds a unit of its material to the store, a mission's result is
+ * Finishes what the lab is done with: a mission's sample when its analysis is back, any
+ * other at once. Each adds a unit of its material to the store, a mission's result is
  * kept in the message log, and its mission completes and pays when its files are all in. Every sample pays a little Insight by how many of its
  * material came before (sampleInsight), a mission's too. The notice is the awards. campaign.ts re-checks the board afterwards, so a result can
  * open the next mission.
  */
 export function stepLab(campaign: Campaign): Campaign {
-  const isDone = (item: Analysis) => !item.depositId || item.readyAt <= campaign.absSeconds
+  const isDone = (item: Analysis) => item.depositId !== undefined || item.readyAt <= campaign.absSeconds
   const done = campaign.analyses.filter(isDone)
   if (done.length === 0) return campaign
   let store = campaign.store
@@ -243,7 +245,7 @@ export function stepLab(campaign: Campaign): Campaign {
     const def = item.depositId ? undefined : missionById(missions, item.missionId)
     const material = sampleMaterial(item)
     if ((!deposit && !def?.sample) || !material) continue
-    // A mission's sample delivered twice over (an odd save) pays once.
+    // A mission's sample analysed twice over (an odd save) pays once.
     if (def?.sample && campaign.analysed.includes(def.sample.id)) continue
     const before = seen[material] ?? samplesAnalysed(campaign, material)
     seen[material] = before + 1
@@ -263,7 +265,7 @@ export function stepLab(campaign: Campaign): Campaign {
     if (!next.messages.some((message) => message.id === id)) {
       next = {
         ...next,
-        messages: [...next.messages, { id, text: `${def.sample.name}: ${def.sample.result}`, at: campaign.absSeconds, read: false }],
+        messages: [...next.messages, { id, text: `Analysis back: ${def.sample.name}. ${def.sample.result}`, at: campaign.absSeconds, read: false }],
       }
     }
     const award = payIfReady(next, def)
@@ -277,7 +279,7 @@ export function stepLab(campaign: Campaign): Campaign {
   return { ...next, notice: lines.join(' '), logOnly: false, noticeId: next.noticeId + 1 }
 }
 
-/** Completes and pays `def` when every shot is in, no file is still sending, and its sample is delivered. */
+/** Completes and pays `def` when every shot is in, no file is still sending, and its analysis is back. */
 export function completeIfReady(campaign: Campaign, def: MissionDef): Campaign {
   return payIfReady(campaign, def).campaign
 }
@@ -287,7 +289,7 @@ export function payIfReady(campaign: Campaign, def: MissionDef): { campaign: Cam
   const state = campaign.missions.find((mission) => mission.id === def.id)
   if (state?.status !== 'captured') return { campaign, text: '' }
   if (campaign.outbound.some((item) => item.missionId === def.id)) return { campaign, text: '' }
-  if (!sampleDelivered(campaign, def)) return { campaign, text: '' }
+  if (!analysisBack(campaign, def)) return { campaign, text: '' }
   const text = completionText(def.title, def.insight)
   return {
     campaign: { ...campaign, insight: campaign.insight + def.insight, missions: markComplete(campaign.missions, def.id) },
@@ -313,10 +315,8 @@ export function analysisProgress(item: Analysis, absSeconds: number): number {
   return Math.min(1, Math.max(0, (absSeconds - start) / span))
 }
 
-/** Lab time in Mars hours: "2 h", "1.5 h", "40 min". Short waits read in real seconds. */
+/** Lab time in Mars hours and minutes, like the clock on the HUD: "2 h", "1.5 h", "12 min". */
 export function formatLabTime(seconds: number): string {
-  const real = Math.max(0, seconds) / timeTuning.clockRate
-  if (real < 90) return `${Math.max(1, Math.ceil(real))} s`
   const hours = Math.max(0, seconds) / marsHourSeconds(timeTuning)
   if (hours >= 0.95) {
     const halves = Math.round(hours * 2) / 2
@@ -325,7 +325,7 @@ export function formatLabTime(seconds: number): string {
   return `${Math.max(1, Math.round(hours * 60))} min`
 }
 
-/** Board lines for the lab: "Percy: analysing Spherule glass, 25 s", soonest first. */
+/** Board lines for the lab: "Percy: analysing Spherule glass, 12 min", soonest first. */
 export function analysisLines(campaign: Pick<Campaign, 'analyses' | 'absSeconds'>): string[] {
   return [...campaign.analyses]
     .sort((a, b) => a.readyAt - b.readyAt || a.sampleId.localeCompare(b.sampleId))

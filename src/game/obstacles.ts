@@ -52,7 +52,7 @@ export const noObstacles: ObstacleIndex = {
   solids: null,
 }
 
-const flatRoles = new Set<ScatterRole>(['paver', 'flag', 'slab'])
+const flatRoles = new Set<ScatterRole>(['paver', 'flag', 'slab', 'ledge'])
 
 /**
  * Pebbles stay visual. Everything else is the convex hull of its mesh, placed

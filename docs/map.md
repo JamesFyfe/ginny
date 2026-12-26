@@ -1,6 +1,6 @@
 # Ginny: map
 
-Updated Dec 24, 2026. `src/config/map.ts` holds the layout. `src/game/map.ts` builds the relief on it: hills, craters, hummocks, wrinkle ridges, rocky patches, the scarp, the canyon and the volcano. The layout is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
+Updated Dec 26, 2026. `src/config/map.ts` holds the layout. `src/game/map.ts` builds the relief on it: hills, craters, hummocks, wrinkle ridges, rocky patches, the scarp, the canyon and the volcano. The layout is the source for exact coordinates; this doc gives the design and rounded numbers. `docs/map.svg` is a rendered picture (`node scripts/map-preview.ts`); regenerate it after layout changes.
 
 ## Frame
 
@@ -136,7 +136,7 @@ Old lake and river beds the wind has cut into separate hills, as in Gale and Mer
 
 ## Layered rock
 
-The canyon walls and the layered hills share one column of beds, `src/game/strata.ts`. Differential erosion shapes it: hard beds stand out as ledges broken along joints, and soft ones wear back and undercut them. Packages of massive beds, ledges, thin plates and soft slopes alternate over 80 m, then repeat.
+The canyon walls, the layered hills and the cliff under the crater's rim share one column of beds, `src/game/strata.ts`. Six kinds of rock take turns over 80 m, then repeat: massive sandstone with sloping dune layers, ledges, thin plates, smooth red mudstone, thin pale sulfate and rubbly conglomerate. Each has its own thickness, colour and relief. Differential erosion shapes them: hard beds stand out as ledges broken along joints, and soft ones wear back. Few hollows are deep, and most fill in along the wall, so no dark line runs far. The beds rise and fall by about 3 m across the country (`strataWaves`).
 
 - **Relief** (`src/scene/strataRelief.ts`): the ground's shader follows each line of sight into the wall, so ledges hide what is behind them, and looks toward the sun for the shadows they throw. `strataSteps` in `src/config/graphics.ts` sets how finely. `src/scene/strataTexture.ts` draws the beds, joints and fallen blocks.
 - **Ledges** (`src/game/strataMesh.ts`): near cliffs are cut along the bolder beds in the terrain worker, so they step against the sky. Only the drawn mesh changes; collisions, landings and Percy's route use the smooth surface.
@@ -146,10 +146,24 @@ The canyon walls and the layered hills share one column of beds, `src/game/strat
 
 Broad sheets of dark sand, orange gravel and patches of fractured rock cover the gentler slopes. Wind ripples run roughly east–west across the darker sand. Overlapping noise fields bend the edges of the sheets and vary the spacing of the smaller details. The colours and surface detail blend in `src/scene/terrainMaterial.ts` using the procedural textures in `src/scene/lakeTexture.ts`.
 
+## Loose rock
+
+`src/game/rocks.ts` scatters it by position alone, so the picture and the physics agree. Shapes come from `scripts/generate-weathered-rocks.py` (Blender); colours and draw distances are in `src/config/rocks.ts`. `src/scene/rockMaterial.ts` gives every rock its stone grain, dust on top and sand against its foot.
+
+- **Boulder fields and bare lake bed** (`src/game/outcrops.ts`): two patchy masks over the open ground. Fields hold rocks of every size up to blocks about 5 m across. Bare bed is where broken ledges and flat plates lie; the ground there is only a little paler than the sand, and fades in gradually (`bedrockTint` in `src/config/rocks.ts`). Both thin out near landings and the pad.
+- Blocks and ledges need level ground under their whole width, so none hangs off a cliff.
+
+## Wind landforms
+
+`windTuning` in `src/config/map.ts`; `buildField` in `src/game/map.ts` places them at random on open ground, clear of landings, deposits, stops and Percy's drive.
+
+- **Megaripples**: trains of sharp sand crests across the north wind, 8–13 m apart and about a metre high, with pale dust on the crests and dark grit between. No rocks lie on them.
+- **Yardangs**: groups of narrow bedded ridges pointing into the wind. They are built like the layered hills and share their beds.
+
 ## Craters
 
 - **Scattered craters** use a realistic size spread: many small (a few metres), fewer medium, very few large, with raised rims, steeper inner walls and a little ejecta. Placed at random, avoiding the route corridor. No hand-placed patterns.
-- **The crater**: about 960 m across, with an uneven rim near +34 m. Broad spurs and shallow gullies rise to a steeper upper wall. Broken bedrock and loose blocks line the lip, with faint beds visible on short stretches of exposed rock. The outer approach rises gently and rounds over a rough crest. Fractured rock drops about 10 m at roughly 65° on exposed sections, with lower, softer stretches between projecting blocks. The face runs directly into darker talus that eases down to the floor. Nearby terrain and collision tiles use a half-metre grid to resolve these faces. Low rolls cross the −34 m floor. Fractured peaks rise about 20 m near the centre. A small impact crater about 40 m across sits 135 m east of centre at [−1185, 550]. Randomly scattered ridges and craters stay clear of the bowl. Lobate ejecta to the south-east (the ground was icy or muddy when it formed). The crater floor mission's landing is on the floor's east side, about 335 m from Percy on the lip, so a stock pack makes the trip with a charge on the floor. The stock radio (280 m) reaches Percy from the wall below the lip, where the wall photos are taken, but not from the floor; the floor missions there bring samples, not files.
+- **The crater**: about 960 m across, with an uneven rim near +34 m. Broad spurs and shallow gullies rise to a steeper upper wall. Broken bedrock and loose blocks line the lip, with the canyon's beds showing in the cliff ([Layered rock](#layered-rock)). The outer approach rises gently and rounds over a rough crest. Fractured rock drops about 10 m at roughly 65° on exposed sections, with lower, softer stretches between projecting blocks. The face runs directly into darker talus that eases down to the floor. Nearby terrain and collision tiles use a half-metre grid to resolve these faces. Low rolls cross the −34 m floor. Fractured peaks rise about 20 m near the centre. A small impact crater about 40 m across sits 135 m east of centre at [−1185, 550]. Randomly scattered ridges and craters stay clear of the bowl. Lobate ejecta to the south-east (the ground was icy or muddy when it formed). The crater floor mission's landing is on the floor's east side, about 335 m from Percy on the lip, so a stock pack makes the trip with a charge on the floor. The stock radio (280 m) reaches Percy from the wall below the lip, where the wall photos are taken, but not from the floor; the floor missions there bring samples, not files.
 - **Pad features**, along Percy's first drive: ventifacts and two winding dust-devil tracks near the pad, the basalt drift about 290 m out just short of stop 1.
 - **Features on the flats**, around Percy's first science area: the spherule patch beside the stop-1 hummock, then, well east of the drive toward the hills, the float rock [−130, 400] and a pedestal crater [−95, 510]. Mission sites sit within about 160 m of where Percy waits for them (`holdAt`). The flats region reaches north-west to cover them; the hills start just north. Neither the ventifacts nor the spherules are one-offs: smaller wind-cut clusters dot the pad area (`outcropVentifactRocks`, solid) and smaller dark spherule stains the flats (`spheruleStains`, visual only); the mission's are the biggest. The float rock stays alone: a meteorite is the odd one out.
 - **Finding landmarks.** Mission targets have a readable look: the first hill for the first accuracy landing, Percy's pad, two dust-devil tracks, stains, rocks, veins, walls, ledges and the plunge pool. Clusters of black blocks mark Percy's track through the a'a. Stains stay near the colour of the ground round them, with ragged edges: a pale or round one reads as paint. Drawn looks live in `src/config/sites.ts` (`siteStains`, `siteScatters`) and `src/scene/SiteFeatures.tsx`.

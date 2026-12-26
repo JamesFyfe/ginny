@@ -8,7 +8,7 @@
 import { plateauGrade, plateauProfile } from '../config/map.ts'
 import { compileMap, hillCover, type HillCover } from './map.ts'
 import { valueNoise } from './noise.ts'
-import { strata, strataHeight } from './strata.ts'
+import { strata, strataHeight, strataWave } from './strata.ts'
 import { chunkSize, type ChunkArrays } from './terrainChunks.ts'
 import type { TerrainConfig } from './terrain.ts'
 
@@ -87,7 +87,7 @@ export function cutLedges(chunk: ChunkArrays, config: TerrainConfig): ChunkArray
       if (hill.dip) dip = hill.dip * smoothstep(hill.from - 1.5, hill.from + 1.5, y) * (1 - smoothstep(hill.to - 1.5, hill.to + 1.5, y))
     }
     const uplift = (Math.max(from[0], Math.min(to[0], x)) - from[0]) * plateauGrade
-    level[v] = y - uplift - dip + 0.8 * Math.sin(x * 0.033 + z * 0.021)
+    level[v] = y - uplift - dip + strataWave(x, z)
     // The neighbour may be drawn at another level, so meet it on the smooth surface.
     const rim = Math.min(x - minX, minX + chunkSize - x, z - minZ, minZ + chunkSize - z)
     weight[v] = steep * cover * smoothstep(0, borderFade, rim)

@@ -3,7 +3,7 @@
  * config/map.ts. Everything here is in world metres; the layout is converted
  * once and cached.
  */
-import { plateauGrade, plateauProfile, routeWaypoints, type MapLayout, type PlanPoint } from '../config/map.ts'
+import { plateauGrade, plateauProfile, roverRoutePlan, routeWaypoints, type MapLayout, type PlanPoint, windTuning } from '../config/map.ts'
 import { deposits } from '../config/deposits.ts'
 import { landingSites, sites, spheruleStains } from '../config/sites.ts'
 import { fbm, hash2 } from './noise.ts'
@@ -23,6 +23,7 @@ type Feat =
   | { k: 'h'; x: number; z: number; rx: number; ry: number; yaw: number; height: number; seed: number }
   | { k: 'w'; x: number; z: number; yaw: number; length: number; half: number; height: number; seed: number }
   | { k: 'p'; x: number; z: number; radius: number; amp: number; seed: number }
+  | { k: 'r'; x: number; z: number; long: number; deep: number; yaw: number; wave: number; height: number; seed: number }
 
 type Field = {
   cell: number
@@ -676,6 +677,7 @@ function featReach(feat: Feat): number {
   if (feat.k === 'c') return feat.radius * 2.35
   if (feat.k === 'h') return Math.max(feat.rx, feat.ry) * 1.25
   if (feat.k === 'w') return feat.length * 0.5 + feat.half * 2 + feat.length * 0.16
+  if (feat.k === 'r') return Math.max(feat.long, feat.deep) * 1.25
   return feat.radius
 }
 
@@ -772,6 +774,16 @@ function buildField(layout: MapLayout): Field {
     coverHill(hills, hill)
     coverFeat(feats, { k: 'p', x: hill.x, z: hill.z, radius: reach, amp: 0.8, seed: 828 }, reach)
   }
+
+  // Loose landforms that would not be where a rover drives. The route was planned without them.
+  const track = roverRoutePlan.map(toWorld)
+  const open = (x: number, z: number, reach: number) =>
+    !blocked(x, z, reach)
+    && polylineDistance(x, z, track).distance > reach + windTuning.offRoute
+    && !big.some((hill) => Math.hypot(hill.x - x, hill.z - z) < reach + Math.max(hill.rx, hill.ry))
+    && !layout.mesas.some((mesa) => Math.hypot(mesa.at[0] - x, -mesa.at[1] - z) < reach + mesa.radius)
+    && !layout.mounds.some((mound) => mound.height > 6 && Math.hypot(mound.at[0] - x, -mound.at[1] - z) < reach * 0.6 + Math.max(mound.rx, mound.ry))
+    && !layout.fans.some((fan) => segmentDistance(x, z, toWorld(fan.head), toWorld(fan.toe)).distance < 190 + reach)
 
   const accept = (feat: Feat) => {
     if (blocked(feat.x, feat.z, featReach(feat))) return
@@ -872,6 +884,41 @@ function buildField(layout: MapLayout): Field {
           seed: 40 + ix + iz * 9,
         })
       }
+      const { ripples, yardangs } = windTuning
+      const pick = (salt: number, [from, to]: readonly [number, number]) => from + (to - from) * hash2(ix, iz, salt)
+      for (let k = 0; k < 2; k += 1) {
+        if (hash2(ix, iz, 60 + k) > ripples.chance) continue
+        const train = {
+          k: 'r' as const,
+          x: gx + hash2(ix, iz, 62 + k) * step,
+          z: gz + hash2(ix, iz, 64 + k) * step,
+          long: pick(66 + k, ripples.long),
+          deep: pick(68 + k, ripples.deep),
+          yaw: (hash2(ix, iz, 70 + k) - 0.5) * 2 * ripples.turn,
+          wave: pick(72 + k, ripples.wave),
+          height: pick(74 + k, ripples.height),
+          seed: 3000 + ix * 41 + iz * 7 + k,
+        }
+        // Sand gathers on level ground, below the lava.
+        if (train.x < windTuning.lavaFrom && open(train.x, train.z, featReach(train))) coverFeat(feats, train, featReach(train))
+      }
+      if (hash2(ix, iz, 80) < yardangs.chance) {
+        const count = Math.round(pick(81, yardangs.count))
+        const cx = gx + hash2(ix, iz, 82) * step
+        const cz = gz + hash2(ix, iz, 83) * step
+        for (let k = 0; k < count; k += 1) {
+          const roll = (salt: number) => hash2(ix * 31 + k, iz, salt)
+          const half = yardangs.half[0] + (yardangs.half[1] - yardangs.half[0]) * roll(84)
+          const long = half * (yardangs.stretch[0] + (yardangs.stretch[1] - yardangs.stretch[0]) * roll(85))
+          const x = cx + (k - (count - 1) / 2) * yardangs.apart + (roll(86) - 0.5) * 12
+          const z = cz + (roll(87) - 0.5) * 90
+          if (!open(x, z, long)) continue
+          knob(compileHill({
+            at: [x, -z], rx: long, ry: half, yaw: Math.PI / 2 + (roll(88) - 0.5) * 0.16,
+            height: half * (0.5 + 0.25 * roll(89)), crag: 0.55 + 0.4 * roll(90), seed: 5000 + ix * 53 + iz * 11 + k,
+          }))
+        }
+      }
       if (hash2(ix, iz, 31) < 0.28) {
         accept({
           k: 'p',
@@ -945,7 +992,54 @@ function wrinkleHeight(x: number, z: number, feat: Extract<Feat, { k: 'w' }>): n
   return feat.height * profile * end * jag
 }
 
+/**
+ * A train of megaripples: sharp crests across the north wind, metres apart, that wander, fork
+ * and die out. Returns the height, and how far up its ridge the point is, 0..1.
+ */
+function rippleAt(x: number, z: number, feat: Extract<Feat, { k: 'r' }>, out: { height: number; crest: number; cover: number }) {
+  out.height = out.crest = out.cover = 0
+  const dx = x - feat.x
+  const dz = z - feat.z
+  const c = Math.cos(feat.yaw)
+  const s = Math.sin(feat.yaw)
+  const along = dx * c + dz * s
+  const across = -dx * s + dz * c
+  const r = Math.hypot(along / feat.long, across / feat.deep)
+  if (r > 1.25) return out
+  const cover = 1 - smoothstep(0.5, 1, r + 0.25 * fbm(x, z, 38, 2, feat.seed))
+  if (cover <= 0) return out
+  const phase = (across + 1.5 * feat.wave * fbm(along, across * 0.4, 46, 2, feat.seed + 1)) / feat.wave
+  const row = Math.floor(phase)
+  const at = phase - row
+  // Steeper on the lee side, to the south.
+  const ridge = at < 0.56 ? at / 0.56 : (1 - at) / 0.44
+  const runs = smoothstep(-0.42, 0.08, fbm(along + row * 37.7, row * 11.3, 30, 2, feat.seed + 2))
+  out.cover = cover
+  out.crest = ridge * runs
+  out.height = feat.height * cover * runs * ridge ** 1.55 * (0.65 + 0.6 * hash2(row, feat.seed, 5))
+  return out
+}
+
+const rippleHere = { height: 0, crest: 0, cover: 0 }
+
+/** The megaripples at a point, for the ground's colour: bright dust on the crests, dark grit between. */
+export function rippleShade(x: number, z: number, map: Compiled): { crest: number; cover: number } {
+  const { field } = map
+  const bucket = field.feats.get(fieldKey(Math.floor(x / field.cell), Math.floor(z / field.cell)))
+  let crest = 0
+  let cover = 0
+  for (const feat of bucket ?? []) {
+    if (feat.k !== 'r') continue
+    rippleAt(x, z, feat, rippleHere)
+    if (rippleHere.cover <= cover) continue
+    cover = rippleHere.cover
+    crest = rippleHere.crest
+  }
+  return { crest, cover: cover * shelterAt(x, z, field) }
+}
+
 function featureHeight(x: number, z: number, feat: Feat): number {
+  if (feat.k === 'r') return rippleAt(x, z, feat, rippleHere).height
   if (feat.k === 'h') return hummockHeight(x, z, feat)
   if (feat.k === 'w') return wrinkleHeight(x, z, feat)
   if (feat.k === 'p') {
@@ -1202,6 +1296,14 @@ export function hillCover(x: number, z: number, map: Compiled, out: HillCover): 
       }
     }
     out.cover = smoothstep(0.6, 3.5, rise)
+  }
+  // The impact cut through the same beds. They show in the cliff under the crater's rim.
+  const { p: centre, radius } = map.quarry
+  const cx = x - centre.x, cz = z - centre.z
+  const r = Math.hypot(cx, cz)
+  if (Math.abs(r - radius) < 190) {
+    const inset = radius + quarryRim(cx, cz, r, radius).offset - r
+    out.cover = Math.max(out.cover, smoothstep(1, 7, inset) * (1 - smoothstep(14, 26, inset)))
   }
   for (const mesa of map.mesas) {
     if (!mesa.eastRadius) continue

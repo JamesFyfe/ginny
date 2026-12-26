@@ -284,8 +284,8 @@ function gather(campaign: Campaign, id: string): Campaign {
     if (!deposit) continue
     expect(slopeAt(deposit.x, deposit.z), `${deposit.id}: the deposit is not landable`).toBeLessThan(12)
     gathered.push(deposit.id)
-    let next = collectDeposit(campaign, deposit.id, beside)
-    for (let guard = 0; guard < 6 && next.carried.length > 0; guard += 1) next = collectDeposit(makeRoom(next), deposit.id, beside)
+    let next = collectDeposit(campaign, deposit.id)
+    for (let guard = 0; guard < 6 && next.carried.length > 0; guard += 1) next = collectDeposit(makeRoom(next), deposit.id)
     return next
   }
   return campaign

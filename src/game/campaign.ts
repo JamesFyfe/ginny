@@ -26,7 +26,7 @@ import { clampZoom, zoomReachScale } from './zoom.ts'
 import { keepPhoto, markPhotoUsed, photoRecord, savedPhotoFor, type PhotoRecord } from './savedPhoto.ts'
 import {
   addUnits,
-  sampleDelivered,
+  analysisBack,
   analysisEtaSeconds,
   canCollect,
   freeSlots,
@@ -196,7 +196,7 @@ export type Campaign = {
   carried: CarriedSample[]
   /** Samples in Percy's lab. */
   analyses: Analysis[]
-  /** Mission sample ids delivered to Percy. Never shrinks: it is what completes sample missions. */
+  /** Mission sample ids Percy has analysed. Never shrinks: it is what completes sample missions. */
   analysed: string[]
   /** Percy's store: units of each material (materials.json ids). Upgrades use them up. */
   store: MaterialCounts
@@ -756,7 +756,7 @@ export function autoHandOver(campaign: Campaign, onPad: boolean, rotorsStopped: 
   return receiveSamples(campaign)
 }
 
-/** The arm takes the carried samples. A mission's goes straight into the store, so its mission can end here. */
+/** The arm takes the carried samples. Any but a mission's goes straight into the store. */
 function receiveSamples(campaign: Campaign): Campaign {
   return labStep(handOver(campaign))
 }
@@ -998,7 +998,7 @@ export function isEnded(campaign: Pick<Campaign, 'missions'>): boolean {
 
 /**
  * Raises story events for what changed between two states (missions completed,
- * samples delivered, finds, stops reached) and files the science team's
+ * analyses returned, finds, stops reached) and files the science team's
  * messages they trigger. One place, so every path that changes the campaign
  * (ticks, sleeps, playtest shortcuts) tells the story the same way.
  */
@@ -1219,7 +1219,7 @@ function visitStep(
 }
 
 /**
- * Percy's lab: mission samples and finished analyses go to the store (lab.ts stepLab), then
+ * Percy's lab: finished analyses and samples from outside missions go to the store (lab.ts stepLab), then
  * the board is checked again with the award as the lead, so a result can open the next
  * mission ("New mission: …").
  */
@@ -1284,7 +1284,7 @@ function recordNoFileSteps(campaign: Campaign, hits: readonly { def: MissionDef;
     states = recordShot(states, def, index)
     const after = states.find((state) => state.id === def.id)
     if (after?.status !== 'captured' || campaign.outbound.some((item) => item.missionId === def.id)) continue
-    if (!sampleDelivered(campaign, def)) continue
+    if (!analysisBack(campaign, def)) continue
     insight += def.insight
     states = markComplete(states, def.id)
     awardText = completionText(def.title, def.insight)
@@ -1748,7 +1748,7 @@ function advanceOutbound(campaign: Campaign, dt: number, distance: number): Camp
     const state = missionStates.find((mission) => mission.id === missionId)
     if (state?.status !== 'captured' || outbound.some((other) => other.missionId === missionId)) continue
     const def = missionById(missions, missionId)
-    if (def && !sampleDelivered(campaign, def)) continue
+    if (def && !analysisBack(campaign, def)) continue
     insight += item.baseInsight
     missionStates = markComplete(missionStates, missionId)
     awardText = completionText(def?.title ?? 'Mission', item.baseInsight)

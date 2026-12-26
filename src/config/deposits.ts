@@ -2,8 +2,8 @@
  * Resource deposits: spots Ginny samples with F for a material, with no mission
  * attached (docs/upgrades.md, "Materials"). World metres like src/config/sites.ts:
  * x east, z south. Each sits where the geology fits (docs/map.md). The sample goes
- * through the hand-over like a mission's and then a short analysis, and the unit lands
- * in Percy's store; the first analysis of each deposit pays a little Insight, so a
+ * through the hand-over like a mission's, then straight into Percy's store with no
+ * analysis; the first sample of each material pays a little Insight, so a
  * player is never stuck short of a required upgrade (content.test.ts).
  *
  * Pure data and lookups: the rules for taking a sample are in src/game/deposits.ts,
@@ -71,7 +71,7 @@ export const storeTuning = {
   /** Units a sample adds to the store, mission or deposit. */
   unitsPerSample: 1,
   /**
-   * Insight each analysed sample of a material pays: the first, then every one after. Each
+   * Insight each sample of a material pays: the first, then every one after. Each
    * deposit gives one sample, so this has to cover a stop's tools (content.test.ts).
    */
   sampleInsight: [10, 5],
@@ -88,8 +88,6 @@ export const storeTuning = {
     carbonate: 0.35,
     opal: 0.35,
   } as Record<string, number>,
-  /** Mars minutes a deposit sample's analysis takes. */
-  depositMinutes: 10,
   /**
    * Metres from a stop that count as in reach on stock hardware: about half a stock
    * pack's cruise range, out and back (docs/plan.md).

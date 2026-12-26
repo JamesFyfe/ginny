@@ -12,13 +12,13 @@ The board shows one chain mission at a time.
 - The mission card shows the title, **why**, optional **briefing** and **checklist**. The briefing stays visible during the mission. Height bands are added automatically. Only the current step shows a live reading. The send step reads "Send to Percy". See [Writing for Ginny](copy.md#mission-copy) for what goes in each field.
 - A chain or urgent mission that completes opens the **debrief window** in the middle of the screen (`src/scene/Debrief.tsx`, logic `src/game/debrief.ts`): Insight gained, materials added to Percy's store, the battery Ginny spent while the mission was on the board (Wh and % of the pack; `missionSpend` in the campaign, saved, rewound with the battery by a crash), one result combining what Percy found in any sample with the mission's **learned** line, any science-team message, and the upgrades it opened in the workshop. Debriefs queue until Ginny lands. Its button, Enter or Escape closes it; the clock keeps running. On close its Insight flies to the counter top left, which holds it back until then. The ending mission has no debrief.
 - Finished missions fold into the **Mission log** under the board; each opens to its why and objective. A fleeting event that ends before its shots are in also goes to the log.
-- **Updates are toasts.** The board, the HUD and the checklist show progress, so updates are few: Percy moving on or holding, new upgrades on offer, deposit first analyses, finds and science-team messages between missions. Awards, sample results and messages tied to a completion go to the debrief window instead. Nothing the player clearly just did themselves (an upgrade bought, a sample handed over, one step of a mission) gets an update. Toasts stack bottom left (`updateTuning.visible`, 4) and fade after their reading time (`updateTuning`, 6–40 s); a click or X clears the oldest. A find that opens a mission stays until dismissed (× or X). Every line stays in **Menu · Log** with its sol and time (`log` in the campaign, saved; `logNotice` files each new notice; awards are filed read). A key press that did nothing ("Land first", "too far") gets a short **hint** bottom centre instead: it fades after a few seconds and is not logged.
+- **Updates are toasts.** The board, the HUD and the checklist show progress, so updates are few: Percy moving on or holding, new upgrades on offer, the first samples of a material, finds and science-team messages between missions. Awards, mission analyses and messages tied to a completion go to the debrief window instead. Nothing the player clearly just did themselves (an upgrade bought, a sample handed over, one step of a mission) gets an update. Toasts stack bottom left (`updateTuning.visible`, 4) and fade after their reading time (`updateTuning`, 6–40 s); a click or X clears the oldest. A find that opens a mission stays until dismissed (× or X). Every line stays in **Menu · Log** with its sol and time (`log` in the campaign, saved; `logNotice` files each new notice; awards are filed read). A key press that did nothing ("Land first", "too far") gets a short **hint** bottom centre instead: it fades after a few seconds and is not logged.
 - A mission has one or more **shots**, optionally **ordered**. Photos use the drone camera (C, then P; mouse tilts it). Similar repeats of the same kind of thing drop to one or two shots. Multi-shot stays when each picture is a different subject, a different height, or a clearly located second target.
 - **Saved photos.** Every picture keeps a small record of how it was taken: camera pose and zoom, height, air, ground or pad, sun, and light. The save holds the latest 200 (`savedPhotoTuning`). Matching is in `src/game/savedPhoto.ts`. When an open shot can be taken now (only the next one if `ordered`) and a saved photo passes the shutter's own judge for it, the step reads "Saved photo fits" and offers **Use saved photo**, with the gallery thumbnail. Using it counts exactly like a fresh picture, and the file queues as usual. A photo counts once per mission. Only shots of a fixed site can match, so a picture of any patch (`anyPatch`) cannot. A shot that needs Percy, the dust devil, a sample, a reading, an arrival, or any condition the matcher does not know never matches.
 - Each picture becomes a file for Percy. Files start sending only once every picture for that mission is in. The link runs only on the ground with the rotors stopped, in radio range. The panel does not charge while the rotors turn either.
-- A mission completes when all its files reach Percy, and, for sample missions, the sample is in Percy's store. A mission's sample skips the analysis: it goes straight into the store at the hand-over. Insight is paid then, the same however long it took: there is no reward for speed. Insight follows how much science or information the mission gained. Test pictures and hops pay about 2–10. A sample whose result names a finding pays more.
+- A mission completes when all its files reach Percy, and, for sample missions, when Percy's **analysis** returns as well. Insight is paid then, the same however long it took: there is no reward for speed. Insight follows how much science or information the mission gained. Test pictures and hops pay about 2–10. A sample whose analysis names a finding pays more.
 - **Available** when the previous mission in the chain is complete, any needed find has happened, and its upgrades are owned. Percy holds near the mission area while a chain mission with `percyHold` is active, so the player can use Percy as a landmark ([percy.md](percy.md)). Missions that need Percy driving set `percyHold` false. A mission with `holdAt` (a fraction of the leg toward the next stop, or a site id) and `minutes` (expected play time) has Percy drive on to that point, timed to arrive about when the mission should be done; an area's last mission holds at the next stop ([percy.md](percy.md#driving)). Briefing distances and directions measure from where Percy waits.
-- Nothing waits on Earth. In the fiction, the team plans ahead, contingencies included, and uplinks while Percy drives. The light-time delay is never shown. The only planned waits are Percy's analyses of samples from outside missions, which hold nothing up.
+- Nothing waits on Earth. In the fiction, the team plans ahead, contingencies included, and uplinks while Percy drives. The light-time delay is never shown. The only planned waits are Percy's analyses of mission samples, which the player can sleep through while charging. Samples from outside missions are never analysed.
 
 ### Finding the target
 
@@ -92,7 +92,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | `roverDriving` | A picture of Percy while rolling, or after reaching the specified `arrivalStop` if the crossing was missed | Built |
 | `orLanded` | An air photo that also counts taken on the ground | Built |
 | `fromPad` | A landed picture that also counts sitting on Percy's deck pad (other landed shots refuse the pad: "Hop down off Percy's pad"). A mission of only these needs no flight (Check on Percy) | Built |
-| `sample` | Inside the sample radius, landed (or, with the drill, hovering with her feet under `missionTuning.sampleReachAgl`, 0.6 m): **F** slides Ginny's telescoping side arm out to the ground: the Sample scoop takes only loose or soft material (grains, pebbles, sediment); rock and ice need the Drill sampler. No file. Carried until the hand-over on Percy's pad. There it adds a unit of its `material` to the store at once, with no analysis. Refused with full hands or without the tool. With `anyPatch`, any deposit of the sample's material counts, wherever it is, and the step has no `site`: the briefing says what to look for, never where. Until Ginny is on one the board reads "G" (scan), or "Find a patch" with no scanner. An air photo can be `anyPatch` too (the pebbles): it frames the nearest patch with samples left. Without it the sample is about the place: the crater floor, the inverted channel, the mesa, the canyon alcove and the narrows. F on another material takes that deposit's sample ([resources.md](resources.md)). Hand-over is automatic; pickup shows the resource picture | Built |
+| `sample` | Inside the sample radius, landed (or, with the drill, hovering with her feet under `missionTuning.sampleReachAgl`, 0.6 m): **F** slides Ginny's telescoping side arm out to the ground: the Sample scoop takes only loose or soft material (grains, pebbles, sediment); rock and ice need the Drill sampler. No file. Carried until the hand-over on Percy's pad. The analysis runs `missionTuning.analysisRealSeconds` (25 s real time), then the sample adds a unit of its `material` to the store. Refused with full hands or without the tool. With `anyPatch`, any deposit of the sample's material counts, wherever it is, and the step has no `site`: the briefing says what to look for, never where. Until Ginny is on one the board reads "G" (scan), or "Find a patch" with no scanner. An air photo can be `anyPatch` too (the pebbles): it frames the nearest patch with samples left. Without it the sample is about the place: the crater floor, the inverted channel, the mesa, the canyon alcove and the narrows. F on another material takes that deposit's sample ([resources.md](resources.md)). Hand-over is automatic; pickup shows the resource picture | Built |
 | `instrument` | A reading instead of a photo, taken with P (file is a "reading"). Needs the instrument. Spectrometer readings are `landed`. The ground radar takes no key: its steps are surveys (`trace`) | Built |
 | `trace` | With `"instrument": "radar"`: fly the ground radar along a buried line until `share` of its stations are read (below). Takes `minAgl` / `maxAgl`. Makes one file. P does nothing for it | Built |
 | `night` | Sun at or below the horizon. Ordinary photos are allowed at night too | Built |
@@ -173,7 +173,7 @@ The Winch (`winch-1`) lowers a load on a line of up to 12 m. The rules are in `s
 
 Allow about three and a half real hours for the 40 chain missions, with long waits skipped, plus whatever the player spends collecting. This is an estimate, not a measurement: headless tests skip travel.
 
-**Insight rule:** Insight from missions up through an area pays for the tools the next area needs. Early parts cost little and several need only Insight, so early Insight has somewhere to go. Each sample tool (scoop, then drill) stays affordable when first needed. Softlock guard: arriving anywhere with 0 Insight and an empty store, the player can still afford that area's tools from nearby deposits (first analyses pay 10 Insight each) plus missions that do not need them. Tool upgrades are scoop, drill, spectrometer, winch, landing light, ground radar. `content.test.ts` checks the new Insight and upgrade costs.
+**Insight rule:** Insight from missions up through an area pays for the tools the next area needs. Early parts cost little and several need only Insight, so early Insight has somewhere to go. Each sample tool (scoop, then drill) stays affordable when first needed. Softlock guard: arriving anywhere with 0 Insight and an empty store, the player can still afford that area's tools from nearby deposits (the first sample of each material pays 10 Insight) plus missions that do not need them. Tool upgrades are scoop, drill, spectrometer, winch, landing light, ground radar. `content.test.ts` checks the new Insight and upgrade costs.
 
 ## 0 · Landing site: get Ginny flying
 
@@ -187,7 +187,7 @@ Percy is parked beside the landing pad, and Ginny starts on the ground next to i
 | Percy's pad | `land-on-pad` | Land on Percy's pad with at least 80% charge or charge to 80% after landing |  | 5 |
 | Lines in the sand | `ventifacts` | Photograph both dark lines in order, at least 20 m up and within 35 m of each line |  | 18 |
 | Spare cell | `backup-cell` | Fit the Backup cell |  | 0 |
-| Basalt sand | `basalt-sand` | Scoop basalt sand; sample: basalt sand | Sample scoop | 12 |
+| Basalt sand | `basalt-sand` | Scoop basalt sand; analysis: basalt sand | Sample scoop | 12 |
 
 ## 1 · The flats: What happened to this ground?
 
@@ -196,9 +196,9 @@ About 370 m north-west of the pad. Percy stops short of the butte until Ginny ha
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
 | Scout Percy's path | `route-bend` | South route; North route |  | 22 |
-| Spherule patch | `spherule-patch` | Scoop the beads; sample: spherule glass | Sample scoop | 20 |
+| Spherule patch | `spherule-patch` | Scoop the beads; analysis: spherule glass | Sample scoop | 20 |
 | The black boulder | `float-rock` | Hover low to clear its foot; Photograph the boulder from within 10 m |  | 18 |
-| Rounded pebbles | `rounded-pebbles` | Photograph any pebble patch from within 10 m; Scoop some pebbles; sample: river pebbles | Sample scoop, find `pebbles` | 30 |
+| Rounded pebbles | `rounded-pebbles` | Photograph any pebble patch from within 10 m; Scoop some pebbles; analysis: river pebbles | Sample scoop, find `pebbles` | 30 |
 
 ## 2 · The hills: Did water ever flow here?
 
@@ -216,8 +216,8 @@ A descent into a bowl and a climb out. Percy parks on the lip; the wall is in st
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
 | The crater wall | `wall-strata` | Cliff under the rim; Lower slope, near the floor |  | 30 |
-| Hematite nodules | `hematite-nodules` | Scoop the nodules; sample: hematite nodules | Sample scoop | 30 |
-| The oldest mud | `quarry-floor` | Hover low to clear the dust; Drill the floor; sample: crater floor mud | Drill sampler | 45 |
+| Hematite nodules | `hematite-nodules` | Scoop the nodules; analysis: hematite nodules | Sample scoop | 30 |
+| The oldest mud | `quarry-floor` | Hover low to clear the dust; Drill the floor; analysis: crater floor mud | Drill sampler | 45 |
 | Dust devil | `dust-devil` | **Urgent.** Whole column; Low close-up (6 s clip) | find `dust-devil` | 24 |
 
 ## 4 · The lake shore: How deep was the lake?
@@ -226,8 +226,8 @@ The Shore hill, a tall layered remnant: clay at its foot, carbonate on its cap. 
 
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
-| The lake's edge | `shore-hill` | Reading at the foot; Drill pale carbonate; sample: carbonate | Spectrometer, Drill sampler, find `shore-carbonate` | 60 |
-| Dark dunes | `ripples` | Scoop the dark sand; sample: magnetite sand | Sample scoop | 24 |
+| The lake's edge | `shore-hill` | Reading at the foot; Drill pale carbonate; analysis: carbonate | Spectrometer, Drill sampler, find `shore-carbonate` | 60 |
+| Dark dunes | `ripples` | Scoop the dark sand; analysis: magnetite sand | Sample scoop | 24 |
 
 ## 5 · The delta: Did the mud keep anything?
 
@@ -235,7 +235,7 @@ The Delta hill: tilted beds between level ones, then a core of the mudstone at i
 
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
-| The old delta | `delta-front` | Photograph the slanting beds; Drill the mudstone; sample: delta mudstone | Drill sampler | 75 |
+| The old delta | `delta-front` | Photograph the slanting beds; Drill the mudstone; analysis: delta mudstone | Drill sampler | 75 |
 
 ## 6 · The canyon: How long did the river run?
 
@@ -246,7 +246,7 @@ The set piece. At least two flights up the canyon, charging on the sand bar. Per
 | The canyon mouth | `the-gate` | Entrance walls |  | 32 |
 | A way up | `stair-scout` | Marker on the ramp middle; Marker at the ramp top | Winch | 26 |
 | The river, layer by layer | `canyon-section` | Land on the sand bar; Lowest beds (5–40 m); Middle beds (45–90 m); Top beds (110–170 m) |  | 55 |
-| White veins | `gypsum-veins` | Drill a gypsum vein; sample: gypsum | Drill sampler | 16 |
+| White veins | `gypsum-veins` | Drill a gypsum vein; analysis: gypsum | Drill sampler | 16 |
 | The rock tower | `the-temple` | Reading on the cap | Spectrometer | 30 |
 | Percy on the ramp | `percy-stair` | Percy on the ramp (8 s clip) |  | 18 |
 | Stuck on the ramp | `stuck-stair` | **Urgent.** Front-left wheel (6 s clip, up to 6 m); Rear view; Front view (10 m or higher) | find `stuck-stair` | 0 |
@@ -257,9 +257,9 @@ From the shade at the narrows to the plunge pool, then 205 m up to Percy on the 
 
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
-| Out of the sun | `alcove-organics` | Inside the alcove, light on; Drill the alcove floor; sample: alcove mudstone | Landing light, Drill sampler | 60 |
+| Out of the sun | `alcove-organics` | Inside the alcove, light on; Drill the alcove floor; analysis: alcove mudstone | Landing light, Drill sampler | 60 |
 | A night in the canyon | `night-frost` | Set the weather station; Leave it out for the night; Hook the station again; Bring it to Percy | Winch | 36 |
-| The dry waterfall | `narrows` | Narrows entrance; The dry fall from below; Scoop in the plunge pool; sample: plunge pool sediment | Sample scoop | 55 |
+| The dry waterfall | `narrows` | Narrows entrance; The dry fall from below; Scoop in the plunge pool; analysis: plunge pool sediment | Sample scoop | 55 |
 
 ## 8 · Hot springs: Where did the heat come from?
 
@@ -267,9 +267,9 @@ Long exposed flights; storms matter here.
 
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
-| The hot springs | `sinter-texture` | Close-up of the sinter; Drill the sinter; sample: opal | Drill sampler | 50 |
+| The hot springs | `sinter-texture` | Close-up of the sinter; Drill the sinter; analysis: opal | Drill sampler | 50 |
 | The tone | `the-tone` | Listen among the brown stones; Listen among the green stones | find `the-tone` | 40 |
-| Olivine sand | `olivine-sand` | Scoop the olivine sand; sample: olivine sand | Sample scoop | 16 |
+| Olivine sand | `olivine-sand` | Scoop the olivine sand; analysis: olivine sand | Sample scoop | 16 |
 | Cracked ground | `polygons` | Follow the edge of the ice (radar, 3–20 m) | Ground radar | 32 |
 | Phobos crosses the sun | `phobos-sun` | **Urgent.** From the ground, Phobos on the sun (6 s clip) | find `phobos-sun`, from stop 8 on | 30 |
 
@@ -280,7 +280,7 @@ Flying inside the tube between skylights, charging in their light.
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
 | Warm skylights | `warm-skylights` | Probe in the first skylight; Probe in the second skylight; Land by Percy (at night) | Winch, Landing light | 50 |
-| Ice underground | `dim-eye` | Find the thickest ice (radar, 1–9 m); Drill the ice; sample: water ice | Ground radar, Drill sampler | 60 |
+| Ice underground | `dim-eye` | Find the thickest ice (radar, 1–9 m); Drill the ice; analysis: water ice | Ground radar, Drill sampler | 60 |
 | The cave-in | `the-choke` | The cave-in |  | 45 |
 | Three ears | `three-ears` | Microphone to the north; Microphone to the south; Microphone to the east | Winch | 40 |
 | Through the lava | `foothills-scout` | Trace the hollows (radar, 3–15 m) | Ground radar | 28 |

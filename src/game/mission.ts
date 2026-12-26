@@ -188,9 +188,9 @@ export type SampleTool = 'scoop' | 'drill'
 export type InstrumentKind = 'spectrometer' | 'radar'
 
 /**
- * A mission's sample. At the hand-over it goes straight into Percy's store as a unit of
- * its `material`, for upgrades (src/content/materials.json), and the mission completes
- * and pays. Only samples from outside missions wait for an analysis.
+ * What Percy's lab makes of a mission's sample. The mission completes, and pays, when
+ * the analysis returns; the sample adds a unit of its `material` to Percy's store, for
+ * upgrades (src/content/materials.json). Samples from outside missions skip the analysis.
  */
 export type SampleDef = {
   /** Sample id, unique across missions. Messages and saves name it. */
@@ -219,7 +219,7 @@ export type MissionDef = {
   finds: string[]
   /** Why the mission is on the path. Content states at least one. */
   purpose: MissionPurpose[]
-  /** Sample missions: what Ginny brings back. Completion waits on the hand-over. */
+  /** Sample missions: what Percy analyses. Completion waits on the analysis. */
   sample?: SampleDef
   /** Completing it plays the ending. */
   ending?: boolean

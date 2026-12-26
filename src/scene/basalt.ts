@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, MathUtils, type Texture } from 'three'
 import { type Node, DirectionalLightNode, MeshStandardNodeMaterial, PhysicalLightingModel } from 'three/webgpu'
-import { attribute, cameraViewMatrix, float, materialColor, max, mix, normalWorldGeometry, positionWorld, smoothstep, specularColor, specularColorBlended, specularF90, texture, triplanarTexture, vec2, vec3 } from 'three/tsl'
+import { attribute, cameraViewMatrix, diffuseColor, float, materialColor, max, mix, normalView, normalWorldGeometry, positionViewDirection, positionWorld, smoothstep, specularColor, specularColorBlended, specularF90, texture, triplanarTexture, uniform, vec2, vec3 } from 'three/tsl'
 import { terrainTuning } from '../config/tuning.ts'
 import { deposits } from '../config/deposits.ts'
 import { compileMap, openingEdge, rimNormal, tubeDatum, tubeToDaylight } from '../game/map.ts'
@@ -14,6 +14,9 @@ import { skinSlope, skinTexture, skinTile, stainTexture, stainTile } from './cav
 import { lavaTexture } from './lavaTexture.ts'
 
 const map = compileMap(terrainTuning.map)
+
+/** Light carried by the free fly camera (MarsSky.tsx sets it): 0 leaves the cave as dark as it is. */
+export const caveLamp = uniform(0)
 
 // Ambient occlusion alone leaves the directional fill shining through
 // solid rock. Attenuate both sky lights, leaving the landing spot alone.
@@ -30,6 +33,15 @@ class CaveLighting extends PhysicalLightingModel {
       data = { ...data, lightColor: this.sky.mul(data.lightColor as Node<'vec3'>) }
     }
     super.direct(data, builder)
+  }
+
+  // After the occlusion, which would black the lamp out too. It fades where daylight takes over,
+  // and faces turned away from the camera stay darker, so the rock keeps its shape.
+  override ambientOcclusion(builder: Parameters<PhysicalLightingModel['ambientOcclusion']>[0]) {
+    super.ambientOcclusion(builder)
+    const { indirectDiffuse } = (builder.context as { reflectedLight: { indirectDiffuse: Node<'vec3'> } }).reflectedLight
+    const facing = normalView.dot(positionViewDirection).clamp().mul(0.75).add(0.25)
+    indirectDiffuse.addAssign(diffuseColor.rgb.mul(caveLamp).mul(facing).mul(float(1).sub(this.sky)))
   }
 }
 

@@ -22,10 +22,10 @@ Give each piece of text one job. Read the card from top to bottom and cut repeat
 | Briefing (`briefing`) | Optional directions, identifying features or a useful tip. Omit the field when the steps are enough. |
 | Steps (`shots[].label`) | Lead with a verb. Name the target and any essential condition the board won't add. Teach unfamiliar controls where needed. |
 | Objective (`objective`) | A one-sentence summary for the mission log. Make it understandable without the checklist. |
-| Sample result (`sample.result`) | What Percy found in the sample. |
+| Analysis (`sample.result`) | What Percy's lab found in the sample. |
 | Debrief (`learned`) | What the evidence means. Answer the opening question as far as the evidence allows. |
 
-Write the sample result and debrief as one short paragraph. Sample missions show both together under **What we learned**. Say so when the meaning is a hypothesis: “our best guess is that a river rounded these stones”. Other missions show the finding without a heading. Never claim a sample matches a site the team hasn't examined.
+Write the analysis and debrief as one short paragraph. Sample missions show both together under **Percy's analysis**. Say so when the meaning is a hypothesis: “our best guess is that a river rounded these stones”. Other missions show the finding without a heading. Never claim a sample matches a site the team hasn't examined.
 
 A sample mission that takes any patch of a material (`anyPatch`) never says where one is. Describe what to look for and the kind of ground it lies on.
 
@@ -47,6 +47,6 @@ The briefing locates each line and the steps give the photo requirements. Save t
 
 ## Before merging
 
-Read the title, Why, briefing and steps together, then read the sample result, debrief and any messages together. Check that the player can find the target, complete the task and discover the result in that order. Preview the card with live readings visible and check the mission log separately.
+Read the title, Why, briefing and steps together, then read the analysis, debrief and any messages together. Check that the player can find the target, complete the task and discover the result in that order. Preview the card with live readings visible and check the mission log separately.
 
 Mission text lives in [missions.json](../src/content/missions.json) and [missionStory.json](../src/content/missionStory.json). Related copy lives in [finds.json](../src/content/finds.json), [messages.json](../src/content/messages.json), [upgrades.json](../src/content/upgrades.json) and [materials.json](../src/content/materials.json). Check generated text in the relevant UI and game code too.

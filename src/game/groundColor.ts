@@ -6,8 +6,9 @@
 import { Color } from 'three'
 import { boulderTrack, siteStains, sites, type SiteStain } from '../config/sites.ts'
 import type { MapLayout } from '../config/map.ts'
-import { channelGravel, compileMap, hillCover, polygonDistance, quarryInset, regionWeight, type HillCover } from './map.ts'
+import { channelGravel, compileMap, hillCover, polygonDistance, quarryInset, regionWeight, rippleShade, type HillCover } from './map.ts'
 import { fbm } from './noise.ts'
+import { bedrockTintAt } from './outcrops.ts'
 import { furrowShade, mineralShade, trackShade } from './siteGround.ts'
 import type { TerrainConfig } from './terrain.ts'
 import type { Vec3 } from './vec.ts'
@@ -16,7 +17,7 @@ import { volcanoFoot, volcanoHeight, volcanoTone } from './volcano.ts'
 
 /** Baked hillshade so relief reads from the survey camera under a high sun. */
 const shadeLight = { x: -0.55, y: 0.6, z: -0.58 }
-const shadeStrength = 0.55
+const shadeStrength = 0.36
 const shadeLength = Math.hypot(shadeLight.x, shadeLight.y, shadeLight.z)
 /** Metres inside the patch edge over which the map look takes over. */
 const patchBlend = 24
@@ -28,10 +29,15 @@ const tints = {
   pale: new Color('#b48c68'),
   deeper: new Color('#6e4e38'),
   soil: new Color('#624432'),
-  bedrock: new Color('#4e342a'),
+  bedrock: new Color('#6b4a3b'),
   talus: new Color('#a97959'),
-  shale: new Color('#675045'),
+  shale: new Color('#7f6453'),
   impact: new Color('#c39a6e'),
+  /** Megaripples: pale dust on the crests, dark grit between them. */
+  crests: new Color('#bd9670'),
+  troughs: new Color('#503b2d'),
+  /** Bare lake bed between the sand: only a little paler than the sand, or it reads as a stain. */
+  lakebed: new Color('#b8916d'),
   basalt: new Color('#584c45'),
   /** The volcano: grey scree in the gullies, rusty dust on the ridges, baked rock in the crater, dark flows round the foot. */
   cinder: new Color('#4f5255'),
@@ -269,6 +275,15 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
     if (reach > 1.05 && reach < 2.3) vertex.lerp(tints.impact, (1 - (reach - 1.05) / 1.25) * 0.28)
   }
 
+  if (slope < 0.3) {
+    const bed = bedrockTintAt(x, z)
+    if (bed > 0) vertex.lerp(tints.lakebed, bed * (1 - smoothstep(0.16, 0.3, slope)))
+  }
+  const ripple = rippleShade(x, z, map)
+  if (ripple.cover > 0) {
+    vertex.lerp(tints.troughs, 0.38 * ripple.cover * (1 - ripple.crest))
+    vertex.lerp(tints.crests, 0.7 * ripple.cover * smoothstep(0.25, 0.8, ripple.crest))
+  }
   if (slope < 0.28) vertex.lerp(tints.scoured, 0.68 * channelGravel(x, z, height, map))
 
   // The sedimentary layers disappear under the volcanic table east of the canyon head.
@@ -296,5 +311,5 @@ function writeMapColor(x: number, z: number, normal: Vec3, slope: number, config
   }
   const lit = normal.x * shadeLight.x + normal.y * shadeLight.y + normal.z * shadeLight.z
   // Flat ground lands at 1; slopes facing the light brighten, slopes away darken.
-  vertex.multiplyScalar(Math.max(0.25, 1 + ((lit - shadeLight.y) / shadeLength) * shadeStrength * (3 - plateau - 1.7 * volcanic + 1.7 * cone)))
+  vertex.multiplyScalar(Math.max(0.5, 1 + ((lit - shadeLight.y) / shadeLength) * shadeStrength * (3 - plateau - 1.7 * volcanic + 1.7 * cone)))
 }

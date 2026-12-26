@@ -27,11 +27,11 @@ Mission samples also add a unit of a named material (`sample.material` in `missi
 
 ## Store
 
-Percy's store counts units: **8 slots**, 16 with the Sample rack (`storeTuning` in `src/config/deposits.ts`). Every sample adds 1 unit: a mission's at the hand-over, a deposit's when its analysis is back. Room is kept for samples still in the lab. A hand-over that would not fit is refused; the Resources window discards units. Buying an upgrade uses the listed units up.
+Percy's store counts units: **8 slots**, 16 with the Sample rack (`storeTuning` in `src/config/deposits.ts`). Every sample adds 1 unit: a deposit's at the hand-over, a mission's when its analysis is back. Room is kept for samples still in the lab. A hand-over that would not fit is refused; the Resources window discards units. Buying an upgrade uses the listed units up.
 
 ## Deposits
 
-157 sampleable spots, spread along and off the route as well as at the stops, thickest in the early areas and near Percy's track. Ginny samples one with F, scoop for loose material and drill for rock and ice. Each gives one sample, then its stones lie there for 30 s and slowly fade away (`storeTuning.fadeDelaySeconds`, `fadeSeconds`). The sample is carried, handed over like a mission's, then analysed, and pays Insight ([Analysis](#analysis)). After the teaching mission, these free deposits still restock the store. Wind ripples, drifts, veins, beads and chunks mark the deposits. Bright ones (pebbles, olivine, gypsum, carbonate, opal) are drawn part of the way to the colour of the ground they lie on (`storeTuning.groundBlends`), so they can be found without standing out; the dark ones keep their own colour.
+157 sampleable spots, spread along and off the route as well as at the stops, thickest in the early areas and near Percy's track. Ginny samples one with F, scoop for loose material and drill for rock and ice. Each gives one sample, then its stones lie there for 30 s and slowly fade away (`storeTuning.fadeDelaySeconds`, `fadeSeconds`). The sample is carried, handed over like a mission's, then goes straight into the store with no analysis, and pays Insight ([Analysis](#analysis)). After the teaching mission, these free deposits still restock the store. Wind ripples, drifts, veins, beads and chunks mark the deposits. Bright ones (pebbles, olivine, gypsum, carbonate, opal) are drawn part of the way to the colour of the ground they lie on (`storeTuning.groundBlends`), so they can be found without standing out; the dark ones keep their own colour.
 
 **Mission patches.** Ten of them are laid out for sample missions, within reach of where Percy waits (`site` in `src/config/deposits.ts`). They are ordinary deposits, drawn like any other of their material, and the mission takes its sample from **any** patch of the material and names none (`anyPatch` in `missions.json`; [missions.md](missions.md)). A mission's sample uses the deposit up like any other (`missionDeposits` in the save). A mission's own patch is there while the mission wants its material, even if it was sampled before the mission came up, so there is always one to find; that is the one spot that can give a second sample.
 
@@ -64,7 +64,7 @@ Taking a sample plays a short UI card with the resource picture and its name.
 
 ## Analysis
 
-A deposit's sample is analysed after the hand-over (`missionTuning.analysisRealSeconds`), then goes into the store. A mission's sample skips this: it goes straight into the store, and its result is in the debrief. Every sample, a mission's too, pays Insight by how many of its material came before: **10** for the first, **5** for each one after (`storeTuning.sampleInsight`). The first also names the material. A mission's own reward comes on top. Sleep "until the result" wakes when it comes back ([percy.md](percy.md#lab)).
+Only a mission's sample is analysed after the hand-over (`missionTuning.analysisRealSeconds`): its result is the science, shown in the debrief. A deposit's sample skips this and goes straight into the store. Every sample, a mission's too, pays Insight by how many of its material came before: **10** for the first, **5** for each one after (`storeTuning.sampleInsight`). The first also names the material. A mission's own reward comes on top. Sleep "until the result" wakes when it comes back ([percy.md](percy.md#lab)).
 
 ## Resources window and tagging
 

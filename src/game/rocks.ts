@@ -1,11 +1,12 @@
-import { cliffRubble } from './map.ts'
+import { cliffRubble, compileMap, rippleShade } from './map.ts'
 import { fbm, hash2 } from './noise.ts'
+import { bedrockAt, boulderField } from './outcrops.ts'
 import { playCoverage, playDetail } from './playArea.ts'
 import { eulerXYZToQuat, quatMul, quatNormalize, type Quat } from './quat.ts'
 import { surfaceHeight, terrainBounds, terrainLocalHeight, terrainNormal, terrainRockiness, type TerrainConfig } from './terrain.ts'
 import { clamp } from './vec.ts'
 
-export type ScatterRole = 'pebble' | 'cobble' | 'stone' | 'slab' | 'boulder' | 'paver' | 'flag'
+export type ScatterRole = 'pebble' | 'cobble' | 'stone' | 'slab' | 'boulder' | 'paver' | 'flag' | 'block' | 'ledge'
 
 export type ScatterAsset = {
   role: ScatterRole
@@ -54,6 +55,8 @@ type ScatterLayer = {
 }
 
 const layers: readonly ScatterLayer[] = [
+  { role: 'block', spacing: 10, salt: 131, pack: 0.8, jitter: 1.05, tilt: 0.34 },
+  { role: 'ledge', spacing: 6.5, salt: 137, pack: 0.62, jitter: 1.05, tilt: 0.09 },
   { role: 'boulder', spacing: 11, salt: 97, pack: 0.82, jitter: 1.05, tilt: 0.05 },
   { role: 'paver', spacing: 1.35, salt: 83, pack: 0.72, jitter: 0.92, tilt: 0.012 },
   { role: 'slab', spacing: 8, salt: 71, pack: 0.82, jitter: 1.05, tilt: 0.03 },
@@ -69,10 +72,35 @@ const minRockNormalY = Math.cos(maxRockSlopeDegrees * Math.PI / 180)
 
 // Extra fallen blocks share the usual collision, spacing and landing exclusions.
 const talusChance: Partial<Record<ScatterRole, number>> = {
-  boulder: 0.52, slab: 0.68, stone: 0.89, cobble: 0.66,
+  boulder: 0.52, slab: 0.68, stone: 0.89, cobble: 0.66, block: 0.16,
 }
 
-const roundBoulders = new Set(['models/rocks/boulder_b.glb', 'models/rocks/boulder_pale.glb'])
+/** Boulder fields take rocks of every size, many small and a few large, as impacts leave them. */
+const fieldChance: Partial<Record<ScatterRole, number>> = {
+  block: 0.3, boulder: 0.6, stone: 0.62, cobble: 0.55, slab: 0.1,
+}
+
+/** Bare lake bed: ledges standing out of it, and the plates that come off them. */
+const bedrockChance: Partial<Record<ScatterRole, number>> = {
+  ledge: 0.5, slab: 0.4, paver: 0.5, flag: 0.5, stone: 0.12,
+}
+
+/** Roles that belong to those places, and to the feet of cliffs. Elsewhere only the odd one lies about. */
+const strays: Partial<Record<ScatterRole, number>> = { block: 0.006, ledge: 0.002 }
+
+/** Wide enough to reach over a cliff's edge from sound ground. */
+const wideRoles: ReadonlySet<ScatterRole> = new Set<ScatterRole>(['block', 'ledge'])
+
+/** Whether the ground under a wide rock is near enough to one level, all the way out. */
+export function supported(x: number, z: number, radius: number, config: TerrainConfig): boolean {
+  const centre = surfaceHeight(x, z, config)
+  for (let k = 0; k < 8; k += 1) {
+    const angle = (k * Math.PI) / 4
+    const drop = surfaceHeight(x + Math.cos(angle) * radius, z + Math.sin(angle) * radius, config) - centre
+    if (Math.abs(drop) > radius * 0.5) return false
+  }
+  return true
+}
 
 /** Largest rock the scatter can emit, used only to size the overlap margin. */
 const maxDiameter = 5.6
@@ -87,6 +115,8 @@ export const rockHeightRatio: Record<ScatterRole, number> = {
   boulder: 0.68,
   paver: 0.27,
   flag: 0.25,
+  block: 1.1,
+  ledge: 0.27,
 }
 
 /**
@@ -95,7 +125,7 @@ export const rockHeightRatio: Record<ScatterRole, number> = {
 export function rockVisibleAtLod(role: ScatterRole, lod: number): boolean {
   if (lod <= 0) return true
   if (lod === 1) return role !== 'pebble'
-  return role === 'slab' || role === 'boulder' || role === 'paver'
+  return role === 'slab' || role === 'boulder' || role === 'paver' || role === 'block' || role === 'ledge'
 }
 
 function smoothstep(edge0: number, edge1: number, value: number): number {
@@ -210,6 +240,9 @@ function rollPasses(role: ScatterRole, roll: number, site: Site): boolean {
 }
 
 function scaleFor(role: ScatterRole, radius: number, unit: number): number {
+  // Few large ones, many just big enough to count: the way boulder sizes fall off on Mars.
+  if (role === 'block') return (1.7 + 3.5 * Math.pow(unit, 2.8)) / (2 * radius)
+  if (role === 'ledge') return (2 + 3.4 * Math.pow(unit, 1.6)) / (2 * radius)
   if (role === 'pebble' || role === 'cobble' || role === 'flag') return 0.7 + unit * 0.65
   if (role === 'paver') {
     // Most plates stay under about a metre. A long tail keeps a few large ones.
@@ -224,10 +257,12 @@ function scaleFor(role: ScatterRole, radius: number, unit: number): number {
 
 function sinkFor(role: ScatterRole, radius: number, scale: number, unit: number): number {
   const height = radius * scale * rockHeightRatio[role]
-  let buried = 0.12 + unit * 0.16
+  let buried = 0.2 + unit * 0.22
   if (role === 'paver') buried = 0.6 + unit * 0.3
   else if (role === 'flag') buried = 0.48 + unit * 0.36
   else if (role === 'slab') buried = 0.38 + unit * 0.32
+  else if (role === 'block') buried = 0.2 + unit * 0.3
+  else if (role === 'ledge') buried = 0.2 + unit * 0.42
   return height * buried
 }
 
@@ -354,7 +389,6 @@ export function scatterRocks(
   const byRole = new Map<ScatterRole, number[]>()
   for (let index = 0; index < assets.length; index += 1) {
     const asset = assets[index]
-    if (asset.file !== undefined && roundBoulders.has(asset.file)) continue
     const list = byRole.get(asset.role)
     if (list) list.push(index)
     else byRole.set(asset.role, [index])
@@ -386,6 +420,8 @@ export function scatterRocks(
   for (let layerIndex = 0; layerIndex <= lastLayer; layerIndex += 1) {
     const layer = layers[layerIndex]
     const rubble = talusChance[layer.role] ?? 0
+    const strewn = fieldChance[layer.role] ?? 0
+    const bare = bedrockChance[layer.role] ?? 0
     const keep = !roles || roles.has(layer.role)
     const choices = byRole.get(layer.role)
     if (!choices || choices.length === 0) continue
@@ -407,8 +443,12 @@ export function scatterRocks(
         site.x = x
         site.z = z
         site.known = 0
-        if (!rollPasses(layer.role, roll, site)) {
-          if (!config.map || roll >= rubble || roll >= rubble * cliffRubble(x, z, config.map)) continue
+        const stray = strays[layer.role]
+        if (stray !== undefined ? roll >= stray : !rollPasses(layer.role, roll, site)) {
+          if (!config.map) continue
+          if (!(roll < rubble && roll < rubble * cliffRubble(x, z, config.map))
+            && !(roll < strewn && roll < strewn * boulderField(x, z))
+            && !(roll < bare && roll < bare * bedrockAt(x, z))) continue
         }
 
         const asset = choices[Math.floor(hash2(ix, iz, layer.salt + 9) * choices.length)]
@@ -423,6 +463,9 @@ export function scatterRocks(
         // Reuse the slope if the density calculation already sampled it.
         const normalY = site.known === siteInputs ? site.normalY : terrainNormal(x, z, config, surfaceHeight).y
         if (normalY < minRockNormalY) continue
+        if (wideRoles.has(layer.role) && !supported(x, z, radius, config)) continue
+        // The sand of a ripple train has drifted over whatever lay there.
+        if (config.map && rippleShade(x, z, compileMap(config.map)).cover > 0.3) continue
 
         const inside = x >= bounds.minX && x < bounds.maxX && z >= bounds.minZ && z < bounds.maxZ
         if (inside && keep) {
