@@ -29,6 +29,7 @@ import { winchLive } from './winch.ts'
 
 const up = new Vector3(0, 1, 0)
 const top = new Vector3()
+const roller = new Vector3()
 const end = new Vector3()
 const along = new Vector3()
 const side = new Vector3()
@@ -136,7 +137,9 @@ export function Winch() {
     }
     root.position.copy(end)
     point.set(0, height, 0).applyQuaternion(root.quaternion).add(end)
-    drawLine(parts.line, top, point, Math.max(0, now.length - height))
+    const { roller: lead } = winchTuning
+    roller.set(lead.x, lead.y, lead.z).applyQuaternion(drawn.quaternion).add(drawn.position)
+    drawLine(parts.line, roller, point, Math.max(0, now.length - height))
 
     placeMarks(marks.current, ring.current, dot.current, now.resting || !useFlightHud.getState().airborne)
     drawTarget(useCampaign.getState().live)

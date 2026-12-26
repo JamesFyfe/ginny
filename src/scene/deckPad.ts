@@ -11,6 +11,7 @@ import {
 } from 'three'
 import { roverPadTuning as pad } from '../config/rover.ts'
 import { padDeployPhases } from '../game/padDeploy.ts'
+import { materialsByName } from './materialsByName.ts'
 import { roverLive } from './roverRig.ts'
 
 /**
@@ -174,16 +175,6 @@ function poseDeckPad(deck: DeckPad, share: number, dt: number) {
 function setPadLights(deck: DeckPad, share: number, landed: boolean) {
   const on = share >= 1 && !landed
   for (const light of deck.lights) light.material = on ? lightOn : lightOff
-}
-
-function materialsByName(root: Object3D): Map<string, Material> {
-  const found = new Map<string, Material>()
-  root.traverse((child) => {
-    if (!(child instanceof Mesh)) return
-    const list = Array.isArray(child.material) ? child.material : [child.material]
-    for (const material of list as Material[]) if (material.name && !found.has(material.name)) found.set(material.name, material)
-  })
-  return found
 }
 
 /** Bands of the cloth from the hub out, as radius shares and their colours. */

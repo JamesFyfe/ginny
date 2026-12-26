@@ -7,6 +7,8 @@ import type { CargoKind } from '../game/workSteps.ts'
 export const winchTuning = {
   /** The drum, above Ginny's feet along her up axis. */
   anchorHeight: 0.12,
+  /** Where the line is drawn from: the roller beside the charge socket (winch-1 in scripts/generate-upgrades.py). */
+  roller: { x: 0.031, y: 0.109, z: 0.004 },
   /** Line out with the load wound in, from the drum to the bottom of the load. */
   stowed: 0.45,
   /** The same for the bare hook. */
@@ -67,7 +69,7 @@ export const winchTuning = {
   hookMass: 0.005,
 } as const
 
-export type WinchTuning = { readonly [K in keyof typeof winchTuning]: number }
+export type WinchTuning = { readonly [K in Exclude<keyof typeof winchTuning, 'roller'>]: number }
 
 /** One unit of each cargo: its weight, and what the game calls it. */
 export const cargoTuning: Record<CargoKind, { mass: number; name: string; plural: string }> = {

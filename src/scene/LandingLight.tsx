@@ -16,8 +16,8 @@ import { winchLive } from './winch.ts'
  * from a dull orange to white, and dies away faster.
  */
 const landingLightTuning = {
-  /** Under the body, a little forward, m. */
-  position: [0, -0.12, -0.08] as const,
+  /** The lamp's glass under the front of the belly, left of the camera (light-1 in scripts/generate-upgrades.py), m from her feet. */
+  position: [-0.061, 0.107, -0.053] as const,
   /** Aim: radians below the nose. */
   dip: 0.75,
   color: '#fff1dc',
@@ -122,8 +122,8 @@ export function LandingLight() {
           side={DoubleSide}
         />
       </mesh>
-      <mesh ref={bulb} visible={false} position={[0, -0.01, 0]}>
-        <sphereGeometry args={[0.025, 10, 8]} />
+      <mesh ref={bulb} visible={false}>
+        <sphereGeometry args={[0.0115, 12, 8]} />
         <meshBasicMaterial color={t.color} toneMapped={false} />
       </mesh>
     </group>

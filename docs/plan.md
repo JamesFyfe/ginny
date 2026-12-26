@@ -1,6 +1,6 @@
 # Ginny: plan
 
-Updated Dec 24, 2026. Start at [README.md](README.md) for which doc covers what. This doc marks targets the code does not meet yet with **(target)**.
+Updated Dec 26, 2026. Start at [README.md](README.md) for which doc covers what. This doc marks targets the code does not meet yet with **(target)**.
 
 Ginny is a browser game. You fly a stretched Mars helicopter beside the rover Percy (Perseverance) on science missions across a dried lake, a canyon and volcanic ground, and piece together the planet's history. Physics are believable; time and distance are stretched.
 
@@ -88,7 +88,7 @@ Terrain: a painted heightmap for the large shapes, noise for detail, chunks at s
 
 ## Assets
 
-NASA's Perseverance and Ingenuity models, exported as GLB in metres, rotors separate, rover arm rigged, upgrades as GLBs on named attachment points. NASA media rules: do not imply endorsement, remove insignia and logos, credit NASA/JPL-Caltech, check each file for third-party notices.
+NASA's Perseverance and Ingenuity models, exported as GLB in metres, rotors separate, rover arm rigged, upgrades modelled in place and fitted by name (`scripts/generate-upgrades.py`). NASA media rules: do not imply endorsement, remove insignia and logos, credit NASA/JPL-Caltech, check each file for third-party notices.
 
 ## Rules for agents
 
@@ -104,11 +104,10 @@ NASA's Perseverance and Ingenuity models, exported as GLB in metres, rotors sepa
 **Built:** flight model with both cameras and assisted/manual modes; NASA models with spinning rotors and attachment points; streamed terrain chunks and rocks for the south of the map at full detail; the whole layout ([map.md](map.md)) with cratered, ridged relief, a stepped canyon and a rough volcano, every mission site landable, and the lava tube as a roofed trench; sky and sun, with Ginny and Percy casting sun shadows onto the ground, rocks and each other; Mars lighting through the day (blue sunset halo, warm low sun, twilight, stars) with the Graphics setting; battery, solar, panel dust and cleaning, sols and a 30× clock that eases to 5× while Phobos crosses the sun, the sleep prompt; radio transfer; save points; 40 chain missions and four urgent events, one chain mission on the board at a time, Purpose instead of Required/Optional, with briefings resolved from the map; Percy's daily drive, scouted rough legs, finds (some of them materials) and science stops; the landing pad on its deck that Ginny rides on, which folds away while she is far off and fans out as she comes back (a Blender model, `scripts/generate-pad.py`); its pad charger, which rises from the hub, leans if she is off centre, and plugs into Ginny's belly; samples, automatic pad hand-over, and the lab; materials used up by upgrades, Percy's store with slots and the Sample rack, 156 resource deposits and illustrated pickup cards, and the Resources window (R); the spectrometer; the ground radar, which draws a live cross-section on low, slow flights and is read to follow buried ice and hollow ground ([missions.md](missions.md#ground-radar-surveys)); rotor wash, which blows dust off a boulder, the crater floor and Percy's cameras ([missions.md](missions.md#rotor-wash)); clips, recorded with V through the onboard camera ([missions.md](missions.md#clips)); the winch and its swinging cargo ([missions.md](missions.md#winch-and-cargo)); night and landing-light shots; the workshop with unique stacking upgrades; the pop-up map (M) with explored ground; drone camera zoom; tagging deposits (T) for waypoints on the compass and map, and the Multispectral filter; the Resource scanner (G), which sees only what is in line of sight; the Wh/km readout; the tone on Ginny's radio with its meter and listening stops; Percy's wheel tracks; the moons and planets; science team messages; the ending; wind; dust storms (below); audio; music that follows the area, time of day and airspeed; sandbox mode. A headless test plays every remaining mission to the ending (`src/game/playthrough.test.ts`).
 
 **Next, in order:**
-1. Playtest the full path, and the lighting on each Graphics setting: sunrise and sunset colours, twilight and night visibility, terrain shadows in the canyon. Check search time and whether lingering needs a hint, the landing tutorials, Percy’s pace and waits, and workshop costs and stock.
-2. Tune the flight targets above, charge times, landing light and deck pad timing on stock and fully equipped flights.
-3. Playtest the new mechanics: following the ice edge under 8 m/s on a keyboard, and the battery on Through the lava; the swing of the load, hooking the weather station again, and the climb out of the canyon with it; the probe in the skylights' warm air; filming the dust devil and Phobos; whether hovering low over the boulder explains itself.
-4. Refine the tube interior, foothills rocks and resource art.
-5. Playtest dust storms: how often they come, the 30 s warning, the dark inside, the gusts, landing in one, and the dust on an open panel.
-6. Playtest the tone: how loud it is against the music, on headphones and laptop speakers, and whether players turn to find it.
-7. Playtest the December map rework: Percy's climb up the plateau's benches and onto the lava, the hops between the moved volcano ledges, the heights asked for in The river, layer by layer, tracing the deeper ice on the radar, and the frame rate and start-up time with the new rock layers and lava.
-8. Menu, tutorial, settings and credit polish.
+1. Tune the flight targets above, charge times, landing light and deck pad timing on stock and fully equipped flights.
+2. Playtest the new mechanics: following the ice edge under 8 m/s on a keyboard, and the battery on Through the lava; the swing of the load, hooking the weather station again, and the climb out of the canyon with it; the probe in the skylights' warm air; filming the dust devil and Phobos; whether hovering low over the boulder explains itself.
+3. Refine the tube interior, foothills rocks and resource art.
+4. Playtest dust storms: how often they come, the 30 s warning, the dark inside, the gusts, landing in one, and the dust on an open panel.
+5. Playtest the tone: how loud it is against the music, on headphones and laptop speakers, and whether players turn to find it.
+6. Playtest the December map rework: Percy's climb up the plateau's benches and onto the lava, the hops between the moved volcano ledges, the heights asked for in The river, layer by layer, tracing the deeper ice on the radar, and the frame rate and start-up time with the new rock layers and lava.
+7. Menu, tutorial, settings and credit polish.
