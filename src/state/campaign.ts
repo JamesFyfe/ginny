@@ -4,7 +4,7 @@ import { timeTuning } from '../config/time.ts'
 import { batteryFraction, fullBattery } from '../game/power.ts'
 import { saveConfig } from '../config/tuning.ts'
 import { beginInstall, powerFor } from '../game/upgrades.ts'
-import { sandboxOn } from './sandbox.ts'
+import { sandboxOn, workshopUpgrades } from './sandbox.ts'
 import {
   callStorm,
   campaignFromSave,
@@ -33,6 +33,7 @@ import {
   type SleepGoal,
   type SleepRun,
 } from '../game/campaign.ts'
+import { jumpToMission } from '../game/missionJump.ts'
 import { closeDebrief, fileDebriefs } from '../game/debrief.ts'
 import { discardMaterial } from '../game/lab.ts'
 import type { CameraView, ShutterContext } from '../game/mission.ts'
@@ -78,6 +79,10 @@ type CampaignStore = {
   wake: (roverDistance: number, onPad: boolean) => void
   /** Playtest: finish mission `id` and pay it now. */
   completeMission: (id: string, onPad: boolean) => void
+  /** Sandbox: go to mission `id`, forwards or back, with Percy where it waits for it. Saved at once. */
+  jumpTo: (id: string) => void
+  /** Bumps on every jump: the scene puts Ginny at her new spawn, and the board takes it as a fresh start. */
+  jumps: number
   /**
    * Workshop: pay for an upgrade and start Percy's arm fitting it, or its radio sending it. The install
    * plays like a short sleep and the upgrade goes on at its end, which commits the save.
@@ -335,9 +340,18 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     set({ live: completeMissionNow(get().live, id) })
     if (onPad) get().commit()
   },
+  jumps: 0,
+  jumpTo: (id) => {
+    if (!sandboxOn()) return
+    const live = jumpToMission(get().live, id)
+    if (live === get().live) return
+    // Past the set above: the missions it finishes open no debriefs and make no news.
+    rawSet({ live, sleep: null, spoolDown: true, jumps: get().jumps + 1 })
+    get().commit()
+  },
   buy: (id) => {
     if (get().sleep) return
-    const started = beginInstall(get().live, id)
+    const started = beginInstall(get().live, id, workshopUpgrades())
     if (!started.ok) {
       set({ live: started.campaign })
       return

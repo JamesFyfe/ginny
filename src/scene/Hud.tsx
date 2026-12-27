@@ -20,6 +20,7 @@ import { toneAt, toneClarity, toneHeard, toneKnown } from '../game/tone.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { workshopUpgrades } from '../state/sandbox.ts'
 import { chargeLinked, currentStorm, chargingFromPercy, waitingForGinny, type Campaign } from '../game/campaign.ts'
 import { percyChargeFor } from '../game/upgrades.ts'
 import { chargeReadout, type ChargeReadout } from './chargeReadout.ts'
@@ -285,7 +286,7 @@ function scanMark(pulse: ScanPulse, x: number, z: number) {
 
 /** The nearest patch the next upgrade needs, in its material's colour. Nothing right beside it. */
 function goalMark(live: Campaign, x: number, z: number) {
-  const patch = goalPatch(live, liveGoal(live), x, z)
+  const patch = goalPatch(live, liveGoal(live, workshopUpgrades()), x, z)
   if (!patch || patch.metres < patch.deposit.radius) return null
   const { deposit } = patch
   return {

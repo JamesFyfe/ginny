@@ -36,6 +36,8 @@ The game rules refuse these, not only the window (`buyCheck`):
 
 So the Drill sampler can always be bought with the Insight Hematite nodules pays (30).
 
+In sandbox mode every upgrade on offer is free: no Insight, no materials, and nothing waits for a tool (`freeUpgrades`). What is on offer still follows the missions.
+
 ## Installing
 
 Percy's arm takes `campaignTuning.installSeconds` of real time at the normal clock, counted from when its tool reaches Ginny; no fast-forward and no skip. The workshop window stays open and shows the progress. One more part can be picked meanwhile; it goes on when the arm is free, and is paid for then. On the arm, the gripper that takes samples brings the part itself over, in small if it is a big one, and always comes in on the side of Ginny that faces Percy. The part leaves its fingers and goes round to its place; leg and rotor parts stay in the fingers until they are on. A welding torch, on a bracket well to one side of the gripper with a bent head, then works round the joints in short bursts and draws back, and the gripper lets go. On the legs the arm does the two nearest. Where the tools go is worked out in `src/game/installWork.ts`; the numbers are `installTuning` and `welderTuning` in `src/config/rover.ts`.

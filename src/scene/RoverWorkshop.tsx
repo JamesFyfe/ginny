@@ -13,6 +13,7 @@ import {
   craftStats,
   finishInstall,
   hasLandingLight,
+  isFree,
   instrumentsFor,
   missingMaterials,
   neededTool,
@@ -31,6 +32,7 @@ import {
 } from '../game/upgrades.ts'
 import { shelves, topShelf } from '../game/workshopShelves.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { useSandbox, workshopUpgrades } from '../state/sandbox.ts'
 import { useEscapeLayer } from './escape.ts'
 import { useFlightHud } from './hud.ts'
 import { captureMouse } from './pointer.ts'
@@ -112,9 +114,13 @@ function WorkshopWindow() {
   // A part waiting its turn goes on after the one being fitted, so judge it as if that one were on.
   const next = fittingId ? finishInstall(live, fittingId) : live
   // The top shelf is settled when the window opens, so nothing jumps about under the cursor.
-  const [top] = useState(() => topShelf(next))
-  const laid = shelves(next, top)
-  const needed = neededTool(next)
+  const sandbox = useSandbox((state) => state.on)
+  const defs = workshopUpgrades(sandbox)
+  const [top] = useState(() => topShelf(next, defs))
+  // Free, all of it can go on now, the next level of a part just fitted included.
+  const laid = shelves(next, sandbox ? topShelf(next, defs) : top, defs)
+  // Nothing has to wait for the tool when everything is free.
+  const needed = sandbox ? undefined : neededTool(next)
   const scanRange = scanRangeFor(live.owned)
   const stats = craftStats(live.owned)
   const tools = toolsFor(live.owned)
@@ -143,8 +149,8 @@ function WorkshopWindow() {
       key={def.id}
       def={def}
       owned={next.owned}
-      check={buyCheck(next, def.id)}
-      refusal={buyRefusal(next, def.id)}
+      check={buyCheck(next, def.id, defs)}
+      refusal={buyRefusal(next, def.id, defs)}
       store={live.store}
       short={live.insight < def.cost}
       percy={percy}
@@ -408,7 +414,7 @@ function UpgradeCard({
         ) : null}
       </div>
       <div className="upgrade-buy">
-        <span className={short ? 'upgrade-cost short' : 'upgrade-cost'}>{def.cost} Insight</span>
+        <span className={short ? 'upgrade-cost short' : 'upgrade-cost'}>{isFree(def) ? 'Free' : `${def.cost} Insight`}</span>
         {Object.entries(def.materials ?? {}).map(([id, count]) => {
           const have = store[id] ?? 0
           return (

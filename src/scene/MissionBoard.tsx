@@ -41,7 +41,7 @@ import { useGallery } from '../state/gallery.ts'
 import { formatCompassDist } from '../game/finding.ts'
 import { bearingTo, compassPoint } from '../game/compass.ts'
 import { dustDevilAt, dustDevilSubject } from '../game/dustDevil.ts'
-import { useSandbox } from '../state/sandbox.ts'
+import { useSandbox, workshopUpgrades } from '../state/sandbox.ts'
 import { linkBytesPerSecond, signalBars, signalMaxBars, transferRemainingSeconds } from '../game/transfer.ts'
 import { maxZoomFor, powerFor, radioFor, scanRangeFor } from '../game/upgrades.ts'
 import { batteryFraction } from '../game/power.ts'
@@ -211,14 +211,15 @@ function listRank(def: MissionDef): number {
 
 /** Spots missions completing (not ones a loaded save already had) and starts the hold and the Insight flight. */
 function useCompletionWatch(live: Campaign) {
-  const seen = useRef<{ done: Set<string>; insight: number } | null>(null)
+  const seen = useRef<{ done: Set<string>; insight: number; jumps: number } | null>(null)
   useEffect(() => {
     const done = new Set(live.missions.filter((state) => state.status === 'complete').map((state) => state.id))
     const before = seen.current
-    seen.current = { done, insight: live.insight }
+    const { jumps } = useCampaign.getState()
+    seen.current = { done, insight: live.insight, jumps }
     if (!before) return
-    if ([...before.done].some((id) => !done.has(id))) {
-      // A restore or a new game went back in time.
+    if (before.jumps !== jumps || [...before.done].some((id) => !done.has(id))) {
+      // A restore or a new game went back in time, or the sandbox jumped.
       clearInsightFlight()
       return
     }
@@ -801,7 +802,7 @@ function groundShotValue(shot: ShotDef, hud: HudState, rover: { x: number; z: nu
 function EmptyBoard({ live }: { live: Campaign }) {
   const more = missions.some((def) => !def.urgent && live.missions.some((state) => state.id === def.id && state.status === 'locked'))
   if (!more) return <p className="mission-brief">All missions complete.</p>
-  const goal = liveGoal(live)
+  const goal = liveGoal(live, workshopUpgrades())
   const short = goal?.needs.find((need) => need.have + need.coming < need.need)
   const activity = roverActivity(live.rover)
   return (

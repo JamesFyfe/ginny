@@ -146,6 +146,8 @@ type SimBag = {
   terminated: number
   /** Watches for Ginny being stuck, and moves her to free ground when she is (src/game/unstick.ts). */
   rescue: Rescue
+  /** The sandbox jump she was last placed for (useCampaign jumps). */
+  jumps: number
   /** She has just been put at her spawn, and it has not been checked against what is there now. */
   spawned: boolean
   /** The physics pose one fixed step back. The craft is drawn between it and `state`, so frames do not judder. */
@@ -195,6 +197,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         padHold: null,
         terminated: -1,
         rescue: createRescue(),
+        jumps: useCampaign.getState().jumps,
         spawned: true,
         load: null,
         lineOut: 0,
@@ -305,6 +308,14 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (frame.resetEdge || takeResetRequest()) {
       campaign.restore()
       resetCraft(bag)
+    }
+    // Jumped to another mission: Percy is somewhere else, and so is she.
+    if (bag.jumps !== campaign.jumps) {
+      bag.jumps = campaign.jumps
+      resetCraft(bag)
+      // The pad starts afresh too, open under her or folded away.
+      bag.pad = null
+      bag.padHold = null
     }
     if (useCampaign.getState().spoolDown) {
       bag.state.collective = 0

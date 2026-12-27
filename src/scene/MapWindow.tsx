@@ -12,6 +12,7 @@ import { goalPatch, liveGoal } from '../game/goal.ts'
 import { materialName, materialScanColour } from '../game/materials.ts'
 import { liveWaypoints, waypointColor, waypointKey, waypointLabel, waypointPoint } from '../game/waypoints.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { workshopUpgrades } from '../state/sandbox.ts'
 import { markedScanHit, scanColor, useScanner } from './scanner.ts'
 import { useEscapeLayer } from './escape.ts'
 import { useFlightHud } from './hud.ts'
@@ -302,7 +303,7 @@ function MapCanvas() {
       }
 
       // The nearest patch the next upgrade needs, in its material's colour.
-      const wanted = goalPatch(live, liveGoal(live), useFlightHud.getState().craftX, useFlightHud.getState().craftZ)
+      const wanted = goalPatch(live, liveGoal(live, workshopUpgrades()), useFlightHud.getState().craftX, useFlightHud.getState().craftZ)
       if (wanted) {
         const p = toScreen(wanted.deposit.x, wanted.deposit.z)
         ctx.beginPath()
