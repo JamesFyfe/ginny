@@ -4,9 +4,12 @@
  * mission, with Ginny beside it or on its pad. Pure: the store saves it (state/campaign.ts).
  */
 import { depositById } from '../config/deposits.ts'
+import { meteoriteTuning } from '../config/meteorite.ts'
 import { phobosSunTuning } from '../config/phobosSun.ts'
+import { timeTuning } from '../config/time.ts'
 import { refreshMissions, type Campaign, type CraftSpawn } from './campaign.ts'
 import { findById } from './finds.ts'
+import type { MeteoriteState } from './meteorite.ts'
 import { missionById, missions, type MissionDef, type MissionState } from './mission.ts'
 import { nextCrossing } from './phobosSun.ts'
 import { fullBattery } from './power.ts'
@@ -62,6 +65,7 @@ export function jumpToMission(campaign: Campaign, id: string): Campaign {
     focus: id,
     debriefs: [],
     missionSpend: {},
+    meteorite: meteoriteFor(target, finds, campaign),
     // Clear air, and no dust still owed to Percy's cameras.
     storms: campaign.storms ? { count: campaign.storms.count, wait: campaign.storms.wait, at: null, fromDeg: campaign.storms.fromDeg } : undefined,
     spawn: spawnBy(rover),
@@ -155,6 +159,13 @@ function clockFor(target: MissionDef, now: number): number {
   if (target.id !== phobosSunTuning.mission) return now
   const crossing = nextCrossing(now + phobosSunTuning.lead)
   return crossing ? crossing.start - phobosSunTuning.lead : now
+}
+
+/** Down moments ago for its own mission, with the dust still up; long down after it; and still to fall before it. */
+function meteoriteFor(target: MissionDef, finds: readonly string[], { meteorite, absSeconds }: Campaign): MeteoriteState | undefined {
+  if (!finds.includes(meteoriteTuning.find)) return undefined
+  if (target.id === meteoriteTuning.mission) return { at: absSeconds - meteoriteTuning.missionAfter * timeTuning.clockRate }
+  return meteorite && meteorite.at < absSeconds ? meteorite : { at: absSeconds - timeTuning.solSeconds }
 }
 
 /** Fits every tool the missions so far and `target` need, and takes off the ones still to be fitted as a step. */

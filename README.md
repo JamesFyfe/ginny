@@ -41,10 +41,8 @@ npm run music:build  # one file that opens from disk: music-player/dist/index.ht
 - Z takes the sleep prompt's offer when one shows top middle (at night, before a mission that needs the dark, during a long charge or send, while waiting on Percy, before Phobos crosses the sun, or in a dust storm), and wakes. The game clock runs 30× while you are awake, and 5× while Phobos crosses the sun if you are there to film it.
 - N mutes and unmutes the sound and music. The menu has a volume slider for each.
 - Esc frees the mouse without pausing; only the menu pauses. Esc again opens the menu.
-- Menu → Sandbox mode: unlimited battery, no crashes or damage, a Skip button on each mission, a button that calls a dust storm, Drop the meteorite, and Try the winch, which hangs a load on Ginny anywhere. V from the chase camera flies a free camera, which lights the lava tube up inside.
+- Menu → Sandbox mode: unlimited battery, no crashes or damage, free upgrades (no Insight, no materials), a Skip button on each mission, Go to a mission, which jumps forwards or back to any mission with Percy in place, a button that calls a dust storm, Drop the meteorite, and Try the winch, which hangs a load on Ginny anywhere. V from the chase camera flies a free camera, which lights the lava tube up inside.
 - Gamepad: left stick pitch and roll, right stick yaw, triggers power, A flight mode, Y camera, X photo (drone view) / workshop (chase view), B reset, left bumper records (onboard view), right bumper held lowers the winch, left stick pressed boosts, d-pad up / down to step the mission board
-- Menu → Sandbox mode: unlimited battery, no crashes or damage, free upgrades (no Insight, no materials), a Skip button on each mission, Go to a mission, which jumps forwards or back to any mission with Percy in place, a button that calls a dust storm, and Try the winch, which hangs a load on Ginny anywhere. V from the chase camera flies a free camera, which lights the lava tube up inside.
-- Gamepad: left stick pitch and roll, right stick yaw, triggers power, A flight mode, Y camera, X photo (drone view) / workshop (chase view), B reset, left bumper records (onboard view), right bumper held lowers the winch, d-pad up / down to step the mission board
 
 Pushes to `main` deploy to GitHub Pages.
 

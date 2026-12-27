@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { holdPoint, percyHolds } from '../config/holds.ts'
 import { createCampaign, stepCampaign, type Campaign } from './campaign.ts'
 import { jumpToMission } from './missionJump.ts'
+import { sinceImpact } from './meteorite.ts'
 import { crossingToFilm } from './phobosMission.ts'
 import { phobosSunTuning } from '../config/phobosSun.ts'
 import { missions } from './mission.ts'
@@ -59,6 +60,16 @@ describe('jumping to a mission (sandbox)', () => {
     const wait = crossingToFilm(jumped)!.start - jumped.absSeconds
     expect(wait).toBeGreaterThan(phobosSunTuning.minLead)
     expect(wait).toBeLessThanOrEqual(phobosSunTuning.lead + 1)
+  })
+
+  it('has the meteorite just down for its mission, long down after it, and still to fall before it', () => {
+    const there = jumpToMission(fresh, 'meteorite')
+    expect(sinceImpact(there)).toBeGreaterThan(0)
+    expect(sinceImpact(there)).toBeLessThan(60)
+    expect(sinceImpact(jumpToMission(fresh, 'the-climb'))).toBeGreaterThan(600)
+    const back = jumpToMission(there, 'side-cone')
+    expect(back.meteorite).toBeUndefined()
+    expect(back.finds).not.toContain('meteorite')
   })
 
   it('takes back what it pays, and forgets the work on a mission it opens again', () => {
