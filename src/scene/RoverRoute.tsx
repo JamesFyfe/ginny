@@ -1,8 +1,9 @@
 import { useEffect, useMemo } from 'react'
 import { BufferAttribute, BufferGeometry } from 'three'
-import { cinderMonsFlight, plan, roverRoutePlan, routeStops, type PlanPoint } from '../config/map.ts'
+import { cinderMonsFlight, plan, routeStops, type PlanPoint } from '../config/map.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { resamplePolyline } from '../game/map.ts'
+import { roverPoseAt, roverRoute } from '../game/rover.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useSandbox } from '../state/sandbox.ts'
 
@@ -14,16 +15,25 @@ const poleHeight = 9
 
 type P = { x: number; z: number }
 
+/** Percy's drive with its corners rounded, as plan points. */
+function drivenLine(): PlanPoint[] {
+  const total = roverRoute.cumulative[roverRoute.cumulative.length - 1]
+  const count = Math.ceil(total / 2)
+  return Array.from({ length: count + 1 }, (_, i) => {
+    const { x, z } = roverPoseAt((total * i) / count)
+    return [x, -z]
+  })
+}
+
 /**
  * The rover's route from docs/map.md, painted on the ground, with a pole at each
- * stop. The blue path and the flags are a sandbox guide; Percy still drives this
- * line either way (src/game/rover.ts). Near the pad its wheels leave the painted
- * start to skirt the helicopter's pad (padExit in config/rover.ts). The dashed
- * climb up the volcano is painted on the ground.
+ * stop. The blue path and the flags are a sandbox guide; Percy drives this line
+ * either way (src/game/rover.ts). The dashed climb up the volcano is painted on
+ * the ground.
  */
 export function RoverRoute() {
   const sandbox = useSandbox((state) => state.on)
-  const route = useMemo(() => ribbon(roverRoutePlan, routeStyle.width, routeStyle.step), [])
+  const route = useMemo(() => ribbon(drivenLine(), routeStyle.width, routeStyle.step), [])
   const climb = useMemo(
     () => ribbon(cinderMonsFlight, flightStyle.width, flightStyle.step, flightStyle),
     [],

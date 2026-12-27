@@ -940,7 +940,7 @@ type RoverSync = {
   world: ObstacleIndex | null
   group: Group | null
   bumps: number
-  /** Last pose placed, and metres rolled on visits to Ginny off the route, for the wheels. */
+  /** Last pose placed, and what the wheels have rolled besides the route's own metres: visits to Ginny, less the corners cut. */
   last: RoverPose | null
   visitRoll: number
   /** Percy's body on its wheels as last placed: where its deck pad is. */
@@ -986,6 +986,11 @@ function placeRover(
       roverLive.turnSpin += turn
       roverLive.turnAt = performance.now() / 1000
     }
+  }
+  // A bend cuts the corner of the straight legs the route is measured on: roll the wheels only as far as it went.
+  const driven = rover.distance - sync.distance
+  if (sync.last && !rover.visit && !sync.visit && driven > 0 && driven < 0.5) {
+    sync.visitRoll += Math.hypot(pose.x - sync.last.x, pose.z - sync.last.z) - driven
   }
   const ground = roverSuspensionPose(pose, groundAt, liftFrom(rocks.bumps))
   group?.position.set(ground.position.x, ground.position.y, ground.position.z)

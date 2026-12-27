@@ -43,7 +43,8 @@ describe('getting her out', () => {
   })
 
   it('rights her when she has come down tipped against something and cannot settle', () => {
-    percyAt(60)
+    // On a straight: how she catches depends on just how Percy stands.
+    percyAt(50)
     const top = padCentre(world.rover)
     const state = createFlightState({ airborne: true, position: { x: top.x, y: top.y - 0.1, z: top.z + 0.6 }, velocity: { x: 0, y: -0.3, z: 0 } })
     // On the edge of the RTG: two feet down, for ever, so no charge, no sleep and no save.

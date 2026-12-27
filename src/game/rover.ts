@@ -27,6 +27,7 @@ import { clockAt, marsHourSeconds } from './time.ts'
 import { roverPlacement, roverWheels } from '../config/tuning.ts'
 import { eulerToQuat, quatMul, quatNormalize, quatToEuler, type Quat } from './quat.ts'
 import { padSeat, type RoverBody } from './roverPad.ts'
+import { lineCumulative, roundPoint } from './roundLine.ts'
 import type { Vec3 } from './vec.ts'
 import { withVisit, type RoverVisit } from './roverVisit.ts'
 
@@ -79,12 +80,12 @@ type P = { x: number; z: number }
 
 export type RoverRoute = {
   points: readonly P[]
-  /** Arc length at each vertex. */
+  /** Metres along the straight legs at each vertex. Every distance on the route is measured this way. */
   cumulative: readonly number[]
-  /** Heading of each leg, as a yaw for the rover model. */
-  headings: readonly number[]
-  /** Corner blend half-width at each vertex. */
-  blends: readonly number[]
+  /** Metres either side of a corner over which it is rounded. */
+  cornerReach: number
+  /** Metres it takes to swing out of the parked pose. */
+  startTurn: number
   /** Vertex index of each stop. */
   stopVertices: readonly number[]
   /** Arc length of each stop. */
@@ -175,7 +176,7 @@ export function buildRoverRoute(
   points: readonly P[],
   stops: readonly RoverStopDef[],
   startYaw: number,
-  turnBlend: number = roverTuning.turnBlend,
+  cornerReach: number = roverTuning.cornerReach,
   scienceStops: readonly RoverScienceDef[] = [],
   dailyMetres: (leg: number, length: number) => number = () => Number.POSITIVE_INFINITY,
   stowSeconds = 0,
@@ -183,23 +184,8 @@ export function buildRoverRoute(
   extraStops: readonly RoverScienceDef[] = [],
 ): RoverRoute {
   if (points.length < 2) throw new Error('rover route needs two points')
-  const cumulative = [0]
-  const headings: number[] = []
-  const lengths: number[] = []
-  for (let i = 1; i < points.length; i += 1) {
-    const dx = points[i].x - points[i - 1].x
-    const dz = points[i].z - points[i - 1].z
-    const length = Math.hypot(dx, dz)
-    lengths.push(length)
-    headings.push(headingYaw(dx, dz))
-    cumulative.push(cumulative[i - 1] + length)
-  }
-  const blends = points.map((_, i) => {
-    // The start turns one-sided, from the parked yaw onto the first leg.
-    if (i === 0) return Math.min(turnBlend * 2, lengths[0] / 2)
-    if (i === points.length - 1) return 0
-    return Math.min(turnBlend, lengths[i - 1] / 2, lengths[i] / 2)
-  })
+  const cumulative = lineCumulative(points)
+  const startTurn = Math.min(roverTuning.startTurn, cumulative[1] / 2)
 
   // The route doubles back after the pad, so each stop is searched for after the last.
   const stopVertices: number[] = []
@@ -253,8 +239,8 @@ export function buildRoverRoute(
   return {
     points,
     cumulative,
-    headings,
-    blends,
+    cornerReach,
+    startTurn,
     stopVertices,
     stopDistances,
     stops,
@@ -301,7 +287,7 @@ export const roverRoute: RoverRoute = buildRoverRoute(
   roverDriveLine,
   roverStops,
   roverPlacement.yaw,
-  roverTuning.turnBlend,
+  roverTuning.cornerReach,
   roverScienceStops,
   roverDailyMetres,
   roverTuning.stowSeconds,
@@ -1029,42 +1015,13 @@ function blendYaw(from: number, to: number, t: number): number {
   return from + wrapAngle(to - from) * s * s * (3 - 2 * s)
 }
 
-/** Index of the leg containing arc length `s`. */
-function legAt(route: RoverRoute, s: number): number {
-  let lo = 0
-  let hi = route.cumulative.length - 2
-  while (lo < hi) {
-    const mid = (lo + hi + 1) >> 1
-    if (route.cumulative[mid] <= s) lo = mid
-    else hi = mid - 1
-  }
-  return lo
-}
-
-/** World pose along the route. Corners swing the heading over a few metres either side. */
+/** World pose along the route: on the rounded line, facing the way it runs. By the pad it first swings out of its parked pose. */
 export function roverPoseAt(distance: number, route: RoverRoute = roverRoute): RoverPose {
   const total = route.cumulative[route.cumulative.length - 1]
   const s = Math.min(total, Math.max(0, distance))
-  const leg = legAt(route, s)
-  const a = route.points[leg]
-  const b = route.points[leg + 1]
-  const span = route.cumulative[leg + 1] - route.cumulative[leg]
-  const t = span > 0 ? (s - route.cumulative[leg]) / span : 0
-  let yaw = route.headings[leg]
-  const intoLeg = s - route.cumulative[leg]
-  const startBlend = route.blends[leg]
-  if (leg === 0 && intoLeg < startBlend) {
-    yaw = blendYaw(route.startYaw, route.headings[0], intoLeg / startBlend)
-  } else if (leg > 0 && intoLeg < startBlend) {
-    yaw = blendYaw(route.headings[leg - 1], route.headings[leg], (intoLeg + startBlend) / (2 * startBlend))
-  } else {
-    const endBlend = route.blends[leg + 1]
-    const toEnd = route.cumulative[leg + 1] - s
-    if (endBlend > 0 && toEnd < endBlend) {
-      yaw = blendYaw(route.headings[leg], route.headings[leg + 1], (endBlend - toEnd) / (2 * endBlend))
-    }
-  }
-  return { x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, yaw }
+  const { x, z, dx, dz } = roundPoint(route, s, route.cornerReach)
+  const along = headingYaw(dx, dz)
+  return { x, z, yaw: s < route.startTurn ? blendYaw(route.startYaw, along, s / route.startTurn) : along }
 }
 
 /** World pose of the rover: x east, z south, yaw for the model group. Includes any visit to Ginny off the route. */
@@ -1190,11 +1147,12 @@ export function wheelOverRock(offset: number, top: number, wheelRadius: number):
   return Math.max(0, top - drop)
 }
 
-/** Yaw change per metre along the route at `distance`, for steering the corner wheels. */
+/** Yaw change per metre of ground covered at `distance` on the route, for steering the corner wheels. */
 export function roverCurvature(distance: number, route: RoverRoute = roverRoute, span = 0.6): number {
-  const a = roverPoseAt(distance - span, route).yaw
-  const b = roverPoseAt(distance + span, route).yaw
-  return wrapAngle(b - a) / (2 * span)
+  const a = roverPoseAt(distance - span, route)
+  const b = roverPoseAt(distance + span, route)
+  const metres = Math.hypot(b.x - a.x, b.z - a.z)
+  return metres > 0 ? wrapAngle(b.yaw - a.yaw) / metres : 0
 }
 
 type Footprint = { side: number; front: number; back: number }
@@ -1216,6 +1174,8 @@ type YieldTuning = Pick<typeof roverTuning, 'yieldHalfWidth' | 'yieldGap' | 'yie
 
 /** Metres between the places along the track that yieldLimit tries Percy's outline at. */
 const sweepStep = 0.25
+/** Metres between the points yieldLimit looks for her along the track from. */
+const trackStep = 1
 
 /**
  * Farthest arc length the rover may reach without driving into Ginny, or Infinity.
@@ -1245,25 +1205,28 @@ export function yieldLimit(
   // otherwise land on the next leg's start, ahead of it.
   if (!standing && away < (tuning.yieldOnBody ?? roverTuning.yieldOnBody)) return Number.POSITIVE_INFINITY
   let limit = Number.POSITIVE_INFINITY
-  for (let leg = legAt(route, s0); leg < route.points.length - 1; leg += 1) {
-    const start = route.cumulative[leg]
-    if (start > s0 + lookahead) break
-    const a = route.points[leg]
-    const b = route.points[leg + 1]
+  const total = route.cumulative[route.cumulative.length - 1]
+  let b = centre
+  for (let start = s0; start < Math.min(total, s0 + lookahead); start += trackStep) {
+    const next = Math.min(total, start + trackStep)
+    const a = b
+    b = roverPoseAt(next, route)
     const dx = b.x - a.x
     const dz = b.z - a.z
     const lengthSq = dx * dx + dz * dz
     if (lengthSq <= 0) continue
     const t = Math.min(1, Math.max(0, ((craft.x - a.x) * dx + (craft.z - a.z) * dz) / lengthSq))
+    // Still coming nearer to her at the end of this piece: the next one has the nearest place.
+    if (t === 1 && next < total) continue
     const lateral = Math.hypot(a.x + dx * t - craft.x, a.z + dz * t - craft.z)
-    const s = start + t * Math.sqrt(lengthSq)
+    const s = start + t * (next - start)
     if (lateral > tuning.yieldHalfWidth || s <= s0 || s > s0 + lookahead) continue
     limit = Math.min(limit, s - tuning.yieldGap)
   }
   // Turning, its corners reach out past the track. Beside it, already close, it may
   // drive on as long as that brings it no nearer.
   const allowed = Math.min(roverTuning.yieldClear, gapNow) - 1e-3
-  const end = Math.min(route.cumulative[route.cumulative.length - 1], limit, s0 + Math.max(roverTuning.yieldSweep, reach))
+  const end = Math.min(total, limit, s0 + Math.max(roverTuning.yieldSweep, reach))
   for (let s = s0 + sweepStep; s < end + sweepStep; s += sweepStep) {
     if (roverGap(roverPoseAt(s, route), craft.x, craft.z) < allowed) return Math.min(limit, s - sweepStep)
   }

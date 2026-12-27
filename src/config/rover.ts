@@ -4,6 +4,7 @@
  * World metres from the pad: x east, z south.
  */
 import type { RockKeepOut } from '../game/rocks.ts'
+import { lineCumulative, roundPoint } from '../game/roundLine.ts'
 import { plan, roverRoutePlan, routeStops, type PlanPoint } from './map.ts'
 import { departures } from './departures.ts'
 import { areaName, percyHolds } from './holds.ts'
@@ -44,8 +45,14 @@ export const roverTuning = {
    */
   driveStartHour: 6.5,
   driveEndHour: 18,
-  /** Metres either side of a corner over which the heading swings to the next leg. */
-  turnBlend: 2.5,
+  /**
+   * Metres either side of a corner over which Percy rounds it (game/roundLine.ts). Longer gives
+   * wider bends, but strays further from the gentle ground plan-route.ts picked: map.test.ts
+   * checks the side slope along the rounded line, and 10 is already too steep in places.
+   */
+  cornerReach: 8,
+  /** Metres over which it swings out of its parked pose by the pad onto the first leg. */
+  startTurn: 5,
   /** Half the wheelbase and half the track, for sampling the ground tilt. */
   footHalfLength: 1.15,
   footHalfWidth: 1.1,
@@ -79,6 +86,8 @@ export const roverTuning = {
   yieldSweep: 6,
   /** Rock-free corridor radius along the track: half the rover's width plus a margin. */
   corridorRadius: 1.9,
+  /** A rounded corner this many metres off the planned one gets a rock-free corridor of its own. */
+  cornerCutFrom: 0.35,
   /** Past this many horizontal metres the HUD shows which way the rover is. */
   hintBeyond: 40,
   /** Rolling radius of the wheels, metres, for spinning them as it drives. */
@@ -276,11 +285,27 @@ export const roverDriveLine: readonly { x: number; z: number }[] = [
   ...roverRoutePlan.slice(1).map((point) => plan(point)),
 ]
 
+const corridor = (a: { x: number; z: number }, b: { x: number; z: number }): RockKeepOut =>
+  ({ kind: 'segment', ax: a.x, az: a.z, bx: b.x, bz: b.z, radius: roverTuning.corridorRadius, loose: true })
+
+/** The ways across the inside of the sharper corners, where rounding takes Percy well off the straight line. */
+function cornerCuts(): RockKeepOut[] {
+  const line = { points: roverDriveLine, cumulative: lineCumulative(roverDriveLine) }
+  const at = (s: number) => roundPoint(line, s, roverTuning.cornerReach)
+  const step = 2
+  return line.cumulative.slice(1, -1).flatMap((corner, i) => {
+    const vertex = roverDriveLine[i + 1]
+    const middle = at(corner)
+    if (Math.hypot(middle.x - vertex.x, middle.z - vertex.z) < roverTuning.cornerCutFrom) return []
+    return [-2, -1, 0, 1].map((k) => corridor(at(corner + k * step), at(corner + (k + 1) * step)))
+  })
+}
+
 /** Rocks kept off the rover's driving line. Pebbles and cobbles may still lie under the wheels. */
-export const routeKeepOuts: readonly RockKeepOut[] = roverDriveLine.slice(1).map((b, index) => {
-  const a = roverDriveLine[index]
-  return { kind: 'segment', ax: a.x, az: a.z, bx: b.x, bz: b.z, radius: roverTuning.corridorRadius, loose: true }
-})
+export const routeKeepOuts: readonly RockKeepOut[] = [
+  ...roverDriveLine.slice(1).map((b, index) => corridor(roverDriveLine[index], b)),
+  ...cornerCuts(),
+]
 
 /** Percy's arm in the scene: how fast its joints turn and where it works. */
 export const roverArmTuning = {

@@ -45,6 +45,8 @@ Switches back to the old behaviour, kept in the code: `roverPadTuning.useFromPad
 
 ## Wheel tracks
 
+The route is planned as straight pieces, and Percy drives it with every corner rounded into a bend (`src/game/roundLine.ts`, `roverTuning.cornerReach`), always facing the way it is going. Only the turn out of its parked pose by the pad is made nearly on the spot. Distances are still measured along the straight pieces, so how much is rounded can change without moving a stop or a save.
+
 Percy leaves two ruts behind it, up to its front wheels (`src/game/wheelTracks.ts`, `src/scene/wheelTrackNodes.ts`). It drives one fixed line, so they follow from its distance alone: nothing is saved, and a restart that puts Percy back takes them back. The terrain's vertices say where they lie along and across the line and the ground's shader draws them: packed dark soil, cleat marks close up, two thin lines from the air, fainter on bare rock and a little fainter with age. They lead to Percy, so they are worth following.
 
 ## Science stops
