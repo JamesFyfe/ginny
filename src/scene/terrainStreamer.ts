@@ -1,11 +1,11 @@
-import { BufferAttribute, BufferGeometry, Mesh, type Group, type Material } from 'three'
+import { BufferAttribute, BufferGeometry, Group, Mesh, type Material } from 'three'
 import { shadowLayers } from '../config/graphics.ts'
 import { playArea } from '../config/playArea.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { storeHeightTile } from '../game/heightTiles.ts'
 import { createTerrain, isSandChunk } from '../game/terrain.ts'
 import { cutLedges } from '../game/strataMesh.ts'
-import { failLoading } from '../state/loading.ts'
+import { failLoading, useLoading } from '../state/loading.ts'
 import {
   buildChunk,
   chunkDistance,
@@ -55,7 +55,7 @@ const syncBudget = 6
  */
 export class TerrainStreamer {
   private readonly slots = new Map<string, Slot>()
-  private readonly workers: { worker: Worker; busy: Slot | null }[] = []
+  private readonly workers: { worker: Worker; jobs: number }[] = []
   private readonly sampler = createTerrain(terrainTuning)
   private last: Point | null = null
   private lastHide = -1
@@ -63,10 +63,11 @@ export class TerrainStreamer {
   private inlinePending = false
   private disposed = false
 
-  private readonly group: Group
-  private readonly material: Material
+  private group: Group
+  private material: Material | undefined
 
-  constructor(group: Group, material: Material) {
+  /** Without a scene to go in yet, chunks collect in a group of their own until `show`. */
+  constructor(group = new Group(), material?: Material) {
     this.group = group
     this.material = material
     for (const spec of chunkGrid(playArea.bounds)) {
@@ -88,15 +89,25 @@ export class TerrainStreamer {
     const count = Math.max(1, Math.min(3, (navigator.hardwareConcurrency ?? 2) - 1))
     for (let index = 0; index < count; index += 1) {
       const worker = new Worker(new URL('./terrainWorker.ts', import.meta.url), { type: 'module' })
-      const entry = { worker, busy: null as Slot | null }
+      const entry = { worker, jobs: 0 }
       worker.onmessage = (event: MessageEvent<ChunkArrays>) => {
-        entry.busy = null
+        entry.jobs -= 1
         this.receive(event.data)
         this.dispatch()
       }
       worker.onerror = failLoading
       this.workers.push(entry)
     }
+  }
+
+  /** Moves everything built so far, and to come, into this group with this material. */
+  show(group: Group, material: Material): void {
+    if (group === this.group && material === this.material) return
+    const built = [...this.group.children]
+    this.group = group
+    this.material = material
+    for (const mesh of built) (mesh as Mesh).material = material
+    if (built.length > 0) group.add(...built)
   }
 
   /** Call every frame with the camera's world position and the distance past which nothing shows. */
@@ -162,14 +173,14 @@ export class TerrainStreamer {
   }
 
   private dispatch() {
-    const idle = this.workers.filter((entry) => !entry.busy)
-    if (idle.length === 0) return
-    const queue = this.queue()
-    for (let index = 0; index < idle.length && index < queue.length; index += 1) {
-      const slot = queue[index]
-      const entry = idle[index]
+    // Behind the loading screen the workers get everything at once. See RockStreamer.
+    const depth = useLoading.getState().open ? 1 : Number.POSITIVE_INFINITY
+    if (!this.workers.some((entry) => entry.jobs < depth)) return
+    for (const slot of this.queue()) {
+      const entry = this.workers.reduce((least, next) => (next.jobs < least.jobs ? next : least))
+      if (entry.jobs >= depth) return
       slot.pending = slot.wanted
-      entry.busy = slot
+      entry.jobs += 1
       const request: ChunkRequest = { ix: slot.spec.ix, iz: slot.spec.iz, lod: slot.wanted }
       entry.worker.postMessage(request)
     }
@@ -260,4 +271,32 @@ export class TerrainStreamer {
     }
     return counts
   }
+}
+
+let shared: TerrainStreamer | null = null
+let letGo: ReturnType<typeof setTimeout> | undefined
+
+/** Starts on the ground round a point before there is a scene to draw it in. Terrain.tsx takes it from there. */
+export function startTerrain(camera: Point, hideBeyond: number): void {
+  // Without workers it would hold up the page instead.
+  if (typeof Worker === 'undefined') return
+  shared ??= new TerrainStreamer()
+  shared.update(camera, hideBeyond)
+}
+
+/** The streamer already at work, or a new one, drawing into this group. Give it back with releaseTerrain. */
+export function takeTerrain(group: Group, material: Material): TerrainStreamer {
+  clearTimeout(letGo)
+  shared ??= new TerrainStreamer(group, material)
+  shared.show(group, material)
+  return shared
+}
+
+/** Stops the streamer, unless it is taken again at once, as React does in development. */
+export function releaseTerrain(): void {
+  clearTimeout(letGo)
+  letGo = setTimeout(() => {
+    shared?.dispose()
+    shared = null
+  })
 }

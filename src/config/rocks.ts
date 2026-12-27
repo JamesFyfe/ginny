@@ -140,6 +140,12 @@ export const rockStream: { tiers: readonly { reach: number; keep: number; roles:
 }
 
 /**
+ * Workers that scatter rocks. Behind the loading screen more of them share the work, as long as
+ * `spareCores` are left for the page, the graphics and the terrain workers.
+ */
+export const rockWorkers = { playing: 2, loading: 6, spareCores: 4 } as const
+
+/**
  * What the stones are, after Mastcam-Z's Jezero and Mastcam's Gale: dark grey lava blocks,
  * brown and rusty ones, and pale lake beds. sRGB, before dust.
  */

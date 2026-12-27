@@ -1,4 +1,4 @@
-import { rockArea, rockAssets, rockStream } from '../config/rocks.ts'
+import { rockArea, rockAssets, rockStream, rockWorkers } from '../config/rocks.ts'
 import { rockKeepOuts } from '../config/keepOuts.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import {
@@ -14,7 +14,7 @@ import {
   type RockTier,
 } from '../game/rockChunks.ts'
 import type { RockBounds } from '../game/rocks.ts'
-import { failLoading } from '../state/loading.ts'
+import { failLoading, useLoading } from '../state/loading.ts'
 import { buildVariants, keepRoles, type RockVariantData } from './rockInstances.ts'
 import type { RockChunkReply, RockChunkRequest } from './rockWorker.ts'
 
@@ -72,7 +72,9 @@ export function pickRockTier(distance: number, current = -1): RockTier {
 export class RockStreamer {
   readonly field: RockField
   private readonly slots = new Map<string, Slot>()
-  private readonly workers: { worker: Worker; busy: Slot | null }[] = []
+  private readonly workers: { worker: Worker; jobs: number }[] = []
+  /** Workers kept once the game is open. The rest only help behind the loading screen. */
+  private readonly keepWorkers: number = 0
   private changed = false
   private needsDispatch = false
   private picked = false
@@ -82,12 +84,16 @@ export class RockStreamer {
   constructor(area: RockBounds = rockArea) {
     this.field = rockField(terrainTuning, rockAssets, rockKeepOuts, area)
     if (typeof Worker === 'undefined') return
-    const count = Math.max(1, Math.min(2, (navigator.hardwareConcurrency ?? 2) - 2))
+    const cores = navigator.hardwareConcurrency ?? 2
+    this.keepWorkers = Math.max(1, Math.min(rockWorkers.playing, cores - 2))
+    const count = useLoading.getState().open
+      ? this.keepWorkers
+      : Math.max(this.keepWorkers, Math.min(rockWorkers.loading, cores - rockWorkers.spareCores))
     for (let index = 0; index < count; index += 1) {
       const worker = new Worker(new URL('./rockWorker.ts', import.meta.url), { type: 'module' })
-      const entry = { worker, busy: null as Slot | null }
+      const entry = { worker, jobs: 0 }
       worker.onmessage = (event: MessageEvent<RockChunkReply>) => {
-        entry.busy = null
+        entry.jobs -= 1
         const { ix, iz, tier, rocks, variants } = event.data
         this.receive({ ix, iz, tier, rocks: unpackRocks(rocks) }, variants)
         this.dispatch()
@@ -121,6 +127,7 @@ export class RockStreamer {
 
   /** Sends work to idle workers, or scatters inline without them. True when the loaded set changed since the last call. */
   update(): boolean {
+    if (this.workers.length > this.keepWorkers && useLoading.getState().open) this.retire()
     if (this.needsDispatch) {
       this.needsDispatch = false
       if (this.workers.length > 0) this.dispatch()
@@ -178,16 +185,27 @@ export class RockStreamer {
 
   private dispatch() {
     if (this.disposed) return
-    const idle = this.workers.filter((entry) => !entry.busy)
-    if (idle.length === 0) return
-    const queue = this.queue()
-    for (let index = 0; index < idle.length && index < queue.length; index += 1) {
-      const slot = queue[index]
-      const entry = idle[index]
+    // Behind the loading screen everything is wanted, and the main thread is too busy building the
+    // scene to keep handing out work, so the workers get all of it at once. Afterwards a job waits
+    // here until a worker is free, as the camera may no longer want it by then.
+    const depth = useLoading.getState().open ? 1 : Number.POSITIVE_INFINITY
+    if (!this.workers.some((entry) => entry.jobs < depth)) return
+    for (const slot of this.queue()) {
+      const entry = this.workers.reduce((least, next) => (next.jobs < least.jobs ? next : least))
+      if (entry.jobs >= depth) return
       slot.pending = slot.wanted
-      entry.busy = slot
+      entry.jobs += 1
       const request: RockChunkRequest = { ix: slot.ix, iz: slot.iz, tier: slot.wanted }
       entry.worker.postMessage(request)
+    }
+  }
+
+  /** Lets go of the extra workers the loading screen had, each once it has nothing left to do. */
+  private retire() {
+    for (let index = this.workers.length - 1; index >= this.keepWorkers; index -= 1) {
+      if (this.workers[index].jobs > 0) continue
+      this.workers[index].worker.terminate()
+      this.workers.splice(index, 1)
     }
   }
 
@@ -228,4 +246,32 @@ export class RockStreamer {
     const loaded = slot.loaded
     if (loaded && loaded.tier < slot.wanted) this.load(slot, loaded.tier, loaded.variants)
   }
+}
+
+let shared: RockStreamer | null = null
+let letGo: ReturnType<typeof setTimeout> | undefined
+
+/** Starts on the rocks round a point before there is a scene to draw them in. Rocks.tsx takes it from there. */
+export function startRocks(around: Point): void {
+  // Without workers it would hold up the page instead.
+  if (typeof Worker === 'undefined') return
+  shared ??= new RockStreamer()
+  shared.repick(around)
+  shared.update()
+}
+
+/** The streamer already at work, or a new one. Give it back with releaseRocks. */
+export function takeRocks(): RockStreamer {
+  clearTimeout(letGo)
+  shared ??= new RockStreamer()
+  return shared
+}
+
+/** Stops the streamer, unless it is taken again at once, as React does in development. */
+export function releaseRocks(): void {
+  clearTimeout(letGo)
+  letGo = setTimeout(() => {
+    shared?.dispose()
+    shared = null
+  })
 }

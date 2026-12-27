@@ -23,7 +23,7 @@ import type { RockVariantData } from './rockInstances.ts'
 import { rockFullGeometry, rockLodGeometries } from './rockLodGeometry.ts'
 import { rockBatchGeometry, scatterRockMaterial } from './rockMaterial.ts'
 import { RockVisibility } from './rockVisibility.ts'
-import { RockStreamer, type LoadedRockChunk } from './rockStreamer.ts'
+import { releaseRocks, takeRocks, type LoadedRockChunk, type RockStreamer } from './rockStreamer.ts'
 import { failLoading, reportLoading, useLoading } from '../state/loading.ts'
 
 const urls = rockAssets.map((asset) => modelUrl(asset.file))
@@ -73,12 +73,11 @@ export function Rocks({ quality }: RocksProps) {
   }, [sources])
 
   useEffect(() => {
-    const next = new RockStreamer()
-    streamer.current = next
+    streamer.current = takeRocks()
     lastPick.current.set(NaN, NaN, NaN)
     return () => {
-      next.dispose()
-      if (streamer.current === next) streamer.current = null
+      streamer.current = null
+      releaseRocks()
     }
   }, [])
 
