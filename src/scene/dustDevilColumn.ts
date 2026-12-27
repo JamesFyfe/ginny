@@ -36,6 +36,7 @@ import { MeshBasicNodeMaterial, type Node } from 'three/webgpu'
 import { dustDevilLook, dustDevilTuning } from '../config/urgent.ts'
 import { sharedBillows } from './dustNoise.ts'
 import { hazeShare, skyBase, skyUniforms, viewDirection } from './skyNodes.ts'
+import { sharedUniform } from './sharedUniform.ts'
 
 /**
  * The dust devil's column: a slender funnel of dust, hollow down the middle, marched
@@ -55,15 +56,15 @@ const skirtTop = look.skirt.height * 3.2
 
 /** Written each frame by DustDevil.tsx. */
 export const devilUniforms = {
-  foot: uniform(new Vector3()),
+  foot: sharedUniform(new Vector3()),
   /** Horizontal unit vector its top leans along. */
-  toward: uniform(new Vector2(1, 0)),
+  toward: sharedUniform(new Vector2(1, 0)),
   /** 0 when there is none. */
-  strength: uniform(0),
+  strength: sharedUniform(0),
   /** Real seconds since it formed. */
-  time: uniform(0),
+  time: sharedUniform(0),
   /** Daylight on it. */
-  light: uniform(1),
+  light: sharedUniform(1),
 }
 
 const u = devilUniforms

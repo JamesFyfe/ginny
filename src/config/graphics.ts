@@ -123,6 +123,8 @@ export const shadowLayers = {
   near: 5,
   ginny: 6,
   percy: 7,
+  /** Percy's shadow in fewer, joined shapes (src/scene/joinRigid.ts). Only Percy's shadow map sees them. */
+  percyShadow: 8,
 } as const
 
 /**

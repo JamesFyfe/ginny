@@ -64,6 +64,7 @@ import { poseChassis, rigChassis, type Chassis, type ChassisDrive } from './rove
 import { animateDeckPad, fitDeckPad, type DeckPad } from './deckPad.ts'
 import { animateSampleRack, fitSampleRack } from './sampleRack.ts'
 import { markCraftShadows } from './craftShadows.ts'
+import { castJoined, heldObjects, joinRigid, shadowShapes, type ShadowShapes } from './joinRigid.ts'
 import { softGlow } from './glow.ts'
 import { reportLoading } from '../state/loading.ts'
 
@@ -97,6 +98,7 @@ export function Rover() {
   const rig = useMemo(() => rigFor(scene, padParts, rackParts), [scene, padParts, rackParts])
   useLayoutEffect(() => {
     markCraftShadows(scene, shadowLayers.percy)
+    castJoined(rig.shadows, shadowLayers.percyShadow)
   }, [scene, rig])
   // The gripper brings copies of Ginny's own parts.
   useEffect(() => {
@@ -276,6 +278,8 @@ type Antenna = { node: Object3D; rest: Quaternion; servo: Servo; goal: number; n
 
 type Rig = {
   root: Object3D
+  /** What casts Percy's shadow, in place of the model's own meshes. */
+  shadows: ShadowShapes
   chassis: Chassis | null
   /** What the running gear was last given, reused every frame. */
   drive: ChassisDrive
@@ -311,6 +315,7 @@ function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
   plainGlass(root)
   const rig: Rig = {
     root,
+    shadows: { shapes: [], covered: [] },
     chassis: rigChassis(root),
     drive: { driven: 0, turned: 0, curvature: 0, turnBlend: 0, offsets: [0, 0, 0, 0, 0, 0], lean: 0, slip: [0, 0, 0, 0, 0, 0] },
     last: { distance: roverLive.distance, turnSpin: roverLive.turnSpin },
@@ -332,6 +337,10 @@ function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
     wheelCarry: { value: 0 },
     slipCarry: { value: 0 },
   }
+  // Whatever the rig holds may move. The rest is joined up, to draw in far fewer calls.
+  const held = heldObjects(rig)
+  joinRigid(root, held)
+  rig.shadows = shadowShapes(root, held)
   root.userData.percyRig = rig
   return rig
 }

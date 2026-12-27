@@ -169,7 +169,7 @@ Hard beds stand out as ledges broken along joints, and soft ones wear back. Few 
 
 - **Relief** (`src/scene/strataRelief.ts`): the ground's shader follows each line of sight into the wall, so ledges hide what is behind them, and looks toward the sun for the shadows they throw. `strataSteps` in `src/config/graphics.ts` sets how finely. `src/scene/strataTexture.ts` draws the beds, joints and fallen blocks.
 - **Ledges** (`src/game/strataMesh.ts`): near cliffs are cut along the bolder beds in the terrain worker, so they step against the sky. Only the drawn mesh changes; collisions, landings and Percy's route use the smooth surface.
-- The ground's shader is at the limit of 16 textures. The beds share an array texture with the broken rock of `cliffTexture.ts`.
+- A shader can read 16 textures at most, and in Quality the ground's reads 15. Past the limit the ground is not drawn at all. The beds share an array texture with the broken rock of `cliffTexture.ts`, and the ripples, bedrock and lava ropes share another (`src/scene/groundTiles.ts`).
 
 ## Ground texture
 

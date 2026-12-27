@@ -19,7 +19,7 @@ import { modelUrl } from '../config/models.ts'
 import { rockAssets, rockLod, rockLodSettings } from '../config/rocks.ts'
 import { bucketByDistance } from '../game/rockLod.ts'
 import { rockChunkDistance } from '../game/rockChunks.ts'
-import type { RockVariantData } from './rockInstances.ts'
+import { rockBall, type RockBall, type RockVariantData } from './rockInstances.ts'
 import { rockFullGeometry, rockLodGeometries } from './rockLodGeometry.ts'
 import { rockBatchGeometry, scatterRockMaterial } from './rockMaterial.ts'
 import { RockVisibility } from './rockVisibility.ts'
@@ -123,6 +123,10 @@ export function Rocks({ quality }: RocksProps) {
     }
   }, [batches])
 
+  /** How far each asset's mesh goes from its origin, and the ball round each chunk's rocks. */
+  const reaches = useMemo(() => fulls.map(reachOf), [fulls])
+  const balls = useMemo(() => new WeakMap<LoadedRockChunk, RockBall>(), [])
+
   useFrame((state) => {
     const stream = streamer.current
     const root = group.current
@@ -138,7 +142,12 @@ export function Rocks({ quality }: RocksProps) {
     const sun = shadows ? state.scene.getObjectByName('sun') : null
     if (!visibility.update(state.camera, sun instanceof DirectionalLight ? sun : null, changed || dirty.current)) return
     dirty.current = false
-    const chunks = stream.loaded()
+    // Whole chunks behind the camera go first: looking through their rocks one by one was most of the work.
+    const chunks = stream.loaded().filter((chunk) => {
+      let ball = balls.get(chunk)
+      if (!ball) balls.set(chunk, (ball = rockBall(chunk.variants, reaches)))
+      return visibility.mayInclude(ball)
+    })
     // Restore distant silhouettes as the onboard camera magnifies them.
     const zoom = state.camera instanceof PerspectiveCamera
       ? Math.tan(cameraTuning.fov * Math.PI / 360) / Math.tan(state.camera.fov * Math.PI / 360)
@@ -159,6 +168,11 @@ export function Rocks({ quality }: RocksProps) {
 const scratch = Array.from({ length: levelCount }, () => new Int32Array(1024))
 const counts = new Int32Array(levelCount)
 
+function reachOf(geometry: BufferGeometry): number {
+  const bounds = geometry.boundingSphere!
+  return bounds.radius + bounds.center.length()
+}
+
 /** Gathers every loaded instance of one asset into its level meshes. */
 function fillBatch(
   meshes: (InstancedMesh | null)[],
@@ -172,8 +186,7 @@ function fillBatch(
   visibility: RockVisibility,
 ) {
   const totals = new Array<number>(levelCount).fill(0)
-  const bounds = geometries[0].boundingSphere!
-  const radius = bounds.radius + bounds.center.length()
+  const radius = reachOf(geometries[0])
   const reach = limits[limits.length - 1]
   for (const chunk of chunks) {
     const data = chunk.variants[asset]

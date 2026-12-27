@@ -10,8 +10,9 @@ import { wheelTracks } from './wheelTrackNodes.ts'
 import { bedTilt, contactReach, contacts, contactWaves, gorges, lavaFadeIn, lavaFill, riverFoot, strataWaves } from '../game/strata.ts'
 import { strataRelief } from './strataRelief.ts'
 import { hillMap } from './hillTexture.ts'
-import { lavaMap, lavaTexture } from './lavaTexture.ts'
-import { driftTexture, lakeTexture, sandTexture } from './lakeTexture.ts'
+import { lavaMap } from './lavaTexture.ts'
+import { sandTexture } from './lakeTexture.ts'
+import { groundTiles } from './groundTiles.ts'
 
 /**
  * Dust and sand hardly shine. The standard material gives everything the gloss of smooth
@@ -72,8 +73,9 @@ export function terrainMaterial(grain: Texture) {
   const footprint = max(p.dFdx().length(), p.dFdy().length()).toVar()
   // Hard beds stand out of steep rock and the soft ones between wear back.
   // Stretches of wall are worn smooth, or dusted over, and hardly show them.
-  const drifts = driftTexture()
-  const worn = texture(drifts, vec2(p.x.add(p.z.mul(0.7)), p.y.mul(2.3).add(p.z.mul(0.4))).div(211)).a
+  const tiles = groundTiles()
+  const { drifts, detail, ropes } = tiles
+  const worn = drifts(vec2(p.x.add(p.z.mul(0.7)), p.y.mul(2.3).add(p.z.mul(0.4))).div(211)).a
   const steep = float(1).sub(smoothstep(0.5, 0.86, facing.y)).mul(canyon).mul(mix(0.5, 1, smoothstep(0.3, 0.5, worn)))
   // The lava over the river beds thins out westward in tongues. Round the tube's mouth it fills an old valley.
   const lip = plan(mapLayout.tube.points[1])
@@ -90,13 +92,14 @@ export function terrainMaterial(grain: Texture) {
   // The rock seen at this pixel lies behind the drawn surface.
   const r = p.add(ledges.shift).toVar()
   // That rock jumps back at the edge of each ledge. Pick the mip level by the drawn surface, which does not.
-  const behind = (map: Texture, uv: (at: typeof r) => Node<'vec2'>) =>
-    texture(map, uv(r)).grad(uv(p.toVar()).dFdx(), uv(p.toVar()).dFdy())
+  const behind = (map: (uv: Node<'vec2'>) => ReturnType<typeof detail>, uv: (at: typeof r) => Node<'vec2'>) =>
+    map(uv(r)).grad(uv(p.toVar()).dFdx(), uv(p.toVar()).dFdy())
+  const grains = (uv: Node<'vec2'>) => texture(grain, uv)
   // Grit runs along each wall, not down it at a slant.
   const alongZ = abs(facing.x).greaterThan(abs(facing.z))
   const upright = facing.y.lessThan(0.6)
   const gritUv = (at: typeof r) => select(upright, vec2(select(alongZ, at.z, at.x), at.y.negate()), vec2(p.x.add(p.z.mul(0.41)), p.z.sub(p.y)))
-  const grit = behind(grain, (at) => gritUv(at).mul(0.081)).r
+  const grit = behind(grains, (at) => gritUv(at).mul(0.081)).r
 
   const lake = smoothstep(-1100, -950, p.x).mul(float(1).sub(smoothstep(350, 500, p.x)))
     .mul(smoothstep(-1150, -1000, p.z)).mul(float(1).sub(smoothstep(300, 450, p.z)))
@@ -119,21 +122,17 @@ export function terrainMaterial(grain: Texture) {
   // The lava hills west of it carry a thinner cover of the same rubble.
   const rubble = max(mons, smoothstep(3080, 3420, p.x).mul(float(1).sub(smoothstep(1900, 2300, away.length()))).mul(0.6))
   const soil = sandTexture()
-  const detail = lakeTexture()
-  const ropes = lavaTexture()
   const flows = lavaMap()
   material.addEventListener('dispose', () => {
-    drifts.dispose()
+    tiles.dispose()
     soil.dispose()
-    detail.dispose()
     ledges.dispose()
-    ropes.dispose()
     flows.texture.dispose()
     hills.texture.dispose()
   })
   // Overlap rotated noise fields at unrelated scales. The broad fields
   // displace the shorter ones, so individual tiles never line up in rows.
-  const field = (uv: typeof p.xz) => texture(drifts, uv).a.sub(0.5)
+  const field = (uv: typeof p.xz) => drifts(uv).a.sub(0.5)
   const rotated = vec2(p.x.mul(0.8).add(p.z.mul(0.6)), p.z.mul(0.8).sub(p.x.mul(0.6)))
   const basin = field(rotated.div(vec2(983, 1463)))
   const ridge = field(p.xz.div(613).add(basin.mul(0.13)))
@@ -147,12 +146,12 @@ export function terrainMaterial(grain: Texture) {
   const fine = mix(texture(soil, fineUv).a, 0.5, smoothstep(0.03, 0.15, footprint))
   const weights = facing.mul(facing)
   const bedX = behind(detail, (at) => at.zy.div(13))
-  const bedY = texture(detail, uv.div(13))
+  const bedY = detail(uv.div(13))
   const bedZ = behind(detail, (at) => at.xy.div(13))
   const bed = bedX.mul(weights.x).add(bedY.mul(weights.y)).add(bedZ.mul(weights.z))
   const bedDetail = float(1).sub(smoothstep(0.5, 2.2, footprint))
   const crust = mix(vec4(0.5, 0.5, 0.52, 0.5), bed, bedDetail)
-  const drift = texture(detail, uv.div(71)).a.sub(0.5)
+  const drift = detail(uv.div(71)).a.sub(0.5)
   // Dust pools on gentler slopes, broken up by tongues of exposed rock.
   const bare = smoothstep(0.026, 0.16, float(1).sub(facing.y).add(crust.a.sub(0.5).mul(0.19)).add(drift.mul(0.11)))
   const dust = drift.mul(0.65).add(crust.a.sub(0.5).mul(0.6))
@@ -170,7 +169,7 @@ export function terrainMaterial(grain: Texture) {
     .add(crust.a.sub(0.5).mul(0.42))).mul(loose).mul(float(1).sub(sink.mul(0.8)))
   const pavement = max(flats, blocks)
   const dark = smoothstep(-0.12, 0.18, sediment.add(bowl.mul(0.08)).add(sink.mul(0.16))).mul(loose).mul(float(1).sub(pavement))
-  const ripples = texture(drifts, uv.div(12))
+  const ripples = drifts(uv.div(12))
   const rippleWeight = max(dark.mul(0.74), sink.mul(0.6)).mul(bedDetail)
   const cover = float(1).sub(max(bare, pavement)).mul(mix(0.65, 1, outcrop)).mul(float(1).sub(dark.mul(mix(0.78, 0.4, sink))))
   const chips = float(0.82).sub(dust.mul(1.4)).clamp(0.24, 1.1).mul(cover)
@@ -205,7 +204,7 @@ export function terrainMaterial(grain: Texture) {
   const blocky = ledges.shade.sub(0.5).mul(0.5).add(ledges.out.sub(0.6).mul(0.16)).mul(steep)
   // A coarser pass keeps fragments visible from the opposite bank.
   // Warp it with the dust fields and thin it out on the sandy floor.
-  const fragments = behind(grain, (at) => gritUv(at).add(vec2(sheet, patch).mul(9)).div(53)).r
+  const fragments = behind(grains, (at) => gritUv(at).add(vec2(sheet, patch).mul(9)).div(53)).r
   const scatter = slope.mul(0.65).add(0.35).mul(drift.add(0.85))
   const relief = grit.sub(0.69).mul(2.1).mul(slope).add(blocky)
     .add(fragments.sub(0.70).mul(3.6).mul(scatter))
@@ -213,10 +212,10 @@ export function terrainMaterial(grain: Texture) {
   // Blocks and rubble at several sizes, so the slope stays rough from across the
   // foothills. The tiles are stretched and turned apart to hide their repeats.
   const heap = rotated.add(vec2(p.y.mul(0.6), p.y.mul(-0.8))).add(vec2(sheet, patch).mul(37))
-  const blocksWide = texture(detail, heap.div(vec2(131, 173)))
-  const nearX = texture(detail, p.zy.div(vec2(47, 41)))
-  const nearY = texture(detail, p.xz.add(vec2(patch, sheet).mul(19)).div(vec2(47, 41)))
-  const nearZ = texture(detail, p.xy.div(vec2(47, 41)))
+  const blocksWide = detail(heap.div(vec2(131, 173)))
+  const nearX = detail(p.zy.div(vec2(47, 41)))
+  const nearY = detail(p.xz.add(vec2(patch, sheet).mul(19)).div(vec2(47, 41)))
+  const nearZ = detail(p.xy.div(vec2(47, 41)))
   const near = nearX.b.mul(weights.x).add(nearY.b.mul(weights.y)).add(nearZ.b.mul(weights.z)).sub(0.53)
   // Sheets seen from above smear down a cliff, so leave those faces to the projected rock.
   const clinker = blocksWide.b.sub(0.53).mul(0.95).add(fragments.sub(0.7).mul(1.5)).add(grit.sub(0.69).mul(0.9))
@@ -225,8 +224,8 @@ export function terrainMaterial(grain: Texture) {
   const flow = texture(flows.texture, p.xz.sub(vec2(flows.minX, flows.minZ)).div(vec2(flows.sizeX, flows.sizeZ)))
   const reach = flow.ba.length()
   const frozen = smoothstep(0.2, 0.42, reach)
-  const rope = texture(ropes, flow.rg)
-  const ropeFar = texture(ropes, flow.rg.mul(0.37))
+  const rope = ropes(flow.rg)
+  const ropeFar = ropes(flow.rg.mul(0.37))
   // Dust and sand lie over most of a lava plain, and overlap a flow's margins in tongues. Rock
   // shows on its swells and humps and on slopes, and the crests of its ropes come through first.
   const crests = rope.b.sub(0.5).mul(0.3).add(ropeFar.b.sub(0.5).mul(0.3)).add(stone.mul(0.42)).mul(bedDetail.mul(0.7).add(0.3))
@@ -238,7 +237,7 @@ export function terrainMaterial(grain: Texture) {
   // The volcano's slopes are loose cinder. It creeps downhill in faint streaks, round broken ribs of lava.
   const turn = atan(south, east.negate()).div(2 * Math.PI)
   const run = away.length()
-  const streaks = (turns: number, length: number) => texture(drifts, vec2(turn.mul(turns).add(sheet.mul(0.12)), run.div(length)))
+  const streaks = (turns: number, length: number) => drifts(vec2(turn.mul(turns).add(sheet.mul(0.12)), run.div(length)))
     .level(log2(footprint.mul(512 * turns / (2 * Math.PI)).div(run.max(80)).max(1))).a.sub(0.5)
   const creep = streaks(11, 3900).mul(0.6).add(streaks(37, 1700).mul(0.6)).toVar()
   const ribs = smoothstep(0.05, 0.24, patch.mul(0.7).add(drift.mul(0.5)).sub(creep.mul(0.8)).add(face.mul(0.3))).mul(mons)

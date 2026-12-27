@@ -39,6 +39,29 @@ const noRocks: RockVariantData = {
   grid: buildLodGrid(new Float32Array(0), new Float32Array(0), new Float32Array(0), rockLodSettings.cell),
 }
 
+/** A ball round every rock in the chunk, as drawn, to pass over the whole chunk when none of it can be seen. */
+export type RockBall = { x: number; y: number; z: number; radius: number }
+
+/** `reaches` is how far each asset's mesh goes from its origin, at full size. */
+export function rockBall(variants: readonly RockVariantData[], reaches: readonly number[]): RockBall {
+  const low = [Infinity, Infinity, Infinity]
+  const high = [-Infinity, -Infinity, -Infinity]
+  let reach = 0
+  variants.forEach(({ count, maxScale, grid }, asset) => {
+    if (count === 0) return
+    reach = Math.max(reach, reaches[asset] * maxScale)
+    ;[grid.xs, grid.ys, grid.zs].forEach((values, axis) => {
+      for (const value of values) {
+        if (value < low[axis]) low[axis] = value
+        if (value > high[axis]) high[axis] = value
+      }
+    })
+  })
+  if (low[0] > high[0]) return { x: 0, y: 0, z: 0, radius: 0 }
+  const half = low.map((value, axis) => (high[axis] - value) / 2)
+  return { x: low[0] + half[0], y: low[1] + half[1], z: low[2] + half[2], radius: Math.hypot(...half) + reach }
+}
+
 /** The same variants with only these roles left. Shares the kept arrays, so it costs nothing. */
 export function keepRoles(variants: readonly RockVariantData[], roles: readonly RockRole[] | null): RockVariantData[] {
   return variants.map((variant, asset) => (!roles || roles.includes(rockAssets[asset].role) ? variant : noRocks))

@@ -1,5 +1,6 @@
 import { Frustum, Matrix4, Quaternion, Sphere, Vector3, type Camera, type DirectionalLight } from 'three'
 import { rockLodSettings } from '../config/rocks.ts'
+import type { RockBall } from './rockInstances.ts'
 
 // Leave room for the camera to turn between instance buffer uploads.
 const turn = Math.PI / 36
@@ -37,6 +38,12 @@ export class RockVisibility {
     }
     this.shadow = sun?.shadow.getFrustum() ?? null
     return true
+  }
+
+  /** Whether `includes` could be true of anything inside this ball. */
+  mayInclude({ x, y, z, radius }: RockBall) {
+    // Its far side may be further from the camera than its middle, where the margin for turning is wider.
+    return this.includes(x, y, z, radius * (1 + turnMargin))
   }
 
   includes(x: number, y: number, z: number, radius: number) {

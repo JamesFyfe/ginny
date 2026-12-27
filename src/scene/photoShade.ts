@@ -1,9 +1,10 @@
-import { clamp, float, length, mix, screenSize, screenUV, uniform, vec2 } from 'three/tsl'
+import { clamp, float, length, mix, screenSize, screenUV, vec2 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { nightPhotoTuning, type PhotoExposure } from './photo.ts'
+import { sharedUniform } from './sharedUniform.ts'
 
-const dark = uniform(0)
-const lit = uniform(0)
+const dark = sharedUniform(0)
+const lit = sharedUniform(0)
 
 /**
  * The night exposure of the frame being kept as a photo (PhotoCapture.tsx), or null for a
