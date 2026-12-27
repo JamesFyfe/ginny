@@ -13,7 +13,7 @@ export type QualityPreset = {
   summary: string
   /** Highest device pixel ratio drawn. */
   maxDpr: number
-  /** Near sun shadow map (Ginny, Percy, rocks), pixels square. */
+  /** Near sun shadow map (rocks and what stands on the ground), pixels square. */
   shadowMapSize: number
   /** Far terrain shadow map size, pixels square, or 0 for none: ridges and canyon walls cast long shadows. */
   terrainShadowMapSize: number
@@ -116,12 +116,13 @@ export const skyLook = {
   groundAlbedo: '#8a5a3e',
 } as const
 
-/** Layers: terrain draws into the far shadow map only, Ginny into her own (src/scene/sunShadowNode.ts). */
+/** Layers: terrain draws into the far shadow map only, Ginny and Percy each into their own (src/scene/sunShadowNode.ts). */
 export const shadowLayers = {
   terrain: 4,
   /** Unused by any object; marks the near map's mask as its own. */
   near: 5,
   ginny: 6,
+  percy: 7,
 } as const
 
 /**
@@ -143,6 +144,34 @@ export const ginnyShadowTuning = {
   /** PCF blur radius, pixels: the sun is small and sharp. */
   radius: 2.5,
 } as const
+
+/**
+ * Percy's own shadow map, the same in both presets: about 6 mm a pixel, where the near map has
+ * several centimetres.
+ */
+export const percyShadowTuning = {
+  mapSize: 1024,
+  /** Half-width of the box round Percy, metres: the body, the mast and the pad, and the arm at work out in front. */
+  halfSize: 3,
+  /** Middle of the box above the ground under Percy, metres. */
+  middle: 1,
+  /** Metres from Percy to the stand-in light, along the sun. */
+  lightDistance: 15,
+  /** Map pixels, as is the blur: a bias shorter than the blur's reach stipples Percy's sides. */
+  bias: 0.8,
+  normalBias: 2.8,
+  /** PCF blur radius. */
+  radius: 2.5,
+  /** Not drawn once the box is smaller than this share of the screen's height: about 110 m away, further through a zoom. */
+  leastShare: 0.06,
+} as const
+
+/** Percy's map with its biases in metres. */
+export function percyShadowMap() {
+  const { mapSize, lightDistance, bias, normalBias, radius, halfSize } = percyShadowTuning
+  const pixel = (2 * halfSize) / mapSize
+  return { mapSize, lightDistance, bias: bias * pixel, normalBias: normalBias * pixel, radius }
+}
 
 /** The far terrain shadow map for Quality. */
 export const terrainShadowTuning = {

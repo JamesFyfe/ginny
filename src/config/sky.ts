@@ -11,9 +11,8 @@ export const skyTuning = {
 } as const
 
 /**
- * Sun shadow map. The frustum follows the camera so Ginny and Percy keep a
- * shadow wherever the player is looking, including high flight. The Quality
- * setting swaps this for cascades (src/config/graphics.ts).
+ * Near sun shadow map, for the rocks. The frustum follows the camera, high flight
+ * included. Ginny, Percy and the far terrain have maps of their own (src/config/graphics.ts).
  */
 export const shadowTuning = {
   mapSize: 2048,
@@ -32,8 +31,8 @@ export const shadowTuning = {
   radius: 0.6,
   /** A sun lower than this (sine of its elevation) no longer stretches the shadow's reach. */
   lowSun: 0.14,
-  /** Ground this far below Ginny's own still takes her shadow, metres: off the pad, or down a slope. */
-  ginnyDrop: 6,
+  /** Ground this far below the ground under Ginny or Percy still takes their shadow, metres: off the pad, or down a slope. */
+  groundDrop: 6,
 } as const
 
 const white = new Color('#ffffff')

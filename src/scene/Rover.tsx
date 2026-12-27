@@ -18,6 +18,7 @@ import {
   Vector3,
 } from 'three'
 import { campaignTuning } from '../config/campaign.ts'
+import { shadowLayers } from '../config/graphics.ts'
 import { armJoints, modelFiles, modelUrl } from '../config/models.ts'
 import { useFlightHud } from './hud.ts'
 import { particleTuning } from '../config/particles.ts'
@@ -95,7 +96,7 @@ export function Rover() {
   const world = useThree((state) => state.scene)
   const rig = useMemo(() => rigFor(scene, padParts, rackParts), [scene, padParts, rackParts])
   useLayoutEffect(() => {
-    markCraftShadows(scene)
+    markCraftShadows(scene, shadowLayers.percy)
   }, [scene, rig])
   // The gripper brings copies of Ginny's own parts.
   useEffect(() => {
@@ -140,7 +141,7 @@ function carried(id: string | null): CarriedPart | null {
   carry.part = id ? carriedPart(carry.library, id) : null
   carry.copy = carry.part?.object.clone(true) ?? null
   if (carry.copy) {
-    markCraftShadows(carry.copy)
+    markCraftShadows(carry.copy, shadowLayers.percy)
     installFx.group.add(carry.copy)
   }
   return carry.part

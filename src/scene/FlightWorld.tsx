@@ -69,7 +69,6 @@ import {
   roverCurvature,
   roverPose,
   roverSuspensionPose,
-  spawnStart,
   type RoverPose,
   type RoverState,
 } from '../game/rover.ts'
@@ -99,6 +98,7 @@ import { cameraDetached } from './freeFly.ts'
 import { FreeFlyCamera } from './FreeFlyCamera.tsx'
 import { SiteFeatures } from './SiteFeatures.tsx'
 import { Soundscape } from './Soundscape.tsx'
+import { chaseStart, craftAtSpawn, padSpawnLift } from './spawn.ts'
 import { Terrain } from './Terrain.tsx'
 import { idleFrame, useFlightInput } from './useFlightInput.ts'
 import { WaypointMarkers } from './WaypointMarkers.tsx'
@@ -152,6 +152,8 @@ type SimBag = {
   terminated: number
   /** Watches for Ginny being stuck, and moves her to free ground when she is (src/game/unstick.ts). */
   rescue: Rescue
+  /** The sandbox jump she was last placed for (useCampaign jumps). */
+  jumps: number
   /** She has just been put at her spawn, and it has not been checked against what is there now. */
   spawned: boolean
   /** The physics pose one fixed step back. The craft is drawn between it and `state`, so frames do not judder. */
@@ -203,6 +205,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         padHold: null,
         terminated: -1,
         rescue: createRescue(),
+        jumps: useCampaign.getState().jumps,
         spawned: true,
         load: null,
         boost: coldBoost,
@@ -255,12 +258,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
 
   useLayoutEffect(() => {
     // Behind the craft, which starts where the campaign last parked it rather than always the pad.
-    const { position, yaw } = sim.current.state
-    camera.position.set(
-      position.x + Math.sin(yaw) * cameraTuning.chaseDistance,
-      position.y + cameraTuning.chaseHeight,
-      position.z + Math.cos(yaw) * cameraTuning.chaseDistance,
-    )
+    const { position } = sim.current.state
+    camera.position.copy(chaseStart(sim.current.state))
     camera.up.set(0, 1, 0)
     camera.lookAt(position.x, position.y + cameraTuning.lookHeight, position.z)
   }, [camera])
@@ -314,6 +313,14 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (frame.resetEdge || takeResetRequest()) {
       campaign.restore()
       resetCraft(bag)
+    }
+    // Jumped to another mission: Percy is somewhere else, and so is she.
+    if (bag.jumps !== campaign.jumps) {
+      bag.jumps = campaign.jumps
+      resetCraft(bag)
+      // The pad starts afresh too, open under her or folded away.
+      bag.pad = null
+      bag.padHold = null
     }
     if (useCampaign.getState().spoolDown) {
       bag.state.collective = 0
@@ -986,6 +993,7 @@ function placeRover(
   world?.solids?.setRover(ground.position, ground.orientation)
   sync.body = { position: ground.position, orientation: ground.orientation }
   roverBodyNow = sync.body
+  Object.assign(roverLive.percy, ground.position)
   roverLive.wheelOffsets = ground.wheelOffsets
   roverLive.distance = rover.distance + sync.visitRoll
   roverLive.curvature = rover.visit ? 0 : roverCurvature(rover.distance)
@@ -1007,22 +1015,6 @@ function onPadNow(state: FlightState, body: RoverBody | null): boolean {
 function parkedPose(state: FlightState, body: RoverBody | null) {
   const pose = { x: state.position.x, y: state.position.y, z: state.position.z, yaw: state.yaw }
   return body && onPadNow(state, body) ? { ...pose, padYaw: yawOnPad(body, state.yaw) } : pose
-}
-
-/** Lifted this far over the pad on a restart, so she settles down onto it whatever rocks Percy sits on. */
-const padSpawnLift = 0.25
-
-/**
- * Where the campaign says Ginny is parked: on Percy's deck pad when the last
- * takeoff (or resume) was from it, wherever Percy is now; otherwise the ground
- * spot she left, or the landing pad beside Percy on a new game.
- */
-function craftAtSpawn(): FlightState {
-  const live = useCampaign.getState().live
-  const body = live.spawn?.padYaw != null ? roverSuspensionPose(roverPose(live.rover), groundAt) : undefined
-  const start = spawnStart(live.spawn, groundAt, body)
-  const position = body ? { ...start.position, y: start.position.y + padSpawnLift } : start.position
-  return createFlightState({ position, yaw: start.yaw })
 }
 
 /** Copies of a state's pose, for the render blend. */

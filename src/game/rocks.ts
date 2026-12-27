@@ -367,13 +367,47 @@ function binKey(ix: number, iz: number): number {
   return (ix + 32768) * 65536 + (iz + 32768)
 }
 
-function overlaps(
-  x: number,
-  z: number,
-  radius: number,
-  pack: number,
-  bins: ReadonlyMap<number, { x: number; z: number; radius: number }[]>,
-): boolean {
+/** A rock the scatter would like to place. Whether it really lies there is only worked out when something asks. */
+type Candidate = {
+  x: number
+  z: number
+  radius: number
+  pack: number
+  /** Place in the scatter's order. A rock gives way only to the ones before it. */
+  order: number
+  /** Needs level ground all the way out. */
+  wide: boolean
+  /** The slope, when the density roll already sampled it. */
+  normalY: number | null
+  /** Unset until settled. */
+  lies?: boolean
+}
+
+type Bins = ReadonlyMap<number, Candidate[]>
+
+/**
+ * Whether the candidate lies there: on ground that holds it, clear of every earlier rock that does.
+ * The ground is slow to sample, and most candidates are never drawn: they stand in the margin
+ * round a chunk, or in a layer its tier leaves out, and matter only where a drawn rock touches them.
+ */
+function settle(rock: Candidate, bins: Bins, config: TerrainConfig, map: Compiled | null): boolean {
+  rock.lies ??= !overlaps(rock, bins, config, map) && holds(rock, config, map)
+  return rock.lies
+}
+
+function holds({ x, z, radius, wide, normalY }: Candidate, config: TerrainConfig, map: Compiled | null): boolean {
+  // Even a guaranteed roll or a cliff rubble override needs support.
+  if ((normalY ?? terrainNormal(x, z, config, surfaceHeight).y) < minRockNormalY) return false
+  if (wide && !supported(x, z, radius, config)) return false
+  if (!map) return true
+  // Nothing hangs out over a skylight or the lava tube's mouth.
+  if (openingEdge(x, z, map) < radius * 1.3) return false
+  // The sand of a ripple train has drifted over whatever lay there.
+  return rippleShade(x, z, map).cover <= 0.3
+}
+
+function overlaps(rock: Candidate, bins: Bins, config: TerrainConfig, map: Compiled | null): boolean {
+  const { x, z, radius, pack, order } = rock
   const ix = Math.floor(x / binSize)
   const iz = Math.floor(z / binSize)
   const span = Math.ceil((radius + maxRadius) / binSize)
@@ -383,11 +417,12 @@ function overlaps(
       if (!bin) continue
       for (let index = 0; index < bin.length; index += 1) {
         const other = bin[index]
+        if (other.order >= order || other.lies === false) continue
         const limit = (radius + other.radius) * pack
         const ox = x - other.x
         if (Math.abs(ox) >= limit) continue
         const oz = z - other.z
-        if (ox * ox + oz * oz < limit * limit) return true
+        if (ox * ox + oz * oz < limit * limit && settle(other, bins, config, map)) return true
       }
     }
   }
@@ -483,7 +518,8 @@ export function scatterRocks(
   const byRole = choicesByRole(assets)
   const map = config.map ? compileMap(config.map) : null
   const rocks: RockInstance[] = []
-  const bins = new Map<number, { x: number; z: number; radius: number }[]>()
+  const bins = new Map<number, Candidate[]>()
+  let order = 0
   const padClear = config.padRadius + 0.6
   const field = {
     minX: bounds.minX - reach,
@@ -553,20 +589,18 @@ export function scatterRocks(
         const scale = scaleFor(layer.role, spec, hash2(ix, iz, layer.salt + 13))
         const radius = spec.radius * scale
         if (rockHitsKeepOut(x, z, radius, zones, padRoles.has(layer.role))) continue
-        if (overlaps(x, z, radius, layer.pack, bins)) continue
-
-        // Even a guaranteed roll or a cliff rubble override needs support.
-        // Reuse the slope if the density calculation already sampled it.
-        const normalY = site.known === siteInputs ? site.normalY : terrainNormal(x, z, config, surfaceHeight).y
-        if (normalY < minRockNormalY) continue
-        if ((wideRoles.has(layer.role) || (spec.ground && radius > 0.8)) && !supported(x, z, radius, config)) continue
-        // Nothing hangs out over a skylight or the lava tube's mouth.
-        if (map && openingEdge(x, z, map) < radius * 1.3) continue
-        // The sand of a ripple train has drifted over whatever lay there.
-        if (map && rippleShade(x, z, map).cover > 0.3) continue
-
+        const candidate: Candidate = {
+          x,
+          z,
+          radius,
+          pack: layer.pack,
+          order: order++,
+          wide: wideRoles.has(layer.role) || (spec.ground !== undefined && radius > 0.8),
+          normalY: site.known === siteInputs ? site.normalY : null,
+        }
         const inside = x >= bounds.minX && x < bounds.maxX && z >= bounds.minZ && z < bounds.maxZ
         if (inside && keep) {
+          if (!settle(candidate, bins, config, map)) continue
           rocks.push({
             asset,
             x,
@@ -578,11 +612,10 @@ export function scatterRocks(
             sink: sinkFor(layer.role, spec, scale, hash2(ix, iz, layer.salt + 27)),
           })
         }
-        const placed = { x, z, radius }
         const key = binKey(Math.floor(x / binSize), Math.floor(z / binSize))
         const bin = bins.get(key)
-        if (bin) bin.push(placed)
-        else bins.set(key, [placed])
+        if (bin) bin.push(candidate)
+        else bins.set(key, [candidate])
       }
     }
   }

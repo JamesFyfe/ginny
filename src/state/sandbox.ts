@@ -1,8 +1,10 @@
 import { create } from 'zustand'
+import { freeUpgrades, upgrades, type UpgradeDef } from '../game/upgrades.ts'
 
 /**
  * Sandbox mode: a playground on the same save. The battery never runs down,
- * nothing breaks on impact, and the mission board can skip any mission.
+ * nothing breaks on impact, upgrades are free, the mission board can skip any mission
+ * and the menu can jump to one.
  * Kept in the browser apart from the game save, like the sound settings.
  */
 type Sandbox = { on: boolean }
@@ -31,6 +33,11 @@ useSandbox.subscribe((state) => {
 
 export function sandboxOn(): boolean {
   return useSandbox.getState().on
+}
+
+/** What the workshop sells: everything is free in the sandbox. */
+export function workshopUpgrades(sandbox: boolean = sandboxOn()): readonly UpgradeDef[] {
+  return sandbox ? freeUpgrades : upgrades
 }
 
 export function toggleSandbox() {

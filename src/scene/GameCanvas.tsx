@@ -58,9 +58,10 @@ export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCa
         return renderer
       }}
       onCreated={({ gl, camera }) => {
-        // The terrain and Ginny sit on layers of their own, each drawn by its own shadow map (sunShadowNode.ts).
+        // The terrain, Ginny and Percy sit on layers of their own, each drawn by its own shadow map (sunShadowNode.ts).
         camera.layers.enable(shadowLayers.terrain)
         camera.layers.enable(shadowLayers.ginny)
+        camera.layers.enable(shadowLayers.percy)
         useFlightHud.setState({ backend: rendererBackendName(gl) })
       }}
     >

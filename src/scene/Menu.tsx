@@ -10,6 +10,7 @@ import { toggleSandbox, useSandbox } from '../state/sandbox.ts'
 import { useEscapeLayer } from './escape.ts'
 import { setFreeFly, useFreeFly } from './freeFly.ts'
 import { Gallery } from './Gallery.tsx'
+import { MissionJump } from './MissionJump.tsx'
 import { UpdateLog } from './Updates.tsx'
 import { closeMenu, openMenu, requestReset, requestUnstick, useMenu, type MenuPage } from './menu.ts'
 import { captureMouse } from './pointer.ts'
@@ -65,6 +66,7 @@ const titles: Record<MenuPage, string> = {
   gallery: 'Gallery',
   log: 'Log',
   controls: 'Controls',
+  missions: 'Go to a mission',
   restart: 'Restart game',
 }
 
@@ -170,6 +172,7 @@ export function Menu() {
                 <SoundControls />
                 <GraphicsControls />
                 <SandboxToggle />
+                <MissionsButton onPick={() => setPage('missions')} />
                 <FreeFlyToggle onPick={resume} />
                 <StormButton onPick={resume} />
                 <MeteoriteButton onPick={resume} />
@@ -186,6 +189,8 @@ export function Menu() {
             {page === 'gallery' ? <Gallery /> : null}
 
             {page === 'log' ? <UpdateLog /> : null}
+
+            {page === 'missions' ? <MissionJump onPick={resume} /> : null}
 
             {page === 'controls' ? (
               <div className="controls-grid">
@@ -232,13 +237,25 @@ function ControlList({ title, rows }: { title: string; rows: ReadonlyArray<[stri
   )
 }
 
-/** Sandbox: unlimited battery, no damage, and a Skip button on each mission. */
+/** Sandbox: unlimited battery, no damage, free upgrades, a Skip button on each mission and the way to any other. */
 function SandboxToggle() {
   const on = useSandbox((state) => state.on)
   return (
     <button type="button" className="secondary" aria-pressed={on} onMouseDown={keepFlightKeys} onClick={toggleSandbox}>
       {on ? 'Sandbox mode: on' : 'Sandbox mode: off'}
-      <small className="menu-sub"> · unlimited battery, no crashes, skip missions</small>
+      <small className="menu-sub"> · unlimited battery, no crashes, free upgrades, any mission</small>
+    </button>
+  )
+}
+
+/** Sandbox only: the list of missions to jump to. */
+function MissionsButton({ onPick }: { onPick: () => void }) {
+  const sandbox = useSandbox((state) => state.on)
+  if (!sandbox) return null
+  return (
+    <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={onPick}>
+      Go to a mission
+      <small className="menu-sub"> · forwards or back, with Percy in place</small>
     </button>
   )
 }

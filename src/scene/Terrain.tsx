@@ -6,7 +6,7 @@ import { strataSteps } from './strataRelief.ts'
 import { createGrainTexture } from './grainTexture.ts'
 import { UmbraTube } from './UmbraTube.tsx'
 import { Rocks } from './Rocks.tsx'
-import { TerrainStreamer } from './terrainStreamer.ts'
+import { releaseTerrain, takeTerrain, type TerrainStreamer } from './terrainStreamer.ts'
 import { qualityPresets } from '../config/graphics.ts'
 import { useGraphics } from '../state/graphics.ts'
 import { rutsUntil } from '../game/wheelTracks.ts'
@@ -43,9 +43,8 @@ export function Terrain({ color }: { color: string }) {
 
   useEffect(() => {
     if (!group.current) return
-    const next = new TerrainStreamer(group.current, material)
-    setStreamer(next)
-    return () => next.dispose()
+    setStreamer(takeTerrain(group.current, material))
+    return releaseTerrain
   }, [material])
 
   useEffect(

@@ -323,6 +323,14 @@ export function parseUpgrades(raw: unknown): UpgradeDef[] {
 
 export const upgrades: readonly UpgradeDef[] = Object.freeze(parseUpgrades(upgradesJson))
 
+/** The same upgrades for nothing: neither Insight nor materials. The sandbox's workshop sells these. */
+export const freeUpgrades: readonly UpgradeDef[] = Object.freeze(upgrades.map(({ materials: _uses, ...def }) => ({ ...def, cost: 0 })))
+
+/** Takes neither Insight nor materials. */
+export function isFree(def: UpgradeDef): boolean {
+  return def.cost === 0 && Object.keys(def.materials ?? {}).length === 0
+}
+
 export function upgradeById(id: string, defs: readonly UpgradeDef[] = upgrades): UpgradeDef | undefined {
   return defs.find((def) => def.id === id)
 }
@@ -385,7 +393,7 @@ function missionDone(campaign: Pick<Campaign, 'missions'>, id: string): boolean 
 }
 
 /** The upgrades a mission cannot be done without: its gates, and any it asks to have fitted. */
-function missionTools(mission: MissionDef): string[] {
+export function missionTools(mission: MissionDef): string[] {
   return [...mission.upgrades, ...mission.shots.flatMap((shot) => shot.installId ?? [])]
 }
 
@@ -538,7 +546,8 @@ export function buyCheck(
   if (!isOffered(campaign, def)) return 'not-offered'
   if (missingPrerequisite(campaign, def, defs)) return 'prerequisite'
   const needed = neededTool(campaign, defs)
-  if (needed && needed.tool.id !== id) return 'tool-first'
+  // A free part takes nothing the tool needs.
+  if (needed && needed.tool.id !== id && !isFree(def)) return 'tool-first'
   if (!canAfford(campaign, def)) return 'insight'
   if (!hasMaterials(campaign, def)) return 'material'
   if (toolKeptFor(campaign, def, defs)) return 'reserved'

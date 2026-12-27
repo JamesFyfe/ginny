@@ -9,6 +9,7 @@ import { materialName, materialScanColour } from '../game/materials.ts'
 import { pulseScanner, type ScanHit } from '../game/scanner.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { workshopUpgrades } from '../state/sandbox.ts'
 import { scannerOverlay } from './filterOverlay.ts'
 import { recordingNow } from './recording.ts'
 import { useFlightHud } from './hud.ts'
@@ -173,7 +174,7 @@ function GoalRing() {
   const live = useCampaign((state) => state.live)
   const x = useFlightHud((state) => Math.round(state.craftX / 10) * 10)
   const z = useFlightHud((state) => Math.round(state.craftZ / 10) * 10)
-  const patch = goalPatch(live, liveGoal(live), x, z)
+  const patch = goalPatch(live, liveGoal(live, workshopUpgrades()), x, z)
   if (!patch || patch.metres > workshopTuning.goalRingMetres) return null
   const { deposit } = patch
   const color = materialScanColour(deposit.material)

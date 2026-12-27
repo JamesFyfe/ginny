@@ -15,7 +15,7 @@ import {
 } from 'three'
 import { fog, normalize, positionLocal } from 'three/tsl'
 import { MeshBasicNodeMaterial, PMREMGenerator, type CubeRenderTarget, type WebGPURenderer } from 'three/webgpu'
-import { exposureTuning, ginnyShadowTuning, qualityPresets, shadowLayers, terrainShadowTuning } from '../config/graphics.ts'
+import { exposureTuning, ginnyShadowTuning, percyShadowMap, percyShadowTuning, qualityPresets, shadowLayers, terrainShadowTuning } from '../config/graphics.ts'
 import { shadowTuning } from '../config/sky.ts'
 import { timeTuning } from '../config/time.ts'
 import { terrainTuning } from '../config/tuning.ts'
@@ -176,6 +176,7 @@ const sunTarget = new Vector3()
 const sunDirection = new Vector3()
 const groundUnder = new Vector3()
 const ginnyMiddle = new Vector3()
+const percyMiddle = new Vector3()
 
 /** The sun, the night floor of light, the haze and the sky uniforms, all from the clock. */
 export function SolLight({ dayHorizon }: SkyProps) {
@@ -200,13 +201,13 @@ export function SolLight({ dayHorizon }: SkyProps) {
     }
   }, [scene])
 
-  // Ginny's own fine map, and with Quality a far map of the terrain alone, so ridges and canyon walls cast long shadows.
+  // Fine maps for Ginny and Percy, and with Quality a far map of the terrain alone, so ridges and canyon walls cast long shadows.
   const shadows = useRef<SunShadowNode | null>(null)
   useEffect(() => {
     const light = sun.current
     if (!light) return
     const mapSize = preset.terrainShadowMapSize
-    const node = new SunShadowNode(light, shadowLayers, ginnyShadowTuning, mapSize ? { ...terrainShadowTuning, mapSize } : null)
+    const node = new SunShadowNode(light, shadowLayers, ginnyShadowTuning, percyShadowMap(), mapSize ? { ...terrainShadowTuning, mapSize } : null)
     light.shadow.shadowNode = node
     shadows.current = node
     rebuildMaterials(scene)
@@ -258,11 +259,16 @@ export function SolLight({ dayHorizon }: SkyProps) {
       if (maps && sunLight.intensity > 0) {
         groundUnder.set(camera.position.x, ground, camera.position.z)
         maps.follow(groundUnder, sunDirection, terrainShadowTuning.moveBy, terrainShadowTuning.turnBy)
-        const { craft } = roverLive
+        const { craft, percy } = roverLive
         ginnyMiddle.set(craft.x, craft.y + ginnyShadowTuning.middle, craft.z)
         const height = Math.max(0, craft.y - terrainHeight(craft.x, craft.z, terrainTuning))
-        const drop = (height + shadowTuning.ginnyDrop) / Math.max(shadowTuning.lowSun, sunDirection.y)
-        maps.followGinny(ginnyMiddle, sunDirection, useFlightHud.getState().crashed ? ginnyShadowTuning.brokenHalfSize : ginnyShadowTuning.halfSize, drop)
+        const drop = (height + shadowTuning.groundDrop) / Math.max(shadowTuning.lowSun, sunDirection.y)
+        maps.ginny.follow(ginnyMiddle, sunDirection, useFlightHud.getState().crashed ? ginnyShadowTuning.brokenHalfSize : ginnyShadowTuning.halfSize, drop)
+        percyMiddle.set(percy.x, percy.y + percyShadowTuning.middle, percy.z)
+        // How much of the screen's height Percy takes, by distance and zoom.
+        const share = (percyShadowTuning.halfSize * camera.projectionMatrix.elements[5]) / Math.max(1, percyMiddle.distanceTo(camera.position))
+        if (share < percyShadowTuning.leastShare) maps.percy.rest()
+        else maps.percy.follow(percyMiddle, sunDirection, percyShadowTuning.halfSize, (percyShadowTuning.middle + shadowTuning.groundDrop) / Math.max(shadowTuning.lowSun, sunDirection.y))
       }
     }
     const ambientLight = ambient.current

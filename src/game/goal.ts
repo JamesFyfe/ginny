@@ -9,7 +9,7 @@ import type { Campaign } from './campaign.ts'
 import { depositRemaining, wantedMaterials, type DepositState } from './deposits.ts'
 import { sampleMaterial } from './lab.ts'
 import { materialName } from './materials.ts'
-import { availableUpgrades, buyCheck, comingTools, missingMaterials, toolsFor, type ShopState, type UpgradeDef } from './upgrades.ts'
+import { availableUpgrades, buyCheck, comingTools, missingMaterials, toolsFor, upgrades, type ShopState, type UpgradeDef } from './upgrades.ts'
 
 export type GoalNeed = {
   material: string
@@ -29,9 +29,9 @@ export type UpgradeGoal = {
 }
 
 /** The goal once the first patch is home: before that the missions are lesson enough. */
-export function liveGoal(campaign: Campaign): UpgradeGoal | null {
+export function liveGoal(campaign: Campaign, defs: readonly UpgradeDef[] = upgrades): UpgradeGoal | null {
   if (!campaign.missions.some((state) => state.id === workshopTuning.goalFrom && state.status === 'complete')) return null
-  return upgradeGoal(campaign)
+  return upgradeGoal(campaign, defs)
 }
 
 /** How much is left to earn and collect for `def`, for putting the nearest first. */
@@ -41,10 +41,13 @@ export function effortLeft(campaign: Pick<Campaign, 'insight' | 'store'>, def: U
 }
 
 /** The upgrade to work toward now, or null when there is none on offer. */
-export function upgradeGoal(campaign: ShopState & Pick<Campaign, 'carried' | 'analyses'>): UpgradeGoal | null {
-  const offers = availableUpgrades(campaign)
+export function upgradeGoal(
+  campaign: ShopState & Pick<Campaign, 'carried' | 'analyses'>,
+  defs: readonly UpgradeDef[] = upgrades,
+): UpgradeGoal | null {
+  const offers = availableUpgrades(campaign, defs)
   const nearest = [...offers].sort((a, b) => effortLeft(campaign, a) - effortLeft(campaign, b))[0]
-  const def = comingTools(campaign)[0] ?? nearest
+  const def = comingTools(campaign, defs)[0] ?? nearest
   if (!def) return null
   return {
     def,
@@ -55,7 +58,7 @@ export function upgradeGoal(campaign: ShopState & Pick<Campaign, 'carried' | 'an
       have: campaign.store[material] ?? 0,
       coming: [...campaign.carried, ...campaign.analyses].filter((item) => sampleMaterial(item) === material).length,
     })),
-    ready: buyCheck(campaign, def.id) === 'ok',
+    ready: buyCheck(campaign, def.id, defs) === 'ok',
   }
 }
 
