@@ -30,6 +30,7 @@ import { starChartOverlay } from './filterOverlay.ts'
 import { caveLamp } from './basalt.ts'
 import { cameraDetached, freeFlyTuning, useFreeFly } from './freeFly.ts'
 import { useFlightHud } from './hud.ts'
+import { createMeteors } from './meteors.ts'
 import { createMilkyWay } from './milkyWay.ts'
 import { paintReach, skyFog } from './mountains.ts'
 import { skyLift } from './photoShade.ts'
@@ -56,6 +57,7 @@ export function MarsSky() {
   const stars = useMemo(() => createStars(skyRadius), [])
   const chart = useMemo(() => createStarChart(skyRadius), [])
   const bodies = useMemo(() => createSkyBodies(skyRadius), [])
+  const meteors = useMemo(() => createMeteors(skyRadius), [])
   const milkyWay = useMemo(() => createMilkyWay(skyRadius), [])
   const geometry = useMemo(() => new SphereGeometry(skyRadius, skyWidthSegments, skyHeightSegments), [])
   const material = useMemo(() => {
@@ -79,11 +81,12 @@ export function MarsSky() {
       stars.material.dispose()
       stars.dispose()
       bodies.dispose()
+      meteors.dispose()
       geometry.dispose()
       material.dispose()
       milkyWay.dispose()
     },
-    [bodies, geometry, material, milkyWay, stars],
+    [bodies, geometry, material, meteors, milkyWay, stars],
   )
 
   useFrame(({ camera, size, viewport }) => {
@@ -97,6 +100,7 @@ export function MarsSky() {
     starZoom.value = hud.cameraMode === 'drone' ? Math.max(1, hud.cameraZoom) : 1
     milkyWay.update(stars.rotation, size, viewport.dpr, starZoom.value)
     bodies.update(seconds)
+    meteors.update()
     cloudDrift.value = seconds * 0.00014
   })
 
@@ -106,6 +110,7 @@ export function MarsSky() {
       <primitive object={stars} />
       <primitive object={chart.group} />
       <primitive object={bodies.group} />
+      <primitive object={meteors.mesh} />
     </mesh>
   )
 }
