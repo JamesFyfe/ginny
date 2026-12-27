@@ -16,10 +16,11 @@ export const wheelRuts = {
 
 /** Metres either side of the line that anything is drawn. */
 export const rutReach = 1.8
-/** Metres between samples of the line where it turns. Straights need only their ends. */
-const turnStep = 0.4
+/** Metres of line a piece may cover, and how far it may turn over it, radians: straights need only a few. */
+const pieceMetres = 6
+const pieceTurn = 0.05
 
-/** A point on the line with the way Percy faces there, which swings through each corner. */
+/** A point on the line with the way Percy faces there. */
 type Sample = { s: number; x: number; z: number; fx: number; fz: number }
 type Piece = { a: Sample; b: Sample; minX: number; maxX: number; minZ: number; maxZ: number }
 
@@ -27,20 +28,21 @@ let compiled: Piece[] | null = null
 
 function pieces(): readonly Piece[] {
   if (compiled) return compiled
-  const { cumulative, blends } = roverRoute
-  const total = cumulative[cumulative.length - 1]
-  const at = new Set<number>([0, total])
-  cumulative.forEach((s, i) => {
-    const steps = Math.ceil((2 * blends[i]) / turnStep)
-    for (let k = 0; k <= steps; k += 1) {
-      const along = s - blends[i] + (2 * blends[i] * k) / Math.max(1, steps)
-      if (along > 0 && along < total) at.add(along)
-    }
-  })
-  const samples = [...at].sort((a, b) => a - b).map((s): Sample => {
+  const total = roverRoute.cumulative[roverRoute.cumulative.length - 1]
+  const sample = (s: number): Sample => {
     const { x, z, yaw } = roverPoseAt(s)
     return { s, x, z, fx: -Math.sin(yaw), fz: -Math.cos(yaw) }
-  })
+  }
+  const samples = [sample(0)]
+  const add = (a: Sample, b: Sample) => {
+    if (b.s - a.s > 0.2 && Math.hypot(b.fx - a.fx, b.fz - a.fz) > pieceTurn) {
+      const middle = sample((a.s + b.s) / 2)
+      add(a, middle)
+      add(middle, b)
+    } else samples.push(b)
+  }
+  const count = Math.ceil(total / pieceMetres)
+  for (let i = 1; i <= count; i += 1) add(samples[samples.length - 1], sample((total * i) / count))
   compiled = samples.slice(1).map((b, i) => {
     const a = samples[i]
     return { a, b, minX: Math.min(a.x, b.x), maxX: Math.max(a.x, b.x), minZ: Math.min(a.z, b.z), maxZ: Math.max(a.z, b.z) }

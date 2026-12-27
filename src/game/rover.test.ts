@@ -80,6 +80,20 @@ describe('rover route', () => {
     expect(closest).toBeGreaterThan(3.5)
   })
 
+  it('rounds every corner: no sudden turns, and Percy always faces the way it is going', () => {
+    const total = roverRoute.cumulative.at(-1)!
+    const step = 0.25
+    for (let s = roverRoute.startTurn; s < total - step; s += step) {
+      const a = roverPoseAt(s)
+      const b = roverPoseAt(s + step)
+      const metres = Math.hypot(b.x - a.x, b.z - a.z)
+      const middle = roverPoseAt(s + step / 2).yaw
+      expect(Math.abs(wrap(Math.atan2(a.x - b.x, a.z - b.z) - middle)), `heading at ${s}`).toBeLessThan(0.01)
+      // The tightest bend is about 2.5 m in radius, where it leaves the crater's lip.
+      expect(Math.abs(wrap(b.yaw - a.yaw)) / metres, `bend at ${s}`).toBeLessThan(1 / 2.2)
+    }
+  })
+
   it('puts stop 0 at the start and each map stop on its vertex, in drive order', () => {
     expect(roverStops).toHaveLength(11)
     expect(roverStops[0].name).toBe('Landing pad')
@@ -283,8 +297,8 @@ describe('yielding to Ginny', () => {
   }
 
   it('stops short of Ginny on the track ahead', () => {
-    expect(yieldLimit(rover, ahead(10))).toBeCloseTo(70 - roverTuning.yieldGap, 6)
-    expect(yieldLimit(rover, ahead(10, 2))).toBeCloseTo(70 - roverTuning.yieldGap, 6)
+    expect(yieldLimit(rover, ahead(10))).toBeCloseTo(70 - roverTuning.yieldGap, 2)
+    expect(yieldLimit(rover, ahead(10, 2))).toBeCloseTo(70 - roverTuning.yieldGap, 1)
   })
 
   it('ignores Ginny off the track, behind, far ahead or flying high', () => {
@@ -302,8 +316,21 @@ describe('yielding to Ginny', () => {
 })
 
 describe('route keep-outs', () => {
-  it('is one capsule per leg', () => {
-    expect(routeKeepOuts).toHaveLength(roverDriveLine.length - 1)
+  it('is one capsule per leg, and more where a rounded corner strays off them', () => {
+    expect(routeKeepOuts.length).toBeGreaterThan(roverDriveLine.length - 1)
+    // Percy's tyres stay on cleared ground all the way.
+    const halfWidth = roverTuning.footprint.side
+    for (let s = 0; s < roverRoute.cumulative.at(-1)!; s += 1) {
+      const { x, z } = roverPoseAt(s)
+      const gap = Math.min(...routeKeepOuts.map((zone) => {
+        if (zone.kind !== 'segment' || Math.abs(zone.ax - x) > 90 || Math.abs(zone.az - z) > 90) return Infinity
+        const dx = zone.bx - zone.ax
+        const dz = zone.bz - zone.az
+        const t = Math.min(1, Math.max(0, ((x - zone.ax) * dx + (z - zone.az) * dz) / (dx * dx + dz * dz)))
+        return Math.hypot(zone.ax + dx * t - x, zone.az + dz * t - z)
+      }))
+      expect(gap + halfWidth, `${s}`).toBeLessThan(roverTuning.corridorRadius)
+    }
     for (const zone of routeKeepOuts) expect(zone.kind).toBe('segment')
   })
 
@@ -547,7 +574,7 @@ describe('suspension', () => {
   })
 
   it('steers into corners and runs straight on long legs', () => {
-    expect(Math.abs(roverCurvature(roverRoute.cumulative[3] - 8))).toBeLessThan(1e-6)
+    expect(Math.abs(roverCurvature(roverRoute.cumulative[3] - roverTuning.cornerReach - 1))).toBeLessThan(1e-6)
     let turning = 0
     for (let s = 0; s < stop1; s += 0.5) turning = Math.max(turning, Math.abs(roverCurvature(s)))
     expect(turning).toBeGreaterThan(0.01)

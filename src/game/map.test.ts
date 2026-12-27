@@ -5,11 +5,11 @@ import { depositsOf } from '../config/deposits.ts'
 import { holdPoint, percyHolds } from '../config/holds.ts'
 import missionsJson from '../content/missions.json'
 import { roverPlacement, terrainTuning } from '../config/tuning.ts'
-import { roverDriveLine } from '../config/rover.ts'
 import { groundColor } from './groundColor.ts'
 import { compileMap, craterPartAt, hillCover, openingEdge, tubeDatum, mapHeight, polygonDistance, quarryInset, resamplePolyline } from './map.ts'
 import { missionById, missions } from './mission.ts'
 import { lavaAt, lavaSample } from './lava.ts'
+import { roverPoseAt, roverRoute } from './rover.ts'
 import { surfaceHeight, terrainHeight } from './terrain.ts'
 import { tubeSections } from './tube.ts'
 
@@ -494,23 +494,17 @@ describe('map layout', () => {
 
 describe('route shape', () => {
   it('keeps Percy off side slopes the whole way', () => {
-    // Roll over the wheel track, every 2 m of the drive. The first drive once clipped the hill
+    // Roll over the wheel track, every metre of the drive, corners rounded. The first drive once clipped the hill
     // beside the pad, and the scarp foot tilted Percy 40 degrees.
     const track = 1.1
-    for (let i = 1; i < roverDriveLine.length; i += 1) {
-      const a = roverDriveLine[i - 1]
-      const b = roverDriveLine[i]
-      const length = Math.hypot(b.x - a.x, b.z - a.z)
-      const ux = (b.x - a.x) / length
-      const uz = (b.z - a.z) / length
-      for (let d = 0; d <= length; d += 2) {
-        const x = a.x + ux * d
-        const z = a.z + uz * d
-        const left = terrainHeight(x + uz * track, z - ux * track, terrainTuning)
-        const right = terrainHeight(x - uz * track, z + ux * track, terrainTuning)
-        const roll = (Math.atan(Math.abs(left - right) / (2 * track)) * 180) / Math.PI
-        expect(roll, `side slope at ${x.toFixed(0)}, ${(-z).toFixed(0)}`).toBeLessThan(9)
-      }
+    for (let s = 0; s <= roverRoute.cumulative.at(-1)!; s += 1) {
+      const { x, z, yaw } = roverPoseAt(s)
+      const acrossX = Math.cos(yaw) * track
+      const acrossZ = -Math.sin(yaw) * track
+      const left = terrainHeight(x - acrossX, z - acrossZ, terrainTuning)
+      const right = terrainHeight(x + acrossX, z + acrossZ, terrainTuning)
+      const roll = (Math.atan(Math.abs(left - right) / (2 * track)) * 180) / Math.PI
+      expect(roll, `side slope at ${x.toFixed(0)}, ${(-z).toFixed(0)}`).toBeLessThan(9)
     }
   })
 
