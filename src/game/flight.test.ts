@@ -638,13 +638,13 @@ describe('assisted flight', () => {
     const fast = release(5)
     expect(slow.lowest).toBeLessThan(hoverRotor() - 0.05)
     // Low enough to hear, but she floats on up and levels off gently.
-    expect(fast.lowest).toBeLessThan(0.65)
-    expect(fast.lowest).toBeGreaterThan(0.5)
+    expect(fast.lowest).toBeLessThan(0.7)
+    expect(fast.lowest).toBeGreaterThan(0.6)
     expect(fast.lowest).toBeLessThan(slow.lowest - 0.1)
     // With the rotor stopped dead 5 m/s would still carry her 3.4 m.
-    expect(fast.gained).toBeGreaterThan(7)
-    expect(fast.gained).toBeLessThan(10)
-    expect(release(5, -0.5).gained).toBeLessThan(11)
+    expect(fast.gained).toBeGreaterThan(11)
+    expect(fast.gained).toBeLessThan(15)
+    expect(release(5, -0.5).gained).toBeLessThan(16)
     for (const { state } of [slow, fast]) {
       expect(Math.abs(state.velocity.y)).toBeLessThan(0.1)
       expect(state.rotorSpeed).toBeCloseTo(hoverRotor(), 2)
@@ -754,14 +754,15 @@ describe('assisted flight', () => {
     expect(after(60).velocity.y).toBeLessThan(after(8).velocity.y - 0.3)
   })
 
-  it('eases the lean back over about a second when power up is let go with the stick held', () => {
+  it('eases the lean back over about a second and a half when power up is let go with the stick held', () => {
     const config = calm()
     const fast = simulateFlight(flying({ position: { x: 0, y: 140, z: 0 } }), { ...assisted, pitch: -1, collective: 1 }, 1.5, config, terrain)
     const lean = (seconds: number) => -simulateFlight(fast, { ...assisted, pitch: -1 }, seconds, config, terrain).pitch
     const hover = config.maxTilt * config.hoverTiltShare
     expect(lean(0)).toBeCloseTo(config.maxTilt, 2)
     expect(lean(0.4)).toBeGreaterThan(hover + 0.1)
-    expect(lean(2)).toBeCloseTo(hover, 2)
+    expect(lean(1)).toBeGreaterThan(hover + 0.05)
+    expect(lean(2.5)).toBeCloseTo(hover, 2)
   })
 
   it('crashes with power down held to the ground from any real height, and not from a low hover', () => {
@@ -1004,7 +1005,7 @@ describe('assisted flight', () => {
     }
     expect(state.crashed).toBe(true)
     // Let go and it spins back up; a flick of the key does not.
-    expect(simulateFlight(cut, assisted, 1.5, config, terrain).rotorSpeed).toBeGreaterThan(0.75)
+    expect(simulateFlight(cut, assisted, 2, config, terrain).rotorSpeed).toBeGreaterThan(0.75)
     const flicked = simulateFlight(simulateFlight(cut, assisted, 0.05, config, terrain), down, 1, config, terrain)
     expect(flicked.collective).toBe(0)
   })
