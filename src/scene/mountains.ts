@@ -1,11 +1,12 @@
 import { BufferAttribute, BufferGeometry, Color, DataTexture, DataUtils, HalfFloatType, LinearFilter, ClampToEdgeWrapping, RGBAFormat, RepeatWrapping, Vector3 } from 'three'
-import { Fn, If, atan, cameraPosition, dot, exp, float, length, max, mix, positionWorld, smoothstep, sqrt, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import { Fn, If, atan, cameraPosition, dot, exp, float, length, max, mix, positionWorld, smoothstep, sqrt, texture, vec2, vec3, vec4 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { horizonTuning } from '../config/horizon.ts'
 import { buildHorizon, type HorizonRelief } from '../game/horizon.ts'
 import type { SkyGrade } from '../game/time.ts'
 import { hazePatches } from './dustNodes.ts'
 import { hazeShare, skyBase, skyUniforms, viewDirection } from './skyNodes.ts'
+import { sharedUniform } from './sharedUniform.ts'
 
 /**
  * The mountains on the horizon as shader code, shared by the ring that draws them
@@ -14,15 +15,15 @@ import { hazeShare, skyBase, skyUniforms, viewDirection } from './skyNodes.ts'
  */
 const u = {
   /** The middle of the ring. */
-  centre: uniform(new Vector3()),
+  centre: sharedUniform(new Vector3()),
   /** Sun and sky on the rock, as the renderer's lights give the terrain. */
-  sun: uniform(new Color()),
-  sky: uniform(new Color()),
+  sun: sharedUniform(new Color()),
+  sky: sharedUniform(new Color()),
   /** 0 when a storm hides them. */
-  shown: uniform(1),
+  shown: sharedUniform(1),
   /** Metres off where hazed ground starts to give way to what is behind it, and where it is gone. */
-  goneFrom: uniform(horizonTuning.reach * horizonTuning.reachFrom),
-  goneBy: uniform(horizonTuning.reach),
+  goneFrom: sharedUniform(horizonTuning.reach * horizonTuning.reachFrom),
+  goneBy: sharedUniform(horizonTuning.reach),
 }
 
 const degrees = Math.PI / 180

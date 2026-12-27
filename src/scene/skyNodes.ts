@@ -13,7 +13,6 @@ import {
   positionWorld,
   screenCoordinate,
   smoothstep,
-  uniform,
   vec3,
 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
@@ -23,6 +22,7 @@ import { stormLook } from '../config/storm.ts'
 import type { SkyGrade } from '../game/time.ts'
 import { cloudOpacity, dustChurn } from './clouds.ts'
 import { dustUniforms } from './dustNodes.ts'
+import { sharedUniform } from './sharedUniform.ts'
 
 type Vec3Node = Node<'vec3'>
 
@@ -32,29 +32,29 @@ type Vec3Node = Node<'vec3'>
  * any direction. One set of uniforms, written once a frame by `paintSky`.
  */
 export const skyUniforms = {
-  sunDirection: uniform(new Vector3(0, 1, 0)),
-  horizon: uniform(new Color()),
-  zenith: uniform(new Color()),
-  aureole: uniform(new Color()),
-  aureoleStrength: uniform(0),
-  aureoleTight: uniform(0.5),
-  horizonGlow: uniform(0),
-  antiSun: uniform(0),
-  belowDarken: uniform(0.2),
-  stars: uniform(0),
+  sunDirection: sharedUniform(new Vector3(0, 1, 0)),
+  horizon: sharedUniform(new Color()),
+  zenith: sharedUniform(new Color()),
+  aureole: sharedUniform(new Color()),
+  aureoleStrength: sharedUniform(0),
+  aureoleTight: sharedUniform(0.5),
+  horizonGlow: sharedUniform(0),
+  antiSun: sharedUniform(0),
+  belowDarken: sharedUniform(0.2),
+  stars: sharedUniform(0),
   /** HDR brightness of the sun's disc; 0 once it has set. */
-  sunDisc: uniform(0),
+  sunDisc: sharedUniform(0),
   /** 0..1: how far a moon is over the disc (skyBodies.ts). */
-  sunCovered: uniform(0),
-  sunColor: uniform(new Color()),
+  sunCovered: sharedUniform(0),
+  sunColor: sharedUniform(new Color()),
   /** The ground as the environment light sees it from above: albedo times the light on it. */
-  ground: uniform(new Color()),
+  ground: sharedUniform(new Color()),
   /** 0..1 inside a dust storm: the sky churns with dust and hides the clouds and the sun. */
-  storm: uniform(0),
+  storm: sharedUniform(0),
   /** How far the dust overhead has blown. */
-  stormDrift: uniform(new Vector2()),
-  fogNear: uniform(300),
-  fogFar: uniform(1250),
+  stormDrift: sharedUniform(new Vector2()),
+  fogNear: sharedUniform(300),
+  fogFar: sharedUniform(1250),
 }
 
 const scratch = new Color()

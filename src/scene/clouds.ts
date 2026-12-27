@@ -1,7 +1,8 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RedFormat, RepeatWrapping } from 'three'
-import { Fn, max, smoothstep, texture, uniform, vec2 } from 'three/tsl'
+import { Fn, max, smoothstep, texture, vec2 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { periodicValue } from './grainTexture.ts'
+import { sharedUniform } from './sharedUniform.ts'
 
 // A small tile of smooth noise. Mipmaps soften the filaments as they recede into dust.
 const cells = 64
@@ -24,7 +25,7 @@ function cloudNoise() {
 
 const tile = cloudNoise()
 const noise = (p: Node<'vec2'>) => texture(tile, p.div(cells)).r
-export const cloudDrift = uniform(0)
+export const cloudDrift = sharedUniform(0)
 
 /** Thick and thin patches in a dust storm overhead, as a share of its brightness round 1. Even at the horizon, where the haze takes over. */
 export const dustChurn = Fn(([dir, drift]: [Node<'vec3'>, Node<'vec2'>]) => {

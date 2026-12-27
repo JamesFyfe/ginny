@@ -1,8 +1,9 @@
 import { Vector2 } from 'three'
-import { Fn, If, cameraPosition, dot, float, max, mix, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, vec2, vec3, vertexColor } from 'three/tsl'
+import { Fn, If, cameraPosition, dot, float, max, mix, normalWorldGeometry, positionWorld, smoothstep, texture, vec2, vec3, vertexColor } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { stormLook } from '../config/storm.ts'
 import { wisps } from './dustNoise.ts'
+import { sharedUniform } from './sharedUniform.ts'
 
 /**
  * Dust on the move, shared by the haze (skyNodes.ts), the ground (terrainMaterial.ts) and
@@ -10,17 +11,17 @@ import { wisps } from './dustNoise.ts'
  */
 export const dustUniforms = {
   /** Horizontal unit vector the dust blows along. Only turned while no dust is up. */
-  toward: uniform(new Vector2(0, 1)),
+  toward: sharedUniform(new Vector2(0, 1)),
   /** Metres it has blown, wrapped at `dustRunWrap`. */
-  run: uniform(0),
+  run: sharedUniform(0),
   /** 0..1 sand swept along the ground, by a gust or a storm. */
-  blow: uniform(0),
+  blow: sharedUniform(0),
   /** 0..1 dust a gust has lifted off the ground. */
-  gust: uniform(0),
+  gust: sharedUniform(0),
   /** 0..1 dust in the air: a storm's. */
-  haze: uniform(0),
+  haze: sharedUniform(0),
   /** What a storm leaves of the light on it (airLight.ts). */
-  light: uniform(1),
+  light: sharedUniform(1),
 }
 
 /** Every pattern below repeats a whole number of times in this many metres downwind. */

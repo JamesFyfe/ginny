@@ -1,6 +1,6 @@
 import { BufferAttribute, BufferGeometry, MathUtils, type Texture } from 'three'
 import { type Node, DirectionalLightNode, MeshStandardNodeMaterial, PhysicalLightingModel } from 'three/webgpu'
-import { attribute, cameraViewMatrix, diffuseColor, float, materialColor, max, mix, normalView, normalWorldGeometry, positionViewDirection, positionWorld, smoothstep, specularColor, specularColorBlended, specularF90, texture, triplanarTexture, uniform, vec2, vec3 } from 'three/tsl'
+import { attribute, cameraViewMatrix, diffuseColor, float, materialColor, max, mix, normalView, normalWorldGeometry, positionViewDirection, positionWorld, smoothstep, specularColor, specularColorBlended, specularF90, texture, triplanarTexture, vec2, vec3 } from 'three/tsl'
 import { terrainTuning } from '../config/tuning.ts'
 import { deposits } from '../config/deposits.ts'
 import { compileMap, openingEdge, rimNormal, tubeDatum, tubeToDaylight } from '../game/map.ts'
@@ -13,11 +13,12 @@ import type { RockMesh } from '../game/tube.ts'
 import { fromSkylight } from '../game/tubeShaft.ts'
 import { skinSlope, skinTexture, skinTile, stainTexture, stainTile } from './caveTexture.ts'
 import { lavaTexture } from './lavaTexture.ts'
+import { sharedUniform } from './sharedUniform.ts'
 
 const map = compileMap(terrainTuning.map)
 
 /** Light carried by the free fly camera (MarsSky.tsx sets it): 0 leaves the cave as dark as it is. */
-export const caveLamp = uniform(0)
+export const caveLamp = sharedUniform(0)
 
 // Ambient occlusion alone leaves the directional fill shining through
 // solid rock. Attenuate both sky lights, leaving the landing spot alone.

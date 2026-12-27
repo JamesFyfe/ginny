@@ -1,9 +1,10 @@
-import { Fn, If, abs, attribute, cross, dot, float, max, mix, normalWorld, positionWorld, sign, sin, smoothstep, uniform, vec3 } from 'three/tsl'
+import { Fn, If, abs, attribute, cross, dot, float, max, mix, normalWorld, positionWorld, sign, sin, smoothstep, vec3 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { rutReach, wheelRuts } from '../game/wheelTracks.ts'
+import { sharedUniform } from './sharedUniform.ts'
 
 /** Metres along Percy's line that have ruts so far (rutsUntil). */
-export const rutsEnd = uniform(0)
+export const rutsEnd = sharedUniform(0)
 
 /** Look of the ruts: how much light the packed ground keeps, how steep their sides are, and how much is left of an old one. */
 const look = { packed: vec3(0.6, 0.6, 0.63), sides: 0.75, tread: 0.13, treadMetres: 0.11, old: 0.72, oldAfter: 1500 } as const

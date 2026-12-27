@@ -1,6 +1,7 @@
 import { Matrix4, Object3D, Vector3, type DirectionalLight, type LightShadow, type OrthographicCamera } from 'three'
-import { Fn, If, dot, min, positionWorld, shadow, uniform, vec4 } from 'three/tsl'
+import { Fn, If, dot, min, positionWorld, shadow, vec4 } from 'three/tsl'
 import { ShadowBaseNode, type Node, type NodeBuilder } from 'three/webgpu'
+import { sharedUniform } from './sharedUniform.ts'
 
 /** A stand-in light that only carries a shadow, as three's cascaded shadows use. */
 class ShadowCaster extends Object3D {
@@ -38,7 +39,7 @@ export type CraftShadowOptions = {
 }
 
 /** `near` is a layer nothing uses, so the near map keeps its own mask instead of copying the camera's. */
-export type ShadowLayers = { terrain: number; ginny: number; percy: number; near: number }
+export type ShadowLayers = { terrain: number; ginny: number; percy: number; percyShadow: number; near: number }
 
 /** A shadow like `shadow` with its own map, drawing only `layer`. */
 function copyShadow(shadow: LightShadow, options: { mapSize: number; bias: number; normalBias: number; radius: number }, layer: number): LightShadow {
@@ -56,9 +57,9 @@ class CraftMap {
   readonly caster: ShadowCaster
   private readonly options: CraftShadowOptions
   /** The beam: a point on its middle, its direction, and its radius squared to the box's corners. 0 for no beam. */
-  private readonly beamAt = uniform(new Vector3())
-  private readonly beamAlong = uniform(new Vector3(0, 1, 0))
-  private readonly beamRadiusSq = uniform(0)
+  private readonly beamAt = sharedUniform(new Vector3())
+  private readonly beamAlong = sharedUniform(new Vector3(0, 1, 0))
+  private readonly beamRadiusSq = sharedUniform(0)
 
   constructor(light: DirectionalLight, options: CraftShadowOptions, layer: number) {
     this.options = options
@@ -113,8 +114,8 @@ const toLight = new Matrix4()
  * is drawn again only when the camera or the sun has moved enough, so ridges, crater rims
  * and canyon walls cast long shadows for the cost of an occasional extra pass.
  * Each point takes the darkest of them. With the sun down none is drawn or read (`shine`).
- * In Quality the ground's shader reads 16 textures, the most WebGPU promises: another
- * map, or another texture on the ground, needs one of them gone.
+ * In Quality the ground's shader reads 15 textures, one short of the most WebGPU promises. With
+ * more than 16 the ground is not drawn at all (groundTiles.ts).
  */
 export class SunShadowNode extends ShadowBaseNode {
   private readonly near: ShadowCaster
@@ -126,7 +127,7 @@ export class SunShadowNode extends ShadowBaseNode {
   private readonly lastCentre = new Vector3(Number.NaN, 0, 0)
   private readonly lastSun = new Vector3()
   /** 1 while the sun gives light. A uniform: taking the shadow off the light would rebuild every material at dusk and dawn. */
-  private readonly lit = uniform(1)
+  private readonly lit = sharedUniform(1)
 
   constructor(light: DirectionalLight, layers: ShadowLayers, ginny: CraftShadowOptions, percy: CraftShadowOptions, far: FarShadowOptions | null) {
     super(light)
@@ -137,6 +138,7 @@ export class SunShadowNode extends ShadowBaseNode {
     light.shadow.camera.layers.enable(layers.near)
     this.ginny = new CraftMap(light, ginny, layers.ginny)
     this.percy = new CraftMap(light, percy, layers.percy)
+    this.percy.caster.shadow.camera.layers.enable(layers.percyShadow)
     this.far = far && new ShadowCaster(copyShadow(light.shadow, far, layers.terrain))
     if (this.far) this.far.shadow.autoUpdate = false
     this.nodes = this.casters().map((caster) => shadow(caster as unknown as DirectionalLight, caster.shadow) as unknown as Node<'vec4'>)

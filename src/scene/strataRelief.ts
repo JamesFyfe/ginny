@@ -1,11 +1,12 @@
-import { Break, Fn, If, Loop, abs, cameraPosition, float, floor, int, log2, max, mix, normalWorldGeometry, positionWorld, select, step, texture, uniform, uniformArray, vec2, vec3, vec4 } from 'three/tsl'
+import { Break, Fn, If, Loop, abs, cameraPosition, float, floor, int, log2, max, mix, normalWorldGeometry, positionWorld, renderGroup, select, step, texture, uniformArray, vec2, vec3, vec4 } from 'three/tsl'
 import { Vector3, type Node } from 'three/webgpu'
 import { contacts, lavaBeds, strata, strataDepth, strataFoot, strataHeight, strataTints, strataTintSteps } from '../game/strata.ts'
 import { skyUniforms } from './skyNodes.ts'
 import { strataSlopeRange, strataTexels, strataTile, rockLayers, rockTiles, cliffRepeats } from './strataTexture.ts'
+import { sharedUniform } from './sharedUniform.ts'
 
 /** Looks along each line of sight, and toward the sun. The Graphics setting picks them (Terrain.tsx). */
-export const strataSteps = { view: uniform(12, 'int'), sun: uniform(5, 'int') }
+export const strataSteps = { view: sharedUniform(12, 'int'), sun: sharedUniform(5, 'int') }
 
 type Inputs = {
   /** Height among the beds, metres: strataLevel in game/strata.ts. */
@@ -98,7 +99,7 @@ export function strataRelief({ level, lavaFrom, strength, footprint }: Inputs) {
   const open = float(1).sub(around.sub(rock.r).mul(1.15).clamp(0, 0.5).mul(strength))
   // Each kind of rock has its own colour. Halfway between two steps the colours are mixed.
   const beds = strataTints(strata), flows = strataTints(lavaBeds)
-  const tints = uniformArray([...beds, ...flows].map((tint) => new Vector3(...tint)), 'vec3')
+  const tints = uniformArray([...beds, ...flows].map((tint) => new Vector3(...tint)), 'vec3').setGroup(renderGroup)
   const tintAt = (n: Node<'int'>) => tints.element(n) as unknown as Node<'vec3'>
   const place = found.y.sub(strataFoot).mul(strataTintSteps).sub(0.5).clamp(0, beds.length - 1.001).toVar()
   const sediment = mix(tintAt(int(place)), tintAt(int(place).add(1)), place.fract())

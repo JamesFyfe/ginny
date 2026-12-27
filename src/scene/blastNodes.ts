@@ -1,16 +1,17 @@
 import { DataTexture, LinearFilter, LinearMipmapLinearFilter, RedFormat } from 'three'
-import { Fn, If, cameraPosition, float, length, log2, positionWorld, texture, uniform, vec2, vec3 } from 'three/tsl'
+import { Fn, If, cameraPosition, float, length, log2, positionWorld, texture, vec2, vec3 } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { meteoriteLook } from '../config/meteorite.ts'
 import { blastAt } from '../game/crater.ts'
 import { impactSite } from '../game/meteorite.ts'
+import { sharedUniform } from './sharedUniform.ts'
 
 /** Metres the streaks' picture covers, a little over their reach each way. */
 const across = meteoriteLook.streaks.reach * 2 + 4
 const size = 512
 
 /** 1 once the meteorite has hit, written by Meteorite.tsx. */
-export const blastShown = uniform(0)
+export const blastShown = sharedUniform(0)
 
 function blastTile(): DataTexture {
   const pixels = new Uint8Array(size * size)

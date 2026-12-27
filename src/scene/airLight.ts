@@ -1,8 +1,9 @@
 import { Color, Vector3 } from 'three'
-import { normalize, smoothstep, uniform } from 'three/tsl'
+import { normalize, smoothstep } from 'three/tsl'
 import type { Node } from 'three/webgpu'
 import { timeTuning } from '../config/time.ts'
 import { skyAt, type SkyGrade } from '../game/time.ts'
+import { sharedUniform } from './sharedUniform.ts'
 
 /**
  * The light on dust in the air: rotor wash, puffs, and what a gust or a storm blows about.
@@ -11,16 +12,16 @@ import { skyAt, type SkyGrade } from '../game/time.ts'
  */
 export const airLight = {
   /** The sun and the sky, written each frame by FlightWorld. */
-  sky: uniform(new Color(1, 1, 1)),
+  sky: sharedUniform(new Color(1, 1, 1)),
   /** How much of it a storm lets through to the puffs near Ginny. */
-  puffs: uniform(1),
+  puffs: sharedUniform(1),
   /** The landing light (LandingLight.tsx): where, which way, and its colour times its strength. Black when off. */
-  lampAt: uniform(new Vector3()),
-  lampAim: uniform(new Vector3(0, -1, 0)),
-  lamp: uniform(new Color(0, 0, 0)),
+  lampAt: sharedUniform(new Vector3()),
+  lampAim: sharedUniform(new Vector3(0, -1, 0)),
+  lamp: sharedUniform(new Color(0, 0, 0)),
   /** Cosines of the beam's half-angle and of its bright middle. */
-  lampEdge: uniform(0.85),
-  lampCore: uniform(0.97),
+  lampEdge: sharedUniform(0.85),
+  lampCore: sharedUniform(0.97),
 }
 
 /** Dust takes the sun from every side, so count most of it whatever its height, and the part of the sky it sees. */
