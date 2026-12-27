@@ -1,0 +1,1339 @@
+# Ginny: the full storyline
+
+Every mission in order, with all of its text, rewards and unlocks. **Spoilers throughout, including the ending.**
+
+This is a snapshot taken on Dec 27, 2026 from the game's own content files. Distances and directions are filled in as the player sees them. Quoted game text is exact; the area introductions, the *italic* notes and the story summary were written for this document.
+
+**In numbers:** 45 missions (40 in the main chain, 5 urgent), 33 upgrades. Missions pay 1337 Insight and all the upgrades cost 1528. Samples make up the rest: 10 Insight for the first sample of each material and 5 for each one after.
+
+## The story in short
+
+Ginny and Percy land on a dry plain. Impact glass and a barely rusted meteorite suggest it has been dry for a very long time. Then Percy finds river pebbles.
+
+The team follows the water uphill. The plain turns out to be the floor of a deep lake, fed by a river that built a delta and cut a canyon over hundreds of floods. The mud holds organic molecules, better preserved the further Ginny gets from sunlight. Above the canyon are old hot springs, and beyond them a lava tube with warm air, ice and salts. Each step makes past or present microbial life more believable.
+
+A second thread starts at the hot springs: a faint repeating tone. The team explains it as wind blowing across a cave opening. It gets clearer in the lava tube, carries on past a cave-in, and three microphones trace it to the summit of the volcano. Ginny climbs, flies down into the vent, loses power, and is picked up. There is a city inside the volcano. The tone was never the wind.
+
+## At a glance
+
+| # | Mission | Area | Insight | Total so far | New in the workshop |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Check on Percy | Landing pad | 3 | 3 | – |
+| 2 | First hop | Landing pad | 2 | 5 | – |
+| 3 | Land on the hill | Landing pad | 4 | 9 | – |
+| 4 | Percy's pad | Landing pad | 5 | 14 | – |
+| 5 | Lines in the sand | Landing pad | 18 | 32 | – |
+| 6 | Spare cell | Landing pad | – | 32 | Resource scanner |
+| 7 | Basalt sand | Landing pad | 12 | 44 | Bigger sample box, Extra battery pack |
+| 8 | Scout Percy's path | The flats | 22 | 66 | Steeper blades, Thicker legs |
+| 9 | Spherule patch | The flats | 20 | 86 | Telephoto lens, Bigger mast |
+| 10 | The black boulder | The flats | 18 | 104 | Smooth fairing |
+| 11 | Rounded pebbles | The flats | 30 | 134 | Drill sampler, Double sample box, Sturdy legs |
+| 12 | The view from the butte | The hills | 30 | 164 | Spectrometer, Efficient blades, Sample rack |
+| Urgent | Dusty cameras | The hills | – | 164 | – |
+| 13 | The crater wall | The crater | 30 | 194 | Gust damper |
+| 14 | Hematite nodules | The crater | 30 | 224 | – |
+| 15 | The oldest mud | The crater | 45 | 269 | Dense cells, Wider cells, Dust-shedding coat |
+| Urgent | Dust devil | The crater | 24 | 293 | – |
+| 16 | The lake's edge | The lake shore | 60 | 353 | Long lens, Winch |
+| 17 | Dark dunes | The lake shore | 24 | 377 | Long-range scanner, Charge lead |
+| 18 | The old delta | The delta | 75 | 452 | Stronger motors |
+| 19 | The canyon mouth | The canyon | 32 | 484 | – |
+| 20 | A way up | The canyon | 26 | 510 | Charge converter |
+| 21 | The river, layer by layer | The canyon | 55 | 565 | Landing light |
+| 22 | White veins | The canyon | 16 | 581 | Stronger transmitter |
+| 23 | The rock tower | The canyon | 30 | 611 | – |
+| 24 | Percy on the ramp | The canyon | 18 | 629 | – |
+| Urgent | Stuck on the ramp | The canyon | – | 629 | – |
+| 25 | Out of the sun | Canyon head | 60 | 689 | – |
+| 26 | A night in the canyon | Canyon head | 36 | 725 | – |
+| 27 | The dry waterfall | Canyon head | 55 | 780 | Ground radar |
+| 28 | The hot springs | The hot springs | 50 | 830 | – |
+| 29 | The tone | The hot springs | 40 | 870 | – |
+| 30 | Olivine sand | The hot springs | 16 | 886 | Layered cells |
+| 31 | Cracked ground | The hot springs | 32 | 918 | Carbon blades |
+| Urgent | Phobos crosses the sun | The hot springs | 30 | 948 | – |
+| 32 | Warm skylights | The lava tube | 50 | 998 | – |
+| 33 | Ice underground | The lava tube | 60 | 1058 | Solid-state pack |
+| 34 | The cave-in | The lava tube | 45 | 1103 | – |
+| 35 | Three ears | The lava tube | 40 | 1143 | – |
+| 36 | Through the lava | The lava tube | 28 | 1171 | – |
+| 37 | Practice slope | The volcano | 20 | 1191 | – |
+| Urgent | A new crater | The volcano | 30 | 1221 | Boost motors |
+| 38 | The climb | The volcano | 80 | 1301 | – |
+| 39 | The way we came | The volcano | 36 | 1337 | – |
+| 40 | The source | The volcano | – | 1337 | – |
+
+The total counts mission pay only, with every urgent mission done where it is listed.
+
+## How each entry works
+
+- **Why** and **Briefing** are on the mission card, above the **Steps**.
+- **Findings report** is the text in the window that opens when the mission is complete. For sample missions it starts with what Percy found in the sample.
+- **New in the workshop** lists what goes on sale at that point. A tool goes on sale up to three missions before the one that needs it. Upgrades in the same line are fitted in order.
+- **Numbers** compare Ginny with only the earlier levels of that line fitted. Small losses from added weight are left out.
+
+## On sale from the start
+
+- **Sample scoop** (Sampling tools, level 1 of 2): 10 Insight
+  - Card: Land and press F to scoop loose material. Land on Percy's pad to unload.
+  - Numbers: Sample scoop fitted
+- **Backup cell** (Battery, level 1 of 4): 15 Insight
+  - Card: Adds 2 Wh of battery capacity.
+  - Numbers: Battery 10 Wh → 12 Wh; Hover time 1:47 → 2:08
+
+## Landing pad: Get Ginny flying
+
+*Percy is parked by the pad. Ginny learns to photograph, hop, land and charge, then solves a first small mystery: two dark lines in the sand.*
+
+### 1. Check on Percy
+
+**+3 Insight**
+
+**Why:** We need a test photo from Ginny's camera. A picture of Percy will also let us check for landing damage.
+
+**Briefing:** Press C for Ginny's camera and aim with the mouse.
+
+**Steps:**
+
+1. Photograph Percy from the ground (P)
+2. Send to Percy
+
+**Mission log summary:** Photograph Percy from the ground (C, then P).
+
+**Findings report:** The picture came through sharp and clear. Percy's wheels, mast and arm all look good.
+
+**New in the workshop:** nothing
+
+### 2. First hop
+
+**+2 Insight**
+
+**Why:** The air on Mars is about a hundredth as dense as Earth's. Can Ginny get off the ground?
+
+**Briefing:** *(none; the steps are enough)*
+
+**Steps:**
+
+1. Hold Space to climb to 5 m
+2. Land clear of Percy's pad (Left Shift)
+
+**Mission log summary:** Climb to 5 m and land clear of Percy's pad.
+
+**Findings report:** Up and down again without a wobble. Ginny flies.
+
+**New in the workshop:** nothing
+
+### 3. Land on the hill
+
+**+4 Insight**
+
+**Why:** The first hop tested lift. How precisely can Ginny land?
+
+**Briefing:** Look for the flat-topped hill 100 metres north-west of Percy.
+
+**Steps:**
+
+1. Land on the flat summit
+
+**Mission log summary:** Land on top of the hill.
+
+**Findings report:** Right on the mark. From here we can see over the next rise.
+
+**New in the workshop:** nothing
+
+### 4. Percy's pad
+
+**+5 Insight**
+
+**Why:** Percy's deck has a charger, a workshop and a sample drop-off. Can Ginny land on such a small target?
+
+**Briefing:** Percy's rear deck is 100 metres south-east of the hill.
+
+**Steps:**
+
+1. Land on Percy's pad
+2. Charge to 80% (hold Left Shift to stop the rotors)
+
+**Mission log summary:** Land on Percy's pad and reach at least 80% charge.
+
+**Findings report:** Ginny landed squarely on the pad. Percy's charger can top up the battery much faster than sunlight alone.
+
+**New in the workshop:** nothing
+
+### 5. Lines in the sand
+
+**+18 Insight**
+
+**Why:** Two dark lines wind across the sand ahead. What left those marks?
+
+**Briefing:** The first line is 100 metres east of Percy's next stop. The second is 100 metres north-west of the first. Get within 35 m of any part of each line.
+
+**Steps:**
+
+1. Photograph the first line, 20 m up or higher
+2. Photograph the second line, 20 m up or higher
+3. Send to Percy
+
+**Mission log summary:** Photograph both dark lines in the sand from at least 20 m up.
+
+**Findings report:** They're dust devil tracks. Spinning columns of air lifted the pale surface dust and exposed the darker sand underneath.
+
+**New in the workshop:** nothing
+
+### 6. Spare cell
+
+**No Insight**
+
+**Why:** Percy packed a spare battery cell. With a little more charge, Ginny can explore farther from the pad.
+
+**Briefing:** *(none; the steps are enough)*
+
+**Steps:**
+
+1. Fit the Backup cell
+
+**Mission log summary:** Land on Percy's pad, press E and fit the Backup cell.
+
+**Findings report:** The spare adds 2 Wh per charge. Percy's workshop can build more parts from the samples Ginny brings back.
+
+**New in the workshop:**
+
+- **Resource scanner** (Scanner, level 1 of 2): 5 Insight
+  - Card: Press G from any view to name the deposits in sight within 150 m, each kind in its own colour. Hills hide what is behind them, so climb first.
+  - Numbers: Resource scanner none → 150 m
+  - Message when fitted: Resource scanner fitted. Press G, from any view, to find every deposit within 150 m that Ginny has a clear line to. Hills hide what is behind them, so climb to find more. The nearest one, of the kind a mission asks for if there is any, stays marked in flight, on the compass and on the map.
+
+### 7. Basalt sand
+
+**+12 Insight** · +10 more for the basalt sand sample, if it is the first one collected · Needs: Sample scoop
+
+**Why:** Percy's workshop can turn local rock into parts. Let's see what we can make from the black sand on the flats.
+
+**Briefing:** Look for drifts of black grains on the flats. A Resource scanner marks nearby patches (G).
+
+**Steps:**
+
+1. Scoop some basalt sand (F)
+2. Deliver to Percy
+3. Percy's analysis
+
+**Mission log summary:** Scoop basalt sand and deliver it to Percy.
+
+**Findings report** (headed “Percy's analysis”): Percy found pyroxene, feldspar and a little olivine in the grains. The workshop can use this sand to make battery cells and stronger landing legs.
+
+**Goes into Percy's store:** Basalt sand ×1
+
+**New in the workshop:**
+
+- **Bigger sample box** (Sample box, level 1 of 2): 20 Insight
+  - Card: Carries 1 extra sample each trip.
+  - Numbers: Sample box 1 sample → 2 samples
+- **Extra battery pack** (Battery, level 2 of 4): 18 Insight + 2 basalt sand
+  - Card: Adds 3 Wh: a quarter more flying time on each charge.
+  - Needs Backup cell first.
+  - Numbers: Battery 12 Wh → 15 Wh; Hover time 2:08 → 2:37
+
+## The flats: What happened to this ground?
+
+*Glass beads from an impact, an iron meteorite with hardly any rust, and then the surprise: river pebbles. The ground has been dry for a very long time, but it was not always.*
+
+### 8. Scout Percy's path
+
+> **Percy's find:** Percy has stopped at the fork below the butte.
+
+**+22 Insight**
+
+**Why:** The butte blocks Percy's route to the crater. Scout ahead to find the safer route.
+
+**Briefing:** The south route is 300 metres west of Percy's next stop. The north route is 600 metres north of the first.
+
+**Steps:**
+
+1. Photograph the south route, altitude 50 m or higher
+2. Photograph the north route, altitude 50 m or higher
+3. Send to Percy
+
+**Mission log summary:** Photograph the south route, then the north, from an altitude of at least 50 m.
+
+**Findings report:** Cracks on the south side could trap a wheel. The drivers are taking the north route.
+
+**New in the workshop:**
+
+- **Steeper blades** (Rotors, level 1 of 4): 20 Insight
+  - Card: 15% more thrust: faster climbs, and room for heavier parts.
+  - Numbers: Thrust / weight 1.38 → 1.58
+- **Thicker legs** (Legs, level 1 of 2): 18 Insight + 1 basalt sand
+  - Card: Raises the safe landing speed from 3 to 5 m/s.
+  - Numbers: Max landing speed 3.0 m/s → 5.0 m/s; Leg shock damping none → 8 /s
+
+### 9. Spherule patch
+
+**+20 Insight** · +10 more for the spherule glass sample, if it is the first one collected · Needs: Sample scoop
+
+**Why:** Dark beads lie in drifts across the flats. Take a sample back to Percy for analysis.
+
+**Briefing:** Look for scattered black beads on the flats and around the hills.
+
+**Steps:**
+
+1. Scoop some dark beads
+2. Deliver to Percy
+3. Percy's analysis
+
+**Mission log summary:** Scoop dark beads and deliver them to Percy.
+
+**Findings report** (headed “Percy's analysis”): Each bead is a drop of glass that cooled in flight. We think a meteorite impact melted the rock and sprayed droplets across the plain. The workshop can melt the beads into lenses.
+
+**Goes into Percy's store:** Spherule glass ×1
+
+**New in the workshop:**
+
+- **Telephoto lens** (Camera, level 1 of 2): 22 Insight + 1 spherule glass
+  - Card: Zooms to 4×, so mission photos count from 4 times as far away.
+  - Numbers: Camera zoom 1× → 4×
+- **Bigger mast** (Radio, level 1 of 2): 15 Insight + 1 spherule glass
+  - Card: Extends radio range by 1,250 m, so files can be sent from much further out.
+  - Numbers: Radio range 280 m → 1530 m
+
+### 10. The black boulder
+
+**+18 Insight**
+
+**Why:** A lone black boulder sits out on the flats. The sand at its base may have trapped moisture long enough to leave a mark.
+
+**Briefing:** Look 150 metres east of Percy. Hovering lower clears sand faster but kicks more dust onto Ginny's panel.
+
+**Steps:**
+
+1. Hover beside the boulder to clear the sand, 1.5–4.5 m up
+2. Photograph the boulder from within 10 m
+3. Send to Percy
+
+**Mission log summary:** Clear the sand at the boulder's base and photograph the exposed rock.
+
+**Findings report:** An iron meteorite. There's barely a spot of rust, even under the sand. The plain looks to have stayed dry since it fell.
+
+**New in the workshop:**
+
+- **Smooth fairing** (Body): 30 Insight + 2 spherule glass
+  - Card: Cuts drag by 28%: a higher top speed for the same power.
+  - Numbers: Drag 100% → 72%
+
+### 11. Rounded pebbles
+
+> **Percy's find:** Percy ground through the surface of a rock and found rounded pebbles inside.
+
+**+30 Insight** · +10 more for the river pebbles sample, if it is the first one collected · Needs: Sample scoop
+
+**Why:** Percy found smooth pebbles embedded in rock. The loose ones below it could tell us how they lost their sharp edges.
+
+**Briefing:** Look for patches of small tan stones on and around the hills.
+
+**Steps:**
+
+1. Photograph river pebbles from within 10 m
+2. Scoop river pebbles
+3. Deliver to Percy
+4. Percy's analysis
+5. Send to Percy
+
+**Mission log summary:** Photograph the pebbles from within 10 m, then scoop some.
+
+**Findings report** (headed “Percy's analysis”): The pebbles are smooth on all sides and sorted by size. The workshop can extract iron from their coatings. Our best guess is that a river rolled these stones against one another until their edges wore away. If so, it once ran across the ground Percy is driving on.
+
+**Goes into Percy's store:** River pebbles ×1
+
+**New in the workshop:**
+
+- **Drill sampler** (Sampling tools, level 2 of 2): 30 Insight + 1 hematite nodules
+  - Card: Drills rock and ice, landed or from a low hover. The box holds one more sample.
+  - Needs Sample scoop first.
+  - Numbers: Rock drill fitted; Sample box 1 sample → 2 samples
+- **Double sample box** (Sample box, level 2 of 2): 30 Insight + 2 river pebbles
+  - Card: Carries 2 extra samples each trip: 4 at once with the drill.
+  - Needs Bigger sample box first.
+  - Numbers: Sample box 2 samples → 3 samples
+- **Sturdy legs** (Legs, level 2 of 2): 35 Insight + 2 river pebbles
+  - Card: Raises the safe landing speed to 7 m/s, and wide pads stop a sideways slide.
+  - Needs Thicker legs first.
+  - Numbers: Max landing speed 5.0 m/s → 7.0 m/s; Leg shock damping 8 /s → 48 /s
+
+## The hills: Did water ever flow here?
+
+*One climb. From the top of the butte, the river can be traced back to a gap in the cliffs. That gap becomes the goal for the first half of the game.*
+
+### 12. The view from the butte
+
+**+30 Insight**
+
+**Why:** If a river rounded those pebbles, where did it come from? The butte gives us a view of the whole plain.
+
+**Briefing:** Start fully charged. The summit is 300 metres east of Percy's next stop. Look for a gap in the cliffs 1100 metres north-east of the summit.
+
+**Steps:**
+
+1. Land on the summit
+2. Photograph the canyon mouth
+3. Send to Percy
+
+**Mission log summary:** Land on the butte and photograph the canyon mouth.
+
+**Findings report:** The ground slopes down from the canyon mouth to the pebble beds. We can trace the river's course across the plain.
+
+**New in the workshop:**
+
+- **Spectrometer** (Spectrometer): 45 Insight + 1 clay
+  - Card: Reads what a rock is made of: land beside it and press P.
+  - Numbers: Spectrometer fitted
+- **Efficient blades** (Rotors, level 2 of 4): 45 Insight + 2 olivine sand
+  - Card: Hovering takes 18% less power, so every flight lasts longer.
+  - Needs Steeper blades first.
+  - Numbers: Thrust / weight 1.58 → 1.68; Hover time 1:47 → 2:11; Hover draw 336 W → 276 W
+- **Sample rack** (Percy's store): 20 Insight + 2 basalt sand
+  - Card: Percy's store holds 16 units instead of 8.
+  - Numbers: Percy's store 8 units → 16 units
+
+### Urgent: Dusty cameras
+
+> **Percy's find:** The storm coated Percy's cameras with dust. The drivers have stopped the rover.
+
+**No Insight.** Card reads “Reward · Percy can drive again”
+
+*Opens after the first dust storm passes over Percy, any time from the hills on. Once a game. Percy stops until it is done.*
+
+**Why:** Percy's drivers steer by the mast cameras. Since the storm, all they can see is dust.
+
+**Briefing:** *(none; the steps are enough)*
+
+**Timer line:** Percy will wait. No time limit.
+
+**Steps:**
+
+1. Hover above the mast to clear the lenses, 3–5.5 m up
+2. Photograph Percy from the front (within 15 m)
+3. Send to Percy
+
+**Mission log summary:** Clear the mast cameras and photograph Percy from the front.
+
+**Findings report:** The drivers can see individual stones in the track again. Percy is moving.
+
+**New in the workshop:** nothing
+
+## The crater: What is buried under the plain?
+
+*The crater is a cut through the plain. It is layered all the way down in fine mud, which only settles in still water.*
+
+### 13. The crater wall
+
+> **Percy's find:** Percy found green olivine crystals in the rock. *(1 olivine sand goes into Percy's store.)*
+
+**+30 Insight**
+
+**Why:** The impact cut through layers of rock buried under the plain. How did those layers build up?
+
+**Briefing:** Any stretch of wall will do. The nearest is 100 metres west of Percy. After the photos, land inside the crater to save a climb. Percy's maps show a gentle bench 100 metres south-west of the rover, in radio range with a view of the floor.
+
+**Steps:**
+
+1. Photograph the cliff under the rim (within 30 m)
+2. Photograph the talus slope below the cliff (within 30 m)
+3. Photograph the lower slope (within 30 m)
+4. Send to Percy
+
+**Mission log summary:** Photograph the crater's cliff, talus slope and lower slope from within 30 m each.
+
+**Findings report:** Hundreds of thin layers lie level all the way round the crater. Fine mud settling through still water could make beds like these.
+
+**New in the workshop:**
+
+- **Gust damper** (Wind control): 40 Insight + 1 river pebbles + 1 basalt sand
+  - Card: Wind pushes Ginny around less than half as much.
+  - Numbers: Gust push 100% → 40%
+
+### 14. Hematite nodules
+
+**+30 Insight** · +10 more for the hematite nodules sample, if it is the first one collected · Needs: Sample scoop
+
+**Why:** Grey nodules are weathering out of the lowest beds. Percy's workshop needs the iron in them for a drill bit.
+
+**Briefing:** Look for grey beads on the crater floor. If Ginny is already inside the crater, start from there. Recharge before the climb back.
+
+**Steps:**
+
+1. Scoop grey nodules
+2. Deliver to Percy
+3. Percy's analysis
+
+**Mission log summary:** Scoop the grey nodules on the crater floor.
+
+**Findings report** (headed “Percy's analysis”): The nodules are hematite, an iron oxide. Each has grown in layers around a grain. Water soaked these beds long enough for iron to collect around tiny grains. Percy has enough iron for a drill bit.
+
+**Goes into Percy's store:** Hematite nodules ×1
+
+**New in the workshop:** nothing
+
+### 15. The oldest mud
+
+**+45 Insight** · +10 more for the clay sample, if it is the first one collected · Needs: Drill sampler
+
+**Why:** The impact dug down to older mud. Most of the crater floor is broken rock, but the bed at the foot of the wall is still in place. Does it show the same fine layers we saw higher up?
+
+**Briefing:** Look for a grey patch 250 metres south-west of Percy, where the crater wall meets the floor. Charge in the sun before climbing out.
+
+**Steps:**
+
+1. Hover to clear the dust, 1.5–4.5 m up
+2. Land and drill a core (F)
+3. Deliver to Percy
+4. Percy's analysis
+
+**Mission log summary:** Clear the dust and bring Percy a core from the foot of the crater wall.
+
+**Findings report** (headed “Percy's analysis”): The core holds hundreds of paper-thin layers of mudstone. The workshop can use the clay to coat solar panels. Even the oldest layers are flat and fine. The mud settled in deep, quiet water.
+
+**Goes into Percy's store:** Clay ×1
+
+**New in the workshop:**
+
+- **Dense cells** (Battery, level 3 of 4): 50 Insight + 2 hematite nodules
+  - Card: Adds 5 Wh in a small pack.
+  - Needs Extra battery pack first.
+  - Numbers: Battery 15 Wh → 20 Wh; Hover time 2:37 → 3:26
+- **Wider cells** (Solar panel, level 1 of 2): 40 Insight + 2 spherule glass
+  - Card: Adds 8 W of solar power, for charging far from Percy.
+  - Numbers: Solar peak 14 W → 22 W
+- **Dust-shedding coat** (Panel coat): 25 Insight + 1 clay
+  - Card: Dust builds up on the panel at a third of the speed.
+  - Numbers: Panel dust build-up 100% → 35%
+
+### Urgent: Dust devil
+
+> **Percy's find:** Dust devil near Percy. Keep clear of the column.
+
+**+24 Insight**
+
+*Opens on the drive from the crater to the lake shore, once Ginny is landed between missions. Lasts about 5 real minutes. It can be missed for good.*
+
+**Why:** We saw the tracks near the landing site. Now we can watch a dust devil at work. Where does the dust rise fastest?
+
+**Briefing:** Stay clear of the column. Flying into it will destroy Ginny.
+
+**Timer line:** Gone in … (live countdown)
+
+**Steps:**
+
+1. Photograph the whole column (within 220 m)
+2. Film for 6 s within 70 m (V), up to 15 m
+3. Send to Percy
+
+**Mission log summary:** Photograph the whole dust devil and film its base up close.
+
+**Findings report:** Dust races upwards near the base of the column. Higher up, the wind carries the dust sideways across the plain.
+
+**New in the workshop:** nothing
+
+## The lake shore: How deep was the lake?
+
+*The minerals on one hill show deep water at the foot and shallows at the top. The team can now say it: this was a lake, and Ginny landed on its floor.*
+
+### 16. The lake's edge
+
+> **Percy's find:** Percy's core has a pale crust of carbonate.
+
+**+60 Insight** · +10 more for the carbonate sample, if it is the first one collected · Needs: Spectrometer, Drill sampler
+
+**Why:** How deep was the lake? Minerals at different heights on this hill could tell us where the shoreline was.
+
+**Briefing:** The hill rises 200 metres north-west of Percy. Look for pale rock on its cap and in the ground around it.
+
+**Steps:**
+
+1. Land at the base and use the spectrometer (P)
+2. Drill pale carbonate rock
+3. Deliver to Percy
+4. Percy's analysis
+5. Send to Percy
+
+**Mission log summary:** Take a spectrometer reading at the foot of the hill, then drill some pale rock.
+
+**Findings report** (headed “Percy's analysis”): The core contains magnesium-rich carbonate. The workshop uses it for camera mounts and radio parts. The clay at the foot formed in deep water. The cap formed in the shallows. The lake was at least as deep as this hill is tall.
+
+**Goes into Percy's store:** Carbonate ×1
+
+> **Science team:** That puts the whole landing site underwater. Percy and Ginny landed on the bottom of a lake.
+
+**New in the workshop:**
+
+- **Long lens** (Camera, level 2 of 2): 45 Insight + 1 spherule glass + 1 carbonate
+  - Card: Zooms to 8×, so mission photos count from 8 times as far away.
+  - Needs Telephoto lens first.
+  - Numbers: Camera zoom 4× → 8×
+- **Winch** (Winch): 35 Insight + 1 magnetite sand
+  - Card: Hold B to lower a load on a 12 m line. Let go to wind it in.
+  - Numbers: Winch fitted
+  - Message when fitted: Park on Percy's pad to load the hook. In flight, hold B to lower the cargo and release to reel it in. Fly smoothly to keep the load steady.
+
+### 17. Dark dunes
+
+**+24 Insight** · +10 more for the magnetite sand sample, if it is the first one collected · Needs: Sample scoop
+
+**Why:** The dunes are much darker than the lake bed beneath them. Where did the sand come from?
+
+**Briefing:** Look for black sand along the ripple crests in the dark dunes.
+
+**Steps:**
+
+1. Scoop black magnetite sand
+2. Deliver to Percy
+3. Percy's analysis
+
+**Mission log summary:** Scoop dark sand from the dunes.
+
+**Findings report** (headed “Percy's analysis”): Percy found magnetite and olivine. The workshop uses magnetite in chargers and motors. These grains began as lava. Our best guess is that the river washed them into the lake. After the lake dried up, the north wind piled them into dunes and sorted the heaviest into dark ripples.
+
+**Goes into Percy's store:** Magnetite sand ×1
+
+**New in the workshop:**
+
+- **Long-range scanner** (Scanner, level 2 of 2): 45 Insight + 1 magnetite sand + 1 spherule glass
+  - Card: A new program for the scanner: it reaches 400 m, and the onboard camera outlines deposits in their own colours. Percy sends it by radio, so there is no need to wait on the pad.
+  - Needs Resource scanner first.
+  - Numbers: Mineral filter fitted; Resource scanner 150 m → 400 m
+  - Message when fitted: Long-range scanner fitted. G now finds every deposit in sight within 400 m, and the onboard camera (C) outlines deposits by colour.
+- **Charge lead** (Pad charger, level 1 of 2): 40 Insight + 2 magnetite sand
+  - Card: Ginny charges twice as fast on Percy's pad.
+  - Numbers: Percy charge 10 W → 20 W
+
+## The delta: Did the mud keep anything?
+
+*The river met the lake here. The mud holds the first trace of organic molecules, though they could have come from meteorites.*
+
+### 18. The old delta
+
+> **Science team:** The clay at the shore matches the mud on the crater floor. The lake stretched between them.
+
+**+75 Insight** · +5 more for the clay sample · Needs: Drill sampler
+
+**Why:** Where a river slows as it enters a lake, fine mud settles out. What did that mud trap on its way down?
+
+**Briefing:** Look for tilted layers on the near face of the hill 300 metres north-west of Percy. Grey mudstone lies 50 metres south-east of the cliff.
+
+**Steps:**
+
+1. Photograph the tilted layers, 8 m up or higher
+2. Drill the mudstone at the foot
+3. Deliver to Percy
+4. Percy's analysis
+5. Send to Percy
+
+**Mission log summary:** Photograph the slanting beds on the hill, then drill the mudstone at its foot.
+
+**Findings report** (headed “Percy's analysis”): The fine mud contains traces of simple organic molecules. The workshop can use the clay to coat solar panels. The tilted beds mark the front of a delta. The carbon in the mud could have come from upstream or arrived in meteorites.
+
+**Goes into Percy's store:** Clay ×1
+
+> **Science team:** We can now trace the river from the canyon to the lake. How long did it flow?
+
+**New in the workshop:**
+
+- **Stronger motors** (Rotors, level 3 of 4): 75 Insight + 2 magnetite sand + 1 hematite nodules
+  - Card: 12% more thrust for 15% less hover power.
+  - Needs Efficient blades first.
+  - Numbers: Thrust / weight 1.68 → 1.88; Hover time 2:11 → 2:34; Hover draw 276 W → 234 W
+
+## The canyon: How long did the river run?
+
+*The river at full size. Hundreds of floods are stacked in one wall. Percy climbs a landslide ramp to get out.*
+
+### 19. The canyon mouth
+
+> **Percy's find:** Percy uncovered grey hematite nodules. *(1 hematite nodules goes into Percy's store.)*
+
+**+32 Insight**
+
+**Why:** The river carried gravel out of the canyon. The size of the stones tells us how fast the water ran.
+
+**Briefing:** The canyon opens 400 metres north-east of Percy. Fly back into sight of Percy to send the photo.
+
+**Steps:**
+
+1. Photograph the canyon entrance walls, 15–40 m up
+2. Send to Percy
+
+**Mission log summary:** Photograph the canyon walls from 15–40 m up.
+
+**Findings report:** Some stones are as big as a fist, so the current was strong. This floor lies about 40 m below the old shoreline. The lake must have dropped before the river could cut this deep.
+
+**New in the workshop:** nothing
+
+### 20. A way up
+
+**+26 Insight** · Needs: Winch
+
+**Why:** An old landslide forms a ramp up the cliff. The drivers need landmarks to steer by on the loose rock.
+
+**Briefing:** The ramp's midpoint is 300 metres south-east of Percy and the top is 250 metres north-east of the midpoint. Hold B to lower each marker, then hover still until it unhooks.
+
+**Steps:**
+
+1. Set a marker halfway up the ramp
+2. Set a marker at the top
+
+**Mission log summary:** Place markers halfway up the ramp and at the top.
+
+**Findings report:** Both markers are visible from below. The drivers can line up the wheels with the firmest stretch of the ramp.
+
+**New in the workshop:**
+
+- **Charge converter** (Pad charger, level 2 of 2): 80 Insight + 2 magnetite sand + 1 clay
+  - Card: Percy charges Ginny twice as fast again.
+  - Needs Charge lead first.
+  - Numbers: Percy charge 20 W → 40 W
+
+### 21. The river, layer by layer
+
+**+55 Insight**
+
+**Why:** Did one great flood carve this canyon, or did the river return many times? The tallest wall holds the longest record.
+
+**Briefing:** The pale sand bar is 1100 metres east of the canyon mouth. The tallest wall rises 150 metres north of the bar. With the standard battery, recharge by the rock tower en route.
+
+**Steps:**
+
+1. Land on the sand bar
+2. Photograph the lowest beds, 5–30 m up
+3. Photograph the middle beds, 35–60 m up
+4. Photograph the top beds, 70–110 m up
+5. Send to Percy
+
+**Mission log summary:** Land on the sand bar, then photograph the north wall at three heights, low to high.
+
+**Findings report:** The lowest beds are lake mud. Above them, each band starts with coarse gravel and ends with fine silt. That's the pattern a river leaves as a flood subsides.
+
+> **Science team:** We've counted more than three hundred floods in that wall.
+
+**New in the workshop:**
+
+- **Landing light** (Light): 50 Insight + 1 opal
+  - Card: Press L to light the ground. Needed in caves and at night.
+  - Numbers: Landing light fitted
+
+### 22. White veins
+
+**+16 Insight** · +10 more for the gypsum sample, if it is the first one collected · Needs: Drill sampler
+
+**Why:** White veins cut across the river beds. Whatever filled those cracks came later. The workshop can use the crystals.
+
+**Briefing:** Look for white veins on the canyon floor.
+
+**Steps:**
+
+1. Drill a white gypsum vein
+2. Deliver to Percy
+3. Percy's analysis
+
+**Mission log summary:** Drill a white vein in the canyon.
+
+**Findings report** (headed “Percy's analysis”): The white crystals are calcium sulfate left behind as salty water dried in the cracks. Water was still seeping through the rock after the river beds hardened.
+
+**Goes into Percy's store:** Gypsum ×1
+
+**New in the workshop:**
+
+- **Stronger transmitter** (Radio, level 2 of 2): 70 Insight + 2 gypsum
+  - Card: Files send three times as fast, and hold their speed further out.
+  - Needs Bigger mast first.
+  - Numbers: Peak upload 640 kbps → 1920 kbps
+
+### 23. The rock tower
+
+**+30 Insight** · Needs: Spectrometer
+
+**Why:** Percy has measured the rock on the canyon rim. Was the top of this isolated tower once part of the same layer?
+
+**Briefing:** Look for a flat-topped tower 800 metres north-east of Percy, up the canyon.
+
+**Steps:**
+
+1. Land on the cap and use the spectrometer (P)
+2. Send to Percy
+
+**Mission log summary:** Land on top of the rock tower and take a spectrometer reading.
+
+**Findings report:** The cap matches the rim. The river wore away the rock between them and left this one tower standing.
+
+**New in the workshop:** nothing
+
+### 24. Percy on the ramp
+
+**+18 Insight**
+
+**Why:** The drivers can't see how Percy's wheels grip the loose rock. Ginny has a clear view from the air.
+
+**Briefing:** The ramp's midpoint is 300 metres south-east of the canyon mouth. Percy waits for the camera to start.
+
+**Steps:**
+
+1. Film Percy's climb for 8 s (within 80 m)
+2. Send to Percy
+
+**Mission log summary:** Film Percy climbing the ramp from within 80 m.
+
+**Findings report:** Each wheel pushes a little fan of rubble downhill. The drivers can use the footage to judge how much the wheels slip.
+
+**New in the workshop:** nothing
+
+### Urgent: Stuck on the ramp
+
+> **Percy's find:** Percy's front-left wheel is stuck on the ramp.
+
+**No Insight.** Card reads “Reward · Percy can drive again”
+
+*Opens halfway up the ramp, on Percy's climb out of the canyon mouth. Percy stops until it is done.*
+
+**Why:** Percy's front-left wheel has sunk into rubble. The drivers need to see where the tyre grips and which way is clear.
+
+**Briefing:** Look for Percy on the ramp 300 metres south-east of the canyon mouth.
+
+**Timer line:** Percy will wait. No time limit.
+
+**Steps:**
+
+1. Film the wheel from the front left for 6 s, up to 6 m
+2. Photograph Percy from behind
+3. Photograph Percy from the front, 10 m up or higher
+4. Send to Percy
+
+**Mission log summary:** Film the front-left wheel, then photograph Percy from behind and ahead.
+
+**Findings report:** The drivers backed the wheel out along its own track. Percy is moving again.
+
+**New in the workshop:** nothing
+
+## Canyon head: What survived out of the sun?
+
+*Shaded mud has kept far more organic material, and more kinds of it. Frost still forms at night. The last river sediments show the water fading away.*
+
+### 25. Out of the sun
+
+> **Percy's find:** Percy's core contains bands of opal. *(1 opal goes into Percy's store.)*
+
+**+60 Insight** · +5 more for the clay sample · Needs: Landing light, Drill sampler
+
+**Why:** Sunlight breaks down organic molecules. How does mud in deep shade compare with the exposed mud at the delta?
+
+**Briefing:** Look under the north wall 250 metres north-east of the sand bar. Land within 6 m of the alcove.
+
+**Steps:**
+
+1. Photograph the interior with the light on (L)
+2. Drill the alcove floor
+3. Deliver to Percy
+4. Percy's analysis
+5. Send to Percy
+
+**Mission log summary:** Land at the alcove, photograph inside with the light on, and drill a core.
+
+**Findings report** (headed “Percy's analysis”): Percy found chains and rings of carbon atoms, some bound to sulfur. The shaded mud holds far more organic material than the delta sample. The overhang may have helped preserve it.
+
+**Goes into Percy's store:** Clay ×1
+
+> **Science team:** Carbon compounds can form without life. What caught our attention here is the sheer variety.
+
+**New in the workshop:** nothing
+
+### 26. A night in the canyon
+
+**+36 Insight** · Needs: Winch
+
+**Why:** The rocks record water moving through this canyon long ago. Does any moisture still pass between the ground and the air?
+
+**Briefing:** Look for shade 800 metres west of Percy. The sand bar 150 metres south-east of the station is a level spot to sleep.
+
+**Steps:**
+
+1. Lower the weather station onto the canyon floor
+2. Leave it out until morning
+3. Hover with the line down to hook the station
+4. Return it to Percy's pad
+
+**Mission log summary:** Leave the weather station on the canyon floor for a night, then bring it back.
+
+**Findings report:** Frost formed on the station before dawn and vanished in sunlight. Water still moves through this canyon, a thin film at a time.
+
+**New in the workshop:** nothing
+
+### 27. The dry waterfall
+
+**+55 Insight** · +5 more for the river pebbles sample · Needs: Sample scoop
+
+**Why:** The pool below the dry waterfall trapped sediment from upstream. Its top layers record the river's last flows.
+
+**Briefing:** The narrows begin 400 metres north-west of Percy. The fall is 250 metres east of the entrance and the pool is 50 metres east of the fall. Watch for gusts.
+
+**Steps:**
+
+1. Photograph the narrows entrance, up to 30 m
+2. Photograph the fall from below, up to 30 m
+3. Scoop sediment from the pool
+4. Deliver to Percy
+5. Percy's analysis
+6. Send to Percy
+
+**Mission log summary:** Photograph the entrance and dry fall, then scoop sediment from the pool.
+
+**Findings report** (headed “Percy's analysis”): Rounded cobbles fill the bottom of the pool. Thin layers of fine sand cover them. The current once moved heavy stones. By the end it could barely carry sand. The river dwindled gradually.
+
+**Goes into Percy's store:** River pebbles ×1
+
+**New in the workshop:**
+
+- **Ground radar** (Radar): 75 Insight + 1 opal
+  - Card: The radar switches on automatically when Ginny flies low and slow. Ice shows as a bright band and hollows as dark arches.
+  - Numbers: Ground radar fitted
+
+## The hot springs: Where did the heat come from?
+
+*Hot water once rose here, in the kind of place where microbes thrive on Earth. Then Percy’s microphone picks up a repeating tone.*
+
+### 28. The hot springs
+
+> **Percy's find:** Percy's close-up shows fine, wrinkled layers in the pale rock.
+
+**+50 Insight** · +10 more for the opal sample, if it is the first one collected · Needs: Drill sampler
+
+**Why:** A line of pale mounds runs beside the old river valley. From orbit they look like silica, a mineral that hot springs leave behind.
+
+**Briefing:** Look for a line of pale, wrinkled mounds. The largest is 50 metres north-east of Percy. The opal is on the mounds and in patches around them.
+
+**Steps:**
+
+1. Land and photograph the wrinkled surface
+2. Drill pale opal
+3. Deliver to Percy
+4. Percy's analysis
+5. Send to Percy
+
+**Mission log summary:** Land on the largest mound, photograph the surface, and drill some opal.
+
+**Findings report** (headed “Percy's analysis”): The core contains thin, rippled layers of opal. The workshop can use it for lenses. Hot water rose along a crack here and ran down to the river. The valley carries on past the springs, so rain or melting snow higher up must have fed it first. On Earth, mats of microbes can leave similar wrinkles in the minerals round hot springs.
+
+**Goes into Percy's store:** Opal ×1
+
+**New in the workshop:** nothing
+
+### 29. The tone
+
+> **Percy's find:** Percy's microphone picked up a faint tone every few seconds between laser clicks.
+>
+> **Science team:** Ginny picked up the same rhythm on the radio. Could it be one of Percy's motors?
+
+**+40 Insight**
+
+**Why:** Percy's microphone picked up a repeating tone. Can Ginny hear it away from the rover's motors?
+
+**Briefing:** Brown stones lie 50 metres south-west of Percy and green ones 250 metres east of the brown stones. Stop the rotors and turn the view until the tone is loudest.
+
+**Steps:**
+
+1. Land and listen among the brown stones
+2. Land and listen among the green stones
+
+**Mission log summary:** Listen for the tone in both clearings.
+
+**Findings report:** The tone is stronger to the east, towards the lava flows. We can rule out Percy's motors.
+
+> **Science team:** Wind blowing across an opening can make a steady note, like breath across the neck of a bottle.
+
+**New in the workshop:** nothing
+
+### 30. Olivine sand
+
+**+16 Insight** · +10 more for the olivine sand sample, if it is the first one collected · Needs: Sample scoop
+
+**Why:** Water alters olivine. How much of the green mineral has survived between the lava flows?
+
+**Briefing:** Look for dark green sand between the lava flows.
+
+**Steps:**
+
+1. Scoop green olivine sand
+2. Deliver to Percy
+3. Percy's analysis
+
+**Mission log summary:** Scoop green sand between the lava flows.
+
+**Findings report** (headed “Percy's analysis”): The sand contains fresh green olivine crystals from cooling lava. The grains show little weathering. This surface has stayed mostly dry since the lava cooled. The workshop can use the sand for stiffer rotor blades.
+
+**Goes into Percy's store:** Olivine sand ×1
+
+**New in the workshop:**
+
+- **Layered cells** (Solar panel, level 2 of 2): 125 Insight + 2 opal + 1 hematite nodules
+  - Card: Adds 16 W of solar power: three times the stock panel with the Wider cells.
+  - Needs Wider cells first.
+  - Numbers: Solar peak 22 W → 38 W
+
+### 31. Cracked ground
+
+**+32 Insight** · Needs: Ground radar
+
+**Why:** The lava flowed round this patch of older ground. Cracks divide it into many-sided plates. Do they follow a pattern below the surface?
+
+**Briefing:** Fly slowly over the cracked ground 800 metres south-east of Percy, in a gap in the lava. Watch the radar as you fly outwards. Where the bright band ends, turn and keep that edge centred.
+
+**Steps:**
+
+1. Trace the edge of the bright band on radar, 3–20 m up
+2. Send to Percy
+
+**Mission log summary:** Map the edge of the bright radar band beneath the cracks.
+
+**Findings report:** The bright band is ice, seven or eight metres down. It's too warm for ice to form here now. Our best guess is that it's left from a time when Mars leaned further over, and these cracks opened while the ground above was frozen too.
+
+**New in the workshop:**
+
+- **Carbon blades** (Rotors, level 4 of 4): 150 Insight + 2 carbonate + 2 olivine sand
+  - Card: 15% more thrust for another 15% less hover power.
+  - Needs Stronger motors first.
+  - Numbers: Thrust / weight 1.88 → 2.16; Hover time 2:34 → 3:01; Hover draw 234 W → 199 W
+
+### Urgent: Phobos crosses the sun
+
+> **Percy's find:** Phobos will cross the sun at {time}. The crossing lasts about 20 seconds.
+
+**+30 Insight**
+
+*Opens a few minutes before a crossing, from the hot springs on, with Ginny landed between missions. If missed, it comes back for a later crossing. The game fills in {time} with the local time.*
+
+**Why:** Phobos edges closer to Mars on every orbit. Timing the crossing helps us measure how much Mars flexes under the moon's pull.
+
+**Briefing:** Land with a clear view of the sun. Start recording as Phobos touches the sun's edge.
+
+**Timer line:** Gone in … (live countdown)
+
+**Steps:**
+
+1. Film the crossing for 6 s (V)
+2. Send to Percy
+
+**Mission log summary:** From the ground, film Phobos crossing the sun.
+
+**Findings report:** Phobos arrived a little early again. That small shift fits what we'd expect if the rock deep inside Mars is still warm.
+
+**New in the workshop:** nothing
+
+## The lava tube: Could anything live down there now?
+
+*A warm, damp cave with ice, salts and organics: the best place yet for life. The tone is louder here, but a cave-in blocks the way. Three microphones point to the volcano.*
+
+### 32. Warm skylights
+
+**+50 Insight** · Needs: Winch, Landing light
+
+**Why:** Two openings in the lava stay warm long after sunset. Is warm air rising through them?
+
+**Briefing:** The first opening is 400 metres south of Percy and the second is 300 metres north-east of the first. After dark, switch on the light (L) and keep the probe clear of the walls.
+
+**Steps:**
+
+1. Hold the probe in the first opening for 8 s
+2. Hold it in the second opening for 8 s
+3. Land within 25 m of Percy
+
+**Mission log summary:** Probe both skylights at night and land near Percy.
+
+**Findings report:** Warm, damp air rises through both openings. They lead into a sheltered passage under the lava.
+
+**New in the workshop:** nothing
+
+### 33. Ice underground
+
+**+60 Insight** · +10 more for the water ice sample, if it is the first one collected · Needs: Ground radar, Drill sampler
+
+**Why:** The air below the skylights carries moisture. Where does it collect in the cold shade of the tube?
+
+**Briefing:** Enter the second skylight 400 metres south-east of Percy. Follow the tube 100 metres east to the pale patch. Fly slowly past it to see how the bright band changes.
+
+**Steps:**
+
+1. Map the ice thickness with radar, 1–9 m up
+2. Drill an ice patch in the tube
+3. Deliver to Percy
+4. Percy's analysis
+5. Send to Percy
+
+**Mission log summary:** Sweep the tube floor with the radar, then land and drill the ice.
+
+**Findings report** (headed “Percy's analysis”): The core contains water ice, perchlorates, sulfates and traces of organic molecules. These salts can keep water liquid below freezing. Here, under the lava, organic molecules are sheltered from sunlight. The workshop can use the remaining ice.
+
+**Goes into Percy's store:** Water ice ×1
+
+> **Science team:** The tone comes through more clearly underground. We can hear it even with the rotors running.
+
+**New in the workshop:**
+
+- **Solid-state pack** (Battery, level 4 of 4): 165 Insight + 2 water ice + 1 olivine sand
+  - Card: Adds 8 Wh. The biggest pack Ginny can lift.
+  - Needs Dense cells first.
+  - Numbers: Battery 20 Wh → 28 Wh; Hover time 3:26 → 4:39
+
+### 34. The cave-in
+
+**+45 Insight**
+
+**Why:** The tone is clearer in the tube. How far along the passage can we follow it?
+
+**Briefing:** Follow the tube <50 metres north-east from the ice patch.
+
+**Steps:**
+
+1. Photograph the rockfall and nearby flow marks
+2. Send to Percy
+
+**Mission log summary:** Photograph the cave-in at the end of the tube.
+
+**Findings report:** The roof has fallen in, but we can still hear the tone beyond the rubble. Flow marks show that the lava came down from the volcano.
+
+**New in the workshop:** nothing
+
+### 35. Three ears
+
+**+40 Insight** · Needs: Winch
+
+**Why:** We can hear the tone beyond the rockfall. Where do the bearings from three microphones meet?
+
+**Briefing:** On the plateau, start 400 metres east of Percy. The second site is 300 metres south of the first and the third is 200 metres east of the second.
+
+**Steps:**
+
+1. Set the northern microphone
+2. Set the southern microphone
+3. Set the eastern microphone
+
+**Mission log summary:** Set three microphones round the blocked end of the tube.
+
+**Findings report:** All three bearings cross near the summit of the volcano.
+
+> **Science team:** The bearings line up with the flow marks in the tube. Both point uphill.
+
+**New in the workshop:** nothing
+
+### 36. Through the lava
+
+**+28 Insight** · Needs: Ground radar
+
+**Why:** Percy weighs a tonne. The drivers need to know where the lava crust can support that weight.
+
+**Briefing:** The dashed track starts at black blocks 250 metres east of Percy and runs 500 metres east. Trace each dark arch on the radar, then return to the track.
+
+**Steps:**
+
+1. Fly slowly to map four hollows with radar, 3–15 m up
+2. Send to Percy
+
+**Mission log summary:** Find the hollow ground along Percy's track with the radar.
+
+**Findings report:** Small lava tubes run beneath the track. Some roofs have already collapsed, but there's enough solid ground between them for Percy.
+
+**New in the workshop:** nothing
+
+## The volcano: Where is the sound coming from?
+
+*The longest climb in the game, up to the vent the tone comes from.*
+
+### 37. Practice slope
+
+> **Percy's find:** The tone is strongest towards the summit of the volcano.
+>
+> **Science team:** Percy has reached the foothills. The slope is too steep for wheels.
+
+**+20 Insight**
+
+**Why:** Loose cinders can slide under Ginny's feet. The small cone gives us a place to test a sloping landing.
+
+**Briefing:** Look for a small cone 400 metres south-west of Percy.
+
+**Steps:**
+
+1. Land on the cone's rim
+
+**Mission log summary:** Land on the side cone's rim.
+
+**Findings report:** The cinders shifted a little, then held. Ginny stayed level on the slope.
+
+**New in the workshop:** nothing
+
+### Urgent: A new crater
+
+> **Percy's find:** A meteorite has hit the ground near Percy. The dust is still rising.
+
+**+30 Insight** · +10 more for the pallasite sample, if it is the first one collected
+
+*Opens at night while Percy is parked at the foothills camp. The climb cannot open until the meteorite has fallen, though this mission can be left for later.*
+
+**Why:** A meteorite has just hit the ground near Percy. We rarely see a crater on its first day, before the wind smooths the edges and buries the pieces.
+
+**Briefing:** Look for dark streaks on the ground 500 metres south-west of Percy, with the crater in the middle. The largest piece of the meteorite lies <50 metres south-west of the crater. It glints under the landing light.
+
+**Timer line:** No time limit.
+
+**Steps:**
+
+1. Photograph the whole crater from above
+2. Scoop up the piece of meteorite
+3. Deliver to Percy
+4. Percy's analysis
+5. Send to Percy
+
+**Mission log summary:** Photograph the crater and bring Percy a piece of the meteorite.
+
+**Findings report** (headed “Percy's analysis”): It's iron and nickel, full of green olivine crystals. That makes it a pallasite. The workshop has enough for one set of stronger motors. Our best guess is that this metal cooled deep inside a small world, long before that world broke apart. One piece of it has now dug a crater about four metres across.
+
+**Goes into Percy's store:** Pallasite ×1
+
+**New in the workshop:**
+
+- **Boost motors** (Boost): 40 Insight + 1 pallasite
+  - Card: Hold J or the right mouse button for 5 s of extra power. It drains the battery fast.
+  - Numbers: Boost none → 5 s
+  - Message when fitted: In flight, hold J or the right mouse button to boost. Ginny climbs hard, or speeds up with the stick held. After a full burst the motors cool for 15 s.
+
+### 38. The climb
+
+**+80 Insight**
+
+**Why:** The microphones place the tone near the summit. From the rim, Ginny can listen directly over the crater.
+
+**Briefing:** Recharge on each ledge. From Percy, fly 300 metres south-east, then 500 metres south-east, 400 metres east and 300 metres north-east. The rim is 250 metres north of the last ledge.
+
+**Steps:**
+
+1. Land on the first ledge
+2. Land on the second ledge
+3. Land on the third ledge
+4. Land on the fourth ledge
+5. Land on the summit rim
+
+**Mission log summary:** Land on each ledge in order, up to the summit rim.
+
+**Findings report:** The tone is clearest on the rim. Warm air rises from a vent in the crater below.
+
+**New in the workshop:** nothing
+
+### 39. The way we came
+
+**+36 Insight**
+
+**Why:** From this high up we can see the whole river system. How do the springs, canyon and lake fit together?
+
+**Briefing:** The south rim is 250 metres north of the fourth ledge. With the standard radio, descend to send the panorama.
+
+**Steps:**
+
+1. Land on the rim and take a panorama
+2. Send to Percy
+
+**Mission log summary:** Land on the rim, take a panorama and send it.
+
+**Findings report:** One picture takes in the whole journey. We can follow the old river from the high ground, past the springs, through the canyon and out onto the lake bed. Lava has buried the start of it.
+
+**New in the workshop:** nothing
+
+### 40. The source
+
+**No Insight** (the ending)
+
+**Why:** The tone is loudest where warm air rises through the vent. How does it sound inside?
+
+**Briefing:** The vent lies 150 metres north of the summit rim.
+
+**Steps:**
+
+1. Descend into the vent and land
+
+**Mission log summary:** Descend into the summit vent and land.
+
+**Findings report:** never shown, because the ending plays instead. The file holds the line “Ginny landed inside the vent.”
+
+## The ending
+
+After Ginny lands in the vent, a scripted scene of about 73 seconds plays. It can be skipped after 4 seconds.
+
+1. **Down the vent (18 s).** The sky shrinks above. Readouts show BATTERY (from 31%), DEPTH and SUN, which goes from LOW to NONE. Captions: “Following the tone.” then “No sunlight.”
+2. **Power fails (10 s).** The battery runs to zero and the readouts flicker out. Caption: “Signal lost.”
+3. **The fall (5 s).** A short drop, a jolt, then black.
+4. **Dark (5 s).** Nothing.
+5. **Picked up (11 s).** A soft light comes close and the view lifts, as if carried. One held chord plays.
+6. **The city (24 s).** The view pulls back over a lit city in a cavern inside the volcano. The whole musical theme plays for the first time.
+
+**End card:**
+
+> The tone was never the wind.
+>
+> Last transmission from the science team
+> · · ·
+>
+> **Thanks for playing**
+>
+> Ginny: a game about a small helicopter on Mars.
+>
+> Perseverance and Ingenuity models: NASA/JPL-Caltech.
+>
+> A fan-made game. Not affiliated with or endorsed by NASA or JPL.
+>
+> [Back to the menu]
+
+## Materials
+
+What the player can read about each material, and what it is used for.
+
+- **Basalt sand.** Crushed volcanic rock containing pyroxene, feldspar and olivine. Wind and impacts break basalt into sand.
+  - Where: Dark drifts across the plains, canyon and foothills.
+  - Hint: Look for dark drifts.
+  - Used for: Extra battery pack (2), Gust damper (1), Thicker legs (1), Sample rack (2)
+- **Spherule glass.** Beads of glass smaller than sand grains. Molten rock cools into beads as it flies from an impact.
+  - Where: Beds of dark beads across the flats, round the hills and the crater rim, and on the canyon rim.
+  - Hint: Look for scattered black beads on the flats.
+  - Used for: Long-range scanner (1), Telephoto lens (1), Long lens (1), Wider cells (2), Smooth fairing (2), Bigger mast (1)
+- **River pebbles.** Rounded pebbles of basalt and other rock. River currents roll stones until the edges wear smooth.
+  - Where: The hills, old channels in the flats and by the delta, and the canyon floor.
+  - Hint: Check gravel patches on and round the hills.
+  - Used for: Double sample box (2), Gust damper (1), Sturdy legs (2)
+- **Hematite nodules.** Small grey balls of iron oxide. Iron in groundwater collects in wet sediment and forms nodules.
+  - Where: The crater floor, the plain below the lake shore, and round the delta.
+  - Hint: Look for grey beads on the crater floor.
+  - Used for: Drill sampler (1), Dense cells (2), Layered cells (1), Stronger motors (1)
+- **Magnetite sand.** Black, magnetic grains of iron oxide. Wind sorts heavy magnetic grains onto ripple crests.
+  - Where: The dunes, the canyon floor, the plateau and the foothills.
+  - Hint: Check the tops of dark ripples.
+  - Used for: Long-range scanner (1), Winch (1), Charge lead (2), Charge converter (2), Stronger motors (2)
+- **Clay.** Fine minerals that hold water in their crystal structure. Water slowly changes volcanic minerals into clay.
+  - Where: The crater floor, the lake shore, the foot of the delta and the canyon floor.
+  - Hint: Look for patches of fine sediment.
+  - Used for: Spectrometer (1), Charge converter (1), Dust-shedding coat (1)
+- **Carbonate.** Pale rock rich in magnesium and iron carbonates. Water rich in dissolved carbon dioxide reacts with rock.
+  - Where: The top of the layered hill on the lake shore and the ground round it, and below the delta.
+  - Hint: Check pale rock round the layered hill on the lake shore.
+  - Used for: Long lens (1), Carbon blades (2)
+- **Olivine sand.** Green-black crystals of iron and magnesium silicate. Olivine crystallises as lava cools.
+  - Where: A little below the hills and on the crater rim; much more on the plateau and in the foothills.
+  - Hint: Look for green-black patches, most of them between lava flows.
+  - Used for: Solid-state pack (1), Efficient blades (2), Carbon blades (2)
+- **Gypsum.** White calcium sulfate, soft enough to scratch with a fingernail. Salty water dries in cracks, leaving white crystals.
+  - Where: The canyon, from its mouth to its head.
+  - Hint: Look for white veins in the canyon.
+  - Used for: Stronger transmitter (2)
+- **Opal.** Glassy, pale silica with water in it. Warm water deposits silica as it cools.
+  - Where: The canyon floor and rim, the hot springs, and near the lava tube.
+  - Hint: Check pale mounds and veins.
+  - Used for: Landing light (1), Ground radar (1), Layered cells (2)
+- **Water ice.** Frozen water, mixed with dust and salts. Frozen water persists in cold, sheltered ground.
+  - Where: Under the roof of the lava tube.
+  - Hint: Search deep shade.
+  - Used for: Solid-state pack (2)
+- **Pallasite.** Iron and nickel full of green olivine crystals. Molten metal and rock mix deep inside a small world, then cool for millions of years.
+  - Where: One piece, beside the new crater in the foothills.
+  - Hint: Look beside the new crater.
+  - Used for: Boost motors (1)
