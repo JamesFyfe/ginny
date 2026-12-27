@@ -971,6 +971,7 @@ function placeRover(
   world?.solids?.setRover(ground.position, ground.orientation)
   sync.body = { position: ground.position, orientation: ground.orientation }
   roverBodyNow = sync.body
+  Object.assign(roverLive.percy, ground.position)
   roverLive.wheelOffsets = ground.wheelOffsets
   roverLive.distance = rover.distance + sync.visitRoll
   roverLive.curvature = rover.visit ? 0 : roverCurvature(rover.distance)

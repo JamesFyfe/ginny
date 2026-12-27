@@ -20,6 +20,8 @@ export const roverLive = {
   turnAt: -Infinity,
   /** Ginny's solar panel in world space, for the cleaning arm. */
   panel: { x: 0, y: 0, z: 0 },
+  /** Percy's place on the ground in world space, for its shadow (MarsSky.tsx). */
+  percy: { x: 0, y: 0, z: 0 },
   /** Ginny's feet (craft origin) and attitude in world space, for the install arm. */
   craft: { x: 0, y: 0, z: 0 },
   craftQuat: { x: 0, y: 0, z: 0, w: 1 },

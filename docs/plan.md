@@ -85,7 +85,7 @@ Rare weather, one to three in a playthrough. Rules in `src/game/storm.ts`, numbe
 | Controls | Keyboard and gamepad (see the root README) |
 | Deploy | Pushes to `main` go to GitHub Pages |
 
-Terrain: a painted heightmap for the large shapes, noise for detail, chunks at several levels of detail, instanced rocks, materials by slope and height. Performance: 60 fps at 1080p on a mid-range desktop. The Graphics menu defaults to Performance. Quality adds long terrain shadows, bloom and ambient occlusion, and supports higher pixel densities. Both modes keep 4× anti-aliasing, rock shadows and the same nearby rocks. Performance shortens distant rock visibility and extends it again as the onboard camera zooms in.
+Terrain: a painted heightmap for the large shapes, noise for detail, chunks at several levels of detail, instanced rocks, materials by slope and height. Performance: 60 fps at 1080p on a mid-range desktop. The Graphics menu defaults to Performance. Quality adds long terrain shadows, bloom and ambient occlusion, and supports higher pixel densities. Both modes keep 4× anti-aliasing, rock shadows and the same nearby rocks, and give Ginny and Percy each a fine sun shadow map of their own (`src/scene/sunShadowNode.ts`). Performance shortens distant rock visibility and extends it again as the onboard camera zooms in.
 
 ## Assets
 

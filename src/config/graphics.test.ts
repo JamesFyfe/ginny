@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { defaultGraphicsQuality, graphicsQualities, qualityPresets, shadowLayers, terrainShadowTuning } from './graphics.ts'
+import { defaultGraphicsQuality, graphicsQualities, percyShadowTuning, qualityPresets, shadowLayers, terrainShadowTuning } from './graphics.ts'
+import { shadowTuning } from './sky.ts'
 import { skyPalette } from './skyPalette.ts'
 
 describe('graphics presets', () => {
@@ -20,11 +21,19 @@ describe('graphics presets', () => {
     expect(defaultGraphicsQuality).toBe('performance')
   })
 
-  it('keeps the shadow layers of the terrain and Ginny off the default layer', () => {
+  it('keeps the shadow layers of the terrain, Ginny and Percy off the default layer', () => {
     expect(shadowLayers.terrain).not.toBe(0)
     expect(shadowLayers.near).not.toBe(0)
     expect(new Set(Object.values(shadowLayers)).size).toBe(Object.keys(shadowLayers).length)
     expect(shadowLayers.ginny).not.toBe(0)
+    expect(shadowLayers.percy).not.toBe(0)
+  })
+
+  it("draws Percy's shadow several times finer than the near map", () => {
+    for (const { percyShadowMapSize, shadowMapSize } of Object.values(qualityPresets)) {
+      const pixel = (2 * percyShadowTuning.halfSize) / percyShadowMapSize
+      expect(pixel).toBeLessThan((2 * shadowTuning.extent) / shadowMapSize / 4)
+    }
   })
 
   it('covers the ground out past the daytime haze', () => {
