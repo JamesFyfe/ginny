@@ -6,6 +6,7 @@ import { saveConfig } from '../config/tuning.ts'
 import { beginInstall, powerFor } from '../game/upgrades.ts'
 import { sandboxOn } from './sandbox.ts'
 import {
+  callMeteorite,
   callStorm,
   campaignFromSave,
   cleanPanel,
@@ -115,6 +116,8 @@ type CampaignStore = {
   discard: (material: string) => void
   /** Sandbox: a dust storm comes up now. */
   callStorm: () => void
+  /** Sandbox: the meteorite comes down now. */
+  callMeteorite: () => void
   /** The board showed the science team's messages. */
   readMessages: () => void
   /** Ginny is at (x, z), `agl` metres up: the map's explored mask grows round her. */
@@ -424,6 +427,9 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
   },
   callStorm: () => {
     set({ live: callStorm(get().live) })
+  },
+  callMeteorite: () => {
+    set({ live: callMeteorite(get().live) })
   },
   readMessages: () => {
     set({ live: readMessages(get().live) })

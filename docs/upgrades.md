@@ -1,6 +1,6 @@
 # Upgrades
 
-Updated Dec 26, 2026. Built upgrades are in `src/content/upgrades.json`. Rules and effects are in `src/game/upgrades.ts`. Materials: [resources.md](resources.md).
+Updated Dec 27, 2026. Built upgrades are in `src/content/upgrades.json`. Rules and effects are in `src/game/upgrades.ts`. Materials: [resources.md](resources.md).
 
 An upgrade costs Insight and usually a few units of **materials** from Percy's store, which the install uses up. Buying it changes the model and the stats. See [Writing for Ginny](copy.md) for workshop descriptions and price labels.
 
@@ -8,7 +8,7 @@ Upgrades help; they do not gate. Only true tools are required by missions: the s
 
 ## Lines and levels
 
-Each part is a **line** of one to four levels (`upgradeLines`), fitted in order. The workshop shows the next level of each line, with a dot for each level. So there are 32 upgrades and never more than 18 cards, usually five to nine.
+Each part is a **line** of one to four levels (`upgradeLines`), fitted in order. The workshop shows the next level of each line, with a dot for each level. So there are 33 upgrades and never more than 18 cards, usually five to nine.
 
 A level opens when its `after` mission is complete. **Missing materials never hide it:** the card says what to bring, how much is in the store, and how far the nearest patch is from Percy (only what to look for while a mission sends the player to find that material). A **tool** goes on offer 3 missions before the one that needs it (`workshopTuning.toolMissionsAhead`), so the player sees it coming.
 
@@ -17,9 +17,9 @@ The mission complete window shows what the mission opened. An offer that opens a
 Walked along the live mission path by `src/game/upgradeOffers.test.ts`:
 
 - **Always something to save for**, from the first patch of sand to the last offer.
-- **Few at once.** One event opens at most 2; 3 is the hard limit, twice in the game. `after` never names an urgent event.
+- **Few at once.** One event opens at most 2; 3 is the hard limit, twice in the game. `after` never names an urgent event, except the Boost motors, whose metal only the meteorite brings.
 
-**Balance.** All upgrades cost 1488 Insight and missions pay 1307. Samples pay the rest: 10 for a new material, 5 for each one after. Mission samples bring one unit of a material; most levels past the first take two, so the good parts need trips of their own. Every level has to be felt in flight or save a wait. A small percentage is not a level.
+**Balance.** All upgrades cost 1528 Insight and missions pay 1337. Samples pay the rest: 10 for a new material, 5 for each one after. Mission samples bring one unit of a material; most levels past the first take two, so the good parts need trips of their own. Every level has to be felt in flight or save a wait. A small percentage is not a level.
 
 ## The next upgrade
 
@@ -62,6 +62,10 @@ Separate from the camera: **G** works from any view. A ring sweeps out from Ginn
 
 The player is told how it works by an update when it is fitted (`howTo`), its workshop card, and a line on the HUD that stays while a scanner is fitted: G Scan, grayed out while it recharges. Rules in `src/game/scanner.ts`, tuning in `scannerTuning` (`src/config/exploration.ts`), the scene in `src/scene/ResourceScanner.tsx`. The Long-range scanner also outlines deposits in the drone camera, in the same colours (`mineralFilter`). The Resource scanner opens before the first sample mission, at a price the first missions cover after the scoop, because sample missions name no patch.
 
+## Boost motors
+
+Hold **J**, the right mouse button or the gamepad's left stick for up to 5 real seconds of extra power (`src/game/boost.ts`, tuning in `src/config/boost.ts`). Thrust goes up 40%, the rotors answer faster, and assisted flight leans further, so Ginny climbs hard or gathers speed. It drains the battery well beyond what the thrust alone costs. After a full burst the motors cool for 15 s, and the HUD line under the scanner's shows what is left. They cost one pallasite, the only one in the game.
+
 ## Built list
 
 | Line | Upgrade | id | Cost | Materials | Opens after | What the card says |
@@ -92,6 +96,7 @@ The player is told how it works by an update when it is fitted (`howTo`), its wo
 |  | Stronger motors | `rotors-motors` | 75 | 2 magnetite sand, 1 hematite nodules | `delta-front` | 12% more thrust for 15% less hover power. |
 |  | Carbon blades | `rotors-carbon` | 150 | 2 carbonate, 2 olivine sand | `polygons` | 15% more thrust for another 15% less hover power. |
 | Body | Smooth fairing | `fairing-1` | 30 | 2 spherule glass | `float-rock` | Cuts drag by 28%: a higher top speed for the same power. |
+| Boost | Boost motors | `boost-1` | 40 | 1 pallasite | `meteorite` | Hold J or the right mouse button for 5 s of extra power. It drains the battery fast. |
 | Wind control | Gust damper | `gyro-1` | 40 | 1 river pebbles, 1 basalt sand | `wall-strata` | Wind pushes Ginny around less than half as much. |
 | Legs | Thicker legs | `legs-thick` | 18 | 1 basalt sand | `route-bend` | Raises the safe landing speed from 3 to 5 m/s. |
 |  | Sturdy legs | `legs-1` | 35 | 2 river pebbles | `rounded-pebbles` | Raises the safe landing speed to 7 m/s, and wide pads stop a sideways slide. |

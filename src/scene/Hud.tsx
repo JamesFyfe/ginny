@@ -17,6 +17,7 @@ import { scannerReady } from '../game/scanner.ts'
 import { markedScanHit, realSeconds, scanColor, useScanner, type ScanPulse } from './scanner.ts'
 import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { toneAt, toneClarity, toneHeard, toneKnown } from '../game/tone.ts'
+import { boostSecondsLeft } from '../game/boost.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -160,6 +161,7 @@ export function Hud() {
       />
       {hud.crashed ? null : toneLine(live, hud)}
       {hud.crashed ? null : winchLine(hud)}
+      {hud.crashed ? null : boostLine(hud)}
       {hud.crashed ? null : scannerLine(live, scan)}
       {hud.crashed ? null : roverLine(live, hud.grounded, hud.roverDistance, hud.onPad)}
       {sampleLines(live)}
@@ -256,6 +258,18 @@ function toneLine(live: Campaign, hud: HudState) {
       <span className="hud-gauge-bar" role="meter" aria-label="Tone signal" aria-valuemin={0} aria-valuemax={100} aria-valuenow={share}>
         <span style={{ width: `${share}%` }} />
       </span>
+    </p>
+  )
+}
+
+/** The Boost motors' key and the seconds left, gray while they cool. Nothing without them. */
+function boostLine({ boost }: Pick<HudState, 'boost'>) {
+  if (!boost) return null
+  const { state, seconds } = boost
+  const left = Math.ceil(boostSecondsLeft(state, seconds) - 0.05)
+  return (
+    <p className={state.spent ? 'hud-meta hud-boost' : 'hud-meta hud-boost ready'} title="Hold J or the right mouse button in flight.">
+      <kbd>J</kbd> Boost{state.spent ? ` · cooling, ${left} s` : state.heat > 0 ? ` · ${left} s left` : ''}
     </p>
   )
 }

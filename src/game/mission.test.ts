@@ -190,7 +190,7 @@ describe('parseMissions', () => {
   })
 
   it('ships every mission against real sites', () => {
-    expect(missions).toHaveLength(44)
+    expect(missions).toHaveLength(45)
     for (const mission of missions) {
       expect(mission.purpose.length, mission.id).toBeGreaterThan(0)
       for (const shot of mission.shots) {

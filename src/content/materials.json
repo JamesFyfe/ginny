@@ -119,5 +119,17 @@
     "colour": "#cfe3ee",
     "scanColour": "#3f7bff",
     "look": "Pale blue-white chunks of ice."
+  },
+  {
+    "id": "pallasite",
+    "name": "Pallasite",
+    "what": "Iron and nickel full of green olivine crystals.",
+    "forms": "Molten metal and rock mix deep inside a small world, then cool for millions of years.",
+    "where": "One piece, beside the new crater in the foothills.",
+    "hint": "Look beside the new crater.",
+    "colour": "#b9b7a6",
+    "scanColour": "#00aaaa",
+    "look": "Shiny metal with green crystals.",
+    "only": true
   }
 ]

@@ -21,6 +21,7 @@ import {
 } from './campaign.ts'
 import { panelFactor } from './dust.ts'
 import { analysisEtaSeconds, canCollect } from './lab.ts'
+import { meteoriteFalling, waitForDark } from './meteorite.ts'
 import { crossingTime, crossingToFilm, crossingWakeSeconds } from './phobosMission.ts'
 import { batteryFraction, stepBattery } from './power.ts'
 import { roverDrivePlan, roverNextPark, type CraftNearRover } from './rover.ts'
@@ -122,6 +123,9 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
     return offers
   }
 
+  // The meteorite is coming down: something to watch, not to sleep through.
+  if (meteoriteFalling(campaign)) return offers
+
   // Phobos is about to cross the sun: every sleep would end at once.
   const crossing = crossingWakeSeconds(campaign)
   if (crossing === 0) return offers
@@ -137,7 +141,8 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
 
   // The mission on the board wants the night: until dark for its next step, or until morning for gear left out.
   const waits = waitsFor(campaign)
-  const untilDark = waits === 'dark' ? darkWakeSeconds(now) : null
+  // With the board empty until the meteorite falls, the night is what it waits for too.
+  const untilDark = waits === 'dark' ? darkWakeSeconds(now) : waitForDark(campaign)
   if (untilDark != null && long(untilDark)) {
     offers.push({ goal: 'dark', action: 'Sleep until dark', gameSeconds: untilDark })
   }

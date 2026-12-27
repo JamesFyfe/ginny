@@ -41,6 +41,7 @@ export const upgradeParts = [
   'chargeLink',
   'coating',
   'rotors',
+  'boost',
   'fairing',
   'gyro',
   'legs',
@@ -65,6 +66,7 @@ export const upgradeLines: Record<UpgradePart, string> = {
   chargeLink: 'Pad charger',
   coating: 'Panel coat',
   rotors: 'Rotors',
+  boost: 'Boost',
   fairing: 'Body',
   gyro: 'Wind control',
   legs: 'Legs',
@@ -129,6 +131,8 @@ export type UpgradeEffects = {
   storeSlots?: number
   /** Resource scanner reach, m, target: the highest owned tier wins. 0 or absent: no scanner. */
   scanRange?: number
+  /** How long a burst of the Boost motors lasts, s, target: the highest owned wins. 0 or absent: none. */
+  boostSeconds?: number
 }
 
 export type UpgradeDef = {
@@ -204,6 +208,7 @@ const effectKeys = [
   'mineralFilter',
   'storeSlots',
   'scanRange',
+  'boostSeconds',
 ] as const satisfies readonly (keyof UpgradeEffects)[]
 
 const scaleKeys = [
@@ -882,6 +887,8 @@ export type CraftStats = {
   storeSlots: number
   /** Resource scanner reach, m, 0 without one. */
   scanRange: number
+  /** How long a burst of the Boost motors lasts, s, 0 without them. */
+  boostSeconds: number
 }
 
 export function craftStats(
@@ -919,6 +926,7 @@ export function craftStats(
     mineralFilter: hasMineralFilter(owned, defs) ? 1 : 0,
     storeSlots: storeSlotsFor(owned, defs),
     scanRange: scanRangeFor(owned, defs),
+    boostSeconds: boostSecondsFor(owned, defs),
   }
 }
 
@@ -972,6 +980,7 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   mineralFilter: { label: 'Mineral filter', better: 'higher', format: fitted, epsilon: 0.5 },
   storeSlots: { label: "Percy's store", better: 'higher', format: (v) => `${v} units`, epsilon: 0.5 },
   scanRange: { label: 'Resource scanner', better: 'higher', format: (v) => (v > 0 ? formatScanRange(v) : 'none'), epsilon: 0.5 },
+  boostSeconds: { label: 'Boost', better: 'higher', format: (v) => (v > 0 ? `${Math.round(v)} s` : 'none'), epsilon: 0.5 },
 }
 
 /** The stats the workshop lists for Ginny, in order. Others appear only as changes. */
@@ -995,6 +1004,7 @@ const changeOrder: readonly StatKey[] = [
   'spectrometer',
   'radar',
   'winch',
+  'boostSeconds',
   'landingLight',
   'mineralFilter',
   'scanRange',
@@ -1058,6 +1068,11 @@ function hasEffect(owned: readonly string[], key: keyof UpgradeEffects, defs: re
 
 export function hasLandingLight(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): boolean {
   return hasEffect(owned, 'landingLight', defs)
+}
+
+/** How long a burst of the Boost motors lasts, s; 0 without them (boost.ts). */
+export function boostSecondsFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
+  return Math.max(0, ...owned.map((id) => upgradeById(id, defs)?.effects.boostSeconds ?? 0))
 }
 
 /** The winch is fitted: cargo can hang on its line. */

@@ -1,7 +1,7 @@
 import { roverRange } from '../game/roverRange.ts'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
-import { PerspectiveCamera, Quaternion, Vector3, type Camera, type Group } from 'three'
+import { Color, PerspectiveCamera, Quaternion, Vector3, type Camera, type Group } from 'three'
 import { rockArea, rockAssets } from '../config/rocks.ts'
 import { siteRocks } from '../config/sites.ts'
 import { campaignTuning } from '../config/campaign.ts'
@@ -44,9 +44,11 @@ import { createWorldObstacles, type ObstacleIndex } from '../game/obstacles.ts'
 import { outsideWorld, worldEdgeDistance } from '../game/playArea.ts'
 import { axesFromQuat } from '../game/quat.ts'
 import { withPush } from '../game/updraft.ts'
+import { boosting, coldBoost, stepBoost, withBoost, type BoostState } from '../game/boost.ts'
+import { sinceImpact } from '../game/meteorite.ts'
 import type { WinchLoad } from '../game/winchLoad.ts'
 import { terrainHeight, createTerrain } from '../game/terrain.ts'
-import { flightConfigFor, maxZoomFor, percyChargeFor, powerFor, windScaleFor } from '../game/upgrades.ts'
+import { boostSecondsFor, flightConfigFor, maxZoomFor, percyChargeFor, powerFor, windScaleFor } from '../game/upgrades.ts'
 import { clampZoom, heldZoom, wheelZoom, zoomedFov } from '../game/zoom.ts'
 import { exploreTuning } from '../config/exploration.ts'
 import { bestCruise, createEfficiencyMeter, meterWhPerKm, stepEfficiencyMeter, type EfficiencyMeter } from '../game/efficiency.ts'
@@ -77,6 +79,8 @@ import { LandingLight } from './LandingLight.tsx'
 import { DustDevil } from './DustDevil.tsx'
 import { DustStorm } from './DustStorm.tsx'
 import { shelterNow } from './shelter.ts'
+import { Meteorite } from './Meteorite.tsx'
+import { fallLight } from './meteoriteLight.ts'
 import { airLight, skyOnDust } from './airLight.ts'
 import { particleWind } from './particlePool.ts'
 import { createRotorWash } from './rotorWash.ts'
@@ -110,6 +114,8 @@ import { aimOnboard, createOnboardCamera, shutter } from './photo.ts'
 import { useGallery, type PhotoMeta } from '../state/gallery.ts'
 import { sandboxOn } from '../state/sandbox.ts'
 import { clockAt as solClockAt, formatLocalTime } from '../game/time.ts'
+
+const fallOnDust = new Color()
 
 type SimBag = {
   state: FlightState
@@ -154,6 +160,8 @@ type SimBag = {
   prevYaw: number
   /** The load on the winch's line (src/game/winchLoad.ts); null with no winch fitted. */
   load: WinchLoad | null
+  /** The Boost motors' heat and power (src/game/boost.ts). */
+  boost: BoostState
   /** Metres of line the chase camera has made room for. */
   lineOut: number
 }
@@ -197,6 +205,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         rescue: createRescue(),
         spawned: true,
         load: null,
+        boost: coldBoost,
         lineOut: 0,
         ...poseOf(state),
       }
@@ -375,8 +384,16 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // Big gusts, in spells, round a storm and round the dust devil.
     const gusty = withGust(breeze, gustNow(storm, devilAir), felt)
     const blown = withPush(withStorm(withDustDevil(gusty, swirl, felt), storm, stormy), airOver(bag.state.position, useCampaign.getState().live))
+    // The Boost motors, while the key is held and until they are too hot. Holding power down overrides them.
+    const boostSeconds = boostSecondsFor(owned)
+    bag.boost = stepBoost(bag.boost, {
+      held: frame.boost && frame.stick.collective >= 0 && !surveying,
+      flying: bag.state.airborne && !bag.state.crashed && bag.terminated < 0 && useCampaign.getState().live.batteryWh > 1e-4,
+      seconds: boostSeconds,
+      dt,
+    })
     // What hangs on the winch weighs on her and tugs a little.
-    const config = { ...loadedFlight(blown, bag.load, useCampaign.getState().live), invulnerable: sandbox }
+    const config = { ...loadedFlight(withBoost(blown, bag.boost.level), bag.load, useCampaign.getState().live), invulnerable: sandbox }
     if (!sandbox && bag.state.airborne && !bag.state.crashed && insideDustDevil(devil, bag.state.position.x, bag.state.position.z, aglNow)) {
       tearApart(bag.state, 'wind')
     }
@@ -421,7 +438,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
           // In the air the storm has the stick as much as the player does.
           ...buffetStick(surveying || sleeping ? zeroStick : frame.stick, bag.state.airborne ? storm : null, stormy),
           controlMode: bag.controlMode,
-          collective: batteryDead ? -1 : surveying || sleeping ? 0 : frame.stick.collective,
+          collective: batteryDead ? -1 : surveying || sleeping ? 0 : boosting(bag.boost) && frame.boost && frame.stick.collective >= 0 ? 1 : frame.stick.collective,
         }
     const roverAt = placeRover(
       roverGroup.current,
@@ -441,6 +458,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       roverLive.padShare = bag.pad.share
       world.solids?.setPadOpen(padOpen(bag.pad) && padMayClose(bag.state, padBody))
     }
+    world.solids?.setCrater((sinceImpact(useCampaign.getState().live) ?? -1) >= 0)
     const rescuing = padBody != null && world.solids != null && bag.terminated < 0 && keepFree(bag, {
       solids: world.solids,
       terrain,
@@ -644,6 +662,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     roverLive.craftQuat.z = state.orientation.z
     roverLive.craftQuat.w = state.orientation.w
     skyOnDust(skyAt(live.absSeconds, timeTuning), airLight.sky.value)
+    const fall = fallLight(live, camera.position)
+    if (fall) airLight.sky.value.add(fallOnDust.copy(fall.color).multiplyScalar(fall.intensity))
     airLight.puffs.value = 1 - (1 - stormLook.puffLight) * (storm?.haze ?? 0)
     wash.update(state, terrain, dt, clearingNow(live, { ...craftNear, rotorSpeed: state.rotorSpeed, airborne: state.airborne && !state.crashed }))
     const drawn = drawnPose(bag)
@@ -713,6 +733,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       roverY: roverPoint.y,
       shelter,
       winch: winchHud(bag.load),
+      boost: boostSeconds > 0 ? { state: bag.boost, seconds: boostSeconds } : null,
       boundary:
         bag.terminated >= 0
           ? 'terminated'
@@ -734,6 +755,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <RadarMarks />
       <FreeFlyCamera />
       <DustDevil />
+      <Meteorite />
       <DustStorm />
       <Soundscape flight={flight} />
       <Particles />
@@ -1080,6 +1102,7 @@ function resetCraft(bag: SimBag) {
   rememberPose(bag, bag.state)
   bag.accumulator = 0
   bag.load = null
+  bag.boost = coldBoost
   bag.crashTimer = 0
   bag.efficiency = createEfficiencyMeter()
   bag.terminated = -1

@@ -56,7 +56,7 @@ const sampleArmLook = {
 const seats = {
   attach_battery: [
     'battery-pack', 'battery-dense', 'battery-solid', 'backup-cell', 'charge-lead', 'charge-converter', 'camera-tele', 'camera-2',
-    'spectrometer', 'light-1', 'winch-1', 'radar-1', 'sample-box-1', 'sample-box-2', 'fairing-1', 'rotors-motors',
+    'spectrometer', 'light-1', 'winch-1', 'radar-1', 'sample-box-1', 'sample-box-2', 'fairing-1', 'rotors-motors', 'boost-1',
   ],
   panel: ['solar-wide', 'solar-tandem', 'antenna-mast', 'antenna-power', 'gyro-1', 'scanner-1'],
 } as const

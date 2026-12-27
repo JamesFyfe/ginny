@@ -1432,6 +1432,46 @@
     "insight": 20
   },
   {
+    "id": "meteorite",
+    "title": "A new crater",
+    "stop": 10,
+    "purpose": [
+      "science",
+      "resource",
+      "upgrade"
+    ],
+    "finds": [
+      "meteorite"
+    ],
+    "urgent": "lasting",
+    "ordered": true,
+    "briefing": "Look for dark streaks on the ground {dist:impact} {dir:impact} of Percy, with the crater in the middle. The largest piece of the meteorite lies {dist:impact>impact-piece} {dir:impact>impact-piece} of the crater. It glints under the landing light.",
+    "objective": "Photograph the crater and bring Percy a piece of the meteorite.",
+    "shots": [
+      {
+        "label": "Photograph the whole crater from above",
+        "site": "impact",
+        "subjectHeight": 0,
+        "overhead": true,
+        "whole": true,
+        "bytes": 2500000
+      },
+      {
+        "label": "Scoop up the piece of meteorite",
+        "site": "impact-piece",
+        "radius": 4,
+        "sample": "scoop"
+      }
+    ],
+    "sample": {
+      "id": "meteorite-piece",
+      "name": "Piece of meteorite",
+      "material": "pallasite",
+      "result": "It's iron and nickel, full of green olivine crystals. That makes it a pallasite. The workshop has enough for one set of stronger motors."
+    },
+    "insight": 30
+  },
+  {
     "id": "the-climb",
     "title": "The climb",
     "stop": 10,
@@ -1441,6 +1481,9 @@
     ],
     "requires": [
       "side-cone"
+    ],
+    "finds": [
+      "meteorite"
     ],
     "briefing": "Recharge on each ledge. From Percy, fly {dist:lava-bench} {dir:lava-bench}, then {dist:lava-bench>spatter-rim} {dir:lava-bench>spatter-rim}, {dist:spatter-rim>collapse-shelf} {dir:spatter-rim>collapse-shelf} and {dist:collapse-shelf>shoulder} {dir:collapse-shelf>shoulder}. The rim is {dist:shoulder>summit-rim} {dir:shoulder>summit-rim} of the last ledge.",
     "objective": "Land on each ledge in order, up to the summit rim.",

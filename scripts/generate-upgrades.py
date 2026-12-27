@@ -554,6 +554,20 @@ def motors():
         p.append(box((0.0065, 0.022, 0.0017), (0.0292 * math.cos(a), 0.292, 0.002 - 0.0292 * math.sin(a)), "part_copper", 0.0004, ("y", a)))
     part("rotors-motors", (0, 0.275, 0.002), p)
 
+    # Boost motors: a wound motor pod each side of the mast, standing up through the fairing if there is one,
+    # with a cable from each into the mast.
+    p = []
+    for s in (-1, 1):
+        x, z = s * 0.066, 0.002
+        p.append(turned([(0.0165, 0.27), (0.0165, 0.2745), (0.014, 0.2765), (0.012, 0.2775), (0.012, 0.3055), (0.014, 0.3065), (0.0148, 0.309), (0.0135, 0.3125), (0.006, 0.314)], (x, 0, z), "y", "gunmetal", 28))
+        for k in range(7):
+            p.append(ring(0.0122, 0.0018, (x, 0.2805 + k * 0.0037, z), "y", "part_copper", 24, 6))
+        p.append(turned([(0.0148, 0.3078), (0.0154, 0.3088), (0.0148, 0.3098)], (x, 0, z), "y", "part_orange", 28))
+        for a in (0.8, 2.34, 3.94, 5.48):
+            p += screws([(x + 0.0098 * math.cos(a), 0.3132, z + 0.0098 * math.sin(a))], "y", radius=0.0011)
+        p.append(pipe(bend((x - s * 0.013, 0.304, z), (s * 0.04, 0.316, z), (s * 0.018, 0.306, z)), 0.0022, "part_cable", 8))
+    part("boost-1", (0, 0.275, 0.002), p)
+
     # Steeper blades: a collar on the hub with a link down to each blade's root. z along the blades, origin at the rotor's.
     p = [turned([(0.0085, 0.006), (0.021, 0.006), (0.0225, 0.0075), (0.0225, 0.0105), (0.021, 0.012), (0.0085, 0.012)], (0, 0, 0), "y", "part_orange", 32)]
     for s in (-1, 1):

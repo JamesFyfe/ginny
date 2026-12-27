@@ -18,6 +18,8 @@ export type GamepadButtons = {
   record: boolean
   /** Held: pay the winch's line out. */
   winch: boolean
+  /** Held: run the Boost motors. */
+  boost: boolean
 }
 
 export const zeroStick: RawStick = {
@@ -90,6 +92,7 @@ export function gamepadButtons(buttons: ArrayLike<number>): GamepadButtons {
     interact: down(2),
     record: down(4),
     winch: down(5),
+    boost: down(10),
   }
 }
 

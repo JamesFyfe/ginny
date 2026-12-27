@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { ControlMode, FlightReadout } from '../game/flight.ts'
 import type { CameraView, ShotDef, ShutterContext } from '../game/mission.ts'
+import type { BoostState } from '../game/boost.ts'
 import type { Cargo, WinchReport } from '../game/winch.ts'
 
 export type CameraMode = 'chase' | 'drone'
@@ -40,6 +41,8 @@ export type HudState = FlightReadout & {
   paused: boolean
   /** Near the edge of the world, or shut down for flying past it. */
   boundary: 'clear' | 'warn' | 'terminated'
+  /** The Boost motors and how long their burst is, with them fitted (src/game/boost.ts). */
+  boost: { state: BoostState; seconds: number } | null
   /** The load on the winch, or the bare hook, with the winch fitted (src/game/winch.ts). */
   winch: (WinchReport & { height: number; cargo: Pick<Cargo, 'kind' | 'left'> | null }) | null
   /** Smoothed energy per distance, Wh/km, or null while hovering or parked (src/game/efficiency.ts). */
@@ -87,6 +90,7 @@ export const useFlightHud = create<HudState>(() => ({
   paused: false,
   boundary: 'clear',
   winch: null,
+  boost: null,
   whPerKm: null,
   bestWhPerKm: 0,
 }))

@@ -65,7 +65,13 @@ describe('parsing urgent missions', () => {
   it('makes a fleeting event a short life', () => {
     expect(() => parseMissions([{ ...base, urgent: 'fleeting', finds: ['f'] }])).toThrow(/"lifeSols"/)
     expect(parseMissions([{ ...base, urgent: 'fleeting', finds: ['f'], lifeSols: 0.1 }])[0].urgent).toBe('fleeting')
-    expect(() => parseMissions([{ ...base, urgent: 'other', finds: ['f'] }])).toThrow(/"rescue" or "fleeting"/)
+    expect(() => parseMissions([{ ...base, urgent: 'other', finds: ['f'] }])).toThrow(/"rescue", "fleeting" or "lasting"/)
+  })
+
+  it('makes a lasting event stay, and pay', () => {
+    expect(() => parseMissions([{ ...base, urgent: 'lasting' }])).toThrow(/"finds"/)
+    expect(() => parseMissions([{ ...base, urgent: 'lasting', finds: ['f'], lifeSols: 0.1 }])).toThrow(/only a fleeting event expires/)
+    expect(parseMissions([{ ...base, urgent: 'lasting', finds: ['f'], insight: 20 }])[0]).toMatchObject({ urgent: 'lasting', insight: 20, percyHold: false })
   })
 
   it('takes a side only on pictures of Percy, and the dust devil only without a site', () => {

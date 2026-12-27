@@ -422,7 +422,7 @@ describe('panel dust', () => {
 
 describe('the upgrade list', () => {
   it('names every material, and keeps amounts small', () => {
-    expect(materialIds).toHaveLength(11)
+    expect(materialIds).toHaveLength(12)
     for (const id of materialIds) expect(upgrades.some((part) => part.materials?.[id]), id).toBe(true)
     for (const def of upgrades) {
       for (const [id, count] of Object.entries(def.materials ?? {})) {

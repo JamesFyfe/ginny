@@ -366,6 +366,22 @@
     }
   },
   {
+    "id": "boost-1",
+    "name": "Boost motors",
+    "part": "boost",
+    "description": "Hold J or the right mouse button for 5 s of extra power. It drains the battery fast.",
+    "howTo": "In flight, hold J or the right mouse button to boost. Ginny climbs hard, or speeds up with the stick held. After a full burst the motors cool for 15 s.",
+    "cost": 40,
+    "after": "meteorite",
+    "effects": {
+      "boostSeconds": 5,
+      "massKg": 0.02
+    },
+    "materials": {
+      "pallasite": 1
+    }
+  },
+  {
     "id": "fairing-1",
     "name": "Smooth fairing",
     "part": "fairing",

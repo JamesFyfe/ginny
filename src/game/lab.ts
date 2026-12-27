@@ -72,7 +72,7 @@ export function addUnits(store: MaterialCounts, material: string, units: number 
 /** The Resources window's discard: throws `count` units of `material` out of Percy's store. */
 export function discardMaterial(campaign: Campaign, material: string, count = 1): Campaign {
   const have = campaign.store[material] ?? 0
-  if (have <= 0 || count <= 0) return campaign
+  if (have <= 0 || count <= 0 || materialById(material)?.only) return campaign
   const store = { ...campaign.store }
   if (have - count > 0) store[material] = have - count
   else delete store[material]

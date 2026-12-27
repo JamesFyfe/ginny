@@ -12,6 +12,7 @@ import {
 } from '../game/campaign.ts'
 import { timeTuning } from '../config/time.ts'
 import { depositUnder } from '../game/deposits.ts'
+import { meteoriteFalling, waitForDark } from '../game/meteorite.ts'
 import { analysisLines, analysisProgress, canCollect, formatLabTime, sampleStage } from '../game/lab.ts'
 import {
   focusedMission,
@@ -403,6 +404,7 @@ function MissionCard({
       <MissionWhy id={def.id} />
       {def.briefing && <p className="mission-brief">{def.briefing}</p>}
       {def.urgent === 'rescue' ? <p className="mission-expiry">Percy will wait. No time limit.</p> : null}
+      {def.urgent === 'lasting' ? <p className="mission-expiry">No time limit.</p> : null}
       {expiry != null ? (
         <p className="mission-expiry">{`Gone in ${formatDuration(expiry)}`}</p>
       ) : null}
@@ -804,13 +806,16 @@ function EmptyBoard({ live }: { live: Campaign }) {
   const goal = liveGoal(live)
   const short = goal?.needs.find((need) => need.have + need.coming < need.need)
   const activity = roverActivity(live.rover)
+  const tonight = waitForDark(live) != null || meteoriteFalling(live)
   return (
     <div className="mission-card">
       <header className="mission-head">
         <h2>Free flying</h2>
       </header>
       <p className="mission-why">
-        {activity ? 'Percy is studying a rock.' : 'Percy is on the move.'} The next mission opens when Percy arrives.
+        {tonight
+          ? 'Percy is parked at the foot of the volcano. The next mission opens after dark.'
+          : `${activity ? 'Percy is studying a rock.' : 'Percy is on the move.'} The next mission opens when Percy arrives.`}
       </p>
       {goal ? (
         <p className="mission-brief">

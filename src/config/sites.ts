@@ -110,6 +110,9 @@ export const sites = {
   'summit-rim': { id: 'summit-rim', label: 'Summit rim', kind: 'feature', x: 5000, z: -1545 },
   'summit-vent': { id: 'summit-vent', label: 'Summit vent', kind: 'feature', x: 5000, z: -1700 },
   'side-cone': { id: 'side-cone', label: 'Side cone rim', kind: 'feature', x: 3450, z: -1446 },
+  // Where the meteorite lands (src/config/meteorite.ts): bare ground until it does.
+  impact: { id: 'impact', label: 'New crater', kind: 'crater', x: 3240, z: -1518 },
+  'impact-piece': { id: 'impact-piece', label: 'The meteorite', kind: 'rocks', x: 3224, z: -1502 },
 } as const satisfies Record<string, Site>
 
 export type SiteId = keyof typeof sites
@@ -158,6 +161,7 @@ const siteSizes: Partial<Record<SiteId, number>> = {
   'aa-1': 30,
   'aa-2': 30,
   'aa-3': 30,
+  impact: 7,
 }
 
 /** Metres across of a site as a picture's subject. */
@@ -186,6 +190,7 @@ export const landingSites: readonly { id: SiteId; radius: number; clear: number 
       'sinter', 'olivine-sand', 'tone-1', 'tone-2', 'tone-3',
       'first-light', 'middle-eye', 'dim-eye', 'the-choke', 'ear-1', 'ear-2', 'ear-3',
       'lava-bench', 'spatter-rim', 'collapse-shelf', 'shoulder', 'summit-rim', 'summit-vent', 'side-cone',
+      'impact', 'impact-piece',
     ] as const
   ).map((id) => ({ id, radius: 4, clear: 4.6 })),
 ]

@@ -26,6 +26,8 @@ export type MaterialDef = {
   scanColour: string
   /** Appearance of the resource on the ground. */
   look: string
+  /** The only unit of it in the game: Percy keeps it safe, and the material guide says nothing of it until it is found. */
+  only?: boolean
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -53,6 +55,7 @@ export function parseMaterials(raw: unknown): MaterialDef[] {
       colour: text('colour'),
       scanColour: text('scanColour'),
       look: text('look'),
+      ...(entry.only === true ? { only: true } : {}),
     }
     if (seen.has(def.id)) throw new Error(`materials: duplicate id "${def.id}"`)
     seen.add(def.id)

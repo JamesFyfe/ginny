@@ -737,11 +737,13 @@ body {
   }
 }
 
-.hud-scanner {
+.hud-scanner,
+.hud-boost {
   opacity: 0.45;
 }
 
-.hud-scanner.ready {
+.hud-scanner.ready,
+.hud-boost.ready {
   color: var(--ui-text);
   opacity: 1;
 }
