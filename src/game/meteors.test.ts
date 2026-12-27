@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { meteorTuning } from '../config/meteors.ts'
 import { timeTuning } from '../config/time.ts'
-import { meteorsAt, type Meteor } from './meteors.ts'
+import { meteorsAt, streakDistance, type Meteor } from './meteors.ts'
 import { startSeconds } from './time.ts'
 
 const start = startSeconds(timeTuning)
@@ -62,6 +62,37 @@ describe('meteors', () => {
     expect(fireballs).toBeGreaterThan(0.05)
     expect(fireballs).toBeLessThan(0.13)
     expect(night.filter(({ meteor }) => meteor.light < 2).length).toBeGreaterThan(night.length / 2)
+  })
+
+  it('burns longer as size increases, from a quick streak to several seconds', () => {
+    const bySize = night.map(({ meteor }) => meteor).sort((a, b) => a.size - b.size)
+    expect(bySize[0].seconds).toBeLessThan(0.5)
+    expect(bySize.at(-1)!.seconds).toBeGreaterThan(3)
+    for (let i = 1; i < bySize.length; i += 1) {
+      expect(bySize[i].seconds).toBeGreaterThan(bySize[i - 1].seconds)
+    }
+  })
+
+  it('sometimes sheds smaller pieces at the flash, each falling farther behind along the same path', () => {
+    const splits = night.filter(({ meteor }) => meteor.fragments.length > 0)
+    expect(splits.some(({ meteor }) => meteor.fragments.length > 1)).toBe(true)
+    expect(night.some(({ meteor }) => meteor.fireball && !meteor.fragments.length)).toBe(true)
+    for (const { meteor } of splits) {
+      const { flashAt, seconds, size, fragments } = meteor
+      expect(size).toBeGreaterThanOrEqual(meteorTuning.breakup.minSize)
+      expect(flashAt).toBeGreaterThan(0)
+      const elapsed = fragments.at(-1)!.seconds / 2
+      let ahead = elapsed
+      for (const piece of fragments) {
+        expect(piece.size).toBeLessThan(size)
+        expect(flashAt + piece.seconds).toBeLessThan(seconds)
+        expect(streakDistance(0, piece.drag)).toBe(0)
+        const along = streakDistance(elapsed, piece.drag)
+        expect(along).toBeGreaterThan(0)
+        expect(along).toBeLessThan(ahead)
+        ahead = along
+      }
+    }
   })
 
   it('is the same after a reload, and only its age moves on', () => {
