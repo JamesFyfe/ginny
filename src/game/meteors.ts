@@ -40,7 +40,8 @@ const within = (span: { min: number; max: number }, random: number) => span.min 
 
 /** Distance along the parent's path in seconds of travel at its speed. Pieces start at that speed, then fall behind. */
 export function streakDistance(age: number, drag: number): number {
-  return age / (1 + drag * age)
+  // Solve age = distance + drag * distance², including zero drag for the parent.
+  return (2 * age) / (1 + Math.sqrt(1 + 4 * drag * age))
 }
 
 function toward(x: number, y: number, z: number): Vec3 {
@@ -67,7 +68,7 @@ function meteor(i: number, tuning: Tuning): Omit<Meteor, 'age'> & { began: numbe
         size: size * piece.size,
         seconds: (seconds - flashAt) * piece.lifetime,
         light: light * piece.size ** 2,
-        drag: piece.drag,
+        drag: piece.drag * (1 + (2 * random(11 + j) - 1) * breakup.dragVariation),
       })
     }
   }
