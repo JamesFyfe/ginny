@@ -77,6 +77,14 @@ const drawings: Record<UpgradePart, ReactNode> = {
       <path d="M10 42c6 2 12 2 16 0M38 42c6 2 12 2 16 0M18 50c5 1.5 9 1.5 13 0" stroke={accent} />
     </>
   ),
+  boost: (
+    <>
+      <rect x="22" y="22" width="20" height="24" rx="4" />
+      <path d="M22 30h20M22 38h20" stroke={dim} />
+      <path d="M34 14l-8 20h7l-3 16 10-22h-7l3-14z" fill={accent} stroke={accent} strokeWidth="1" />
+      <path d="M12 26v16M52 26v16" />
+    </>
+  ),
   coating: (
     <>
       <path d="M10 42l8-16h28l8 16z" />

@@ -2,6 +2,7 @@ import type { Texture } from 'three'
 import { MeshStandardNodeMaterial, type Node } from 'three/webgpu'
 import { abs, atan, cameraViewMatrix, float, log2, materialColor, max, mix, normalView, normalWorldGeometry, positionViewDirection, positionWorld, select, sin, smoothstep, specularColor, specularColorBlended, specularF90, texture, vec2, vec3, vec4, vertexColor } from 'three/tsl'
 import { mapLayout, plan } from '../config/map.ts'
+import { blastStreaks } from './blastNodes.ts'
 import { sandStreamers } from './dustNodes.ts'
 import { devilShadow } from './dustDevilColumn.ts'
 import { dustDevilTracks } from './trackNodes.ts'
@@ -270,7 +271,7 @@ export function terrainMaterial(grain: Texture) {
   // Percy's wheels press into sand and only scuff bare rock.
   const softness = float(1).sub(max(max(pavement, melt), slope.mul(0.6)).mul(0.55))
   const wheels = wheelTracks(dustDevilTracks(groundTint, footprint), softness, footprint)
-  material.colorNode = devilShadow(sandStreamers(wheels.color))
+  material.colorNode = devilShadow(sandStreamers(blastStreaks(wheels.color)))
 
   // Combine slopes in world space before projecting onto the terrain.
   const gx = sideX.rg.mul(2).sub(1).mul(1.35).add(bedX.rg.sub(128 / 255).mul(2).mul(bedDetail))

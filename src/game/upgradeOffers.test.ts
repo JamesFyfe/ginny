@@ -4,6 +4,7 @@ import { roverScienceStops } from '../config/rover.ts'
 import { flightTuning } from '../config/tuning.ts'
 import { createCampaign, logOffers, type Campaign } from './campaign.ts'
 import { finds } from './finds.ts'
+import { materialById } from './materials.ts'
 import { missions, type MissionDef } from './mission.ts'
 import {
   availableUpgrades,
@@ -18,6 +19,8 @@ import {
 } from './upgrades.ts'
 
 const chain = missions.filter((mission) => mission.urgent == null)
+/** What every player comes to: the chain, and events that wait to be done, in the order they come. */
+const path = missions.filter((mission) => mission.urgent == null || mission.urgent === 'lasting')
 
 /** One thing that happens on the walk, and what it opened. */
 type Step = { event: string; added: string[]; insight: number; open: string[] }
@@ -65,7 +68,7 @@ function walk(bonus = 1): { steps: Step[]; campaign: Campaign } {
     }
   }
   let legsSeen = 0
-  for (const def of chain) {
+  for (const def of path) {
     // Percy reaches the mission's stop, finding what there is on the way.
     for (; legsSeen < def.stop; legsSeen += 1) {
       for (const site of roverScienceStops.filter((stop) => stop.leg === legsSeen)) {
@@ -111,7 +114,7 @@ describe('what the workshop offers along the path', () => {
   })
 
   it('opens on missions of the path, never on an urgent event that can be missed', () => {
-    for (const def of upgrades) if (def.after) expect(chain.map((mission) => mission.id), def.id).toContain(def.after)
+    for (const def of upgrades) if (def.after) expect(path.map((mission) => mission.id), def.id).toContain(def.after)
   })
 
   it('offers every upgrade by the end', () => {
@@ -142,7 +145,7 @@ describe('what the workshop offers along the path', () => {
   })
 
   it('has every material it asks for on open ground by then: some patch is nearer than the next region', () => {
-    for (const def of upgrades) for (const id of Object.keys(def.materials ?? {})) expect(depositsOf(id).length, `${def.id} ${id}`).toBeGreaterThanOrEqual(2)
+    for (const def of upgrades) for (const id of Object.keys(def.materials ?? {})) if (!materialById(id)?.only) expect(depositsOf(id).length, `${def.id} ${id}`).toBeGreaterThanOrEqual(2)
   })
 
   it('says what is new in an update, after the news that opened it', () => {

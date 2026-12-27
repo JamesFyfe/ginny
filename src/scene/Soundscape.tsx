@@ -1,3 +1,5 @@
+import { boosting } from '../game/boost.ts'
+import { impactSite, sinceImpact, thumpDelay } from '../game/meteorite.ts'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, type RefObject } from 'react'
 import { cleanTiming } from '../config/rover.ts'
@@ -68,6 +70,9 @@ type Memory = {
   toneParked: number
   /** Pieces of winch cargo standing on the ground. */
   standing: number
+  /** Real seconds since the meteorite hit, last frame; null with none on its way. */
+  impact: number | null
+  boosting: boolean
 }
 
 /**
@@ -110,6 +115,8 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     toneAt: 0,
     toneParked: 0,
     standing: 0,
+    impact: null,
+    boosting: false,
   })
 
   useEffect(
@@ -157,7 +164,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     const craftDistance = Math.hypot(at.x - state.position.x, at.y - state.position.y, at.z - state.position.z)
     const rotorSpeed = state.crashed ? 0 : state.rotorSpeed
     // Power goes with the cube of rotor speed; spooling up toward a higher collective works harder.
-    const load = rotorSpeed ** 3 + Math.max(0, state.collective - rotorSpeed) * 2
+    const load = rotorSpeed ** 3 + Math.max(0, state.collective - rotorSpeed) * 2 + (hud.boost?.state.level ?? 0) * 1.5
     const ground = terrainHeight(state.position.x, state.position.z, terrainTuning)
     const storm = currentStorm(live)
     const blast = gustAt(live.absSeconds, storm, devilAirAt(live.missions, live.absSeconds, state.position))
@@ -183,6 +190,18 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
       m.weldIn = span.min + Math.random() * (span.max - span.min)
     }
     const welding = fitting != null && !fitting.software && !fitting.waiting && fitting.progress < 0.85 && m.welding
+
+    // The meteorite: the thump comes as long after the flash as sound takes to get here.
+    const impact = sinceImpact(live)
+    if (impact != null && m.impact != null) {
+      const metres = Math.hypot(at.x - impactSite.x, at.z - impactSite.z)
+      const heard = thumpDelay(metres)
+      if (m.impact < heard && impact >= heard && impact < heard + 1) play('impact', clamp(900 / Math.max(metres, 1), 0.25, 1))
+    }
+    m.impact = impact
+    const boostOn = hud.boost != null && boosting(hud.boost.state)
+    if (boostOn && !m.boosting) play('boost')
+    m.boosting = boostOn
 
     // Wind comes in occasional gusts rather than a steady bed.
     const windFelt = windStrength(wind.speed, windHeightFactor(Math.max(0, state.position.y - ground)))

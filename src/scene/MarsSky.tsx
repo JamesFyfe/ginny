@@ -30,6 +30,7 @@ import { starChartOverlay } from './filterOverlay.ts'
 import { caveLamp } from './basalt.ts'
 import { cameraDetached, freeFlyTuning, useFreeFly } from './freeFly.ts'
 import { useFlightHud } from './hud.ts'
+import { fallLight } from './meteoriteLight.ts'
 import { createMeteors } from './meteors.ts'
 import { createMilkyWay } from './milkyWay.ts'
 import { paintReach, skyFog } from './mountains.ts'
@@ -169,6 +170,8 @@ export function SkyEnvironment() {
   return null
 }
 
+/** The sun's light at noon, which the fireball's is a share of. */
+const noonSun = skyAt(timeTuning.solSeconds / 2, timeTuning).sunIntensity
 const sunTarget = new Vector3()
 const sunDirection = new Vector3()
 const groundUnder = new Vector3()
@@ -245,12 +248,15 @@ export function SolLight({ dayHorizon }: SkyProps) {
 
     const sunLight = sun.current
     if (sunLight) {
-      sunLight.color.set(grade.sun)
-      sunLight.intensity = grade.sunIntensity
-      const ground = followSunShadow(sunLight, target, camera.position, grade.direction, preset.shadowMapSize)
+      // The meteorite's fireball borrows it at night (meteoriteLight.ts).
+      const fall = grade.sunIntensity > 0 ? null : fallLight(live, camera.position)
+      if (fall) sunLight.color.copy(fall.color)
+      else sunLight.color.set(grade.sun)
+      sunLight.intensity = fall ? fall.intensity * noonSun : grade.sunIntensity
+      const ground = followSunShadow(sunLight, target, camera.position, fall ? fall.toward : grade.direction, preset.shadowMapSize)
       const maps = shadows.current
-      if (maps) maps.shine(grade.sunIntensity > 0)
-      if (maps && grade.sunIntensity > 0) {
+      if (maps) maps.shine(sunLight.intensity > 0)
+      if (maps && sunLight.intensity > 0) {
         groundUnder.set(camera.position.x, ground, camera.position.z)
         maps.follow(groundUnder, sunDirection, terrainShadowTuning.moveBy, terrainShadowTuning.turnBy)
         const { craft, percy } = roverLive

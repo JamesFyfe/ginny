@@ -11,5 +11,6 @@
   { "id": "stuck-stair", "text": "Percy's front-left wheel is stuck on the ramp." },
   { "id": "dust-devil", "text": "Dust devil near Percy. Keep clear of the column." },
   { "id": "dusty-cameras", "text": "The storm coated Percy's cameras with dust. The drivers have stopped the rover." },
-  { "id": "phobos-sun", "text": "Phobos will cross the sun at {time}. The crossing lasts about 20 seconds." }
+  { "id": "phobos-sun", "text": "Phobos will cross the sun at {time}. The crossing lasts about 20 seconds." },
+  { "id": "meteorite", "text": "A meteorite has hit the ground near Percy. The dust is still rising." }
 ]

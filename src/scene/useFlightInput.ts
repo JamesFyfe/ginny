@@ -35,6 +35,8 @@ export type InputFrame = {
   tagEdge: boolean
   /** B or the gamepad's right bumper held: pay the winch's line out. Let go, it winds in. */
   lower: boolean
+  /** The right mouse button, J or the gamepad's left stick pressed in, held: run the Boost motors. */
+  boost: boolean
   /** Mouse wheel notches since the last read, positive (scrolling down) zooms the onboard camera in. */
   zoomSteps: number
   /** = held zooms in (+1), - out (-1), neither 0. */
@@ -45,7 +47,7 @@ export type InputFrame = {
 }
 
 /** Keys that fly the craft. They only work while the mouse is captured. */
-const flightKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyB', 'Space', 'ShiftLeft'])
+const flightKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyB', 'KeyJ', 'Space', 'ShiftLeft'])
 
 const blockedKeys = new Set([
   'KeyW',
@@ -65,6 +67,7 @@ const blockedKeys = new Set([
   'KeyT',
   'KeyM',
   'KeyB',
+  'KeyJ',
   'Equal',
   'Minus',
   'NumpadAdd',
@@ -73,6 +76,10 @@ const blockedKeys = new Set([
   'ArrowUp',
   'ArrowDown',
 ])
+
+/** The right mouse button, held among the keys. */
+const rightButton = 'MouseRight'
+const boostKeys = ['KeyJ', rightButton] as const
 
 const zoomInKeys = ['Equal', 'NumpadAdd'] as const
 const zoomOutKeys = ['Minus', 'NumpadSubtract'] as const
@@ -91,6 +98,7 @@ export const idleFrame: InputFrame = {
   padInteractEdge: false,
   tagEdge: false,
   lower: false,
+  boost: false,
   zoomSteps: 0,
   zoomHeld: 0,
   lookX: 0,
@@ -144,6 +152,16 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       look.current.x += event.movementX
       look.current.y += event.movementY
     }
+    // The right button only counts with the mouse captured, and then opens no menu.
+    const onMouseDown = (event: MouseEvent) => {
+      if (event.button === 2 && document.pointerLockElement !== null) held.current.add(rightButton)
+    }
+    const onMouseUp = (event: MouseEvent) => {
+      if (event.button === 2) held.current.delete(rightButton)
+    }
+    const onContextMenu = (event: MouseEvent) => {
+      if (document.pointerLockElement !== null) event.preventDefault()
+    }
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0) return
       const target = event.target
@@ -163,6 +181,9 @@ export function useFlightInput(): RefObject<() => InputFrame> {
     window.addEventListener('keyup', onKeyUp)
     window.addEventListener('blur', onBlur)
     window.addEventListener('mousemove', onMouseMove)
+    window.addEventListener('mousedown', onMouseDown)
+    window.addEventListener('mouseup', onMouseUp)
+    window.addEventListener('contextmenu', onContextMenu)
     window.addEventListener('pointerdown', onPointerDown)
     window.addEventListener('wheel', onWheel, { passive: true })
     return () => {
@@ -171,6 +192,9 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       window.removeEventListener('keyup', onKeyUp)
       window.removeEventListener('blur', onBlur)
       window.removeEventListener('mousemove', onMouseMove)
+      window.removeEventListener('mousedown', onMouseDown)
+      window.removeEventListener('mouseup', onMouseUp)
+      window.removeEventListener('contextmenu', onContextMenu)
       window.removeEventListener('pointerdown', onPointerDown)
     }
   }, [])
@@ -191,7 +215,7 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       const stick = mergeSticks(usePointer.getState().locked ? keyboardStick(held.current) : zeroStick, padStick)
       const buttons = buttonValues
         ? gamepadButtons(buttonValues)
-        : { mode: false, camera: false, reset: false, interact: false, record: false, winch: false }
+        : { mode: false, camera: false, reset: false, interact: false, record: false, winch: false, boost: false }
       const previous = edges.current
       const frame: InputFrame = {
         stick,
@@ -206,6 +230,7 @@ export function useFlightInput(): RefObject<() => InputFrame> {
         padInteractEdge: buttons.interact && !previous.interact,
         tagEdge: pending.current.tag,
         lower: buttons.winch || (usePointer.getState().locked && held.current.has('KeyB')),
+        boost: buttons.boost || (usePointer.getState().locked && boostKeys.some((key) => held.current.has(key))),
         zoomSteps: wheel.current,
         zoomHeld:
           (zoomInKeys.some((key) => held.current.has(key)) ? 1 : 0) - (zoomOutKeys.some((key) => held.current.has(key)) ? 1 : 0),

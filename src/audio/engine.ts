@@ -53,6 +53,8 @@ export type OneShot =
   | 'radarPing'
   | 'roverTick'
   | 'roverChirp'
+  | 'impact'
+  | 'boost'
 
 type Voices = {
   ctx: AudioContext
@@ -562,6 +564,17 @@ export function play(name: OneShot, strength = 1) {
       // Percy noticing Ginny: two soft rising blips and the mast servos taking up.
       tone(v, world, { hz: 880, to: 1175, seconds: 0.09, level: s.roverChirp * strength, type: 'triangle' })
       tone(v, world, { hz: 1175, to: 1480, seconds: 0.11, level: s.roverChirp * strength, type: 'triangle', delay: 0.12 })
+      return
+    case 'impact':
+      // A meteorite hitting the ground a way off: a dull thump through thin air, then the rumble dying away.
+      tone(v, world, { hz: 62, to: 24, seconds: 0.9, level: s.impact * strength })
+      burst(v, world, { seconds: 0.5, level: s.impact * 0.7 * strength, type: 'lowpass', hz: 320, to: 70, attack: 0.01 })
+      burst(v, world, { seconds: 3.2, level: s.impact * 0.35 * strength, type: 'lowpass', hz: 130, to: 45, attack: 0.25, delay: 0.15 })
+      return
+    case 'boost':
+      // The Boost motors taking hold: a rising whine over a push of air.
+      tone(v, world, { hz: 210, to: 620, seconds: 0.55, level: s.boost, type: 'sawtooth', attack: 0.05 })
+      burst(v, world, { seconds: 0.7, level: s.boost * 0.9, type: 'bandpass', hz: 500, to: 1800, q: 0.9, attack: 0.08 })
       return
     case 'sleep':
       // Time passing: a slow falling breath of air.

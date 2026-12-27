@@ -766,6 +766,7 @@ export const installAreas: Record<UpgradePart, InstallArea> = {
   solar: 'panel',
   chargeLink: 'body',
   coating: 'panel',
+  boost: 'body',
   gyro: 'panel',
   rotors: 'rotors',
   legs: 'legs',

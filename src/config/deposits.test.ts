@@ -3,7 +3,7 @@ import { depositSubject } from '../game/deposits.ts'
 import { missions } from '../game/mission.ts'
 import { terrainHeight, terrainNormal } from '../game/terrain.ts'
 import { depositAt, depositById, deposits, depositsNear, depositsOf, depositSize } from './deposits.ts'
-import { materialIds } from '../game/materials.ts'
+import { materialById, materialIds } from '../game/materials.ts'
 import { mapLayout } from './map.ts'
 import { siteById } from './sites.ts'
 import { terrainTuning } from './tuning.ts'
@@ -73,6 +73,8 @@ describe('resource deposits', () => {
 
   it('gives every material a second source, with carbonate and ice close enough to hop back', () => {
     for (const id of materialIds) {
+      // The meteorite's metal: one piece, from its mission.
+      if (materialById(id)?.only) continue
       expect(depositsOf(id).length, id).toBeGreaterThanOrEqual(2)
     }
     const carbonate = depositsOf('carbonate')

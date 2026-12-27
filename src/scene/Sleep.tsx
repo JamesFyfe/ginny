@@ -35,16 +35,16 @@ export function SleepPrompt() {
   const distance = Math.round(hud.roverDistance * 2) / 2
   const asleep = sleeping != null
   const onPad = hud.onPad
-  const { outbound, analyses, missions, owned, carried, cargo, placed, focus } = live
+  const { outbound, analyses, missions, owned, carried, cargo, placed, focus, finds, meteorite } = live
   const offers = useMemo(
     () =>
       parked && !asleep && minute >= 0
         ? sleepOffers(
-            { ...useCampaign.getState().live, outbound, analyses, missions, owned, carried, cargo, placed, focus },
+            { ...useCampaign.getState().live, outbound, analyses, missions, owned, carried, cargo, placed, focus, finds, meteorite },
             { roverDistance: distance, onPad, craft: { x: craftX, z: craftZ }, anytime },
           )
         : [],
-    [parked, asleep, minute, distance, onPad, craftX, craftZ, outbound, analyses, missions, owned, carried, cargo, placed, focus, anytime],
+    [parked, asleep, minute, distance, onPad, craftX, craftZ, outbound, analyses, missions, owned, carried, cargo, placed, focus, finds, meteorite, anytime],
   )
   const first = workshop || menu ? null : shortestOffer(offers)
 

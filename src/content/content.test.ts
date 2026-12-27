@@ -35,6 +35,8 @@ const requiredPurchases = ['scoop-1', 'sampler-1', 'spectrometer', 'winch-1', 'l
 const upgradeOf = (id: string) => upgradeDefs.find((def) => def.id === id)!
 const cost = (id: string) => upgradeOf(id).cost
 const materialIds = new Set(parseMaterials(materials).map((def) => def.id))
+/** Materials with one piece in the whole game, from a mission. */
+const onlyOne = new Set(parseMaterials(materials).filter((def) => def.only).map((def) => def.id))
 
 describe('content files', () => {
   it('gives every mission a why and a learned line, and nothing else', () => {
@@ -50,7 +52,7 @@ describe('content files', () => {
   })
 
   it('loads every mission in docs/missions.md', () => {
-    expect(defs).toHaveLength(44)
+    expect(defs).toHaveLength(45)
     expect(chain).toHaveLength(40)
     for (const def of defs) {
       expect(def.purpose.length, def.id).toBeGreaterThan(0)
@@ -132,23 +134,25 @@ describe('The main path', () => {
   it('names a known material on every sample, and has a deposit for every material', () => {
     for (const def of defs) if (def.sample) expect(materialIds.has(def.sample.material), `${def.id}: ${def.sample.material}`).toBe(true)
     for (const find of parseFinds(finds)) if (find.material) expect(materialIds.has(find.material), find.id).toBe(true)
-    for (const id of materialIds) expect(deposits.some((deposit) => deposit.material === id), id).toBe(true)
+    for (const id of materialIds) expect(deposits.some((deposit) => deposit.material === id), id).toBe(!onlyOne.has(id))
     for (const deposit of deposits) expect(materialIds.has(deposit.material), deposit.id).toBe(true)
   })
 
   it('can gather every material an upgrade uses', () => {
     for (const def of upgradeDefs) {
       for (const [id, count] of Object.entries(def.materials ?? {})) {
-        const units = deposits.filter((item) => item.material === id).length * storeTuning.unitsPerSample
+        const units = onlyOne.has(id)
+          ? defs.filter((item) => item.sample?.material === id).length * storeTuning.unitsPerSample
+          : deposits.filter((item) => item.material === id).length * storeTuning.unitsPerSample
         expect(units, `${def.id} uses ${id}`).toBeGreaterThanOrEqual(count)
       }
     }
   })
 
-  it('teaches every material through the chain, including hematite before the first required drill', () => {
+  it('teaches every material through the chain or a mission that waits, including hematite before the first required drill', () => {
     const stories = parseMissionStory(missionStory)
     for (const id of materialIds) {
-      const teacher = chain.find((def) => def.sample?.material === id)
+      const teacher = defs.filter((def) => !def.urgent || def.urgent === 'lasting').find((def) => def.sample?.material === id)
       if (!teacher) throw new Error(`No mission teaches ${id}`)
       // Workshop uses can be explained after the lab identifies an unknown sample.
       const story = stories[teacher.id]
@@ -316,7 +320,7 @@ describe('urgent missions', () => {
       expect(opened.length, event.find).toBeGreaterThan(0)
       for (const def of opened) {
         expect(def.stop, def.id).toBeLessThanOrEqual(event.minStop)
-        expect(def.urgent, def.id).toBe(event.stuck ? 'rescue' : 'fleeting')
+        expect(def.urgent, def.id).toBe(event.stuck ? 'rescue' : event.when === 'meteorite' ? 'lasting' : 'fleeting')
       }
     }
   })
@@ -366,7 +370,7 @@ describe('story text', () => {
     }
   })
 
-  it('keeps the thirteen finds: the route split, five for the story, three materials for the workshop, four urgent events', () => {
+  it('keeps the fourteen finds: the route split, five for the story, three materials for the workshop, five urgent events', () => {
     expect(parseFinds(finds).map((def) => def.id)).toEqual([
       'route-split',
       'pebbles',
@@ -381,6 +385,7 @@ describe('story text', () => {
       'dust-devil',
       'dusty-cameras',
       'phobos-sun',
+      'meteorite',
     ])
   })
 })

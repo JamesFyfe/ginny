@@ -37,7 +37,7 @@ export const urgentEvents: readonly UrgentEventDef[] = [
  */
 export type ConditionEventDef = {
   find: string
-  when: 'storm-passed' | 'phobos-crossing'
+  when: 'storm-passed' | 'phobos-crossing' | 'meteorite'
   minStop: number
   /** A rescue: Percy stops where it is until every rescue mission the find opens is complete. */
   stuck?: boolean
@@ -48,6 +48,8 @@ export const conditionEvents: readonly ConditionEventDef[] = [
   { find: 'dusty-cameras', when: 'storm-passed', minStop: 2, stuck: true },
   // Phobos crosses the sun some minutes from now (src/game/phobosMission.ts).
   { find: 'phobos-sun', when: 'phobos-crossing', minStop: 8 },
+  // A small meteorite lands near Percy one night (src/game/meteorite.ts).
+  { find: 'meteorite', when: 'meteorite', minStop: 10 },
 ]
 
 /** Wind is felt in real seconds on screen; the devil's drift is in game seconds, so speeds divide by this. */

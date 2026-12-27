@@ -1,12 +1,12 @@
 # Resources
 
-Updated Dec 25, 2026. Materials Ginny and Percy collect for the workshop. Built data is in `src/content/materials.json`, deposits in `src/config/deposits.ts`, rules in `src/game/materials.ts`, `src/game/deposits.ts` and `src/game/lab.ts`. Upgrade costs: [upgrades.md](upgrades.md). Places: [map.md](map.md). Percy's finds and the lab: [percy.md](percy.md).
+Updated Dec 27, 2026. Materials Ginny and Percy collect for the workshop. Built data is in `src/content/materials.json`, deposits in `src/config/deposits.ts`, rules in `src/game/materials.ts`, `src/game/deposits.ts` and `src/game/lab.ts`. Upgrade costs: [upgrades.md](upgrades.md). Places: [map.md](map.md). Percy's finds and the lab: [percy.md](percy.md).
 
 Collecting builds Ginny: an upgrade costs Insight and usually a few units from Percy's store, and every sample pays both. The game says so in the workshop, on the next-upgrade card, and whenever Percy is driving and there is nothing else to fly ([upgrades.md](upgrades.md#the-next-upgrade)). Missions teach each material; deposits restock it.
 
 ## Materials
 
-Eleven materials. Each sits where the geology fits. Names, look, formation and hints live in `materials.json`. Resource pictures and ground deposits share each material’s colour and shape. Briefings follow the `look` description.
+Twelve materials. Each sits where the geology fits. Names, look, formation and hints live in `materials.json`. Resource pictures and ground deposits share each material’s colour and shape. Briefings follow the `look` description.
 
 | Material | id | Tool | Where it is | Used for |
 | --- | --- | --- | --- | --- |
@@ -21,7 +21,9 @@ Eleven materials. Each sits where the geology fits. Names, look, formation and h
 | Gypsum | `gypsum` | Drill | White veins along the canyon floor, and on the rim near its head | Stronger transmitter |
 | Opal | `opal` | Drill | Canyon floor and rim, the hot springs, near the lava tube | Landing light, Ground radar, Layered cells |
 | Water ice | `ice` | Drill | Inside the lava tube, in the shade | Solid-state pack |
+| Pallasite | `pallasite` | Scoop | One piece of a meteorite, near the volcano | Boost motors |
 
+**Only one.** Pallasite is marked `only`: there is one piece, from the mission A new crater, and no deposit. Resources leaves it out until it is found, and it cannot be discarded.
 
 Mission samples also add a unit of a named material (`sample.material` in `missions.json`). Percy's three material finds (olivine sand, hematite, opal) go straight into the store if there is room ([percy.md](percy.md#science-stops)).
 
@@ -35,7 +37,7 @@ Percy's store counts units: **8 slots**, 16 with the Sample rack (`storeTuning` 
 
 **Mission patches.** Ten of them are laid out for sample missions, within reach of where Percy waits (`site` in `src/config/deposits.ts`). They are ordinary deposits, drawn like any other of their material, and the mission takes its sample from **any** patch of the material and names none (`anyPatch` in `missions.json`; [missions.md](missions.md)). A mission's sample uses the deposit up like any other (`missionDeposits` in the save). A mission's own patch is there while the mission wants its material, even if it was sampled before the mission came up, so there is always one to find; that is the one spot that can give a second sample.
 
-Each deposit is placed where the geology fits and is level enough to land on (`deposits.test.ts`). A deposit stays clear of the sample circles of the missions tied to one place, so F means one thing. Every material has at least two deposits, so a miss or a later return is a short hop.
+Each deposit is placed where the geology fits and is level enough to land on (`deposits.test.ts`). A deposit stays clear of the sample circles of the missions tied to one place, so F means one thing. Every material but pallasite has at least two deposits, so a miss or a later return is a short hop.
 
 Without the ten mission patches:
 

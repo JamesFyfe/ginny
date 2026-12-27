@@ -1,4 +1,5 @@
 import type { SolidWorld } from './physics.ts'
+import { craterMesh } from './crater.ts'
 import { createMeshSolids, createPrimitiveSolids, loadCollisionLibrary } from './physics.ts'
 import { rockArea } from '../config/rocks.ts'
 import { rockField, rocksInRect } from './rockChunks.ts'
@@ -81,7 +82,7 @@ export async function createWorldObstacles(
       assets,
       rover,
       library,
-      tubeRoofObstacles(config),
+      [...tubeRoofObstacles(config), { ...craterMesh(), kind: 'mesh', surface: 'ground', crater: true }],
     ),
   }
 }

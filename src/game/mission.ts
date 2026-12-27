@@ -60,9 +60,10 @@ export const roverSideBearing: Record<RoverSide, number> = {
 /**
  * Urgent missions (docs/missions.md): pinned at the top of the board with their own
  * colour. A rescue holds Percy where it is until done and pays nothing; a fleeting
- * event pays Insight and is gone after a short real timer.
+ * event pays Insight and is gone after a short real timer; a lasting one pays Insight
+ * and stays until it is done.
  */
-export type UrgentKind = 'rescue' | 'fleeting'
+export type UrgentKind = 'rescue' | 'fleeting' | 'lasting'
 
 /** Why a mission is on the path (docs/missions.md). A mission may list more than one. */
 export const missionPurposes = ['story', 'science', 'resource', 'percy', 'upgrade', 'capability'] as const
@@ -227,7 +228,7 @@ export type MissionDef = {
   ordered: boolean
   shots: ShotDef[]
   insight: number
-  /** Pinned at the top of the board: a rescue (holds Percy, no Insight) or a fleeting event (short timer). */
+  /** Pinned at the top of the board: a rescue (holds Percy, no Insight), a fleeting event (short timer) or a lasting one (no timer). */
   urgent?: UrgentKind
   /**
    * Fleeting events only: sols on the board before it expires unless every shot is in.
@@ -738,18 +739,20 @@ function parsePurpose(raw: Record<string, unknown>, where: string): MissionPurpo
 
 /**
  * Urgent missions open with a find (the event on Percy's leg). A rescue pays
- * nothing and never expires; a fleeting event has a short life.
+ * nothing and never expires; a fleeting event has a short life; a lasting one never expires.
  */
 function parseUrgent(raw: Record<string, unknown>, where: string): UrgentKind | undefined {
   if (raw.urgent === undefined) return undefined
-  if (raw.urgent !== 'rescue' && raw.urgent !== 'fleeting') throw new Error(`${where}: "urgent" must be "rescue" or "fleeting"`)
+  if (raw.urgent !== 'rescue' && raw.urgent !== 'fleeting' && raw.urgent !== 'lasting') {
+    throw new Error(`${where}: "urgent" must be "rescue", "fleeting" or "lasting"`)
+  }
   if (!Array.isArray(raw.finds) || raw.finds.length === 0) throw new Error(`${where}: an urgent mission opens with a find, so it needs "finds"`)
   if (raw.urgent === 'rescue') {
     if (raw.insight !== 0) throw new Error(`${where}: a rescue pays no Insight (Percy moving again is the reward)`)
     if (raw.lifeSols !== undefined || raw.lifeStops !== undefined) {
       throw new Error(`${where}: a rescue never expires, so no "lifeSols" or "lifeStops"`)
     }
-  } else if (typeof raw.lifeSols !== 'number') {
+  } else if (raw.urgent === 'fleeting' && typeof raw.lifeSols !== 'number') {
     throw new Error(`${where}: a fleeting event needs a short "lifeSols"`)
   }
   return raw.urgent
@@ -959,7 +962,7 @@ export function refreshAvailability(
     if (!def) continue
     // Read through `next` so a chain of requirements opens in one pass in def order.
     if (lockReasons(def, next ?? states, roverStop, owned, finds).length > 0) continue
-    // A rescue can interrupt a flight. A fleeting find waits until Ginny is
+    // A rescue or a lasting event can open during a flight. A fleeting find waits until Ginny is
     // down between jobs, including any pending file transfers and analyses.
     if (def.urgent === 'fleeting' && (!landed || states.some((item) =>
       (item.status === 'active' || item.status === 'captured') && !missionById(defs, item.id)?.urgent

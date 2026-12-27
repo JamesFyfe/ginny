@@ -102,7 +102,19 @@ import type { SurveyState } from './radar.ts'
 import { stepNights, type Cargo, type PlacedCargo, type WinchReport } from './winch.ts'
 import { stepCollect, type ArmReport } from './collect.ts'
 import { roverVisitTuning } from '../config/rover.ts'
+import { meteoriteTuning } from '../config/meteorite.ts'
 import { conditionEvents } from '../config/urgent.ts'
+import {
+  dropMeteorite,
+  fireballNotice,
+  lightsUp,
+  meteoriteDown,
+  meteoriteDue,
+  meteoriteFalling,
+  sinceImpact,
+  waitForDark,
+  type MeteoriteState,
+} from './meteorite.ts'
 import { addSeconds, clockAt, formatLocalTime, marsHourSeconds, startSeconds, sunAt, sunFactor } from './time.ts'
 import {
   beginTransfer,
@@ -259,6 +271,8 @@ export type Campaign = {
   storms?: StormState
   /** The last gusty spell the player was told of (gusts.ts). */
   gustsTold?: number
+  /** The meteorite that lands near Percy, once one is on its way (meteorite.ts). Saved. */
+  meteorite?: MeteoriteState
   /** Finished missions waiting in the debrief window, oldest first. Saved. */
   debriefs: Debrief[]
   /**
@@ -408,6 +422,7 @@ export function campaignFromSave(saved: {
   missionSpend?: Record<string, number>
   storms?: StormState
   gustsTold?: number
+  meteorite?: MeteoriteState
   debriefs?: Debrief[]
   work?: Record<string, number>
   surveys?: Record<string, SurveyState>
@@ -470,6 +485,7 @@ export function campaignFromSave(saved: {
     missionSpend: { ...(saved.missionSpend ?? {}) },
     storms: saved.storms ? { ...saved.storms } : undefined,
     gustsTold: saved.gustsTold,
+    meteorite: saved.meteorite ? { ...saved.meteorite } : undefined,
     debriefs: (saved.debriefs ?? []).map(cloneDebrief),
     ...cloneWork(saved),
     hint: '',
@@ -1165,7 +1181,7 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
     visitLatch.on
   // Riding on its pad she is never in its way.
   next = advanceRover(next, campaign.absSeconds, gameDt, onPad ? undefined : tick.craft, hold, tick.roverPace, filmingPercy(next, tick))
-  next = stepPhobos(dustCameras(stepWeather(next, tick.dt, campaign), next))
+  next = stepMeteorite(stepPhobos(dustCameras(stepWeather(next, tick.dt, campaign), next)), campaign, tick.craft)
   // What the battery lost this tick counts against every mission on the board (the debrief shows it).
   next = spendBattery(next, campaign.batteryWh - batteryWh)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
@@ -1475,7 +1491,9 @@ export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: nu
   } else if (goal === 'sunrise') {
     length = sunriseWakeSeconds(campaign.absSeconds)
   } else if (goal === 'dark') {
-    length = darkWakeSeconds(campaign.absSeconds)
+    // Waiting for the meteorite it has to get darker still: the sleep ends as it lights up.
+    const wait = waitForDark(campaign)
+    length = wait != null ? wait + campaignTuning.afterDarkSeconds : darkWakeSeconds(campaign.absSeconds)
   } else if (goal === 'storm') {
     length = pressingStorm(campaign)?.gameSecondsLeft ?? null
   } else if (goal === 'crossing') {
@@ -1543,8 +1561,8 @@ export function sleepStep(
     const part = sleeping ? Math.min(left, sleepReach(next)) : left
     if (part > 0) next = advanceWait(next, part, roverDistance, craft, hold, onPad, sleeping, pace)
     left -= part
-    // An urgent mission wakes Ginny: a fleeting event would be over by the morning.
-    woken = sleeping && (urgentMissions(next).length > urgentMissions(campaign).length || crossingWakeSeconds(next) === 0)
+    // An urgent mission wakes Ginny: a fleeting event would be over by the morning. So does the meteorite, in time to see it fall.
+    woken = sleeping && (urgentMissions(next).length > urgentMissions(campaign).length || crossingWakeSeconds(next) === 0 || (meteoriteFalling(next) && !campaign.meteorite))
   }
   const elapsed = run.elapsed + step - left
   // So does a storm warning: she may want to do something other than sleep through it.
@@ -1626,7 +1644,7 @@ function advanceWait(
   if (currentStorm(campaign)?.phase === 'overhead') holdRover = true
   // Step in two so an analysis that returns part way through can pay before the rest.
   const rested = labStep(advanceOutbound({ ...campaign, batteryWh, absSeconds, panelDust, chargeLink, landed: true }, seconds, roverDistance))
-  const next = stepPhobos(dustCameras(stepWeather(rested, 0, campaign), rested))
+  const next = stepMeteorite(stepPhobos(dustCameras(stepWeather(rested, 0, campaign), rested)), campaign, craft)
   // Asleep and not held, Percy is back on its route at once: no drive back to see.
   const onRoute =
     holdRover || !next.rover.visit
@@ -1836,7 +1854,7 @@ function stepWeather(campaign: Campaign, realSeconds: number, before: Campaign):
     dt: realSeconds,
     absSeconds: campaign.absSeconds,
     stop: campaign.rover.stop,
-    clear: urgentMissions(campaign).length === 0 && !openMissions(campaign.missions, missions).some((item) => item.def.ending),
+    clear: urgentMissions(campaign).every((item) => item.def.urgent === 'lasting') && !meteoriteFalling(campaign) && !openMissions(campaign.missions, missions).some((item) => item.def.ending),
   })
   const next = storms === campaign.storms ? campaign : { ...campaign, storms }
   const lead = campaign.noticeId !== before.noticeId && campaign.notice ? `${campaign.notice} ` : ''
@@ -1866,6 +1884,30 @@ function stepPhobos(campaign: Campaign): Campaign {
   const opened = refreshMissions({ ...campaign, finds: [...campaign.finds, phobosSunTuning.find] })
   // Not between missions yet: the find waits too, or it would open for a crossing already over.
   return opened.missions.find((state) => state.id === phobosSunTuning.mission)?.status === 'available' ? opened : campaign
+}
+
+/**
+ * The meteorite: on a dark night with Ginny parked between missions it is on its way, the player
+ * is told as it lights up, and once it is down its find opens the mission.
+ */
+function stepMeteorite(campaign: Campaign, before: Campaign, craft?: CraftNearRover): Campaign {
+  if (meteoriteDue(campaign, craft)) return dropMeteorite(campaign)
+  if (!meteoriteFalling(campaign)) return campaign
+  if (lightsUp(sinceImpact(before), sinceImpact(campaign))) return say(campaign, fireballNotice(craft ?? roverPose(campaign.rover)))
+  if (!meteoriteDown(campaign)) return campaign
+  const { find } = meteoriteTuning
+  const text = findById(find)?.text
+  return refreshMissions({
+    ...campaign,
+    finds: [...campaign.finds, find],
+    messages: text ? [...campaign.messages, { id: `find-${find}`, text, at: campaign.absSeconds, read: false }] : campaign.messages,
+  })
+}
+
+/** Sandbox: the meteorite comes down now, day or night. */
+export function callMeteorite(campaign: Campaign): Campaign {
+  if (campaign.meteorite || campaign.finds.includes(meteoriteTuning.find)) return campaign
+  return dropMeteorite(campaign)
 }
 
 /** Sandbox: a dust storm comes up now. */

@@ -68,6 +68,8 @@ export type SolidWorld = {
    * away, its collision is off and the deck below is what she meets. Starts open.
    */
   setPadOpen(open: boolean): void
+  /** The meteorite has hit (crater.ts): its rim is there to land on. Starts gone. */
+  setCrater(there: boolean): void
   /** The first surface straight down from `from`, within `depth` metres, or null. For finding free ground (unstick.ts). */
   surfaceUnder(from: Vec3, depth: number, terrain: TerrainSampler): { y: number; surface: SurfaceId } | null
   /**
@@ -170,7 +172,7 @@ export function loadCollisionLibrary(): Promise<CollisionLibrary> {
   return libraryPromise
 }
 
-type FixedShape = Obstacle | (RockMesh & { kind: 'mesh'; surface: SurfaceId })
+type FixedShape = Obstacle | (RockMesh & { kind: 'mesh'; surface: SurfaceId; /** Not there until setCrater. */ crater?: boolean })
 
 export function createPrimitiveSolids(obstacles: readonly FixedShape[]): SolidWorld {
   return new Simulation(obstacles, null)
@@ -214,6 +216,7 @@ class Simulation {
   private readonly craftColliders: CraftCollider[]
   private roverBody: RAPIER.RigidBody | null = null
   private padCollider: RAPIER.Collider | null = null
+  private crater: RAPIER.Collider | null = null
   /** The rover's body as last placed, and as it was when Ginny was last carried. */
   private roverNow: RoverBody | null = null
   private roverCarried: RoverBody | null = null
@@ -422,6 +425,12 @@ class Simulation {
     this.roverStale = true
   }
 
+  setCrater(there: boolean): void {
+    if (!this.crater || this.crater.isEnabled() === there) return
+    this.crater.setEnabled(there)
+    this.roverStale = true
+  }
+
   surfaceUnder(from: Vec3, depth: number, terrain: TerrainSampler): { y: number; surface: SurfaceId } | null {
     this.freshen(terrain, from)
     const hit = this.castRay(from, -1, depth)
@@ -486,7 +495,11 @@ class Simulation {
   private addObstacles(obstacles: readonly FixedShape[]) {
     for (const obstacle of obstacles) {
       if (obstacle.kind === 'mesh') {
-        this.track(RAPIER.ColliderDesc.trimesh(obstacle.positions, obstacle.indices), obstacle.surface)
+        const collider = this.track(RAPIER.ColliderDesc.trimesh(obstacle.positions, obstacle.indices), obstacle.surface)
+        if (obstacle.crater) {
+          collider.setEnabled(false)
+          this.crater = collider
+        }
         continue
       }
       const desc =
@@ -633,9 +646,10 @@ class Simulation {
     this.craftColliders.push({ collider, probe, part })
   }
 
-  private track(desc: RAPIER.ColliderDesc, surface: SurfaceId) {
+  private track(desc: RAPIER.ColliderDesc, surface: SurfaceId): RAPIER.Collider {
     const collider = this.world.createCollider(surfaceDesc(desc), this.fixed)
     this.surfaces.set(collider.handle, surface)
+    return collider
   }
 
   /**

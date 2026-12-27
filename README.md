@@ -36,10 +36,13 @@ npm run music:build  # one file that opens from disk: music-player/dist/index.ht
 - B held lowers the winch, once Percy has fitted one; let go and it winds in. Percy hangs a mission's cargo on it while Ginny stands on the pad with the rotors stopped.
 - Hover low to blow dust off rocks, the ground and Percy's cameras. The ground radar has no key: fly low and slow near a survey, and it draws what is underground.
 - L switches the landing light on and off, once Percy has fitted one. At night the ground comes out black in photos without it; the stars and planets still show.
+- J or the right mouse button held boosts the motors for up to 5 s, once Percy has fitted the Boost motors: a hard climb or a dash, at a cost in battery. They cool for 15 s after a full burst.
 - R opens Resources anywhere: Percy's store against its slots, every material, where it is found and which upgrades use it, and a discard button to make room. The clock keeps running, so read it while charging. In the workshop it is a tab.
 - Z takes the sleep prompt's offer when one shows top middle (at night, before a mission that needs the dark, during a long charge or send, while waiting on Percy, before Phobos crosses the sun, or in a dust storm), and wakes. The game clock runs 30× while you are awake, and 5× while Phobos crosses the sun if you are there to film it.
 - N mutes and unmutes the sound and music. The menu has a volume slider for each.
 - Esc frees the mouse without pausing; only the menu pauses. Esc again opens the menu.
+- Menu → Sandbox mode: unlimited battery, no crashes or damage, a Skip button on each mission, a button that calls a dust storm, Drop the meteorite, and Try the winch, which hangs a load on Ginny anywhere. V from the chase camera flies a free camera, which lights the lava tube up inside.
+- Gamepad: left stick pitch and roll, right stick yaw, triggers power, A flight mode, Y camera, X photo (drone view) / workshop (chase view), B reset, left bumper records (onboard view), right bumper held lowers the winch, left stick pressed boosts, d-pad up / down to step the mission board
 - Menu → Sandbox mode: unlimited battery, no crashes or damage, free upgrades (no Insight, no materials), a Skip button on each mission, Go to a mission, which jumps forwards or back to any mission with Percy in place, a button that calls a dust storm, and Try the winch, which hangs a load on Ginny anywhere. V from the chase camera flies a free camera, which lights the lava tube up inside.
 - Gamepad: left stick pitch and roll, right stick yaw, triggers power, A flight mode, Y camera, X photo (drone view) / workshop (chase view), B reset, left bumper records (onboard view), right bumper held lowers the winch, d-pad up / down to step the mission board
 

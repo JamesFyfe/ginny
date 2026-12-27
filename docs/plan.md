@@ -28,7 +28,7 @@ Finding is part of the loop. No in-world mission circles. Details: [missions.md]
 
 | | Target |
 | --- | --- |
-| Whole path | About 4 h; one chain with four urgent events |
+| Whole path | About 4 h; one chain with five urgent events |
 | Start area (pad and the flats) | About 30 min |
 | Canyon | About 55 min, the largest share |
 | Volcano climb and ending | About 30–45 min |

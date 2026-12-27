@@ -1,6 +1,6 @@
 # Missions
 
-Updated Dec 25, 2026. Rules and every mission, by area. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`, urgent events in `src/config/urgent.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md). Materials: [resources.md](resources.md).
+Updated Dec 27, 2026. Rules and every mission, by area. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`, urgent events in `src/config/urgent.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md). Materials: [resources.md](resources.md).
 
 The board shows one chain mission at a time.
 
@@ -36,9 +36,9 @@ When a target needs directions, the briefing says what the thing looks like, the
 
 ### Urgent missions
 
-Things that happen on Percy's drive and want Ginny now: Percy needs help, or something worth seeing will not last. Built: the rescues Stuck on the ramp and Dusty cameras, and the fleeting Dust devil and Phobos crosses the sun. Planned: the storm front (below).
+Things that happen on Percy's drive and want Ginny now: Percy needs help, or something worth seeing will not last. Built: the rescues Stuck on the ramp and Dusty cameras, the fleeting Dust devil and Phobos crosses the sun, and the lasting A new crater. Planned: the storm front (below).
 
-- **Fixed points, not random.** Each is an event at a set place on the drive (`urgentEvents` in `src/config/urgent.ts`), like Percy's finds. The exception is an event the weather or the sky brings (`conditionEvents` there), which opens wherever Percy is. Reaching it makes a find (`src/content/finds.json`), and the urgent mission lists that find in `finds`. Percy only drives inside the daytime drive window, so events always fire by day.
+- **Fixed points, not random.** Each is an event at a set place on the drive (`urgentEvents` in `src/config/urgent.ts`), like Percy's finds. The exception is an event the weather or the sky brings (`conditionEvents` there), which opens wherever Percy is. Reaching it makes a find (`src/content/finds.json`), and the urgent mission lists that find in `finds`. Percy only drives inside the daytime drive window, so those events always fire by day.
 - **Dust devil** opens only while Ginny is landed and has not started the next chain mission (a chain mission with shots in, or files still sending, has started; one merely on the board has not). Once open, it keeps its short life, even if she lifts off.
 - If the dust-devil find happens while Ginny is in the air, or after the next chain mission has started, the find is kept and the mission stays locked until she is landed between missions. The devil's life starts when the mission opens, so a delayed open still gets the full short life. There is no clock before that open, so the mission is never opened in flight to beat a timer.
 - **Stuck on the ramp** may open mid-mission, including in flight. Ginny can finish the current mission, then help. Percy stays stuck until the rescue is done.
@@ -46,7 +46,9 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 - **A sleep wakes** when an urgent mission opens (`sleepStep`), so a fleeting event is not slept through. A held dust devil does not wake her: it is not on the board yet.
 - **Rescues (Percy needs help)** have no timer: Percy waits. Percy stops at the event (`RoverState.stuck`) and does not drive until the rescue is complete; then `freeRover` lets it go. Rescues pay **no Insight** (Percy moving again is the reward) and never expire.
 - **Fleeting events** have a short real timer: `lifeSols` of a few game hours (0.1 sol ≈ 2.4 h, about 5 real minutes at 30×), counted from when the mission opened. Unless every shot is in by then, they go to the Mission log. The card shows "Gone in …". Insight is the same however long the event took. Phobos crosses the sun ends with its crossing instead (`lifeEnds`), and a missed one comes back.
-- In the JSON: `"urgent": "rescue"` or `"urgent": "fleeting"`. A rescue needs a find and 0 Insight. A fleeting event needs a find and `lifeSols`.
+- **Lasting events** have no timer and pay Insight like a fleeting one. Percy is not stuck. The card says "No time limit."
+- **A new crater** opens after a small meteorite lands near the volcano, once a game (`src/game/meteorite.ts`, `src/config/meteorite.ts`). It comes down at night while Percy is parked at stop 10 and Ginny is parked clear of the spot, and wakes her if she sleeps. The fireball burns for 8 real seconds and lights the ground, then comes a flash, a thump as late as sound on Mars makes it, and a dust cloud that drifts off over minutes. The mission opens a few seconds later. The climb needs its find, so it waits for the impact, not for the mission. Storms hold off while it falls. The crater and its dark streaks stay for the rest of the game.
+- In the JSON: `"urgent": "rescue"`, `"fleeting"` or `"lasting"`. Each needs a find. A rescue pays 0 Insight, and a fleeting event needs `lifeSols`.
 
 | Event | Kind | Where | Mission | Status |
 | --- | --- | --- | --- | --- |
@@ -54,6 +56,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | Dusty cameras | Rescue | Wherever Percy is when the first storm has passed, from the hills on | `dusty-cameras` | Built |
 | Dust devil | Fleeting | Drive from the crater toward the lake shore | `dust-devil` | Built |
 | Phobos crosses the sun | Fleeting | Anywhere, from the hot springs on (stop 8) | `phobos-sun` | Built |
+| A new crater | Lasting | South-west of Percy at the foot of the volcano, at night | `meteorite` | Built |
 | Storm front | Fleeting | Before the long exposed flights | `storm-front` | Planned |
 
 **Dust devil** (`src/game/dustDevil.ts`, tuning `dustDevilTuning`). A column that forms near Percy when the mission opens (which may be after the find, if Ginny was in the air or on the next chain mission) and drifts across its track behind it over the mission's life, wandering a little; it builds up and breaks up over the first and last 6%. It is a pure function of the clock and the mission's `availableAt`, so a reload or a sleep lands on the same devil. Up to `reach` (120 m) it adds a swirl with some inflow to the breeze, peaking at 24 m/s at the core's edge and pushing four times harder than the breeze. The column leans the way it travels and snakes a little (`devilLean`), and the wind and the deadly core follow it. In the air inside the core (7 m) Ginny is torn apart (crash cause `wind`; not in the sandbox). Pictures frame it with `"frame": "dust-devil"`. While it is there, and for a minute after, big gusts come every 13 s or so near it and half as often far off, harder the closer she is ([plan.md](plan.md), Big gusts). It is drawn as a volume of dust marched through for each pixel (`src/scene/dustDevilColumn.ts`, looks in `dustDevilLook`): a hollow, sunlit funnel of billows that turns faster at its foot, a low cloud dragged round its base, and a soft shadow on the ground. Steps per Graphics setting: `devilSteps`. Dust-devil tracks earlier on the flats lead into this event.
@@ -293,11 +296,12 @@ Percy parks on the relay ridge. The longest, hardest flying in the game.
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
 | Practice slope | `side-cone` | Side cone rim |  | 20 |
-| The climb | `the-climb` | First ledge; Second ledge; Third ledge; Fourth ledge; Summit rim |  | 80 |
+| A new crater | `meteorite` | **Urgent.** Photograph the whole crater from above; Scoop up the piece of meteorite; analysis: pallasite | find `meteorite`, Sample scoop | 30 |
+| The climb | `the-climb` | First ledge; Second ledge; Third ledge; Fourth ledge; Summit rim | find `meteorite` | 80 |
 | The way we came | `summit-panorama` | Panorama from the rim |  | 36 |
 | The source | `the-source` | Into the vent |  | 0 |
 
-Urgent missions (`dust-devil`, `stuck-stair`, `dusty-cameras`, `phobos-sun`) sit off the chain and open on their finds.
+Urgent missions (`dust-devil`, `stuck-stair`, `dusty-cameras`, `phobos-sun`, `meteorite`) sit off the chain and open on their finds.
 
 ## Built content
 

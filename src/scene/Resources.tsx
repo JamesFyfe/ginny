@@ -76,6 +76,8 @@ export function ResourcesPanel() {
         // Tagged from the camera (T): named and described, but not found until a sample is analysed.
         const known = materialIdentified(live, def.id, found)
         const count = live.store[def.id] ?? 0
+        // Nothing hints at the one that cannot be looked for.
+        if (def.only && !found) return null
         const uses = materialUses(def.id).map((use) => `${use.def.name} ×${use.count}`)
         return (
           <li key={def.id} className={found ? 'resource' : known ? 'resource identified' : 'resource unknown'}>
@@ -116,8 +118,8 @@ export function ResourcesPanel() {
             <button
               type="button"
               className="workshop-secondary resource-discard"
-              disabled={count <= 0}
-              title="Discard one unit to free a slot"
+              disabled={count <= 0 || def.only === true}
+              title={def.only ? 'There is no more of this' : 'Discard one unit to free a slot'}
               onMouseDown={keepFlightKeys}
               onClick={() => discard(def.id)}
             >

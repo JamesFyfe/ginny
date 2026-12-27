@@ -18,6 +18,7 @@ import { encodeMask } from '../game/explored.ts'
 import type { MaterialCounts } from '../game/materials.ts'
 import type { Waypoint } from '../game/waypoints.ts'
 import type { PhotoRecord } from '../game/savedPhoto.ts'
+import type { MeteoriteState } from '../game/meteorite.ts'
 import type { StormState } from '../game/storm.ts'
 import type { MissionState } from '../game/mission.ts'
 import { roverRoute, soundSpawn, type RoverState } from '../game/rover.ts'
@@ -72,6 +73,8 @@ export type SaveState = {
   storms?: StormState
   /** The last gusty spell the player was told of. */
   gustsTold?: number
+  /** The meteorite, once one is on its way. */
+  meteorite?: MeteoriteState
   /** Debriefs not yet closed. Older saves leave it out. */
   debriefs?: Debrief[]
   /** Worked steps, radar surveys and the winch's cargo. Older saves leave them out. */
@@ -148,6 +151,7 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     missionSpend: { ...campaign.missionSpend },
     storms: campaign.storms ? { ...campaign.storms } : undefined,
     gustsTold: campaign.gustsTold,
+    meteorite: campaign.meteorite ? { ...campaign.meteorite } : undefined,
     debriefs: campaign.debriefs.map((item) => ({ ...item, materials: { ...item.materials }, team: [...item.team], ...(item.upgrades ? { upgrades: [...item.upgrades] } : {}) })),
     ...cloneWork(campaign),
   }

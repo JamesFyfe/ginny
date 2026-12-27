@@ -1,7 +1,9 @@
 import { setMusicVolume, setVolume, toggleMute, useSoundSettings } from '../audio/settings.ts'
 import { graphicsQualities, qualityPresets } from '../config/graphics.ts'
 import { setGraphicsQuality, useGraphics } from '../state/graphics.ts'
+import { meteoriteTuning } from '../config/meteorite.ts'
 import { currentStorm } from '../game/campaign.ts'
+import { meteoriteMinStop } from '../game/meteorite.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { eraseSave } from '../state/save.ts'
 import { toggleSandbox, useSandbox } from '../state/sandbox.ts'
@@ -26,6 +28,7 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['V', 'In the onboard camera, start / stop recording a clip (up to 30 s)'],
   ['F', 'Scoop while landed, or drill while landed or hovering low'],
   ['B', 'Hold to lower what hangs on the winch, let go to wind it in (once fitted)'],
+  ['J or right mouse button', 'Hold in flight for a burst of power (once fitted)'],
   ['E', "Open the workshop on Percy's pad with the rotors stopped"],
   ['L', 'Landing light on / off (once fitted)'],
   ['R', "Open Percy's store and material guide. Time keeps running."],
@@ -53,6 +56,7 @@ const gamepad: ReadonlyArray<[string, string]> = [
   ['Left bumper', 'Onboard camera starts / stops recording a clip'],
   ['A', 'Assisted / manual flight'],
   ['Right bumper', 'Hold to lower the winch, let go to wind it in'],
+  ['Left stick press', 'Hold in flight for a burst of power (once fitted)'],
   ['D-pad up / down', 'Switch missions'],
   ['B', 'Restart from before the last flight'],
 ]
@@ -171,6 +175,7 @@ export function Menu() {
                 <MissionsButton onPick={() => setPage('missions')} />
                 <FreeFlyToggle onPick={resume} />
                 <StormButton onPick={resume} />
+                <MeteoriteButton onPick={resume} />
                 <WinchButton onPick={resume} />
                 <button type="button" className="secondary danger" onMouseDown={keepFlightKeys} onClick={() => setPage('restart')}>
                   Restart game
@@ -313,6 +318,26 @@ function StormButton({ onPick }: { onPick: () => void }) {
       }}
     >
       Call a dust storm
+    </button>
+  )
+}
+
+/** Sandbox only: brings the meteorite down, day or night. It falls once a game. Picking it resumes the game. */
+function MeteoriteButton({ onPick }: { onPick: () => void }) {
+  const sandbox = useSandbox((state) => state.on)
+  const due = useCampaign((state) => !state.live.meteorite && !state.live.finds.includes(meteoriteTuning.find) && state.live.rover.stop >= meteoriteMinStop)
+  if (!sandbox || !due) return null
+  return (
+    <button
+      type="button"
+      className="secondary"
+      onMouseDown={keepFlightKeys}
+      onClick={() => {
+        useCampaign.getState().callMeteorite()
+        onPick()
+      }}
+    >
+      Drop the meteorite
     </button>
   )
 }
