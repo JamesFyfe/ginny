@@ -11,7 +11,7 @@ import { skyUniforms, viewDirection } from './skyNodes.ts'
 import { starZoom } from './stars.ts'
 
 /** How long after one goes out its trail can still be seen, seconds. */
-const lingers = look.trailSeconds * 4
+const lingers = Math.max(look.wake, look.trailSeconds)
 
 /** The meteors right now. None while Ginny sleeps, as with the gusts (air.ts): the clock runs so fast that they would flicker. */
 function meteorsNow(): Meteor[] {
@@ -59,13 +59,14 @@ export function createMeteors(radius: number) {
   const since = age.sub(along.div(speed))
   const passed = smoothstep(0, 0.012, since)
   const share = along.div(reach)
-  const wake = exp(since.max(0).div(-look.wake))
+  // 1 at the head, 0 once the wake has gone: the streak is eaten from the back.
+  const wake = smoothstep(look.wake, 0, since.max(0))
   // The streak is widest at the head and draws in behind it.
   const streak = spread(float(look.width).div(zoomed).mul(wake.mul(0.7).add(0.3)), across).mul(wake)
-  // The trail spreads as it thins.
-  const old = since.max(0).div(look.trailSeconds)
-  const trail = spread(float(look.width).div(zoomed).mul(old.mul(0.8).add(0.7)), across)
-    .mul(exp(old.negate())).mul(smoothstep(0, look.trailFrom, burning.z)).mul(look.trail)
+  // The trail spreads as it thins, and goes out from the back the same way.
+  const old = smoothstep(look.trailSeconds, 0, since.max(0))
+  const trail = spread(float(look.width).div(zoomed).mul(old.oneMinus().mul(0.8).add(0.7)), across)
+    .mul(old).mul(smoothstep(0, look.trailFrom, burning.z)).mul(look.trail)
   const head = spread(float(look.head).div(zoomed), length(vec2(along.sub(age.mul(speed)), across)))
     .mul(curve(age.div(burning.y)))
   const lit = streak.add(trail).mul(curve(share)).mul(passed).add(head)
