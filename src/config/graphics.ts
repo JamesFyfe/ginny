@@ -15,8 +15,6 @@ export type QualityPreset = {
   maxDpr: number
   /** Near sun shadow map (rocks and what stands on the ground), pixels square. */
   shadowMapSize: number
-  /** Percy's own shadow map (percyShadowTuning), pixels square. */
-  percyShadowMapSize: number
   /** Far terrain shadow map size, pixels square, or 0 for none: ridges and canyon walls cast long shadows. */
   terrainShadowMapSize: number
   /** Rocks cast shadows. */
@@ -45,7 +43,6 @@ export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
     summary: 'Faster rendering, near shadows',
     maxDpr: 1.25,
     shadowMapSize: 1024,
-    percyShadowMapSize: 512,
     terrainShadowMapSize: 0,
     rockShadows: true,
     bloom: false,
@@ -63,7 +60,6 @@ export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
     summary: 'Glow, contact shading and long shadows',
     maxDpr: 1.5,
     shadowMapSize: 2048,
-    percyShadowMapSize: 1024,
     terrainShadowMapSize: 4096,
     rockShadows: true,
     bloom: true,
@@ -150,10 +146,11 @@ export const ginnyShadowTuning = {
 } as const
 
 /**
- * Percy's own shadow map, at `percyShadowMapSize` in the preset: about a centimetre a pixel, where
- * the near map has several. The blur is in pixels, so the smaller map is also the softer one.
+ * Percy's own shadow map, the same in both presets: about 6 mm a pixel, where the near map has
+ * several centimetres.
  */
 export const percyShadowTuning = {
+  mapSize: 1024,
   /** Half-width of the box round Percy, metres: the body, the mast and the pad, and the arm at work out in front. */
   halfSize: 3,
   /** Middle of the box above the ground under Percy, metres. */
@@ -169,9 +166,9 @@ export const percyShadowTuning = {
   leastShare: 0.06,
 } as const
 
-/** Percy's map at `mapSize`, with its biases in metres. */
-export function percyShadowMap(mapSize: number) {
-  const { lightDistance, bias, normalBias, radius, halfSize } = percyShadowTuning
+/** Percy's map with its biases in metres. */
+export function percyShadowMap() {
+  const { mapSize, lightDistance, bias, normalBias, radius, halfSize } = percyShadowTuning
   const pixel = (2 * halfSize) / mapSize
   return { mapSize, lightDistance, bias: bias * pixel, normalBias: normalBias * pixel, radius }
 }

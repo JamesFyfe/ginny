@@ -204,8 +204,7 @@ export function SolLight({ dayHorizon }: SkyProps) {
     const light = sun.current
     if (!light) return
     const mapSize = preset.terrainShadowMapSize
-    const percy = percyShadowMap(preset.percyShadowMapSize)
-    const node = new SunShadowNode(light, shadowLayers, ginnyShadowTuning, percy, mapSize ? { ...terrainShadowTuning, mapSize } : null)
+    const node = new SunShadowNode(light, shadowLayers, ginnyShadowTuning, percyShadowMap(), mapSize ? { ...terrainShadowTuning, mapSize } : null)
     light.shadow.shadowNode = node
     shadows.current = node
     rebuildMaterials(scene)
@@ -214,7 +213,7 @@ export function SolLight({ dayHorizon }: SkyProps) {
       node.dispose()
       rebuildMaterials(scene)
     }
-  }, [preset.percyShadowMapSize, preset.terrainShadowMapSize, scene])
+  }, [preset.terrainShadowMapSize, scene])
 
   useFrame(({ scene, camera }, dt) => {
     const live = useCampaign.getState().live

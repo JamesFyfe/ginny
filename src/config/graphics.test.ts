@@ -30,8 +30,8 @@ describe('graphics presets', () => {
   })
 
   it("draws Percy's shadow several times finer than the near map", () => {
-    for (const { percyShadowMapSize, shadowMapSize } of Object.values(qualityPresets)) {
-      const pixel = (2 * percyShadowTuning.halfSize) / percyShadowMapSize
+    const pixel = (2 * percyShadowTuning.halfSize) / percyShadowTuning.mapSize
+    for (const { shadowMapSize } of Object.values(qualityPresets)) {
       expect(pixel).toBeLessThan((2 * shadowTuning.extent) / shadowMapSize / 4)
     }
   })
