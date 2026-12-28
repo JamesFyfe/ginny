@@ -6,9 +6,9 @@ import { activeScanIds, markedScanHit, scanCompassMarks, type ScanPulse } from '
 
 describe('tagging by scan label', () => {
   it('follows the sweep and keeps only the marked deposit available after the flash', () => {
-    const marked = { deposit: depositById('pad-drift')!, metres: 125 }
-    const other = { deposit: depositById('flats-glass-west')!, metres: 62.5 }
-    const pulse: ScanPulse = { at: 50, x: 0, y: 0, z: 0, range: 125, hits: [marked, other] }
+    const marked = { deposit: depositById('pad-drift')!, metres: 100 }
+    const other = { deposit: depositById('flats-glass-west')!, metres: 50 }
+    const pulse: ScanPulse = { at: 50, x: 0, y: 0, z: 0, range: 100, hits: [marked, other] }
     expect(activeScanIds(pulse, pulse.at).size).toBe(0)
     const halfway = pulse.at + scannerTuning.sweepSeconds * 0.75
     expect(activeScanIds(pulse, halfway)).toEqual(new Set([other.deposit.id]))
@@ -30,7 +30,7 @@ describe('tagging by scan label', () => {
     const sand = depositById('pad-drift')!
     const glass = depositById('flats-glass-west')!
     const pulse: ScanPulse = {
-      at: 0, x: 0, y: 0, z: 0, range: 350,
+      at: 0, x: 0, y: 0, z: 0, range: 300,
       hits: [{ deposit: sand, metres: 106 }, { deposit: glass, metres: 300 }],
     }
     const marks = (now: number) => scanCompassMarks(pulse, live, sand.x, sand.z + 10, now)

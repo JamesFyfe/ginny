@@ -18,8 +18,8 @@ const above = over(glass.x + 5, glass.z, 20)
 describe('resource scanner', () => {
   it('the range grows by level, the highest fitted wins, and the second needs the first', () => {
     expect(scanRangeFor([])).toBe(0)
-    expect(scanRangeFor(['scanner-1'])).toBe(125)
-    expect(scanRangeFor(['scanner-1', 'scanner-2'])).toBe(350)
+    expect(scanRangeFor(['scanner-1'])).toBe(100)
+    expect(scanRangeFor(['scanner-1', 'scanner-2'])).toBe(300)
     const fresh = createCampaign()
     const missions = fresh.missions.map((state) => (['ripples', 'basalt-sand'].includes(state.id) ? { ...state, status: 'complete' as const } : state))
     const rich = { ...fresh, missions, insight: 999, owned: ['scoop-1', 'backup-cell'], store: { magnetite: 3, 'spherule-glass': 1 } }
@@ -28,6 +28,20 @@ describe('resource scanner', () => {
     // Early, and Insight only.
     expect(upgradeById('scanner-1')?.after).toBe('backup-cell')
     expect(upgradeById('scanner-1')?.materials).toBeUndefined()
+  })
+
+  it.each([
+    { owned: ['scanner-1'], range: 100 },
+    { owned: ['scanner-1', 'scanner-2'], range: 300 },
+  ])('includes a visible deposit at $range m and excludes it one metre farther out', ({ owned, range }) => {
+    const campaign = { ...createCampaign(), owned }
+    const seesGlass = (metres: number) => {
+      const pulse = pulseScanner(campaign, over(glass.x, glass.z + metres, 100), 0, -Infinity)
+      if (!pulse.ok) throw new Error(pulse.message)
+      return pulse.hits.some((hit) => hit.deposit.id === glass.id)
+    }
+    expect(seesGlass(range)).toBe(true)
+    expect(seesGlass(range + 1)).toBe(false)
   })
 
   it('finds every unspent deposit in range and in sight, nearest first, met or not', () => {
@@ -65,7 +79,7 @@ describe('resource scanner', () => {
     const pulse = pulseScanner(fitted, above, 100, -Infinity)
     expect(pulse.ok).toBe(true)
     if (pulse.ok) expect(pulse.hits[0].deposit.id).toBe(glass.id)
-    expect(pulse.message).toMatch(/^Scan: \d spherule glass and \d basalt sand in sight within 125 m\. Marked: spherule glass at \d+ m\.$/)
+    expect(pulse.message).toMatch(/^Scan: \d spherule glass and \d basalt sand in sight within 100 m\. Marked: spherule glass at \d+ m\.$/)
     expect(pulseScanner(fitted, above, 105, 100).ok).toBe(false)
     expect(scannerCooldownLeft(105, 100)).toBeCloseTo(scannerTuning.cooldownSeconds - 5)
     expect(pulseScanner(fitted, above, 100 + scannerTuning.cooldownSeconds, 100).ok).toBe(true)
@@ -103,7 +117,7 @@ describe('resource scanner', () => {
   })
 
   it('explains the scanner when fitted', () => {
-    expect(howToUse('scanner-1')).toMatch(/Press G.*within 125 m.*clear line/)
+    expect(howToUse('scanner-1')).toMatch(/Press G.*within 100 m.*clear line/)
     expect(howToUse('scoop-1')).toBeNull()
   })
 
