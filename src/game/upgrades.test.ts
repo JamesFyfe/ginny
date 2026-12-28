@@ -640,7 +640,7 @@ describe('range per charge with stacked packs and rotor parts', () => {
     const config = { ...flightConfigFor(flightTuning, owned), windX: 0, windZ: 0, windAccelX: 0, windAccelZ: 0 }
     const power = powerConfigFor(owned)
     const hover = Math.sqrt(1 / config.thrustToWeight)
-    const input: FlightInput = { pitch: -0.72, roll: 0, yaw: 0, collective: 0, controlMode: 'assisted' }
+    const input: FlightInput = { pitch: -0.57, roll: 0, yaw: 0, collective: 0, controlMode: 'assisted' }
     const start = createFlightState({
       airborne: true,
       collective: hover,

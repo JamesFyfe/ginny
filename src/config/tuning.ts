@@ -70,6 +70,9 @@ export const flightTuning = {
   descentRotorMax: 0.8,
   /** Assisted pitch/roll: share of the lift lost to tilt that power makes up. */
   tiltLiftAssist: 1,
+  /** And the extra lift that stops a sink while leaning: per m/s of it, m/s², and the most, as a share of her weight. */
+  tiltSinkGain: 1,
+  tiltSinkMost: 0.1,
   /**
    * Assisted pitch/roll limit at speed: acos(1 / climbThrust),
    * about 37°, where that thrust holds altitude without climbing.
@@ -77,14 +80,11 @@ export const flightTuning = {
   maxTilt: zeroClimbTilt,
   /**
    * How far full stick leans her grows with speed, not with power: this share of maxTilt from a
-   * hover (about 20°), growing evenly toward all of it at fullTiltSpeed, m/s. She never gets that
-   * fast: it is set so that with no power held she tops out at about 26° and 15.5 m/s, the most
-   * lean at which the hands-off rotor (hoverRotorMax) still holds her up. Lower it and she sinks.
+   * hover (about 20°), to all of it at fullTiltSpeed, m/s. Small corrections stay small, and a
+   * dash still gets the full lean.
    */
   hoverTiltShare: 0.54,
-  fullTiltSpeed: 42,
-  /** The same speed on a gamepad: she reaches the full lean early, and needs power to hold height there. */
-  directFullTiltSpeed: 8,
+  fullTiltSpeed: 8,
   /** Softens a part-held stick on a gamepad, as attitudeExpo does on the keyboard: held halfway she leans about a fifth as far as at full. */
   directExpo: 1.7,
   /** On a gamepad: share of the auto-flare that is left. */

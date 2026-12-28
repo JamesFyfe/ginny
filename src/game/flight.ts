@@ -78,6 +78,9 @@ export type FlightConfig = SurfaceTuning &
    * power makes up, 0..1. Below 1 the craft still sinks a little in a turn.
    */
   tiltLiftAssist: number
+  /** Sinking while leaning with no power held: extra lift per m/s of sink, m/s², and the most, as a share of her weight. */
+  tiltSinkGain: number
+  tiltSinkMost: number
   /**
    * Largest assisted pitch or roll, radians, reached at fullTiltSpeed.
    * Manual is not clamped. The rotor at climbRotorMax must still hold altitude at this tilt.
@@ -86,8 +89,6 @@ export type FlightConfig = SurfaceTuning &
   /** Assisted flight: share of maxTilt the stick reaches in a hover, 0..1, and the speed at which it reaches all of it, m/s. */
   hoverTiltShare: number
   fullTiltSpeed: number
-  /** The same speed on a gamepad, m/s. */
-  directFullTiltSpeed: number
   /** On a gamepad: stick shaping, as attitudeExpo. */
   directExpo: number
   /** On a gamepad: share of the auto-flare that is left, 0..1. */
@@ -318,8 +319,8 @@ export type FlightInput = {
    */
   controlMode: ControlMode
   /**
-   * Assisted flight on a gamepad, whose stick and triggers ask for a share themselves: she
-   * reaches the full lean sooner (directFullTiltSpeed), a part-held stick is finer
+   * Assisted flight on a gamepad, whose stick and triggers ask for a share themselves: a
+   * part-held stick is finer
    * (directExpo), power up holds the rotor by how far it is pressed, and the auto-flare is weaker
    * (directFlare).
    */
@@ -670,7 +671,7 @@ function stepBody(
     applyAttitude(s, pitchIn, rollIn, yawIn, dt, config, input.direct)
     const tilting = Math.abs(pitchIn) >= 0.05 || Math.abs(rollIn) >= 0.05
     if (collectiveIn > 0) {
-      raiseCollective(s, collectiveIn, dt, config, input.direct)
+      raiseCollective(s, collectiveIn, tilting, agl, dt, config, input.direct)
     } else if (collectiveIn < 0 && footClearance(s, terrain, obstacles) < config.rotorCutClearance) {
       // Feet all but down: power down cuts the rotor, as it does when parked.
       s.collective = clamp(s.collective + collectiveIn * config.groundCollectiveDrop * dt, 0, 1)
@@ -865,7 +866,7 @@ function applyCollective(
   }
   const tilting = Math.abs(pitchIn) >= 0.05 || Math.abs(rollIn) >= 0.05
   if (collectiveIn > 0) {
-    raiseCollective(state, collectiveIn, dt, config, direct)
+    raiseCollective(state, collectiveIn, tilting, agl, dt, config, direct)
     return
   }
   if (collectiveIn < 0) {
@@ -1019,17 +1020,19 @@ function assistedCollective(
   if (climb > 0 || climb < -limit) band = Number.POSITIVE_INFINITY
   let target = hoverCollective(s, agl, drop, s.assistedClimb, config, band, down ? config.descentCut : config.climbCut, down, direct)
   if (tilting && !down) {
-    // A pitch or roll spends lift sideways. Power makes up part of it, so a turn sinks only a little.
+    // A pitch or roll spends lift sideways. Power makes up for it, and for any sink so far, so she holds height.
     const hold = tiltHoverCollective(s, agl, config.tiltLiftAssist, config)
+    const sinking = Math.min(config.tiltSinkMost, (Math.max(0, -climb) * config.tiltSinkGain) / config.gravity)
     const rising = Math.min(config.climbCut, (Math.max(0, climb) * config.climbCutGain) / config.gravity)
     target = Math.max(
-      hold * Math.sqrt(1 - rising),
+      hold * Math.sqrt(1 - rising + sinking),
       climb < -limit ? hoverCollective(s, agl, drop, -limit, config, config.assistedVerticalBand, 1, false, direct) : 0,
     )
   }
 
   const downCap = direct ? lerp(config.hoverRotorMax, config.descentRotorMax, -collectiveIn) : config.descentRotorMax
-  const cap = down ? downCap : config.hoverRotorMax
+  // Leaning, the rotor may work as hard as with power up: that is what holds her level at full tilt.
+  const cap = down ? downCap : tilting ? Math.max(config.hoverRotorMax, climbCap(s, config)) : config.hoverRotorMax
   // Held long enough, power down stops the rotor, and not even the flare brings it back.
   const least = direct && down && !isFullPowerDown(collectiveIn, config, true) ? config.directRotorLeast : 0
   const aim = cut ? 0 : Math.max(least, Math.min(target, cap))
@@ -1047,16 +1050,27 @@ function assistedCollective(
 /**
  * Power up, assisted. The rotor stops at climbRotorMax; the last of the thrust, and a quicker
  * rise, come in only as she falls against it. Flown direct, a trigger part of the way stops it
- * part of the way up from hoverRotorMax, too little to hold height at full tilt.
+ * part of the way up from hoverRotorMax. Leaning, it never gets less than leaning alone would.
  */
-function raiseCollective(s: FlightState, collectiveIn: number, dt: number, config: FlightConfig, direct = false) {
-  const span = Math.max(config.catchSinkFull - config.catchSinkFrom, 1e-3)
-  const falling = clamp((-s.velocity.y - config.catchSinkFrom) / span, 0, 1)
-  const rate = lerp(config.collectiveRate, config.catchRate, falling)
-  const full = lerp(config.climbRotorMax, 1, falling)
+function raiseCollective(s: FlightState, collectiveIn: number, tilting: boolean, agl: number, dt: number, config: FlightConfig, direct = false) {
+  const rate = lerp(config.collectiveRate, config.catchRate, catching(s, config))
+  const full = climbCap(s, config)
   const most = direct ? lerp(Math.min(config.hoverRotorMax, full), full, collectiveIn) : full
-  s.collective = clamp(s.collective + collectiveIn * rate * dt, 0, most)
+  // A trigger pressed a little never gives her less than leaning with no power would.
+  const hold = tilting ? Math.min(full, tiltHoverCollective(s, agl, config.tiltLiftAssist, config), s.collective + config.hoverCollectiveRate * dt) : 0
+  s.collective = Math.max(hold, clamp(s.collective + collectiveIn * rate * dt, 0, most))
   s.assistedClimb = s.velocity.y
+}
+
+/** 0 to 1 as she falls faster, from catchSinkFrom to catchSinkFull. */
+function catching(s: FlightState, config: FlightConfig): number {
+  const span = Math.max(config.catchSinkFull - config.catchSinkFrom, 1e-3)
+  return clamp((-s.velocity.y - config.catchSinkFrom) / span, 0, 1)
+}
+
+/** The most the rotor turns with power up: climbRotorMax, opening to all of it as she falls. */
+function climbCap(s: FlightState, config: FlightConfig): number {
+  return lerp(config.climbRotorMax, 1, catching(s, config))
 }
 
 function hoverCollective(
@@ -1072,8 +1086,8 @@ function hoverCollective(
 ): number {
   // Level-flight thrust for the climb target. Tilt is left out on purpose:
   // pitching spends lift sideways, and power stays put until the player adds it.
-  // Flown direct, a descent is not trimmed for ground effect: it slows her, as it should.
-  const cushion = down && direct ? 1 : groundEffectFactor(agl, config)
+  // A descent is not trimmed for ground effect: it slows her, as it should.
+  const cushion = down ? 1 : groundEffectFactor(agl, config)
   const ge = cushion * descentLiftFactor(state.velocity.y, drop, config, flareShare(config, direct))
   const error = clamp(state.velocity.y - climb, -band, band)
   // Sinking past the target is answered harder: that is the flare keeping its landing speed.
@@ -1087,8 +1101,7 @@ function hoverCollective(
 
 /**
  * Collective while tilted in assisted flight: level-hover thrust raised to make
- * up `assist` of the lift the tilt spends sideways. No climb-rate feedback, so
- * some sink remains and the player still feels the turn.
+ * up `assist` of the lift the tilt spends sideways. The callers answer any climb or sink.
  */
 function tiltHoverCollective(state: FlightState, agl: number, assist: number, config: FlightConfig): number {
   const up = Math.max(0.5, bodyAxes(state.pitch, state.roll, state.yaw).up.y)
@@ -1155,7 +1168,7 @@ function applyAttitude(
     : 0
   // Positive euler roll raises the right wing. The stick's positive direction is right wing down.
   // How far the stick leans her goes by her speed; the hard clamp stays at maxTilt.
-  const stickTilt = tiltLimit(state, config, direct)
+  const stickTilt = tiltLimit(state, config)
   const aimed = limitTilt(
     state.pitchCommand * stickTilt,
     -state.rollCommand * stickTilt,
@@ -1185,9 +1198,9 @@ function applyAttitude(
 }
 
 /** Assisted flight: how far full stick leans her at this speed, whatever the power. */
-function tiltLimit(state: FlightState, config: FlightConfig, direct: boolean): number {
+function tiltLimit(state: FlightState, config: FlightConfig): number {
   const speed = Math.hypot(state.velocity.x, state.velocity.z)
-  return config.maxTilt * lerp(config.hoverTiltShare, 1, clamp(speed / (direct ? config.directFullTiltSpeed : config.fullTiltSpeed), 0, 1))
+  return config.maxTilt * lerp(config.hoverTiltShare, 1, clamp(speed / config.fullTiltSpeed, 0, 1))
 }
 
 function shapedStick(cmd: number, expo: number): number {
