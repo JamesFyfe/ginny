@@ -23,7 +23,7 @@ Walked along the live mission path by `src/game/upgradeOffers.test.ts`:
 
 ## The next upgrade
 
-`src/game/goal.ts`. Once the first patch of basalt sand is home, the compass and the map mark the nearest patch of what one upgrade still needs, and that patch has a ring on the ground within 300 m. The workshop has the rest. It is a tool a coming mission needs, else the one nearest to done. A material the open mission sends the player to find is never marked.
+`src/game/goal.ts`. Once the first patch of basalt sand is home, the map marks the nearest patch of what one upgrade still needs. A small pointer appears over the patch within 300 m. The workshop has the rest. It is a tool a coming mission needs, else the one nearest to done. A material the open mission sends the player to find is never marked.
 
 When Percy is driving and no mission is open, the mission card reads **Free flying** and suggests the material to collect.
 
@@ -60,7 +60,9 @@ Stock legs break at a 3 m/s vertical touchdown (`flightTuning.hardLandingSpeed`)
 
 ## Resource scanner
 
-Separate from the camera: **G** works from any view. A ring sweeps out from Ginny, and **every** deposit within range **and in sight** that still has samples gets a ring on the ground and its **name** over it for 10 s, whether or not the player has met its material. **One** stays marked for 90 s: the nearest of the material the open mission wants, else the nearest of all, with a tall beacon, a ring on the compass and a ring on the map. Each material has a bright **scan colour** of its own (`scanColour` in `materials.json`), since the real colours of the dark sands are nearly the same; the Resources window shows it beside the name. The update counts the finds by material. It recharges for 8 s. Hills, crater walls and the roof of the lava tube hide what is behind them, so a scan from higher up finds more. The Resource scanner reaches 150 m, the Long-range scanner 400 m.
+**G** works from any view. A ring sweeps out from Ginny. Each deposit within range and in sight with samples left gets a small label and a coloured pointer for 10 s. One label and a mark on the map last 90 s. The scanner picks the nearest patch of the material the open mission wants, or the nearest patch of any kind. **T** in the onboard camera [tags the deposit](resources.md#resources-window-and-tagging) for the compass, even beyond camera range while the label shows.
+
+Each material has a bright **scan colour** of its own (`scanColour` in `materials.json`), since the real colours of the dark sands are nearly the same; the Resources window shows it beside the name. The update counts the finds by material. It recharges for 8 s. Hills, crater walls and the roof of the lava tube hide what is behind them, so a scan from higher up finds more. The Resource scanner reaches 150 m, the Long-range scanner 400 m.
 
 The player is told how it works by an update when it is fitted (`howTo`), its workshop card, and a line on the HUD that stays while a scanner is fitted: G Scan, grayed out while it recharges. Rules in `src/game/scanner.ts`, tuning in `scannerTuning` (`src/config/exploration.ts`), the scene in `src/scene/ResourceScanner.tsx`. The Long-range scanner also outlines deposits in the drone camera, in the same colours (`mineralFilter`). The Resource scanner opens before the first sample mission, at a price the first missions cover after the scoop, because sample missions name no patch.
 

@@ -20,7 +20,7 @@ export type MaterialDef = {
   /** Colour for the resource picture and deposit scatter. */
   colour: string
   /**
-   * Colour the Resource scanner marks it in, on the ground, the compass and the map: bright, and
+   * Colour the Resource scanner marks it in, in flight and on the map: bright, and
    * far from every other material's, since the real colours of dark sands are nearly the same.
    */
   scanColour: string

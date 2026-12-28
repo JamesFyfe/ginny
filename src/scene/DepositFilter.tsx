@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useRef } from 'react'
 import { Color, DoubleSide, Group, Mesh, MeshBasicMaterial, RingGeometry } from 'three'
-import { deposits, depositSize, type Deposit } from '../config/deposits.ts'
+import { deposits, type Deposit } from '../config/deposits.ts'
 import { identifyTuning } from '../config/exploration.ts'
 import { depositSubject } from '../game/deposits.ts'
 import { materialScanColour } from '../game/materials.ts'
@@ -15,16 +15,6 @@ import { useFlightHud } from './hud.ts'
 
 /** What each ring mesh carries in userData. */
 type RingData = { deposit: Deposit; subject: { x: number; y: number; z: number } }
-
-const look = {
-  /** Ring radius on screen, as a share of the distance at 1× zoom (about 1.4° across). */
-  angular: 0.012,
-  /** Never smaller than this share of the deposit's own size. */
-  sizeShare: 0.65,
-  /** Ring width as a share of its radius. */
-  width: 0.18,
-  opacity: 0.9,
-}
 
 /**
  * The mineral filter, part of the Long-range scanner (docs/upgrades.md): in the onboard camera, a ring in the
@@ -40,12 +30,12 @@ export function DepositFilter() {
   useEffect(() => {
     const root = group.current
     if (!root) return
-    const geometry = new RingGeometry(1 - look.width, 1, 40)
+    const geometry = new RingGeometry(1 - identifyTuning.filterWidth, 1, 40)
     const made = deposits.map((deposit) => {
       const material = new MeshBasicMaterial({
         color: new Color(materialScanColour(deposit.material)),
         transparent: true,
-        opacity: look.opacity,
+        opacity: identifyTuning.filterOpacity,
         depthTest: false,
         depthWrite: false,
         side: DoubleSide,
@@ -70,7 +60,7 @@ export function DepositFilter() {
     }
   }, [])
 
-  useFrame(({ camera, clock }) => {
+  useFrame(({ camera, clock, size }) => {
     const root = group.current
     if (!root) return
     const hud = useFlightHud.getState()
@@ -83,15 +73,14 @@ export function DepositFilter() {
       lastCheck.current = now
       shown.current = new Set(filterOutlines(live, hud.view).map((deposit) => deposit.id))
     }
-    const zoom = Math.max(1, hud.cameraZoom)
+    const radius = (2 * identifyTuning.filterRadiusPixels) / (size.height * camera.projectionMatrix.elements[5])
     for (const mesh of root.children) {
       const { deposit, subject } = mesh.userData as RingData
       const visible = shown.current.has(deposit.id)
       mesh.visible = visible
       if (!visible) continue
       const distance = camera.position.distanceTo(mesh.position.set(subject.x, subject.y, subject.z))
-      const radius = Math.max((distance * look.angular) / zoom, (depositSize(deposit) / 2) * look.sizeShare)
-      mesh.scale.setScalar(radius)
+      mesh.scale.setScalar(distance * radius)
       mesh.quaternion.copy(camera.quaternion)
     }
   })

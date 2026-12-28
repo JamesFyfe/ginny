@@ -93,6 +93,7 @@ import { useFlightHud, type CameraMode } from './hud.ts'
 import { Rover } from './Rover.tsx'
 import { RoverRoute } from './RoverRoute.tsx'
 import { DepositFilter } from './DepositFilter.tsx'
+import { activeScanIds, useScanner } from './scanner.ts'
 import { ResourceScanner } from './ResourceScanner.tsx'
 import { RadarMarks } from './RadarMarks.tsx'
 import { cameraDetached } from './freeFly.ts'
@@ -644,7 +645,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       // T: a waypoint where the onboard camera points (naming a deposit there), or off with the one there.
       if (frame.tagEdge && !useWorkshop.getState().open && !surveying) {
         const before = useCampaign.getState().live.waypoints.length
-        useCampaign.getState().tag(onboardView ? cameraView(onboard.current, bag.zoom) : undefined)
+        const view = onboardView ? cameraView(onboard.current, bag.zoom) : undefined
+        useCampaign.getState().tag(view, activeScanIds(useScanner.getState()))
         const after = useCampaign.getState().live.waypoints.length
         if (after !== before) play(after > before ? 'waypoint' : 'waypointOff')
       }

@@ -4,6 +4,7 @@ import { depositById } from '../config/deposits.ts'
 import { exploreTuning, mapImageTuning } from '../config/exploration.ts'
 import { inputTuning } from '../config/tuning.ts'
 import { mapLabels, mapLayout, plan, routeStops, type PlanPoint } from '../config/map.ts'
+import { depositRemaining } from '../game/deposits.ts'
 import { exploreGrid, exploredShare, isExplored } from '../game/explored.ts'
 import { focusedSearchArea } from '../game/finding.ts'
 import { focusedMission, missions } from '../game/mission.ts'
@@ -343,7 +344,7 @@ function MapCanvas() {
 
       // The last Resource scanner pulse: a ring round the deposit it marked, in the material's colour.
       const hit = markedScanHit(useScanner.getState())
-      if (hit) {
+      if (hit && depositRemaining(live, hit.deposit)) {
         const p = toScreen(hit.deposit.x, hit.deposit.z)
         ctx.beginPath()
         ctx.arc(p.x, p.y, 7, 0, Math.PI * 2)

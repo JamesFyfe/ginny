@@ -9,6 +9,6 @@ export const workshopTuning = {
   goalFrom: 'basalt-sand',
   /** What one unit of a missing material counts for beside Insight, choosing which upgrade is nearest. */
   goalUnitEffort: 8,
-  /** The goal's patch shows a ring in the world within this distance, m. */
-  goalRingMetres: 300,
+  /** The goal's patch shows a small pointer in the world within this distance, m. */
+  goalMarkerMetres: 300,
 } as const

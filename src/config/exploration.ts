@@ -34,6 +34,10 @@ export const waypointTuning = {
   /** Looking for the ground along that line: the first step, m, and later steps as a share of the distance. */
   stepMetres: 2,
   stepShare: 0.01,
+  /** Snap a ground aim this many metres beyond a patch's edge to the deposit. */
+  snapMetres: 3,
+  /** A distant scan label can also be aimed at directly, within about 3° on screen. */
+  scanAngle: 0.055,
   /** T within this angle of a waypoint, as it looks on screen (radians, about 4°), takes it off. */
   removeAngle: 0.07,
   /** Close by, within this many metres of it does too, up to twice the angle. */
@@ -45,7 +49,7 @@ export const waypointTuning = {
 
 /**
  * Identifying a deposit from the onboard camera (T): it must be near the middle
- * of the picture, in sight and within base + perSize × its size metres, times the
+ * of the picture, in sight and, unless named by a scan, within base + perSize × its size metres, times the
  * zoom (a longer lens resolves farther). The Long-range scanner outlines deposits
  * within the same range.
  */
@@ -56,9 +60,13 @@ export const identifyTuning = {
   zoomExponent: 1,
   /**
    * Near the middle: within this angle of it as it looks on screen (radians, about 6°), or
-   * anywhere on the deposit when it looks bigger. Outside it, T marks the ground instead.
+   * anywhere on the deposit when it looks bigger. Ground near the edge also snaps to it.
    */
   aimAngle: 0.105,
+  /** Keep the Long-range scanner outline small, even over a nearby patch at full zoom. */
+  filterRadiusPixels: 7,
+  filterWidth: 0.2,
+  filterOpacity: 0.65,
   /** The filter re-checks line of sight this often, real seconds. */
   filterCheckSeconds: 0.25,
 } as const
@@ -99,6 +107,13 @@ export const scannerTuning = {
   sweepSeconds: 1.6,
   /** Colour of the sweep. Each find is marked in its own material's scan colour (materials.json). */
   color: '#7fe3ff',
-  /** Height of the beacon over the marked deposit, m, so it reads from far off. */
-  beaconHeight: 45,
+  /** The sweep fades as it travels. Width is a share of its radius. */
+  sweepWidth: 0.012,
+  sweepOpacity: 0.35,
+  /** Fade at the end of each label's lifetime, in real seconds. */
+  fadeSeconds: 6,
+  flashFadeSeconds: 3,
+  /** Label height in CSS pixels, including the pointer. */
+  labelPixels: 24,
+  pointerPixels: 9,
 } as const

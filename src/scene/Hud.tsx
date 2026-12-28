@@ -10,18 +10,16 @@ import { roverScienceText } from '../config/rover.ts'
 import { devilAirAt } from '../game/dustDevil.ts'
 import { percyWaitsOut, stormSunlight } from '../game/storm.ts'
 import { bearingTo } from '../game/compass.ts'
-import { goalPatch, liveGoal } from '../game/goal.ts'
 import { airNow } from './air.ts'
 import { Compass, type CompassMark } from './Compass.tsx'
 import { scannerReady } from '../game/scanner.ts'
-import { markedScanHit, realSeconds, scanColor, useScanner, type ScanPulse } from './scanner.ts'
+import { realSeconds, useScanner, type ScanPulse } from './scanner.ts'
 import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { toneAt, toneClarity, toneHeard, toneKnown } from '../game/tone.ts'
 import { boostSecondsLeft } from '../game/boost.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { workshopUpgrades } from '../state/sandbox.ts'
 import { chargeLinked, currentStorm, chargingFromPercy, waitingForGinny, type Campaign } from '../game/campaign.ts'
 import { percyChargeFor } from '../game/upgrades.ts'
 import { chargeReadout, type ChargeReadout } from './chargeReadout.ts'
@@ -39,7 +37,6 @@ import { heatingWatts } from '../game/cold.ts'
 import { efficiencyTone } from '../game/efficiency.ts'
 import { Key } from './Key.tsx'
 import { useFlightHud, type HudState } from './hud.ts'
-import { materialName, materialScanColour } from '../game/materials.ts'
 import { liveWaypoints, waypointColor, waypointLabel, waypointPoint } from '../game/waypoints.ts'
 import { useInsightFlight } from './insightFlight.ts'
 
@@ -157,8 +154,6 @@ export function Hud() {
         percy={percy}
         mission={missionMark(live, hud.craftX, hud.craftZ)}
         waypoints={waypointMarks(live, hud.craftX, hud.craftZ)}
-        goal={goalMark(live, hud.craftX, hud.craftZ)}
-        scan={scanMark(scan, hud.craftX, hud.craftZ)}
         wind={airNow(storm, devilAirAt(live.missions, live.absSeconds, { x: hud.craftX, z: hud.craftZ }))}
       />
       {hud.crashed ? null : toneLine(live, hud)}
@@ -285,31 +280,6 @@ function scannerLine(live: Campaign, pulse: ScanPulse) {
       <Key k="G" /> Scan
     </p>
   )
-}
-
-/** The deposit the last scanner pulse marked, for the compass. */
-function scanMark(pulse: ScanPulse, x: number, z: number) {
-  const hit = markedScanHit(pulse)
-  if (!hit) return null
-  return {
-    bearing: bearingTo(x, z, hit.deposit.x, hit.deposit.z),
-    metres: Math.hypot(hit.deposit.x - x, hit.deposit.z - z),
-    color: scanColor(hit),
-    label: materialName(hit.deposit.material),
-  }
-}
-
-/** The nearest patch the next upgrade needs, in its material's colour. Nothing right beside it. */
-function goalMark(live: Campaign, x: number, z: number) {
-  const patch = goalPatch(live, liveGoal(live, workshopUpgrades()), x, z)
-  if (!patch || patch.metres < patch.deposit.radius) return null
-  const { deposit } = patch
-  return {
-    bearing: bearingTo(x, z, deposit.x, deposit.z),
-    metres: patch.metres,
-    color: materialScanColour(deposit.material),
-    label: materialName(deposit.material),
-  }
 }
 
 /** Each waypoint for the compass: its colour, its name (a deposit's material) and where it is. */

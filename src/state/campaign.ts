@@ -126,7 +126,7 @@ type CampaignStore = {
   /** Ginny is at (x, z), `agl` metres up: the map's explored mask grows round her. */
   explore: (x: number, z: number, agl: number) => void
   /** T in the onboard camera: set a waypoint in the middle of `view`, on the ground or a deposit, or take off the one there. */
-  tag: (view: CameraView | undefined) => void
+  tag: (view: CameraView | undefined, scanned?: ReadonlySet<string>) => void
   /** The map: remove the waypoint called `key` (waypointKey). */
   removeWaypoint: (key: string) => void
 }
@@ -448,8 +448,8 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     const live = exploreAt(get().live, x, z, agl)
     if (live !== get().live) set({ live })
   },
-  tag: (view) => {
-    set({ live: tagDeposit(get().live, view) })
+  tag: (view, scanned) => {
+    set({ live: tagDeposit(get().live, view, scanned) })
   },
   removeWaypoint: (key) => {
     const live = dropWaypoint(get().live, key)

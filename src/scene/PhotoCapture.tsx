@@ -19,7 +19,7 @@ export function PhotoCapture() {
 
   useFrame(() => {
     if (!shutter.pressed) return
-    // The filter's outlines, the scanner's rings, the waypoints, the radar's dashes, the winch's marks
+    // The filter's outlines, the scanner's labels, the waypoints, the radar's dashes, the winch's marks
     // and the star names are not in the picture. They miss this one frame on screen, just before the flash.
     hidden = [filterOverlay, scannerOverlay, waypointOverlay, radarOverlay, winchOverlay, starChartOverlay].flatMap(({ group }) => (group?.visible ? [group] : []))
     for (const group of hidden) group.visible = false

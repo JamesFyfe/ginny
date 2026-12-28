@@ -1,13 +1,12 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
 
-/** A resource's name for the scanner's marks: white on a dark plate, with a dot in its scan colour. */
+/** A small material-coloured pointer, with the name above it for a scan. */
 export type ScanLabel = { texture: CanvasTexture; aspect: number }
 
-const font = '600 44px ui-sans-serif, system-ui, sans-serif'
-const height = 72
-const pad = 24
-const dot = 14
-
+const font = '500 42px ui-sans-serif, system-ui, sans-serif'
+const height = 68
+const pad = 20
+const pointer = 28
 const made = new Map<string, ScanLabel>()
 
 /** Drawn once for each name and kept: there are only as many as there are materials. */
@@ -18,24 +17,35 @@ export function scanLabel(name: string, colour: string): ScanLabel {
   const canvas = document.createElement('canvas')
   const ctx = canvas.getContext('2d')!
   ctx.font = font
-  canvas.width = Math.ceil(ctx.measureText(name).width) + pad * 2 + dot * 2 + 14
-  canvas.height = height
-  // Sizing the canvas resets its context.
-  ctx.font = font
-  ctx.textBaseline = 'middle'
-  ctx.fillStyle = 'rgba(18, 12, 9, 0.78)'
+  canvas.width = name ? Math.ceil(ctx.measureText(name).width) + pad * 2 : pointer * 2
+  canvas.height = name ? height + pointer : pointer
+  if (name) {
+    // Sizing the canvas resets its context.
+    ctx.font = font
+    ctx.textBaseline = 'middle'
+    ctx.fillStyle = 'rgba(18, 12, 9, 0.64)'
+    ctx.beginPath()
+    ctx.roundRect(0, 0, canvas.width, height, 14)
+    ctx.fill()
+    ctx.fillStyle = '#fffaf4'
+    ctx.fillText(name, pad, height / 2 + 2)
+  }
+  const x = canvas.width / 2
+  const y = canvas.height - pointer
   ctx.beginPath()
-  ctx.roundRect(0, 0, canvas.width, height, height / 2)
-  ctx.fill()
+  ctx.moveTo(x - 18, y + 3)
+  ctx.lineTo(x + 18, y + 3)
+  ctx.lineTo(x, canvas.height - 3)
+  ctx.closePath()
+  ctx.lineJoin = 'round'
+  ctx.lineWidth = 6
+  ctx.strokeStyle = 'rgba(18, 12, 9, 0.65)'
+  ctx.stroke()
   ctx.fillStyle = colour
-  ctx.beginPath()
-  ctx.arc(pad + dot, height / 2, dot, 0, Math.PI * 2)
   ctx.fill()
-  ctx.fillStyle = '#ffffff'
-  ctx.fillText(name, pad + dot * 2 + 14, height / 2 + 2)
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
-  const label = { texture, aspect: canvas.width / height }
+  const label = { texture, aspect: canvas.width / canvas.height }
   made.set(key, label)
   return label
 }

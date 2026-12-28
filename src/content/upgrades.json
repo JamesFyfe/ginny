@@ -33,7 +33,7 @@
     "description": "Press G from any view to name the deposits in sight within 150 m, each kind in its own colour. Hills hide what is behind them, so climb first.",
     "cost": 5,
     "after": "backup-cell",
-    "howTo": "Resource scanner fitted. Press G, from any view, to find every deposit within {range} that Ginny has a clear line to. Hills hide what is behind them, so climb to find more. The nearest one, of the kind a mission asks for if there is any, stays marked in flight, on the compass and on the map.",
+    "howTo": "Resource scanner fitted. Press G, from any view, to find every deposit within {range} that Ginny has a clear line to. Hills hide what is behind them, so climb to find more. One stays marked in flight and on the map. In the onboard camera, aim near a scan label and press T to put that material on the compass.",
     "effects": {
       "scanRange": 150,
       "massKg": 0.005

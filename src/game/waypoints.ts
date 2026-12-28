@@ -1,11 +1,11 @@
 /**
  * Tagging (T in the onboard camera) and the waypoints it sets (docs/resources.md). T puts
  * a waypoint where the middle of the picture meets the ground, or on the deposit there,
- * which also identifies its material when it is in identify range (longer with zoom).
+ * which also identifies its material in camera range or while the scanner names it.
  * T on a waypoint takes it off again. At most waypointTuning.max, each its own colour;
  * the map removes them too, and a deposit sampled out loses its own.
  */
-import { depositById, deposits, depositSize, storeTuning, type Deposit } from '../config/deposits.ts'
+import { depositById, depositDistance, deposits, depositSize, storeTuning, type Deposit } from '../config/deposits.ts'
 import { identifyTuning, waypointTuning } from '../config/exploration.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import type { Campaign } from './campaign.ts'
@@ -14,6 +14,7 @@ import { groundInView } from './groundInView.ts'
 import { materialFound } from './lab.ts'
 import { materialName } from './materials.ts'
 import { hiddenByGround, type CameraView } from './mission.ts'
+import { depositInSight } from './scanner.ts'
 import { terrainHeight } from './terrain.ts'
 import { maxZoomFor } from './upgrades.ts'
 import { zoomedOffAxis } from './zoom.ts'
@@ -127,13 +128,20 @@ export type TagVerdict =
 
 /**
  * What T does from the onboard camera `view`: take off the waypoint in the middle of the
- * picture, else tag the deposit there (in range and in sight), else mark the ground.
+ * picture, else tag a nearby deposit in sight, else mark the ground. A live scan
+ * already names the material, even beyond the camera's identify range.
  * Waypoints answer over a few degrees at any distance, hidden or not, since their markers
  * show through the ground.
  */
-export function judgeTag(campaign: Pick<Campaign, 'owned' | 'waypoints'> & DepositState, view: CameraView | undefined): TagVerdict {
+export function judgeTag(
+  campaign: Pick<Campaign, 'owned' | 'waypoints'> & DepositState,
+  view: CameraView | undefined,
+  scanned?: ReadonlySet<string>,
+): TagVerdict {
   if (!view) return { kind: 'none', message: 'Switch to the onboard camera (C) to set a waypoint.' }
   const zoom = Math.max(1, view.zoom ?? 1)
+  const ground = groundInView(view)
+  const nearPatch = (item: Deposit) => ground && depositDistance(item, ground.x, ground.z) <= item.radius + waypointTuning.snapMetres
   const pinned = liveWaypoints(campaign)
   let waypoint: { item: Waypoint; off: number } | null = null
   for (const item of pinned) {
@@ -143,7 +151,8 @@ export function judgeTag(campaign: Pick<Campaign, 'owned' | 'waypoints'> & Depos
     // Close by, the marker's own few metres are wider than the angle.
     const close = zoomedOffAxis(Math.atan(waypointTuning.removeMetres / Math.max(distance, 1e-6)), zoom)
     const allowed = Math.max(waypointTuning.removeAngle, Math.min(close, waypointTuning.removeAngle * 2))
-    if (off <= allowed && (!waypoint || off < waypoint.off)) waypoint = { item, off }
+    const patch = 'deposit' in item && depositById(item.deposit)
+    if ((off <= allowed || (patch && nearPatch(patch))) && (!waypoint || off < waypoint.off)) waypoint = { item, off }
   }
   let deposit: { item: Deposit; off: number } | null = null
   let far: { range: number; off: number } | null = null
@@ -152,17 +161,18 @@ export function judgeTag(campaign: Pick<Campaign, 'owned' | 'waypoints'> & Depos
     const range = identifyRange(item, zoom)
     const subject = depositSubject(item)
     const { off, distance } = lookAt(subject, view, zoom)
+    const named = scanned?.has(item.id) && distance <= waypointTuning.maxMetres
+    if (!named && distance > range * 3) continue
     const size = zoomedOffAxis(Math.atan(depositSize(item) / 2 / Math.max(distance, 1e-6)), zoom)
-    // Far past range it is not what she is aiming at.
-    if (distance > range * 3 || off > Math.max(identifyTuning.aimAngle, size)) continue
-    if (hiddenByGround(view, subject, depositSize(item))) continue
-    if (distance > range) {
+    const aim = named && distance > range ? waypointTuning.scanAngle : identifyTuning.aimAngle
+    if (off > Math.max(aim, size) && !nearPatch(item)) continue
+    if (!depositInSight(view, item)) continue
+    if (!named && distance > range) {
       if (!far || off < far.off) far = { range, off }
     } else if (!deposit || off < deposit.off) deposit = { item, off }
   }
   if (waypoint && (!deposit || waypoint.off <= deposit.off)) return { kind: 'remove', waypoint: waypoint.item }
   if (deposit) return { kind: 'deposit', deposit: deposit.item }
-  const ground = groundInView(view)
   if (!ground) return { kind: 'none', message: `No ground within ${waypointTuning.maxMetres / 1000} km in the middle of the picture.` }
   return { kind: 'ground', ...ground, ...(far ? { unnamed: far.range } : {}) }
 }
@@ -171,9 +181,9 @@ export function judgeTag(campaign: Pick<Campaign, 'owned' | 'waypoints'> & Depos
  * T in the onboard camera: set a waypoint where the camera points, naming the deposit
  * there if it can be made out, or take off the one already there. A hint says which.
  */
-export function tagDeposit(campaign: Campaign, view: CameraView | undefined): Campaign {
+export function tagDeposit(campaign: Campaign, view: CameraView | undefined, scanned?: ReadonlySet<string>): Campaign {
   const hint = (text: string, next: Campaign = campaign): Campaign => ({ ...next, hint: text, hintId: campaign.hintId + 1 })
-  const verdict = judgeTag(campaign, view)
+  const verdict = judgeTag(campaign, view, scanned)
   if (verdict.kind === 'none') return hint(verdict.message)
   if (verdict.kind === 'remove') {
     return hint(`${waypointLabel(verdict.waypoint)}: waypoint removed.`, dropWaypoint(campaign, waypointKey(verdict.waypoint)))

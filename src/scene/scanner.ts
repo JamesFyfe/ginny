@@ -4,7 +4,7 @@ import { materialScanColour } from '../game/materials.ts'
 import type { ScanHit } from '../game/scanner.ts'
 
 /**
- * The last Resource scanner pulse (G), for the world rings, the compass and the
+ * The last Resource scanner pulse (G), for the labels, tagging and the
  * map. Real seconds (performance.now), not the game clock, and not saved.
  */
 export type ScanPulse = {
@@ -24,18 +24,26 @@ export function realSeconds(): number {
   return performance.now() / 1000
 }
 
-/** Real seconds since the sweep reached `hit`, or null before it does. */
-export function scanHitAge(pulse: ScanPulse, hit: ScanHit, now = realSeconds()): number | null {
-  if (pulse.range <= 0) return null
-  const age = now - pulse.at - (hit.metres / pulse.range) * scannerTuning.sweepSeconds
-  return age >= 0 ? age : null
+/** Share of the label still visible. T can use a scan only while its label is up. */
+export function scanOpacity(pulse: ScanPulse, hit: ScanHit, now: number): number {
+  if (pulse.range <= 0) return 0
+  const age = now - pulse.at
+  const since = age - (hit.metres / pulse.range) * scannerTuning.sweepSeconds
+  if (since < 0) return 0
+  const fade = hit === pulse.hits[0]
+    ? (scannerTuning.showSeconds - age) / scannerTuning.fadeSeconds
+    : (scannerTuning.flashSeconds - since) / scannerTuning.flashFadeSeconds
+  return Math.max(0, Math.min(1, fade))
 }
 
-/** The one find a pulse marks (pulseScanner puts it first), while its mark shows. */
+export function activeScanIds(pulse: ScanPulse, now = realSeconds()): Set<string> {
+  return new Set(pulse.hits.filter((hit) => scanOpacity(pulse, hit, now) > 0).map((hit) => hit.deposit.id))
+}
+
+/** The one find a pulse marks on the map (pulseScanner puts it first). */
 export function markedScanHit(pulse: ScanPulse, now = realSeconds()): ScanHit | null {
   const hit = pulse.hits[0]
-  if (!hit || now - pulse.at > scannerTuning.showSeconds) return null
-  return scanHitAge(pulse, hit, now) == null ? null : hit
+  return hit && scanOpacity(pulse, hit, now) > 0 ? hit : null
 }
 
 /** A hit's marker colour: its material's scan colour. */
