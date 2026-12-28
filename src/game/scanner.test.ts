@@ -19,7 +19,7 @@ const above = over(glass.x + 5, glass.z, 20)
 describe('resource scanner', () => {
   it('hides unseen deposits, even when tagged in an older save', () => {
     const fresh = { ...createCampaign(), identified: [glass.material], owned: ['scanner-2'] }
-    expect(scanDeposits(fresh, above, 300)).toEqual([])
+    expect(scanDeposits(fresh, above, 200)).toEqual([])
     expect(pulseScanner(fresh, above, 0, -Infinity).message).toContain('no matching deposits')
   })
 
@@ -43,7 +43,7 @@ describe('resource scanner', () => {
   it('the range grows by level, the highest fitted wins, and the second needs the first', () => {
     expect(scanRangeFor([])).toBe(0)
     expect(scanRangeFor(['scanner-1'])).toBe(100)
-    expect(scanRangeFor(['scanner-1', 'scanner-2'])).toBe(300)
+    expect(scanRangeFor(['scanner-1', 'scanner-2'])).toBe(200)
     const fresh = createCampaign()
     const missions = fresh.missions.map((state) => (['ripples', 'basalt-sand'].includes(state.id) ? { ...state, status: 'complete' as const } : state))
     const rich = { ...fresh, missions, insight: 999, owned: ['scoop-1', 'backup-cell'], store: { magnetite: 3, 'spherule-glass': 1 } }
@@ -56,7 +56,7 @@ describe('resource scanner', () => {
 
   it.each([
     { owned: ['scanner-1'], range: 100 },
-    { owned: ['scanner-1', 'scanner-2'], range: 300 },
+    { owned: ['scanner-1', 'scanner-2'], range: 200 },
   ])('includes a visible deposit at $range m and excludes it one metre farther out', ({ owned, range }) => {
     const campaign = { ...createCampaign(), store, owned }
     const seesGlass = (metres: number) => {
@@ -144,6 +144,7 @@ describe('resource scanner', () => {
 
   it('explains the scanner when fitted', () => {
     expect(howToUse('scanner-1')).toMatch(/Press G.*within 100 m.*clear line.*unknown deposit.*compass/)
+    expect(howToUse('scanner-2')).toContain('within 200 m')
     expect(howToUse('scoop-1')).toBeNull()
   })
 

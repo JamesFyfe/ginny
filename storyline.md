@@ -631,10 +631,10 @@ The total counts mission pay only, with every urgent mission done where it is li
 **New in the workshop:**
 
 - **Long-range scanner** (Scanner, level 2 of 2): 45 Insight + 1 magnetite sand + 1 spherule glass
-  - Card: Scan up to 300 m away. The onboard camera outlines known materials in their own colours. Percy sends the update by radio.
+  - Card: Scan up to 200 m away. The onboard camera outlines known materials in their own colours. Percy sends the update by radio.
   - Needs Resource scanner first.
-  - Numbers: Mineral filter fitted; Resource scanner 100 m → 300 m
-  - Message when fitted: Long-range scanner fitted. Press G to scan within 300 m. The onboard camera (C) now outlines known deposits in their own colours.
+  - Numbers: Mineral filter fitted; Resource scanner 100 m → 200 m
+  - Message when fitted: Long-range scanner fitted. Press G to scan within 200 m. The onboard camera (C) now outlines known deposits in their own colours.
 - **Charge lead** (Pad charger, level 1 of 2): 40 Insight + 2 magnetite sand
   - Card: Ginny charges twice as fast on Percy's pad.
   - Numbers: Percy charge 10 W → 20 W

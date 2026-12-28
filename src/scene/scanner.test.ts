@@ -33,8 +33,8 @@ describe('tagging by scan label', () => {
     const sand = depositById('pad-drift')!
     const glass = depositById('flats-glass-west')!
     const pulse: ScanPulse = {
-      at: 0, x: 0, y: 0, z: 0, range: 300,
-      hits: [{ deposit: sand, metres: 106 }, { deposit: glass, metres: 300 }],
+      at: 0, x: 0, y: 0, z: 0, range: 200,
+      hits: [{ deposit: sand, metres: 106 }, { deposit: glass, metres: 200 }],
     }
     const marks = (now: number) => scanCompassMarks(pulse, live, sand.x, sand.z + 10, now)
     expect(marks(20)).toEqual([])

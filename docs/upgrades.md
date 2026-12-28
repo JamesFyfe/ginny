@@ -64,7 +64,7 @@ Stock legs break at a 3 m/s vertical touchdown (`flightTuning.hardLandingSpeed`)
 
 Labels last 30 s. The nearest match for an open mission, or the nearest hit if there is no match, lasts 2 minutes. The map marks this patch only if known. **T** in the onboard camera [tags a deposit](resources.md#resources-window-and-tagging) to keep it on the compass after the scan fades. A live label works even beyond camera range.
 
-Each material has a bright **scan colour** of its own (`scanColour` in `materials.json`), since the real colours of the dark sands are nearly the same; the Resources window shows it beside the name. The update counts the finds by material. It recharges for 8 s. Hills, crater walls and the roof of the lava tube hide what is behind them, so a scan from higher up finds more. The Resource scanner reaches 100 m, the Long-range scanner 300 m.
+Each material has a bright **scan colour** of its own (`scanColour` in `materials.json`), since the real colours of the dark sands are nearly the same; the Resources window shows it beside the name. The update counts the finds by material. It recharges for 8 s. Hills, crater walls and the roof of the lava tube hide what is behind them, so a scan from higher up finds more. The Resource scanner reaches 100 m, the Long-range scanner 200 m.
 
 The player is told how it works by an update when it is fitted (`howTo`), its workshop card, and a line on the HUD that stays while a scanner is fitted: G Scan, grayed out while it recharges. Rules in `src/game/scanner.ts`, tuning in `scannerTuning` (`src/config/exploration.ts`), the scene in `src/scene/ResourceScanner.tsx`. The Long-range scanner also outlines known deposits in the drone camera, in the same colours (`mineralFilter`). The Resource scanner opens before the first sample mission, at a price the first missions cover after the scoop, because sample missions name no patch.
 
@@ -81,7 +81,7 @@ Hold **J**, the right mouse button or the gamepad's left stick pressed in for up
 | Sample box | Bigger sample box | `sample-box-1` | 20 |  | `basalt-sand` | Carries 1 extra sample each trip. |
 |  | Double sample box | `sample-box-2` | 30 | 2 river pebbles | `rounded-pebbles` | Carries 2 extra samples each trip: 4 at once with the drill. |
 | Scanner | Resource scanner | `scanner-1` | 5 |  | `backup-cell` | Press G to scan within 100 m. Follow Percy's clues to unknown deposits. Known materials show their names and colours. |
-|  | Long-range scanner | `scanner-2` | 45 | 1 magnetite sand, 1 spherule glass | `ripples` | Scan up to 300 m away. The onboard camera outlines known materials in their own colours. Percy sends the update by radio. |
+|  | Long-range scanner | `scanner-2` | 45 | 1 magnetite sand, 1 spherule glass | `ripples` | Scan up to 200 m away. The onboard camera outlines known materials in their own colours. Percy sends the update by radio. |
 | Camera | Telephoto lens | `camera-tele` | 22 | 1 spherule glass | `spherule-patch` | Zooms to 4×, so mission photos count from 4 times as far away. |
 |  | Long lens | `camera-2` | 45 | 1 spherule glass, 1 carbonate | `shore-hill` | Zooms to 8×, so mission photos count from 8 times as far away. |
 | Spectrometer | Spectrometer | `spectrometer` | 45 | 1 clay | `quarry-floor` | Reads what a rock is made of: land beside it and press P. |

@@ -43,13 +43,13 @@
     "id": "scanner-2",
     "name": "Long-range scanner",
     "part": "scanner",
-    "description": "Scan up to 300 m away. The onboard camera outlines known materials in their own colours. Percy sends the update by radio.",
+    "description": "Scan up to 200 m away. The onboard camera outlines known materials in their own colours. Percy sends the update by radio.",
     "cost": 45,
     "after": "ripples",
     "software": true,
     "howTo": "Long-range scanner fitted. Press G to scan within {range}. The onboard camera (C) now outlines known deposits in their own colours.",
     "effects": {
-      "scanRange": 300,
+      "scanRange": 200,
       "mineralFilter": 1
     },
     "materials": {
