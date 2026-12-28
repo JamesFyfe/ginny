@@ -10,7 +10,7 @@
 import RAPIER from '@dimforge/rapier3d-compat'
 import { rockAssets } from '../config/rocks.ts'
 import { flightTuning, roverWheels } from '../config/tuning.ts'
-import { roverPadTuning } from '../config/rover.ts'
+import { padRideTuning, roverPadTuning } from '../config/rover.ts'
 import { modelFiles } from '../config/models.ts'
 import type { ContactBody, Impact, SurfaceTuning } from './contact.ts'
 import {
@@ -31,7 +31,7 @@ import type { RockMesh } from './tube.ts'
 import type { Obstacle } from './obstacles.ts'
 import { eulerToQuat, localToWorld, quatToEuler, type Quat } from './quat.ts'
 import { rockOrientation } from './rocks.ts'
-import { carryWithRover, onRoverPad, type RoverBody } from './roverPad.ts'
+import { carryWithRover, onRoverPad, overRoverPad, padCentre, type RoverBody } from './roverPad.ts'
 import type { TerrainSampler } from './terrain.ts'
 import { add, cross, dot, type Vec3 } from './vec.ts'
 
@@ -59,10 +59,12 @@ export type SolidWorld = {
   setRover(position: Vec3, orientation: Quat): void
   /**
    * Ginny standing (or touching down) on Percy's deck pad rides with it: moves her by
-   * however far the rover has moved and turned since the last call. Call once a step,
-   * before anything else moves her.
+   * however far the rover has moved and turned since the last call. In the air just over
+   * it, she is moved along but not turned. Call once a step of `dt` seconds, before
+   * anything else moves her. Returns the pad's velocity over the ground, m/s, or null when
+   * she is not with it; in the air, take it off her own velocity for the step.
    */
-  carry(state: ContactBody & { airborne: boolean; touching: boolean; crashed: boolean }): void
+  carry(state: ContactBody & { airborne: boolean; touching: boolean; crashed: boolean }, dt: number): { x: number; z: number } | null
   /**
    * Percy's deck pad is open (padDeploy.ts): only then is it there to land on. Folded
    * away, its collision is off and the deck below is what she meets. Starts open.
@@ -220,6 +222,9 @@ class Simulation {
   /** The rover's body as last placed, and as it was when Ginny was last carried. */
   private roverNow: RoverBody | null = null
   private roverCarried: RoverBody | null = null
+  /** The pad's velocity over the ground, m/s, and the time since Percy last moved, s. */
+  private padVelocity = { x: 0, z: 0 }
+  private sincePadMoved = 0
   private readonly surfaces = new Map<number, SurfaceId>()
   private readonly ground = new Map<string, RAPIER.Collider>()
   /** Rock colliders per rock cell, streamed around the craft when the rocks come from a source. */
@@ -401,21 +406,59 @@ class Simulation {
     this.roverCarried ??= this.roverNow
   }
 
-  carry(state: ContactBody & { airborne: boolean; touching: boolean; crashed: boolean }): void {
+  carry(state: ContactBody & { airborne: boolean; touching: boolean; crashed: boolean }, dt: number): { x: number; z: number } | null {
     const from = this.roverCarried
     const to = this.roverNow
-    if (!from || !to || from === to) return
+    if (!from || !to) return null
     this.roverCarried = to
-    // In free flight she is on her own; only feet on the plate ride along.
-    if (state.crashed || (state.airborne && !state.touching)) return
-    if (!onRoverPad(from, state.position)) return
+    const driving = this.trackPad(from, to, dt)
+    if (state.crashed) {
+      this.padVelocity = { x: 0, z: 0 }
+      return null
+    }
+    const free = state.airborne && !state.touching
+    if (!(free ? overRoverPad(from, state.position) : onRoverPad(from, state.position))) return null
+    if (from === to) return this.padVelocity
     const moved = carryWithRover(state, from, to)
+    if (free) {
+      if (!driving) return null
+      state.position = { x: moved.position.x, y: state.position.y, z: moved.position.z }
+      return this.padVelocity
+    }
     state.position = moved.position
     state.orientation = moved.orientation
     const euler = quatToEuler(moved.orientation)
     state.pitch = euler.pitch
     state.yaw = euler.yaw
     state.roll = euler.roll
+    return this.padVelocity
+  }
+
+  /**
+   * Follows the pad's velocity. Percy moves once a frame and a frame is several steps (or
+   * none), so it is measured from move to move. False if it jumped: a sleep or a restart.
+   */
+  private trackPad(from: RoverBody, to: RoverBody, dt: number): boolean {
+    this.sincePadMoved += dt
+    const { velocitySmoothing, stoppedAfter, jumpMetres } = padRideTuning
+    if (from === to) {
+      if (this.sincePadMoved > stoppedAfter) this.padVelocity = { x: 0, z: 0 }
+      return true
+    }
+    const seconds = this.sincePadMoved
+    this.sincePadMoved = 0
+    const a = padCentre(from)
+    const b = padCentre(to)
+    if (!(seconds > 0) || Math.hypot(b.x - a.x, b.z - a.z) > jumpMetres) {
+      this.padVelocity = { x: 0, z: 0 }
+      return false
+    }
+    const follow = 1 - Math.exp(-seconds / velocitySmoothing)
+    this.padVelocity = {
+      x: this.padVelocity.x + ((b.x - a.x) / seconds - this.padVelocity.x) * follow,
+      z: this.padVelocity.z + ((b.z - a.z) / seconds - this.padVelocity.z) * follow,
+    }
+    return true
   }
 
   setPadOpen(open: boolean): void {
