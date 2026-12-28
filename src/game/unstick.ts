@@ -383,6 +383,6 @@ function stepMove(rescue: Rescue, move: Move, dt: number, world: RescueWorld): R
     yaw: from.yaw + turn * share,
   })
   // The next flight step finds her carried here, not left behind by Percy.
-  world.solids.carry(createFlightState({ position: state.position, crashed: true }))
+  world.solids.carry(createFlightState({ position: state.position, crashed: true }), 0)
   return { rescue: { ...rescue, move: t >= 1 ? null : { ...move, elapsed } }, state }
 }
