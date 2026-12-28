@@ -133,7 +133,10 @@ describe('The main path', () => {
 
   it('names a known material on every sample, and has a deposit for every material', () => {
     for (const def of defs) if (def.sample) expect(materialIds.has(def.sample.material), `${def.id}: ${def.sample.material}`).toBe(true)
-    for (const find of parseFinds(finds)) if (find.material) expect(materialIds.has(find.material), find.id).toBe(true)
+    for (const find of parseFinds(finds)) {
+      if (find.material) expect(materialIds.has(find.material), find.id).toBe(true)
+      if (find.noticed) expect(deposits.some((deposit) => deposit.material === find.noticed), find.id).toBe(true)
+    }
     for (const id of materialIds) expect(deposits.some((deposit) => deposit.material === id), id).toBe(!onlyOne.has(id))
     for (const deposit of deposits) expect(materialIds.has(deposit.material), deposit.id).toBe(true)
   })

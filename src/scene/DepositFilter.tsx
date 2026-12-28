@@ -18,7 +18,7 @@ type RingData = { deposit: Deposit; subject: { x: number; y: number; z: number }
 
 /**
  * The mineral filter, part of the Long-range scanner (docs/upgrades.md): in the onboard camera, a ring in the
- * material's scan colour round every deposit in identify range and in sight. Drawn over
+ * material's scan colour round every known deposit in identify range and in sight. Drawn over
  * the ground, kept off photos. Which deposits is re-judged a few times a second.
  */
 export function DepositFilter() {

@@ -14,6 +14,14 @@ The team follows the water uphill. The plain turns out to be the floor of a deep
 
 A second thread starts at the hot springs: a faint repeating tone. The team explains it as wind blowing across a cave opening. It gets clearer in the lava tube, carries on past a cave-in, and three microphones trace it to the summit of the volcano. Ginny climbs, flies down into the vent, loses power, and is picked up. There is a city inside the volcano. The tone was never the wind.
 
+## How Ginny learns a material
+
+Percy spots something unusual and describes what to look for. When **Black sand** opens, for example, the scanner can pick out the dark drifts. A faint dotted circle, a small tick and **Unknown deposit** appear over the patch. There is no automatic compass or map marker yet. The player can tag a patch to come back to it.
+
+Percy's analysis identifies the grains as basalt. From then on, scans name basalt sand in its own colour and show it on the compass while the label lasts. Any surviving tags update too. The scanner remembers the material after the workshop uses the last unit.
+
+Unfamiliar patches are visible on the ground even before a clue. Ginny can collect one on sight. Percy identifies these extra samples on delivery. A sample Percy collects on the drive also counts. The rewards and store entries below give the final material names throughout.
+
 ## At a glance
 
 | # | Mission | Area | Insight | Total so far | New in the workshop |
@@ -24,16 +32,16 @@ A second thread starts at the hot springs: a faint repeating tone. The team expl
 | 4 | Percy's pad | Landing pad | 5 | 14 | – |
 | 5 | Lines in the sand | Landing pad | 18 | 32 | – |
 | 6 | Spare cell | Landing pad | – | 32 | Resource scanner |
-| 7 | Basalt sand | Landing pad | 12 | 44 | Bigger sample box, Extra battery pack |
+| 7 | Black sand | Landing pad | 12 | 44 | Bigger sample box, Extra battery pack |
 | 8 | Scout Percy's path | The flats | 22 | 66 | Steeper blades, Thicker legs |
-| 9 | Spherule patch | The flats | 20 | 86 | Telephoto lens, Bigger mast |
+| 9 | Black beads | The flats | 20 | 86 | Telephoto lens, Bigger mast |
 | 10 | The black boulder | The flats | 18 | 104 | Smooth fairing |
 | 11 | Rounded pebbles | The flats | 30 | 134 | Drill sampler, Double sample box, Sturdy legs |
 | 12 | The view from the butte | The hills | 30 | 164 | Spectrometer, Efficient blades, Sample rack |
 | Urgent | A picture of home | The hills | 16 | 180 | – |
 | Urgent | Dusty cameras | The hills | – | 180 | – |
 | 13 | The crater wall | The crater | 30 | 210 | Gust damper |
-| 14 | Hematite nodules | The crater | 30 | 240 | – |
+| 14 | Grey nodules | The crater | 30 | 240 | – |
 | 15 | The oldest mud | The crater | 45 | 285 | Dense cells, Wider cells, Dust-shedding coat |
 | Urgent | Dust devil | The crater | 24 | 309 | – |
 | 16 | The lake's edge | The lake shore | 60 | 369 | Long lens, Winch |
@@ -51,11 +59,11 @@ A second thread starts at the hot springs: a faint repeating tone. The team expl
 | 27 | The dry waterfall | Canyon head | 55 | 796 | Ground radar |
 | 28 | The hot springs | The hot springs | 50 | 846 | – |
 | 29 | The tone | The hot springs | 40 | 886 | – |
-| 30 | Olivine sand | The hot springs | 16 | 902 | Layered cells |
+| 30 | Green sand | The hot springs | 16 | 902 | Layered cells |
 | 31 | Cracked ground | The hot springs | 32 | 934 | Carbon blades |
 | Urgent | Phobos crosses the sun | The hot springs | 30 | 964 | – |
 | 32 | Warm skylights | The lava tube | 50 | 1014 | – |
-| 33 | Ice underground | The lava tube | 60 | 1074 | Solid-state pack |
+| 33 | Under the skylights | The lava tube | 60 | 1074 | Solid-state pack |
 | 34 | The cave-in | The lava tube | 45 | 1119 | – |
 | 35 | Three ears | The lava tube | 40 | 1159 | – |
 | 36 | Through the lava | The lava tube | 28 | 1187 | – |
@@ -201,27 +209,27 @@ The total counts mission pay only, with every urgent mission done where it is li
 **New in the workshop:**
 
 - **Resource scanner** (Scanner, level 1 of 2): 5 Insight
-  - Card: Press G from any view to name the deposits in sight within 150 m, each kind in its own colour. Hills hide what is behind them, so climb first.
-  - Numbers: Resource scanner none → 150 m
-  - Message when fitted: Resource scanner fitted. Press G, from any view, to find every deposit within 150 m that Ginny has a clear line to. Hills hide what is behind them, so climb to find more. The nearest one, of the kind a mission asks for if there is any, stays marked in flight, on the compass and on the map.
+  - Card: Press G to scan within 100 m. Follow Percy's clues to unknown deposits. Known materials show their names and colours.
+  - Numbers: Resource scanner none → 100 m
+  - Message when fitted: Resource scanner fitted. Press G to scan within 100 m. Ginny needs a clear line of sight. A faint dotted circle marks an unknown deposit Percy has noticed. Bring back a sample to learn its name. Known deposits also show on the compass. In the onboard camera, press T near a label to keep a waypoint.
 
-### 7. Basalt sand
+### 7. Black sand
 
 **+12 Insight** · +10 more for the basalt sand sample, if it is the first one collected · Needs: Sample scoop
 
 **Why:** Percy's workshop can turn local rock into parts. Let's see what we can make from the black sand on the flats.
 
-**Briefing:** Look for drifts of black grains on the flats. A Resource scanner marks nearby patches (G).
+**Briefing:** Percy spotted drifts of black grains on the flats. Look for dark streaks against the red ground. With a scanner fitted, press G to pick them out.
 
 **Steps:**
 
-1. Scoop some basalt sand (F)
+1. Scoop the black sand (F)
 2. Deliver to Percy
 3. Percy's analysis
 
-**Mission log summary:** Scoop basalt sand and deliver it to Percy.
+**Mission log summary:** Scoop black sand and deliver it to Percy.
 
-**Findings report** (headed “Percy's analysis”): Percy found pyroxene, feldspar and a little olivine in the grains. The workshop can use this sand to make battery cells and stronger landing legs.
+**Findings report** (headed “Percy's analysis”): The grains are crushed basalt. Percy found pyroxene, feldspar and a little olivine in them. The workshop can use basalt sand for battery cells and stronger landing legs. The scanner can now pick out basalt sand by name.
 
 **Goes into Percy's store:** Basalt sand ×1
 
@@ -268,23 +276,23 @@ The total counts mission pay only, with every urgent mission done where it is li
   - Card: Raises the safe landing speed from 3 to 5 m/s.
   - Numbers: Max landing speed 3.0 m/s → 5.0 m/s; Leg shock damping none → 8 /s
 
-### 9. Spherule patch
+### 9. Black beads
 
 **+20 Insight** · +10 more for the spherule glass sample, if it is the first one collected · Needs: Sample scoop
 
-**Why:** Dark beads lie in drifts across the flats. Take a sample back to Percy for analysis.
+**Why:** These beads are almost perfectly round. What gave them that shape?
 
-**Briefing:** Look for scattered black beads on the flats and around the hills.
+**Briefing:** Percy's camera picked out clusters of black beads on the flats. Look for them in the sand around the hills too.
 
 **Steps:**
 
-1. Scoop some dark beads
+1. Scoop some black beads
 2. Deliver to Percy
 3. Percy's analysis
 
 **Mission log summary:** Scoop dark beads and deliver them to Percy.
 
-**Findings report** (headed “Percy's analysis”): Each bead is a drop of glass that cooled in flight. We think a meteorite impact melted the rock and sprayed droplets across the plain. The workshop can melt the beads into lenses.
+**Findings report** (headed “Percy's analysis”): The beads are glass spherules. Each drop of molten rock cooled in flight. We think a meteorite impact melted the rock and sprayed droplets across the plain. The workshop can melt the beads into lenses.
 
 **Goes into Percy's store:** Spherule glass ×1
 
@@ -327,14 +335,14 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **+30 Insight** · +10 more for the river pebbles sample, if it is the first one collected · Needs: Sample scoop
 
-**Why:** Percy found smooth pebbles embedded in rock. The loose ones below it could tell us how they lost their sharp edges.
+**Why:** What wore the sharp edges off these stones? A close look at the loose pebbles might tell us.
 
-**Briefing:** Look for patches of small tan stones on and around the hills.
+**Briefing:** Look for loose tan stones on and around the hills. Percy found the same rounded shapes inside a rock.
 
 **Steps:**
 
-1. Photograph river pebbles from within 10 m
-2. Scoop river pebbles
+1. Photograph the pebbles from within 10 m
+2. Scoop the rounded pebbles
 3. Deliver to Percy
 4. Percy's analysis
 5. Send to Percy
@@ -477,13 +485,13 @@ The total counts mission pay only, with every urgent mission done where it is li
   - Card: Wind pushes Ginny around less than half as much.
   - Numbers: Gust push 100% → 40%
 
-### 14. Hematite nodules
+### 14. Grey nodules
 
 **+30 Insight** · +10 more for the hematite nodules sample, if it is the first one collected · Needs: Sample scoop
 
-**Why:** Grey nodules are weathering out of the lowest beds. Percy's workshop needs the iron in them for a drill bit.
+**Why:** The workshop needs iron for a drill bit. Could the grey nodules in the lowest beds be a source?
 
-**Briefing:** Look for grey beads on the crater floor. If Ginny is already inside the crater, start from there. Recharge before the climb back.
+**Briefing:** Percy spotted grey beads weathering out of the rock on the crater floor. If Ginny is already inside the crater, start from there. Recharge before the climb back.
 
 **Steps:**
 
@@ -565,18 +573,18 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 ### 16. The lake's edge
 
-> **Percy's find:** Percy's core has a pale crust of carbonate.
+> **Percy's find:** Percy found a pale crust on a core from the shore.
 
 **+60 Insight** · +10 more for the carbonate sample, if it is the first one collected · Needs: Spectrometer, Drill sampler
 
 **Why:** How deep was the lake? Minerals at different heights on this hill could tell us where the shoreline was.
 
-**Briefing:** The hill rises 200 metres north-west of Percy. Look for pale rock on its cap and in the ground around it.
+**Briefing:** The hill rises 200 metres north-west of Percy. On and around the hilltop, look for pale rock that matches the crust on Percy's core.
 
 **Steps:**
 
 1. Land at the base and use the spectrometer (P)
-2. Drill pale carbonate rock
+2. Drill the pale rock
 3. Deliver to Percy
 4. Percy's analysis
 5. Send to Percy
@@ -606,11 +614,11 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Why:** The dunes are much darker than the lake bed beneath them. Where did the sand come from?
 
-**Briefing:** Look for black sand along the ripple crests in the dark dunes.
+**Briefing:** From Percy's mast, the dunes look striped. Look for black grains along the ripple crests.
 
 **Steps:**
 
-1. Scoop black magnetite sand
+1. Scoop sand from a dark ripple
 2. Deliver to Percy
 3. Percy's analysis
 
@@ -623,10 +631,10 @@ The total counts mission pay only, with every urgent mission done where it is li
 **New in the workshop:**
 
 - **Long-range scanner** (Scanner, level 2 of 2): 45 Insight + 1 magnetite sand + 1 spherule glass
-  - Card: A new program for the scanner: it reaches 400 m, and the onboard camera outlines deposits in their own colours. Percy sends it by radio, so there is no need to wait on the pad.
+  - Card: Scan up to 300 m away. The onboard camera outlines known materials in their own colours. Percy sends the update by radio.
   - Needs Resource scanner first.
-  - Numbers: Mineral filter fitted; Resource scanner 150 m → 400 m
-  - Message when fitted: Long-range scanner fitted. G now finds every deposit in sight within 400 m, and the onboard camera (C) outlines deposits by colour.
+  - Numbers: Mineral filter fitted; Resource scanner 100 m → 300 m
+  - Message when fitted: Long-range scanner fitted. Press G to scan within 300 m. The onboard camera (C) now outlines known deposits in their own colours.
 - **Charge lead** (Pad charger, level 1 of 2): 40 Insight + 2 magnetite sand
   - Card: Ginny charges twice as fast on Percy's pad.
   - Numbers: Percy charge 10 W → 20 W
@@ -751,17 +759,17 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Why:** White veins cut across the river beds. Whatever filled those cracks came later. The workshop can use the crystals.
 
-**Briefing:** Look for white veins on the canyon floor.
+**Briefing:** Percy spotted thin white lines crossing the canyon floor. Look for crystals filling cracks in the rock.
 
 **Steps:**
 
-1. Drill a white gypsum vein
+1. Drill a white vein
 2. Deliver to Percy
 3. Percy's analysis
 
 **Mission log summary:** Drill a white vein in the canyon.
 
-**Findings report** (headed “Percy's analysis”): The white crystals are calcium sulfate left behind as salty water dried in the cracks. Water was still seeping through the rock after the river beds hardened.
+**Findings report** (headed “Percy's analysis”): The white crystals are gypsum. Salty water left this calcium sulfate behind as it dried in the cracks. Water was still seeping through the rock after the river beds hardened.
 
 **Goes into Percy's store:** Gypsum ×1
 
@@ -931,17 +939,17 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Why:** A line of pale mounds runs beside the old river valley. From orbit they look like silica, a mineral that hot springs leave behind.
 
-**Briefing:** Look for a line of pale, wrinkled mounds. The largest is 50 metres north-east of Percy. The opal is on the mounds and in patches around them.
+**Briefing:** Look for a line of pale, wrinkled mounds. The largest is 50 metres north-east of Percy. The crust in Percy's close-up also covers patches of ground between the mounds.
 
 **Steps:**
 
 1. Land and photograph the wrinkled surface
-2. Drill pale opal
+2. Drill the pale crust
 3. Deliver to Percy
 4. Percy's analysis
 5. Send to Percy
 
-**Mission log summary:** Land on the largest mound, photograph the surface, and drill some opal.
+**Mission log summary:** Land on the largest mound, photograph the surface, and drill the pale crust.
 
 **Findings report** (headed “Percy's analysis”): The core contains thin, rippled layers of opal. The workshop can use it for lenses. Hot water rose along a crack here and ran down to the river. The valley carries on past the springs, so rain or melting snow higher up must have fed it first. On Earth, mats of microbes can leave similar wrinkles in the minerals round hot springs.
 
@@ -974,17 +982,17 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:** nothing
 
-### 30. Olivine sand
+### 30. Green sand
 
 **+16 Insight** · +10 more for the olivine sand sample, if it is the first one collected · Needs: Sample scoop
 
-**Why:** Water alters olivine. How much of the green mineral has survived between the lava flows?
+**Why:** Water alters the green crystals in volcanic rock. How much weathering has the sand here seen?
 
-**Briefing:** Look for dark green sand between the lava flows.
+**Briefing:** Percy found pockets of sand between the lava flows. Look for dark green grains against the black rock.
 
 **Steps:**
 
-1. Scoop green olivine sand
+1. Scoop the green sand
 2. Deliver to Percy
 3. Percy's analysis
 
@@ -1074,23 +1082,23 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:** nothing
 
-### 33. Ice underground
+### 33. Under the skylights
 
 **+60 Insight** · +10 more for the water ice sample, if it is the first one collected · Needs: Ground radar, Drill sampler
 
-**Why:** The air below the skylights carries moisture. Where does it collect in the cold shade of the tube?
+**Why:** Percy detected moisture in the air below the skylights. Where does it collect in the cold shade of the tube?
 
 **Briefing:** Enter the second skylight 400 metres south-east of Percy. Follow the tube 100 metres east to the pale patch. Fly slowly past it to see how the bright band changes.
 
 **Steps:**
 
-1. Map the ice thickness with radar, 1–9 m up
-2. Drill an ice patch in the tube
+1. Map the bright band with radar, 1–9 m up
+2. Drill a pale patch in the tube
 3. Deliver to Percy
 4. Percy's analysis
 5. Send to Percy
 
-**Mission log summary:** Sweep the tube floor with the radar, then land and drill the ice.
+**Mission log summary:** Sweep the tube floor with the radar, then land and drill a pale patch.
 
 **Findings report** (headed “Percy's analysis”): The core contains water ice, perchlorates, sulfates and traces of organic molecules. These salts can keep water liquid below freezing. Here, under the lava, organic molecules are sheltered from sunlight. The workshop can use the remaining ice.
 

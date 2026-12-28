@@ -1,7 +1,7 @@
 /**
  * Tagging (T in the onboard camera) and the waypoints it sets (docs/resources.md). T puts
  * a waypoint where the middle of the picture meets the ground, or on the deposit there,
- * which also identifies its material in camera range or while the scanner names it.
+ * which shows its name once Percy has a sample.
  * T on a waypoint takes it off again. At most waypointTuning.max, each its own colour;
  * the map removes them too, and a deposit sampled out loses its own.
  */
@@ -11,7 +11,7 @@ import { terrainTuning } from '../config/tuning.ts'
 import type { Campaign } from './campaign.ts'
 import { depositRemaining, depositSubject, type DepositState } from './deposits.ts'
 import { groundInView } from './groundInView.ts'
-import { materialFound } from './lab.ts'
+import { depositName, materialFound, unknownDeposit, type MaterialHistory } from './lab.ts'
 import { materialName } from './materials.ts'
 import { hiddenByGround, type CameraView } from './mission.ts'
 import { depositInSight } from './scanner.ts'
@@ -55,9 +55,9 @@ export function waypointPoint(item: WaypointTarget): { x: number; y: number; z: 
 }
 
 /** Short name for the compass: the material, or "Waypoint 2" for a spot. */
-export function waypointLabel(item: Waypoint): string {
+export function waypointLabel(item: Waypoint, campaign: MaterialHistory): string {
   const deposit = 'deposit' in item ? depositById(item.deposit) : undefined
-  return deposit ? materialName(deposit.material) : `Waypoint ${item.color + 1}`
+  return deposit ? depositName(campaign, deposit.material) : `Waypoint ${item.color + 1}`
 }
 
 /** A stored waypoint this version can still show: a known deposit, or a real spot. */
@@ -103,7 +103,7 @@ export function identifyRange(deposit: Deposit, zoom = 1): number {
   return (baseMetres + perSize * depositSize(deposit)) * Math.max(1, zoom) ** zoomExponent
 }
 
-/** Whether a material has been identified: found (materialFound), or tagged from the camera. */
+/** Whether a material has been identified: found (materialFound), or tagged in a legacy save. */
 export function materialIdentified(campaign: Pick<Campaign, 'identified'>, id: string, found: boolean): boolean {
   return found || campaign.identified.includes(id)
 }
@@ -122,14 +122,14 @@ function lookAt(at: { x: number; y: number; z: number }, view: CameraView, zoom:
 export type TagVerdict =
   | { kind: 'remove'; waypoint: Waypoint }
   | { kind: 'deposit'; deposit: Deposit }
-  /** `unnamed`: a deposit is there, too far to make out; within this many metres T names it. */
+  /** `unnamed`: a deposit is there, too far to make out; within this many metres T tags it. */
   | { kind: 'ground'; x: number; z: number; metres: number; unnamed?: number }
   | { kind: 'none'; message: string }
 
 /**
  * What T does from the onboard camera `view`: take off the waypoint in the middle of the
  * picture, else tag a nearby deposit in sight, else mark the ground. A live scan
- * already names the material, even beyond the camera's identify range.
+ * can pinpoint the deposit, even beyond the camera's identify range.
  * Waypoints answer over a few degrees at any distance, hidden or not, since their markers
  * show through the ground.
  */
@@ -161,13 +161,13 @@ export function judgeTag(
     const range = identifyRange(item, zoom)
     const subject = depositSubject(item)
     const { off, distance } = lookAt(subject, view, zoom)
-    const named = scanned?.has(item.id) && distance <= waypointTuning.maxMetres
-    if (!named && distance > range * 3) continue
+    const highlighted = scanned?.has(item.id) && distance <= waypointTuning.maxMetres
+    if (!highlighted && distance > range * 3) continue
     const size = zoomedOffAxis(Math.atan(depositSize(item) / 2 / Math.max(distance, 1e-6)), zoom)
-    const aim = named && distance > range ? waypointTuning.scanAngle : identifyTuning.aimAngle
+    const aim = highlighted && distance > range ? waypointTuning.scanAngle : identifyTuning.aimAngle
     if (off > Math.max(aim, size) && !nearPatch(item)) continue
     if (!depositInSight(view, item)) continue
-    if (!named && distance > range) {
+    if (!highlighted && distance > range) {
       if (!far || off < far.off) far = { range, off }
     } else if (!deposit || off < deposit.off) deposit = { item, off }
   }
@@ -178,7 +178,7 @@ export function judgeTag(
 }
 
 /**
- * T in the onboard camera: set a waypoint where the camera points, naming the deposit
+ * T in the onboard camera: set a waypoint where the camera points, tagging the deposit
  * there if it can be made out, or take off the one already there. A hint says which.
  */
 export function tagDeposit(campaign: Campaign, view: CameraView | undefined, scanned?: ReadonlySet<string>): Campaign {
@@ -186,26 +186,20 @@ export function tagDeposit(campaign: Campaign, view: CameraView | undefined, sca
   const verdict = judgeTag(campaign, view, scanned)
   if (verdict.kind === 'none') return hint(verdict.message)
   if (verdict.kind === 'remove') {
-    return hint(`${waypointLabel(verdict.waypoint)}: waypoint removed.`, dropWaypoint(campaign, waypointKey(verdict.waypoint)))
+    return hint(`${waypointLabel(verdict.waypoint, campaign)}: waypoint removed.`, dropWaypoint(campaign, waypointKey(verdict.waypoint)))
   }
   if (verdict.kind === 'ground') {
     const added = addWaypoint(liveWaypoints(campaign), { x: verdict.x, z: verdict.z })
     if (!added.ok) return hint(added.message)
     const metres = Math.round(verdict.metres)
-    const naming = verdict.unnamed != null ? ` Get within ${Math.round(verdict.unnamed)} m${maxZoomFor(campaign.owned) > 1 ? ' or zoom in' : ''} to name the material there.` : ''
+    const naming = verdict.unnamed != null ? ` Get within ${Math.round(verdict.unnamed)} m${maxZoomFor(campaign.owned) > 1 ? ' or zoom in' : ''} to tag the deposit there.` : ''
     return hint(`Waypoint set, ${metres} m away.${naming}`, { ...campaign, waypoints: added.waypoints })
   }
   const deposit = verdict.deposit
-  const name = materialName(deposit.material)
   const added = addWaypoint(liveWaypoints(campaign), { deposit: deposit.id })
   if (!added.ok) return hint(added.message)
-  const isNew = !materialIdentified(campaign, deposit.material, materialFound(campaign, deposit.material))
-  const next: Campaign = {
-    ...campaign,
-    waypoints: added.waypoints,
-    identified: campaign.identified.includes(deposit.material) ? campaign.identified : [...campaign.identified, deposit.material],
-  }
-  return hint(isNew ? `New material: ${name} (${deposit.label}). Waypoint set; see Resources (R).` : `${name}: ${deposit.label}. Waypoint set.`, next)
+  const label = materialFound(campaign, deposit.material) ? `${materialName(deposit.material)}: ${deposit.label}` : unknownDeposit
+  return hint(`${label}. Waypoint set.`, { ...campaign, waypoints: added.waypoints })
 }
 
 /**
@@ -213,13 +207,13 @@ export function tagDeposit(campaign: Campaign, view: CameraView | undefined, sca
  * with samples left, within identify range at its zoom and in sight. Whether each
  * is on screen is left to the renderer.
  */
-export function filterOutlines(campaign: DepositState, view: CameraView): Deposit[] {
+export function filterOutlines(campaign: MaterialHistory & DepositState, view: CameraView): Deposit[] {
   const zoom = Math.max(1, view.zoom ?? 1)
   return deposits.filter((deposit) => {
     if (!depositRemaining(campaign, deposit)) return false
     const subject = depositSubject(deposit)
     const distance = Math.hypot(subject.x - view.x, subject.y - view.y, subject.z - view.z)
-    if (distance > identifyRange(deposit, zoom)) return false
+    if (distance > identifyRange(deposit, zoom) || !materialFound(campaign, deposit.material)) return false
     // Behind her: not in the picture, and not worth a line-of-sight walk.
     if ((subject.x - view.x) * view.dx + (subject.y - view.y) * view.dy + (subject.z - view.z) * view.dz < 0) return false
     return !hiddenByGround(view, subject, depositSize(deposit))

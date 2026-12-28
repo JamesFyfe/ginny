@@ -501,14 +501,14 @@ describe('deposits', () => {
 
   it('samples a deposit with F, with no mission, and says why not when it cannot', () => {
     const bare = createCampaign()
-    expect(takeSampleNow(bare, atDeposit(bare)).hint).toMatch(/Crater floor nodules: Needs the Sample scoop/)
+    expect(takeSampleNow(bare, atDeposit(bare)).hint).toMatch(/Unknown deposit: Needs the Sample scoop/)
     const c = withScoop()
     expect(takeSampleNow(c, atDeposit(c, { grounded: false, airborne: true, agl: 0.3 })).hint).toMatch(/Land to use the scoop/)
     expect(takeSampleNow(c, atDeposit(c, { x: nodules.x + 8 })).hint).toMatch(/get within 4 m/)
     const taken = takeSampleNow(c, atDeposit(c))
     expect(taken.carried).toEqual([{ sampleId: 'hematite', missionId: '', depositId: 'quarry-nodules' }])
     expect(taken.deposits).toEqual({ 'quarry-nodules': 1 })
-    expect(sampleBoxLine(taken)).toBe('Sample box: Hematite nodules (1/1)')
+    expect(sampleBoxLine(taken)).toBe('Sample box: Unknown sample (1/1)')
     // Hands full: one sample at a time with the scoop alone.
     const next = depositById('quarry-nodules-south')!
     expect(takeSampleNow(taken, atDeposit(taken, { x: next.x, z: next.z })).hint).toMatch(/Hands full/)

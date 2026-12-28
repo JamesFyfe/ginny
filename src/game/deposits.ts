@@ -9,6 +9,7 @@ import { missionTuning } from '../config/campaign.ts'
 import { depositAt, deposits, depositDistance, depositsNear, storeTuning, type Deposit } from '../config/deposits.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import type { Campaign } from './campaign.ts'
+import { materialFound } from './lab.ts'
 import { materialName } from './materials.ts'
 import { missions, openMissions, openShots, patchFrame, type ShutterContext } from './mission.ts'
 import { terrainHeight } from './terrain.ts'
@@ -79,7 +80,7 @@ export function judgeDeposit(campaign: DepositState, deposit: Deposit, ctx: Shut
   }
   const distance = depositDistance(deposit, ctx.x, ctx.z)
   if (distance > deposit.radius) {
-    return { ok: false, message: `${materialName(deposit.material)} is ${Math.round(distance)} m away, get within ${deposit.radius} m.` }
+    return { ok: false, message: `The deposit is ${Math.round(distance)} m away, get within ${deposit.radius} m.` }
   }
   return { ok: true }
 }
@@ -112,7 +113,7 @@ export function takeDepositSample(campaign: Campaign, deposit: Deposit): Campaig
     ...campaign,
     carried: [...campaign.carried, { sampleId: deposit.material, missionId: '', depositId: deposit.id }],
     deposits: { ...campaign.deposits, [deposit.id]: (campaign.deposits[deposit.id] ?? 0) + 1 },
-    hint: `${materialName(deposit.material)} in the sample box. Land on Percy's pad for automatic pickup.`,
+    hint: `${materialFound(campaign, deposit.material) ? materialName(deposit.material) : 'Unknown sample'} in the sample box. Land on Percy's pad for automatic pickup.`,
     hintId: campaign.hintId + 1,
   }
 }

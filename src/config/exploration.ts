@@ -48,9 +48,9 @@ export const waypointTuning = {
 } as const
 
 /**
- * Identifying a deposit from the onboard camera (T): it must be near the middle
- * of the picture, in sight and, unless named by a scan, within base + perSize × its size metres, times the
- * zoom (a longer lens resolves farther). The Long-range scanner outlines deposits
+ * Tagging a deposit from the onboard camera (T): it must be near the middle
+ * of the picture, in sight and, unless highlighted by a scan, within base + perSize × its size metres, times the
+ * zoom (a longer lens resolves farther). The Long-range scanner outlines known deposits
  * within the same range.
  */
 export const identifyTuning = {
@@ -90,7 +90,7 @@ export const mapImageTuning = {
 } as const
 
 /**
- * The Resource scanner (docs/upgrades.md): G sends a pulse, and every deposit with
+ * The Resource scanner (docs/upgrades.md): G sends a pulse, and each recognised deposit or lead with
  * samples left in sight within the fitted tier's range is marked for a while. Range per tier
  * is the upgrade's `scanRange`. Rules in src/game/scanner.ts.
  */
@@ -107,6 +107,8 @@ export const scannerTuning = {
   sweepSeconds: 1.6,
   /** Colour of the sweep. Each find is marked in its own material's scan colour (materials.json). */
   color: '#7fe3ff',
+  unknownColor: '#c9c6bd',
+  unknownOutlineOpacity: 0.45,
   /** The sweep fades as it travels. Width is a share of its radius. */
   sweepWidth: 0.012,
   sweepOpacity: 0.35,

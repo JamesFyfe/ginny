@@ -31,7 +31,9 @@ import {
   canCollect,
   freeSlots,
   handOver,
+  materialFound,
   stepLab,
+  unknownDeposit,
   storeRoom,
   takeSample,
   type Analysis,
@@ -227,7 +229,7 @@ export type Campaign = {
   explored: Uint8Array
   /** Waypoints on the ground or on tagged deposits (T in the onboard camera), at most waypointTuning.max. */
   waypoints: Waypoint[]
-  /** Materials identified by tagging a deposit: Resources names them before one is found. */
+  /** Materials named by camera tags in older saves. Only the Resources window remembers these. */
   identified: string[]
   /** How recent pictures were taken, newest last, so a later mission can use one (src/game/savedPhoto.ts). */
   photos?: PhotoRecord[]
@@ -768,7 +770,7 @@ export function takeSampleNow(campaign: Campaign, shutter: ShutterContext): Camp
   if (deposit && verdict?.ok) return pruneWaypoints(takeDepositSample(campaign, deposit))
   const near = nearestRefusal(campaign, ctx, 'sample')
   if (near) return hint(campaign, `${near.def.title}: ${near.message}`)
-  if (deposit && verdict && !verdict.ok) return hint(campaign, `${deposit.label}: ${verdict.message}`)
+  if (deposit && verdict && !verdict.ok) return hint(campaign, `${materialFound(campaign, deposit.material) ? deposit.label : unknownDeposit}: ${verdict.message}`)
   const wanted = wantedPatchSample(campaign)
   return wanted ? hint(campaign, `${wanted.title}: ${noPatchMessage(wanted.material)}`) : campaign
 }

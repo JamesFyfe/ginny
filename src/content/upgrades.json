@@ -30,10 +30,10 @@
     "id": "scanner-1",
     "name": "Resource scanner",
     "part": "scanner",
-    "description": "Press G from any view to name the deposits in sight within 100 m, each kind in its own colour. Hills hide what is behind them, so climb first.",
+    "description": "Press G to scan within 100 m. Follow Percy's clues to unknown deposits. Known materials show their names and colours.",
     "cost": 5,
     "after": "backup-cell",
-    "howTo": "Resource scanner fitted. Press G, from any view, to find every deposit within {range} that Ginny has a clear line to. Hills hide what is behind them, so climb to find more. Coloured rings on the compass point to each find. In the onboard camera, aim near a label and press T to keep that deposit on the compass after the scan fades.",
+    "howTo": "Resource scanner fitted. Press G to scan within {range}. Ginny needs a clear line of sight. A faint dotted circle marks an unknown deposit Percy has noticed. Bring back a sample to learn its name. Known deposits also show on the compass. In the onboard camera, press T near a label to keep a waypoint.",
     "effects": {
       "scanRange": 100,
       "massKg": 0.005
@@ -43,11 +43,11 @@
     "id": "scanner-2",
     "name": "Long-range scanner",
     "part": "scanner",
-    "description": "A new program for the scanner: it reaches 300 m, and the onboard camera outlines deposits in their own colours. Percy sends it by radio, so there is no need to wait on the pad.",
+    "description": "Scan up to 300 m away. The onboard camera outlines known materials in their own colours. Percy sends the update by radio.",
     "cost": 45,
     "after": "ripples",
     "software": true,
-    "howTo": "Long-range scanner fitted. G now finds every deposit in sight within {range}, and the onboard camera (C) outlines deposits by colour.",
+    "howTo": "Long-range scanner fitted. Press G to scan within {range}. The onboard camera (C) now outlines known deposits in their own colours.",
     "effects": {
       "scanRange": 300,
       "mineralFilter": 1

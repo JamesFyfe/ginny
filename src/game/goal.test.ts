@@ -41,8 +41,10 @@ describe('the next upgrade', () => {
   it('leaves a material the mission sends the player to find for them to find', () => {
     const beads = depositsOf('spherule-glass')[0]
     const goal = { def: upgradeGoal(flats)!.def, needs: [{ material: 'spherule-glass', name: 'Spherule glass', need: 1, have: 0, coming: 0 }], ready: false }
-    expect(goalPatch(flats, goal, beads.x, beads.z)?.deposit.id).toBe(beads.id)
-    const looking = { ...flats, missions: flats.missions.map((state) => (state.id === 'spherule-patch' ? { ...state, status: 'available' as const } : state)) }
+    expect(goalPatch(flats, goal, beads.x, beads.z)).toBeNull()
+    const known = { ...flats, analysed: ['spherule-glass'] }
+    expect(goalPatch(known, goal, beads.x, beads.z)?.deposit.id).toBe(beads.id)
+    const looking = { ...known, missions: flats.missions.map((state) => (state.id === 'spherule-patch' ? { ...state, status: 'available' as const } : state)) }
     expect(goalPatch(looking, goal, beads.x, beads.z)).toBeNull()
   })
 

@@ -62,7 +62,7 @@ F on a deposit or a mission sample, within reach of the material. The scoop work
 
 **Hand-over:** once Ginny is on the pad with the rotors stopped and a sample aboard, Percy reaches out and takes every carried sample the store has room for. No key press. F stays for sampling on the ground. A full store still refuses, with a hint to discard in Resources (R).
 
-Taking a sample plays a short UI card with the resource picture and its name.
+The pickup card shows a picture and the material name if known. Otherwise it gives the mission’s field description or says **Unknown sample**.
 
 ## Analysis
 
@@ -70,11 +70,13 @@ Only a mission's sample is analysed after the hand-over (`missionTuning.analysis
 
 ## Resources window and tagging
 
-**R** anywhere, and a tab in the workshop; the clock keeps running. Every material shows a resource picture, what it is, how it forms, where it is found, which upgrades use it, the count in the store, and a discard button. A material not found yet is a silhouette with a hint. A tagged one shows named, "Identified, not sampled yet".
+**R** anywhere, and a tab in the workshop; the clock keeps running. Every material shows a resource picture, what it is, how it forms, where it is found, which upgrades use it, the count in the store, and a discard button. A material not found yet is a silhouette with a hint. Older saves keep any names previously revealed by camera tags in this window.
 
-In the drone camera, **T** sets a waypoint where the camera points (up to 2 km, at most 3 at once). Coloured diamonds mark waypoints in both chase and drone views. Aim at a patch or up to 3 m past its edge to tag the deposit by material. It must be in sight and close enough to identify, or have a live scan label. Zoom extends the camera's identify range. T on a waypoint, or a click on it on the map, removes it. Taking the last sample removes the tag too.
+In the drone camera, **T** sets a waypoint where the camera points (up to 2 km, at most 3 at once). Coloured diamonds mark waypoints in both chase and drone views. Aim at a patch or up to 3 m past its edge to tag the deposit. It must be in sight and close enough to tag, or have a live scan label. Zoom extends the camera's tagging range. A tag on an unfamiliar patch reads **Unknown deposit** until Percy identifies the material. The tag itself gives the scanner no new information. T on a waypoint, or a click on it on the map, removes it. Taking the last sample removes the tag too.
 
-**G** names deposits in sight within scanner range. A thin dotted circle follows the edge of each sampling area. A small tick under the name points down to the centre. Both use the material’s scan colour. One label lasts longer and the map marks that patch ([upgrades.md](upgrades.md#resource-scanner)). Each find has a matching ring on the compass while highlighted. A tag replaces the ring with a waypoint that stays after the scan fades. The Long-range scanner also outlines deposits in identify range.
+**G** scans in line of sight. Unfamiliar materials stay hidden until Percy notices them. A clue from Percy gives matching patches a faint neutral dotted outline, a tick and **Unknown deposit**. These have no automatic map or compass markers. See [Discovering a material](missions.md#discovering-a-material).
+
+Once Percy identifies a sample, the outlines and ticks use the material’s scan colour. Each named patch has a matching compass ring while highlighted. The priority patch stays highlighted longer and appears on the map if known. A tag replaces the ring with a waypoint that stays after the scan fades. The [Long-range scanner](upgrades.md#resource-scanner) also outlines known deposits in camera range.
 
 On a deposit or mission sample, the HUD shows the F tip, or what is missing.
 
@@ -82,21 +84,21 @@ The workshop card lists each material an upgrade uses with what the store holds,
 
 ## Teaching the player
 
-For every material, a mission collects 1 unit: the briefing says what it looks like and roughly where it is, relative to Percy or a nearby feature. After that, free deposits restock the store.
+Each teaching mission brings back one unit. Ginny can also collect a patch by sight before the mission opens.
 
 | Material | Teaching mission | Notes |
 | --- | --- | --- |
-| Basalt sand | `basalt-sand` in the flats | The Extra battery pack uses it |
-| Spherule glass | Spherule patch | Briefing also says the glass is workshop stock |
+| Basalt sand | Black sand on the flats | The Extra battery pack uses it |
+| Spherule glass | Black beads | The analysis explains how the workshop makes lenses |
 | River pebbles | Rounded pebbles | Already a mission sample |
-| Hematite | `hematite-nodules` on the crater floor | Drill sampler needs it |
-| Clay | `quarry-floor` at the foot of the crater wall | Science sample; briefing names clay as workshop stock |
-| Magnetite | `ripples` in the dunes | Already scoops it for the workshop |
-| Carbonate | `shore-hill`, on the cap | Drill; the Long lens uses it |
-| Olivine sand | `olivine-sand` on the plateau | Percy's find stays a bonus |
-| Gypsum | `gypsum-veins` at the canyon mouth | Drill |
-| Opal | Sinter texture | Science sample; briefing names opal as workshop stock |
-| Water ice | The ice patch | Science sample; briefing locates the ice in the dark |
+| Hematite | Grey nodules on the crater floor | Drill sampler needs it |
+| Clay | The oldest mud | Drill at the foot of the crater wall |
+| Magnetite | Dark dunes | Already scoops it for the workshop |
+| Carbonate | The lake's edge | Drill; the Long lens uses it |
+| Olivine sand | Green sand on the plateau | Percy's find stays a bonus |
+| Gypsum | White veins in the canyon | Drill |
+| Opal | The hot springs | Drill the wrinkled crust |
+| Water ice | Under the skylights | Follow the radar band to a pale patch |
 
 A science sample can be the teaching mission when it already brings that material home. A material with no science sample needs its own collection mission. Mission list: [missions.md](missions.md).
 

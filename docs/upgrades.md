@@ -10,7 +10,7 @@ Upgrades help; they do not gate. Only true tools are required by missions: the s
 
 Each part is a **line** of one to four levels (`upgradeLines`), fitted in order. The workshop shows the next level of each line, with a dot for each level. So there are 33 upgrades and never more than 18 cards, usually five to nine.
 
-A level opens when its `after` mission is complete. **Missing materials never hide it:** the card says what to bring, how much is in the store, and how far the nearest patch is from Percy (only what to look for while a mission sends the player to find that material). A **tool** goes on offer 3 missions before the one that needs it (`workshopTuning.toolMissionsAhead`), so the player sees it coming.
+A level opens when its `after` mission is complete. **Missing materials never hide it:** the card says what to bring, how much is in the store, and how far the nearest patch is from Percy (only what to look for until Percy identifies it or while a mission asks for it). A **tool** goes on offer 3 missions before the one that needs it (`workshopTuning.toolMissionsAhead`), so the player sees it coming.
 
 The mission complete window shows what the mission opened. An offer that opens any other way comes as an update ("New in the workshop: …", `logOffers`). Older saves keep what they own; parts that no longer exist are paid back (`retiredParts`).
 
@@ -23,7 +23,7 @@ Walked along the live mission path by `src/game/upgradeOffers.test.ts`:
 
 ## The next upgrade
 
-`src/game/goal.ts`. Once the first patch of basalt sand is home, the map marks the nearest patch of what one upgrade still needs. A small pointer appears over the patch within 300 m. The workshop has the rest. It is a tool a coming mission needs, else the one nearest to done. A material the open mission sends the player to find is never marked.
+`src/game/goal.ts`. Once the first patch of basalt sand is home, the map marks the nearest patch of what one upgrade still needs. A small pointer appears over the patch within 300 m. The workshop has the rest. It is a tool a coming mission needs, else the one nearest to done. The pointer and map skip unfamiliar materials and anything an open mission asks the player to find.
 
 When Percy is driving and no mission is open, the mission card reads **Free flying** and suggests the material to collect.
 
@@ -34,7 +34,7 @@ The game rules refuse these, not only the window (`buyCheck`):
 - While the current mission needs a tool that is not fitted, nothing else is for sale. The workshop says which tool, and lists it first.
 - A buy that would leave too little Insight for a coming tool on offer (counting what the missions before it pay), or use up its material, is refused with "Save up for the …".
 
-So the Drill sampler can always be bought with the Insight Hematite nodules pays (30).
+So the Drill sampler can always be bought with the Insight Grey nodules pays (30).
 
 In sandbox mode every upgrade on offer is free: no Insight, no materials, and nothing waits for a tool (`freeUpgrades`). What is on offer still follows the missions.
 
@@ -60,11 +60,13 @@ Stock legs break at a 3 m/s vertical touchdown (`flightTuning.hardLandingSpeed`)
 
 ## Resource scanner
 
-**G** works from any view. A ring sweeps out from Ginny. Each deposit within range and in sight with samples left gets a name above it for 30 s. A small tick and a dotted outline mark the patch in the material’s scan colour. A hollow ring on the compass points to each patch while its label shows. One patch stays marked in flight, on the compass and on the map for 2 minutes. The scanner picks the nearest patch of the material the open mission wants, or the nearest patch of any kind. **T** in the onboard camera [tags the deposit](resources.md#resources-window-and-tagging) to keep it on the compass after the scan fades. A live label works even beyond camera range.
+**G** works from any view. A ring sweeps out from Ginny. The scanner looks for [materials Percy has noticed or identified](missions.md#discovering-a-material) with samples left. Clues appear as **Unknown deposit** with a faint neutral dotted outline and tick. Known materials get a name, a coloured outline and tick, and a matching compass ring while highlighted.
+
+Labels last 30 s. The nearest match for an open mission, or the nearest hit if there is no match, lasts 2 minutes. The map marks this patch only if known. **T** in the onboard camera [tags a deposit](resources.md#resources-window-and-tagging) to keep it on the compass after the scan fades. A live label works even beyond camera range.
 
 Each material has a bright **scan colour** of its own (`scanColour` in `materials.json`), since the real colours of the dark sands are nearly the same; the Resources window shows it beside the name. The update counts the finds by material. It recharges for 8 s. Hills, crater walls and the roof of the lava tube hide what is behind them, so a scan from higher up finds more. The Resource scanner reaches 100 m, the Long-range scanner 300 m.
 
-The player is told how it works by an update when it is fitted (`howTo`), its workshop card, and a line on the HUD that stays while a scanner is fitted: G Scan, grayed out while it recharges. Rules in `src/game/scanner.ts`, tuning in `scannerTuning` (`src/config/exploration.ts`), the scene in `src/scene/ResourceScanner.tsx`. The Long-range scanner also outlines deposits in the drone camera, in the same colours (`mineralFilter`). The Resource scanner opens before the first sample mission, at a price the first missions cover after the scoop, because sample missions name no patch.
+The player is told how it works by an update when it is fitted (`howTo`), its workshop card, and a line on the HUD that stays while a scanner is fitted: G Scan, grayed out while it recharges. Rules in `src/game/scanner.ts`, tuning in `scannerTuning` (`src/config/exploration.ts`), the scene in `src/scene/ResourceScanner.tsx`. The Long-range scanner also outlines known deposits in the drone camera, in the same colours (`mineralFilter`). The Resource scanner opens before the first sample mission, at a price the first missions cover after the scoop, because sample missions name no patch.
 
 ## Boost motors
 
@@ -78,8 +80,8 @@ Hold **J**, the right mouse button or the gamepad's left stick pressed in for up
 |  | Drill sampler | `sampler-1` | 30 | 1 hematite nodules | `butte-lookout` | Drills rock and ice, landed or from a low hover. The box holds one more sample. |
 | Sample box | Bigger sample box | `sample-box-1` | 20 |  | `basalt-sand` | Carries 1 extra sample each trip. |
 |  | Double sample box | `sample-box-2` | 30 | 2 river pebbles | `rounded-pebbles` | Carries 2 extra samples each trip: 4 at once with the drill. |
-| Scanner | Resource scanner | `scanner-1` | 5 |  | `backup-cell` | Press G from any view to name the deposits in sight within 100 m, each kind in its own colour. Hills hide what is behind them, so climb first. |
-|  | Long-range scanner | `scanner-2` | 45 | 1 magnetite sand, 1 spherule glass | `ripples` | A new program for the scanner: it reaches 300 m, and the drone camera outlines deposits in their own colours. Percy sends it by radio, so there is no need to wait on the pad. |
+| Scanner | Resource scanner | `scanner-1` | 5 |  | `backup-cell` | Press G to scan within 100 m. Follow Percy's clues to unknown deposits. Known materials show their names and colours. |
+|  | Long-range scanner | `scanner-2` | 45 | 1 magnetite sand, 1 spherule glass | `ripples` | Scan up to 300 m away. The onboard camera outlines known materials in their own colours. Percy sends the update by radio. |
 | Camera | Telephoto lens | `camera-tele` | 22 | 1 spherule glass | `spherule-patch` | Zooms to 4×, so mission photos count from 4 times as far away. |
 |  | Long lens | `camera-2` | 45 | 1 spherule glass, 1 carbonate | `shore-hill` | Zooms to 8×, so mission photos count from 8 times as far away. |
 | Spectrometer | Spectrometer | `spectrometer` | 45 | 1 clay | `quarry-floor` | Reads what a rock is made of: land beside it and press P. |

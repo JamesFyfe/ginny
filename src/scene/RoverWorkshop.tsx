@@ -1,6 +1,6 @@
 import { dustTuning } from '../config/campaign.ts'
 import { panelFactor } from '../game/dust.ts'
-import { storeSlots, storeUnits, tubesFilled } from '../game/lab.ts'
+import { materialFound, storeSlots, storeUnits, tubesFilled } from '../game/lab.ts'
 import { bearingTo, compassPoint } from '../game/compass.ts'
 import { wantedMaterials } from '../game/deposits.ts'
 import { formatPatchMetres, nearestPatch } from '../game/goal.ts'
@@ -458,7 +458,7 @@ function LevelPips({ done, of }: { done: number; of: number }) {
 /** "The nearest is 140 m north-east of Percy." While a mission sends the player to find some, only what to look for. */
 function patchLine(material: string, percy: { x: number; z: number }): string {
   const { live } = useCampaign.getState()
-  if (wantedMaterials(live.missions).includes(material)) return materialById(material)?.hint ?? ''
+  if (!materialFound(live, material) || wantedMaterials(live.missions).includes(material)) return materialById(material)?.hint ?? ''
   const patch = nearestPatch(live, material, percy.x, percy.z)
   if (!patch) return 'Every patch of it is used up.'
   const tool = patch.deposit.tool === 'drill' ? ' It takes the drill.' : ''

@@ -149,7 +149,7 @@
   },
   {
     "id": "basalt-sand",
-    "title": "Basalt sand",
+    "title": "Black sand",
     "stop": 0,
     "holdAt": 1,
     "minutes": 3.5,
@@ -163,11 +163,11 @@
     "upgrades": [
       "scoop-1"
     ],
-    "briefing": "Look for drifts of black grains on the flats. A Resource scanner marks nearby patches (G).",
-    "objective": "Scoop basalt sand and deliver it to Percy.",
+    "briefing": "Percy spotted drifts of black grains on the flats. Look for dark streaks against the red ground. With a scanner fitted, press G to pick them out.",
+    "objective": "Scoop black sand and deliver it to Percy.",
     "shots": [
       {
-        "label": "Scoop some basalt sand (F)",
+        "label": "Scoop the black sand (F)",
         "sample": "scoop",
         "anyPatch": true
       }
@@ -175,8 +175,8 @@
     "sample": {
       "id": "basalt-sand",
       "material": "basalt-sand",
-      "name": "Basalt sand",
-      "result": "Percy found pyroxene, feldspar and a little olivine in the grains."
+      "name": "Black sand",
+      "result": "The grains are crushed basalt. Percy found pyroxene, feldspar and a little olivine in them."
     },
     "insight": 12
   },
@@ -213,7 +213,7 @@
   },
   {
     "id": "spherule-patch",
-    "title": "Spherule patch",
+    "title": "Black beads",
     "stop": 1,
     "holdAt": "butte-east",
     "minutes": 3.5,
@@ -227,11 +227,11 @@
     "upgrades": [
       "scoop-1"
     ],
-    "briefing": "Look for scattered black beads on the flats and around the hills.",
+    "briefing": "Percy's camera picked out clusters of black beads on the flats. Look for them in the sand around the hills too.",
     "objective": "Scoop dark beads and deliver them to Percy.",
     "shots": [
       {
-        "label": "Scoop some dark beads",
+        "label": "Scoop some black beads",
         "sample": "scoop",
         "anyPatch": true
       }
@@ -239,8 +239,8 @@
     "sample": {
       "id": "spherule-glass",
       "material": "spherule-glass",
-      "name": "Spherule glass",
-      "result": "Each bead is a drop of glass that cooled in flight."
+      "name": "Black beads",
+      "result": "The beads are glass spherules. Each drop of molten rock cooled in flight."
     },
     "insight": 20
   },
@@ -299,11 +299,11 @@
     "upgrades": [
       "scoop-1"
     ],
-    "briefing": "Look for patches of small tan stones on and around the hills.",
+    "briefing": "Look for loose tan stones on and around the hills. Percy found the same rounded shapes inside a rock.",
     "objective": "Photograph the pebbles from within 10 m, then scoop some.",
     "shots": [
       {
-        "label": "Photograph river pebbles from within 10 m",
+        "label": "Photograph the pebbles from within 10 m",
         "anyPatch": true,
         "maxRange": 10,
         "orLanded": true,
@@ -311,7 +311,7 @@
         "subjectHeight": 0
       },
       {
-        "label": "Scoop river pebbles",
+        "label": "Scoop the rounded pebbles",
         "sample": "scoop",
         "anyPatch": true
       }
@@ -319,7 +319,7 @@
     "sample": {
       "id": "knoll-pebbles",
       "material": "river-pebbles",
-      "name": "River pebbles",
+      "name": "Rounded pebbles",
       "result": "The pebbles are smooth on all sides and sorted by size. The workshop can extract iron from their coatings."
     },
     "insight": 30
@@ -457,7 +457,7 @@
   },
   {
     "id": "hematite-nodules",
-    "title": "Hematite nodules",
+    "title": "Grey nodules",
     "stop": 3,
     "purpose": [
       "resource",
@@ -469,7 +469,7 @@
     "upgrades": [
       "scoop-1"
     ],
-    "briefing": "Look for grey beads on the crater floor. If Ginny is already inside the crater, start from there. Recharge before the climb back.",
+    "briefing": "Percy spotted grey beads weathering out of the rock on the crater floor. If Ginny is already inside the crater, start from there. Recharge before the climb back.",
     "objective": "Scoop the grey nodules on the crater floor.",
     "shots": [
       {
@@ -481,7 +481,7 @@
     "sample": {
       "id": "hematite-nodules",
       "material": "hematite",
-      "name": "Hematite nodules",
+      "name": "Grey nodules",
       "result": "The nodules are hematite, an iron oxide. Each has grown in layers around a grain."
     },
     "insight": 30
@@ -584,7 +584,7 @@
       "spectrometer",
       "sampler-1"
     ],
-    "briefing": "The hill rises {dist:shore-foot} {dir:shore-foot} of Percy. Look for pale rock on its cap and in the ground around it.",
+    "briefing": "The hill rises {dist:shore-foot} {dir:shore-foot} of Percy. On and around the hilltop, look for pale rock that matches the crust on Percy's core.",
     "objective": "Take a spectrometer reading at the foot of the hill, then drill some pale rock.",
     "shots": [
       {
@@ -596,7 +596,7 @@
         "bytes": 600000
       },
       {
-        "label": "Drill pale carbonate rock",
+        "label": "Drill the pale rock",
         "sample": "drill",
         "anyPatch": true
       }
@@ -604,7 +604,7 @@
     "sample": {
       "id": "carbonate-sample",
       "material": "carbonate",
-      "name": "Carbonate",
+      "name": "Pale rock",
       "result": "The core contains magnesium-rich carbonate. The workshop uses it for camera mounts and radio parts."
     },
     "insight": 60
@@ -624,11 +624,11 @@
     "upgrades": [
       "scoop-1"
     ],
-    "briefing": "Look for black sand along the ripple crests in the dark dunes.",
+    "briefing": "From Percy's mast, the dunes look striped. Look for black grains along the ripple crests.",
     "objective": "Scoop dark sand from the dunes.",
     "shots": [
       {
-        "label": "Scoop black magnetite sand",
+        "label": "Scoop sand from a dark ripple",
         "sample": "scoop",
         "anyPatch": true
       }
@@ -636,7 +636,7 @@
     "sample": {
       "id": "ripple-sand",
       "material": "magnetite",
-      "name": "Magnetite sand",
+      "name": "Dune sand",
       "result": "Percy found magnetite and olivine. The workshop uses magnetite in chargers and motors."
     },
     "insight": 24
@@ -812,11 +812,11 @@
     "upgrades": [
       "sampler-1"
     ],
-    "briefing": "Look for white veins on the canyon floor.",
+    "briefing": "Percy spotted thin white lines crossing the canyon floor. Look for crystals filling cracks in the rock.",
     "objective": "Drill a white vein in the canyon.",
     "shots": [
       {
-        "label": "Drill a white gypsum vein",
+        "label": "Drill a white vein",
         "sample": "drill",
         "anyPatch": true
       }
@@ -824,8 +824,8 @@
     "sample": {
       "id": "gypsum-veins",
       "material": "gypsum",
-      "name": "Gypsum",
-      "result": "The white crystals are calcium sulfate left behind as salty water dried in the cracks."
+      "name": "White crystals",
+      "result": "The white crystals are gypsum. Salty water left this calcium sulfate behind as it dried in the cracks."
     },
     "insight": 16
   },
@@ -1086,8 +1086,8 @@
     "upgrades": [
       "sampler-1"
     ],
-    "briefing": "Look for a line of pale, wrinkled mounds. The largest is {dist:sinter} {dir:sinter} of Percy. The opal is on the mounds and in patches around them.",
-    "objective": "Land on the largest mound, photograph the surface, and drill some opal.",
+    "briefing": "Look for a line of pale, wrinkled mounds. The largest is {dist:sinter} {dir:sinter} of Percy. The crust in Percy's close-up also covers patches of ground between the mounds.",
+    "objective": "Land on the largest mound, photograph the surface, and drill the pale crust.",
     "shots": [
       {
         "label": "Land and photograph the wrinkled surface",
@@ -1097,7 +1097,7 @@
         "bytes": 1600000
       },
       {
-        "label": "Drill pale opal",
+        "label": "Drill the pale crust",
         "sample": "drill",
         "anyPatch": true
       }
@@ -1105,7 +1105,7 @@
     "sample": {
       "id": "sinter-silica",
       "material": "opal",
-      "name": "Opal",
+      "name": "Pale crust",
       "result": "The core contains thin, rippled layers of opal. The workshop can use it for lenses."
     },
     "insight": 50
@@ -1145,7 +1145,7 @@
   },
   {
     "id": "olivine-sand",
-    "title": "Olivine sand",
+    "title": "Green sand",
     "stop": 8,
     "purpose": [
       "resource",
@@ -1157,11 +1157,11 @@
     "upgrades": [
       "scoop-1"
     ],
-    "briefing": "Look for dark green sand between the lava flows.",
+    "briefing": "Percy found pockets of sand between the lava flows. Look for dark green grains against the black rock.",
     "objective": "Scoop green sand between the lava flows.",
     "shots": [
       {
-        "label": "Scoop green olivine sand",
+        "label": "Scoop the green sand",
         "sample": "scoop",
         "anyPatch": true
       }
@@ -1169,7 +1169,7 @@
     "sample": {
       "id": "olivine-sand",
       "material": "olivine-sand",
-      "name": "Olivine sand",
+      "name": "Green sand",
       "result": "The sand contains fresh green olivine crystals from cooling lava."
     },
     "insight": 16
@@ -1289,7 +1289,7 @@
   },
   {
     "id": "dim-eye",
-    "title": "Ice underground",
+    "title": "Under the skylights",
     "stop": 9,
     "purpose": [
       "story",
@@ -1303,10 +1303,10 @@
       "sampler-1"
     ],
     "briefing": "Enter the second skylight {dist:middle-eye} {dir:middle-eye} of Percy. Follow the tube {dist:middle-eye>dim-eye} {dir:middle-eye>dim-eye} to the pale patch. Fly slowly past it to see how the bright band changes.",
-    "objective": "Sweep the tube floor with the radar, then land and drill the ice.",
+    "objective": "Sweep the tube floor with the radar, then land and drill a pale patch.",
     "shots": [
       {
-        "label": "Map the ice thickness with radar",
+        "label": "Map the bright band with radar",
         "site": "dim-eye",
         "radius": 40,
         "minAgl": 1,
@@ -1319,7 +1319,7 @@
         "bytes": 900000
       },
       {
-        "label": "Drill an ice patch in the tube",
+        "label": "Drill a pale patch in the tube",
         "sample": "drill",
         "anyPatch": true
       }
@@ -1327,7 +1327,7 @@
     "sample": {
       "id": "dim-eye-ice",
       "material": "ice",
-      "name": "Water ice",
+      "name": "Pale core",
       "result": "The core contains water ice, perchlorates, sulfates and traces of organic molecules."
     },
     "insight": 60

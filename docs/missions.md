@@ -34,6 +34,20 @@ When a target needs directions, the briefing says what the thing looks like, the
 - Percy near the mission area is a landmark. Canyon floor missions use Percy at the mouth or on the rim: the walls hide the floor ([map.md](map.md#the-canyon)).
 - Playtest: decide whether a late hint is needed if the player lingers in the search area. None is built yet.
 
+### Discovering a material
+
+For a step marked `anyPatch`, describe the texture, colour and landscape in the briefing. Give the player a way to spot the patch without a scanner. Keep mineral names for the findings report when the identity is still a mystery. In **Black sand**, Percy spots dark drifts on the flats. Ginny can scoop any of them. The lab identifies the grains as basalt.
+
+| What Percy knows | What **G** shows |
+| --- | --- |
+| No observation or sample | Nothing. Ginny can still collect a visible patch with **F**. |
+| A clue from the drive or an open patch mission | A faint neutral dotted circle, a tick and **Unknown deposit**. The player can press **T** in the onboard camera to keep a waypoint. |
+| A sample has been identified | The material name, a coloured circle and tick, and a compass ring while the scan lasts. The priority patch also appears on the map if known. |
+
+A briefing gives the scanner a clue as soon as the mission opens, even if a photo or reading comes first. The clue lasts through delivery and analysis. A find with `noticed` in `src/content/finds.json` can give the same clue earlier. A find with `material` means Percy already collected a sample. Extra samples Ginny finds independently are identified on handover. Recognition survives spending or discarding the last unit.
+
+A fixed-site step still has its usual directions. **The oldest mud** requires a core from the crater wall, so opening it does not highlight unrelated clay deposits. The lab result teaches the scanner to find clay.
+
 ### Urgent missions
 
 Things that happen on Percy's drive and want Ginny now: Percy needs help, or something worth seeing will not last. Built: the rescues Stuck on the ramp and Dusty cameras, the fleeting Dust devil, A picture of home and Phobos crosses the sun, and the lasting A new crater. Planned: the storm front (below).
@@ -147,7 +161,7 @@ Rules in `src/game/radar.ts`, what is underground in `src/game/survey.ts`, surve
 | Survey | Mission | What she follows |
 | --- | --- | --- |
 | `polygon-ice` | Cracked ground | The edge of a sheet of ice about 7.5 m down, all the way round (about 300 m), so it can be joined anywhere and flown either way. It wanders off the shape of the cracked ground |
-| `tube-ice` | Ice underground | About 60 m of the tube's floor. The ice is thickest at the patch she drills |
+| `tube-ice` | Under the skylights | About 60 m of the tube's floor. The ice is thickest at the patch she drills |
 | `foothills-hollows` | Through the lava | Four hollow tubes of about 50 m, weaving across Percy's planned track, which is dashed on the ground meanwhile. Solid rock between them |
 
 ### Clips
@@ -200,7 +214,7 @@ Percy is parked beside the landing pad, and Ginny starts on the ground next to i
 | Percy's pad | `land-on-pad` | Land on Percy's pad with at least 80% charge or charge to 80% after landing |  | 5 |
 | Lines in the sand | `ventifacts` | Photograph both dark lines in order, at least 20 m up and within 35 m of each line |  | 18 |
 | Spare cell | `backup-cell` | Fit the Backup cell |  | 0 |
-| Basalt sand | `basalt-sand` | Scoop basalt sand; analysis: basalt sand | Sample scoop | 12 |
+| Black sand | `basalt-sand` | Scoop black grains from the flats. Percy identifies basalt sand | Sample scoop | 12 |
 
 ## 1 · The flats: What happened to this ground?
 
@@ -209,9 +223,9 @@ About 370 m north-west of the pad. Percy stops short of the butte until Ginny ha
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
 | Scout Percy's path | `route-bend` | South route; North route |  | 22 |
-| Spherule patch | `spherule-patch` | Scoop the beads; analysis: spherule glass | Sample scoop | 20 |
+| Black beads | `spherule-patch` | Scoop black beads. Percy identifies spherule glass | Sample scoop | 20 |
 | The black boulder | `float-rock` | Hover low to clear its foot; Photograph the boulder from within 10 m |  | 18 |
-| Rounded pebbles | `rounded-pebbles` | Photograph any pebble patch from within 10 m; Scoop some pebbles; analysis: river pebbles | Sample scoop, find `pebbles` | 30 |
+| Rounded pebbles | `rounded-pebbles` | Photograph any patch of tan stones from within 10 m and scoop some. Percy identifies river pebbles | Sample scoop, find `pebbles` | 30 |
 
 ## 2 · The hills: Did water ever flow here?
 
@@ -230,7 +244,7 @@ A descent into a bowl and a climb out. Percy parks on the lip; the wall is in st
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
 | The crater wall | `wall-strata` | Cliff under the rim, talus slope and lower slope, from within 30 m each, in any order; then land on the crater bench (advice, not a step) |  | 30 |
-| Hematite nodules | `hematite-nodules` | Scoop the nodules; analysis: hematite nodules | Sample scoop | 30 |
+| Grey nodules | `hematite-nodules` | Scoop grey beads on the crater floor. Percy identifies hematite | Sample scoop | 30 |
 | The oldest mud | `quarry-floor` | Hover low to clear the dust; Drill the bed at the foot of the wall; analysis: crater wall mudstone | Drill sampler | 45 |
 | Dust devil | `dust-devil` | **Urgent.** Whole column; Low close-up (6 s clip) | find `dust-devil` | 24 |
 
@@ -240,8 +254,8 @@ The Shore hill, a tall layered remnant: clay at its foot, carbonate on its cap. 
 
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
-| The lake's edge | `shore-hill` | Reading at the foot; Drill pale carbonate; analysis: carbonate | Spectrometer, Drill sampler, find `shore-carbonate` | 60 |
-| Dark dunes | `ripples` | Scoop the dark sand; analysis: magnetite sand | Sample scoop | 24 |
+| The lake's edge | `shore-hill` | Take a reading at the foot and drill pale rock. Percy identifies carbonate | Spectrometer, Drill sampler, find `shore-carbonate` | 60 |
+| Dark dunes | `ripples` | Scoop sand from a dark ripple. Percy identifies magnetite | Sample scoop | 24 |
 
 ## 5 · The delta: Did the mud keep anything?
 
@@ -260,7 +274,7 @@ The set piece. At least two flights up the canyon, charging on the sand bar. Per
 | The canyon mouth | `the-gate` | Entrance walls |  | 32 |
 | A way up | `stair-scout` | Marker on the ramp middle; Marker at the ramp top | Winch | 26 |
 | The river, layer by layer | `canyon-section` | Land on the sand bar; Lowest beds (5–30 m); Middle beds (35–60 m); Top beds (70–110 m) |  | 55 |
-| White veins | `gypsum-veins` | Drill a gypsum vein; analysis: gypsum | Drill sampler | 16 |
+| White veins | `gypsum-veins` | Drill a white vein. Percy identifies gypsum | Drill sampler | 16 |
 | The rock tower | `the-temple` | Reading on the cap | Spectrometer | 30 |
 | Percy on the ramp | `percy-stair` | Percy on the ramp (8 s clip) |  | 18 |
 | Stuck on the ramp | `stuck-stair` | **Urgent.** Front-left wheel (6 s clip, up to 6 m); Rear view; Front view (10 m or higher) | find `stuck-stair` | 0 |
@@ -281,9 +295,9 @@ Long exposed flights; storms matter here.
 
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
-| The hot springs | `sinter-texture` | Close-up of the sinter; Drill the sinter; analysis: opal | Drill sampler | 50 |
+| The hot springs | `sinter-texture` | Photograph the largest mound and drill pale crust. Percy identifies opal | Drill sampler | 50 |
 | The tone | `the-tone` | Listen among the brown stones; Listen among the green stones | find `the-tone` | 40 |
-| Olivine sand | `olivine-sand` | Scoop the olivine sand; analysis: olivine sand | Sample scoop | 16 |
+| Green sand | `olivine-sand` | Scoop green sand between lava flows. Percy identifies olivine | Sample scoop | 16 |
 | Cracked ground | `polygons` | Follow the edge of the ice (radar, 3–20 m) | Ground radar | 32 |
 | Phobos crosses the sun | `phobos-sun` | **Urgent.** From the ground, Phobos on the sun (6 s clip) | find `phobos-sun`, from stop 8 on | 30 |
 
@@ -294,7 +308,7 @@ Flying inside the tube between skylights, charging in their light.
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
 | Warm skylights | `warm-skylights` | Probe in the first skylight; Probe in the second skylight; Land by Percy (at night) | Winch, Landing light | 50 |
-| Ice underground | `dim-eye` | Find the thickest ice (radar, 1–9 m); Drill the ice; analysis: water ice | Ground radar, Drill sampler | 60 |
+| Under the skylights | `dim-eye` | Map the bright band with radar from 1–9 m up and drill a pale patch. Percy identifies water ice | Ground radar, Drill sampler | 60 |
 | The cave-in | `the-choke` | The cave-in |  | 45 |
 | Three ears | `three-ears` | Microphone to the north; Microphone to the south; Microphone to the east | Winch | 40 |
 | Through the lava | `foothills-scout` | Trace the hollows (radar, 3–15 m) | Ground radar | 28 |

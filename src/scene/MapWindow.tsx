@@ -4,7 +4,6 @@ import { depositById } from '../config/deposits.ts'
 import { exploreTuning, mapImageTuning } from '../config/exploration.ts'
 import { inputTuning } from '../config/tuning.ts'
 import { mapLabels, mapLayout, plan, routeStops, type PlanPoint } from '../config/map.ts'
-import { depositRemaining } from '../game/deposits.ts'
 import { exploreGrid, exploredShare, isExplored } from '../game/explored.ts'
 import { focusedSearchArea } from '../game/finding.ts'
 import { focusedMission, missions } from '../game/mission.ts'
@@ -12,6 +11,7 @@ import { mapFromGamepad } from '../game/input.ts'
 import { toneBearings } from '../game/toneBearings.ts'
 import { roverPose } from '../game/rover.ts'
 import { goalPatch, liveGoal } from '../game/goal.ts'
+import { materialFound } from '../game/lab.ts'
 import { materialName, materialScanColour } from '../game/materials.ts'
 import { liveWaypoints, waypointColor, waypointKey, waypointLabel, waypointPoint } from '../game/waypoints.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -107,7 +107,8 @@ function WaypointList() {
       ) : (
         list.map((item) => {
           const deposit = 'deposit' in item ? depositById(item.deposit) : undefined
-          const name = deposit ? `${waypointLabel(item)} · ${deposit.label}` : waypointLabel(item)
+          const label = waypointLabel(item, live)
+          const name = deposit && materialFound(live, deposit.material) ? `${label} · ${deposit.label}` : label
           return (
             <span key={waypointKey(item)} className="map-waypoint" style={{ ['--waypoint' as string]: waypointColor(item.color) }}>
               {name}
@@ -343,8 +344,8 @@ function MapCanvas() {
       }
 
       // The last Resource scanner pulse: a ring round the deposit it marked, in the material's colour.
-      const hit = markedScanHit(useScanner.getState())
-      if (hit && depositRemaining(live, hit.deposit)) {
+      const hit = markedScanHit(useScanner.getState(), live)
+      if (hit) {
         const p = toScreen(hit.deposit.x, hit.deposit.z)
         ctx.beginPath()
         ctx.arc(p.x, p.y, 7, 0, Math.PI * 2)

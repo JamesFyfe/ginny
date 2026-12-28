@@ -73,7 +73,7 @@ export function ResourcesPanel() {
     <ul className="resources-list">
       {materials.map((def) => {
         const found = materialFound(live, def.id)
-        // Tagged from the camera (T): named and described, but not found until a sample is analysed.
+        // Older saves may have named materials through a camera tag.
         const known = materialIdentified(live, def.id, found)
         const count = live.store[def.id] ?? 0
         // Nothing hints at the one that cannot be looked for.

@@ -26,7 +26,8 @@ describe('the tip at a resource', () => {
   const scooped: Campaign = { ...createCampaign(), owned: ['scoop-1'] }
 
   it('says F on a deposit exactly when F would work: landed for the scoop, hovering low too for the drill', () => {
-    expect(sampleTip(scooped, landedAt(glass))).toEqual({ ready: true, tool: 'scoop', name: 'Spherule glass' })
+    expect(sampleTip(scooped, landedAt(glass))).toEqual({ ready: true, tool: 'scoop', name: 'Unknown deposit' })
+    expect(sampleTip({ ...scooped, analysed: ['spherule-glass'] }, landedAt(glass))?.name).toBe('Spherule glass')
     expect(takeSampleNow(scooped, landedAt(glass)).carried).toHaveLength(1)
     const hover = { ...landedAt(glass), grounded: false, airborne: true, agl: 0.4 }
     // Only landing is left: nothing to say. A missing tool still is, from the air too.
@@ -34,7 +35,7 @@ describe('the tip at a resource', () => {
     expect(sampleTip(createCampaign(), hover)?.ready).toBe(false)
     const vein = depositById('gate-gypsum') as Deposit
     const drilled: Campaign = { ...scooped, owned: ['scoop-1', 'sampler-1'] }
-    expect(sampleTip(drilled, { ...landedAt(vein), grounded: false, airborne: true, agl: 0.4 })).toEqual({ ready: true, tool: 'drill', name: 'Gypsum' })
+    expect(sampleTip(drilled, { ...landedAt(vein), grounded: false, airborne: true, agl: 0.4 })).toEqual({ ready: true, tool: 'drill', name: 'Unknown deposit' })
     // Too high, too far, sampled out or crashed: nothing to say.
     expect(sampleTip(scooped, { ...hover, agl: 5 })).toBeNull()
     expect(sampleTip(scooped, landedAt({ x: glass.x + glass.radius + 2, z: glass.z }))).toBeNull()
@@ -45,7 +46,7 @@ describe('the tip at a resource', () => {
   it('says what is missing: the tool, or room in the box', () => {
     expect(sampleTip(createCampaign(), landedAt(glass))).toEqual({
       ready: false,
-      name: 'Spherule glass',
+      name: 'Unknown deposit',
       message: 'Needs the Sample scoop. Fit it in the workshop.',
     })
     const full = sampleTip({ ...scooped, carried: [box, box, box, box] }, landedAt(glass))
@@ -67,7 +68,7 @@ describe('the tip at a resource', () => {
       [],
     ).states
     const campaign: Campaign = { ...scooped, missions: missionStates }
-    expect(sampleTip(campaign, landedAt(sites['basalt-sand']))).toEqual({ ready: true, tool: 'scoop', name: 'Basalt sand' })
+    expect(sampleTip(campaign, landedAt(sites['basalt-sand']))).toEqual({ ready: true, tool: 'scoop', name: 'Black sand' })
     // Any other patch of it does for the mission too, and is used up by it.
     const drift = depositById('pad-drift') as Deposit
     const taken = takeSampleNow(campaign, landedAt(drift))
@@ -84,7 +85,7 @@ describe('the tip at a resource', () => {
     expect(takeSampleNow(campaign, landedAt(glass)).carried[0]).toMatchObject({ missionId: '', depositId: glass.id })
     expect(sampleTip({ ...campaign, carried: [box, box, box, box] }, landedAt(sites['basalt-sand']))).toMatchObject({
       ready: false,
-      name: 'Basalt sand',
+      name: 'Black sand',
       message: expect.stringMatching(/Hands full/),
     })
   })

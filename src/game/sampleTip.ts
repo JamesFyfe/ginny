@@ -6,7 +6,7 @@
  */
 import { equipContext, shutterHit, type Campaign } from './campaign.ts'
 import { depositInView, judgeDeposit } from './deposits.ts'
-import { materialName } from './materials.ts'
+import { depositName } from './lab.ts'
 import { missionTuning } from '../config/campaign.ts'
 import { judgeShot, missions, openMissions, openShots, type ShutterContext } from './mission.ts'
 
@@ -23,7 +23,7 @@ export function sampleTip(campaign: Campaign, shutter: ShutterContext): SampleTi
   const ctx = equipContext(campaign, shutter)
   const deposit = depositInView(ctx.x, ctx.z)
   const verdict = deposit ? judgeDeposit(campaign, deposit, ctx) : null
-  if (deposit && verdict?.ok) return { ready: true, tool: deposit.tool, name: materialName(deposit.material) }
+  if (deposit && verdict?.ok) return { ready: true, tool: deposit.tool, name: depositName(campaign, deposit.material) }
 
   // Not now, even with her feet down. With every tool and an empty box, would it work from here? Then only those are in the way.
   const low = ctx.airborne && ctx.agl <= missionTuning.sampleReachAgl
@@ -39,5 +39,5 @@ export function sampleTip(campaign: Campaign, shutter: ShutterContext): SampleTi
   }
   if (!deposit || !judgeDeposit(campaign, deposit, equipped).ok) return null
   const refusal = judgeDeposit(campaign, deposit, landed)
-  return refusal.ok ? null : { ready: false, name: materialName(deposit.material), message: refusal.message }
+  return refusal.ok ? null : { ready: false, name: depositName(campaign, deposit.material), message: refusal.message }
 }

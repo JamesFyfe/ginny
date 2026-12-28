@@ -293,7 +293,7 @@ function waypointMarks(live: Campaign, x: number, z: number) {
         bearing: bearingTo(x, z, at.x, at.z),
         metres: Math.hypot(at.x - x, at.z - z),
         color: waypointColor(item.color),
-        label: waypointLabel(item),
+        label: waypointLabel(item, live),
       },
     ]
   })

@@ -127,7 +127,7 @@ describe('T in the onboard camera', () => {
     expect(set.waypoints).toEqual([{ x: spot.x, z: spot.z, color: 0 }])
     expect(set.identified).toEqual([])
     expect(set.hint).toMatch(/^Waypoint set, \d+ m away\.$/)
-    expect(waypointLabel(set.waypoints[0])).toBe('Waypoint 1')
+    expect(waypointLabel(set.waypoints[0], set)).toBe('Waypoint 1')
     const off = tagDeposit(set, bare)
     expect(off.waypoints).toEqual([])
     expect(off.hint).toBe('Waypoint 1: waypoint removed.')
@@ -159,37 +159,36 @@ describe('T in the onboard camera', () => {
     const beside = lookDown(glass.x + glass.radius + 2, glass.z, 12, Math.PI / 2)
     const tagged = tagDeposit(createCampaign(), beside)
     expect(tagged.waypoints).toEqual([{ deposit: glass.id, color: 0 }])
-    expect(waypointLabel(tagged.waypoints[0])).toBe('Spherule glass')
+    expect(waypointLabel(tagged.waypoints[0], tagged)).toBe('Unknown deposit')
     expect(tagDeposit(tagged, beside).waypoints).toEqual([])
     const beyond = { ...beside, x: glass.x + glass.radius + waypointTuning.snapMetres + 1 }
     expect(judgeTag(createCampaign(), beyond).kind).toBe('ground')
   })
 
   it('names a scan near the reticle beyond camera range and keeps the tag when the label fades', () => {
-    const campaign = createCampaign()
+    const campaign = { ...createCampaign(), store: { [glass.material]: 1 } }
     const view = viewOf(glass, 150)
     const near = { ...view, dx: Math.sin(0.03), dy: view.dy * Math.cos(0.03), dz: view.dz * Math.cos(0.03) }
     const scanned = new Set([glass.id])
     expect(judgeTag(campaign, near).kind).toBe('ground')
     const tagged = tagDeposit(campaign, near, scanned)
     expect(tagged.waypoints).toEqual([{ deposit: glass.id, color: 0 }])
-    expect(tagged.identified).toContain(glass.material)
-    expect(liveWaypoints(tagged).map(waypointLabel)).toEqual(['Spherule glass'])
+    expect(liveWaypoints(tagged).map((item) => waypointLabel(item, tagged))).toEqual(['Spherule glass'])
     expect(tagDeposit(tagged, near).waypoints).toEqual([])
     expect(judgeTag({ ...campaign, deposits: { [glass.id]: 1 } }, near, scanned).kind).toBe('ground')
     expect(judgeTag(campaign, { ...view, dx: 0.2, dz: view.dz * Math.sqrt(0.96) }, scanned).kind).toBe('ground')
   })
 
-  it('marks the ground at a deposit too far to make out, and says how to name it', () => {
+  it('marks the ground at a deposit too far to make out, and says how to tag it', () => {
     const campaign = createCampaign()
     const far = judgeTag(campaign, viewOf(glass, 150))
     expect(far).toMatchObject({ kind: 'ground', unnamed: 100 })
     if (far.kind !== 'ground') throw new Error('no ground')
     expect(Math.hypot(far.x - glass.x, far.z - glass.z)).toBeLessThan(5)
-    expect(tagDeposit(campaign, viewOf(glass, 150)).hint).toMatch(/Get within 100 m to name the material/)
+    expect(tagDeposit(campaign, viewOf(glass, 150)).hint).toMatch(/Get within 100 m to tag the deposit/)
     // Zooming in is only offered with a camera that can.
     const zooms = { ...campaign, owned: [...campaign.owned, 'camera-tele'] }
-    expect(tagDeposit(zooms, viewOf(glass, 150)).hint).toMatch(/Get within 100 m or zoom in to name the material/)
+    expect(tagDeposit(zooms, viewOf(glass, 150)).hint).toMatch(/Get within 100 m or zoom in to tag the deposit/)
     expect(judgeTag(campaign, viewOf(glass, 150, 15, 2))).toEqual({ kind: 'deposit', deposit: glass })
   })
 
@@ -206,18 +205,19 @@ describe('T in the onboard camera', () => {
     expect(judgeTag(campaign, viewOf(glass, 60)).kind).toBe('ground')
   })
 
-  it('identifies the material without finding it, sets a waypoint, and T again removes it', () => {
+  it('keeps a tag anonymous until analysis, and T again removes it', () => {
     const campaign = createCampaign()
     const tagged = tagDeposit(campaign, viewOf(glass, 60))
     expect(tagged.waypoints).toEqual([{ deposit: glass.id, color: 0 }])
-    expect(tagged.identified).toEqual([glass.material])
-    expect(tagged.hint).toMatch(/New material: Spherule glass/)
+    expect(tagged.identified).toEqual([])
+    expect(tagged.hint).toBe('Unknown deposit. Waypoint set.')
+    expect(waypointLabel(tagged.waypoints[0], { ...tagged, analysed: ['spherule-glass'] })).toBe('Spherule glass')
     expect(tagged.hintId).toBe(campaign.hintId + 1)
     expect(materialFound(tagged, glass.material)).toBe(false)
-    expect(materialIdentified(tagged, glass.material, false)).toBe(true)
+    expect(materialIdentified(tagged, glass.material, false)).toBe(false)
     const again = tagDeposit(tagged, viewOf(glass, 60))
     expect(again.waypoints).toEqual([])
-    expect(again.identified).toEqual([glass.material])
+    expect(again.identified).toEqual([])
     expect(again.hint).toMatch(/waypoint removed/)
   })
 
@@ -241,7 +241,8 @@ describe('T in the onboard camera', () => {
 
 describe('Multispectral filter outlines', () => {
   it('outlines deposits in range and ahead, not those sampled out', () => {
-    const campaign = createCampaign()
+    expect(filterOutlines(createCampaign(), viewOf(glass, 60))).not.toContain(glass)
+    const campaign = { ...createCampaign(), analysed: ['spherule-glass'] }
     expect(filterOutlines(campaign, viewOf(glass, 60)).map((deposit) => deposit.id)).toContain(glass.id)
     expect(filterOutlines(campaign, viewOf(glass, 150)).map((deposit) => deposit.id)).not.toContain(glass.id)
     expect(filterOutlines(campaign, viewOf(glass, 150, 15, 2)).map((deposit) => deposit.id)).toContain(glass.id)

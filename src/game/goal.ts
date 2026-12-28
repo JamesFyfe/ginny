@@ -7,7 +7,7 @@ import { deposits as allDeposits, type Deposit } from '../config/deposits.ts'
 import { workshopTuning } from '../config/workshop.ts'
 import type { Campaign } from './campaign.ts'
 import { depositRemaining, wantedMaterials, type DepositState } from './deposits.ts'
-import { sampleMaterial } from './lab.ts'
+import { materialFound, sampleMaterial, type MaterialHistory } from './lab.ts'
 import { materialName } from './materials.ts'
 import { availableUpgrades, buyCheck, comingTools, missingMaterials, toolsFor, upgrades, type ShopState, type UpgradeDef } from './upgrades.ts'
 
@@ -87,12 +87,12 @@ export function nearestPatch(
  * counting what is in the box and the lab. Null when nothing is missing, or Ginny has no
  * tool for it yet. A material the mission sends the player to find is left for them to find.
  */
-export function goalPatch(campaign: DepositState & Pick<Campaign, 'owned'>, goal: UpgradeGoal | null, x: number, z: number): Patch | null {
+export function goalPatch(campaign: MaterialHistory & DepositState & Pick<Campaign, 'owned'>, goal: UpgradeGoal | null, x: number, z: number): Patch | null {
   const tools = toolsFor(campaign.owned)
   const toFind = wantedMaterials(campaign.missions)
   let best: Patch | null = null
   for (const need of goal?.needs ?? []) {
-    if (need.have + need.coming >= need.need || toFind.includes(need.material)) continue
+    if (need.have + need.coming >= need.need || toFind.includes(need.material) || !materialFound(campaign, need.material)) continue
     const patch = nearestPatch(campaign, need.material, x, z)
     if (patch && tools.includes(patch.deposit.tool) && (!best || patch.metres < best.metres)) best = patch
   }

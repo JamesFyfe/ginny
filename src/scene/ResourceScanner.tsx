@@ -7,8 +7,9 @@ import { terrainTuning } from '../config/tuning.ts'
 import { workshopTuning } from '../config/workshop.ts'
 import { depositRemaining, depositSubject } from '../game/deposits.ts'
 import { goalPatch, liveGoal } from '../game/goal.ts'
+import { unknownDeposit } from '../game/lab.ts'
 import { materialName, materialScanColour } from '../game/materials.ts'
-import { pulseScanner, type ScanHit } from '../game/scanner.ts'
+import { pulseScanner, scanDiscovery, type ScanHit } from '../game/scanner.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { workshopUpgrades } from '../state/sandbox.ts'
@@ -109,8 +110,11 @@ function DepositMarker({ deposit, hit }: { deposit: Deposit; hit?: ScanHit }) {
   const sprite = useRef<Sprite>(null)
   const line = useRef<MeshBasicMaterial>(null)
   const at = depositSubject(deposit)
-  const color = materialScanColour(deposit.material)
-  const label = scanLabel(hit ? materialName(deposit.material) : '', color)
+  const discovery = useCampaign((state) => scanDiscovery(state.live, deposit.material))
+  const known = discovery === 'known'
+  const color = known ? materialScanColour(deposit.material) : scannerTuning.unknownColor
+  const nameText = known ? materialName(deposit.material) : unknownDeposit
+  const label = scanLabel(hit ? nameText : '', color)
   const lift = hit ? scannerTuning.labelLiftPixels / scannerTuning.labelPixels : 0
   const scanned = hit != null
   const outline = useMemo(() => scanned ? scanOutline(deposit) : null, [scanned, deposit])
@@ -124,10 +128,10 @@ function DepositMarker({ deposit, hit }: { deposit: Deposit; hit?: ScanHit }) {
     const now = realSeconds()
     const opacity = hit ? scanOpacity(pulse, hit, now) : 1
     // A scan replaces the workshop pointer at the same patch.
-    group.visible = opacity > 0 && depositRemaining(useCampaign.getState().live, deposit) &&
+    group.visible = discovery !== 'hidden' && opacity > 0 && depositRemaining(useCampaign.getState().live, deposit) &&
       (hit != null || !pulse.hits.some((find) => find.deposit === deposit && scanOpacity(pulse, find, now) > 0))
     if (!group.visible) return
-    if (line.current) line.current.opacity = scannerTuning.outline.opacity * opacity
+    if (line.current) line.current.opacity = (known ? scannerTuning.outline.opacity : scannerTuning.unknownOutlineOpacity) * opacity
     name.material.opacity = opacity
     const pixel = 2 / (size.height * camera.projectionMatrix.elements[5])
     const high = pixel * (hit ? scannerTuning.labelPixels : scannerTuning.pointerPixels)

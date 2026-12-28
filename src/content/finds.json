@@ -1,8 +1,8 @@
 [
   { "id": "route-split", "text": "Percy has stopped at the fork below the butte." },
-  { "id": "pebbles", "text": "Percy ground through the surface of a rock and found rounded pebbles inside." },
-  { "id": "shore-carbonate", "text": "Percy's core has a pale crust of carbonate." },
-  { "id": "sinter-texture", "text": "Percy's close-up shows fine, wrinkled layers in the pale rock." },
+  { "id": "pebbles", "text": "Percy ground through the surface of a rock and found rounded pebbles inside.", "noticed": "river-pebbles" },
+  { "id": "shore-carbonate", "text": "Percy found a pale crust on a core from the shore.", "noticed": "carbonate" },
+  { "id": "sinter-texture", "text": "Percy's close-up shows fine, wrinkled layers in the pale rock.", "noticed": "opal" },
   { "id": "the-tone", "text": "Percy's microphone picked up a faint tone every few seconds between laser clicks." },
   { "id": "tone-summit", "text": "The tone is strongest towards the summit of the volcano." },
   { "id": "olivine-sand", "text": "Percy found green olivine crystals in the rock.", "material": "olivine-sand" },

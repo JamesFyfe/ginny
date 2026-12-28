@@ -4,6 +4,7 @@ import { depositDistance } from '../config/deposits.ts'
 import type { Campaign } from '../game/campaign.ts'
 import { bearingTo } from '../game/compass.ts'
 import { depositRemaining, type DepositState } from '../game/deposits.ts'
+import { materialFound, type MaterialHistory } from '../game/lab.ts'
 import { materialName, materialScanColour } from '../game/materials.ts'
 import type { ScanHit } from '../game/scanner.ts'
 
@@ -47,7 +48,7 @@ export function activeScanIds(pulse: ScanPulse, now = realSeconds()): Set<string
 /** Follow each label's fade on the dial. A tag replaces its scan mark with a waypoint. */
 export function scanCompassMarks(
   pulse: ScanPulse,
-  live: DepositState & Pick<Campaign, 'waypoints'>,
+  live: MaterialHistory & DepositState & Pick<Campaign, 'waypoints'>,
   x: number,
   z: number,
   now = realSeconds(),
@@ -55,7 +56,7 @@ export function scanCompassMarks(
   return pulse.hits.flatMap((hit) => {
     const { deposit } = hit
     const opacity = scanOpacity(pulse, hit, now)
-    if (!opacity || !depositRemaining(live, deposit)) return []
+    if (!opacity || !depositRemaining(live, deposit) || !materialFound(live, deposit.material)) return []
     if (live.waypoints.some((item) => 'deposit' in item && item.deposit === deposit.id)) return []
     return [{
       id: deposit.id,
@@ -70,9 +71,10 @@ export function scanCompassMarks(
 }
 
 /** The one find a pulse marks on the map (pulseScanner puts it first). */
-export function markedScanHit(pulse: ScanPulse, now = realSeconds()): ScanHit | null {
+export function markedScanHit(pulse: ScanPulse, live: MaterialHistory & DepositState, now = realSeconds()): ScanHit | null {
   const hit = pulse.hits[0]
-  return hit && scanOpacity(pulse, hit, now) > 0 ? hit : null
+  if (!hit || scanOpacity(pulse, hit, now) <= 0) return null
+  return materialFound(live, hit.deposit.material) && depositRemaining(live, hit.deposit) ? hit : null
 }
 
 /** A hit's marker colour: its material's scan colour. */

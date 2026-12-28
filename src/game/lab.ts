@@ -79,16 +79,27 @@ export function discardMaterial(campaign: Campaign, material: string, count = 1)
   return { ...campaign, store }
 }
 
+export type MaterialHistory = Pick<Campaign, 'store' | 'analysed' | 'depositsAnalysed' | 'finds'>
+
+const analysedMaterials = new Map(missions.flatMap(({ sample }) => sample ? [[sample.id, sample.material] as const] : []))
+
 /**
  * Whether the player has come across a material: it is in the store, or a sample
  * or find of it has been analysed or kept. The Resources window shows the rest as
  * silhouettes.
  */
-export function materialFound(campaign: Pick<Campaign, 'store' | 'analysed' | 'depositsAnalysed' | 'finds'>, id: string): boolean {
+export function materialFound(campaign: MaterialHistory, id: string): boolean {
   if ((campaign.store[id] ?? 0) > 0) return true
-  if (campaign.analysed.some((sampleId) => missions.some((def) => def.sample?.id === sampleId && def.sample.material === id))) return true
+  if (campaign.analysed.some((sampleId) => analysedMaterials.get(sampleId) === id)) return true
   if (campaign.depositsAnalysed.some((depositId) => depositById(depositId)?.material === id)) return true
   return campaign.finds.some((findId) => finds.some((find) => find.id === findId && find.material === id))
+}
+
+export const unknownDeposit = 'Unknown deposit'
+
+/** A sighting or camera tag alone cannot name a material. */
+export function depositName(campaign: MaterialHistory, material: string): string {
+  return materialFound(campaign, material) ? materialName(material) : unknownDeposit
 }
 
 /**
@@ -188,7 +199,9 @@ export function handOver(campaign: Campaign): Campaign {
     startedAt: campaign.absSeconds,
     readyAt: campaign.absSeconds + (item.depositId ? 0 : duration),
   }))
-  const names = (items: readonly Analysis[]) => items.map((item) => sampleName(item.sampleId).toLowerCase()).join(' and the ')
+  const names = (items: readonly Analysis[]) => items
+    .map((item) => (item.depositId ? materialName(item.sampleId) : sampleName(item.sampleId)).toLowerCase())
+    .join(' and the ')
   const stored = started.filter((item) => item.depositId)
   const analysing = started.filter((item) => !item.depositId)
   const line = [
@@ -284,7 +297,7 @@ export function completeIfReady(campaign: Campaign, def: MissionDef): Campaign {
   return payIfReady(campaign, def).campaign
 }
 
-/** completeIfReady, with the award line ("Spherule patch complete. Insight +26.") or '' when nothing paid. */
+/** completeIfReady, with the award line ("Black beads complete. Insight +20.") or '' when nothing paid. */
 export function payIfReady(campaign: Campaign, def: MissionDef): { campaign: Campaign; text: string } {
   const state = campaign.missions.find((mission) => mission.id === def.id)
   if (state?.status !== 'captured') return { campaign, text: '' }
@@ -325,7 +338,7 @@ export function formatLabTime(seconds: number): string {
   return `${Math.max(1, Math.round(hours * 60))} min`
 }
 
-/** Board lines for the lab: "Percy: analysing Spherule glass, 12 min", soonest first. */
+/** Board lines for the lab: "Percy: analysing Black beads, 12 min", soonest first. */
 export function analysisLines(campaign: Pick<Campaign, 'analyses' | 'absSeconds'>): string[] {
   return [...campaign.analyses]
     .sort((a, b) => a.readyAt - b.readyAt || a.sampleId.localeCompare(b.sampleId))
@@ -333,8 +346,11 @@ export function analysisLines(campaign: Pick<Campaign, 'analyses' | 'absSeconds'
 }
 
 /** HUD line for the sample box: "Sample box: Spherule glass (1/2)", or '' when empty. */
-export function sampleBoxLine(campaign: Pick<Campaign, 'carried' | 'owned'>): string {
+export function sampleBoxLine(campaign: MaterialHistory & Pick<Campaign, 'carried' | 'owned'>): string {
   if (campaign.carried.length === 0) return ''
-  const names = campaign.carried.map((item) => sampleName(item.sampleId))
+  const names = campaign.carried.map((item) => {
+    if (!item.depositId) return sampleName(item.sampleId)
+    return materialFound(campaign, item.sampleId) ? materialName(item.sampleId) : 'Unknown sample'
+  })
   return `Sample box: ${names.join(', ')} (${campaign.carried.length}/${carryCapacityFor(campaign.owned)})`
 }

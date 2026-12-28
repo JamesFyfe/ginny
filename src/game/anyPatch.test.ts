@@ -2,9 +2,12 @@
 import { describe, expect, it } from 'vitest'
 import { depositsOf, type Deposit } from '../config/deposits.ts'
 import { terrainTuning } from '../config/tuning.ts'
-import { createCampaign, takePhoto, takeSampleNow, type Campaign } from './campaign.ts'
+import { saveFromCampaign } from '../state/save.ts'
+import { campaignFromSave, createCampaign, takePhoto, takeSampleNow, type Campaign } from './campaign.ts'
 import { spendDeposit } from './deposits.ts'
 import { focusedSearchArea } from './finding.ts'
+import { handOver, stepLab } from './lab.ts'
+import { scanDiscovery } from './scanner.ts'
 import { missions, shotTarget, type ShutterContext } from './mission.ts'
 import { terrainHeight } from './terrain.ts'
 
@@ -42,6 +45,36 @@ describe('any patch of a material', () => {
     }
   })
 
+  it('uses every patch briefing as a lead, including before a required photo or reading', () => {
+    for (const { def, shot } of anyPatch) {
+      expect(scanDiscovery(on(def.id), shot.patch!), def.id).toBe('noticed')
+    }
+  })
+
+  it('learns the mission material only when analysis finishes and remembers it after use', () => {
+    const live = on('basalt-sand')
+    const sand = depositsOf('basalt-sand')[0]
+    const carried = takeSampleNow(live, landedAt(sand))
+    expect(scanDiscovery(carried, sand.material)).toBe('noticed')
+    const analysing = handOver(carried)
+    expect(scanDiscovery(analysing, sand.material)).toBe('noticed')
+    const complete = stepLab({ ...analysing, absSeconds: analysing.analyses[0].readyAt })
+    const restored = campaignFromSave(saveFromCampaign({ ...complete, store: {} }))
+    expect(scanDiscovery(restored, sand.material)).toBe('known')
+  })
+
+  it('allows independent discoveries by eye before a briefing or scanner', () => {
+    const live = on('basalt-sand')
+    const glass = depositsOf('spherule-glass')[0]
+    const carried = takeSampleNow(live, landedAt(glass))
+    expect(carried.carried[0].depositId).toBe(glass.id)
+    expect(scanDiscovery(carried, glass.material)).toBe('hidden')
+    expect(carried.hint).not.toMatch(/glass/i)
+    const stored = stepLab(handOver(carried))
+    const restored = campaignFromSave(saveFromCampaign({ ...stored, store: {} }))
+    expect(scanDiscovery(restored, glass.material)).toBe('known')
+  })
+
   it('takes the sample at any of them, and says what to look for anywhere else', () => {
     for (const patch of depositsOf('basalt-sand').slice(0, 4)) {
       const taken = takeSampleNow(on('basalt-sand'), landedAt(patch))
@@ -49,7 +82,7 @@ describe('any patch of a material', () => {
     }
     const nowhere = takeSampleNow(on('basalt-sand'), { ...landedAt(depositsOf('basalt-sand')[0]), x: 0, z: 0 })
     expect(nowhere.carried).toEqual([])
-    expect(nowhere.hint).toBe('Basalt sand: No basalt sand here. Look for dark drifts.')
+    expect(nowhere.hint).toBe('Black sand: No matching patch here. Look for dark drifts.')
   })
 
   it('counts a close picture of any pebble patch with samples left, not of bare ground', () => {

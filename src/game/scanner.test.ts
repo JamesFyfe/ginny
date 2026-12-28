@@ -4,7 +4,7 @@ import { depositById, depositDistance, deposits } from '../config/deposits.ts'
 import { scannerTuning } from '../config/exploration.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { createCampaign } from './campaign.ts'
-import { depositInSight, pulseScanner, scanDeposits, scannerCooldownLeft, scannerReady } from './scanner.ts'
+import { depositInSight, pulseScanner, scanDeposits, scanDiscovery, scannerCooldownLeft, scannerReady, scanSummary } from './scanner.ts'
 import { materials } from './materials.ts'
 import { terrainHeight } from './terrain.ts'
 import { buyCheck, howToUse, scanRangeFor, upgradeById } from './upgrades.ts'
@@ -13,9 +13,33 @@ const glass = depositById('flats-glass-west')!
 
 /** Ginny `up` metres over (x, z). */
 const over = (x: number, z: number, up: number) => ({ x, y: terrainHeight(x, z, terrainTuning) + up, z })
+const store = { 'spherule-glass': 1, 'basalt-sand': 1 }
 const above = over(glass.x + 5, glass.z, 20)
 
 describe('resource scanner', () => {
+  it('hides unseen deposits, even when tagged in an older save', () => {
+    const fresh = { ...createCampaign(), identified: [glass.material], owned: ['scanner-2'] }
+    expect(scanDeposits(fresh, above, 300)).toEqual([])
+    expect(pulseScanner(fresh, above, 0, -Infinity).message).toContain('no matching deposits')
+  })
+
+  it('groups different leads under a single anonymous name and keeps a lone hit short', () => {
+    const campaign = createCampaign()
+    const bead = { deposit: glass, metres: 5 }
+    const sand = { deposit: depositById('pad-drift')!, metres: 47 }
+    expect(scanSummary(campaign, [bead], 100, bead)).toBe('unknown deposit at 5 m')
+    expect(scanSummary(campaign, [bead, sand], 100, bead)).toBe('2 unknown deposits in sight within 100 m. Marked: unknown deposit at 5 m')
+  })
+
+  it('distinguishes observations on the drive from actual samples Percy collected', () => {
+    const live = { ...createCampaign(), finds: ['pebbles', 'shore-carbonate', 'sinter-texture', 'hematite'] }
+    expect(scanDiscovery(live, 'river-pebbles')).toBe('noticed')
+    expect(scanDiscovery(live, 'carbonate')).toBe('noticed')
+    expect(scanDiscovery(live, 'opal')).toBe('noticed')
+    expect(scanDiscovery(live, 'hematite')).toBe('known')
+    expect(scanDiscovery(live, 'clay')).toBe('hidden')
+  })
+
   it('the range grows by level, the highest fitted wins, and the second needs the first', () => {
     expect(scanRangeFor([])).toBe(0)
     expect(scanRangeFor(['scanner-1'])).toBe(100)
@@ -34,7 +58,7 @@ describe('resource scanner', () => {
     { owned: ['scanner-1'], range: 100 },
     { owned: ['scanner-1', 'scanner-2'], range: 300 },
   ])('includes a visible deposit at $range m and excludes it one metre farther out', ({ owned, range }) => {
-    const campaign = { ...createCampaign(), owned }
+    const campaign = { ...createCampaign(), store, owned }
     const seesGlass = (metres: number) => {
       const pulse = pulseScanner(campaign, over(glass.x, glass.z + metres, 100), 0, -Infinity)
       if (!pulse.ok) throw new Error(pulse.message)
@@ -44,8 +68,8 @@ describe('resource scanner', () => {
     expect(seesGlass(range + 1)).toBe(false)
   })
 
-  it('finds every unspent deposit in range and in sight, nearest first, met or not', () => {
-    const campaign = createCampaign()
+  it('finds known unspent deposits in range and in sight, nearest first', () => {
+    const campaign = { ...createCampaign(), store }
     const hits = scanDeposits(campaign, above, 250)
     expect(hits[0].deposit.id).toBe(glass.id)
     expect(hits.length).toBeGreaterThan(1)
@@ -75,7 +99,7 @@ describe('resource scanner', () => {
   it('pulses only with a scanner, after the cooldown, and with the craft up', () => {
     const fresh = createCampaign()
     expect(pulseScanner(fresh, above, 100, -Infinity).ok).toBe(false)
-    const fitted = { ...fresh, owned: ['scanner-1'] }
+    const fitted = { ...fresh, store, owned: ['scanner-1'] }
     const pulse = pulseScanner(fitted, above, 100, -Infinity)
     expect(pulse.ok).toBe(true)
     if (pulse.ok) expect(pulse.hits[0].deposit.id).toBe(glass.id)
@@ -87,7 +111,7 @@ describe('resource scanner', () => {
   })
 
   it('marks the nearest of what a mission wants, over nearer deposits of anything else', () => {
-    const fresh = { ...createCampaign(), owned: ['scanner-1'] }
+    const fresh = { ...createCampaign(), store: { 'spherule-glass': 1 }, owned: ['scanner-1'] }
     const looking = { ...fresh, missions: fresh.missions.map((state) => (state.id === 'basalt-sand' ? { ...state, status: 'available' as const } : state)) }
     const pulse = pulseScanner(looking, above, 100, -Infinity)
     if (!pulse.ok) throw new Error(pulse.message)
@@ -95,7 +119,9 @@ describe('resource scanner', () => {
     expect(pulse.hits[0]).toBe(sand[0])
     expect(pulse.hits[0].metres).toBe(Math.min(...sand.map((hit) => hit.metres)))
     expect(pulse.hits[1].deposit.id).toBe(glass.id)
-    expect(pulse.message).toMatch(/Marked: basalt sand at/)
+    expect(pulse.message).toMatch(/Marked: unknown deposit at/)
+    expect(pulse.message).not.toMatch(/basalt/i)
+    expect(pulse.message).toMatch(/spherule glass/)
   })
 
   it('marks every material in a colour of its own', () => {
@@ -117,7 +143,7 @@ describe('resource scanner', () => {
   })
 
   it('explains the scanner when fitted', () => {
-    expect(howToUse('scanner-1')).toMatch(/Press G.*within 100 m.*clear line/)
+    expect(howToUse('scanner-1')).toMatch(/Press G.*within 100 m.*clear line.*unknown deposit.*compass/)
     expect(howToUse('scoop-1')).toBeNull()
   })
 

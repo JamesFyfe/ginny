@@ -8,7 +8,7 @@ import { siteById, siteRocks, siteSize } from '../config/sites.ts'
 import { dustDevilTuning } from '../config/urgent.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { resolveBriefing, roundMissionMetres } from './briefing.ts'
-import { materialById, materialName } from './materials.ts'
+import { materialById } from './materials.ts'
 import { groundInView } from './groundInView.ts'
 import { craterPartAt, craterParts, type CraterPart } from './map.ts'
 import { nearestOnTrack, trackForSite } from './siteGround.ts'
@@ -202,7 +202,7 @@ export type SampleDef = {
   id: string
   /** The material it adds to Percy's store (materials.json id). Defaults to the sample id. */
   material: string
-  /** "Spherule glass", for the board and the workshop. */
+  /** Field description before analysis, e.g. "Black beads". */
   name: string
   /** What Percy found in it, in the science team's voice, for the debrief. Carries the story. */
   result: string
@@ -1314,7 +1314,7 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
 
 /** "No basalt sand here. Look for dark drifts." */
 export function noPatchMessage(material: string): string {
-  return `No ${materialName(material).toLowerCase()} here. ${materialById(material)?.hint ?? ''}`.trim()
+  return `No matching patch here. ${materialById(material)?.hint ?? ''}`.trim()
 }
 
 /** Phobos crossing the sun: the camera on the sun, nothing in the way, and Phobos on the disc. */
