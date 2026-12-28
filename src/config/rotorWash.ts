@@ -24,13 +24,13 @@ export type SiteDustDef = {
   depth: number
   /** Radius of what it is banked against, m. Left out, it lies flat, thinning toward its edge. */
   inner?: number
-  /** Metres from the middle where the ground's own colour is taken for the sand: clear of any stain. */
+  /** Metres from the middle where the ground's own colour is taken for the sand: clear of a dark stain, or in its fading edge so the sand does not shine out of it. */
   colorFrom: number
 }
 
 export const siteDust: readonly SiteDustDef[] = [
   { mission: 'float-rock', step: 0, site: 'float-rock', radius: 3.1, depth: 0.6, inner: 1.1, colorFrom: 7 },
-  { mission: 'quarry-floor', step: 0, site: 'quarry-floor', radius: 8.5, depth: 0.07, colorFrom: 25 },
+  { mission: 'quarry-floor', step: 0, site: 'quarry-floor', radius: 8.5, depth: 0.07, colorFrom: 10 },
 ]
 
 /** How the lying dust and the clearing look. */

@@ -248,7 +248,7 @@ describe('The main path', () => {
 
 describe('sample tools', () => {
   it('takes any patch of the material for every sample that is about the material, and names no patch', () => {
-    // These four are about the place: a core of the crater floor, the delta and the alcove, and the pool under the fall.
+    // These four are about the place: a core of the crater floor, the delta and the canyon's shaded mud, and the pool under the fall.
     const places = ['quarry-floor', 'delta-front', 'alcove-organics', 'narrows']
     for (const def of chain) {
       for (const shot of def.shots.filter((item) => item.sample)) {

@@ -64,7 +64,7 @@ export const sites = {
   'quarry-east-wall': { id: 'quarry-east-wall', label: 'Crater wall', kind: 'feature', x: -975, z: -793 },
   'quarry-floor': { id: 'quarry-floor', label: 'Foot of the crater wall', kind: 'feature', x: -1072, z: -616 },
   // Where Ginny can wait between the crater's jobs: files reach Percy on the lip, and the floor is in view.
-  'crater-bench': { id: 'crater-bench', label: 'Crater bench', kind: 'bench', x: -988, z: -752 },
+  'crater-bench': { id: 'crater-bench', label: 'Crater bench', kind: 'bench', x: -988, z: -750 },
   'hematite-nodules': { id: 'hematite-nodules', label: 'Hematite nodules', kind: 'rocks', x: -1155, z: -620 },
   // The layered hill at the lake's edge (map.ts, "Shore hill"): clay at its foot, a pale cap of carbonate.
   'shore-foot': { id: 'shore-foot', label: 'Foot of the shore hill', kind: 'feature', x: -1106, z: -1347 },
@@ -80,7 +80,8 @@ export const sites = {
   'stair-3': { id: 'stair-3', label: 'Ramp top', kind: 'feature', x: 140, z: -1457 },
   sunbar: { id: 'sunbar', label: 'Sand bar', kind: 'feature', x: 835, z: -1743 },
   'north-wall': { id: 'north-wall', label: 'North wall of the wide bend', kind: 'feature', x: 835, z: -1915 },
-  alcove: { id: 'alcove', label: 'The alcove', kind: 'feature', x: 1044.9, z: -1863.1 },
+  // The canyon's own flat floor at the entrance to the Narrows, in the north wall's shade.
+  'shaded-mud': { id: 'shaded-mud', label: 'Foot of the north wall', kind: 'feature', x: 1055, z: -1851 },
   temple: { id: 'temple', label: 'Rock tower', kind: 'feature', x: 480, z: -1910 },
   'temple-foot': { id: 'temple-foot', label: 'Rock tower foot', kind: 'feature', x: 480, z: -1845 },
   'frost-floor': { id: 'frost-floor', label: 'Shaded floor', kind: 'stain', x: 700, z: -1810 },
@@ -109,7 +110,7 @@ export const sites = {
   shoulder: { id: 'shoulder', label: 'Fourth ledge', kind: 'feature', x: 4931, z: -1308 },
   'summit-rim': { id: 'summit-rim', label: 'Summit rim', kind: 'feature', x: 5000, z: -1545 },
   'summit-vent': { id: 'summit-vent', label: 'Summit vent', kind: 'feature', x: 5000, z: -1700 },
-  'side-cone': { id: 'side-cone', label: 'Side cone rim', kind: 'feature', x: 3450, z: -1446 },
+  'side-cone': { id: 'side-cone', label: 'Side cone rim', kind: 'feature', x: 3461, z: -1439 },
   // Where the meteorite lands (src/config/meteorite.ts): bare ground until it does.
   impact: { id: 'impact', label: 'New crater', kind: 'crater', x: 3240, z: -1518 },
   'impact-piece': { id: 'impact-piece', label: 'The meteorite', kind: 'rocks', x: 3224, z: -1502 },
@@ -186,7 +187,7 @@ export const landingSites: readonly { id: SiteId; radius: number; clear: number 
       'basalt-sand', 'knoll-top', 'knoll-summit-1', 'knoll-summit-2', 'knoll-summit-3',
       'quarry-floor', 'crater-bench', 'hematite-nodules',
       'butte-summit', 'shore-foot', 'shore-cap', 'delta-foot',
-      'gypsum-veins', 'sunbar', 'alcove', 'temple', 'temple-foot', 'plunge-pool',
+      'gypsum-veins', 'sunbar', 'shaded-mud', 'temple', 'temple-foot', 'plunge-pool',
       'sinter', 'olivine-sand', 'tone-1', 'tone-2', 'tone-3',
       'first-light', 'middle-eye', 'dim-eye', 'the-choke', 'ear-1', 'ear-2', 'ear-3',
       'lava-bench', 'spatter-rim', 'collapse-shelf', 'shoulder', 'summit-rim', 'summit-vent', 'side-cone',
@@ -298,12 +299,14 @@ export type SiteStain = {
 }
 
 export const siteStains: readonly SiteStain[] = [
-  { site: 'quarry-floor', radius: 19, color: '#6f6760', opacity: 0.85 },
+  { site: 'quarry-floor', radius: 24, color: '#7a6b5d', opacity: 0.6 },
   { site: 'shore-foot', radius: 20, color: '#7a6a50', opacity: 0.5 },
   { site: 'shore-cap', radius: 34, color: '#bfa588', opacity: 0.5 },
   { site: 'delta-foot', radius: 20, color: '#665d56', opacity: 0.85 },
   // A bar lies along the channel.
   { site: 'sunbar', radius: 38, color: '#b98f66', opacity: 0.6, stretch: { by: 2.6, yaw: 0.37 } },
+  // Lake mud showing along the foot of the wall.
+  { site: 'shaded-mud', radius: 20, color: '#665d56', opacity: 0.7, stretch: { by: 1.8, yaw: -0.5 } },
   { site: 'plunge-pool', radius: 16, color: '#625648', opacity: 0.6 },
   { site: 'sinter', radius: 13, color: '#c9b598', opacity: 0.7, pattern: 'ripples' },
   { site: 'dim-eye', radius: 8, color: '#bfd2db', opacity: 0.82 },

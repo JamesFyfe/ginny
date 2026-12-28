@@ -15,7 +15,7 @@ describe('the canyon radio shadow', () => {
   it('blocks the uplink from the floor even within mast range', () => {
     const radio = radioConfigFor(['antenna-mast', 'antenna-power'])
     const rim = stopPoint(7)
-    for (const site of [sites.sunbar, sites.alcove, sites['plunge-pool']]) {
+    for (const site of [sites.sunbar, sites['shaded-mud'], sites['plunge-pool']]) {
       const path = roverRange(landed(site), rim)
       expect(path.horizontal).toBeLessThan(radio.maxRangeMetres)
       expect(linkBytesPerSecond(path.radio, radio), site.id).toBe(0)
