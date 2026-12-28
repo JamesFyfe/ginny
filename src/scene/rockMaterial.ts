@@ -41,7 +41,9 @@ export function rockMaterial({ body, dust, rise, cover = 1 }: Stone): MeshStanda
   }
   const coarse = layer(rockLook.coarseTile)
   const fine = layer(rockLook.fineTile)
-  const sculpt = vertexColor()
+  // Where a rock's edge covers only part of a pixel, the GPU reads the mesh's colours at a point just
+  // off the triangle. On a thin far one that can be many times too bright: a glint.
+  const sculpt = vertexColor().clamp(0, 1).toVar()
   const open = sculpt.r
   const wear = sculpt.b
 
