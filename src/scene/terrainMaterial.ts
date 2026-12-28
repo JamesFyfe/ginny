@@ -34,7 +34,6 @@ const lavaDust = vec3(0.235, 0.137, 0.083)
  * The broad beds and the map view share the vertex colours in groundColor. */
 export function terrainMaterial(grain: Texture) {
   const material = new DustyMaterial()
-  material.vertexColors = true
   material.roughness = 0.98
   const p = positionWorld
   // The mesh's own normal. `normalWorld` would be the finished one, and make the shader work all of this out twice.
@@ -259,7 +258,10 @@ export function terrainMaterial(grain: Texture) {
   const powder = vec3(-0.16, 0.2, 0.58).mul(dust).mul(cover).add(1)
   const sandTint = mix(mix(vec3(1), vec3(0.9, 0.96, 1.02), pavement), vec3(0.54, 0.62, 0.71), dark)
   // The mesh's colours are the ground's on the whole. Basalt in a cliff, and dust on lava, have colours of their own.
-  const painted = vertexColor().rgb.max(0.01)
+  // Clamped, since at the edge of a far triangle they can be read past its corners and come out many times too bright.
+  // So they are multiplied in here, not by `vertexColors`, which would use them as read.
+  const ground = vertexColor().rgb.clamp(0, 1).toVar()
+  const painted = ground.max(0.01)
   const own = (color: Node<'vec3'>) => color.div(painted)
   // A film of dust dulls the black, thicker in the hollows.
   const film = mix(vec3(2.3, 1.85, 1.55), vec3(1.35, 1.3, 1.25), smoothstep(-0.2, 0.25, lava))
@@ -270,7 +272,7 @@ export function terrainMaterial(grain: Texture) {
   // Percy's wheels press into sand and only scuff bare rock.
   const softness = float(1).sub(max(max(pavement, melt), slope.mul(0.6)).mul(0.55))
   const wheels = wheelTracks(dustDevilTracks(groundTint, footprint), softness, footprint)
-  material.colorNode = devilShadow(sandStreamers(blastStreaks(wheels.color)))
+  material.colorNode = devilShadow(sandStreamers(blastStreaks(wheels.color))).mul(ground)
 
   // Combine slopes in world space before projecting onto the terrain.
   const gx = sideX.rg.mul(2).sub(1).mul(1.35).add(bedX.rg.sub(128 / 255).mul(2).mul(bedDetail))
