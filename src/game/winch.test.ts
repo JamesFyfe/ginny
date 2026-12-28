@@ -131,8 +131,9 @@ describe('the station out overnight', () => {
   it('offers a sleep until morning at any hour, and that sleep finishes the step', () => {
     const parked = { roverDistance: 800, craft: { x: 835, z: -1743 } }
     expect(sleepOffers(set, parked).map((offer) => offer.goal)).toContain('sunrise')
-    let run = planSleep(set, 'sunrise', 800)!
-    let next = set
+    // With the picture of Earth still to take, the evening would wake her for it.
+    let next = { ...set, missions: set.missions.map((item) => (item.id === 'earth-photo' ? { ...item, status: 'complete' as const } : item)) }
+    let run = planSleep(next, 'sunrise', 800)!
     for (let i = 0; i < 500; i += 1) {
       const step = sleepStep(next, run, 600, 800)
       next = step.campaign

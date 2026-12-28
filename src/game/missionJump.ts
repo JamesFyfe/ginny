@@ -5,9 +5,11 @@
  */
 import { depositById } from '../config/deposits.ts'
 import { meteoriteTuning } from '../config/meteorite.ts'
+import { earthPhotoTuning } from '../config/earthPhoto.ts'
 import { phobosSunTuning } from '../config/phobosSun.ts'
 import { timeTuning } from '../config/time.ts'
 import { refreshMissions, type Campaign, type CraftSpawn } from './campaign.ts'
+import { nextEarthEvening } from './earthSky.ts'
 import { findById } from './finds.ts'
 import type { MeteoriteState } from './meteorite.ts'
 import { missionById, missions, type MissionDef, type MissionState } from './mission.ts'
@@ -155,8 +157,12 @@ function spawnBy(rover: RoverState): CraftSpawn | null {
   return { x, z, yaw, padYaw: 0 }
 }
 
-/** The clock runs on to just before a crossing for the mission that films one. */
+/** The clock runs on to just before a crossing for the mission that films one, and to late in the day for the picture of Earth. */
 function clockFor(target: MissionDef, now: number): number {
+  if (target.id === earthPhotoTuning.mission) {
+    const evening = nextEarthEvening(now + earthPhotoTuning.lead)
+    return evening ? Math.max(now, evening.start - earthPhotoTuning.lead) : now
+  }
   if (target.id !== phobosSunTuning.mission) return now
   const crossing = nextCrossing(now + phobosSunTuning.lead)
   return crossing ? crossing.start - phobosSunTuning.lead : now

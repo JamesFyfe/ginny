@@ -52,7 +52,7 @@ describe('content files', () => {
   })
 
   it('loads every mission in docs/missions.md', () => {
-    expect(defs).toHaveLength(45)
+    expect(defs).toHaveLength(46)
     expect(chain).toHaveLength(40)
     for (const def of defs) {
       expect(def.purpose.length, def.id).toBeGreaterThan(0)
@@ -370,7 +370,7 @@ describe('story text', () => {
     }
   })
 
-  it('keeps the fourteen finds: the route split, five for the story, three materials for the workshop, five urgent events', () => {
+  it('keeps the fifteen finds: the route split, five for the story, three materials for the workshop, six urgent events', () => {
     expect(parseFinds(finds).map((def) => def.id)).toEqual([
       'route-split',
       'pebbles',
@@ -384,6 +384,7 @@ describe('story text', () => {
       'stuck-stair',
       'dust-devil',
       'dusty-cameras',
+      'earth-photo',
       'phobos-sun',
       'meteorite',
     ])

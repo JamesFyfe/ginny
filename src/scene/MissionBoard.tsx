@@ -12,12 +12,14 @@ import {
 } from '../game/campaign.ts'
 import { timeTuning } from '../config/time.ts'
 import { depositUnder } from '../game/deposits.ts'
+import { earthTime, earthToShoot } from '../game/earthMission.ts'
 import { meteoriteFalling, waitForDark } from '../game/meteorite.ts'
 import { analysisLines, analysisProgress, canCollect, formatLabTime, sampleStage } from '../game/lab.ts'
 import {
   focusedMission,
   instrumentName,
   dustDevilFrame,
+  earthFrame,
   craterPartInView,
   judgeFrame,
   judgeShot,
@@ -677,6 +679,7 @@ function shotReadout(
   if (shot.work) return undefined
   const devil = shot.frame === dustDevilFrame ? dustDevilSubject(dustDevilAt(live.missions, live.absSeconds)) : undefined
   if (shot.frame === dustDevilFrame && !devil) return { text: 'Broken up', good: false }
+  if (shot.frame === earthFrame) return earthReadout(shot, hud, rover, live)
   const rendezvous = shot.frame === 'rover' && shot.site ? siteById(shot.site) : undefined
   const target = rendezvous ?? shotTarget(shot, rover, devil, { x: hud.craftX, z: hud.craftZ })
   const scale = zoomReachScale(clampZoom(hud.view?.zoom ?? 1, maxZoomFor(live.owned)))
@@ -774,6 +777,17 @@ function shotReadout(
       : 'P'
     : `${agl.toFixed(1)} m${low ? ' ↑' : high ? ' ↓' : ' · P'}`
   return { text, good }
+}
+
+/** The picture of Earth: down first, then the time it shows, then the camera on it. */
+function earthReadout(shot: ShotDef, hud: HudState, rover: { x: number; z: number }, live: Campaign): Step['value'] {
+  const verdict = judgeShot(shot, equipContext(live, hudShutterContext(hud, rover, false)))
+  if (!verdict.ok && verdict.reason === 'land') return { text: 'Land', good: false }
+  const evening = earthToShoot(live)
+  if (!verdict.ok && verdict.reason === 'wait') return { text: evening ? `Up at ${earthTime(evening)}` : 'Not up yet', good: false }
+  if (hud.cameraMode !== 'drone') return { text: 'C', good: false }
+  if (verdict.ok) return { text: 'P', good: true }
+  return { text: verdict.reason === 'hidden' ? 'Behind a hill' : 'Look west', good: false }
 }
 
 /** On the ground: only what is left to do. Open the camera, then line up, then shoot. */

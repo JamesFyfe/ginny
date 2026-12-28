@@ -190,7 +190,7 @@ describe('parseMissions', () => {
   })
 
   it('ships every mission against real sites', () => {
-    expect(missions).toHaveLength(45)
+    expect(missions).toHaveLength(46)
     for (const mission of missions) {
       expect(mission.purpose.length, mission.id).toBeGreaterThan(0)
       for (const shot of mission.shots) {
@@ -468,7 +468,7 @@ describe('framing', () => {
     const parsed = parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'rover', overhead: true }] }])
     expect(parsed[0]?.shots[0]).toMatchObject({ frame: 'rover', overhead: true })
     expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, overhead: true }] }])).toThrow(/needs a framed subject/)
-    expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'flag' }] }])).toThrow(/must be "rover", "site", "dust-devil", "phobos" or "none"/)
+    expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'flag' }] }])).toThrow(/must be "rover", "site", "dust-devil", "phobos", "earth" or "none"/)
   })
 
 })

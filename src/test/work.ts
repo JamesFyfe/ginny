@@ -10,6 +10,7 @@ import { stepCampaign, waitSeconds, type Campaign } from '../game/campaign.ts'
 import { dustDevilAt, dustDevilSubject } from '../game/dustDevil.ts'
 import { rimHeight } from '../game/loadGround.ts'
 import { phobosFrame, shotSubject, shotTarget, sideDirection, subjectSize, type MissionDef, type ShotDef, type ShutterContext } from '../game/mission.ts'
+import { earthDirection } from '../game/earthSky.ts'
 import { crossingToFilm, crossingWakeSeconds, wakingClockRate } from '../game/phobosMission.ts'
 import { easeRate, phobosFromSun } from '../game/phobosSun.ts'
 import { washBand } from '../game/rotorWash.ts'
@@ -90,6 +91,15 @@ export function filmFrom(campaign: Campaign, shot: ShotDef): ShutterContext {
   return {
     ...at, yaw: 0, agl, airborne: true, grounded: false, crashed: false, rover, view: { ...at, y, dx: dx / length, dy: dy / length, dz: dz / length },
   }
+}
+
+/** Ginny on open ground beside Percy, or `at`, with the camera on Earth. */
+export function earthFrom(campaign: Campaign, at?: { x: number; z: number }): ShutterContext {
+  const pose = roverPose(campaign.rover)
+  const spot = at ?? { x: pose.x + 6, z: pose.z }
+  const y = terrainHeight(spot.x, spot.z, terrainTuning) + 0.3
+  const { x: dx, y: dy, z: dz } = earthDirection(campaign.absSeconds)
+  return { ...spot, yaw: 0, agl: 0, airborne: false, grounded: true, crashed: false, rover: { x: pose.x, z: pose.z }, view: { ...spot, y, dx, dy, dz } }
 }
 
 /** Records, keeping the camera on the subject, until the step is in or one longest take is over. */

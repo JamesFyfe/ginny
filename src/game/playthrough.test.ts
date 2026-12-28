@@ -32,9 +32,10 @@ import {
   type Campaign,
 } from './campaign.ts'
 import { missionTuning } from '../config/campaign.ts'
-import { lockReasons, missionById, missions, openShots, shotSubject, sideDirection, subjectSize, type MissionDef, type ShotDef, type ShutterContext } from './mission.ts'
+import { earthFrame, lockReasons, missionById, missions, openShots, shotSubject, sideDirection, subjectSize, type MissionDef, type ShotDef, type ShutterContext } from './mission.ts'
 import { craterPartAt, type CraterPart } from './map.ts'
 import { dustDevilAt, dustDevilSubject } from './dustDevil.ts'
+import { earthWakeSeconds } from './earthMission.ts'
 import { currentHold, roverPose } from './rover.ts'
 import { terrainHeight } from './terrain.ts'
 import { clockAt, sunAt } from './time.ts'
@@ -43,7 +44,7 @@ import { nearestPatch } from './goal.ts'
 import { discardMaterial } from './lab.ts'
 import { buyCheck, buyUpgrade, hasLandingLight, missingMaterials, powerFor, toolsFor, upgradeById } from './upgrades.ts'
 import { collectDeposit } from '../test/campaigns.ts'
-import { doWork } from '../test/work.ts'
+import { doWork, earthFrom } from '../test/work.ts'
 
 /** docs/upgrades.md, "Required purchases on the main path", in order. */
 const requiredUpgrades = ['scoop-1', 'sampler-1', 'spectrometer', 'winch-1', 'light-1', 'radar-1']
@@ -151,7 +152,10 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
       expect(hasLandingLight(next.owned), `${label}: needs the landing light`).toBe(true)
       next = toggleLight(next)
     }
-    if (shot.work) next = doWork(next, def, index)
+    if (shot.frame === earthFrame) {
+      next = waitSeconds(next, (earthWakeSeconds(next) ?? 0) + 60, beside)
+      next = takePhoto(next, earthFrom(next))
+    } else if (shot.work) next = doWork(next, def, index)
     else if (shot.check === 'reach') next = meetChecks(next, true, shot.reachAgl!)
     else if (shot.check === 'charge') next = meetChecks({ ...next, batteryWh: powerFor(next).capacityWh }, false, 0)
     else if (shot.check === 'install') next = meetChecks(refreshMissions(buyUpgrade(next, shot.installId!)), false, 0)
@@ -365,7 +369,7 @@ describe('The path', () => {
     expect(game.rover.stop).toBe(routeStops.length)
     // Every remaining mission done. A fleeting event may expire if the run missed it.
     for (const def of path) {
-      if (def.urgent === 'fleeting' && def.id !== 'phobos-sun') expect(['complete', 'expired'], def.id).toContain(state(game, def.id).status)
+      if (def.urgent === 'fleeting' && !['phobos-sun', 'earth-photo'].includes(def.id)) expect(['complete', 'expired'], def.id).toContain(state(game, def.id).status)
       else expect(state(game, def.id).status, def.id).toBe('complete')
     }
     const sols = clockAt(game.absSeconds, timeTuning).sol - clockAt(createCampaign().absSeconds, timeTuning).sol

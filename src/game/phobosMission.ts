@@ -72,19 +72,19 @@ export function crossingDue(campaign: Sky & Pick<Campaign, 'rover' | 'storms'>):
 }
 
 /**
- * The crossing went by without a clip: the mission is locked again and its find forgotten, so it
- * comes back for a later one. The same campaign when nothing was missed.
+ * A crossing, or an evening with Earth in it, went by without its picture: the mission is locked
+ * again and its find forgotten, so it comes back for a later one. The same campaign when nothing was missed.
  */
-export function forgetMissedCrossing(campaign: Campaign): Campaign {
-  if (missionState(campaign)?.status !== 'expired') return campaign
-  const message = `find-${tuning.find}`
+export function forgetMissed(campaign: Campaign, { mission, find }: { mission: string; find: string }): Campaign {
+  if (campaign.missions.find((state) => state.id === mission)?.status !== 'expired') return campaign
+  const message = `find-${find}`
   return {
     ...campaign,
-    finds: campaign.finds.filter((id) => id !== tuning.find),
-    seen: campaign.seen.filter((id) => id !== tuning.mission),
+    finds: campaign.finds.filter((id) => id !== find),
+    seen: campaign.seen.filter((id) => id !== mission),
     // The old announcement stays in the log, and makes room for the next.
     messages: campaign.messages.map((item) => (item.id === message ? { ...item, id: `${message}-${Math.round(item.at)}`, read: true } : item)),
-    missions: campaign.missions.map((state) => (state.id === tuning.mission ? { id: state.id, status: 'locked', taken: [], availableAt: null } : state)),
+    missions: campaign.missions.map((state) => (state.id === mission ? { id: state.id, status: 'locked', taken: [], availableAt: null } : state)),
   }
 }
 
