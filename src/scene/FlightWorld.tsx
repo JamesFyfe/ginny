@@ -36,7 +36,8 @@ import { chargeLinkProgress, currentStorm, landOnPadHint, shutterHit, waitingFor
 import { initialPadDeploy, initialPadHold, padHoldsRover, padOpen, padUnlocked, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from '../game/padDeploy.ts'
 import { askRescue, createRescue, padMayClose, rescueSpawn, stepRescue, type Rescue, type RescueWorld } from '../game/unstick.ts'
 import { unstickText } from '../config/unstick.ts'
-import { onRoverPad, overRoverPad, padDistance, yawOnPad, type RoverBody } from '../game/roverPad.ts'
+import { heightOverPad, onRoverPad, overRoverPad, padDistance, yawOnPad, type RoverBody } from '../game/roverPad.ts'
+import { approach } from '../game/motion.ts'
 import { airNow, gustNow } from './air.ts'
 import { startSampleArm } from './sampleArm.ts'
 import { showPickup } from './pickup.ts'
@@ -59,6 +60,7 @@ import { headingFromLook, headingFromYaw, wrapDegrees } from '../game/compass.ts
 import { focusPoint, tearApart } from '../game/wreck.ts'
 import { devilAirAt, devilLean, dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from '../game/dustDevil.ts'
 import { clearingNow } from '../game/rotorWash.ts'
+import { guideShine, landingRoom } from '../game/guideLight.ts'
 import { skyAt } from '../game/time.ts'
 import { withGust } from '../game/gusts.ts'
 import { buffetStick, percyWaitsOut, stormFelt, withStorm } from '../game/storm.ts'
@@ -167,6 +169,8 @@ type SimBag = {
   boost: BoostState
   /** Metres of line the chase camera has made room for. */
   lineOut: number
+  /** Metres of her height the chase camera is making room for as she comes in to land (landingRoom), eased. */
+  landing: number
 }
 
 const terrain = createTerrain(terrainTuning)
@@ -211,6 +215,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         load: null,
         boost: coldBoost,
         lineOut: 0,
+        landing: 0,
         ...poseOf(state),
       }
     })(),
@@ -290,7 +295,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (frame.cameraEdge) {
       bag.cameraMode = bag.cameraMode === 'chase' ? 'drone' : 'chase'
       const distance = view.chaseDistance + bag.lineOut * cameraTuning.winchBack
-      const above = view.chaseHeight + bag.lineOut * (cameraTuning.winchUp + cameraTuning.winchDown) - cameraTuning.lookHeight
+      // Coming back to the chase view, it leans over a landing only once it is there.
+      const leaning = bag.cameraMode === 'drone' ? bag.landing * (cameraTuning.landingUp + cameraTuning.landingDown) : 0
+      bag.landing = 0
+      const above = view.chaseHeight + bag.lineOut * (cameraTuning.winchUp + cameraTuning.winchDown) + leaning - cameraTuning.lookHeight
       // Each view opens looking the way the other did.
       if (bag.cameraMode === 'drone' && !surveying) {
         const aim = gimbalToward(onboardLook(camera.getWorldDirection(lookDir), distance, above), axesFromQuat(bag.state.orientation))
@@ -689,18 +697,15 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // The landing light rides with the craft but outside its group, which hides in the onboard view.
     lightRig.current?.position.copy(drawn.position)
     lightRig.current?.quaternion.copy(drawn.orientation)
-    guide.update(
-      {
-        position: drawn.position,
-        airborne: state.airborne,
-        crashed: state.crashed,
-        agl: state.position.y - terrain.height(state.position.x, state.position.z),
-        speed: Math.hypot(state.velocity.x, state.velocity.z),
-      },
-      roverSync.current.body,
-      bag.cameraMode === 'chase' && !surveying,
-      dt,
-    )
+    const agl = state.position.y - terrain.height(state.position.x, state.position.z)
+    const landing = { airborne: state.airborne, crashed: state.crashed, agl, speed: Math.hypot(state.velocity.x, state.velocity.z) }
+    const chasing = bag.cameraMode === 'chase' && !surveying
+    const rover = roverSync.current.body
+    guide.update({ ...landing, position: drawn.position }, rover, chasing, dt)
+    const below = (rover && roverLive.padShare >= 1 ? heightOverPad(rover, state.position) : null) ?? agl
+    // A load on the winch has the camera leaning already.
+    const room = chasing ? landingRoom(guideShine(landing), below, state.velocity.y, bag.lookPitch) * Math.max(0, 1 - bag.lineOut) : 0
+    bag.landing += (room - bag.landing) * approach(cameraTuning.landingEase, dt)
     rotorSpeed.current = state.crashed ? 0 : state.rotorSpeed
     bag.lineOut += ((bag.load && bag.load.length > winchTuning.slungLength ? bag.load.length : 0) - bag.lineOut) * (1 - Math.exp(-dt * cameraTuning.winchEase))
     if (!surveying) placeCamera(
@@ -711,8 +716,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       // A cut, not a swing round from her nose.
       cutToChase ? Infinity : dt,
       view.chaseDistance + bag.lineOut * cameraTuning.winchBack,
-      view.chaseHeight + bag.lineOut * cameraTuning.winchUp,
-      bag.lineOut * cameraTuning.winchDown,
+      view.chaseHeight + bag.lineOut * cameraTuning.winchUp + bag.landing * cameraTuning.landingUp,
+      bag.lineOut * cameraTuning.winchDown + bag.landing * cameraTuning.landingDown,
       bag.lookYaw,
       bag.lookPitch,
       bag.cameraTilt,
@@ -1182,7 +1187,7 @@ function placeCamera(
   dt: number,
   chaseDistance: number,
   chaseHeight: number,
-  /** How far below Ginny to aim, for the load on the winch. */
+  /** How far below Ginny to aim, for the load on the winch or the spot she is landing on. */
   lower: number,
   lookYaw: number,
   lookPitch: number,

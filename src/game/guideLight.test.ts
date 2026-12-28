@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { cameraTuning } from '../config/tuning.ts'
 import { padDeployTuning, roverPadTuning } from '../config/rover.ts'
-import { guideRadius, guideShine } from './guideLight.ts'
+import { guideRadius, guideShine, landingRoom } from './guideLight.ts'
 
 const landing = { airborne: true, crashed: false, agl: 3, speed: 1 }
 
@@ -22,5 +23,27 @@ describe('guide light', () => {
     expect(guideRadius(4)).toBeGreaterThan(guideRadius(2))
     expect(guideRadius(2)).toBeLessThan(roverPadTuning.radius)
     expect(guideRadius(0)).toBeLessThan(roverPadTuning.radius / 2)
+  })
+})
+
+describe('chase camera coming in to land', () => {
+  /** How far the ring's near edge is inside the bottom of the picture, radians. With `radius` 0, its dot. */
+  const inView = (below: number, radius = guideRadius(below)) => {
+    const room = landingRoom(1, below, -0.5, 0)
+    const up = cameraTuning.chaseHeight + room * cameraTuning.landingUp
+    const down = up - cameraTuning.lookHeight + room * cameraTuning.landingDown
+    const bottom = Math.atan2(down, cameraTuning.chaseDistance) + (cameraTuning.fov * Math.PI) / 360
+    return bottom - Math.atan2(up + below, cameraTuning.chaseDistance - radius)
+  }
+
+  it('keeps the dot in the picture from 5 m down, and the whole ring from 3 m', () => {
+    for (const below of [5, 4]) expect(inView(below, 0)).toBeGreaterThan(0)
+    for (const below of [3, 2, 1, 0.3]) expect(inView(below)).toBeGreaterThan(0)
+  })
+
+  it('leaves the view alone taking off, looking up, or with the light off', () => {
+    expect(landingRoom(1, 3, 2, 0)).toBe(0)
+    expect(landingRoom(1, 3, -1, -0.5)).toBe(0)
+    expect(landingRoom(0, 3, -1, 0)).toBe(0)
   })
 })

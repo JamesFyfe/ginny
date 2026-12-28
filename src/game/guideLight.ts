@@ -1,4 +1,5 @@
 import { guideLightTuning } from '../config/guideLight.ts'
+import { cameraTuning } from '../config/tuning.ts'
 
 type Tuning = typeof guideLightTuning
 
@@ -14,6 +15,16 @@ export function guideShine(
 /** The circle's radius on a surface this far below her feet, metres. */
 export function guideRadius(below: number, tuning: Pick<Tuning, 'footprint' | 'spread'> = guideLightTuning): number {
   return tuning.footprint + Math.max(0, below) * tuning.spread
+}
+
+/**
+ * How much of Ginny's height the chase camera makes room for as she comes in to land, metres
+ * (cameraTuning.landing*). `shine` is guideShine, `below` how far down the pad or the ground is, and
+ * `lookPitch` the orbit's pitch, below zero looking up.
+ */
+export function landingRoom(shine: number, below: number, climb: number, lookPitch: number): number {
+  const lookingUp = Math.min(1, Math.max(0, -lookPitch / cameraTuning.landingLookUp))
+  return shine * fade(climb, cameraTuning.landingClimb) * (1 - lookingUp) * Math.min(cameraTuning.landingMost, Math.max(0, below))
 }
 
 function fade(value: number, { full, none }: { full: number; none: number }): number {
