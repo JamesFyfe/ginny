@@ -103,6 +103,7 @@ import { SiteFeatures } from './SiteFeatures.tsx'
 import { Soundscape } from './Soundscape.tsx'
 import { chaseStart, craftAtSpawn, padSpawnLift } from './spawn.ts'
 import { Terrain } from './Terrain.tsx'
+import { usePointer } from './pointer.ts'
 import { idleFrame, useFlightInput } from './useFlightInput.ts'
 import { WaypointMarkers } from './WaypointMarkers.tsx'
 import { Winch, winchDrawnFrom } from './Winch.tsx'
@@ -466,6 +467,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
           // In the air the storm has the stick as much as the player does.
           ...buffetStick(surveying || sleeping ? zeroStick : frame.stick, bag.state.airborne ? storm : null, stormy),
           controlMode: bag.controlMode,
+          direct: usePointer.getState().pad,
           collective: batteryDead ? -1 : surveying || sleeping ? 0 : boosting(bag.boost) && frame.boost && frame.stick.collective >= 0 ? 1 : frame.stick.collective,
         }
     const roverAt = placeRover(
