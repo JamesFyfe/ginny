@@ -109,7 +109,7 @@ export const sites = {
   shoulder: { id: 'shoulder', label: 'Fourth ledge', kind: 'feature', x: 4931, z: -1308 },
   'summit-rim': { id: 'summit-rim', label: 'Summit rim', kind: 'feature', x: 5000, z: -1545 },
   'summit-vent': { id: 'summit-vent', label: 'Summit vent', kind: 'feature', x: 5000, z: -1700 },
-  'side-cone': { id: 'side-cone', label: 'Side cone rim', kind: 'feature', x: 3465, z: -1442 },
+  'side-cone': { id: 'side-cone', label: 'Side cone rim', kind: 'feature', x: 3461, z: -1439 },
   // Where the meteorite lands (src/config/meteorite.ts): bare ground until it does.
   impact: { id: 'impact', label: 'New crater', kind: 'crater', x: 3240, z: -1518 },
   'impact-piece': { id: 'impact-piece', label: 'The meteorite', kind: 'rocks', x: 3224, z: -1502 },
@@ -274,6 +274,7 @@ export type SiteScatter = {
 export const siteScatters: readonly SiteScatter[] = [
   { site: 'tone-1', count: 14, radius: 10, inner: 7.2, minSize: 0.22, maxSize: 0.5, color: '#4a3428' },
   { site: 'tone-3', count: 18, radius: 10.5, inner: 7.2, minSize: 0.18, maxSize: 0.42, color: '#3d4a38' },
+  { site: 'alcove', count: 30, radius: 6.2, inner: 4, minSize: 0.12, maxSize: 0.45, color: '#4a3d35' },
   { site: 'the-choke', count: 22, radius: 8, inner: 5, minSize: 0.25, maxSize: 0.65, color: '#48352b' },
   // Clusters of jagged blocks along Percy's track through the a'a: landmarks for Through the lava.
   { site: 'aa-1', count: 34, radius: 9, minSize: 0.28, maxSize: 0.8, color: '#2e241c' },
@@ -298,12 +299,14 @@ export type SiteStain = {
 }
 
 export const siteStains: readonly SiteStain[] = [
-  { site: 'quarry-floor', radius: 19, color: '#6f6760', opacity: 0.85 },
+  { site: 'quarry-floor', radius: 24, color: '#7a6b5d', opacity: 0.6 },
   { site: 'shore-foot', radius: 20, color: '#7a6a50', opacity: 0.5 },
   { site: 'shore-cap', radius: 34, color: '#bfa588', opacity: 0.5 },
   { site: 'delta-foot', radius: 20, color: '#665d56', opacity: 0.85 },
   // A bar lies along the channel.
   { site: 'sunbar', radius: 38, color: '#b98f66', opacity: 0.6, stretch: { by: 2.6, yaw: 0.37 } },
+  // Grey grit off the wall, so its floor is no paler than the beds behind it.
+  { site: 'alcove', radius: 17, color: '#4d423b', opacity: 0.75, stretch: { by: 1.5, yaw: -0.6 } },
   { site: 'plunge-pool', radius: 16, color: '#625648', opacity: 0.6 },
   { site: 'sinter', radius: 13, color: '#c9b598', opacity: 0.7, pattern: 'ripples' },
   { site: 'dim-eye', radius: 8, color: '#bfd2db', opacity: 0.82 },
