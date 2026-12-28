@@ -24,7 +24,7 @@ export function realSeconds(): number {
   return performance.now() / 1000
 }
 
-/** Share of the label still visible. T can use a scan only while its label is up. */
+/** Opacity shared by the label and its ground outline. T can use a scan only while its label is up. */
 export function scanOpacity(pulse: ScanPulse, hit: ScanHit, now: number): number {
   if (pulse.range <= 0) return 0
   const age = now - pulse.at

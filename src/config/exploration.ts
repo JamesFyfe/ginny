@@ -116,4 +116,15 @@ export const scannerTuning = {
   /** Label height in CSS pixels, including the pointer. */
   labelPixels: 24,
   pointerPixels: 9,
+  /** The original mission marker, fitted to the sampling radius. Dimensions in metres. */
+  outline: {
+    color: '#6f8fae',
+    opacity: 0.85,
+    width: 0.14,
+    lift: 0.12,
+    dashPeriod: 1.1,
+    dashFill: 0.45,
+    minDashes: 18,
+    dashSegments: 3,
+  },
 } as const

@@ -60,7 +60,7 @@ Stock legs break at a 3 m/s vertical touchdown (`flightTuning.hardLandingSpeed`)
 
 ## Resource scanner
 
-**G** works from any view. A ring sweeps out from Ginny. Each deposit within range and in sight with samples left gets a small label and a coloured pointer for 10 s. One label and a mark on the map last 90 s. The scanner picks the nearest patch of the material the open mission wants, or the nearest patch of any kind. **T** in the onboard camera [tags the deposit](resources.md#resources-window-and-tagging) for the compass, even beyond camera range while the label shows.
+**G** works from any view. A ring sweeps out from Ginny. Each deposit within range and in sight with samples left gets a small label, a coloured pointer and a dotted blue outline for 10 s. One patch stays marked in flight and on the map for 90 s. The scanner picks the nearest patch of the material the open mission wants, or the nearest patch of any kind. **T** in the onboard camera [tags the deposit](resources.md#resources-window-and-tagging) for the compass, even beyond camera range while the label shows.
 
 Each material has a bright **scan colour** of its own (`scanColour` in `materials.json`), since the real colours of the dark sands are nearly the same; the Resources window shows it beside the name. The update counts the finds by material. It recharges for 8 s. Hills, crater walls and the roof of the lava tube hide what is behind them, so a scan from higher up finds more. The Resource scanner reaches 150 m, the Long-range scanner 400 m.
 

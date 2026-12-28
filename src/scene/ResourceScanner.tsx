@@ -1,6 +1,6 @@
 import { useFrame } from '@react-three/fiber'
-import { useEffect, useRef } from 'react'
-import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial, Sprite } from 'three'
+import { useEffect, useMemo, useRef } from 'react'
+import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial, type Sprite } from 'three'
 import type { Deposit } from '../config/deposits.ts'
 import { scannerTuning } from '../config/exploration.ts'
 import { terrainTuning } from '../config/tuning.ts'
@@ -18,7 +18,8 @@ import { useFlightHud } from './hud.ts'
 import { useMenu } from './menu.ts'
 import { usePadPress } from './pad.ts'
 import { scanLabel } from './scanLabel.ts'
-import { realSeconds, scanOpacity, useScanner, type ScanPulse } from './scanner.ts'
+import { scanOutline } from './scanOutline.ts'
+import { realSeconds, scanOpacity, useScanner } from './scanner.ts'
 import { useWorkshop } from './workshop.ts'
 
 /** G, or d-pad right: a pulse from where Ginny is, or a word on why not. */
@@ -35,7 +36,7 @@ function sendPulse() {
   useScanner.setState({ at: now, x: hud.craftX, y: ground + Math.min(hud.agl, 20) + 0.5, z: hud.craftZ, range: verdict.range, hits: verdict.hits })
 }
 
-/** The sweep reveals a name at each deposit. Only the first hit keeps its label after the flash. */
+/** The sweep reveals a dotted outline and name at each deposit. The first hit stays marked longer. */
 export function ResourceScanner() {
   const overlay = useRef<Group>(null)
   const sweep = useRef<Mesh>(null)
@@ -66,7 +67,7 @@ export function ResourceScanner() {
     }
   }, [])
 
-  useFrame(({ camera, size }) => {
+  useFrame(() => {
     const root = overlay.current
     if (!root) return
     root.visible = !recordingNow()
@@ -81,8 +82,6 @@ export function ResourceScanner() {
         ;(ring.material as MeshBasicMaterial).opacity = scannerTuning.sweepOpacity * (1 - t * 0.6)
       }
     }
-    const pixel = 2 / (size.height * camera.projectionMatrix.elements[5])
-    updateMarkers(root, pulse, now, pixel)
   })
 
   return (
@@ -105,34 +104,55 @@ export function ResourceScanner() {
   )
 }
 
-type MarkerData = { deposit: Deposit; hit?: ScanHit; aspect: number }
-
-function updateMarkers(root: Group, pulse: ScanPulse, now: number, pixel: number) {
-  const live = useCampaign.getState().live
-  for (const marker of root.children) {
-    if (!(marker instanceof Sprite)) continue
-    const { deposit, hit, aspect } = marker.userData as MarkerData
-    const opacity = hit ? scanOpacity(pulse, hit, now) : 1
-    marker.visible = opacity > 0 && depositRemaining(live, deposit)
-    if (!marker.visible) continue
-    // Let the scan label's pointer replace the workshop pointer at the same patch.
-    if (!hit && pulse.hits.some((find) => find.deposit === deposit && scanOpacity(pulse, find, now) > 0)) {
-      marker.visible = false
-      continue
-    }
-    marker.material.opacity = opacity
-    const high = pixel * (hit ? scannerTuning.labelPixels : scannerTuning.pointerPixels)
-    marker.scale.set(high * aspect, high, 1)
-  }
-}
-
-function DepositMarker({ deposit, hit }: Omit<MarkerData, 'aspect'>) {
+function DepositMarker({ deposit, hit }: { deposit: Deposit; hit?: ScanHit }) {
+  const marker = useRef<Group>(null)
+  const sprite = useRef<Sprite>(null)
+  const line = useRef<MeshBasicMaterial>(null)
   const at = depositSubject(deposit)
   const label = scanLabel(hit ? materialName(deposit.material) : '', materialScanColour(deposit.material))
+  const scanned = hit != null
+  const outline = useMemo(() => scanned ? scanOutline(deposit) : null, [scanned, deposit])
+  useEffect(() => () => outline?.dispose(), [outline])
+
+  useFrame(({ camera, size }) => {
+    const group = marker.current
+    const name = sprite.current
+    if (!group || !name) return
+    const pulse = useScanner.getState()
+    const now = realSeconds()
+    const opacity = hit ? scanOpacity(pulse, hit, now) : 1
+    // A scan replaces the workshop pointer at the same patch.
+    group.visible = opacity > 0 && depositRemaining(useCampaign.getState().live, deposit) &&
+      (hit != null || !pulse.hits.some((find) => find.deposit === deposit && scanOpacity(pulse, find, now) > 0))
+    if (!group.visible) return
+    if (line.current) line.current.opacity = scannerTuning.outline.opacity * opacity
+    name.material.opacity = opacity
+    const pixel = 2 / (size.height * camera.projectionMatrix.elements[5])
+    const high = pixel * (hit ? scannerTuning.labelPixels : scannerTuning.pointerPixels)
+    name.scale.set(high * label.aspect, high, 1)
+  })
+
   return (
-    <sprite position={[at.x, at.y, at.z]} center={[0.5, 0]} renderOrder={22} userData={{ deposit, hit, aspect: label.aspect }} visible={false}>
-      <spriteMaterial map={label.texture} transparent depthTest={false} depthWrite={false} sizeAttenuation={false} fog={false} toneMapped={false} />
-    </sprite>
+    <group ref={marker} visible={false}>
+      {outline && (
+        <mesh geometry={outline} renderOrder={2}>
+          <meshBasicMaterial
+            ref={line}
+            color={scannerTuning.outline.color}
+            transparent
+            depthWrite={false}
+            side={DoubleSide}
+            toneMapped={false}
+            polygonOffset
+            polygonOffsetFactor={-4}
+            polygonOffsetUnits={-4}
+          />
+        </mesh>
+      )}
+      <sprite ref={sprite} position={[at.x, at.y, at.z]} center={[0.5, 0]} renderOrder={22}>
+        <spriteMaterial map={label.texture} transparent depthTest={false} depthWrite={false} sizeAttenuation={false} fog={false} toneMapped={false} />
+      </sprite>
+    </group>
   )
 }
 
