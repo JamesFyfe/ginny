@@ -135,18 +135,18 @@ The finale and the hardest flying in the game. A rough, broken volcano, not a sm
 - Flanks: concave (gentle at the foot, steep near the top). No water ran here, so there are no branching gullies: 17 broad ridges end in blunt, dusty toes, with straight ribs and chutes of loose cinder between them, and a few old slides with a low tongue below each scar. Broken crags stand out under the rim. Average slope about 27° on the climb, steeper near the top. The shape is in `src/game/volcano.ts`; near each ledge the relief fades out and the slope passes through the ledge's height.
 - **Lava flows** (`lava` in the layout, `src/game/lava.ts`): two old flows run down the north-west flank and spread over the plain in lobes, and two short tongues lie on the west face. They have raised margins, sunken channels and bands that follow the flow and close in loops round each tip. They are solid ground, about 5–15 m thick, and stay clear of Percy's track and the ledges. The same code draws the last lava and the tube's flow. `src/scene/lavaTexture.ts` makes the ropy rock and lays it along each flow.
 - Colour follows the shape (`src/game/groundColor.ts`): grey scree in the chutes, rusty dust on the ridges and toes, dark old flows round the foot, baked rock in the crater. `src/scene/terrainMaterial.ts` adds rubble at several sizes, thinner over the western foothills.
-- **Ledges** for landing and sleeping, about every 125–160 m of height on the climb route (west and south flanks), plus a spot on the south rim. Each shelf follows the slope; only the landing point is level:
+- **Ledges** for landing and sleeping, about every 125–160 m of height on the climb route (west and south flanks), plus a spot on the south rim. Each is a short, narrow shelf along the slope, about 35–45 m long and 15–20 m deep with its ragged ends, at the height the slope has there; only about 10 m in the middle is level:
 
 | Ledge | Height | Sun |
 | --- | --- | --- |
-| First ledge | +442, [3906, 1507] | All day |
-| Second ledge | +566, [4300, 1209] | Morning (east-facing side) |
-| Third ledge | +710, [4692, 1166] | Afternoon (west-facing) |
-| Fourth ledge | +842, [4931, 1308] | Midday |
+| First ledge | +434, [3906, 1507] | All day |
+| Second ledge | +564, [4300, 1209] | Morning (east-facing side) |
+| Third ledge | +704, [4692, 1166] | Afternoon (west-facing) |
+| Fourth ledge | +837, [4931, 1308] | Midday |
 | Summit rim | +1000, [5000, 1545] | Dawn to dusk |
 
 - Gusts grow with height. Percy hears Ginny above the first ledge only with the longer-range radio parts and only from the relay ridge.
-- The climb is several flights: land, sleep, climb again. With stacked packs it should take about 3–4 flights; on a stock pack, one flight a ledge (the longest hop, first ledge → second ledge, is about 500 m and 125 m up). The climb is arrive-only, so nothing has to reach Percy from the ledges. Each ledge is a visible shelf.
+- The climb is several flights: land, sleep, climb again. With stacked packs it should take about 3–4 flights; on a stock pack, one flight a ledge (the longest hop, first ledge → second ledge, is about 500 m and 125 m up). The climb is arrive-only, so nothing has to reach Percy from the ledges. Each ledge can be seen from near by, but does not stand out from afar.
 
 ## Layered hills
 
@@ -216,7 +216,7 @@ Deposits sit where the geology fits and the ground is level enough to land on. E
 - Loose rock scatter, including canyon rubble, stops above 38° (`maxRockSlopeDegrees` in `src/game/rocks.ts`). The renderer and physics share the placement list. On the butte and canyon walls, a normal map projected from three directions adds fractures over the finer chipped texture. The canyon and the hills use bedding.
 - The butte rises to about +112 m. Its stepped cliffs and projecting spurs stand above a talus apron about 550 m north to south and 220 m east to west. Warm reddish rock shows through the dust in irregular patches. Percy pauses at [−254, 354], short of it, for the scout. The two scouting targets are about 565 m apart. The drive from the hills to the crater's lip is about 760 m through the north pass.
 - South of the butte, two sets of intersecting joints break the low pavement into tilted shelves. These are part of the collision surface. The north pass skirts the outcrops on the far side.
-- The hills have eroded shoulders with small level landing areas (`flat` on their mounds); the butte's summit, the Shore hill's cap, the side cone's rim, the alcove and the crater bench have `pads`. A pad is small, has a ragged edge and keeps some of the ground's own slope and lumps (`follow`), and rocks lie up to about 4.6 m from its middle (`clear` in `sites.ts`), so none shows as a levelled disc. Every landing site is checked level across its radius in `sites.test.ts`.
+- The hills have eroded shoulders with small level landing areas (`flat` on their mounds); the butte's summit, the side cone's rim, the alcove and the crater bench have `pads`. A pad is small, lies at the height the ground has there anyway, has a ragged edge, runs along a rim or wall (`stretch`) and keeps some of the ground's own slope and lumps (`follow`). Everywhere else the relief just calms down over about 14 m to the level the land has at the site (`shelterAt` and `restAt` in `src/game/map.ts`), with no edge. Rocks lie up to about 4.6 m from its middle (`clear` in `sites.ts`), so none shows as a levelled disc. Every landing site is checked level across its radius in `sites.test.ts`.
 - **The old river on the lake bed** (`oldRiver`): a faint, broken line from the canyon mouth past the dunes and hills to the flats, with branches over the delta. In places its gravel stands up as a low ridge up to 2.6 m high, because the wind took the softer mud from round it; elsewhere it is only a stony strip.
 - **The delta** is a wide, broken front: benches and separate hills cut from it, about a kilometre across, with bays between.
 - Transverse aeolian ridges in the wide bend; a gully and a landslide on the canyon walls; a boulder track down the south-west hill [−727, 642]; the pebble patch at the foot of the hill [−430, 720], about 14 m from Percy's track; dust-devil tracks on the flats. Read the wind uses one; six more seeded tracks (`plainTracks`) lie on flat plains at least 400 m from it.

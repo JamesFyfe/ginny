@@ -109,7 +109,7 @@ export const sites = {
   shoulder: { id: 'shoulder', label: 'Fourth ledge', kind: 'feature', x: 4931, z: -1308 },
   'summit-rim': { id: 'summit-rim', label: 'Summit rim', kind: 'feature', x: 5000, z: -1545 },
   'summit-vent': { id: 'summit-vent', label: 'Summit vent', kind: 'feature', x: 5000, z: -1700 },
-  'side-cone': { id: 'side-cone', label: 'Side cone rim', kind: 'feature', x: 3450, z: -1446 },
+  'side-cone': { id: 'side-cone', label: 'Side cone rim', kind: 'feature', x: 3450, z: -1448 },
   // Where the meteorite lands (src/config/meteorite.ts): bare ground until it does.
   impact: { id: 'impact', label: 'New crater', kind: 'crater', x: 3240, z: -1518 },
   'impact-piece': { id: 'impact-piece', label: 'The meteorite', kind: 'rocks', x: 3224, z: -1502 },

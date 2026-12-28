@@ -75,12 +75,20 @@ export type MapHill = {
 export type MapCrater = { at: PlanPoint; radius: number; depth: number; rim: number; pedestal?: number; floorRadius?: number }
 /** Crescent dune. Horns point downwind (south). */
 export type MapDune = { at: PlanPoint; radius: number; height: number }
-/** A small level spot at an absolute height, cut or filled: a landing notch, a flat bit of rim. */
 /**
  * Gentler ground to land on. Its edge is ragged and it keeps `follow` of the slope and lumps
  * that were there, 0 to 1, so it reads as part of the hillside, not a levelled disc.
+ * Give `top` the height the ground has there anyway. `stretch` draws it out along a rim or the
+ * foot of a wall: `by` times as long, along `yaw` (radians, anticlockwise from east).
  */
-export type MapPad = { name: string; at: PlanPoint; radius: number; top: number; follow: number }
+export type MapPad = {
+  name: string
+  at: PlanPoint
+  radius: number
+  top: number
+  follow: number
+  stretch?: { by: number; yaw: number }
+}
 
 /**
  * From the lake outlet up to the collapse. The first segment runs south
@@ -153,7 +161,10 @@ export type MapVolcano = {
   /** The way in for the ending: a shaft in the crater floor. */
   ventRadius: number
   ventDepth: number
-  /** Landing shelves on the climb, in climbing order. `top` is the height at `at`. */
+  /**
+   * Landing shelves on the climb, in climbing order. `top` is the height at `at`, close to what the
+   * slope has there anyway. `radius` is how far a shelf runs either way along the slope.
+   */
   ledges: readonly { name: string; at: PlanPoint; radius: number; top: number }[]
   /** Frozen lava flows (game/lava.ts), each from its source down. Metres to the edge at each point. */
   lava: readonly { name: string; points: readonly PlanPoint[]; halfWidths: readonly number[]; thickness: number }[]
@@ -715,12 +726,12 @@ export const mapLayout: MapLayout = {
     ventRadius: 15,
     ventDepth: 35,
     ledges: [
-      { name: 'First ledge', at: [3906, 1507], radius: 45, top: 442 },
-      { name: 'Second ledge', at: [4300, 1209], radius: 40, top: 566 },
-      { name: 'Third ledge', at: [4692, 1166], radius: 35, top: 710 },
-      { name: 'Fourth ledge', at: [4931, 1308], radius: 30, top: 842 },
+      { name: 'First ledge', at: [3906, 1507], radius: 22, top: 434 },
+      { name: 'Second ledge', at: [4300, 1209], radius: 21, top: 564 },
+      { name: 'Third ledge', at: [4692, 1166], radius: 20, top: 704 },
+      { name: 'Fourth ledge', at: [4931, 1308], radius: 18, top: 837 },
       // A level spot on the crater's south rim, where the climb ends.
-      { name: 'Summit rim', at: [5000, 1545], radius: 24, top: 1000 },
+      { name: 'Summit rim', at: [5000, 1545], radius: 12, top: 1000 },
     ],
     lava: [
       {
@@ -771,15 +782,14 @@ export const mapLayout: MapLayout = {
     ],
   },
   pads: [
-    // Somewhere to set down on top of the butte, and on the shore hill's cap.
-    { name: 'Butte summit', at: [-598, 688], radius: 11, top: 115.5, follow: 0.05 },
-    { name: 'Shore hill cap', at: [-1154, 1459], radius: 10, top: 59.6, follow: 0.3 },
+    // Somewhere to set down on top of the butte.
+    { name: 'Butte summit', at: [-598, 688], radius: 11, top: 116.5, follow: 0.05 },
     // The alcove: a notch in the Narrows' north wall at the entrance, 3 m above the floor.
-    { name: 'Alcove', at: [1045.4, 1862.2], radius: 9, top: 51.9, follow: 0 },
+    { name: 'Alcove', at: [1044.9, 1863.1], radius: 8.5, top: 51.9, follow: 0.02, stretch: { by: 1.5, yaw: 0.6 } },
     // A level stretch of the side cone's north rim.
-    { name: 'Side cone rim', at: [3450, 1447], radius: 12, top: 372, follow: 0.05 },
+    { name: 'Side cone rim', at: [3450, 1448], radius: 9, top: 381.8, follow: 0.07, stretch: { by: 1.8, yaw: 0 } },
     // A natural bench in the rubble below Percy's lip: in stock radio range, over the crater floor.
-    { name: 'Crater bench', at: [-988, 752], radius: 9, top: -5.5, follow: 0.35 },
+    { name: 'Crater bench', at: [-988, 752], radius: 11, top: -5.6, follow: 0.4, stretch: { by: 1.4, yaw: 2.1 } },
   ],
   skylights: [
     { name: 'First skylight', at: [2705, 1020], radius: 8 },
