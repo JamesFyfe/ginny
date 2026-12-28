@@ -3,7 +3,10 @@ import {
   applyDeadzone,
   gamepadButtons,
   keyboardStick,
+  lookFromGamepad,
+  mapFromGamepad,
   mergeSticks,
+  padButton,
   stickFromGamepad,
   zeroStick,
 } from './input.ts'
@@ -33,22 +36,25 @@ describe('keyboard stick', () => {
 describe('gamepad stick', () => {
   const axes = (values: number[]) => values
   const buttons = (...pressed: number[]) => {
-    const values = Array<number>(10).fill(0)
+    const values = Array<number>(18).fill(0)
     for (const index of pressed) values[index] = 1
     return values
   }
 
-  it('maps the left stick, right stick, and triggers', () => {
-    const stick = stickFromGamepad(axes([1, -1, 0.5, -1]), buttons(), 0)
-    expect(stick.roll).toBe(1)
-    expect(stick.pitch).toBe(-1)
-    expect(stick.yaw).toBe(0.5)
-    expect(stick.collective).toBe(1)
+  it('tilts on the left stick, yaws on the bumpers and turns the view on the right stick', () => {
+    const stick = stickFromGamepad(axes([1, -1, 0.5, -1]), buttons(padButton.r1), 0)
+    expect(stick).toEqual({ roll: 1, pitch: -1, yaw: 1, collective: 0 })
+    expect(stickFromGamepad(axes([0, 0, 0, 0]), buttons(padButton.l1), 0).yaw).toBe(-1)
+    expect(lookFromGamepad(axes([1, -1, 0.5, -1]), 0)).toEqual({ x: 0.25, y: -1 })
   })
 
   it('uses the right trigger to add power and the left trigger to cut it', () => {
-    expect(stickFromGamepad(axes([0, 0, 0, 0]), buttons(7), 0.2).collective).toBe(1)
-    expect(stickFromGamepad(axes([0, 0, 0, 0]), buttons(6), 0.2).collective).toBe(-1)
+    expect(stickFromGamepad(axes([0, 0, 0, 0]), buttons(padButton.r2), 0.2).collective).toBe(1)
+    expect(stickFromGamepad(axes([0, 0, 0, 0]), buttons(padButton.l2), 0.2).collective).toBe(-1)
+  })
+
+  it('pans the map with the left stick and zooms it with the triggers', () => {
+    expect(mapFromGamepad(axes([1, 0, 0, 0]), buttons(padButton.r2), 0)).toEqual({ x: 1, y: 0, zoom: 1 })
   })
 
   it('drops a resting stick inside the deadzone', () => {
@@ -57,23 +63,21 @@ describe('gamepad stick', () => {
     expect(stickFromGamepad(axes([0.1, -0.1, 0, 0]), buttons(), 0.16)).toEqual(zeroStick)
   })
 
-  it('reads mode, camera, and reset buttons', () => {
-    expect(gamepadButtons(buttons(0))).toEqual({
-      mode: true,
-      camera: false,
-      reset: false,
-      interact: false,
-      record: false,
-      winch: false,
-      boost: false,
-    })
-    expect(gamepadButtons(buttons(3))).toMatchObject({ camera: true })
-    expect(gamepadButtons(buttons(2)).interact).toBe(true)
-    expect(gamepadButtons(buttons(4)).record).toBe(true)
-    expect(gamepadButtons(buttons(5))).toMatchObject({ winch: true, record: false })
-    expect(gamepadButtons(buttons(10)).boost).toBe(true)
-    expect(gamepadButtons(buttons(1)).reset).toBe(true)
-    expect(gamepadButtons(buttons(9)).reset).toBe(true)
+  it('reads what each button does', () => {
+    const idle = gamepadButtons([])
+    expect(idle).toEqual({ camera: false, photo: false, interact: false, record: false, tag: false, winch: false, boost: false, zoom: 0 })
+    const does = (button: keyof typeof padButton) => gamepadButtons(buttons(padButton[button]))
+    expect(does('cross')).toEqual({ ...idle, photo: true })
+    expect(does('square')).toEqual({ ...idle, interact: true })
+    expect(does('triangle')).toEqual({ ...idle, camera: true })
+    expect(does('circle')).toEqual({ ...idle, winch: true })
+    expect(does('create')).toEqual({ ...idle, record: true })
+    expect(does('l3')).toEqual({ ...idle, boost: true })
+    expect(does('r3')).toEqual({ ...idle, tag: true })
+    expect(does('up').zoom).toBe(1)
+    expect(does('down').zoom).toBe(-1)
+    // Options is the menu's (src/scene/pad.ts): it must not touch the flight.
+    expect(does('options')).toEqual(idle)
   })
 })
 

@@ -106,7 +106,7 @@ import { Winch, winchDrawnFrom } from './Winch.tsx'
 import { winchTuning } from '../config/winch.ts'
 import { airOver, loadedFlight, stepWinchLoad, winchHud, winchReport } from './winch.ts'
 import { setWorkshopOpen, useWorkshop } from './workshop.ts'
-import { takeResetRequest, takeUnstickRequest, useMenu } from './menu.ts'
+import { takeModeRequest, takeResetRequest, takeUnstickRequest, useMenu } from './menu.ts'
 import { creditClip, recordingNow, startRecording, stepRecording, stopRecording } from './recording.ts'
 import { wakingClockRate } from '../game/phobosMission.ts'
 import { easeRate } from '../game/phobosSun.ts'
@@ -309,7 +309,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         cutToChase = true
       }
     }
-    if (frame.modeEdge) bag.controlMode = bag.controlMode === 'assisted' ? 'manual' : 'assisted'
+    if (frame.modeEdge || takeModeRequest()) bag.controlMode = bag.controlMode === 'assisted' ? 'manual' : 'assisted'
     if (frame.resetEdge || takeResetRequest()) {
       campaign.restore()
       resetCraft(bag)
@@ -603,16 +603,13 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       if (recording) creditClip(beforeTick, useCampaign.getState().live)
       if (!parkedByRover) setWorkshopOpen(false)
       if (useCampaign.getState().live.carried.length < carriedBeforeTick) finishHandOverArm()
-      // The gamepad's X shoots through the onboard camera and opens the workshop from the chase view.
       const onboardView = bag.cameraMode === 'drone'
-      const photoPressed = frame.photoEdge || (frame.padInteractEdge && onboardView)
-      const padInteract = frame.padInteractEdge && !onboardView
       const stopped = !rotorsTurning(state.rotorSpeed)
       const carrying = useCampaign.getState().live.carried.length > 0
       // E: parked on Percy's pad with the rotors stopped, open the workshop; Escape or its × closes it.
-      // E also yaws, so with the rotors turning it does nothing here. The gamepad's X opens it on the pad.
+      // E also yaws, so with the rotors turning it does nothing here. The gamepad's □ opens it on the pad.
       // Not from the onboard view, which is for the camera.
-      const workshopPressed = stopped && (frame.workshopEdge || (padInteract && parkedByRover))
+      const workshopPressed = stopped && (frame.workshopEdge || (frame.padInteractEdge && parkedByRover))
       if (workshopPressed && !useWorkshop.getState().open && !surveying) {
         if (parkedByRover && onboardView) useCampaign.getState().notify('Press C to leave the camera view first.')
         else if (parkedByRover) setWorkshopOpen(true)
@@ -620,7 +617,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       }
       // F: the side arm scoops a sample once landed, or drills one landed or hovering low.
       // Hand-over on the pad needs no key: Percy takes the sample once the rotors stop.
-      const samplePressed = frame.sampleEdge || (padInteract && !parkedByRover)
+      const samplePressed = frame.sampleEdge || (frame.padInteractEdge && !parkedByRover)
       if (samplePressed && !useWorkshop.getState().open && !surveying) {
         // The side arm reaches out as it takes one.
         const before = useCampaign.getState().live
@@ -635,7 +632,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       }
       // P takes a picture, only through the onboard camera, so what is on screen is what is shot.
       // Samples and instrument readings take no picture, so P works for them from either view.
-      if (photoPressed && !useWorkshop.getState().open && !surveying) {
+      if (frame.photoEdge && !useWorkshop.getState().open && !surveying) {
         shutterPressed = true
         shutterOnboard = onboardView
       }

@@ -42,6 +42,7 @@ The briefing locates each line and the steps give the photo requirements. Save t
 - Prefer concrete details a player can recognise from the air. “Small tan stones at the foot of the hill” helps someone searching for a sample.
 - Use plain language, sentence case and British spelling. Match the names of tools and controls in the UI. Write units consistently, as in `5–10 m` and `6 s`.
 - In the workshop, describe the benefit first. Use fitting instructions to teach a new control. Keep prices and material counts in the fields the UI reads.
+- Name keys the usual way: “press F”, “hold B”, “(M)”. While a gamepad is in use the game swaps in its buttons (`src/game/controlText.ts`), and only recognises those forms.
 - Make a hint actionable. “Stop the rotors” tells the player how to proceed. Reserve notifications for changes the player might otherwise miss.
 - Use a science-team message only when it adds an interpretation, connection or question beyond the debrief.
 

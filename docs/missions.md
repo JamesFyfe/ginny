@@ -143,7 +143,7 @@ Rules in `src/game/radar.ts`, what is underground in `src/game/survey.ts`, surve
 
 ### Clips
 
-- **V** (the gamepad's left bumper) starts and stops recording through the onboard camera (`src/scene/recording.ts`; rules `src/game/video.ts`, tuning `src/config/video.ts`). In the sandbox V is still the free fly camera from the chase view. A take ends by itself after 30 s, and when the onboard view goes: the chase view, the menu, a sleep, the workshop, a crash.
+- **V** (Create on a gamepad) starts and stops recording through the onboard camera (`src/scene/recording.ts`; rules `src/game/video.ts`, tuning `src/config/video.ts`). In the sandbox V is still the free fly camera from the chase view. A take ends by itself after 30 s, and when the onboard view goes: the chase view, the menu, a sleep, the workshop, a crash.
 - A `film` step counts the seconds its subject is properly in the picture. A slip of up to half a second is forgiven; a longer one starts the count again, and so does stopping. The step files itself the moment it is met, and the camera may run on.
 - The viewfinder shows a red REC light with the time, and "Held 3.2 / 6 s" or what is wrong. The board's readout does the same.
 - P takes stills as always, also while recording. A still never counts for a `film` step, and no saved photo does.
@@ -153,7 +153,7 @@ Rules in `src/game/radar.ts`, what is underground in `src/game/survey.ts`, surve
 
 The Winch (`winch-1`) lowers a load on a line of up to 12 m. The rules are in `src/game/winch.ts`, the swinging load in `src/game/winchLoad.ts`, the tuning in `src/config/winch.ts`.
 
-- **Flying it.** **B** held pays the line out, let go winds it in; on a gamepad, the right bumper. No other key. The chase camera moves back and up to keep the load in the picture. Near the ground it pays out slowly by itself. The line only pulls. The load lags behind Ginny, swings through and settles in about two to three seconds once she hovers still. Knocks make it swing or bounce and never drop it.
+- **Flying it.** **B** held pays the line out, let go winds it in; on a gamepad, ○ (B). No other key. The chase camera moves back and up to keep the load in the picture. Near the ground it pays out slowly by itself. The line only pulls. The load lags behind Ginny, swings through and settles in about two to three seconds once she hovers still. Knocks make it swing or bounce and never drop it.
 - **Loading.** Landed on Percy's pad with the rotors stopped for `winchRules.loadSeconds` (4 real seconds), Percy hangs on what the mission needs, all of a set at once. No key. Percy always has another.
 - **Setting down.** The load has to stand inside the ring, nearly still, for the step's `seconds`. Then it unhooks by itself. Set markers and microphones stay where they are for good.
 - **What she feels.** The load adds its weight and a little sideways pull. It never takes her thrust to weight below `minThrustToWeight` (1.1), so stock motors lift every load.

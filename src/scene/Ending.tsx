@@ -1,5 +1,6 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { memo, useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { memo, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { useKeyName, usePadPress } from './pad.ts'
 import {
   AdditiveBlending,
   BackSide,
@@ -129,13 +130,22 @@ export function Ending({ forceWebGL, onDone }: { forceWebGL: boolean; onDone: ()
     }
   }, [])
 
+  /** On to the end card, if it can be skipped yet. */
+  const skip = () => {
+    const now = elapsed(clock.current)
+    if (!canSkip(now)) return false
+    clock.current.offset += phaseStart('card') - now
+    return true
+  }
+  const skipKey = useEffectEvent(skip)
+  usePadPress((button) => {
+    if (button === 'cross') skip()
+  })
+  const keyName = useKeyName()
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.code !== 'Space' && event.code !== 'Enter') return
-      const now = elapsed(clock.current)
-      if (!canSkip(now)) return
-      event.preventDefault()
-      clock.current.offset += phaseStart('card') - now
+      if ((event.code === 'Space' || event.code === 'Enter') && skipKey()) event.preventDefault()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -151,7 +161,7 @@ export function Ending({ forceWebGL, onDone }: { forceWebGL: boolean; onDone: ()
       <div style={{ ...styles.fill, background: '#000', opacity: black, pointerEvents: 'none' }} />
       <Readout moment={moment} t={t} />
       <Caption moment={moment} />
-      {canSkip(t) ? <div style={styles.skip}>Space to skip</div> : null}
+      {canSkip(t) ? <div style={styles.skip}>{keyName('Enter') === 'Enter' ? 'Space' : keyName('Enter')} to skip</div> : null}
       {onCard ? <EndCard local={moment.local} onDone={onDone} /> : null}
     </div>
   )
@@ -191,7 +201,7 @@ function Caption({ moment }: { moment: EndingMoment }) {
 function EndCard({ local, onDone }: { local: number; onDone: () => void }) {
   const show = (at: number): CSSProperties => ({ opacity: smooth((local - at) / 1.5), transition: 'none' })
   return (
-    <div style={{ ...styles.fill, ...styles.card, background: `rgba(0,0,0,${0.72 * smooth(local / 2)})` }}>
+    <div role="dialog" aria-modal="true" aria-label="The end" style={{ ...styles.fill, ...styles.card, background: `rgba(0,0,0,${0.72 * smooth(local / 2)})` }}>
       <div style={styles.cardInner}>
         <p style={{ ...styles.cardLine, ...show(0.5) }}>The tone was never the wind.</p>
         <p style={{ ...styles.silence, ...show(2.5) }}>
@@ -205,7 +215,7 @@ function EndCard({ local, onDone }: { local: number; onDone: () => void }) {
           <p>Perseverance and Ingenuity models: NASA/JPL-Caltech.</p>
           <p>A fan-made game. Not affiliated with or endorsed by NASA or JPL.</p>
         </div>
-        <button type="button" style={{ ...styles.button, ...show(6.5) }} onClick={onDone}>
+        <button type="button" style={{ ...styles.button, ...show(6.5) }} disabled={local < 6.5} onClick={onDone}>
           Back to the menu
         </button>
       </div>

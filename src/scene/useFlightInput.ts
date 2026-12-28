@@ -4,6 +4,7 @@ import { inputTuning } from '../config/tuning.ts'
 import {
   gamepadButtons,
   keyboardStick,
+  lookFromGamepad,
   mergeSticks,
   stickFromGamepad,
   zeroStick,
@@ -11,6 +12,7 @@ import {
 } from '../game/input.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { cameraDetached } from './freeFly.ts'
+import { flightPad } from './pad.ts'
 import { notePad, usePointer } from './pointer.ts'
 import { toggleMap, useMapView } from './mapView.ts'
 import { toggleResources } from './resources.ts'
@@ -21,27 +23,27 @@ export type InputFrame = {
   modeEdge: boolean
   cameraEdge: boolean
   resetEdge: boolean
-  /** P: take a photo with the onboard camera. */
+  /** P, or the gamepad's ✕ (A): take a photo with the onboard camera. */
   photoEdge: boolean
-  /** V, or the gamepad's left bumper: start or stop recording with the onboard camera. */
+  /** V, or the gamepad's Create (View): start or stop recording with the onboard camera. */
   recordEdge: boolean
   /** F: take a sample on the ground. Hand-over on Percy's pad needs no key. */
   sampleEdge: boolean
   /** E: parked on Percy's pad with the rotors stopped, open the workshop. (E also yaws in flight.) */
   workshopEdge: boolean
-  /** Gamepad X: a photo in the onboard view, else the workshop. */
+  /** The gamepad's □ (X): the workshop when parked on Percy's pad, else a sample. */
   padInteractEdge: boolean
-  /** T: tag the deposit in the middle of the onboard camera's picture. */
+  /** T, or the gamepad's right stick pressed in: tag the deposit in the middle of the onboard camera's picture. */
   tagEdge: boolean
-  /** B or the gamepad's right bumper held: pay the winch's line out. Let go, it winds in. */
+  /** B or the gamepad's ○ (B) held: pay the winch's line out. Let go, it winds in. */
   lower: boolean
   /** The right mouse button, J or the gamepad's left stick pressed in, held: run the Boost motors. */
   boost: boolean
   /** Mouse wheel notches since the last read, positive (scrolling down) zooms the onboard camera in. */
   zoomSteps: number
-  /** = held zooms in (+1), - out (-1), neither 0. */
+  /** = or d-pad up held zooms in (+1), - or d-pad down out (-1), neither 0. */
   zoomHeld: number
-  /** Pixels of mouse movement since the last read. Only while the mouse is captured. */
+  /** Pixels of mouse movement since the last read, only while the mouse is captured, plus what the right stick adds. */
   lookX: number
   lookY: number
 }
@@ -107,7 +109,8 @@ export const idleFrame: InputFrame = {
 
 export function useFlightInput(): RefObject<() => InputFrame> {
   const held = useRef(new Set<string>())
-  const edges = useRef({ mode: false, camera: false, reset: false, interact: false, record: false })
+  const edges = useRef(gamepadButtons([]))
+  const lastRead = useRef(0)
   const pending = useRef({ mode: false, camera: false, reset: false, photo: false, record: false, sample: false, workshop: false, tag: false })
   const look = useRef({ x: 0, y: 0 })
   const wheel = useRef(0)
@@ -201,41 +204,36 @@ export function useFlightInput(): RefObject<() => InputFrame> {
 
   useLayoutEffect(() => {
     read.current = () => {
-      const pad = firstGamepad()
-      const buttonValues = pad ? pad.buttons.map((button) => button.value) : null
-      const padStick = pad && buttonValues ? stickFromGamepad(pad.axes, buttonValues, inputTuning.deadzone) : zeroStick
-      const padUsed =
-        padStick.pitch !== 0 ||
-        padStick.roll !== 0 ||
-        padStick.yaw !== 0 ||
-        padStick.collective !== 0 ||
-        (buttonValues?.some((value) => value > 0.5) ?? false)
-      if (padUsed) notePad(true)
+      // Null too while a window is open: then the gamepad works the window.
+      const pad = flightPad()
+      const padStick = pad ? stickFromGamepad(pad.axes, pad.buttons, inputTuning.deadzone) : zeroStick
+      const padLook = pad ? lookFromGamepad(pad.axes, inputTuning.deadzone) : { x: 0, y: 0 }
+      const now = performance.now() / 1000
+      const turned = inputTuning.padLookSpeed * Math.min(0.1, now - lastRead.current)
+      lastRead.current = now
       // The keyboard only flies with the mouse captured; with a free cursor the keys are for the HUD.
       const stick = mergeSticks(usePointer.getState().locked ? keyboardStick(held.current) : zeroStick, padStick)
-      const buttons = buttonValues
-        ? gamepadButtons(buttonValues)
-        : { mode: false, camera: false, reset: false, interact: false, record: false, winch: false, boost: false }
+      const buttons = gamepadButtons(pad?.buttons ?? [])
       const previous = edges.current
       const frame: InputFrame = {
         stick,
         gamepad: pad !== null,
-        modeEdge: pending.current.mode || (buttons.mode && !previous.mode),
+        modeEdge: pending.current.mode,
         cameraEdge: pending.current.camera || (buttons.camera && !previous.camera),
-        resetEdge: pending.current.reset || (buttons.reset && !previous.reset),
-        photoEdge: pending.current.photo,
+        resetEdge: pending.current.reset,
+        photoEdge: pending.current.photo || (buttons.photo && !previous.photo),
         recordEdge: pending.current.record || (buttons.record && !previous.record),
         sampleEdge: pending.current.sample,
         workshopEdge: pending.current.workshop,
         padInteractEdge: buttons.interact && !previous.interact,
-        tagEdge: pending.current.tag,
+        tagEdge: pending.current.tag || (buttons.tag && !previous.tag),
         lower: buttons.winch || (usePointer.getState().locked && held.current.has('KeyB')),
         boost: buttons.boost || (usePointer.getState().locked && boostKeys.some((key) => held.current.has(key))),
         zoomSteps: wheel.current,
         zoomHeld:
-          (zoomInKeys.some((key) => held.current.has(key)) ? 1 : 0) - (zoomOutKeys.some((key) => held.current.has(key)) ? 1 : 0),
-        lookX: look.current.x,
-        lookY: look.current.y,
+          (zoomInKeys.some((key) => held.current.has(key)) ? 1 : 0) - (zoomOutKeys.some((key) => held.current.has(key)) ? 1 : 0) || buttons.zoom,
+        lookX: look.current.x + padLook.x * turned,
+        lookY: look.current.y + padLook.y * turned,
       }
       pending.current.mode = false
       pending.current.camera = false
@@ -248,24 +246,12 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       wheel.current = 0
       look.current.x = 0
       look.current.y = 0
-      previous.mode = buttons.mode
-      previous.camera = buttons.camera
-      previous.reset = buttons.reset
-      previous.interact = buttons.interact
-      previous.record = buttons.record
+      edges.current = buttons
       return frame
     }
   }, [])
 
   return read
-}
-
-function firstGamepad(): Gamepad | null {
-  if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return null
-  for (const pad of navigator.getGamepads()) {
-    if (pad) return pad
-  }
-  return null
 }
 
 function isTyping(event: KeyboardEvent): boolean {

@@ -2,10 +2,12 @@ import { useEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react
 import { play } from '../audio/engine.ts'
 import { depositById } from '../config/deposits.ts'
 import { exploreTuning, mapImageTuning } from '../config/exploration.ts'
+import { inputTuning } from '../config/tuning.ts'
 import { mapLabels, mapLayout, plan, routeStops, type PlanPoint } from '../config/map.ts'
 import { exploreGrid, exploredShare, isExplored } from '../game/explored.ts'
 import { focusedSearchArea } from '../game/finding.ts'
 import { focusedMission, missions } from '../game/mission.ts'
+import { mapFromGamepad } from '../game/input.ts'
 import { toneBearings } from '../game/toneBearings.ts'
 import { roverPose } from '../game/rover.ts'
 import { goalPatch, liveGoal } from '../game/goal.ts'
@@ -18,6 +20,7 @@ import { useEscapeLayer } from './escape.ts'
 import { useFlightHud } from './hud.ts'
 import { buildMapImages, useMapImages, type MapCanvases } from './mapImage.ts'
 import { useMapView } from './mapView.ts'
+import { useControlText, windowPad } from './pad.ts'
 import { captureMouse } from './pointer.ts'
 import { drawSurveys } from './radarMarks.ts'
 import { openTrace } from './radarScope.ts'
@@ -65,6 +68,7 @@ export function MapWindow() {
         role="dialog"
         aria-modal="true"
         aria-label="Map"
+        data-pad-steers
         onClick={(event) => event.stopPropagation()}
       >
         <header className="modal-head">
@@ -91,13 +95,14 @@ function WaypointList() {
   const live = useCampaign((state) => state.live)
   const remove = useCampaign((state) => state.removeWaypoint)
   const list = liveWaypoints(live)
+  const words = useControlText()
   return (
     <footer className="map-foot">
       <span className="map-key">
         <i className="map-dot map-dot-ginny" /> Ginny <i className="map-dot map-dot-percy" /> Percy <i className="map-dot map-dot-mission" /> Search
       </span>
       {list.length === 0 ? (
-        <span className="map-hint">In the onboard camera, press T to set a waypoint where it points.</span>
+        <span className="map-hint">{words('In the onboard camera, press T to set a waypoint where it points.')}</span>
       ) : (
         list.map((item) => {
           const deposit = 'deposit' in item ? depositById(item.deposit) : undefined
@@ -154,6 +159,17 @@ function maskedSharp(images: MapCanvases, mask: Uint8Array): HTMLCanvasElement {
   return out
 }
 
+/** The gamepad: the left stick pans and the triggers zoom about the middle. */
+function steer(v: View, dt: number) {
+  const pad = windowPad()
+  if (!pad) return
+  const { x, y, zoom } = mapFromGamepad(pad.axes, pad.buttons, inputTuning.deadzone)
+  const pan = (inputTuning.padPanSpeed * dt) / v.scale
+  v.cx += x * pan
+  v.cz += y * pan
+  v.scale = Math.min(mapImageTuning.maxScale, Math.max(mapImageTuning.minScale, v.scale * inputTuning.padMapZoom ** (zoom * dt)))
+}
+
 function MapCanvas() {
   const canvas = useRef<HTMLCanvasElement>(null)
   const view = useRef<View | null>(null)
@@ -167,6 +183,7 @@ function MapCanvas() {
     const ctx = element.getContext('2d')
     if (!ctx) return
     let frame = 0
+    let last = performance.now()
     let cache: { mask: Uint8Array; images: MapCanvases; canvas: HTMLCanvasElement } | null = null
 
     const fit = (width: number, height: number): View => {
@@ -186,6 +203,9 @@ function MapCanvas() {
         element.height = Math.round(height * ratio)
       }
       const v = (view.current ??= fit(width, height))
+      const now = performance.now()
+      steer(v, Math.min(0.1, (now - last) / 1000))
+      last = now
       const toScreen = (x: number, z: number) => ({ x: width / 2 + (x - v.cx) * v.scale, y: height / 2 + (z - v.cz) * v.scale })
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
       ctx.fillStyle = '#1a1310'

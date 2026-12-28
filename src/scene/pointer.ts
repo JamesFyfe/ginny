@@ -29,7 +29,8 @@ export function secondsSinceRelease(): number {
 
 /** Capture the mouse on the game view. Needs a recent click or key press; quietly does nothing otherwise. */
 export function captureMouse() {
-  if (typeof document === 'undefined' || document.pointerLockElement) return
+  // A gamepad flies without the mouse.
+  if (typeof document === 'undefined' || document.pointerLockElement || usePointer.getState().pad) return
   const canvas = document.querySelector<HTMLCanvasElement>('.app canvas')
   if (!canvas) return
   try {

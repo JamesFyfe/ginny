@@ -6,7 +6,9 @@ import { roverDriving } from './roverRig.ts'
 import { useGallery } from '../state/gallery.ts'
 import { useFreeFly } from './freeFly.ts'
 import { hudShutterContext, shutterVerb, useFlightHud } from './hud.ts'
+import { Key } from './Key.tsx'
 import { useMenu } from './menu.ts'
+import { useControlText } from './pad.ts'
 import { usePointer } from './pointer.ts'
 import { useMapView } from './mapView.ts'
 import { useWorkshop } from './workshop.ts'
@@ -49,6 +51,7 @@ export function FlyPrompt() {
 function ReadingHint() {
   const hud = useFlightHud()
   const campaign = useCampaign((state) => state.live)
+  const words = useControlText()
   const grounded = hud.grounded && !hud.crashed
   if (grounded && hud.onPad && campaign.carried.length > 0 && hud.rotor > 0) {
     return (
@@ -65,10 +68,10 @@ function ReadingHint() {
       <p className="fly-hint panel" role="status">
         {tip.ready ? (
           <>
-            Press <kbd>F</kbd> to {tip.tool === 'drill' ? 'drill' : 'collect'} · {tip.name}
+            Press <Key k="F" /> to {tip.tool === 'drill' ? 'drill' : 'collect'} · {tip.name}
           </>
         ) : (
-          `${tip.name} · ${tip.message}`
+          words(`${tip.name} · ${tip.message}`)
         )}
       </p>
     )
@@ -79,7 +82,7 @@ function ReadingHint() {
   if (!hit || !shot || !shot.instrument) return null
   return (
     <p className="fly-hint panel" role="status">
-      <kbd>P</kbd> {shutterVerb(shot).replace(/^P /, '')} · {hit.def.title}
+      <Key k="P" /> {shutterVerb(shot).replace(/^P /, '')} · {hit.def.title}
     </p>
   )
 }

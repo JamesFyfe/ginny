@@ -293,6 +293,16 @@ export const cameraTuning = {
 
 export const inputTuning = {
   deadzone: 0.16,
+  /** The gamepad's right stick, held over, turns the view as fast as this many pixels of mouse a second. */
+  padLookSpeed: 1000,
+  /** A direction held in a window steps again after the first wait, then at the second, s. */
+  padRepeatDelay: 0.4,
+  padRepeat: 0.11,
+  /** The right stick scrolls a window, and the left stick pans the map, this many pixels a second. */
+  padScrollSpeed: 1100,
+  padPanSpeed: 600,
+  /** The triggers zoom the map this many times a second. */
+  padMapZoom: 3,
 } as const
 
 export const presentation = {

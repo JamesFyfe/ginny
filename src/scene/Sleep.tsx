@@ -6,6 +6,8 @@ import { useCampaign } from '../state/campaign.ts'
 import { useSandbox } from '../state/sandbox.ts'
 import { useFlightHud } from './hud.ts'
 import { useEscapeLayer } from './escape.ts'
+import { Key } from './Key.tsx'
+import { usePadPress } from './pad.ts'
 import { keepFlightKeys } from './ui.ts'
 import { useMenu } from './menu.ts'
 import { useWorkshop } from './workshop.ts'
@@ -54,6 +56,14 @@ export function SleepPrompt() {
   }
   useEscapeLayer(sleeping != null && sleeping.goal !== 'install', wake)
 
+  // The gamepad's ○ does the same, but says nothing with no offer up: in flight it is the winch.
+  usePadPress((button) => {
+    if (button !== 'circle') return
+    if (asleep) {
+      if (sleeping.goal !== 'install') wake()
+    } else if (first) useCampaign.getState().startSleep(first.goal, hud.roverDistance, hud.onPad)
+  })
+
   // Z: take the first offer, or wake.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -100,7 +110,7 @@ export function SleepPrompt() {
       >
         <span className="sleep-moon" aria-hidden="true" />
         <span className="sleep-card-action">{sleepingToward[sleeping.goal]}</span>
-        <kbd className="sleep-card-key">Z</kbd>
+        <Key k="Z" className="sleep-card-key" />
       </button>
     )
   }
@@ -119,7 +129,7 @@ export function SleepPrompt() {
         <span className="sleep-card-action">{first.action}</span>
         {first.note ? <span className="sleep-card-note">{first.note}</span> : null}
       </span>
-      <kbd className="sleep-card-key">Z</kbd>
+      <Key k="Z" className="sleep-card-key" />
     </button>
   )
 }

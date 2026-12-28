@@ -37,6 +37,7 @@ import {
 } from './HudIcons.tsx'
 import { heatingWatts } from '../game/cold.ts'
 import { efficiencyTone } from '../game/efficiency.ts'
+import { Key } from './Key.tsx'
 import { useFlightHud, type HudState } from './hud.ts'
 import { materialName, materialScanColour } from '../game/materials.ts'
 import { liveWaypoints, waypointColor, waypointLabel, waypointPoint } from '../game/waypoints.ts'
@@ -213,8 +214,8 @@ function winchLine({ winch }: Pick<HudState, 'winch'>) {
   const { cargo } = winch
   const what = cargo ? (cargo.left > 1 ? `${cargo.left} ${cargoTuning[cargo.kind].plural}` : cargoTuning[cargo.kind].name) : 'hook'
   return (
-    <p className="hud-meta hud-winch" title="Hold B to lower it. Let go to wind it in.">
-      <kbd>B</kbd> {what[0].toUpperCase() + what.slice(1)} · line {winch.length.toFixed(1)} m · {winch.resting ? 'on the ground' : `${winch.height.toFixed(1)} m up`}
+    <p className="hud-meta hud-winch" title="Hold to lower it. Let go to wind it in.">
+      <Key k="B" /> {what[0].toUpperCase() + what.slice(1)} · line {winch.length.toFixed(1)} m · {winch.resting ? 'on the ground' : `${winch.height.toFixed(1)} m up`}
     </p>
   )
 }
@@ -269,8 +270,8 @@ function boostLine({ boost }: Pick<HudState, 'boost'>) {
   const { state, seconds } = boost
   const left = Math.ceil(boostSecondsLeft(state, seconds) - 0.05)
   return (
-    <p className={state.spent ? 'hud-meta hud-boost' : 'hud-meta hud-boost ready'} title="Hold J or the right mouse button in flight.">
-      <kbd>J</kbd> Boost{state.spent ? ` · cooling, ${left} s` : state.heat > 0 ? ` · ${left} s left` : ''}
+    <p className={state.spent ? 'hud-meta hud-boost' : 'hud-meta hud-boost ready'} title="Hold in flight.">
+      <Key k="J" /> Boost{state.spent ? ` · cooling, ${left} s` : state.heat > 0 ? ` · ${left} s left` : ''}
     </p>
   )
 }
@@ -281,7 +282,7 @@ function scannerLine(live: Campaign, pulse: ScanPulse) {
   if (ready == null) return null
   return (
     <p className={ready ? 'hud-meta hud-scanner ready' : 'hud-meta hud-scanner'}>
-      <kbd>G</kbd> Scan
+      <Key k="G" /> Scan
     </p>
   )
 }
@@ -439,8 +440,8 @@ function PanelHealth({ readout, dust, parked }: { readout: ChargeReadout; dust: 
         title={`Dust on the panel ${dustPct}%: the panel gives ${Math.round(solar.panel * 100)}%`}
       />
       {dirty ? (
-        <span className="hud-panel-tip" title="Land on Percy's pad and press E">
-          Clean at Percy · E
+        <span className="hud-panel-tip" title="Land on Percy's pad and open the workshop">
+          Clean at Percy · <Key k="E" />
         </span>
       ) : null}
     </div>

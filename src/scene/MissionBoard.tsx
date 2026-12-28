@@ -50,8 +50,9 @@ import { clampZoom, zoomReachScale } from '../game/zoom.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { hudShutterContext, useFlightHud, type HudState } from './hud.ts'
 import { roverDriving } from './roverRig.ts'
+import { useControlText, usePadPress } from './pad.ts'
 import { keepFlightKeys } from './ui.ts'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { presentation } from '../config/tuning.ts'
 import { celebrateCompletion, clearInsightFlight, holdInsight, landInsight, useInsightFlight } from './insightFlight.ts'
@@ -143,17 +144,23 @@ export function MissionBoard() {
   )
 }
 
-/** Arrow keys and the d-pad step the focused mission: down the list, or up. */
+/** Arrow keys and the d-pad step the focused mission: down the list, or up. In the onboard view the d-pad zooms. */
 function useMissionStep(ids: string[], focusedId: string | null) {
-  const idsKey = ids.join(',')
+  const step = (delta: number) => {
+    if (ids.length < 2) return
+    const at = Math.max(0, ids.indexOf(focusedId ?? ''))
+    const next = ids[Math.min(ids.length - 1, Math.max(0, at + delta))]
+    if (next && next !== focusedId) useCampaign.getState().focus(next)
+  }
+  const stepKey = useEffectEvent(step)
+  usePadPress((button) => {
+    if (useFlightHud.getState().cameraMode === 'drone') return
+    if (button === 'down') step(1)
+    if (button === 'up') step(-1)
+  })
+  const several = ids.length > 1
   useEffect(() => {
-    const list = idsKey.length > 0 ? idsKey.split(',') : []
-    if (list.length < 2) return
-    const step = (delta: number) => {
-      const at = Math.max(0, list.indexOf(focusedId ?? ''))
-      const next = list[Math.min(list.length - 1, Math.max(0, at + delta))]
-      if (next && next !== focusedId) useCampaign.getState().focus(next)
-    }
+    if (!several) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target
@@ -163,44 +170,15 @@ function useMissionStep(ids: string[], focusedId: string | null) {
       }
       if (event.code === 'ArrowDown') {
         event.preventDefault()
-        step(1)
+        stepKey(1)
       } else if (event.code === 'ArrowUp') {
         event.preventDefault()
-        step(-1)
+        stepKey(-1)
       }
     }
     window.addEventListener('keydown', onKeyDown)
-    let frame = 0
-    let up = false
-    let down = false
-    const poll = () => {
-      const pad = firstPad()
-      const nowUp = padDown(pad, 12)
-      const nowDown = padDown(pad, 13)
-      if (nowDown && !down) step(1)
-      if (nowUp && !up) step(-1)
-      up = nowUp
-      down = nowDown
-      frame = requestAnimationFrame(poll)
-    }
-    frame = requestAnimationFrame(poll)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      cancelAnimationFrame(frame)
-    }
-  }, [idsKey, focusedId])
-}
-
-function firstPad(): Gamepad | null {
-  if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return null
-  for (const pad of navigator.getGamepads()) {
-    if (pad) return pad
-  }
-  return null
-}
-
-function padDown(pad: Gamepad | null, index: number): boolean {
-  return (pad?.buttons[index]?.value ?? 0) > 0.5
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [several])
 }
 
 /** Board order: urgent rescues, urgent events, then the current chain mission. */
@@ -327,6 +305,7 @@ function MissionWhy({ id }: { id: string }) {
  * what it paid.
  */
 function MissionHistory({ items }: { items: { state: MissionState; def: MissionDef }[] }) {
+  const words = useControlText()
   if (items.length === 0) return null
   const done = items.filter((item) => item.state.status === 'complete').length
   return (
@@ -346,7 +325,7 @@ function MissionHistory({ items }: { items: { state: MissionState; def: MissionD
                 </span>
               </summary>
               <MissionWhy id={def.id} />
-              <p>{def.objective}</p>
+              <p>{words(def.objective)}</p>
             </details>
           </li>
         ))}
@@ -391,6 +370,7 @@ function MissionCard({
 }) {
   const sending = live.outbound.filter((item) => item.missionId === def.id)
   const steps = checklist(def, state, hud, live, sending.length > 0)
+  const words = useControlText()
   const next = steps.findIndex((step) => !step.done)
   const sandbox = useSandbox((value) => value.on)
   const ends = expiresAt(def, state, timeTuning.solSeconds)
@@ -403,7 +383,7 @@ function MissionCard({
         <h2>{def.title}</h2>
       </header>
       <MissionWhy id={def.id} />
-      {def.briefing && <p className="mission-brief">{def.briefing}</p>}
+      {def.briefing && <p className="mission-brief">{words(def.briefing)}</p>}
       {def.urgent === 'rescue' ? <p className="mission-expiry">Percy will wait. No time limit.</p> : null}
       {def.urgent === 'lasting' ? <p className="mission-expiry">No time limit.</p> : null}
       {expiry != null ? (
@@ -415,9 +395,9 @@ function MissionCard({
             <span className="check" aria-hidden="true" />
             <span className="step-body">
               <span className="step-line">
-                <span>{step.label}</span>
+                <span>{words(step.label)}</span>
                 {step.value ? (
-                  <span className={step.value.good ? 'step-value good' : 'step-value'}>{step.value.text}</span>
+                  <span className={step.value.good ? 'step-value good' : 'step-value'}>{words(step.value.text)}</span>
                 ) : null}
               </span>
               {step.saved && !step.done ? <SavedPhotoOffer missionId={def.id} {...step.saved} /> : null}

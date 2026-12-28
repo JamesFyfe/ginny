@@ -5,6 +5,7 @@ import { urgentMissions, type Campaign } from '../game/campaign.ts'
 import { clockAt, formatLocalTime } from '../game/time.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useMenu } from './menu.ts'
+import { useControlText } from './pad.ts'
 import { keepFlightKeys } from './ui.ts'
 
 /** Real seconds each toast has been on screen, by line key. */
@@ -76,6 +77,7 @@ export function Updates() {
   const live = useCampaign((state) => state.live)
   const menuOpen = useMenu((state) => state.page != null)
   const unread = toastLines(live)
+  const words = useControlText()
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -118,7 +120,7 @@ export function Updates() {
           onClick={line.dismiss}
         >
           {line.kind === 'find' ? <header className="label">Urgent mission</header> : null}
-          <p>{line.text}</p>
+          <p>{words(line.text)}</p>
         </article>
       ))}
       {more > 0 ? (
@@ -134,6 +136,7 @@ export function Updates() {
 export function Hint() {
   const text = useCampaign((state) => state.live.hint)
   const id = useCampaign((state) => state.live.hintId)
+  const words = useControlText()
 
   useEffect(() => {
     if (!text) return
@@ -147,7 +150,7 @@ export function Hint() {
   if (!text) return null
   return (
     <div className="toast" role="status" key={id}>
-      {text}
+      {words(text)}
     </div>
   )
 }
@@ -156,6 +159,7 @@ export function Hint() {
 export function UpdateLog() {
   const live = useCampaign((state) => state.live)
   const lines = logLines(live).reverse()
+  const words = useControlText()
   if (lines.length === 0) return <p className="menu-text">No updates yet.</p>
   return (
     <ul className="update-log">
@@ -165,7 +169,7 @@ export function UpdateLog() {
             {stamp(line.at)}
             {labels[line.kind] ? ` · ${labels[line.kind]}` : ''}
           </span>
-          <p>{line.text}</p>
+          <p>{words(line.text)}</p>
         </li>
       ))}
     </ul>

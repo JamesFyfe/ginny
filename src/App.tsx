@@ -18,6 +18,7 @@ import { GameCanvas } from './scene/GameCanvas.tsx'
 import { Hud } from './scene/Hud.tsx'
 import { Menu } from './scene/Menu.tsx'
 import { openMenu } from './scene/menu.ts'
+import { installPad } from './scene/pad.ts'
 import { installPointer, releaseMouse } from './scene/pointer.ts'
 import { MissionBoard } from './scene/MissionBoard.tsx'
 import { ResourcesWindow } from './scene/Resources.tsx'
@@ -41,6 +42,7 @@ export default function App() {
   const loaded = useLoading((state) => state.open)
   useEffect(() => installSound(), [])
   useEffect(() => installPointer(), [])
+  useEffect(() => installPad(), [])
   // Escape with nothing open opens the menu.
   useEffect(() => installEscape(() => openMenu()), [])
   // The last mission done: the ending plays once, over everything, then back to the menu.
