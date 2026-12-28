@@ -5,7 +5,7 @@ import { moons } from '../config/skyBodies.ts'
 import { siteById } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { timeTuning } from '../config/time.ts'
-import { crossingRate, easeRate, nextCrossing, phobosOnSun, realSecondsUntil, sunHidden, type SunCrossing } from './phobosSun.ts'
+import { crossingRate, easeRate, nextCrossing, phobosOnSun, realSecondsUntil, skyHidden, type SunCrossing } from './phobosSun.ts'
 import { moonAt } from './skyBodies.ts'
 import { terrainHeight } from './terrain.ts'
 import { sunAt } from './time.ts'
@@ -108,20 +108,20 @@ describe('the way to the sun', () => {
   const high = sunAt(nextCrossing(0)!.middle, timeTuning).direction
 
   it('is open on the plain and shut under the roof of the lava tube', () => {
-    expect(sunHidden({ x: 0, y: 1, z: 30 }, high)).toBe(false)
-    expect(sunHidden(eye('first-light'), { x: 0, y: 1, z: 0 })).toBe(false)
+    expect(skyHidden({ x: 0, y: 1, z: 30 }, high)).toBe(false)
+    expect(skyHidden(eye('first-light'), { x: 0, y: 1, z: 0 })).toBe(false)
     // The ice patch lies in the dark, off to one side of its skylight.
-    expect(sunHidden(eye('dim-eye'), { x: 0, y: 1, z: 0 })).toBe(true)
-    expect(sunHidden(eye('dim-eye'), high)).toBe(true)
+    expect(skyHidden(eye('dim-eye'), { x: 0, y: 1, z: 0 })).toBe(true)
+    expect(skyHidden(eye('dim-eye'), high)).toBe(true)
   })
 
   it('is shut at night and behind a hill', () => {
-    expect(sunHidden({ x: 0, y: 1, z: 30 }, { x: 0, y: -0.2, z: 1 })).toBe(true)
+    expect(skyHidden({ x: 0, y: 1, z: 30 }, { x: 0, y: -0.2, z: 1 })).toBe(true)
     // At the foot of the canyon's north wall, looking level into it.
     const wall = siteById('north-wall')!
     const foot = siteById('sunbar')!
     const flat = Math.hypot(wall.x - foot.x, wall.z - foot.z)
     const low = { x: (wall.x - foot.x) / flat, y: 0.02, z: (wall.z - foot.z) / flat }
-    expect(sunHidden(eye('sunbar'), low)).toBe(true)
+    expect(skyHidden(eye('sunbar'), low)).toBe(true)
   })
 })

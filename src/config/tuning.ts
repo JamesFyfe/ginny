@@ -267,6 +267,23 @@ export const cameraTuning = {
   winchDown: 0.45,
   /** How fast it makes room for the line, 1/s. */
   winchEase: 3,
+  /**
+   * Coming in to land, the chase camera rises and aims lower by these shares of Ginny's height over
+   * the pad or the ground, so the guide light's ring (guideLight.ts) is in the picture with her.
+   */
+  landingUp: 0.27,
+  landingDown: 0.4,
+  /** It leans no further from any higher than this, metres. */
+  landingMost: 3,
+  /** Only near a landing: it comes in over these heights above the pad or the ground, metres, and speeds across it, m/s. */
+  landingHeight: { full: 5, none: 8 },
+  landingSpeed: { full: 2, none: 4.5 },
+  /** Climbing, it levels off again, over these speeds up, m/s: a takeoff looks ahead. */
+  landingClimb: { full: 0.3, none: 1.5 },
+  /** An orbit this far up from rest, radians, puts it off altogether: the player is looking at the sky. */
+  landingLookUp: 0.3,
+  /** How fast it leans and levels, 1/s. */
+  landingEase: 1.8,
   /** Lowest the chase camera sits above the ground, metres. */
   groundClearance: 0.25,
   /** Metres the chase camera moves in toward Ginny per metre the orbit would put it underground. */
@@ -293,6 +310,16 @@ export const cameraTuning = {
 
 export const inputTuning = {
   deadzone: 0.16,
+  /** The gamepad's right stick, held over, turns the view as fast as this many pixels of mouse a second. */
+  padLookSpeed: 1000,
+  /** A direction held in a window steps again after the first wait, then at the second, s. */
+  padRepeatDelay: 0.4,
+  padRepeat: 0.11,
+  /** The right stick scrolls a window, and the left stick pans the map, this many pixels a second. */
+  padScrollSpeed: 1100,
+  padPanSpeed: 600,
+  /** The triggers zoom the map this many times a second. */
+  padMapZoom: 3,
 } as const
 
 export const presentation = {

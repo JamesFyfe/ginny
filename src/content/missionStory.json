@@ -47,6 +47,10 @@
     "why": "If a river rounded those pebbles, where did it come from? The butte gives us a view of the whole plain.",
     "learned": "The ground slopes down from the canyon mouth to the pebble beds. We can trace the river's course across the plain."
   },
+  "earth-photo": {
+    "why": "Everyone who built Percy and Ginny is in this picture. How bright Earth looks will also tell us how much dust hangs in the air at night.",
+    "learned": "There we all are, in one small dot. It's a little dimmer than it would be in clear air, so fine dust stays up high after dark."
+  },
   "dusty-cameras": {
     "why": "Percy's drivers steer by the mast cameras. Since the storm, all they can see is dust.",
     "learned": "The drivers can see individual stones in the track again. Percy is moving."
@@ -109,7 +113,7 @@
   },
   "alcove-organics": {
     "why": "Sunlight breaks down organic molecules. How does mud in deep shade compare with the exposed mud at the delta?",
-    "learned": "The shaded mud holds far more organic material than the delta sample. The overhang may have helped preserve it."
+    "learned": "The shaded mud holds far more organic material than the delta sample. The shade may have helped preserve it."
   },
   "night-frost": {
     "why": "The rocks record water moving through this canyon long ago. Does any moisture still pass between the ground and the air?",

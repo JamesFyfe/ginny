@@ -37,7 +37,7 @@ export const urgentEvents: readonly UrgentEventDef[] = [
  */
 export type ConditionEventDef = {
   find: string
-  when: 'storm-passed' | 'phobos-crossing' | 'meteorite'
+  when: 'storm-passed' | 'phobos-crossing' | 'meteorite' | 'earth-evening'
   minStop: number
   /** A rescue: Percy stops where it is until every rescue mission the find opens is complete. */
   stuck?: boolean
@@ -46,6 +46,8 @@ export type ConditionEventDef = {
 export const conditionEvents: readonly ConditionEventDef[] = [
   // The first storm to blow over Percy leaves dust on its cameras (campaign.ts dustCameras).
   { find: 'dusty-cameras', when: 'storm-passed', minStop: 2, stuck: true },
+  // Earth is up after sunset (src/game/earthMission.ts).
+  { find: 'earth-photo', when: 'earth-evening', minStop: 2 },
   // Phobos crosses the sun some minutes from now (src/game/phobosMission.ts).
   { find: 'phobos-sun', when: 'phobos-crossing', minStop: 8 },
   // A small meteorite lands near Percy one night (src/game/meteorite.ts).

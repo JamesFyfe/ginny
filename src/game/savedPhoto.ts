@@ -34,6 +34,8 @@ export type PhotoRecord = {
   lit?: true
   /** Missions this picture already counted for: it counts once per mission. */
   used?: string[]
+  /** Steps it was credited to after the fact, as "mission/shot index": the board says so under each. */
+  credited?: string[]
 }
 
 const round = (value: number, step: number) => Math.round(value / step) * step
@@ -80,6 +82,20 @@ export function markPhotoUsed(photos: readonly PhotoRecord[] | undefined, id: st
   return (photos ?? []).map((photo) =>
     photo.id === id && !photo.used?.includes(missionId) ? { ...photo, used: [...(photo.used ?? []), missionId] } : photo,
   )
+}
+
+const creditKey = (missionId: string, index: number) => `${missionId}/${index}`
+
+/** Notes that photo `id` met shot `index` of the mission without being taken for it. */
+export function markPhotoCredited(photos: readonly PhotoRecord[] | undefined, id: string, missionId: string, index: number): PhotoRecord[] {
+  return markPhotoUsed(photos, id, missionId).map((photo) =>
+    photo.id === id ? { ...photo, credited: [...(photo.credited ?? []), creditKey(missionId, index)] } : photo,
+  )
+}
+
+/** The saved photo that was credited to shot `index` of the mission, if one was. */
+export function creditedPhoto(photos: readonly PhotoRecord[] | undefined, missionId: string, index: number): PhotoRecord | undefined {
+  return photos?.find((photo) => photo.credited?.includes(creditKey(missionId, index)))
 }
 
 /**

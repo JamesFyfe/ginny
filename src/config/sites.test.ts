@@ -127,7 +127,7 @@ describe('mission sites', () => {
     }
   })
 
-  it('puts the skylights, the cave-in and the vent at their floors, and the alcove 3 m up', () => {
+  it('puts the skylights, the cave-in and the vent at their floors, and the shaded mud at the foot of the wall', () => {
     for (const id of ['first-light', 'middle-eye', 'dim-eye', 'the-choke'] as const) {
       expect(terrainHeight(sites[id].x, sites[id].z, terrainTuning), id).toBeCloseTo(mapLayout.tube.floor, 0)
     }
@@ -137,13 +137,11 @@ describe('mission sites', () => {
       0,
     )
     expect(terrainHeight(sites['summit-rim'].x, sites['summit-rim'].z, terrainTuning)).toBeCloseTo(volcano.top, 0)
-    // The alcove's shelf against the Narrows floor beside it, 20 m south across the gorge.
-    const alcove = sites.alcove
-    const floor = terrainHeight(alcove.x + 10, alcove.z + 17, terrainTuning)
-    expect(terrainHeight(alcove.x, alcove.z, terrainTuning) - floor).toBeGreaterThan(2.5)
-    expect(terrainHeight(alcove.x, alcove.z, terrainTuning) - floor).toBeLessThan(3.5)
-    // With a wall behind it.
-    expect(terrainHeight(alcove.x - 5, alcove.z - 9, terrainTuning) - floor).toBeGreaterThan(30)
+    // On the canyon floor as it is, with nothing levelled for it, and the wall close behind.
+    const mud = sites['shaded-mud']
+    const floor = terrainHeight(mud.x + 5, mud.z + 12, terrainTuning)
+    expect(terrainHeight(mud.x, mud.z, terrainTuning)).toBeCloseTo(floor, 0)
+    expect(terrainHeight(mud.x - 11, mud.z - 17, terrainTuning) - floor).toBeGreaterThan(20)
   })
 
   it('keep the scatter off every landing radius', () => {

@@ -82,8 +82,12 @@ function createLayer(def: SiteDustDef) {
   material.positionNode = positionLocal.add(vec3(0, bank.mul(cover), 0))
   material.colorNode = vec3(r, g, b).mul(grain.sub(0.5).mul(0.3).add(fine.sub(0.5).mul(0.26)).add(1))
   // It goes from the edge inward, and in ragged patches: bare ground shows through before the last of it leaves.
-  const thick = float(1).sub(edge.mul(edge)).mul(cover.sqrt()).mul(1.5).sub(grain.mul(0.3)).sub(fine.mul(0.2))
-  material.opacityNode = smoothstep(0, 0.3, thick)
+  // Lying flat, it thins out from the middle, so it has no outline of its own.
+  const flat = def.inner == null
+  const thick = flat
+    ? float(1).sub(edge).mul(cover.sqrt()).mul(1.7).sub(grain.mul(0.6)).sub(fine.mul(0.35))
+    : float(1).sub(edge.mul(edge)).mul(cover.sqrt()).mul(1.5).sub(grain.mul(0.3)).sub(fine.mul(0.2))
+  material.opacityNode = smoothstep(0, flat ? 0.6 : 0.3, thick)
   return { geometry: dustGeometry(def), material, cover }
 }
 
@@ -118,7 +122,7 @@ function dustGeometry(def: SiteDustDef): BufferGeometry {
     const angle = ((i % spokes) / spokes) * Math.PI * 2
     const cos = Math.cos(angle)
     const sin = Math.sin(angle)
-    const ragged = 1 + 0.18 * fbm(x + cos * 2.2, z + sin * 2.2, 2, 2, 517)
+    const ragged = 1 + (def.inner == null ? 0.55 : 0.18) * fbm(x + cos * 2.2, z + sin * 2.2, 2, 2, 517)
     // Sand gathers behind what stands in the wind, and the wind here is from the north.
     const reach = def.radius * ragged * (def.inner == null ? 1 : 1 + tail * Math.max(0, sin) ** 3)
     for (let j = 0; j <= rings; j += 1) {

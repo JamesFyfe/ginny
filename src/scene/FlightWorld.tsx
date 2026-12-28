@@ -36,7 +36,8 @@ import { chargeLinkProgress, currentStorm, landOnPadHint, shutterHit, waitingFor
 import { initialPadDeploy, initialPadHold, padHoldsRover, padOpen, padUnlocked, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from '../game/padDeploy.ts'
 import { askRescue, createRescue, padMayClose, rescueSpawn, stepRescue, type Rescue, type RescueWorld } from '../game/unstick.ts'
 import { unstickText } from '../config/unstick.ts'
-import { onRoverPad, overRoverPad, padDistance, yawOnPad, type RoverBody } from '../game/roverPad.ts'
+import { heightOverPad, onRoverPad, overRoverPad, padDistance, yawOnPad, type RoverBody } from '../game/roverPad.ts'
+import { approach } from '../game/motion.ts'
 import { airNow, gustNow } from './air.ts'
 import { startSampleArm } from './sampleArm.ts'
 import { showPickup } from './pickup.ts'
@@ -59,6 +60,7 @@ import { headingFromLook, headingFromYaw, wrapDegrees } from '../game/compass.ts
 import { focusPoint, tearApart } from '../game/wreck.ts'
 import { devilAirAt, devilLean, dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from '../game/dustDevil.ts'
 import { clearingNow } from '../game/rotorWash.ts'
+import { guideShine, landingRoom } from '../game/guideLight.ts'
 import { skyAt } from '../game/time.ts'
 import { withGust } from '../game/gusts.ts'
 import { buffetStick, percyWaitsOut, stormFelt, withStorm } from '../game/storm.ts'
@@ -83,6 +85,7 @@ import { fallLight } from './meteoriteLight.ts'
 import { airLight, skyOnDust } from './airLight.ts'
 import { particleWind } from './particlePool.ts'
 import { createRotorWash } from './rotorWash.ts'
+import { createGuideLight } from './guideLight.ts'
 import { Particles } from './Particles.tsx'
 import { liftFrom, roverBumps } from './roverGround.ts'
 import { armReport, cancelCleaning, cleaningElapsed, finishHandOverArm, tickArmClock, markCleaningApplied, roverLive, roverPace, roverTaskHeld, startHandOverArm, useRoverArm, noteRoverDistance, roverDriving } from './roverRig.ts'
@@ -106,7 +109,7 @@ import { Winch, winchDrawnFrom } from './Winch.tsx'
 import { winchTuning } from '../config/winch.ts'
 import { airOver, loadedFlight, stepWinchLoad, winchHud, winchReport } from './winch.ts'
 import { setWorkshopOpen, useWorkshop } from './workshop.ts'
-import { takeResetRequest, takeUnstickRequest, useMenu } from './menu.ts'
+import { takeModeRequest, takeResetRequest, takeUnstickRequest, useMenu } from './menu.ts'
 import { creditClip, recordingNow, startRecording, stepRecording, stopRecording } from './recording.ts'
 import { wakingClockRate } from '../game/phobosMission.ts'
 import { easeRate } from '../game/phobosSun.ts'
@@ -166,6 +169,8 @@ type SimBag = {
   boost: BoostState
   /** Metres of line the chase camera has made room for. */
   lineOut: number
+  /** Metres of her height the chase camera is making room for as she comes in to land (landingRoom), eased. */
+  landing: number
 }
 
 const terrain = createTerrain(terrainTuning)
@@ -210,6 +215,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         load: null,
         boost: coldBoost,
         lineOut: 0,
+        landing: 0,
         ...poseOf(state),
       }
     })(),
@@ -233,6 +239,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   })
   const wash = useMemo(() => createRotorWash(), [])
   useEffect(() => () => wash.dispose(), [wash])
+  const guide = useMemo(() => createGuideLight(), [])
+  useEffect(() => () => guide.dispose(), [guide])
   const camera = useThree((state) => state.camera)
   const onboard = useRef(createOnboardCamera())
 
@@ -287,21 +295,34 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (frame.cameraEdge) {
       bag.cameraMode = bag.cameraMode === 'chase' ? 'drone' : 'chase'
       const distance = view.chaseDistance + bag.lineOut * cameraTuning.winchBack
-      const above = view.chaseHeight + bag.lineOut * (cameraTuning.winchUp + cameraTuning.winchDown) - cameraTuning.lookHeight
+      const aboveAim = (landing: number) =>
+        view.chaseHeight + bag.lineOut * (cameraTuning.winchUp + cameraTuning.winchDown) + landing * (cameraTuning.landingUp + cameraTuning.landingDown) - cameraTuning.lookHeight
       // Each view opens looking the way the other did.
       if (bag.cameraMode === 'drone' && !surveying) {
-        const aim = gimbalToward(onboardLook(camera.getWorldDirection(lookDir), distance, above), axesFromQuat(bag.state.orientation))
+        const aim = gimbalToward(onboardLook(camera.getWorldDirection(lookDir), distance, aboveAim(bag.landing)), axesFromQuat(bag.state.orientation))
         bag.cameraPan = aim.pan
         bag.cameraTilt = clamp(aim.tilt, cameraTuning.droneTiltMin, cameraTuning.droneTiltMax)
       }
       if (bag.cameraMode === 'chase') {
-        const look = chaseLook(onboard.current.getWorldDirection(lookDir), bag.state.yaw, bag.cameraPan, distance, above)
+        onboard.current.getWorldDirection(lookDir)
+        // Over a landing it opens leaning as far as it would settle, which itself hangs on how far up it looks.
+        const settled = (landing: number) => landingRoomNow(bag, roverSync.current.body, chaseLook(lookDir, bag.state.yaw, bag.cameraPan, distance, aboveAim(landing)).pitch)
+        let [low, high] = [0, cameraTuning.landingMost as number]
+        for (let i = 0; i < 16; i += 1) {
+          const middle = (low + high) / 2
+          if (settled(middle) > middle) low = middle
+          else high = middle
+        }
+        bag.landing = low < 0.001 ? 0 : low
+        const above = aboveAim(bag.landing)
+        const look = chaseLook(lookDir, bag.state.yaw, bag.cameraPan, distance, above)
         bag.lookYaw = look.yaw
         const { position } = bag.state
-        const lineUp = bag.lineOut * cameraTuning.winchUp
+        const up = bag.lineOut * cameraTuning.winchUp + bag.landing * cameraTuning.landingUp
+        const lower = bag.lineOut * cameraTuning.winchDown + bag.landing * cameraTuning.landingDown
         // The ground may hold that orbit up: then the one that looks the same way from where it ends.
         const pitch = heldPitch(look.pitch, distance, above, (pitch) => {
-          const aimY = placeChase(position, bag.state.yaw + look.yaw, pitch, distance, view.chaseHeight + lineUp, bag.lineOut * cameraTuning.winchDown)
+          const aimY = placeChase(position, bag.state.yaw + look.yaw, pitch, distance, view.chaseHeight + up, lower)
           return Math.atan2(desiredCam.y - aimY, Math.hypot(desiredCam.x - position.x, desiredCam.z - position.z))
         })
         bag.lookPitch = clamp(pitch, cameraTuning.lookPitchMin, cameraTuning.lookPitchMax)
@@ -309,7 +330,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         cutToChase = true
       }
     }
-    if (frame.modeEdge) bag.controlMode = bag.controlMode === 'assisted' ? 'manual' : 'assisted'
+    if (frame.modeEdge || takeModeRequest()) bag.controlMode = bag.controlMode === 'assisted' ? 'manual' : 'assisted'
     if (frame.resetEdge || takeResetRequest()) {
       campaign.restore()
       resetCraft(bag)
@@ -603,16 +624,13 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       if (recording) creditClip(beforeTick, useCampaign.getState().live)
       if (!parkedByRover) setWorkshopOpen(false)
       if (useCampaign.getState().live.carried.length < carriedBeforeTick) finishHandOverArm()
-      // The gamepad's X shoots through the onboard camera and opens the workshop from the chase view.
       const onboardView = bag.cameraMode === 'drone'
-      const photoPressed = frame.photoEdge || (frame.padInteractEdge && onboardView)
-      const padInteract = frame.padInteractEdge && !onboardView
       const stopped = !rotorsTurning(state.rotorSpeed)
       const carrying = useCampaign.getState().live.carried.length > 0
       // E: parked on Percy's pad with the rotors stopped, open the workshop; Escape or its × closes it.
-      // E also yaws, so with the rotors turning it does nothing here. The gamepad's X opens it on the pad.
+      // E also yaws, so with the rotors turning it does nothing here. The gamepad's □ opens it on the pad.
       // Not from the onboard view, which is for the camera.
-      const workshopPressed = stopped && (frame.workshopEdge || (padInteract && parkedByRover))
+      const workshopPressed = stopped && (frame.workshopEdge || (frame.padInteractEdge && parkedByRover))
       if (workshopPressed && !useWorkshop.getState().open && !surveying) {
         if (parkedByRover && onboardView) useCampaign.getState().notify('Press C to leave the camera view first.')
         else if (parkedByRover) setWorkshopOpen(true)
@@ -620,7 +638,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       }
       // F: the side arm scoops a sample once landed, or drills one landed or hovering low.
       // Hand-over on the pad needs no key: Percy takes the sample once the rotors stop.
-      const samplePressed = frame.sampleEdge || (padInteract && !parkedByRover)
+      const samplePressed = frame.sampleEdge || (frame.padInteractEdge && !parkedByRover)
       if (samplePressed && !useWorkshop.getState().open && !surveying) {
         // The side arm reaches out as it takes one.
         const before = useCampaign.getState().live
@@ -635,7 +653,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       }
       // P takes a picture, only through the onboard camera, so what is on screen is what is shot.
       // Samples and instrument readings take no picture, so P works for them from either view.
-      if (photoPressed && !useWorkshop.getState().open && !surveying) {
+      if (frame.photoEdge && !useWorkshop.getState().open && !surveying) {
         shutterPressed = true
         shutterOnboard = onboardView
       }
@@ -686,6 +704,11 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // The landing light rides with the craft but outside its group, which hides in the onboard view.
     lightRig.current?.position.copy(drawn.position)
     lightRig.current?.quaternion.copy(drawn.orientation)
+    const chasing = bag.cameraMode === 'chase' && !surveying
+    const rover = roverSync.current.body
+    guide.update({ ...landingCraft(state), position: drawn.position }, rover, chasing, dt)
+    const room = chasing ? landingRoomNow(bag, rover, bag.lookPitch) : 0
+    bag.landing += (room - bag.landing) * approach(cameraTuning.landingEase, dt)
     rotorSpeed.current = state.crashed ? 0 : state.rotorSpeed
     bag.lineOut += ((bag.load && bag.load.length > winchTuning.slungLength ? bag.load.length : 0) - bag.lineOut) * (1 - Math.exp(-dt * cameraTuning.winchEase))
     if (!surveying) placeCamera(
@@ -696,8 +719,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       // A cut, not a swing round from her nose.
       cutToChase ? Infinity : dt,
       view.chaseDistance + bag.lineOut * cameraTuning.winchBack,
-      view.chaseHeight + bag.lineOut * cameraTuning.winchUp,
-      bag.lineOut * cameraTuning.winchDown,
+      view.chaseHeight + bag.lineOut * cameraTuning.winchUp + bag.landing * cameraTuning.landingUp,
+      bag.lineOut * cameraTuning.winchDown + bag.landing * cameraTuning.landingDown,
       bag.lookYaw,
       bag.lookPitch,
       bag.cameraTilt,
@@ -767,6 +790,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <Soundscape flight={flight} />
       <Particles />
       <primitive object={wash.mesh} />
+      <primitive object={guide.group} />
       <group ref={drone}>
         <Suspense fallback={null}>
           <Drone rotorSpeed={rotorSpeed} flight={flight} />
@@ -1118,6 +1142,24 @@ function resetGimbal(bag: SimBag) {
   bag.zoom = 1
 }
 
+/** Ginny as the guide light needs her (guideShine). */
+function landingCraft(state: SimBag['state']) {
+  return {
+    airborne: state.airborne,
+    crashed: state.crashed,
+    agl: state.position.y - terrain.height(state.position.x, state.position.z),
+    speed: Math.hypot(state.velocity.x, state.velocity.z),
+  }
+}
+
+/** The height the chase camera makes room for right now with its orbit at `lookPitch` (landingRoom), before easing. */
+function landingRoomNow(bag: SimBag, rover: RoverBody | null, lookPitch: number): number {
+  const craft = landingCraft(bag.state)
+  const below = (rover && roverLive.padShare >= 1 ? heightOverPad(rover, bag.state.position) : null) ?? craft.agl
+  // A load on the winch has the camera leaning already.
+  return landingRoom(guideShine(craft), below, { speed: craft.speed, climb: bag.state.velocity.y }, lookPitch) * Math.max(0, 1 - bag.lineOut)
+}
+
 /**
  * Swing the chase camera back behind the craft only while a flight control is held,
  * so forward always tips away from view. After a mouse orbit it waits
@@ -1166,7 +1208,7 @@ function placeCamera(
   dt: number,
   chaseDistance: number,
   chaseHeight: number,
-  /** How far below Ginny to aim, for the load on the winch. */
+  /** How far below Ginny to aim, for the load on the winch or the spot she is landing on. */
   lower: number,
   lookYaw: number,
   lookPitch: number,

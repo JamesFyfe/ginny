@@ -23,7 +23,7 @@ import { exploreTuning } from '../config/exploration.ts'
 import { decodeMask, revealAround, revealCircle, startMask } from './explored.ts'
 import { liveWaypoints, validWaypoint, type Waypoint } from './waypoints.ts'
 import { clampZoom, zoomReachScale } from './zoom.ts'
-import { keepPhoto, markPhotoUsed, photoRecord, savedPhotoFor, type PhotoRecord } from './savedPhoto.ts'
+import { keepPhoto, markPhotoCredited, markPhotoUsed, photoRecord, savedPhotoFor, type PhotoRecord } from './savedPhoto.ts'
 import {
   addUnits,
   analysisBack,
@@ -96,8 +96,10 @@ import {
 import { stepVisit } from './roverVisit.ts'
 import { stepWork } from './work.ts'
 import { filmingPercy, type FilmReport } from './video.ts'
-import { crossingDue, crossingNews, crossingWakeSeconds, forgetMissedCrossing, phobosSubject, sleepReach } from './phobosMission.ts'
+import { crossingDue, crossingNews, crossingWakeSeconds, forgetMissed, phobosSubject, sleepReach } from './phobosMission.ts'
 import { phobosSunTuning } from '../config/phobosSun.ts'
+import { earthPhotoTuning } from '../config/earthPhoto.ts'
+import { earthDue, earthNews, earthSleepReach, earthSubject, earthWakeSeconds } from './earthMission.ts'
 import type { SurveyState } from './radar.ts'
 import { stepNights, type Cargo, type PlacedCargo, type WinchReport } from './winch.ts'
 import { stepCollect, type ArmReport } from './collect.ts'
@@ -657,18 +659,46 @@ export function takePhoto(campaign: Campaign, shutter: ShutterContext, photoId?:
 }
 
 /**
- * Board: count a saved photo for shot `index` of mission `missionId`, exactly as if it
- * had just been taken (the file queues under the usual radio rules). Only when it
- * still fits that shot, the shot is open, and the photo has not counted for this mission.
+ * Counts saved photos for every step on the board they fit, exactly as if they had just
+ * been taken (the files queue under the usual radio rules), and files an update saying so.
+ * The store calls it after every change, so a step that opens with a fitting photo is met
+ * at once. The board stays on the mission it shows, and a new mission keeps its tag.
  */
-export function applySavedPhoto(campaign: Campaign, missionId: string, index: number, photoId: string): Campaign {
-  const def = missionById(missions, missionId)
-  const state = campaign.missions.find((item) => item.id === missionId)
-  if (!def || !state) return campaign
-  const photo = savedPhotoFor(def, state, index, campaign.photos?.filter((item) => item.id === photoId))
-  if (!photo) return campaign
-  const counted = countShot(campaign, def, index, photo.agl)
-  return { ...counted, photos: markPhotoUsed(counted.photos, photo.id, def.id) }
+export function creditSavedPhotos(campaign: Campaign): Campaign {
+  if (!campaign.photos?.length) return campaign
+  let next = campaign
+  for (const { def } of openMissions(campaign.missions, missions)) {
+    const labels: string[] = []
+    // One at a time: a step met can open the next one of an ordered mission.
+    for (let credit = nextCredit(next, def); credit; credit = nextCredit(next, def)) {
+      const counted = countShot(next, def, credit.index, credit.photo.agl)
+      next = {
+        ...counted,
+        focus: next.focus,
+        seen: next.seen,
+        photos: markPhotoCredited(counted.photos, credit.photo.id, def.id, credit.index),
+      }
+      labels.push(`“${def.shots[credit.index].label}”`)
+    }
+    if (labels.length > 0) next = logNotice(next, say(next, creditText(def.title, labels)))
+  }
+  return next
+}
+
+/** An open step of the mission that a saved photo meets, with the photo. */
+function nextCredit(campaign: Campaign, def: MissionDef): { index: number; photo: PhotoRecord } | undefined {
+  const state = campaign.missions.find((item) => item.id === def.id)
+  if (!state) return undefined
+  for (const index of openShots(def, state)) {
+    const photo = savedPhotoFor(def, state, index, campaign.photos)
+    if (photo) return { index, photo }
+  }
+  return undefined
+}
+
+function creditText(title: string, labels: readonly string[]): string {
+  if (labels.length === 1) return `${title}: a photo you took earlier was used for ${labels[0]}.`
+  return `${title}: photos you took earlier were used for ${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}.`
 }
 
 /** Stores shot `index` and its file; files start sending once the mission has every picture. */
@@ -899,6 +929,7 @@ export function equipContext(campaign: Campaign, ctx: ShutterContext): ShutterCo
     rover: { ...ctx.rover, yaw: ctx.rover.yaw ?? roverPose(campaign.rover).yaw },
     dustDevil: ctx.dustDevil ?? dustDevilSubject(dustDevilAt(campaign.missions, campaign.absSeconds)),
     phobos: phobosSubject(campaign),
+    earth: earthSubject(campaign),
   }
 }
 
@@ -930,7 +961,7 @@ function announceFleeting(campaign: Campaign, before: readonly MissionState[]): 
       const id = `find-${find}`
       const text = findById(find)?.text
       if (text && !messages.some((message) => message.id === id)) {
-        messages = [...messages, { id, text: crossingNews(text, campaign), at: campaign.absSeconds, read: false }]
+        messages = [...messages, { id, text: def.id === earthPhotoTuning.mission ? earthNews(text, campaign) : crossingNews(text, campaign), at: campaign.absSeconds, read: false }]
       }
     }
   }
@@ -1181,7 +1212,7 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
     visitLatch.on
   // Riding on its pad she is never in its way.
   next = advanceRover(next, campaign.absSeconds, gameDt, onPad ? undefined : tick.craft, hold, tick.roverPace, filmingPercy(next, tick))
-  next = stepMeteorite(stepPhobos(dustCameras(stepWeather(next, tick.dt, campaign), next)), campaign, tick.craft)
+  next = stepMeteorite(stepEarth(stepPhobos(dustCameras(stepWeather(next, tick.dt, campaign), next))), campaign, tick.craft)
   // What the battery lost this tick counts against every mission on the board (the debrief shows it).
   next = spendBattery(next, campaign.batteryWh - batteryWh)
   const emptied = campaign.batteryWh > 1e-4 && batteryWh <= 1e-4 && tick.drawWatts > 0
@@ -1394,7 +1425,7 @@ export function completeMissionNow(campaign: Campaign, id: string): Campaign {
  * upgrade: Percy stays put and the upgrade goes on when it ends. The sleep prompt
  * (src/game/sleep.ts) says when each is worth offering.
  */
-export type SleepGoal = 'charge' | 'send' | 'parked' | 'analysis' | 'sunrise' | 'dark' | 'storm' | 'crossing' | 'install'
+export type SleepGoal = 'charge' | 'send' | 'parked' | 'analysis' | 'sunrise' | 'dark' | 'storm' | 'crossing' | 'earth' | 'install'
 
 /** A sleep under way. The scene plays it forward a slice per frame so the world can be seen moving. */
 export type SleepRun = {
@@ -1498,6 +1529,8 @@ export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: nu
     length = pressingStorm(campaign)?.gameSecondsLeft ?? null
   } else if (goal === 'crossing') {
     length = crossingWakeSeconds(campaign)
+  } else if (goal === 'earth') {
+    length = earthWakeSeconds(campaign)
   } else if (goal === 'send') {
     const remaining = campaign.outbound.length > 0 ? sendRemainingSeconds(campaign, roverDistance) : null
     // A second over, so float error does not leave the last byte for the next frame.
@@ -1555,14 +1588,14 @@ export function sleepStep(
   let next = campaign
   let left = step
   let woken = false
-  // Phobos crossing the sun ends any sleep in time to film it. Played in long steps, a sleep still
+  // Phobos crossing the sun ends any sleep in time to film it, and so does Earth coming out for its picture. Played in long steps, a sleep still
   // stops where the mission could open and where she has to wake.
   while (left > 0 && !woken) {
-    const part = sleeping ? Math.min(left, sleepReach(next)) : left
+    const part = sleeping ? Math.min(left, sleepReach(next), earthSleepReach(next)) : left
     if (part > 0) next = advanceWait(next, part, roverDistance, craft, hold, onPad, sleeping, pace)
     left -= part
     // An urgent mission wakes Ginny: a fleeting event would be over by the morning. So does the meteorite, in time to see it fall.
-    woken = sleeping && (urgentMissions(next).length > urgentMissions(campaign).length || crossingWakeSeconds(next) === 0 || (meteoriteFalling(next) && !campaign.meteorite))
+    woken = sleeping && (urgentMissions(next).length > urgentMissions(campaign).length || crossingWakeSeconds(next) === 0 || earthWakeSeconds(next) === 0 || (meteoriteFalling(next) && !campaign.meteorite))
   }
   const elapsed = run.elapsed + step - left
   // So does a storm warning: she may want to do something other than sleep through it.
@@ -1603,6 +1636,7 @@ export function wakeFromSleep(campaign: Campaign, run: SleepRun, roverDistance: 
     return say(campaign, 'No link to the rover from here. Fly closer to send.')
   }
   if (crossingWakeSeconds(campaign) === 0) return say(campaign, 'Phobos is about to cross the sun.')
+  if (earthWakeSeconds(campaign) === 0) return say(campaign, 'Earth is up in the west.')
   if (campaign.noticeId !== run.noticeId && campaign.notice) return campaign
   return { ...campaign, notice: '' }
 }
@@ -1644,7 +1678,7 @@ function advanceWait(
   if (currentStorm(campaign)?.phase === 'overhead') holdRover = true
   // Step in two so an analysis that returns part way through can pay before the rest.
   const rested = labStep(advanceOutbound({ ...campaign, batteryWh, absSeconds, panelDust, chargeLink, landed: true }, seconds, roverDistance))
-  const next = stepMeteorite(stepPhobos(dustCameras(stepWeather(rested, 0, campaign), rested)), campaign, craft)
+  const next = stepMeteorite(stepEarth(stepPhobos(dustCameras(stepWeather(rested, 0, campaign), rested))), campaign, craft)
   // Asleep and not held, Percy is back on its route at once: no drive back to see.
   const onRoute =
     holdRover || !next.rover.visit
@@ -1878,12 +1912,25 @@ function stepWeather(campaign: Campaign, realSeconds: number, before: Campaign):
  * fleeting event (landed, between missions), and after a missed one it waits for another.
  */
 function stepPhobos(campaign: Campaign): Campaign {
-  const again = forgetMissedCrossing(campaign)
+  const again = forgetMissed(campaign, phobosSunTuning)
   if (again !== campaign) return say(again, 'Phobos has crossed the sun. It will cross again in a few sols.')
   if (!crossingDue(campaign)) return campaign
   const opened = refreshMissions({ ...campaign, finds: [...campaign.finds, phobosSunTuning.find] })
   // Not between missions yet: the find waits too, or it would open for a crossing already over.
   return opened.missions.find((state) => state.id === phobosSunTuning.mission)?.status === 'available' ? opened : campaign
+}
+
+/**
+ * Earth in the evening sky: the mission opens late in the day once Ginny is down, and after a
+ * missed evening it waits for the next.
+ */
+function stepEarth(campaign: Campaign): Campaign {
+  const again = forgetMissed(campaign, earthPhotoTuning)
+  if (again !== campaign) return say(again, 'Earth has set. It will be up again tomorrow evening.')
+  if (!earthDue(campaign)) return campaign
+  const opened = refreshMissions({ ...campaign, finds: [...campaign.finds, earthPhotoTuning.find] })
+  // In the air the find waits too, or it could open for an evening already over.
+  return opened.missions.find((state) => state.id === earthPhotoTuning.mission)?.status === 'available' ? opened : campaign
 }
 
 /**

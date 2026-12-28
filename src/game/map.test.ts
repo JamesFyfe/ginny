@@ -231,6 +231,20 @@ describe('map layout', () => {
     }
   })
 
+  it('leaves each landing ledge a short shelf at the height of the slope round it', () => {
+    const { at: [x, y], ledges } = mapLayout.volcano
+    for (const { name, at, top } of ledges.slice(0, 4)) {
+      const r = Math.hypot(at[0] - x, at[1] - y)
+      const [ux, uy] = [(at[0] - x) / r, (at[1] - y) / r]
+      // Clear of the shelf, up and down the slope: the ledge lies about halfway between.
+      const above = heightAt([at[0] - ux * 25, at[1] - uy * 25])
+      const below = heightAt([at[0] + ux * 25, at[1] + uy * 25])
+      expect(above, name).toBeGreaterThan(top + 5)
+      expect(below, name).toBeLessThan(top - 5)
+      expect(Math.abs((above + below) / 2 - top), name).toBeLessThan(5)
+    }
+  })
+
   it('lays lava on the lower north-west flank without steps where the lobes meet', () => {
     const flows = compileMap(mapLayout).volcano.lava
     const sample = lavaSample()
@@ -274,7 +288,9 @@ describe('map layout', () => {
   it('builds each feature at the height the layout gives it', () => {
     const quarry = mapLayout.quarry
     expect(heightAt([quarry.at[0] + quarry.radius, quarry.at[1]])).toBeCloseTo(quarry.rim, 0)
-    expect(mapHeight(sites['hematite-nodules'].x, sites['hematite-nodules'].z, mapLayout)).toBeCloseTo(quarry.floor, 0)
+    // The floor rolls by a few metres, landings included.
+    const floor = mapHeight(sites['hematite-nodules'].x, sites['hematite-nodules'].z, mapLayout)
+    expect(Math.abs(floor - quarry.floor)).toBeLessThan(3)
 
     for (const mesa of mapLayout.mesas) expect(heightAt(mesa.at)).toBeCloseTo(mesa.top, 0)
 

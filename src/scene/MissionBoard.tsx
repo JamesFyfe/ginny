@@ -12,12 +12,14 @@ import {
 } from '../game/campaign.ts'
 import { timeTuning } from '../config/time.ts'
 import { depositUnder } from '../game/deposits.ts'
+import { earthTime, earthToShoot } from '../game/earthMission.ts'
 import { meteoriteFalling, waitForDark } from '../game/meteorite.ts'
 import { analysisLines, analysisProgress, canCollect, formatLabTime, sampleStage } from '../game/lab.ts'
 import {
   focusedMission,
   instrumentName,
   dustDevilFrame,
+  earthFrame,
   craterPartInView,
   judgeFrame,
   judgeShot,
@@ -37,7 +39,8 @@ import {
   type ShotDef,
 } from '../game/mission.ts'
 import { roverActivity, roverPose } from '../game/rover.ts'
-import { savedPhotoFor } from '../game/savedPhoto.ts'
+import { clockAt } from '../game/time.ts'
+import { creditedPhoto, type PhotoRecord } from '../game/savedPhoto.ts'
 import { useGallery } from '../state/gallery.ts'
 import { formatCompassDist } from '../game/finding.ts'
 import { bearingTo, compassPoint } from '../game/compass.ts'
@@ -50,8 +53,9 @@ import { clampZoom, zoomReachScale } from '../game/zoom.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { hudShutterContext, useFlightHud, type HudState } from './hud.ts'
 import { roverDriving } from './roverRig.ts'
+import { useControlText, usePadPress } from './pad.ts'
 import { keepFlightKeys } from './ui.ts'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { presentation } from '../config/tuning.ts'
 import { celebrateCompletion, clearInsightFlight, holdInsight, landInsight, useInsightFlight } from './insightFlight.ts'
@@ -69,8 +73,8 @@ type Step = {
   uplink?: boolean
   /** Analysis progress 0–1, shown as a bar under this step. */
   analysis?: { fraction: number; text: string }
-  /** A saved photo meets this shot: the card offers it (src/game/savedPhoto.ts). */
-  saved?: { index: number; photoId: string }
+  /** The picture taken earlier that met this shot (src/game/savedPhoto.ts). */
+  saved?: PhotoRecord
 }
 
 /** One chain card. Only an urgent event adds a mission switcher. */
@@ -143,17 +147,23 @@ export function MissionBoard() {
   )
 }
 
-/** Arrow keys and the d-pad step the focused mission: down the list, or up. */
+/** Arrow keys and the d-pad step the focused mission: down the list, or up. In the onboard view the d-pad zooms. */
 function useMissionStep(ids: string[], focusedId: string | null) {
-  const idsKey = ids.join(',')
+  const step = (delta: number) => {
+    if (ids.length < 2) return
+    const at = Math.max(0, ids.indexOf(focusedId ?? ''))
+    const next = ids[Math.min(ids.length - 1, Math.max(0, at + delta))]
+    if (next && next !== focusedId) useCampaign.getState().focus(next)
+  }
+  const stepKey = useEffectEvent(step)
+  usePadPress((button) => {
+    if (useFlightHud.getState().cameraMode === 'drone') return
+    if (button === 'down') step(1)
+    if (button === 'up') step(-1)
+  })
+  const several = ids.length > 1
   useEffect(() => {
-    const list = idsKey.length > 0 ? idsKey.split(',') : []
-    if (list.length < 2) return
-    const step = (delta: number) => {
-      const at = Math.max(0, list.indexOf(focusedId ?? ''))
-      const next = list[Math.min(list.length - 1, Math.max(0, at + delta))]
-      if (next && next !== focusedId) useCampaign.getState().focus(next)
-    }
+    if (!several) return
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
       const target = event.target
@@ -163,44 +173,15 @@ function useMissionStep(ids: string[], focusedId: string | null) {
       }
       if (event.code === 'ArrowDown') {
         event.preventDefault()
-        step(1)
+        stepKey(1)
       } else if (event.code === 'ArrowUp') {
         event.preventDefault()
-        step(-1)
+        stepKey(-1)
       }
     }
     window.addEventListener('keydown', onKeyDown)
-    let frame = 0
-    let up = false
-    let down = false
-    const poll = () => {
-      const pad = firstPad()
-      const nowUp = padDown(pad, 12)
-      const nowDown = padDown(pad, 13)
-      if (nowDown && !down) step(1)
-      if (nowUp && !up) step(-1)
-      up = nowUp
-      down = nowDown
-      frame = requestAnimationFrame(poll)
-    }
-    frame = requestAnimationFrame(poll)
-    return () => {
-      window.removeEventListener('keydown', onKeyDown)
-      cancelAnimationFrame(frame)
-    }
-  }, [idsKey, focusedId])
-}
-
-function firstPad(): Gamepad | null {
-  if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return null
-  for (const pad of navigator.getGamepads()) {
-    if (pad) return pad
-  }
-  return null
-}
-
-function padDown(pad: Gamepad | null, index: number): boolean {
-  return (pad?.buttons[index]?.value ?? 0) > 0.5
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [several])
 }
 
 /** Board order: urgent rescues, urgent events, then the current chain mission. */
@@ -327,6 +308,7 @@ function MissionWhy({ id }: { id: string }) {
  * what it paid.
  */
 function MissionHistory({ items }: { items: { state: MissionState; def: MissionDef }[] }) {
+  const words = useControlText()
   if (items.length === 0) return null
   const done = items.filter((item) => item.state.status === 'complete').length
   return (
@@ -346,7 +328,7 @@ function MissionHistory({ items }: { items: { state: MissionState; def: MissionD
                 </span>
               </summary>
               <MissionWhy id={def.id} />
-              <p>{def.objective}</p>
+              <p>{words(def.objective)}</p>
             </details>
           </li>
         ))}
@@ -391,6 +373,7 @@ function MissionCard({
 }) {
   const sending = live.outbound.filter((item) => item.missionId === def.id)
   const steps = checklist(def, state, hud, live, sending.length > 0)
+  const words = useControlText()
   const next = steps.findIndex((step) => !step.done)
   const sandbox = useSandbox((value) => value.on)
   const ends = expiresAt(def, state, timeTuning.solSeconds)
@@ -403,7 +386,7 @@ function MissionCard({
         <h2>{def.title}</h2>
       </header>
       <MissionWhy id={def.id} />
-      {def.briefing && <p className="mission-brief">{def.briefing}</p>}
+      {def.briefing && <p className="mission-brief">{words(def.briefing)}</p>}
       {def.urgent === 'rescue' ? <p className="mission-expiry">Percy will wait. No time limit.</p> : null}
       {def.urgent === 'lasting' ? <p className="mission-expiry">No time limit.</p> : null}
       {expiry != null ? (
@@ -415,12 +398,12 @@ function MissionCard({
             <span className="check" aria-hidden="true" />
             <span className="step-body">
               <span className="step-line">
-                <span>{step.label}</span>
+                <span>{words(step.label)}</span>
                 {step.value ? (
-                  <span className={step.value.good ? 'step-value good' : 'step-value'}>{step.value.text}</span>
+                  <span className={step.value.good ? 'step-value good' : 'step-value'}>{words(step.value.text)}</span>
                 ) : null}
               </span>
-              {step.saved && !step.done ? <SavedPhotoOffer missionId={def.id} {...step.saved} /> : null}
+              {step.saved ? <SavedPhotoNote photo={step.saved} /> : null}
               {step.uplink && index === next && sending.length > 0 ? (
                 <>
                   <Signal distance={hud.roverDistance} radio={radioFor(live)} />
@@ -575,6 +558,7 @@ function checklist(
       // The height band is the one rule the label does not already say.
       label: band && !labelHasBand ? `${shot.label}, ${band}` : shot.label,
       done,
+      saved: done ? creditedPhoto(live.photos, def.id, index) : undefined,
     })
   })
   if (def.sample) steps.push(...sampleSteps(def, live))
@@ -603,36 +587,21 @@ function checklist(
     const text = !canCollect(live) ? 'Make room (R)' : !hud.onPad ? 'Land on pad' : hud.rotor > 0 ? 'Stop rotors' : 'Arm is busy'
     current.value = collecting(live) ? { text: 'Hold still', good: true } : { text, good: false }
   }
-  // A picture taken earlier that meets an open shot: offer it instead of flying back.
-  for (const step of steps) {
-    if (step.done || !step.key.startsWith('shot-')) continue
-    const index = Number(step.key.slice(5))
-    const photo = savedPhotoFor(def, state, index, live.photos)
-    if (!photo) continue
-    step.saved = { index, photoId: photo.id }
-    if (step === current) step.value = { text: 'Saved photo fits', good: true }
-  }
   return steps
 }
 
-/** "Use saved photo" under a step, with the gallery thumbnail when the gallery still has it. */
-function SavedPhotoOffer({ missionId, index, photoId }: { missionId: string; index: number; photoId: string }) {
+/** Under a step met by a picture taken earlier: says so, with the gallery thumbnail when the gallery still has it. */
+function SavedPhotoNote({ photo }: { photo: PhotoRecord }) {
   const photos = useGallery((state) => state.photos)
   useEffect(() => {
     if (!photos) void useGallery.getState().load()
   }, [photos])
-  const photo = photos?.find((item) => item.id === photoId)
+  const thumb = photos?.find((item) => item.id === photo.id)?.thumbUrl
   return (
-    <button
-      type="button"
-      className="saved-photo"
-      title={photo ? `Taken sol ${photo.sol}, ${photo.localTime}` : 'A picture you took earlier fits this step'}
-      onMouseDown={keepFlightKeys}
-      onClick={() => useCampaign.getState().applySavedPhoto(missionId, index, photoId)}
-    >
-      {photo ? <img src={photo.thumbUrl} alt="" /> : null}
-      <span>Use saved photo</span>
-    </button>
+    <span className="saved-photo">
+      {thumb ? <img src={thumb} alt="" /> : null}
+      <span>Used your photo from sol {clockAt(photo.at, timeTuning).sol}</span>
+    </span>
   )
 }
 
@@ -690,6 +659,7 @@ function shotReadout(
   if (shot.work) return undefined
   const devil = shot.frame === dustDevilFrame ? dustDevilSubject(dustDevilAt(live.missions, live.absSeconds)) : undefined
   if (shot.frame === dustDevilFrame && !devil) return { text: 'Broken up', good: false }
+  if (shot.frame === earthFrame) return earthReadout(shot, hud, rover, live)
   const rendezvous = shot.frame === 'rover' && shot.site ? siteById(shot.site) : undefined
   const target = rendezvous ?? shotTarget(shot, rover, devil, { x: hud.craftX, z: hud.craftZ })
   const scale = zoomReachScale(clampZoom(hud.view?.zoom ?? 1, maxZoomFor(live.owned)))
@@ -787,6 +757,17 @@ function shotReadout(
       : 'P'
     : `${agl.toFixed(1)} m${low ? ' ↑' : high ? ' ↓' : ' · P'}`
   return { text, good }
+}
+
+/** The picture of Earth: down first, then the time it shows, then the camera on it. */
+function earthReadout(shot: ShotDef, hud: HudState, rover: { x: number; z: number }, live: Campaign): Step['value'] {
+  const verdict = judgeShot(shot, equipContext(live, hudShutterContext(hud, rover, false)))
+  if (!verdict.ok && verdict.reason === 'land') return { text: 'Land', good: false }
+  const evening = earthToShoot(live)
+  if (!verdict.ok && verdict.reason === 'wait') return { text: evening ? `Up at ${earthTime(evening)}` : 'Not up yet', good: false }
+  if (hud.cameraMode !== 'drone') return { text: 'C', good: false }
+  if (verdict.ok) return { text: 'P', good: true }
+  return { text: verdict.reason === 'hidden' ? 'Behind a hill' : 'Look west', good: false }
 }
 
 /** On the ground: only what is left to do. Open the camera, then line up, then shoot. */

@@ -323,7 +323,7 @@ describe('route keep-outs', () => {
     for (let s = 0; s < roverRoute.cumulative.at(-1)!; s += 1) {
       const { x, z } = roverPoseAt(s)
       const gap = Math.min(...routeKeepOuts.map((zone) => {
-        if (zone.kind !== 'segment' || Math.abs(zone.ax - x) > 90 || Math.abs(zone.az - z) > 90) return Infinity
+        if (zone.kind !== 'segment' || Math.abs(zone.ax - x) > 250 || Math.abs(zone.az - z) > 250) return Infinity
         const dx = zone.bx - zone.ax
         const dz = zone.bz - zone.az
         const t = Math.min(1, Math.max(0, ((x - zone.ax) * dx + (z - zone.az) * dz) / (dx * dx + dz * dz)))

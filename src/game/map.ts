@@ -27,7 +27,13 @@ type Box = { minX: number; maxX: number; minZ: number; maxZ: number }
 type Rise = { from: P; dirX: number; dirZ: number; length: number; toLevel: number }
 type CanyonStation = { p: P; along: number; across: number; floor: number; halfWidth: number; rimHalfWidth: number; rim: number }
 
-type Spot = { x: number; z: number; inner: number; outer: number }
+/**
+ * Ground kept smooth round a landing, a deposit or a measured point. `rest` is the level of the
+ * broad rolls at its middle, which it keeps, so it lies at the height of the land round it.
+ */
+type Spot = { x: number; z: number; inner: number; outer: number; rest: Rolls }
+/** The broad undulations of the open ground, before their amplitudes. */
+type Rolls = { roll: number; ridge: number; swell: number; crust: number }
 type Feat =
   | { k: 'c'; x: number; z: number; radius: number; depth: number; rim: number; seed: number }
   | { k: 'h'; x: number; z: number; rx: number; ry: number; yaw: number; height: number; seed: number }
@@ -65,7 +71,7 @@ export type Compiled = {
   canyons: { east: boolean; soft: number; falls: boolean; stations: CanyonStation[]; reach: Box }[]
   fans: { p: P; top: number; angle: number; length: number; drop: number; spread: number }[]
   volcano: VolcanoShape
-  pads: { p: P; radius: number; top: number; follow: number }[]
+  pads: { p: P; radius: number; top: number; follow: number; stretch: { by: number; cos: number; sin: number } }[]
   skylights: { p: P; radius: number }[]
   tubeFloor: number
   tube: CompiledTube
@@ -415,7 +421,10 @@ export function compileMap(layout: MapLayout): Compiled {
         ...[...layout.plainFlows, ...layout.volcano.lava].map((flow) => compileLava(flow.points.map(toWorld), flow.halfWidths, flow.thickness)),
       ],
     },
-    pads: layout.pads.map((pad) => ({ p: toWorld(pad.at), radius: pad.radius, top: pad.top, follow: pad.follow })),
+    pads: layout.pads.map(({ at, radius, top, follow, stretch }) => ({
+      p: toWorld(at), radius, top, follow,
+      stretch: { by: stretch?.by ?? 1, cos: Math.cos(stretch?.yaw ?? 0), sin: Math.sin(stretch?.yaw ?? 0) },
+    })),
     skylights: layout.skylights.map((light) => ({ p: toWorld(light.at), radius: light.radius })),
     tubeFloor: layout.tubeFloor,
     tube: compileTube(layout.tube, -layout.skylights[0].at[1]),
@@ -864,6 +873,28 @@ function coverHill(hills: Map<number, Hill[]>, hill: Hill): void {
   }
 }
 
+const level: Rolls = { roll: 0, ridge: 0, swell: 0, crust: 0 }
+
+function lavaSwell(x: number, z: number): number {
+  return 2.2 * smoothstep(0.1, 0.5, fbm(x, z, 58, 2, 895)) + 1.3 * fbm(x, z, 120, 2, 896)
+}
+
+function lavaCrust(x: number, z: number): number {
+  return 1.1 * Math.max(0, 1 - Math.abs(fbm(x, z * 0.45, 62, 4, 897)) * 4.5) * smoothstep(0.02, 0.3, fbm(x, z, 85, 2, 899)) + 0.3 * fbm(x, z, 9, 2, 898)
+}
+
+function rollsAt(x: number, z: number): Rolls {
+  return { roll: fbm(x, z, 150, 3, 860), ridge: ridged(x, z, 46, 861), swell: lavaSwell(x, z), crust: lavaCrust(x, z) }
+}
+
+/** How wild the ground is at a point in reach of a spot: 0 on it, 1 past it. The way out is uneven and has no edge, so no ring shows. */
+function wildness(x: number, z: number, d: number, spot: Spot): number {
+  if (d <= spot.inner) return 0
+  if (d >= spot.outer) return 1
+  const t = (d - spot.inner) / (spot.outer - spot.inner)
+  return smoothstep(0, 1, t + 1.5 * t * (1 - t) * fbm(x, z, 15, 2, 975))
+}
+
 /** 0 on a landing or measured point; 1 out in the wild. */
 function shelterAt(x: number, z: number, field: Field): number {
   const bucket = field.spots.get(fieldKey(Math.floor(x / field.cell), Math.floor(z / field.cell)))
@@ -872,10 +903,28 @@ function shelterAt(x: number, z: number, field: Field): number {
   for (const spot of bucket) {
     const d = Math.hypot(x - spot.x, z - spot.z)
     if (d <= spot.inner) return 0
-    if (d < spot.outer) keep = Math.min(keep, (d - spot.inner) / (spot.outer - spot.inner))
+    if (d < spot.outer) keep = Math.min(keep, wildness(x, z, d, spot))
   }
   return keep
 }
+
+/** The rolls a point near a spot settles to: those at the middle of the spots in reach, the nearest counting most. */
+function restAt(x: number, z: number, field: Field): Rolls {
+  const rest: Rolls = { roll: 0, ridge: 0, swell: 0, crust: 0 }
+  const bucket = field.spots.get(fieldKey(Math.floor(x / field.cell), Math.floor(z / field.cell)))
+  let total = 0
+  for (const spot of bucket ?? []) {
+    const d = Math.hypot(x - spot.x, z - spot.z)
+    if (d >= spot.outer) continue
+    const weight = (1 - d / spot.outer) ** 2
+    total += weight
+    for (const key of rollKeys) rest[key] += spot.rest[key] * weight
+  }
+  if (total > 0) for (const key of rollKeys) rest[key] /= total
+  return rest
+}
+
+const rollKeys = ['roll', 'ridge', 'swell', 'crust'] as const
 
 function featReach(feat: Feat): number {
   if (feat.k === 'c') return feat.radius * 2.35
@@ -895,17 +944,19 @@ function buildField(layout: MapLayout): Field {
   const spots = new Map<number, Spot[]>()
   const hills = new Map<number, Hill[]>()
   const keeps: { x: number; z: number; r: number }[] = []
-  const mark = (x: number, z: number, r: number, inner: number, outer: number) => {
+  const mark = (x: number, z: number, r: number, inner: number, outer: number, rest: Rolls = level) => {
     keeps.push({ x, z, r })
-    coverSpot(spots, { x, z, inner, outer })
+    coverSpot(spots, { x, z, inner, outer, rest })
   }
+  /** On open ground, which keeps the level it has. The others stand at heights the layout gives. */
+  const settle = (x: number, z: number, r: number, inner: number, outer: number) => mark(x, z, r, inner, outer, rollsAt(x, z))
 
   for (const landing of landingSites) {
     const site = sites[landing.id]
-    mark(site.x, site.z, landing.radius + 22, Math.max(landing.radius, 6), Math.max(landing.radius, 6) + 16)
+    settle(site.x, site.z, landing.radius + 22, landing.radius + 1, landing.radius + 18)
   }
-  for (const deposit of deposits) mark(deposit.x, deposit.z, deposit.radius + 18, deposit.radius + 1, deposit.radius + 14)
-  for (const stain of spheruleStains) mark(stain.x, stain.z, stain.stainRadius + 14, stain.stainRadius + 1, stain.stainRadius + 10)
+  for (const deposit of deposits) settle(deposit.x, deposit.z, deposit.radius + 18, deposit.radius + 1, deposit.radius + 14)
+  for (const stain of spheruleStains) settle(stain.x, stain.z, stain.stainRadius + 14, stain.stainRadius + 1, stain.stainRadius + 10)
   for (const crater of layout.craters.slice(0, 6)) mark(crater.at[0], -crater.at[1], 55, 34, 48)
   for (const canyon of layout.canyons) {
     for (const station of canyon.stations) {
@@ -1449,9 +1500,13 @@ function skirtLevel(x: number, z: number, map: Compiled): number {
   return sum / weights
 }
 
+/** Metres round a landing that its own feet need level. */
+const padLevel = 4.8
+
 /**
- * A contour shelf cut into the volcano flank. Level at the landing point,
- * long along the slope and short down it, with a ragged edge.
+ * A narrow shelf in the volcano's flank, as where a lava bed broke off: `radius` either way along
+ * the slope, under half that down it. Level enough to land on in the middle, it leans with the
+ * hillside and runs out unevenly at both ends.
  */
 function ledgeShelf(
   h: number,
@@ -1462,24 +1517,19 @@ function ledgeShelf(
 ): number {
   const dx = x - ledge.p.x
   const dz = z - ledge.p.z
+  const dist = Math.hypot(dx, dz)
+  if (dist > ledge.radius * 2) return h
   const rx = ledge.p.x - volcano.x
   const rz = ledge.p.z - volcano.z
   const len = Math.hypot(rx, rz) || 1
-  const downX = rx / len
-  const downZ = rz / len
-  const along = -dx * downZ + dz * downX
-  const down = dx * downX + dz * downZ
-  const wobble = 1 + 0.22 * Math.sin(along * 0.055 + down * 0.04 + ledge.top * 0.01)
-  const alongR = ledge.radius * 1.7 * wobble
-  const downR = ledge.radius * 0.55
-  const t = Math.hypot(along / alongR, down / downR)
-  const dist = Math.hypot(dx, dz)
-  // A small level patch at the landing, then a ragged contour shelf.
-  const core = 1 - smoothstep(6.5, 12, dist)
-  if (t > 1.15 && core <= 0) return h
-  const weight = Math.max(core, 1 - smoothstep(0.5, 1.05, t))
-  const ripple = Math.sin(along * 0.14) * Math.sin(down * 0.11) * 0.45 * smoothstep(8, 14, dist)
-  return lerp(h, ledge.top - down * 0.01 + ripple, weight)
+  const along = (dz * rx - dx * rz) / len
+  const down = (dx * rx + dz * rz) / len
+  const uneven = 0.6 * fbm(x, z, 24, 3, 976)
+  const t = Math.hypot(along / ledge.radius, down / (ledge.radius * 0.42)) * (1 + uneven)
+  const weight = Math.max(1 - smoothstep(padLevel, 10, dist * (1 + 0.5 * uneven)), 1 - smoothstep(0.5, 1.5, t))
+  if (weight <= 0) return h
+  const lumps = 0.35 * fbm(x, z, 9, 2, 978) * smoothstep(3, 9, dist)
+  return lerp(h, ledge.top - down * 0.07 + lumps, weight)
 }
 
 /** Between the walls below the surrounding rim, where the radio path can be blocked. */
@@ -1984,9 +2034,12 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     if (lava.sheet > 0) {
       // Pressure ridges and swollen humps broke the crust. Dust levels the ground between them.
       const shelter = shelterAt(x, z, map.field)
-      const swell = 2.2 * smoothstep(0.1, 0.5, fbm(x, z, 58, 2, 895)) + 1.3 * fbm(x, z, 120, 2, 896)
-      const crust = 1.1 * Math.max(0, 1 - Math.abs(fbm(x, z * 0.45, 62, 4, 897)) * 4.5) * smoothstep(0.02, 0.3, fbm(x, z, 85, 2, 899)) + 0.3 * fbm(x, z, 9, 2, 898)
-      const top = Math.max(flooded, Math.min(h, flooded + 2)) + lava.sheet + lava.bed * shelter * (swell + crust)
+      let swell = lavaSwell(x, z) + lavaCrust(x, z)
+      if (shelter < 1) {
+        const rest = restAt(x, z, map.field)
+        swell = lerp(rest.swell + rest.crust, swell, shelter)
+      }
+      const top = Math.max(flooded, Math.min(h, flooded + 2)) + lava.sheet + lava.bed * swell
       // It lapped against the hills in its way.
       // Out at its edge it thins to nothing on whatever ground it reached, a valley's side included.
       h = lerp(h, buriedUnder(h, top, 0.8), smoothstep(0, 0.45 * 7, lava.sheet))
@@ -2001,24 +2054,32 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
   }
 
   // Scattered craters, hummocks and ridges, then a sheltered grain of rock and rolls.
-  // The canyon floors stay as surveyed: grain there would shift the stations and the alcove step.
+  // The canyon floors stay as surveyed: grain there would shift the stations.
   if (grain > 0) {
-    const shelter = grain * shelterAt(x, z, map.field)
-    if (shelter > 0) {
-      h += fieldHeight(x, z, map.field) * shelter
-      const detailAmp = lerp(3.6, 1.05, silt) * shelter
-      h += fbm(x, z, 150, 3, 860) * detailAmp
-      h += ridged(x, z, 46, 861) * lerp(1.35, 0.28, silt) * shelter
+    const shelter = shelterAt(x, z, map.field)
+    let roll = fbm(x, z, 150, 3, 860)
+    let ridge = ridged(x, z, 46, 861)
+    if (shelter < 1) {
+      const rest = restAt(x, z, map.field)
+      roll = lerp(rest.roll, roll, shelter)
+      ridge = lerp(rest.ridge, ridge, shelter)
     }
+    h += grain * (fieldHeight(x, z, map.field) * shelter + roll * lerp(3.6, 1.05, silt) + ridge * lerp(1.35, 0.28, silt))
   }
 
   for (const pad of map.pads) {
-    const r = Math.hypot(x - pad.p.x, z - pad.p.z)
+    const dx = x - pad.p.x
+    const dz = z - pad.p.z
+    const { by, cos, sin } = pad.stretch
+    const straight = Math.hypot((dx * cos - dz * sin) / by, dx * sin + dz * cos)
+    if (straight >= pad.radius * 1.3) continue
+    const r = straight * (1 + 0.45 * smoothstep(padLevel, padLevel * 2, Math.hypot(dx, dz)) * fbm(x, z, 13, 2, 979))
+      + 0.6 * Math.max(0, straight - pad.radius)
     if (r >= pad.radius) continue
     // The edge wanders inward, so no circle shows, and some of the ground's own shape stays.
-    const ragged = pad.follow > 0 ? pad.radius * 0.18 * (1 + fbm(x, z, 7, 2, 973)) : 0
-    const w = 1 - smoothstep(pad.radius * (pad.follow > 0 ? 0.45 : 0.7), pad.radius - ragged, r)
-    if (w > 0) h = lerp(h, pad.top + (h - pad.top) * pad.follow + (pad.follow > 0 ? 0.1 * fbm(x, z, 6, 2, 974) : 0), w)
+    const ragged = pad.radius * 0.18 * (1 + fbm(x, z, 8, 3, 973))
+    const w = 1 - smoothstep(Math.max(padLevel, pad.radius * 0.45), pad.radius - ragged, r)
+    if (w > 0) h = lerp(h, pad.top + (h - pad.top) * pad.follow + 0.12 * fbm(x, z, 6, 2, 974), w)
   }
 
   // Below the mouth the old lava bed is ordinary terrain: a shallow swale that widens

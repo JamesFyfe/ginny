@@ -14,6 +14,7 @@ import { scannerOverlay } from './filterOverlay.ts'
 import { recordingNow } from './recording.ts'
 import { useFlightHud } from './hud.ts'
 import { useMenu } from './menu.ts'
+import { usePadPress } from './pad.ts'
 import { scanLabel } from './scanLabel.ts'
 import { realSeconds, scanColor, scanHitAge, useScanner } from './scanner.ts'
 import { useWorkshop } from './workshop.ts'
@@ -41,6 +42,20 @@ const look = {
   labelScreen: 0.026,
 }
 
+/** G, or d-pad right: a pulse from where Ginny is, or a word on why not. */
+function sendPulse() {
+  if (useMenu.getState().page != null || useWorkshop.getState().open) return
+  const hud = useFlightHud.getState()
+  const campaign = useCampaign.getState()
+  const now = realSeconds()
+  const ground = terrainHeight(hud.craftX, hud.craftZ, terrainTuning)
+  const eye = { x: hud.craftX, y: ground + hud.agl + scannerTuning.eyeHeight, z: hud.craftZ }
+  const verdict = pulseScanner(campaign.live, eye, now, useScanner.getState().at, hud.crashed)
+  campaign.notify(verdict.message)
+  if (!verdict.ok) return
+  useScanner.setState({ at: now, x: hud.craftX, y: ground + Math.min(hud.agl, 20) + 0.5, z: hud.craftZ, range: verdict.range, hits: verdict.hits })
+}
+
 /**
  * The Resource scanner (docs/upgrades.md): G sends a pulse. A ring sweeps out from
  * Ginny to the fitted range, and each deposit it passes with samples left gets a ring and
@@ -55,21 +70,18 @@ export function ResourceScanner() {
   const sweep = useRef<Mesh>(null)
   const pulse = useScanner()
 
+  usePadPress((button) => {
+    if (button === 'right') sendPulse()
+    // The landing light is the d-pad's other side, as L is on the keyboard (useFlightInput.ts).
+    if (button === 'left') useCampaign.getState().toggleLight()
+  })
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.code !== 'KeyG' || event.repeat || event.metaKey || event.ctrlKey) return
       const target = event.target
       if (target instanceof HTMLInputElement || target instanceof HTMLTextAreaElement) return
-      if (useMenu.getState().page != null || useWorkshop.getState().open) return
-      const hud = useFlightHud.getState()
-      const campaign = useCampaign.getState()
-      const now = realSeconds()
-      const ground = terrainHeight(hud.craftX, hud.craftZ, terrainTuning)
-      const eye = { x: hud.craftX, y: ground + hud.agl + scannerTuning.eyeHeight, z: hud.craftZ }
-      const verdict = pulseScanner(campaign.live, eye, now, useScanner.getState().at, hud.crashed)
-      campaign.notify(verdict.message)
-      if (!verdict.ok) return
-      useScanner.setState({ at: now, x: hud.craftX, y: ground + Math.min(hud.agl, 20) + 0.5, z: hud.craftZ, range: verdict.range, hits: verdict.hits })
+      sendPulse()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)

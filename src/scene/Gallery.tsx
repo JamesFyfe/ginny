@@ -1,6 +1,7 @@
 import { useEffect, useState, type SyntheticEvent } from 'react'
 import { useGallery, type GalleryPhoto } from '../state/gallery.ts'
 import { useEscapeLayer } from './escape.ts'
+import { Key } from './Key.tsx'
 import { keepFlightKeys } from './ui.ts'
 
 /**
@@ -22,7 +23,7 @@ export function Gallery() {
   if (photos.length === 0) {
     return (
       <p className="menu-text gallery-empty">
-        Press <kbd>C</kbd> for the onboard camera, then <kbd>P</kbd> to save a photo here or <kbd>V</kbd> to record a clip.
+        Press <Key k="C" /> for the onboard camera, then <Key k="P" /> to save a photo here or <Key k="V" /> to record a clip.
       </p>
     )
   }
@@ -144,10 +145,10 @@ function PhotoView({
           ) : null}
         </span>
         <span className="gallery-actions">
-          <button type="button" className="icon-button" aria-label="Newer" disabled={!newer} onMouseDown={keepFlightKeys} onClick={() => newer && onPick(newer.id)}>
+          <button type="button" className="icon-button" aria-label="Newer" data-pad-page="previous" disabled={!newer} onMouseDown={keepFlightKeys} onClick={() => newer && onPick(newer.id)}>
             ←
           </button>
-          <button type="button" className="icon-button" aria-label="Older" disabled={!older} onMouseDown={keepFlightKeys} onClick={() => older && onPick(older.id)}>
+          <button type="button" className="icon-button" aria-label="Older" data-pad-page="next" disabled={!older} onMouseDown={keepFlightKeys} onClick={() => older && onPick(older.id)}>
             →
           </button>
           {url ? (

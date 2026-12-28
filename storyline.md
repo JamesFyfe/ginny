@@ -2,9 +2,9 @@
 
 Every mission in order, with all of its text, rewards and unlocks. **Spoilers throughout, including the ending.**
 
-This is a snapshot taken on Dec 27, 2026 from the game's own content files. Distances and directions are filled in as the player sees them. Quoted game text is exact; the area introductions, the *italic* notes and the story summary were written for this document.
+This is a snapshot taken on Dec 28, 2026 from the game's own content files. Distances and directions are filled in as the player sees them. Quoted game text is exact; the area introductions, the *italic* notes and the story summary were written for this document.
 
-**In numbers:** 45 missions (40 in the main chain, 5 urgent), 33 upgrades. Missions pay 1337 Insight and all the upgrades cost 1528. Samples make up the rest: 10 Insight for the first sample of each material and 5 for each one after.
+**In numbers:** 46 missions (40 in the main chain, 6 urgent), 33 upgrades. Missions pay 1353 Insight and all the upgrades cost 1528. Samples make up the rest: 10 Insight for the first sample of each material and 5 for each one after.
 
 ## The story in short
 
@@ -30,39 +30,40 @@ A second thread starts at the hot springs: a faint repeating tone. The team expl
 | 10 | The black boulder | The flats | 18 | 104 | Smooth fairing |
 | 11 | Rounded pebbles | The flats | 30 | 134 | Drill sampler, Double sample box, Sturdy legs |
 | 12 | The view from the butte | The hills | 30 | 164 | Spectrometer, Efficient blades, Sample rack |
-| Urgent | Dusty cameras | The hills | – | 164 | – |
-| 13 | The crater wall | The crater | 30 | 194 | Gust damper |
-| 14 | Hematite nodules | The crater | 30 | 224 | – |
-| 15 | The oldest mud | The crater | 45 | 269 | Dense cells, Wider cells, Dust-shedding coat |
-| Urgent | Dust devil | The crater | 24 | 293 | – |
-| 16 | The lake's edge | The lake shore | 60 | 353 | Long lens, Winch |
-| 17 | Dark dunes | The lake shore | 24 | 377 | Long-range scanner, Charge lead |
-| 18 | The old delta | The delta | 75 | 452 | Stronger motors |
-| 19 | The canyon mouth | The canyon | 32 | 484 | – |
-| 20 | A way up | The canyon | 26 | 510 | Charge converter |
-| 21 | The river, layer by layer | The canyon | 55 | 565 | Landing light |
-| 22 | White veins | The canyon | 16 | 581 | Stronger transmitter |
-| 23 | The rock tower | The canyon | 30 | 611 | – |
-| 24 | Percy on the ramp | The canyon | 18 | 629 | – |
-| Urgent | Stuck on the ramp | The canyon | – | 629 | – |
-| 25 | Out of the sun | Canyon head | 60 | 689 | – |
-| 26 | A night in the canyon | Canyon head | 36 | 725 | – |
-| 27 | The dry waterfall | Canyon head | 55 | 780 | Ground radar |
-| 28 | The hot springs | The hot springs | 50 | 830 | – |
-| 29 | The tone | The hot springs | 40 | 870 | – |
-| 30 | Olivine sand | The hot springs | 16 | 886 | Layered cells |
-| 31 | Cracked ground | The hot springs | 32 | 918 | Carbon blades |
-| Urgent | Phobos crosses the sun | The hot springs | 30 | 948 | – |
-| 32 | Warm skylights | The lava tube | 50 | 998 | – |
-| 33 | Ice underground | The lava tube | 60 | 1058 | Solid-state pack |
-| 34 | The cave-in | The lava tube | 45 | 1103 | – |
-| 35 | Three ears | The lava tube | 40 | 1143 | – |
-| 36 | Through the lava | The lava tube | 28 | 1171 | – |
-| 37 | Practice slope | The volcano | 20 | 1191 | – |
-| Urgent | A new crater | The volcano | 30 | 1221 | Boost motors |
-| 38 | The climb | The volcano | 80 | 1301 | – |
-| 39 | The way we came | The volcano | 36 | 1337 | – |
-| 40 | The source | The volcano | – | 1337 | – |
+| Urgent | A picture of home | The hills | 16 | 180 | – |
+| Urgent | Dusty cameras | The hills | – | 180 | – |
+| 13 | The crater wall | The crater | 30 | 210 | Gust damper |
+| 14 | Hematite nodules | The crater | 30 | 240 | – |
+| 15 | The oldest mud | The crater | 45 | 285 | Dense cells, Wider cells, Dust-shedding coat |
+| Urgent | Dust devil | The crater | 24 | 309 | – |
+| 16 | The lake's edge | The lake shore | 60 | 369 | Long lens, Winch |
+| 17 | Dark dunes | The lake shore | 24 | 393 | Long-range scanner, Charge lead |
+| 18 | The old delta | The delta | 75 | 468 | Stronger motors |
+| 19 | The canyon mouth | The canyon | 32 | 500 | – |
+| 20 | A way up | The canyon | 26 | 526 | Charge converter |
+| 21 | The river, layer by layer | The canyon | 55 | 581 | Landing light |
+| 22 | White veins | The canyon | 16 | 597 | Stronger transmitter |
+| 23 | The rock tower | The canyon | 30 | 627 | – |
+| 24 | Percy on the ramp | The canyon | 18 | 645 | – |
+| Urgent | Stuck on the ramp | The canyon | – | 645 | – |
+| 25 | Out of the sun | Canyon head | 60 | 705 | – |
+| 26 | A night in the canyon | Canyon head | 36 | 741 | – |
+| 27 | The dry waterfall | Canyon head | 55 | 796 | Ground radar |
+| 28 | The hot springs | The hot springs | 50 | 846 | – |
+| 29 | The tone | The hot springs | 40 | 886 | – |
+| 30 | Olivine sand | The hot springs | 16 | 902 | Layered cells |
+| 31 | Cracked ground | The hot springs | 32 | 934 | Carbon blades |
+| Urgent | Phobos crosses the sun | The hot springs | 30 | 964 | – |
+| 32 | Warm skylights | The lava tube | 50 | 1014 | – |
+| 33 | Ice underground | The lava tube | 60 | 1074 | Solid-state pack |
+| 34 | The cave-in | The lava tube | 45 | 1119 | – |
+| 35 | Three ears | The lava tube | 40 | 1159 | – |
+| 36 | Through the lava | The lava tube | 28 | 1187 | – |
+| 37 | Practice slope | The volcano | 20 | 1207 | – |
+| Urgent | A new crater | The volcano | 30 | 1237 | Boost motors |
+| 38 | The climb | The volcano | 80 | 1317 | – |
+| 39 | The way we came | The volcano | 36 | 1353 | – |
+| 40 | The source | The volcano | – | 1353 | – |
 
 The total counts mission pay only, with every urgent mission done where it is listed.
 
@@ -393,6 +394,31 @@ The total counts mission pay only, with every urgent mission done where it is li
 - **Sample rack** (Percy's store): 20 Insight + 2 basalt sand
   - Card: Percy's store holds 16 units instead of 8.
   - Numbers: Percy's store 8 units → 16 units
+
+### Urgent: A picture of home
+
+> **Percy's find:** Earth will be up after sunset. Look west from {time}.
+
+**+16 Insight**
+
+*Opens at about 17:00 on the first evening after The view from the butte, with Ginny on the ground. If missed, it comes back the next evening. The game fills in {time} with the local time.*
+
+**Why:** Everyone who built Percy and Ginny is in this picture. How bright Earth looks will also tell us how much dust hangs in the air at night.
+
+**Briefing:** Look west after sunset. Earth is the pale blue light above Venus, which is brighter. Ginny's camera shows their names.
+
+**Timer line:** Gone in … (live countdown)
+
+**Steps:**
+
+1. Photograph Earth after sunset (C, then P)
+2. Send to Percy
+
+**Mission log summary:** From the ground, photograph Earth in the evening sky.
+
+**Findings report:** There we all are, in one small dot. It's a little dimmer than it would be in clear air, so fine dust stays up high after dark.
+
+**New in the workshop:** nothing
 
 ### Urgent: Dusty cameras
 
@@ -823,19 +849,19 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Why:** Sunlight breaks down organic molecules. How does mud in deep shade compare with the exposed mud at the delta?
 
-**Briefing:** Look under the north wall 250 metres north-east of the sand bar. Land within 6 m of the alcove.
+**Briefing:** Look for grey mud on the canyon floor at the foot of the north wall, 250 metres north-east of the sand bar.
 
 **Steps:**
 
-1. Photograph the interior with the light on (L)
-2. Drill the alcove floor
+1. Photograph the shaded mud with the light on (L)
+2. Drill the shaded mud
 3. Deliver to Percy
 4. Percy's analysis
 5. Send to Percy
 
-**Mission log summary:** Land at the alcove, photograph inside with the light on, and drill a core.
+**Mission log summary:** Land in the shade of the north wall, photograph the mud with the light on, and drill a core.
 
-**Findings report** (headed “Percy's analysis”): Percy found chains and rings of carbon atoms, some bound to sulfur. The shaded mud holds far more organic material than the delta sample. The overhang may have helped preserve it.
+**Findings report** (headed “Percy's analysis”): Percy found chains and rings of carbon atoms, some bound to sulfur. The shaded mud holds far more organic material than the delta sample. The shade may have helped preserve it.
 
 **Goes into Percy's store:** Clay ×1
 

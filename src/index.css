@@ -887,6 +887,9 @@ body {
 
 .checklist li.done {
   color: var(--ui-dim);
+}
+
+.checklist li.done .step-line {
   text-decoration: line-through;
   text-decoration-color: rgba(255, 255, 255, 0.25);
 }
@@ -920,24 +923,13 @@ body {
   border-color: var(--ui-dim);
 }
 
-/* A picture taken earlier fits this step: offer it instead of flying back. */
+/* A picture taken earlier met this step. */
 .saved-photo {
   display: flex;
   align-items: center;
   gap: 8px;
   margin-top: 4px;
-  padding: 3px 8px 3px 3px;
-  border: 1px solid var(--ui-line);
-  border-radius: 5px;
   font-size: 11px;
-  color: var(--ui-text);
-  background: transparent;
-  pointer-events: auto;
-  cursor: pointer;
-}
-
-.saved-photo:hover {
-  border-color: var(--ui-dim);
 }
 
 .saved-photo img {
@@ -3411,4 +3403,11 @@ button.danger:hover {
     opacity: 0;
     transform: translateY(8px) scale(0.98);
   }
+}
+
+/* The control the gamepad is on, in a window (src/scene/pad.ts) */
+
+[data-pad-focus] {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }
