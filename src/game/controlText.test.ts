@@ -16,6 +16,8 @@ describe('control text', () => {
     expect(controlText('Land clear of Percy\'s pad (Left Shift)', 'playstation')).toBe('Land clear of Percy\'s pad (L2)')
     expect(controlText('V to film · counts for Tracks', 'playstation')).toBe('Create to film · counts for Tracks')
     expect(controlText('2.1 m to go, hold B', 'playstation')).toBe('2.1 m to go, hold ○')
+    expect(controlText('P', 'playstation')).toBe('✕')
+    expect(controlText('In reach · F', 'playstation')).toBe('In reach · □')
     expect(controlText(waypointsFullHint, 'playstation')).toBe('3 waypoints set: press R3 on one, or use the map (Touchpad), to remove it.')
   })
 

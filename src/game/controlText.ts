@@ -44,6 +44,8 @@ const mentions = [
   new RegExp(`\\b((?:[Pp]ress|[Hh]old|then) )${keys}(?![\\w'])`, 'g'),
   new RegExp(`(\\()${keys}(?=[),])`, 'g'),
   new RegExp(`(^)${keys}(?= to )`, 'g'),
+  // A readout on the mission card: "P", or "4.2 m · P".
+  new RegExp(`(^|· )${keys}$`, 'g'),
 ]
 
 export function controlText(text: string, pad: PadFamily | null): string {
