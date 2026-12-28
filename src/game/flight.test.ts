@@ -1109,6 +1109,14 @@ describe('assisted flight on a gamepad', () => {
     expect(fly({ collective: -0.7 }, 15, 20).crashed).toBe(true)
   })
 
+  it('keeps ground effect: it slows a steady descent by the ground', () => {
+    const sink = { velocity: { x: 0, y: -1.9, z: 0 }, assistedClimb: -1.9 }
+    const high = fly({ collective: -0.37 }, 40, 1.2, sink)
+    const low = fly({ collective: -0.37 }, 2.6, 1.2, sink)
+    expect(low.airborne).toBe(true)
+    expect(low.velocity.y).toBeGreaterThan(high.velocity.y + 0.05)
+  })
+
   it('can still be caught with full power', () => {
     expect(fly({ collective: 1 }, 20, 6, { velocity: { x: 0, y: -5, z: 0 }, assistedClimb: -5 }).crashed).toBe(false)
   })

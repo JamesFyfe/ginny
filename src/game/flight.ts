@@ -1029,7 +1029,9 @@ function hoverCollective(
 ): number {
   // Level-flight thrust for the climb target. Tilt is left out on purpose:
   // pitching spends lift sideways, and power stays put until the player adds it.
-  const ge = groundEffectFactor(agl, config) * descentLiftFactor(state.velocity.y, drop, config)
+  // Flown direct (no flare, so no height for it), a descent is not trimmed for ground effect: it slows her, as it should.
+  const cushion = down && drop === Number.POSITIVE_INFINITY ? 1 : groundEffectFactor(agl, config)
+  const ge = cushion * descentLiftFactor(state.velocity.y, drop, config)
   const error = clamp(state.velocity.y - climb, -band, band)
   // Sinking past the target is answered harder: that is the flare keeping its landing speed.
   // So is a climb left over from power up.
