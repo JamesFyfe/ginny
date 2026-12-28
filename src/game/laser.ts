@@ -1,25 +1,20 @@
-import { guideLightTuning } from '../config/guideLight.ts'
+import { laserTuning } from '../config/laser.ts'
 import { cameraTuning } from '../config/tuning.ts'
 
-type Tuning = typeof guideLightTuning
+type Tuning = typeof laserTuning
 
-/** How strongly the guide light shines, 0..1: up only in the air, low down and slow. */
-export function guideShine(
+/** How strongly the landing laser shines, 0..1: up only in the air, low down and slow. */
+export function laserShine(
   craft: { airborne: boolean; crashed: boolean; agl: number; speed: number },
-  tuning: Pick<Tuning, 'height' | 'speed'> = guideLightTuning,
+  tuning: Pick<Tuning, 'height' | 'speed'> = laserTuning,
 ): number {
   if (!craft.airborne || craft.crashed) return 0
   return fade(craft.agl, tuning.height) * fade(craft.speed, tuning.speed)
 }
 
-/** The circle's radius on a surface this far below her feet, metres. */
-export function guideRadius(below: number, tuning: Pick<Tuning, 'footprint' | 'spread'> = guideLightTuning): number {
-  return tuning.footprint + Math.max(0, below) * tuning.spread
-}
-
 /**
  * How much of Ginny's height the chase camera makes room for as she comes in to land, metres
- * (cameraTuning.landing*). `shine` is guideShine, `below` how far down the pad or the ground is, `speed`
+ * (cameraTuning.landing*). `shine` is laserShine, `below` how far down the pad or the ground is, `speed`
  * and `climb` hers across the ground and up, and `lookPitch` the orbit's pitch, below zero looking up.
  */
 export function landingRoom(shine: number, below: number, { speed, climb }: { speed: number; climb: number }, lookPitch: number): number {

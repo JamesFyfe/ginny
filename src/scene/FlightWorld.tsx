@@ -60,7 +60,7 @@ import { headingFromLook, headingFromYaw, wrapDegrees } from '../game/compass.ts
 import { focusPoint, tearApart } from '../game/wreck.ts'
 import { devilAirAt, devilLean, dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from '../game/dustDevil.ts'
 import { clearingNow } from '../game/rotorWash.ts'
-import { guideShine, landingRoom } from '../game/guideLight.ts'
+import { landingRoom, laserShine } from '../game/laser.ts'
 import { skyAt } from '../game/time.ts'
 import { withGust } from '../game/gusts.ts'
 import { buffetStick, percyWaitsOut, stormFelt, withStorm } from '../game/storm.ts'
@@ -85,7 +85,7 @@ import { fallLight } from './meteoriteLight.ts'
 import { airLight, skyOnDust } from './airLight.ts'
 import { particleWind } from './particlePool.ts'
 import { createRotorWash } from './rotorWash.ts'
-import { createGuideLight } from './guideLight.ts'
+import { createLaser } from './laser.ts'
 import { Particles } from './Particles.tsx'
 import { liftFrom, roverBumps } from './roverGround.ts'
 import { armReport, cancelCleaning, cleaningElapsed, finishHandOverArm, tickArmClock, markCleaningApplied, roverLive, roverPace, roverTaskHeld, startHandOverArm, useRoverArm, noteRoverDistance, roverDriving } from './roverRig.ts'
@@ -239,8 +239,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   })
   const wash = useMemo(() => createRotorWash(), [])
   useEffect(() => () => wash.dispose(), [wash])
-  const guide = useMemo(() => createGuideLight(), [])
-  useEffect(() => () => guide.dispose(), [guide])
+  const laser = useMemo(() => createLaser(), [])
+  useEffect(() => () => laser.dispose(), [laser])
   const camera = useThree((state) => state.camera)
   const onboard = useRef(createOnboardCamera())
 
@@ -706,7 +706,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     lightRig.current?.quaternion.copy(drawn.orientation)
     const chasing = bag.cameraMode === 'chase' && !surveying
     const rover = roverSync.current.body
-    guide.update({ ...landingCraft(state), position: drawn.position }, rover, chasing, dt)
+    laser.update({ ...landingCraft(state), position: drawn.position, orientation: drawn.orientation }, chasing, dt, (from, depth) =>
+      world.solids ? (world.solids.surfaceUnder(from, depth, terrain)?.y ?? null) : terrain.height(from.x, from.z))
     const room = chasing ? landingRoomNow(bag, rover, bag.lookPitch) : 0
     bag.landing += (room - bag.landing) * approach(cameraTuning.landingEase, dt)
     rotorSpeed.current = state.crashed ? 0 : state.rotorSpeed
@@ -790,7 +791,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <Soundscape flight={flight} />
       <Particles />
       <primitive object={wash.mesh} />
-      <primitive object={guide.group} />
+      <primitive object={laser.group} />
       <group ref={drone}>
         <Suspense fallback={null}>
           <Drone rotorSpeed={rotorSpeed} flight={flight} />
@@ -1142,7 +1143,7 @@ function resetGimbal(bag: SimBag) {
   bag.zoom = 1
 }
 
-/** Ginny as the guide light needs her (guideShine). */
+/** Ginny as the landing laser needs her (laserShine). */
 function landingCraft(state: SimBag['state']) {
   return {
     airborne: state.airborne,
@@ -1157,7 +1158,7 @@ function landingRoomNow(bag: SimBag, rover: RoverBody | null, lookPitch: number)
   const craft = landingCraft(bag.state)
   const below = (rover && roverLive.padShare >= 1 ? heightOverPad(rover, bag.state.position) : null) ?? craft.agl
   // A load on the winch has the camera leaning already.
-  return landingRoom(guideShine(craft), below, { speed: craft.speed, climb: bag.state.velocity.y }, lookPitch) * Math.max(0, 1 - bag.lineOut)
+  return landingRoom(laserShine(craft), below, { speed: craft.speed, climb: bag.state.velocity.y }, lookPitch) * Math.max(0, 1 - bag.lineOut)
 }
 
 /**

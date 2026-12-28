@@ -17,7 +17,8 @@ links (z along the blades).
 
 Her body is 0.16 m square, from y 0.131 (the belly) to 0.272; the panel's cells are at 0.486
 and its rim at 0.491. Under the belly: the camera at the front, the charge socket in the
-middle, which must stay open to Percy's pad charger from below, and the packs at the back.
+middle, which must stay open to Percy's pad charger from below, the landing laser (15 mm across,
+src/config/laser.ts) just ahead of it on the left, and the packs at the back.
 
 Materials named as Ginny's or Percy's own (gunmetal, aluminum, ...) are swapped for them in
 the game. R() turns the game's frame into Blender's, which the exporter turns back.

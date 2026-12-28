@@ -269,7 +269,7 @@ export const cameraTuning = {
   winchEase: 3,
   /**
    * Coming in to land, the chase camera rises and aims lower by these shares of Ginny's height over
-   * the pad or the ground, so the guide light's ring (guideLight.ts) is in the picture with her.
+   * the pad or the ground, so the landing laser's dot (laser.ts) is in the picture with her.
    */
   landingUp: 0.27,
   landingDown: 0.4,

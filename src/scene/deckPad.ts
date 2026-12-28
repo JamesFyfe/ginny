@@ -9,8 +9,10 @@ import {
   Object3D,
   type Material,
 } from 'three'
+import { MeshStandardNodeMaterial } from 'three/webgpu'
 import { roverPadTuning as pad } from '../config/rover.ts'
 import { padDeployPhases } from '../game/padDeploy.ts'
+import { laserStain } from './laser.ts'
 import { materialsByName } from './materialsByName.ts'
 import { roverLive } from './roverRig.ts'
 
@@ -50,7 +52,9 @@ const panelSteps = 4
 
 const lightOn = new MeshStandardMaterial({ color: pad.lightOn, emissive: pad.lightOn, emissiveIntensity: 2.2, roughness: 0.3 })
 const lightOff = new MeshStandardMaterial({ color: pad.lightOff, roughness: 0.35, metalness: 0.2 })
-const clothMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: DoubleSide })
+const clothMaterial = new MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.82, metalness: 0, side: DoubleSide })
+// The vertex colours go on top of this.
+clothMaterial.colorNode = laserStain()
 
 /** Builds the pad from the GLB's parts and adds it to Percy's model root. */
 export function fitDeckPad(root: Object3D, parts: Object3D): DeckPad {

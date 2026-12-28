@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import { Group, Mesh, MeshStandardMaterial, BoxGeometry, Object3D } from 'three'
 import { describe, expect, it } from 'vitest'
 import { modelFiles } from '../config/models.ts'
+import { laserTuning } from '../config/laser.ts'
 import { roverChargeArmTuning } from '../config/rover.ts'
 import { winchTuning } from '../config/winch.ts'
 import upgrades from '../content/upgrades.json'
@@ -86,5 +87,29 @@ describe('upgrade parts', () => {
     }
     const { roller } = winchTuning
     expect(Math.hypot(roller.x, roller.z)).toBeGreaterThan(roverChargeArmTuning.plugRadius)
+  })
+
+  it('leaves the landing laser room on the belly, and nothing in its way down', () => {
+    const { at, collar } = laserTuning
+    expect(Math.hypot(at.x, at.z) - collar).toBeGreaterThan(roverChargeArmTuning.plugRadius)
+    for (const { name, vertices } of clouds) {
+      if (/^(scoop|sampler|legs|blade)|_leg$/.test(name)) continue
+      // Every part under the belly is boxy enough that its corners say where it is.
+      const low = [Infinity, Infinity]
+      const high = [-Infinity, -Infinity]
+      for (let i = 0; i < vertices.length; i += 3) {
+        const [x, y, z] = vertices.subarray(i, i + 3)
+        if (y > 0.131) continue
+        expect(Math.hypot(x - at.x, z - at.z), name).toBeGreaterThan(collar)
+        low[0] = Math.min(low[0], x)
+        low[1] = Math.min(low[1], z)
+        high[0] = Math.max(high[0], x)
+        high[1] = Math.max(high[1], z)
+      }
+      // The charge lead is a ring round the socket with two cables: its box is mostly empty.
+      if (name === 'charge-lead' || low[0] === Infinity) continue
+      const gap = Math.hypot(Math.max(low[0] - at.x, 0, at.x - high[0]), Math.max(low[1] - at.z, 0, at.z - high[1]))
+      expect(gap, name).toBeGreaterThan(collar)
+    }
   })
 })
