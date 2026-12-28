@@ -149,7 +149,7 @@ describe('range per charge (real pack and flight tuning)', () => {
   })
 
   it('covers roughly 1.15 km at cruise', () => {
-    const { metres } = flyPack(forward(-0.8, 0))
+    const { metres } = flyPack(forward(-0.57, 0))
     expect(metres).toBeGreaterThan(1050)
     expect(metres).toBeLessThan(1250)
   })

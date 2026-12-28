@@ -79,22 +79,15 @@ export type FlightConfig = SurfaceTuning &
    */
   tiltLiftAssist: number
   /**
-   * Largest assisted pitch or roll, radians, reached while holding power up.
+   * Largest assisted pitch or roll, radians, reached at fullTiltSpeed.
    * Manual is not clamped. The rotor at climbRotorMax must still hold altitude at this tilt.
    */
   maxTilt: number
-  /** Share of maxTilt the assisted stick reaches with no power input, 0..1. */
+  /** Assisted flight: share of maxTilt the stick reaches in a hover, 0..1, and the speed at which it reaches all of it, m/s. */
   hoverTiltShare: number
-  /** Share of maxTilt the assisted stick reaches while holding power down, 0..1. */
-  descentTiltShare: number
-  /** On a gamepad: share of maxTilt the stick reaches in a hover, and the speed at which it reaches all of it, m/s. */
-  directHoverTilt: number
-  directTiltSpeed: number
+  fullTiltSpeed: number
   /** On a gamepad: stick shaping, as attitudeExpo. */
   directExpo: number
-  /** On a gamepad: the spring that levels her once the stick is let go. */
-  directReturnStiffness: number
-  directReturnDamping: number
   /** On a gamepad: share of the auto-flare that is left, 0..1. */
   directFlare: number
   /** On a gamepad: how far down the power-down trigger cuts the rotor, 0..1, and the slowest the rotor turns on less. */
@@ -102,12 +95,13 @@ export type FlightConfig = SurfaceTuning &
   directRotorLeast: number
   attitudeStiffness: number
   attitudeDamping: number
-  /** Softer spring used while a pitch or roll stick is released, so the disc returns lazily. */
+  /** Softer spring used while a pitch or roll stick is released: she levels without swinging past. */
   attitudeReturnStiffness: number
-  /** Low enough that a held attitude swings past level and sheds a little speed. */
   attitudeReturnDamping: number
   /** Extra rate bleed near level, so a quick pitch or roll tap does not swing through. */
   attitudeFlickDamping: number
+  /** The flick damping fades out by this lean, radians. */
+  attitudeFlickTilt: number
   /** Stick curve. 1 is linear; higher softens small inputs. Full stick is unchanged. */
   attitudeExpo: number
   /** How fast a pitch or roll command grows at the start of a stick input, per second. */
@@ -167,8 +161,6 @@ export type FlightConfig = SurfaceTuning &
   descentCutGain: number
   descentCut: number
   descentCutRate: number
-  /** Letting go of power up while leaning: how fast the lean eases back to the hover limit, rad/s. */
-  tiltEaseRate: number
   /** The speed the auto-flare brings a descent down to by the ground, m/s. */
   assistedDescent: number
   /** The fastest descent asked for above flareHeight, m/s (descentLimit). */
@@ -324,9 +316,9 @@ export type FlightInput = {
    */
   controlMode: ControlMode
   /**
-   * Assisted flight on a gamepad, whose stick and triggers ask for a share themselves: how far the
-   * stick leans her goes by her speed and never by the power, let go it levels her slowly, power
-   * up holds the rotor by how far it is pressed, and the auto-flare is weaker (directFlare).
+   * Assisted flight on a gamepad, whose stick and triggers ask for a share themselves: a
+   * part-held stick is finer (directExpo), power up holds the rotor by how far it is pressed, and
+   * the auto-flare is weaker (directFlare).
    */
   direct?: boolean
 }
@@ -672,7 +664,7 @@ function stepBody(
     if (!obstacles.solids) integrateOrientation(s, dt)
   } else if (input.controlMode === 'assisted') {
     s.groundIdle = 0
-    applyAttitude(s, pitchIn, rollIn, yawIn, collectiveIn, dt, config, input.direct)
+    applyAttitude(s, pitchIn, rollIn, yawIn, dt, config, input.direct)
     const tilting = Math.abs(pitchIn) >= 0.05 || Math.abs(rollIn) >= 0.05
     if (collectiveIn > 0) {
       raiseCollective(s, collectiveIn, dt, config, input.direct)
@@ -1145,7 +1137,6 @@ function applyAttitude(
   pitchCmd: number,
   rollCmd: number,
   yawCmd: number,
-  collectiveCmd: number,
   dt: number,
   config: FlightConfig,
   direct = false,
@@ -1160,16 +1151,15 @@ function applyAttitude(
     ? rampCommand(state.rollCommand, shapedStick(rollCmd, expo), dt, config)
     : 0
   // Positive euler roll raises the right wing. The stick's positive direction is right wing down.
-  // The stick aims inside a power-dependent limit; the hard clamp stays at maxTilt,
-  // so letting go of power eases the disc back rather than snapping it.
-  const stickTilt = direct ? directTiltLimit(state, config) : Math.max(assistedTiltLimit(collectiveCmd, config), collectiveCmd === 0 ? easedTilt(state, config) : 0)
+  // How far the stick leans her goes by her speed; the hard clamp stays at maxTilt.
+  const stickTilt = tiltLimit(state, config)
   const aimed = limitTilt(
     state.pitchCommand * stickTilt,
     -state.rollCommand * stickTilt,
     stickTilt,
   )
-  const pitchGains = attitudeGains(pitchCmd, config, direct)
-  const rollGains = attitudeGains(rollCmd, config, direct)
+  const pitchGains = attitudeGains(pitchCmd, config)
+  const rollGains = attitudeGains(rollCmd, config)
   state.pitchRate +=
     ((aimed.pitch - state.pitch) * pitchGains.stiffness - state.pitchRate * pitchGains.damping) * dt
   state.rollRate +=
@@ -1191,28 +1181,10 @@ function applyAttitude(
   applyYaw(state, yawCmd, dt, config, true)
 }
 
-/** On a gamepad: how far full stick leans her at this speed. */
-function directTiltLimit(state: FlightState, config: FlightConfig): number {
+/** Assisted flight: how far full stick leans her at this speed, whatever the power. */
+function tiltLimit(state: FlightState, config: FlightConfig): number {
   const speed = Math.hypot(state.velocity.x, state.velocity.z)
-  return config.maxTilt * lerp(config.directHoverTilt, 1, clamp(speed / config.directTiltSpeed, 0, 1))
-}
-
-/** Power up opens the full limit, hover trims it, power down trims it further. */
-function assistedTiltLimit(collectiveCmd: number, config: FlightConfig): number {
-  const hover = config.hoverTiltShare
-  const share = collectiveCmd >= 0
-    ? hover + (1 - hover) * collectiveCmd
-    : hover + (config.descentTiltShare - hover) * -collectiveCmd
-  return config.maxTilt * share
-}
-
-/**
- * With power up just let go she may still lean past the hover limit. The stick then aims this
- * far, a little inside her lean, so the spring draws her back at tiltEaseRate.
- */
-function easedTilt(state: FlightState, config: FlightConfig): number {
-  const lean = Math.acos(clamp(Math.cos(state.pitch) * Math.cos(state.roll), -1, 1))
-  return Math.min(lean, config.maxTilt) - (config.tiltEaseRate * config.attitudeDamping) / config.attitudeStiffness
+  return config.maxTilt * lerp(config.hoverTiltShare, 1, clamp(speed / config.fullTiltSpeed, 0, 1))
 }
 
 function shapedStick(cmd: number, expo: number): number {
@@ -1253,15 +1225,14 @@ function bleedFlick(angle: number, rate: number, dt: number, config: FlightConfi
   // Only while the nose is still moving away from level. A return from a held
   // attitude is left alone until it swings past flat.
   if (rate === 0 || Math.sign(angle) !== Math.sign(rate)) return rate
-  const nearLevel = 1 - clamp(Math.abs(angle) / Math.max(config.maxTilt * config.hoverTiltShare, 1e-3), 0, 1)
+  const nearLevel = 1 - clamp(Math.abs(angle) / Math.max(config.attitudeFlickTilt, 1e-3), 0, 1)
   const bleed = config.attitudeFlickDamping * nearLevel * nearLevel
   if (bleed <= 0) return rate
   return rate * Math.exp(-dt * bleed)
 }
 
-function attitudeGains(cmd: number, config: FlightConfig, direct = false): { stiffness: number; damping: number } {
+function attitudeGains(cmd: number, config: FlightConfig): { stiffness: number; damping: number } {
   if (Math.abs(cmd) < 0.05) {
-    if (direct) return { stiffness: config.directReturnStiffness, damping: config.directReturnDamping }
     return { stiffness: config.attitudeReturnStiffness, damping: config.attitudeReturnDamping }
   }
   return { stiffness: config.attitudeStiffness, damping: config.attitudeDamping }
