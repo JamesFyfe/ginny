@@ -274,7 +274,6 @@ export type SiteScatter = {
 export const siteScatters: readonly SiteScatter[] = [
   { site: 'tone-1', count: 14, radius: 10, inner: 7.2, minSize: 0.22, maxSize: 0.5, color: '#4a3428' },
   { site: 'tone-3', count: 18, radius: 10.5, inner: 7.2, minSize: 0.18, maxSize: 0.42, color: '#3d4a38' },
-  { site: 'alcove', count: 30, radius: 6.2, inner: 4, minSize: 0.12, maxSize: 0.45, color: '#4a3d35' },
   { site: 'the-choke', count: 22, radius: 8, inner: 5, minSize: 0.25, maxSize: 0.65, color: '#48352b' },
   // Clusters of jagged blocks along Percy's track through the a'a: landmarks for Through the lava.
   { site: 'aa-1', count: 34, radius: 9, minSize: 0.28, maxSize: 0.8, color: '#2e241c' },
