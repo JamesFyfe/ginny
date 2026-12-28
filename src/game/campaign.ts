@@ -1608,7 +1608,7 @@ export function wakeFromSleep(campaign: Campaign, run: SleepRun, roverDistance: 
     return say(campaign, 'No link to the rover from here. Fly closer to send.')
   }
   if (crossingWakeSeconds(campaign) === 0) return say(campaign, 'Phobos is about to cross the sun.')
-  if (earthWakeSeconds(campaign) === 0) return say(campaign, 'Earth is up, low in the west.')
+  if (earthWakeSeconds(campaign) === 0) return say(campaign, 'Earth is up in the west.')
   if (campaign.noticeId !== run.noticeId && campaign.notice) return campaign
   return { ...campaign, notice: '' }
 }

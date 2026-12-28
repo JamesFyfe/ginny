@@ -1336,7 +1336,7 @@ function judgeEarth(ctx: ShutterContext): ShotVerdict {
   const { earth, view } = ctx
   if (!earth) return { ok: false, reason: 'gone', message: 'Earth has set.' }
   if (!earth.up) return { ok: false, reason: 'wait', message: 'Earth is not up yet.' }
-  if (!lookingAt(view, earth.direction)) return { ok: false, reason: 'not-in-frame', message: 'Point the camera at Earth, low in the west.' }
+  if (!lookingAt(view, earth.direction)) return { ok: false, reason: 'not-in-frame', message: 'Point the camera at Earth, in the west.' }
   if (skyHidden(view, earth.direction)) return { ok: false, reason: 'hidden', message: 'Earth is behind a hill. Move to higher ground.' }
   return { ok: true }
 }
