@@ -50,6 +50,9 @@ export type LaserCraft = {
 export function createLaser() {
   // Wide enough for the dot's glow at touchdown. The pattern does the rest.
   const light = new SpotLight(tuning.color, 0, 2 * tuning.height.none, 0.7, 0.1, 0)
+  // Nearer than this the renderer leaves the pattern out and lights the whole cone: a big red circle under her as she
+  // lands (0.5 m by default). So nearer than anything ever is.
+  light.shadow.camera.near = 0.01
   // The renderer reads this on spot lights; the types do not list it.
   ;(light as SpotLight & { colorNode: typeof dot }).colorNode = dot
   const material = new MeshBasicMaterial({ color: tuning.color, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false })
