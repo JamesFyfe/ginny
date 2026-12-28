@@ -1095,16 +1095,16 @@ describe('assisted flight on a gamepad', () => {
   })
 
   it('leans her well under half as far on a stick held halfway', () => {
-    expect(tilt(fly({ roll: 0.5 }, 200, 1.5, cruise))).toBeLessThan(most * 0.3)
+    expect(tilt(fly({ roll: 0.5 }, 200, 1.5, cruise))).toBeLessThan(most * 0.35)
     expect(tilt(fly({ roll: 0.5 }, 200, 1.5, cruise))).toBeGreaterThan(most * 0.15)
   })
 
-  it('levels her slowly once the stick is let go, and never leans her the other way', () => {
+  it('levels her unhurriedly once the stick is let go, and never leans her the other way', () => {
     for (const from of [cruise, {}]) {
       let state = fly({ roll: 1 }, 200, 1.5, from)
       const start = state.roll
       const after = (seconds: number) => (state = simulateFlight(state, direct, seconds, calm(), level)).roll / start
-      expect(after(0.5)).toBeGreaterThan(0.5)
+      expect(after(0.4)).toBeGreaterThan(0.5)
       for (let i = 0; i < 20; i += 1) expect(after(0.1)).toBeGreaterThan(-0.01)
       expect(after(0)).toBeLessThan(0.05)
     }
@@ -1135,6 +1135,17 @@ describe('assisted flight on a gamepad', () => {
       expect(state.airborne, `${collective}`).toBe(false)
     }
     expect(fly({ collective: -0.8 }, 15, 20).crashed).toBe(true)
+  })
+
+  it('cuts the rotor only on a trigger held all the way down', () => {
+    for (const collective of [-0.3, -0.5, -0.7, -0.9, -0.97]) {
+      let state = fly({}, 400, 0.1)
+      for (let i = 0; i < 80; i += 1) {
+        state = simulateFlight(state, { ...direct, collective }, 0.1, calm(), level)
+        expect(state.rotorSpeed, `${collective} after ${i / 10} s`).toBeGreaterThan(flightTuning.directRotorLeast - 0.01)
+      }
+    }
+    expect(fly({ collective: -1 }, 400, 3).rotorSpeed).toBeLessThan(0.1)
   })
 
   it('keeps ground effect: it slows a steady descent by the ground', () => {

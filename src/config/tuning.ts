@@ -90,13 +90,16 @@ export const flightTuning = {
    */
   directHoverTilt: 0.54,
   directTiltSpeed: 8,
-  /** Softens a part-held stick on a gamepad, as attitudeExpo does on the keyboard: held halfway she leans about a sixth as far as at full. */
-  directExpo: 2,
-  /** On a gamepad: the spring that levels her once the stick is let go. Slow, and it does not swing past level. */
-  directReturnStiffness: 7,
-  directReturnDamping: 5.2,
+  /** Softens a part-held stick on a gamepad, as attitudeExpo does on the keyboard: held halfway she leans about a fifth as far as at full. */
+  directExpo: 1.7,
+  /** On a gamepad: the spring that levels her once the stick is let go. Unhurried, and it does not swing past level. */
+  directReturnStiffness: 12,
+  directReturnDamping: 6.9,
   /** On a gamepad: share of the auto-flare that is left. */
   directFlare: 0.5,
+  /** On a gamepad: the trigger must be held this far down to cut the rotor. Held less, the rotor never drops below directRotorLeast, so it does not look or sound switched off. */
+  directCutAt: 0.99,
+  directRotorLeast: 0.6,
   attitudeStiffness: 90,
   attitudeDamping: 16,
   attitudeReturnStiffness: 11,

@@ -97,6 +97,9 @@ export type FlightConfig = SurfaceTuning &
   directReturnDamping: number
   /** On a gamepad: share of the auto-flare that is left, 0..1. */
   directFlare: number
+  /** On a gamepad: how far down the power-down trigger cuts the rotor, 0..1, and the slowest the rotor turns on less. */
+  directCutAt: number
+  directRotorLeast: number
   attitudeStiffness: number
   attitudeDamping: number
   /** Softer spring used while a pitch or roll stick is released, so the disc returns lazily. */
@@ -612,7 +615,7 @@ function stepOnce(
   const wasTouching = s.touching
   // The flare's height is under her feet, so it lands her on Percy's pad or a rock as gently as on the ground.
   const drop = !s.airborne ? 0 : flareDrop(s, agl, config, terrain, obstacles)
-  if (!s.airborne || s.touching || input.controlMode !== 'assisted' || collectiveIn > fullPowerDown) s.descentHeld = 0
+  if (!s.airborne || s.touching || input.controlMode !== 'assisted' || !isFullPowerDown(collectiveIn, config, input.direct)) s.descentHeld = 0
   else if (s.descentHeld === 0 && s.rotorSpeed < config.descentCutRotor) s.descentHeld = config.descentCutSeconds
   else s.descentHeld += dt
 
@@ -925,6 +928,11 @@ export function descentLimit(height: number, config: FlightConfig, ahead = 0): n
 /** Power down pressed at least this far is all the way: held, it cuts the rotor. */
 const fullPowerDown = -0.95
 
+/** Power down held all the way. A gamepad's trigger has to be right at the end of its travel. */
+function isFullPowerDown(collectiveIn: number, config: FlightConfig, direct = false): boolean {
+  return collectiveIn <= (direct ? -config.directCutAt : fullPowerDown)
+}
+
 /** Percy's deck pad stands this far over the ground at most, m: closer than this over flareHeight, look for it. */
 const raisedGround = 4
 
@@ -1005,7 +1013,8 @@ function assistedCollective(
   const downCap = direct ? lerp(config.hoverRotorMax, config.descentRotorMax, -collectiveIn) : config.descentRotorMax
   const cap = down ? downCap : config.hoverRotorMax
   // Held long enough, power down stops the rotor, and not even the flare brings it back.
-  const aim = cut ? 0 : Math.min(target, cap)
+  const least = direct && down && !isFullPowerDown(collectiveIn, config, true) ? config.directRotorLeast : 0
+  const aim = cut ? 0 : Math.max(least, Math.min(target, cap))
   let rate = lerp(config.hoverCollectiveRate, config.descentQuickRate, quick)
   if (cut || (down && climb > 0)) rate = Math.max(rate, config.descentCutRate)
   else if (climb > 0) rate = config.climbCutRate
