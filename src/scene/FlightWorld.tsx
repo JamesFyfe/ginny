@@ -83,6 +83,7 @@ import { fallLight } from './meteoriteLight.ts'
 import { airLight, skyOnDust } from './airLight.ts'
 import { particleWind } from './particlePool.ts'
 import { createRotorWash } from './rotorWash.ts'
+import { createGuideLight } from './guideLight.ts'
 import { Particles } from './Particles.tsx'
 import { liftFrom, roverBumps } from './roverGround.ts'
 import { armReport, cancelCleaning, cleaningElapsed, finishHandOverArm, tickArmClock, markCleaningApplied, roverLive, roverPace, roverTaskHeld, startHandOverArm, useRoverArm, noteRoverDistance, roverDriving } from './roverRig.ts'
@@ -233,6 +234,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   })
   const wash = useMemo(() => createRotorWash(), [])
   useEffect(() => () => wash.dispose(), [wash])
+  const guide = useMemo(() => createGuideLight(), [])
+  useEffect(() => () => guide.dispose(), [guide])
   const camera = useThree((state) => state.camera)
   const onboard = useRef(createOnboardCamera())
 
@@ -686,6 +689,18 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // The landing light rides with the craft but outside its group, which hides in the onboard view.
     lightRig.current?.position.copy(drawn.position)
     lightRig.current?.quaternion.copy(drawn.orientation)
+    guide.update(
+      {
+        position: drawn.position,
+        airborne: state.airborne,
+        crashed: state.crashed,
+        agl: state.position.y - terrain.height(state.position.x, state.position.z),
+        speed: Math.hypot(state.velocity.x, state.velocity.z),
+      },
+      roverSync.current.body,
+      bag.cameraMode === 'chase' && !surveying,
+      dt,
+    )
     rotorSpeed.current = state.crashed ? 0 : state.rotorSpeed
     bag.lineOut += ((bag.load && bag.load.length > winchTuning.slungLength ? bag.load.length : 0) - bag.lineOut) * (1 - Math.exp(-dt * cameraTuning.winchEase))
     if (!surveying) placeCamera(
@@ -767,6 +782,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <Soundscape flight={flight} />
       <Particles />
       <primitive object={wash.mesh} />
+      <primitive object={guide.group} />
       <group ref={drone}>
         <Suspense fallback={null}>
           <Drone rotorSpeed={rotorSpeed} flight={flight} />
