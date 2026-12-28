@@ -2054,7 +2054,7 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
   }
 
   // Scattered craters, hummocks and ridges, then a sheltered grain of rock and rolls.
-  // The canyon floors stay as surveyed: grain there would shift the stations and the alcove step.
+  // The canyon floors stay as surveyed: grain there would shift the stations.
   if (grain > 0) {
     const shelter = shelterAt(x, z, map.field)
     let roll = fbm(x, z, 150, 3, 860)

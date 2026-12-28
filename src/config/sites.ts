@@ -80,7 +80,8 @@ export const sites = {
   'stair-3': { id: 'stair-3', label: 'Ramp top', kind: 'feature', x: 140, z: -1457 },
   sunbar: { id: 'sunbar', label: 'Sand bar', kind: 'feature', x: 835, z: -1743 },
   'north-wall': { id: 'north-wall', label: 'North wall of the wide bend', kind: 'feature', x: 835, z: -1915 },
-  alcove: { id: 'alcove', label: 'The alcove', kind: 'feature', x: 1044.9, z: -1863.1 },
+  // The canyon's own flat floor at the entrance to the Narrows, in the north wall's shade.
+  'shaded-mud': { id: 'shaded-mud', label: 'Foot of the north wall', kind: 'feature', x: 1055, z: -1851 },
   temple: { id: 'temple', label: 'Rock tower', kind: 'feature', x: 480, z: -1910 },
   'temple-foot': { id: 'temple-foot', label: 'Rock tower foot', kind: 'feature', x: 480, z: -1845 },
   'frost-floor': { id: 'frost-floor', label: 'Shaded floor', kind: 'stain', x: 700, z: -1810 },
@@ -186,7 +187,7 @@ export const landingSites: readonly { id: SiteId; radius: number; clear: number 
       'basalt-sand', 'knoll-top', 'knoll-summit-1', 'knoll-summit-2', 'knoll-summit-3',
       'quarry-floor', 'crater-bench', 'hematite-nodules',
       'butte-summit', 'shore-foot', 'shore-cap', 'delta-foot',
-      'gypsum-veins', 'sunbar', 'alcove', 'temple', 'temple-foot', 'plunge-pool',
+      'gypsum-veins', 'sunbar', 'shaded-mud', 'temple', 'temple-foot', 'plunge-pool',
       'sinter', 'olivine-sand', 'tone-1', 'tone-2', 'tone-3',
       'first-light', 'middle-eye', 'dim-eye', 'the-choke', 'ear-1', 'ear-2', 'ear-3',
       'lava-bench', 'spatter-rim', 'collapse-shelf', 'shoulder', 'summit-rim', 'summit-vent', 'side-cone',
@@ -304,8 +305,8 @@ export const siteStains: readonly SiteStain[] = [
   { site: 'delta-foot', radius: 20, color: '#665d56', opacity: 0.85 },
   // A bar lies along the channel.
   { site: 'sunbar', radius: 38, color: '#b98f66', opacity: 0.6, stretch: { by: 2.6, yaw: 0.37 } },
-  // Grey grit off the wall, so its floor is no paler than the beds behind it.
-  { site: 'alcove', radius: 17, color: '#4d423b', opacity: 0.75, stretch: { by: 1.5, yaw: -0.6 } },
+  // Lake mud showing along the foot of the wall.
+  { site: 'shaded-mud', radius: 20, color: '#665d56', opacity: 0.7, stretch: { by: 1.8, yaw: -0.5 } },
   { site: 'plunge-pool', radius: 16, color: '#625648', opacity: 0.6 },
   { site: 'sinter', radius: 13, color: '#c9b598', opacity: 0.7, pattern: 'ripples' },
   { site: 'dim-eye', radius: 8, color: '#bfd2db', opacity: 0.82 },

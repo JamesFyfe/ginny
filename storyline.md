@@ -823,19 +823,19 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Why:** Sunlight breaks down organic molecules. How does mud in deep shade compare with the exposed mud at the delta?
 
-**Briefing:** Look under the north wall 250 metres north-east of the sand bar. Land within 6 m of the alcove.
+**Briefing:** Look for grey mud on the canyon floor at the foot of the north wall, 250 metres north-east of the sand bar.
 
 **Steps:**
 
-1. Photograph the interior with the light on (L)
-2. Drill the alcove floor
+1. Photograph the shaded mud with the light on (L)
+2. Drill the shaded mud
 3. Deliver to Percy
 4. Percy's analysis
 5. Send to Percy
 
-**Mission log summary:** Land at the alcove, photograph inside with the light on, and drill a core.
+**Mission log summary:** Land in the shade of the north wall, photograph the mud with the light on, and drill a core.
 
-**Findings report** (headed “Percy's analysis”): Percy found chains and rings of carbon atoms, some bound to sulfur. The shaded mud holds far more organic material than the delta sample. The overhang may have helped preserve it.
+**Findings report** (headed “Percy's analysis”): Percy found chains and rings of carbon atoms, some bound to sulfur. The shaded mud holds far more organic material than the delta sample. The shade may have helped preserve it.
 
 **Goes into Percy's store:** Clay ×1
 

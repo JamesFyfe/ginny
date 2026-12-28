@@ -917,28 +917,28 @@
       "light-1",
       "sampler-1"
     ],
-    "briefing": "Look under the north wall {dist:sunbar>alcove} {dir:sunbar>alcove} of the sand bar. Land within 6 m of the alcove.",
-    "objective": "Land at the alcove, photograph inside with the light on, and drill a core.",
+    "briefing": "Look for grey mud on the canyon floor at the foot of the north wall, {dist:sunbar>shaded-mud} {dir:sunbar>shaded-mud} of the sand bar.",
+    "objective": "Land in the shade of the north wall, photograph the mud with the light on, and drill a core.",
     "shots": [
       {
-        "label": "Photograph the interior with the light on (L)",
-        "site": "alcove",
-        "radius": 6,
+        "label": "Photograph the shaded mud with the light on (L)",
+        "site": "shaded-mud",
+        "radius": 10,
         "landed": true,
         "light": true,
         "bytes": 2000000
       },
       {
-        "label": "Drill the alcove floor",
-        "site": "alcove",
-        "radius": 6,
+        "label": "Drill the shaded mud",
+        "site": "shaded-mud",
+        "radius": 10,
         "sample": "drill"
       }
     ],
     "sample": {
       "id": "alcove-organics",
       "material": "clay",
-      "name": "Alcove mudstone",
+      "name": "Shaded mudstone",
       "result": "Percy found chains and rings of carbon atoms, some bound to sulfur."
     },
     "insight": 60

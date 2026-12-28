@@ -261,7 +261,7 @@ From the shade at the narrows to the plunge pool, then 205 m up to Percy on the 
 
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
-| Out of the sun | `alcove-organics` | Inside the alcove, light on; Drill the alcove floor; analysis: alcove mudstone | Landing light, Drill sampler | 60 |
+| Out of the sun | `alcove-organics` | Mud at the foot of the north wall, light on; Drill it; analysis: shaded mudstone | Landing light, Drill sampler | 60 |
 | A night in the canyon | `night-frost` | Set the weather station; Leave it out for the night; Hook the station again; Bring it to Percy | Winch | 36 |
 | The dry waterfall | `narrows` | Narrows entrance; The dry fall from below; Scoop in the plunge pool; analysis: plunge pool sediment | Sample scoop | 55 |
 
