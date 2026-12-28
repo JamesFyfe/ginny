@@ -171,8 +171,10 @@ function press(root: HTMLElement) {
 /** L1 and R1: the tab or picture either side, or between the map and Resources. */
 function turnPage(root: HTMLElement, to: 'previous' | 'next') {
   const button = root.querySelector<HTMLButtonElement>(`[data-pad-page="${to}"]`)
-  if (button) button.click()
-  else if (useMenu.getState().page != null) return
+  if (button) {
+    focusOn(button)
+    button.click()
+  } else if (useMenu.getState().page != null) return
   else if (useMapView.getState().open) toggleResources()
   else if (useResources.getState().open) toggleMap()
 }
