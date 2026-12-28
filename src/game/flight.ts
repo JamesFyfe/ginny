@@ -86,6 +86,8 @@ export type FlightConfig = SurfaceTuning &
   /** Assisted flight: share of maxTilt the stick reaches in a hover, 0..1, and the speed at which it reaches all of it, m/s. */
   hoverTiltShare: number
   fullTiltSpeed: number
+  /** The same speed on a gamepad, m/s. */
+  directFullTiltSpeed: number
   /** On a gamepad: stick shaping, as attitudeExpo. */
   directExpo: number
   /** On a gamepad: share of the auto-flare that is left, 0..1. */
@@ -316,9 +318,10 @@ export type FlightInput = {
    */
   controlMode: ControlMode
   /**
-   * Assisted flight on a gamepad, whose stick and triggers ask for a share themselves: a
-   * part-held stick is finer (directExpo), power up holds the rotor by how far it is pressed, and
-   * the auto-flare is weaker (directFlare).
+   * Assisted flight on a gamepad, whose stick and triggers ask for a share themselves: she
+   * reaches the full lean sooner (directFullTiltSpeed), a part-held stick is finer
+   * (directExpo), power up holds the rotor by how far it is pressed, and the auto-flare is weaker
+   * (directFlare).
    */
   direct?: boolean
 }
@@ -1152,7 +1155,7 @@ function applyAttitude(
     : 0
   // Positive euler roll raises the right wing. The stick's positive direction is right wing down.
   // How far the stick leans her goes by her speed; the hard clamp stays at maxTilt.
-  const stickTilt = tiltLimit(state, config)
+  const stickTilt = tiltLimit(state, config, direct)
   const aimed = limitTilt(
     state.pitchCommand * stickTilt,
     -state.rollCommand * stickTilt,
@@ -1182,9 +1185,9 @@ function applyAttitude(
 }
 
 /** Assisted flight: how far full stick leans her at this speed, whatever the power. */
-function tiltLimit(state: FlightState, config: FlightConfig): number {
+function tiltLimit(state: FlightState, config: FlightConfig, direct: boolean): number {
   const speed = Math.hypot(state.velocity.x, state.velocity.z)
-  return config.maxTilt * lerp(config.hoverTiltShare, 1, clamp(speed / config.fullTiltSpeed, 0, 1))
+  return config.maxTilt * lerp(config.hoverTiltShare, 1, clamp(speed / (direct ? config.directFullTiltSpeed : config.fullTiltSpeed), 0, 1))
 }
 
 function shapedStick(cmd: number, expo: number): number {

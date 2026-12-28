@@ -77,11 +77,14 @@ export const flightTuning = {
   maxTilt: zeroClimbTilt,
   /**
    * How far full stick leans her grows with speed, not with power: this share of maxTilt from a
-   * hover (about 20°), to all of it at fullTiltSpeed, m/s. Small corrections stay small, and a
-   * dash still gets the full lean.
+   * hover (about 20°), growing evenly toward all of it at fullTiltSpeed, m/s. She never gets that
+   * fast: it is set so that with no power held she tops out at about 26° and 15.5 m/s, the most
+   * lean at which the hands-off rotor (hoverRotorMax) still holds her up. Lower it and she sinks.
    */
   hoverTiltShare: 0.54,
-  fullTiltSpeed: 8,
+  fullTiltSpeed: 42,
+  /** The same speed on a gamepad: she reaches the full lean early, and needs power to hold height there. */
+  directFullTiltSpeed: 8,
   /** Softens a part-held stick on a gamepad, as attitudeExpo does on the keyboard: held halfway she leans about a fifth as far as at full. */
   directExpo: 1.7,
   /** On a gamepad: share of the auto-flare that is left. */
@@ -191,7 +194,7 @@ export const flightTuning = {
   manualAttitudeTau: 0.045,
   /** Out-of-ground-effect hover draw: a full 10 Wh pack hovers about 107 s. */
   hoverPowerWatts: 336,
-  /** Extra draw at speedPowerRef: about 1.1× hover at 11 m/s cruise, 1.7× flat out. */
+  /** Extra draw at speedPowerRef: about 1.1× hover at 11 m/s cruise, 1.7× at 19 m/s with full power. */
   speedPowerGain: 0.2,
   /** Speed, m/s, where the extra draw equals speedPowerGain; about top speed. */
   speedPowerRef: 19,
