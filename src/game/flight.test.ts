@@ -1075,17 +1075,41 @@ describe('assisted flight on a gamepad', () => {
   const fly = (input: Partial<FlightInput>, height: number, seconds: number, from: Partial<FlightState> = {}) =>
     simulateFlight(flying({ position: { x: 0, y: height, z: 0 }, ...from }), { ...direct, ...input }, seconds, calm(), level)
 
+  const tilt = (state: FlightState) => flightReadout(state, calm(), level).tiltDeg
+  const speed = (state: FlightState) => Math.hypot(state.velocity.x, state.velocity.z)
+  const most = (flightTuning.maxTilt * 180) / Math.PI
+  const cruise = { velocity: { x: 0, y: 0, z: -12 } }
+
   it('leans her as far whatever the power', () => {
     for (const collective of [-0.5, 0, 0.5, 1]) {
       for (const input of [{ pitch: -1 }, { roll: 1 }]) {
-        const state = fly({ ...input, collective }, 200, 3)
-        expect(flightReadout(state, calm(), level).tiltDeg, `power ${collective}`).toBeCloseTo((flightTuning.maxTilt * 180) / Math.PI, 0)
+        expect(tilt(fly({ ...input, collective }, 200, 1.5, cruise)), `power ${collective}`).toBeCloseTo(most, 0)
+      }
+    }
+  })
+
+  it('leans her about half as far from a hover, and all the way once she is moving', () => {
+    const start = tilt(fly({ pitch: -1 }, 200, 0.8))
+    expect(start).toBeGreaterThan(most * 0.45)
+    expect(start).toBeLessThan(most * 0.65)
+    expect(tilt(fly({ pitch: -1 }, 200, 7))).toBeCloseTo(most, 0)
+  })
+
+  it('stops her soon after the stick is let go, whichever way she faces, without rocking back', () => {
+    for (const yaw of [0, 1.1, -2.5]) {
+      for (const input of [{ pitch: -1 }, { roll: 1 }]) {
+        const moving = fly(input, 200, 1, { yaw })
+        const stopped = simulateFlight(moving, direct, 4, calm(), level)
+        expect(speed(moving)).toBeGreaterThan(0.7)
+        expect(speed(stopped)).toBeLessThan(0.15)
+        expect(tilt(stopped)).toBeLessThan(2)
+        expect(Math.hypot(stopped.position.x - moving.position.x, stopped.position.z - moving.position.z)).toBeLessThan(3)
       }
     }
   })
 
   it('loses height at full tilt on anything less than full power', () => {
-    const lost = [1, 0.7, 0.3, 0, -0.3].map((collective) => 200 - fly({ pitch: -1, collective }, 200, 8).position.y)
+    const lost = [1, 0.7, 0.3, 0, -0.3].map((collective) => 200 - fly({ pitch: -1, collective }, 200, 6, cruise).position.y)
     expect(Math.abs(lost[0])).toBeLessThan(0.5)
     for (let i = 1; i < lost.length; i += 1) expect(lost[i]).toBeGreaterThan(lost[i - 1] + 1)
   })

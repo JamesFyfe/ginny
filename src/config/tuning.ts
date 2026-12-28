@@ -83,6 +83,21 @@ export const flightTuning = {
   hoverTiltShare: hoverTilt / zeroClimbTilt,
   /** Share of maxTilt while holding power down: about 16°. */
   descentTiltShare: descentTilt / zeroClimbTilt,
+  /**
+   * On a gamepad the lean grows with speed, not with power: this share of maxTilt from a hover
+   * (about 20°), to all of it at directTiltSpeed, m/s. Small corrections stay small, and a dash
+   * still gets the full lean.
+   */
+  directHoverTilt: 0.54,
+  directTiltSpeed: 8,
+  /**
+   * With the stick centred she leans against her drift to stop, as camera drones do: radians
+   * for each m/s, up to the most. The spring that swings her there is quick and hardly overshoots.
+   */
+  directBrake: (8 * Math.PI) / 180,
+  directBrakeMost: (10 * Math.PI) / 180,
+  directBrakeStiffness: 30,
+  directBrakeDamping: 10,
   attitudeStiffness: 90,
   attitudeDamping: 16,
   attitudeReturnStiffness: 11,

@@ -87,6 +87,14 @@ export type FlightConfig = SurfaceTuning &
   hoverTiltShare: number
   /** Share of maxTilt the assisted stick reaches while holding power down, 0..1. */
   descentTiltShare: number
+  /** On a gamepad: share of maxTilt the stick reaches in a hover, and the speed at which it reaches all of it, m/s. */
+  directHoverTilt: number
+  directTiltSpeed: number
+  /** On a gamepad with the stick centred: lean against the drift, radians per m/s and at most, and the spring toward it. */
+  directBrake: number
+  directBrakeMost: number
+  directBrakeStiffness: number
+  directBrakeDamping: number
   attitudeStiffness: number
   attitudeDamping: number
   /** Softer spring used while a pitch or roll stick is released, so the disc returns lazily. */
@@ -311,9 +319,9 @@ export type FlightInput = {
    */
   controlMode: ControlMode
   /**
-   * Assisted flight on a gamepad, whose stick and triggers ask for a share themselves: the stick
-   * leans her as far whatever the power, power up holds the rotor by how far it is pressed, and
-   * nothing slows a descent near the ground but ground effect.
+   * Assisted flight on a gamepad, whose stick and triggers ask for a share themselves: how far the
+   * stick leans her goes by her speed and never by the power, centred it brakes her, power up
+   * holds the rotor by how far it is pressed, and nothing slows a descent near the ground but ground effect.
    */
   direct?: boolean
 }
@@ -1113,20 +1121,25 @@ function applyAttitude(
   // Positive euler roll raises the right wing. The stick's positive direction is right wing down.
   // The stick aims inside a power-dependent limit; the hard clamp stays at maxTilt,
   // so letting go of power eases the disc back rather than snapping it.
-  const stickTilt = direct ? config.maxTilt : Math.max(assistedTiltLimit(collectiveCmd, config), collectiveCmd === 0 ? easedTilt(state, config) : 0)
+  const stickTilt = direct ? directTiltLimit(state, config) : Math.max(assistedTiltLimit(collectiveCmd, config), collectiveCmd === 0 ? easedTilt(state, config) : 0)
   const aimed = limitTilt(
     state.pitchCommand * stickTilt,
     -state.rollCommand * stickTilt,
     stickTilt,
   )
-  const pitchGains = attitudeGains(pitchCmd, config)
-  const rollGains = attitudeGains(rollCmd, config)
+  // An axis left alone on a gamepad leans against the drift along it.
+  const brake = direct ? brakingLean(state, config) : null
+  if (brake && !pitching) aimed.pitch = brake.pitch
+  if (brake && !rolling) aimed.roll = brake.roll
+  const braking = { stiffness: config.directBrakeStiffness, damping: config.directBrakeDamping }
+  const pitchGains = brake && !pitching ? braking : attitudeGains(pitchCmd, config)
+  const rollGains = brake && !rolling ? braking : attitudeGains(rollCmd, config)
   state.pitchRate +=
     ((aimed.pitch - state.pitch) * pitchGains.stiffness - state.pitchRate * pitchGains.damping) * dt
   state.rollRate +=
     ((aimed.roll - state.roll) * rollGains.stiffness - state.rollRate * rollGains.damping) * dt
-  if (!pitching) state.pitchRate = bleedFlick(state.pitch, state.pitchRate, dt, config)
-  if (!rolling) state.rollRate = bleedFlick(state.roll, state.rollRate, dt, config)
+  if (!pitching && !brake) state.pitchRate = bleedFlick(state.pitch, state.pitchRate, dt, config)
+  if (!rolling && !brake) state.rollRate = bleedFlick(state.roll, state.rollRate, dt, config)
   const cap = config.maxAttitudeRate
   state.pitchRate = clamp(state.pitchRate, -cap, cap)
   state.rollRate = clamp(state.rollRate, -cap, cap)
@@ -1140,6 +1153,23 @@ function applyAttitude(
   state.pitch = limited.pitch
   state.roll = limited.roll
   applyYaw(state, yawCmd, dt, config, true)
+}
+
+/** On a gamepad: how far full stick leans her at this speed. */
+function directTiltLimit(state: FlightState, config: FlightConfig): number {
+  const speed = Math.hypot(state.velocity.x, state.velocity.z)
+  return config.maxTilt * lerp(config.directHoverTilt, 1, clamp(speed / config.directTiltSpeed, 0, 1))
+}
+
+/** The lean that slows her: nose up against flying forward, and the wing up on the side she slides to. */
+function brakingLean(state: FlightState, config: FlightConfig): { pitch: number; roll: number } {
+  const { x, z } = state.velocity
+  const sin = Math.sin(state.yaw)
+  const cos = Math.cos(state.yaw)
+  const forward = -x * sin - z * cos
+  const right = x * cos - z * sin
+  const lean = (speed: number) => clamp(speed * config.directBrake, -config.directBrakeMost, config.directBrakeMost)
+  return { pitch: lean(forward), roll: lean(right) }
 }
 
 /** Power up opens the full limit, hover trims it, power down trims it further. */
