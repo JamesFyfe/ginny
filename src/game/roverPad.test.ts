@@ -119,6 +119,52 @@ describe('landing on the pad and riding it', () => {
     index.solids.free()
   }, 30000)
 
+  it.each([1, 2, 4])("takes Percy's speed with her when she lifts off on the move, at %i steps a frame", async (steps) => {
+    const index = await world()
+    const { yaw } = roverPlacement
+    const nose = { x: -Math.sin(yaw), z: -Math.cos(yaw) }
+    // Level ground for Percy, so only the drive moves the pad.
+    const height = terrainHeight(roverPlacement.x, roverPlacement.z, terrainTuning) + 1
+    const speed = 1.5
+    let rover = body(roverPlacement.x, roverPlacement.z, yaw, height)
+    index.solids.setRover(rover.position, rover.orientation)
+    let state = createFlightState({ position: padCentre(rover), yaw })
+    const forward = () => state.velocity.x * nose.x + state.velocity.z * nose.z
+    const frame = (collective: number) => {
+      const metres = speed * steps * flightFixedDt
+      rover = body(rover.position.x + nose.x * metres, rover.position.z + nose.z * metres, yaw, height)
+      index.solids.setRover(rover.position, rover.orientation)
+      for (let i = 0; i < steps; i += 1) state = step(state, index, { ...zeroFlightInput(), collective })
+    }
+    for (let t = 0; t < 1; t += steps * flightFixedDt) frame(0)
+    expect(state.airborne).toBe(false)
+    expect(forward()).toBeCloseTo(0, 6)
+
+    let liftoff: number | null = null
+    let t = 0
+    while (state.position.y < padCentre(rover).y + 1 && t < 8) {
+      frame(1)
+      t += steps * flightFixedDt
+      if (state.airborne) liftoff ??= forward()
+    }
+    expect(state.crashed).toBe(false)
+    expect(liftoff).toBeCloseTo(speed, 1)
+    // A metre up she is still over the pad, going along with Percy.
+    expect(forward()).toBeGreaterThan(speed * 0.7)
+    expect(forward()).toBeLessThan(speed * 1.05)
+    const pad = padCentre(rover)
+    expect(Math.hypot(state.position.x - pad.x, state.position.z - pad.z)).toBeLessThan(0.5)
+
+    // Back down on it while Percy drives on: it is still a gentle landing.
+    state = { ...state, position: { ...pad, y: pad.y + 0.25 }, velocity: { x: nose.x * speed, y: -0.3, z: nose.z * speed }, collective: 0, rotorSpeed: 0 }
+    for (let s = 0; s < 3; s += steps * flightFixedDt) frame(0)
+    expect(state.crashed).toBe(false)
+    expect(state.airborne).toBe(false)
+    expect(state.touchdown.slide).toBeLessThan(0.2)
+    expect(onRoverPad(rover, state.position)).toBe(true)
+    index.solids.free()
+  }, 30000)
+
   it('judges a hard landing on it like any other', async () => {
     const index = await world()
     const rover = body(roverPlacement.x, roverPlacement.z, roverPlacement.yaw)

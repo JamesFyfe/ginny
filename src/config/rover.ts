@@ -525,6 +525,16 @@ export const roverPadTuning = {
   pleatDepth: 0.005,
 } as const
 
+/** Percy's speed as Ginny takes it with her off the pad (physics.ts carry). */
+export const padRideTuning = {
+  /** Evens out the bumps of the drive, seconds. */
+  velocitySmoothing: 0.2,
+  /** Not moved for this long, seconds: it has stopped. */
+  stoppedAfter: 0.25,
+  /** Further than this in one move, metres, is a sleep or a restart, not driving. */
+  jumpMetres: 0.5,
+} as const
+
 /**
  * The pad's deploy: open while Ginny is within deployRadius of it (3D distance,
  * altitude included), folded away once she is past stowRadius (between the two it

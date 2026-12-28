@@ -605,8 +605,31 @@ function stepOnce(
   }
 
   const s = cloneFlightState(state)
-  // Parked on Percy's deck pad (or touching down on it), she rides with it as it drives and turns.
-  if (obstacles.solids) obstacles.solids.carry(s)
+  // On Percy's deck pad, or just over it, she moves with it as it drives and turns. The step
+  // works from the pad, so parked is at rest and a slide is over the pad. In the air her
+  // velocity is over the ground: lifting off adds Percy's to it.
+  const pad = obstacles.solids?.carry(s, dt) ?? null
+  if (pad && s.airborne) {
+    s.velocity.x -= pad.x
+    s.velocity.z -= pad.z
+  }
+  const next = stepBody(s, input, dt, config, terrain, obstacles)
+  if (pad && next.airborne) {
+    next.velocity.x += pad.x
+    next.velocity.z += pad.z
+  }
+  return next
+}
+
+/** The rest of the step, once Percy has moved her. Changes and returns `s`. */
+function stepBody(
+  s: FlightState,
+  input: FlightInput,
+  dt: number,
+  config: FlightConfig,
+  terrain: TerrainSampler,
+  obstacles: ObstacleIndex,
+): FlightState {
   const pitchIn = clamp(input.pitch, -1, 1)
   const rollIn = clamp(input.roll, -1, 1)
   const yawIn = clamp(input.yaw, -1, 1)
