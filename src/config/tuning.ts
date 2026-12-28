@@ -31,13 +31,9 @@ const thrustToWeight = climbThrust * catchReserve
 
 /**
  * Tilt at which climb thrust only just holds altitude out of ground effect.
- * Holding power up opens the assisted limit to here, so full power buys speed, not height.
+ * The assisted limit opens to here at speed, so full power there buys speed, not height.
  */
 const zeroClimbTilt = Math.acos(1 / climbThrust)
-/** Assisted tilt at full stick with no power input: gentle at slow speed. */
-const hoverTilt = (22.4 * Math.PI) / 180
-/** Assisted tilt at full stick while holding power down. */
-const descentTilt = (16 * Math.PI) / 180
 
 /**
  * First-flight handling. About two minutes and 150 m is the target once you
@@ -74,27 +70,23 @@ export const flightTuning = {
   descentRotorMax: 0.8,
   /** Assisted pitch/roll: share of the lift lost to tilt that power makes up. */
   tiltLiftAssist: 1,
+  /** And the extra lift that stops a sink while leaning: per m/s of it, m/s², and the most, as a share of her weight. */
+  tiltSinkGain: 1,
+  tiltSinkMost: 0.1,
   /**
-   * Assisted pitch/roll limit while holding power up: acos(1 / climbThrust),
+   * Assisted pitch/roll limit at speed: acos(1 / climbThrust),
    * about 37°, where that thrust holds altitude without climbing.
    */
   maxTilt: zeroClimbTilt,
-  /** Share of maxTilt with no power input held: about 22°. */
-  hoverTiltShare: hoverTilt / zeroClimbTilt,
-  /** Share of maxTilt while holding power down: about 16°. */
-  descentTiltShare: descentTilt / zeroClimbTilt,
   /**
-   * On a gamepad the lean grows with speed, not with power: this share of maxTilt from a hover
-   * (about 20°), to all of it at directTiltSpeed, m/s. Small corrections stay small, and a dash
-   * still gets the full lean.
+   * How far full stick leans her grows with speed, not with power: this share of maxTilt from a
+   * hover (about 20°), to all of it at fullTiltSpeed, m/s. Small corrections stay small, and a
+   * dash still gets the full lean.
    */
-  directHoverTilt: 0.54,
-  directTiltSpeed: 8,
+  hoverTiltShare: 0.54,
+  fullTiltSpeed: 8,
   /** Softens a part-held stick on a gamepad, as attitudeExpo does on the keyboard: held halfway she leans about a fifth as far as at full. */
   directExpo: 1.7,
-  /** On a gamepad: the spring that levels her once the stick is let go. Unhurried, and it does not swing past level. */
-  directReturnStiffness: 12,
-  directReturnDamping: 6.9,
   /** On a gamepad: share of the auto-flare that is left. */
   directFlare: 0.5,
   /** On a gamepad: the trigger must be held this far down to cut the rotor. Held less, the rotor never drops below directRotorLeast, so it does not look or sound switched off. */
@@ -102,9 +94,12 @@ export const flightTuning = {
   directRotorLeast: 0.6,
   attitudeStiffness: 90,
   attitudeDamping: 16,
-  attitudeReturnStiffness: 11,
-  attitudeReturnDamping: 1.9,
+  /** The spring that levels her once the stick is let go. Unhurried, and it does not swing past level. */
+  attitudeReturnStiffness: 12,
+  attitudeReturnDamping: 6.9,
   attitudeFlickDamping: 15,
+  /** The flick damping fades out by this lean. */
+  attitudeFlickTilt: (22.4 * Math.PI) / 180,
   /** 1 is linear. Higher values soften small sticks; full deflection is unchanged. */
   attitudeExpo: 1.45,
   /** Pitch/roll command growth at the first moment of a stick input, per second. */
@@ -152,8 +147,6 @@ export const flightTuning = {
   descentCutGain: 1.6,
   descentCut: 0.85,
   descentCutRate: 5,
-  /** Letting go of power up while leaning: how fast the lean eases back to the hover limit, rad/s. */
-  tiltEaseRate: 0.25,
   /**
    * The speed the auto-flare brings a descent down to by the ground, m/s, well inside what
    * stock legs take (hardLandingSpeed). It works only below flareHeight, and never brings
@@ -201,7 +194,7 @@ export const flightTuning = {
   manualAttitudeTau: 0.045,
   /** Out-of-ground-effect hover draw: a full 10 Wh pack hovers about 107 s. */
   hoverPowerWatts: 336,
-  /** Extra draw at speedPowerRef: about 1.1× hover at 11 m/s cruise, 1.7× flat out. */
+  /** Extra draw at speedPowerRef: about 1.1× hover at 11 m/s cruise, 1.7× at 19 m/s with full power. */
   speedPowerGain: 0.2,
   /** Speed, m/s, where the extra draw equals speedPowerGain; about top speed. */
   speedPowerRef: 19,
