@@ -23,7 +23,7 @@ import { exploreTuning } from '../config/exploration.ts'
 import { decodeMask, revealAround, revealCircle, startMask } from './explored.ts'
 import { liveWaypoints, validWaypoint, type Waypoint } from './waypoints.ts'
 import { clampZoom, zoomReachScale } from './zoom.ts'
-import { keepPhoto, markPhotoUsed, photoRecord, savedPhotoFor, type PhotoRecord } from './savedPhoto.ts'
+import { keepPhoto, markPhotoCredited, markPhotoUsed, photoRecord, savedPhotoFor, type PhotoRecord } from './savedPhoto.ts'
 import {
   addUnits,
   analysisBack,
@@ -657,18 +657,46 @@ export function takePhoto(campaign: Campaign, shutter: ShutterContext, photoId?:
 }
 
 /**
- * Board: count a saved photo for shot `index` of mission `missionId`, exactly as if it
- * had just been taken (the file queues under the usual radio rules). Only when it
- * still fits that shot, the shot is open, and the photo has not counted for this mission.
+ * Counts saved photos for every step on the board they fit, exactly as if they had just
+ * been taken (the files queue under the usual radio rules), and files an update saying so.
+ * The store calls it after every change, so a step that opens with a fitting photo is met
+ * at once. The board stays on the mission it shows, and a new mission keeps its tag.
  */
-export function applySavedPhoto(campaign: Campaign, missionId: string, index: number, photoId: string): Campaign {
-  const def = missionById(missions, missionId)
-  const state = campaign.missions.find((item) => item.id === missionId)
-  if (!def || !state) return campaign
-  const photo = savedPhotoFor(def, state, index, campaign.photos?.filter((item) => item.id === photoId))
-  if (!photo) return campaign
-  const counted = countShot(campaign, def, index, photo.agl)
-  return { ...counted, photos: markPhotoUsed(counted.photos, photo.id, def.id) }
+export function creditSavedPhotos(campaign: Campaign): Campaign {
+  if (!campaign.photos?.length) return campaign
+  let next = campaign
+  for (const { def } of openMissions(campaign.missions, missions)) {
+    const labels: string[] = []
+    // One at a time: a step met can open the next one of an ordered mission.
+    for (let credit = nextCredit(next, def); credit; credit = nextCredit(next, def)) {
+      const counted = countShot(next, def, credit.index, credit.photo.agl)
+      next = {
+        ...counted,
+        focus: next.focus,
+        seen: next.seen,
+        photos: markPhotoCredited(counted.photos, credit.photo.id, def.id, credit.index),
+      }
+      labels.push(`“${def.shots[credit.index].label}”`)
+    }
+    if (labels.length > 0) next = logNotice(next, say(next, creditText(def.title, labels)))
+  }
+  return next
+}
+
+/** An open step of the mission that a saved photo meets, with the photo. */
+function nextCredit(campaign: Campaign, def: MissionDef): { index: number; photo: PhotoRecord } | undefined {
+  const state = campaign.missions.find((item) => item.id === def.id)
+  if (!state) return undefined
+  for (const index of openShots(def, state)) {
+    const photo = savedPhotoFor(def, state, index, campaign.photos)
+    if (photo) return { index, photo }
+  }
+  return undefined
+}
+
+function creditText(title: string, labels: readonly string[]): string {
+  if (labels.length === 1) return `${title}: a photo you took earlier was used for ${labels[0]}.`
+  return `${title}: photos you took earlier were used for ${labels.slice(0, -1).join(', ')} and ${labels[labels.length - 1]}.`
 }
 
 /** Stores shot `index` and its file; files start sending once the mission has every picture. */

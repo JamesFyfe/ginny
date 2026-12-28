@@ -37,7 +37,8 @@ import {
   type ShotDef,
 } from '../game/mission.ts'
 import { roverActivity, roverPose } from '../game/rover.ts'
-import { savedPhotoFor } from '../game/savedPhoto.ts'
+import { clockAt } from '../game/time.ts'
+import { creditedPhoto, type PhotoRecord } from '../game/savedPhoto.ts'
 import { useGallery } from '../state/gallery.ts'
 import { formatCompassDist } from '../game/finding.ts'
 import { bearingTo, compassPoint } from '../game/compass.ts'
@@ -69,8 +70,8 @@ type Step = {
   uplink?: boolean
   /** Analysis progress 0–1, shown as a bar under this step. */
   analysis?: { fraction: number; text: string }
-  /** A saved photo meets this shot: the card offers it (src/game/savedPhoto.ts). */
-  saved?: { index: number; photoId: string }
+  /** The picture taken earlier that met this shot (src/game/savedPhoto.ts). */
+  saved?: PhotoRecord
 }
 
 /** One chain card. Only an urgent event adds a mission switcher. */
@@ -420,7 +421,7 @@ function MissionCard({
                   <span className={step.value.good ? 'step-value good' : 'step-value'}>{step.value.text}</span>
                 ) : null}
               </span>
-              {step.saved && !step.done ? <SavedPhotoOffer missionId={def.id} {...step.saved} /> : null}
+              {step.saved ? <SavedPhotoNote photo={step.saved} /> : null}
               {step.uplink && index === next && sending.length > 0 ? (
                 <>
                   <Signal distance={hud.roverDistance} radio={radioFor(live)} />
@@ -575,6 +576,7 @@ function checklist(
       // The height band is the one rule the label does not already say.
       label: band && !labelHasBand ? `${shot.label}, ${band}` : shot.label,
       done,
+      saved: done ? creditedPhoto(live.photos, def.id, index) : undefined,
     })
   })
   if (def.sample) steps.push(...sampleSteps(def, live))
@@ -603,36 +605,21 @@ function checklist(
     const text = !canCollect(live) ? 'Make room (R)' : !hud.onPad ? 'Land on pad' : hud.rotor > 0 ? 'Stop rotors' : 'Arm is busy'
     current.value = collecting(live) ? { text: 'Hold still', good: true } : { text, good: false }
   }
-  // A picture taken earlier that meets an open shot: offer it instead of flying back.
-  for (const step of steps) {
-    if (step.done || !step.key.startsWith('shot-')) continue
-    const index = Number(step.key.slice(5))
-    const photo = savedPhotoFor(def, state, index, live.photos)
-    if (!photo) continue
-    step.saved = { index, photoId: photo.id }
-    if (step === current) step.value = { text: 'Saved photo fits', good: true }
-  }
   return steps
 }
 
-/** "Use saved photo" under a step, with the gallery thumbnail when the gallery still has it. */
-function SavedPhotoOffer({ missionId, index, photoId }: { missionId: string; index: number; photoId: string }) {
+/** Under a step met by a picture taken earlier: says so, with the gallery thumbnail when the gallery still has it. */
+function SavedPhotoNote({ photo }: { photo: PhotoRecord }) {
   const photos = useGallery((state) => state.photos)
   useEffect(() => {
     if (!photos) void useGallery.getState().load()
   }, [photos])
-  const photo = photos?.find((item) => item.id === photoId)
+  const thumb = photos?.find((item) => item.id === photo.id)?.thumbUrl
   return (
-    <button
-      type="button"
-      className="saved-photo"
-      title={photo ? `Taken sol ${photo.sol}, ${photo.localTime}` : 'A picture you took earlier fits this step'}
-      onMouseDown={keepFlightKeys}
-      onClick={() => useCampaign.getState().applySavedPhoto(missionId, index, photoId)}
-    >
-      {photo ? <img src={photo.thumbUrl} alt="" /> : null}
-      <span>Use saved photo</span>
-    </button>
+    <span className="saved-photo">
+      {thumb ? <img src={thumb} alt="" /> : null}
+      <span>Used your photo from sol {clockAt(photo.at, timeTuning).sol}</span>
+    </span>
   )
 }
 
