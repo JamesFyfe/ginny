@@ -72,7 +72,7 @@ Only a mission's sample is analysed after the hand-over (`missionTuning.analysis
 
 **R** anywhere, and a tab in the workshop; the clock keeps running. Every material shows a resource picture, what it is, how it forms, where it is found, which upgrades use it, the count in the store, and a discard button. A material not found yet is a silhouette with a hint. A tagged one shows named, "Identified, not sampled yet".
 
-In the drone camera, **T** sets a waypoint where the camera points (up to 2 km, at most 3 at once). Aim at a patch or up to 3 m past its edge to tag the deposit by material. It must be in sight and close enough to identify, or have a live scan label. Zoom extends the camera's identify range. T on a waypoint, or a click on it on the map, removes it. Taking the last sample removes the tag too.
+In the drone camera, **T** sets a waypoint where the camera points (up to 2 km, at most 3 at once). Coloured diamonds mark waypoints in both chase and drone views. Aim at a patch or up to 3 m past its edge to tag the deposit by material. It must be in sight and close enough to identify, or have a live scan label. Zoom extends the camera's identify range. T on a waypoint, or a click on it on the map, removes it. Taking the last sample removes the tag too.
 
 **G** names deposits in sight within scanner range. A small coloured pointer under each name marks the patch. One label lasts longer and the map marks that patch ([upgrades.md](upgrades.md#resource-scanner)). Only tagged deposits appear on the compass. The Long-range scanner also outlines deposits in identify range.
 

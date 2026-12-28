@@ -42,7 +42,7 @@ export const waypointTuning = {
   removeAngle: 0.07,
   /** Close by, within this many metres of it does too, up to twice the angle. */
   removeMetres: 2,
-  /** The marker in the onboard camera: its size as a share of the distance at 1× zoom, and its opacity. */
+  /** Waypoint diamonds in both views, sized as a share of the distance at 1× zoom. */
   markerAngle: 0.014,
   markerOpacity: 0.9,
 } as const

@@ -10,9 +10,8 @@ import { cameraDetached } from './freeFly.ts'
 import { useFlightHud } from './hud.ts'
 
 /**
- * A diamond at each waypoint in the onboard camera, in its colour and the same size on
- * screen at any distance, so T can be aimed at one to take it off. Drawn through the
- * ground and kept off photos.
+ * A coloured diamond at each waypoint in both flight views, drawn through the
+ * ground and kept out of photos and clips. Only the onboard camera zooms.
  */
 export function WaypointMarkers() {
   const group = useRef<Group>(null)
@@ -57,8 +56,9 @@ export function WaypointMarkers() {
     const root = group.current
     if (!root) return
     const hud = useFlightHud.getState()
-    root.visible = hud.cameraMode === 'drone' && !hud.crashed && !cameraDetached() && !recordingNow()
+    root.visible = !hud.crashed && !cameraDetached() && !recordingNow()
     if (!root.visible) return
+    const zoom = hud.cameraMode === 'drone' ? Math.max(1, hud.cameraZoom) : 1
     const list = liveWaypoints(useCampaign.getState().live)
     root.children.forEach((marker, slot) => {
       const item = list.find((other) => other.color === slot)
@@ -66,7 +66,7 @@ export function WaypointMarkers() {
       marker.visible = at != null
       if (!at) return
       const distance = camera.position.distanceTo(marker.position.set(at.x, at.y, at.z))
-      marker.scale.setScalar((distance * waypointTuning.markerAngle) / Math.max(1, hud.cameraZoom))
+      marker.scale.setScalar((distance * waypointTuning.markerAngle) / zoom)
       marker.quaternion.copy(camera.quaternion)
     })
   })
