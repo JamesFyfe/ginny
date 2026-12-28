@@ -8,7 +8,7 @@ import { stepBack } from './escape.ts'
 import { toggleMap, useMapView } from './mapView.ts'
 import { closeMenu, openMenu, useMenu } from './menu.ts'
 import { nextInDirection, type Direction } from './padFocus.ts'
-import { notePad, usePointer } from './pointer.ts'
+import { notePad, releaseMouse, usePointer } from './pointer.ts'
 import { toggleResources, useResources } from './resources.ts'
 
 /**
@@ -261,12 +261,37 @@ export function installPad(): () => void {
   }
   frame = requestAnimationFrame(poll)
 
+  // The cursor hides while the gamepad is in use (index.css). Back on the mouse, a window needs it.
+  const hideCursor = (pad: boolean) => document.documentElement.classList.toggle('pad-in-use', pad)
+  hideCursor(usePointer.getState().pad)
+  const unsubscribe = usePointer.subscribe((state, was) => {
+    if (state.pad === was.pad) return
+    hideCursor(state.pad)
+    if (!state.pad && openWindow()) releaseMouse()
+  })
+  // Moving the mouse on purpose brings it back; a knock on the desk does not. Captured in flight it only looks around.
+  let moved = 0
+  let movedAt = 0
+  const onMouseMove = (event: MouseEvent) => {
+    if (!usePointer.getState().pad || (document.pointerLockElement && !openWindow())) return
+    if (event.timeStamp - movedAt > 300) moved = 0
+    movedAt = event.timeStamp
+    moved += Math.hypot(event.movementX, event.movementY)
+    if (moved < inputTuning.mouseTakesOver) return
+    moved = 0
+    notePad(false)
+  }
+  window.addEventListener('mousemove', onMouseMove)
+
   // A real click is the mouse back in hand. The gamepad's own presses make no pointer events.
   const onPointerDown = () => notePad(false)
   window.addEventListener('pointerdown', onPointerDown, true)
   return () => {
     cancelAnimationFrame(frame)
     window.removeEventListener('pointerdown', onPointerDown, true)
+    window.removeEventListener('mousemove', onMouseMove)
+    unsubscribe()
+    hideCursor(false)
     focusOn(null)
   }
 }

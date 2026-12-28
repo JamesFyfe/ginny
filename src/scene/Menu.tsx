@@ -57,7 +57,7 @@ const gamepad: ReadonlyArray<[string, string]> = [
   ['Right stick', 'Orbit the chase camera / aim the onboard camera'],
   ['L1 / R1', 'Yaw left / right'],
   ['R2', 'Power up'],
-  ['L2', 'Descend; hold to cut the rotors'],
+  ['L2', 'Descend. A light press lands gently; nothing slows a fast descent. Hold fully to cut the rotors.'],
   ['△', 'Switch chase / onboard camera'],
   ['✕', 'Take an onboard photo or an instrument reading'],
   ['□', "Scoop or drill a sample. On Percy's pad with the rotors stopped, open the workshop."],

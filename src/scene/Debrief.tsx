@@ -24,7 +24,7 @@ import { useWorkshop } from './workshop.ts'
  * upgrades it opened in the workshop.
  * It waits for Ginny to be on the ground, queues several completions, and closes
  * with its button, Enter or Escape. The clock keeps running. The cursor is free while
- * it is up; closing the last one goes back to flying, unless another window is open.
+ * it is up, unless a gamepad is in use; closing the last one goes back to flying, unless another window is open.
  * Closing sends the Insight flying to the counter.
  */
 export function DebriefWindow() {

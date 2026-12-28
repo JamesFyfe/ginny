@@ -83,6 +83,23 @@ export const flightTuning = {
   hoverTiltShare: hoverTilt / zeroClimbTilt,
   /** Share of maxTilt while holding power down: about 16°. */
   descentTiltShare: descentTilt / zeroClimbTilt,
+  /**
+   * On a gamepad the lean grows with speed, not with power: this share of maxTilt from a hover
+   * (about 20°), to all of it at directTiltSpeed, m/s. Small corrections stay small, and a dash
+   * still gets the full lean.
+   */
+  directHoverTilt: 0.54,
+  directTiltSpeed: 8,
+  /** Softens a part-held stick on a gamepad, as attitudeExpo does on the keyboard: held halfway she leans about a fifth as far as at full. */
+  directExpo: 1.7,
+  /** On a gamepad: the spring that levels her once the stick is let go. Unhurried, and it does not swing past level. */
+  directReturnStiffness: 12,
+  directReturnDamping: 6.9,
+  /** On a gamepad: share of the auto-flare that is left. */
+  directFlare: 0.5,
+  /** On a gamepad: the trigger must be held this far down to cut the rotor. Held less, the rotor never drops below directRotorLeast, so it does not look or sound switched off. */
+  directCutAt: 0.99,
+  directRotorLeast: 0.6,
   attitudeStiffness: 90,
   attitudeDamping: 16,
   attitudeReturnStiffness: 11,
@@ -318,6 +335,8 @@ export const inputTuning = {
   /** The right stick scrolls a window, and the left stick pans the map, this many pixels a second. */
   padScrollSpeed: 1100,
   padPanSpeed: 600,
+  /** With a gamepad in use, moving the mouse this many pixels at once brings the cursor back. */
+  mouseTakesOver: 40,
   /** The triggers zoom the map this many times a second. */
   padMapZoom: 3,
 } as const

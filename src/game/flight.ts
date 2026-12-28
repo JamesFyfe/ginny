@@ -87,6 +87,19 @@ export type FlightConfig = SurfaceTuning &
   hoverTiltShare: number
   /** Share of maxTilt the assisted stick reaches while holding power down, 0..1. */
   descentTiltShare: number
+  /** On a gamepad: share of maxTilt the stick reaches in a hover, and the speed at which it reaches all of it, m/s. */
+  directHoverTilt: number
+  directTiltSpeed: number
+  /** On a gamepad: stick shaping, as attitudeExpo. */
+  directExpo: number
+  /** On a gamepad: the spring that levels her once the stick is let go. */
+  directReturnStiffness: number
+  directReturnDamping: number
+  /** On a gamepad: share of the auto-flare that is left, 0..1. */
+  directFlare: number
+  /** On a gamepad: how far down the power-down trigger cuts the rotor, 0..1, and the slowest the rotor turns on less. */
+  directCutAt: number
+  directRotorLeast: number
   attitudeStiffness: number
   attitudeDamping: number
   /** Softer spring used while a pitch or roll stick is released, so the disc returns lazily. */
@@ -310,6 +323,12 @@ export type FlightInput = {
    * Manual keeps the pitch and roll you set, and power stays where you leave it.
    */
   controlMode: ControlMode
+  /**
+   * Assisted flight on a gamepad, whose stick and triggers ask for a share themselves: how far the
+   * stick leans her goes by her speed and never by the power, let go it levels her slowly, power
+   * up holds the rotor by how far it is pressed, and the auto-flare is weaker (directFlare).
+   */
+  direct?: boolean
 }
 
 export type FlightReadout = {
@@ -595,8 +614,8 @@ function stepOnce(
   const agl = s.position.y - terrain.height(s.position.x, s.position.z)
   const wasTouching = s.touching
   // The flare's height is under her feet, so it lands her on Percy's pad or a rock as gently as on the ground.
-  const drop = s.airborne ? flareDrop(s, agl, config, terrain, obstacles) : 0
-  if (!s.airborne || s.touching || input.controlMode !== 'assisted' || collectiveIn > fullPowerDown) s.descentHeld = 0
+  const drop = !s.airborne ? 0 : flareDrop(s, agl, config, terrain, obstacles)
+  if (!s.airborne || s.touching || input.controlMode !== 'assisted' || !isFullPowerDown(collectiveIn, config, input.direct)) s.descentHeld = 0
   else if (s.descentHeld === 0 && s.rotorSpeed < config.descentCutRotor) s.descentHeld = config.descentCutSeconds
   else s.descentHeld += dt
 
@@ -621,7 +640,7 @@ function stepOnce(
     s.rollCommand = 0
   } else if (s.touching) {
     s.groundIdle = 0
-    applyCollective(s, pitchIn, rollIn, collectiveIn, dt, config, agl, drop, input.controlMode)
+    applyCollective(s, pitchIn, rollIn, collectiveIn, dt, config, agl, drop, input.controlMode, input.direct)
     // Not while powering up to leave: that rise is wanted.
     // In assisted flight stock legs are steadied against tipping over too.
     const steady = input.controlMode === 'assisted' ? legTuning.assistedTipDamping : 0
@@ -630,16 +649,16 @@ function stepOnce(
     if (!obstacles.solids) integrateOrientation(s, dt)
   } else if (input.controlMode === 'assisted') {
     s.groundIdle = 0
-    applyAttitude(s, pitchIn, rollIn, yawIn, collectiveIn, dt, config)
+    applyAttitude(s, pitchIn, rollIn, yawIn, collectiveIn, dt, config, input.direct)
     const tilting = Math.abs(pitchIn) >= 0.05 || Math.abs(rollIn) >= 0.05
     if (collectiveIn > 0) {
-      raiseCollective(s, collectiveIn, dt, config)
+      raiseCollective(s, collectiveIn, dt, config, input.direct)
     } else if (collectiveIn < 0 && footClearance(s, terrain, obstacles) < config.rotorCutClearance) {
       // Feet all but down: power down cuts the rotor, as it does when parked.
       s.collective = clamp(s.collective + collectiveIn * config.groundCollectiveDrop * dt, 0, 1)
       s.assistedClimb = s.velocity.y
     } else {
-      s.collective = assistedCollective(s, collectiveIn, tilting, agl, drop, dt, config)
+      s.collective = assistedCollective(s, collectiveIn, tilting, agl, drop, dt, config, input.direct)
     }
   } else {
     s.groundIdle = 0
@@ -659,7 +678,7 @@ function stepOnce(
 
   if (!s.touching) syncOrientation(s)
   const axes = bodyAxes(s.pitch, s.roll, s.yaw)
-  const thrust = thrustNewtons(s.rotorSpeed, agl, config) * descentLiftFactor(s.velocity.y, drop, config)
+  const thrust = thrustNewtons(s.rotorSpeed, agl, config) * descentLiftFactor(s.velocity.y, drop, config, flareShare(config, input.direct))
 
   if (!s.airborne) {
     // Ground effect would hop a hover-power landing straight back up. Lift off on surplus thrust.
@@ -819,6 +838,7 @@ function applyCollective(
   agl: number,
   drop: number,
   mode: ControlMode,
+  direct = false,
 ) {
   if (mode === 'manual') {
     state.collective = clamp(state.collective + collectiveIn * config.collectiveRate * dt, 0, 1)
@@ -827,7 +847,7 @@ function applyCollective(
   }
   const tilting = Math.abs(pitchIn) >= 0.05 || Math.abs(rollIn) >= 0.05
   if (collectiveIn > 0) {
-    raiseCollective(state, collectiveIn, dt, config)
+    raiseCollective(state, collectiveIn, dt, config, direct)
     return
   }
   if (collectiveIn < 0) {
@@ -908,6 +928,11 @@ export function descentLimit(height: number, config: FlightConfig, ahead = 0): n
 /** Power down pressed at least this far is all the way: held, it cuts the rotor. */
 const fullPowerDown = -0.95
 
+/** Power down held all the way. A gamepad's trigger has to be right at the end of its travel. */
+function isFullPowerDown(collectiveIn: number, config: FlightConfig, direct = false): boolean {
+  return collectiveIn <= (direct ? -config.directCutAt : fullPowerDown)
+}
+
 /** Percy's deck pad stands this far over the ground at most, m: closer than this over flareHeight, look for it. */
 const raisedGround = 4
 
@@ -917,6 +942,11 @@ function flareDrop(s: FlightState, agl: number, config: FlightConfig, terrain: T
   return clamp(footClearance(s, terrain, obstacles), 0, Math.max(0, agl))
 }
 
+/** How much of the auto-flare works: all of it, or directFlare flown direct. */
+function flareShare(config: FlightConfig, direct = false): number {
+  return direct ? config.directFlare : 1
+}
+
 /** 0 near the ground, where power down answers gently for landing, to 1 higher up. */
 function descentQuickness(height: number, config: FlightConfig): number {
   const t = clamp((height - config.descentSlowHeight) / Math.max(config.descentQuickSpan, 1e-3), 0, 1)
@@ -924,9 +954,9 @@ function descentQuickness(height: number, config: FlightConfig): number {
 }
 
 /** Air rushing up through the rotor in a fast descent adds lift, and near the ground the flare's cushion adds more. */
-function descentLiftFactor(verticalSpeed: number, drop: number, config: FlightConfig): number {
+function descentLiftFactor(verticalSpeed: number, drop: number, config: FlightConfig, flare = 1): number {
   const fade = (config.flareHeight - drop) / Math.max(config.flareHeight - config.flareFullHeight, 1e-3)
-  const cushion = config.flareLift * clamp(fade, 0, 1) * clamp(-verticalSpeed - config.assistedDescent, 0, config.flareLiftSpan)
+  const cushion = flare * config.flareLift * clamp(fade, 0, 1) * clamp(-verticalSpeed - config.assistedDescent, 0, config.flareLiftSpan)
   return 1 + cushion + config.descentLift * clamp(-verticalSpeed - config.descentLiftFrom, 0, 8)
 }
 
@@ -939,7 +969,8 @@ function lerp(from: number, to: number, t: number): number {
 
 /**
  * Assisted flight with no power held, or power down: the collective after this step. It
- * chases a climb target, never past 80% holding power down or 90% hands off.
+ * chases a climb target, never past 80% holding power down or 90% hands off. Flown direct, a
+ * trigger pressed part of the way holds a steady descent, finer near the top of its travel.
  */
 function assistedCollective(
   s: FlightState,
@@ -949,43 +980,47 @@ function assistedCollective(
   drop: number,
   dt: number,
   config: FlightConfig,
+  direct = false,
 ): number {
   const down = collectiveIn < 0
   const climb = s.velocity.y
   const cut = s.descentHeld >= config.descentCutSeconds
   // The flare brings the limit in below flareHeight. Taken a moment ahead, since the rotor lags.
-  const limit = descentLimit(drop, config, Math.max(0, -climb) * 0.3)
+  const flare = flareShare(config, direct)
+  const limit = lerp(descentLimit(Number.POSITIVE_INFINITY, config), descentLimit(drop, config, Math.max(0, -climb) * 0.3), flare)
   // Letting go, the rotor comes back as quickly as it dropped, so a tap is only a small step down.
-  const quick = descentQuickness(drop, config)
+  const quick = lerp(1, descentQuickness(drop, config), flare)
   const slew = lerp(config.assistedDescentSlew, config.descentQuickSlew, quick)
   // A climb is over the moment power up is let go, and a descent target never runs on past her real one.
   const from = Math.min(0, down ? s.assistedClimb : Math.max(s.assistedClimb, climb))
-  s.assistedClimb = Math.max(-limit, slewClimb(from, collectiveIn * limit, dt, config, slew))
+  s.assistedClimb = Math.max(-limit, slewClimb(from, (direct ? collectiveIn * Math.abs(collectiveIn) : collectiveIn) * limit, dt, config, slew))
 
   let band = down ? lerp(config.assistedVerticalBand, config.descentQuickBand, quick) : config.assistedVerticalBand
   // Still rising with power up let go: the rotor drops as far as the speed asks.
   // Past the flare's limit it may ask for all the lift its cap allows.
   if (climb > 0 || climb < -limit) band = Number.POSITIVE_INFINITY
-  let target = hoverCollective(s, agl, drop, s.assistedClimb, config, band, down ? config.descentCut : config.climbCut, down)
+  let target = hoverCollective(s, agl, drop, s.assistedClimb, config, band, down ? config.descentCut : config.climbCut, down, direct)
   if (tilting && !down) {
     // A pitch or roll spends lift sideways. Power makes up part of it, so a turn sinks only a little.
     const hold = tiltHoverCollective(s, agl, config.tiltLiftAssist, config)
     const rising = Math.min(config.climbCut, (Math.max(0, climb) * config.climbCutGain) / config.gravity)
     target = Math.max(
       hold * Math.sqrt(1 - rising),
-      climb < -limit ? hoverCollective(s, agl, drop, -limit, config) : 0,
+      climb < -limit ? hoverCollective(s, agl, drop, -limit, config, config.assistedVerticalBand, 1, false, direct) : 0,
     )
   }
 
-  const cap = down ? config.descentRotorMax : config.hoverRotorMax
+  const downCap = direct ? lerp(config.hoverRotorMax, config.descentRotorMax, -collectiveIn) : config.descentRotorMax
+  const cap = down ? downCap : config.hoverRotorMax
   // Held long enough, power down stops the rotor, and not even the flare brings it back.
-  const aim = cut ? 0 : Math.min(target, cap)
+  const least = direct && down && !isFullPowerDown(collectiveIn, config, true) ? config.directRotorLeast : 0
+  const aim = cut ? 0 : Math.max(least, Math.min(target, cap))
   let rate = lerp(config.hoverCollectiveRate, config.descentQuickRate, quick)
   if (cut || (down && climb > 0)) rate = Math.max(rate, config.descentCutRate)
   else if (climb > 0) rate = config.climbCutRate
   // Falling with the rotor low, or cut: bring it back at once by the ground, gently higher up.
   if (aim > s.collective && climb < -config.assistedDescent) {
-    const near = clamp((config.flareHeight + releaseBlend - drop) / releaseBlend, 0, 1)
+    const near = flare * clamp((config.flareHeight + releaseBlend - drop) / releaseBlend, 0, 1)
     rate = down ? Math.max(rate, config.catchRate) : lerp(config.descentReleaseRate, config.catchRate, near)
   }
   return clamp(s.collective + clamp(aim - s.collective, -rate * dt, rate * dt), 0, cap)
@@ -993,13 +1028,16 @@ function assistedCollective(
 
 /**
  * Power up, assisted. The rotor stops at climbRotorMax; the last of the thrust, and a quicker
- * rise, come in only as she falls against it.
+ * rise, come in only as she falls against it. Flown direct, a trigger part of the way stops it
+ * part of the way up from hoverRotorMax, too little to hold height at full tilt.
  */
-function raiseCollective(s: FlightState, collectiveIn: number, dt: number, config: FlightConfig) {
+function raiseCollective(s: FlightState, collectiveIn: number, dt: number, config: FlightConfig, direct = false) {
   const span = Math.max(config.catchSinkFull - config.catchSinkFrom, 1e-3)
   const falling = clamp((-s.velocity.y - config.catchSinkFrom) / span, 0, 1)
   const rate = lerp(config.collectiveRate, config.catchRate, falling)
-  s.collective = clamp(s.collective + collectiveIn * rate * dt, 0, lerp(config.climbRotorMax, 1, falling))
+  const full = lerp(config.climbRotorMax, 1, falling)
+  const most = direct ? lerp(Math.min(config.hoverRotorMax, full), full, collectiveIn) : full
+  s.collective = clamp(s.collective + collectiveIn * rate * dt, 0, most)
   s.assistedClimb = s.velocity.y
 }
 
@@ -1012,10 +1050,13 @@ function hoverCollective(
   band = config.assistedVerticalBand,
   mostCut = 1,
   down = false,
+  direct = false,
 ): number {
   // Level-flight thrust for the climb target. Tilt is left out on purpose:
   // pitching spends lift sideways, and power stays put until the player adds it.
-  const ge = groundEffectFactor(agl, config) * descentLiftFactor(state.velocity.y, drop, config)
+  // Flown direct, a descent is not trimmed for ground effect: it slows her, as it should.
+  const cushion = down && direct ? 1 : groundEffectFactor(agl, config)
+  const ge = cushion * descentLiftFactor(state.velocity.y, drop, config, flareShare(config, direct))
   const error = clamp(state.velocity.y - climb, -band, band)
   // Sinking past the target is answered harder: that is the flare keeping its landing speed.
   // So is a climb left over from power up.
@@ -1084,26 +1125,28 @@ function applyAttitude(
   collectiveCmd: number,
   dt: number,
   config: FlightConfig,
+  direct = false,
 ) {
   const pitching = Math.abs(pitchCmd) >= 0.05
   const rolling = Math.abs(rollCmd) >= 0.05
+  const expo = direct ? config.directExpo : config.attitudeExpo
   state.pitchCommand = pitching
-    ? rampCommand(state.pitchCommand, shapedStick(pitchCmd, config.attitudeExpo), dt, config)
+    ? rampCommand(state.pitchCommand, shapedStick(pitchCmd, expo), dt, config)
     : 0
   state.rollCommand = rolling
-    ? rampCommand(state.rollCommand, shapedStick(rollCmd, config.attitudeExpo), dt, config)
+    ? rampCommand(state.rollCommand, shapedStick(rollCmd, expo), dt, config)
     : 0
   // Positive euler roll raises the right wing. The stick's positive direction is right wing down.
   // The stick aims inside a power-dependent limit; the hard clamp stays at maxTilt,
   // so letting go of power eases the disc back rather than snapping it.
-  const stickTilt = Math.max(assistedTiltLimit(collectiveCmd, config), collectiveCmd === 0 ? easedTilt(state, config) : 0)
+  const stickTilt = direct ? directTiltLimit(state, config) : Math.max(assistedTiltLimit(collectiveCmd, config), collectiveCmd === 0 ? easedTilt(state, config) : 0)
   const aimed = limitTilt(
     state.pitchCommand * stickTilt,
     -state.rollCommand * stickTilt,
     stickTilt,
   )
-  const pitchGains = attitudeGains(pitchCmd, config)
-  const rollGains = attitudeGains(rollCmd, config)
+  const pitchGains = attitudeGains(pitchCmd, config, direct)
+  const rollGains = attitudeGains(rollCmd, config, direct)
   state.pitchRate +=
     ((aimed.pitch - state.pitch) * pitchGains.stiffness - state.pitchRate * pitchGains.damping) * dt
   state.rollRate +=
@@ -1123,6 +1166,12 @@ function applyAttitude(
   state.pitch = limited.pitch
   state.roll = limited.roll
   applyYaw(state, yawCmd, dt, config, true)
+}
+
+/** On a gamepad: how far full stick leans her at this speed. */
+function directTiltLimit(state: FlightState, config: FlightConfig): number {
+  const speed = Math.hypot(state.velocity.x, state.velocity.z)
+  return config.maxTilt * lerp(config.directHoverTilt, 1, clamp(speed / config.directTiltSpeed, 0, 1))
 }
 
 /** Power up opens the full limit, hover trims it, power down trims it further. */
@@ -1187,8 +1236,9 @@ function bleedFlick(angle: number, rate: number, dt: number, config: FlightConfi
   return rate * Math.exp(-dt * bleed)
 }
 
-function attitudeGains(cmd: number, config: FlightConfig): { stiffness: number; damping: number } {
+function attitudeGains(cmd: number, config: FlightConfig, direct = false): { stiffness: number; damping: number } {
   if (Math.abs(cmd) < 0.05) {
+    if (direct) return { stiffness: config.directReturnStiffness, damping: config.directReturnDamping }
     return { stiffness: config.attitudeReturnStiffness, damping: config.attitudeReturnDamping }
   }
   return { stiffness: config.attitudeStiffness, damping: config.attitudeDamping }
