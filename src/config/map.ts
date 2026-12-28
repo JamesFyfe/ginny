@@ -785,11 +785,11 @@ export const mapLayout: MapLayout = {
     // Somewhere to set down on top of the butte.
     { name: 'Butte summit', at: [-598, 688], radius: 11, top: 116.5, follow: 0.05 },
     // The alcove: a notch in the Narrows' north wall at the entrance, 3 m above the floor.
-    { name: 'Alcove', at: [1044.9, 1863.1], radius: 8.5, top: 51.9, follow: 0.02, stretch: { by: 1.5, yaw: 0.6 } },
-    // A level stretch of the side cone's north rim.
-    { name: 'Side cone rim', at: [3450, 1448], radius: 9, top: 381.8, follow: 0.07, stretch: { by: 1.8, yaw: 0 } },
+    { name: 'Alcove', at: [1044.9, 1863.1], radius: 8, top: 51.9, follow: 0.03, stretch: { by: 2.3, yaw: 0.6 } },
+    // The broadest stretch of the side cone's rim, on its north-east side.
+    { name: 'Side cone rim', at: [3465, 1442], radius: 9, top: 386, follow: 0.05, stretch: { by: 1.5, yaw: 2.57 } },
     // A natural bench in the rubble below Percy's lip: in stock radio range, over the crater floor.
-    { name: 'Crater bench', at: [-988, 752], radius: 11, top: -5.6, follow: 0.4, stretch: { by: 1.4, yaw: 2.1 } },
+    { name: 'Crater bench', at: [-988, 750], radius: 10, top: -4.2, follow: 0.45, stretch: { by: 1.3, yaw: 2.1 } },
   ],
   skylights: [
     { name: 'First skylight', at: [2705, 1020], radius: 8 },

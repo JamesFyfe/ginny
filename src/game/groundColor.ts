@@ -6,7 +6,7 @@
 import { Color } from 'three'
 import { boulderTrack, siteStains, sites, type SiteStain } from '../config/sites.ts'
 import type { MapLayout } from '../config/map.ts'
-import { channelGravel, compileMap, hillCover, oldRiverShade, polygonDistance, quarryInset, regionWeight, rippleShade, sinterShade, type HillCover } from './map.ts'
+import { channelGravel, compileMap, hillCover, oldRiverShade, polygonDistance, quarryInset, regionWeight, rippleShade, sinterShade, mapHeight, type HillCover } from './map.ts'
 import { fbm } from './noise.ts'
 import { bedrockTintAt } from './outcrops.ts'
 import { furrowShade, mineralShade, trackShade } from './siteGround.ts'
@@ -109,17 +109,18 @@ const mons = volcanoTone()
 const monsColor = new Color()
 const lava = lavaSample()
 
-/** Linear RGB written into `out` at `offset`. `normal` must be unit length. `tracks`: dust-devil tracks too (the ground's shader draws its own). */
+/** Linear RGB written into `out` at `offset`. `drawnNormal` must be unit length. `tracks`: dust-devil tracks too (the ground's shader draws its own). */
 export function groundColor(
   x: number,
   z: number,
-  normal: Vec3,
+  drawnNormal: Vec3,
   config: TerrainConfig,
   out: Float32Array,
   offset: number,
   height = 0,
   tracks = true,
 ): void {
+  const normal = config.map ? colourNormal(x, z, drawnNormal, config.map) : drawnNormal
   const slope = Math.acos(Math.min(1, Math.max(-1, normal.y)))
   const edge = Math.max(Math.abs(x), Math.abs(z))
   const half = config.size / 2
@@ -164,6 +165,40 @@ export function groundColor(
   out[offset] = patchColor.r
   out[offset + 1] = patchColor.g
   out[offset + 2] = patchColor.b
+}
+
+type Lean = { x: number; z: number; radius: number; normal: Vec3 }
+const leans = new WeakMap<MapLayout, Lean[]>()
+
+/** The lie of the hillside each volcano ledge is cut into, measured past the ledge's ends. */
+function hillsides(layout: MapLayout): Lean[] {
+  const hit = leans.get(layout)
+  if (hit) return hit
+  // The last one is on the level rim.
+  const next = layout.volcano.ledges.slice(0, -1).map(({ at: [east, north], radius }): Lean => {
+    const reach = radius * 1.6
+    const dx = (mapHeight(east + reach, -north, layout) - mapHeight(east - reach, -north, layout)) / (2 * reach)
+    const dz = (mapHeight(east, -north + reach, layout) - mapHeight(east, -north - reach, layout)) / (2 * reach)
+    const length = Math.hypot(dx, dz, 1)
+    return { x: east, z: -north, radius, normal: { x: -dx / length, y: 1 / length, z: -dz / length } }
+  })
+  leans.set(layout, next)
+  return next
+}
+
+/** On a volcano ledge, mostly the hillside's own normal: coloured as level ground it would be a bright patch on a dark slope. */
+function colourNormal(x: number, z: number, normal: Vec3, layout: MapLayout): Vec3 {
+  for (const lean of hillsides(layout)) {
+    const d = Math.hypot(x - lean.x, z - lean.z)
+    if (d >= lean.radius * 1.6) continue
+    const w = 0.8 * (1 - smoothstep(lean.radius * 0.6, lean.radius * 1.6, d))
+    const nx = normal.x + (lean.normal.x - normal.x) * w
+    const ny = normal.y + (lean.normal.y - normal.y) * w
+    const nz = normal.z + (lean.normal.z - normal.z) * w
+    const length = Math.hypot(nx, ny, nz)
+    return { x: nx / length, y: ny / length, z: nz / length }
+  }
+  return normal
 }
 
 /** A tint whose edge drifts in tongues and thins out, instead of following the outline. */

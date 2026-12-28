@@ -2071,7 +2071,10 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     const dx = x - pad.p.x
     const dz = z - pad.p.z
     const { by, cos, sin } = pad.stretch
-    const r = Math.hypot((dx * cos - dz * sin) / by, dx * sin + dz * cos)
+    const straight = Math.hypot((dx * cos - dz * sin) / by, dx * sin + dz * cos)
+    if (straight >= pad.radius * 1.3) continue
+    const r = straight * (1 + 0.45 * smoothstep(padLevel, padLevel * 2, Math.hypot(dx, dz)) * fbm(x, z, 13, 2, 979))
+      + 0.6 * Math.max(0, straight - pad.radius)
     if (r >= pad.radius) continue
     // The edge wanders inward, so no circle shows, and some of the ground's own shape stays.
     const ragged = pad.radius * 0.18 * (1 + fbm(x, z, 8, 3, 973))

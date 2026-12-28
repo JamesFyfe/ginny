@@ -64,7 +64,7 @@ export const sites = {
   'quarry-east-wall': { id: 'quarry-east-wall', label: 'Crater wall', kind: 'feature', x: -975, z: -793 },
   'quarry-floor': { id: 'quarry-floor', label: 'Foot of the crater wall', kind: 'feature', x: -1072, z: -616 },
   // Where Ginny can wait between the crater's jobs: files reach Percy on the lip, and the floor is in view.
-  'crater-bench': { id: 'crater-bench', label: 'Crater bench', kind: 'bench', x: -988, z: -752 },
+  'crater-bench': { id: 'crater-bench', label: 'Crater bench', kind: 'bench', x: -988, z: -750 },
   'hematite-nodules': { id: 'hematite-nodules', label: 'Hematite nodules', kind: 'rocks', x: -1155, z: -620 },
   // The layered hill at the lake's edge (map.ts, "Shore hill"): clay at its foot, a pale cap of carbonate.
   'shore-foot': { id: 'shore-foot', label: 'Foot of the shore hill', kind: 'feature', x: -1106, z: -1347 },
@@ -109,7 +109,7 @@ export const sites = {
   shoulder: { id: 'shoulder', label: 'Fourth ledge', kind: 'feature', x: 4931, z: -1308 },
   'summit-rim': { id: 'summit-rim', label: 'Summit rim', kind: 'feature', x: 5000, z: -1545 },
   'summit-vent': { id: 'summit-vent', label: 'Summit vent', kind: 'feature', x: 5000, z: -1700 },
-  'side-cone': { id: 'side-cone', label: 'Side cone rim', kind: 'feature', x: 3450, z: -1448 },
+  'side-cone': { id: 'side-cone', label: 'Side cone rim', kind: 'feature', x: 3465, z: -1442 },
   // Where the meteorite lands (src/config/meteorite.ts): bare ground until it does.
   impact: { id: 'impact', label: 'New crater', kind: 'crater', x: 3240, z: -1518 },
   'impact-piece': { id: 'impact-piece', label: 'The meteorite', kind: 'rocks', x: 3224, z: -1502 },
