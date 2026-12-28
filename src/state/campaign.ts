@@ -20,7 +20,7 @@ import {
   handOverNow,
   stepCampaign,
   takePhoto,
-  applySavedPhoto,
+  creditSavedPhotos,
   takeSampleNow,
   toggleLight,
   readMessages,
@@ -55,8 +55,6 @@ type CampaignStore = {
   focus: (id: string) => void
   /** P: `photoId` is the gallery's id for the picture, so the board can show it again later. */
   shutter: (context: ShutterContext, photoId?: string) => void
-  /** Board: count saved photo `photoId` for shot `index` of mission `missionId`. */
-  applySavedPhoto: (missionId: string, index: number, photoId: string) => void
   /** F, landed at a sample site: scoop or drill. */
   sample: (context: ShutterContext) => void
   /** Hand-over on Percy's pad. The tick also does this on its own. True when samples went over. */
@@ -274,14 +272,15 @@ function topUp(live: Campaign): Campaign {
 
 export const useCampaign = create<CampaignStore>((rawSet, get) => {
   // Every change to the live campaign queues a debrief for each mission it completed,
-  // then files its new update (if any) in the log, and any new upgrades on offer.
+  // then files its new update (if any) in the log, and any new upgrades on offer. Last, saved
+  // photos that fit an open step count for it.
   const set = (partial: Partial<CampaignStore>) => {
     if (!partial.live) {
       rawSet(partial)
       return
     }
     const before = get().live
-    rawSet({ ...partial, live: logOffers(before, logNotice(before, fileDebriefs(before, partial.live))) })
+    rawSet({ ...partial, live: creditSavedPhotos(logOffers(before, logNotice(before, fileDebriefs(before, partial.live)))) })
   }
   return {
   ...startFrom(campaignFromSave(useSave.getState())),
@@ -290,9 +289,6 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
   },
   shutter: (context, photoId) => {
     set({ live: takePhoto(get().live, context, photoId) })
-  },
-  applySavedPhoto: (missionId, index, photoId) => {
-    set({ live: applySavedPhoto(get().live, missionId, index, photoId) })
   },
   sample: (context) => {
     set({ live: takeSampleNow(get().live, context) })

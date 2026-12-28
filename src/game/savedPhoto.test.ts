@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { sites } from '../config/sites.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { savedPhotoTuning } from '../config/photos.ts'
-import { applySavedPhoto, createCampaign, takePhoto, type Campaign } from './campaign.ts'
+import { createCampaign, creditSavedPhotos, takePhoto, type Campaign } from './campaign.ts'
 import { missionById, missions, parseMissions, type MissionState, type ShutterContext } from './mission.ts'
-import { keepPhoto, photoRecord, savedPhotoFits, savedPhotoFor, takesSavedPhoto } from './savedPhoto.ts'
+import { creditedPhoto, keepPhoto, photoRecord, savedPhotoFits, savedPhotoFor, takesSavedPhoto } from './savedPhoto.ts'
 import { terrainHeight } from './terrain.ts'
 import { trackForSite } from './siteGround.ts'
 
@@ -52,14 +52,44 @@ describe('saved photos', () => {
     const state = later.missions.find((item) => item.id === 'ventifacts')!
     expect(savedPhotoFor(missionById(missions, 'ventifacts')!, state, 0, later.photos)?.id).toBe('g1')
 
-    const used = applySavedPhoto(later, 'ventifacts', 0, 'g1')
+    const used = creditSavedPhotos({ ...later, focus: null, seen: [] })
     const after = used.missions.find((item) => item.id === 'ventifacts')!
     expect(after.taken).toEqual([0])
     expect(after.status).toBe('active')
     expect(used.files.map((file) => file.id)).toEqual(['photo-ventifacts-0'])
     expect(used.photos?.[0].used).toEqual(['ventifacts'])
-    // Applying again does nothing.
-    expect(applySavedPhoto(used, 'ventifacts', 0, 'g1')).toBe(used)
+    // The player is told, and the board can say which photo it was.
+    expect(used.log.at(-1)).toMatchObject({
+      text: 'Lines in the sand: a photo you took earlier was used for “Photograph the first line”.',
+      read: false,
+    })
+    expect(creditedPhoto(used.photos, 'ventifacts', 0)?.id).toBe('g1')
+    expect(creditedPhoto(used.photos, 'ventifacts', 1)).toBeUndefined()
+    // The mission still shows as new, and the board has not switched to it.
+    expect(used.seen).toEqual([])
+    expect(used.focus).toBeNull()
+    // Again, it does nothing.
+    expect(creditSavedPhotos(used)).toBe(used)
+  })
+
+  it('credits every step of an ordered mission in one go, with one update', () => {
+    let campaign = createCampaign()
+    for (const [id, site] of [['b', 'tracks-2'], ['a', 'tracks-1']] as const) {
+      campaign = takePhoto(campaign, overCrater(24, trackForSite(site)!.at(-1)!), id)
+    }
+    const used = creditSavedPhotos(open(campaign, 'ventifacts'))
+    expect(used.missions.find((item) => item.id === 'ventifacts')).toMatchObject({ taken: [0, 1], status: 'captured' })
+    expect(used.outbound).toHaveLength(2)
+    expect(used.log.map((item) => item.text)).toEqual([
+      'Lines in the sand: photos you took earlier were used for “Photograph the first line” and “Photograph the second line”.',
+    ])
+  })
+
+  it('leaves a picture just taken for a step unmarked', () => {
+    const shot = takePhoto(open(createCampaign(), 'ventifacts'), overCrater(24, trackForSite('tracks-1')!.at(-1)!), 'g1')
+    expect(shot.missions.find((item) => item.id === 'ventifacts')?.taken).toEqual([0])
+    expect(creditSavedPhotos(shot)).toBe(shot)
+    expect(creditedPhoto(shot.photos, 'ventifacts', 0)).toBeUndefined()
   })
 
   it('fails a photo outside the height band', () => {
@@ -81,7 +111,7 @@ describe('saved photos', () => {
     }
   })
 
-  it('offers only the current shot of an ordered mission, and a photo once per mission', () => {
+  it('fits only the current shot of an ordered mission, and a photo once per mission', () => {
     const [def] = parseMissions([
       {
         id: 'saved-test',

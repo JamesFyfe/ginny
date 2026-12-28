@@ -60,7 +60,8 @@ export function jumpToMission(campaign: Campaign, id: string): Campaign {
     surveys: Object.fromEntries(Object.entries(campaign.surveys ?? {}).filter(([survey]) => !surveys.has(survey))),
     placed: (campaign.placed ?? []).filter((item) => !aheadIds.has(item.missionId)),
     cargo: null,
-    photos: campaign.photos?.map((photo) => (photo.used ? { ...photo, used: photo.used.filter((used) => !aheadIds.has(used)) } : photo)),
+    // Pictures from before the jump would meet the steps it opens again at once.
+    photos: [],
     seen: campaign.seen.filter((seen) => !aheadIds.has(seen)),
     focus: id,
     debriefs: [],
