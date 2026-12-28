@@ -28,6 +28,13 @@ export function useEscapeLayer(active: boolean, close: () => void) {
   }, [active])
 }
 
+/** Close whatever opened last, as Escape does. False with nothing open. */
+export function stepBack(): boolean {
+  const top = layers[layers.length - 1]
+  top?.close()
+  return top != null
+}
+
 /** Listen for Escape. `whenEmpty` runs when no window is open. Returns a cleanup. */
 export function installEscape(whenEmpty: () => void): () => void {
   if (typeof window === 'undefined') return () => {}
@@ -36,9 +43,7 @@ export function installEscape(whenEmpty: () => void): () => void {
     // This Escape (or the one just before it) let the mouse go; that is all it does.
     if (document.pointerLockElement || secondsSinceRelease() < 0.25) return
     event.preventDefault()
-    const top = layers[layers.length - 1]
-    if (top) top.close()
-    else whenEmpty()
+    if (!stepBack()) whenEmpty()
   }
   window.addEventListener('keydown', onKeyDown)
   return () => window.removeEventListener('keydown', onKeyDown)

@@ -7,8 +7,10 @@ import { useCampaign } from '../state/campaign.ts'
 import { useEscapeLayer } from './escape.ts'
 import { useFlightHud } from './hud.ts'
 import { flyInsight } from './insightFlight.ts'
+import { Key } from './Key.tsx'
 import { useMapView } from './mapView.ts'
 import { useMenu } from './menu.ts'
+import { useControlText } from './pad.ts'
 import { captureMouse, releaseMouse, usePointer } from './pointer.ts'
 import { MaterialArt } from './Resources.tsx'
 import { useResources } from './resources.ts'
@@ -108,7 +110,7 @@ export function DebriefWindow() {
         <footer className="debrief-foot">
           <span className="hud-meta">{queued > 1 ? `${queued - 1} more waiting` : ''}</span>
           <button type="button" className="debrief-close" onMouseDown={keepFlightKeys} onClick={close}>
-            {queued > 1 ? 'Next' : 'Continue'} <kbd>Enter</kbd>
+            {queued > 1 ? 'Next' : 'Continue'} <Key k="Enter" />
           </button>
         </footer>
       </section>
@@ -159,6 +161,7 @@ function Gains({ debrief, insightRef }: { debrief: Debrief; insightRef: React.Re
 
 /** What the workshop offers from now on because of the mission. */
 function NewUpgrades({ ids }: { ids: readonly string[] }) {
+  const words = useControlText()
   const defs = ids.flatMap((id) => upgradeById(id) ?? [])
   if (defs.length === 0) return null
   return (
@@ -170,7 +173,7 @@ function NewUpgrades({ ids }: { ids: readonly string[] }) {
             <UpgradeArt id={def.id} part={def.part} />
             <span>
               <strong>{def.name}</strong>
-              <small>{def.description}</small>
+              <small>{words(def.description)}</small>
             </span>
           </li>
         ))}

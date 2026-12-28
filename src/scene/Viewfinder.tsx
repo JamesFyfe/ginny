@@ -7,6 +7,8 @@ import { craterPartInView, craterPartName, missions, openMissions, openShots, ty
 import { roverActivity, roverPose } from '../game/rover.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { hasMineralFilter } from '../game/upgrades.ts'
+import { Key } from './Key.tsx'
+import { useControlText } from './pad.ts'
 import { roverDriving } from './roverRig.ts'
 import { hudShutterContext, shutterVerb, useFlightHud } from './hud.ts'
 import { clockText, filmHint } from './readoutFilm.ts'
@@ -40,6 +42,7 @@ export function Viewfinder() {
   const hud = useFlightHud()
   const live = useCampaign((state) => state.live)
   const recording = useRecording()
+  const words = useControlText()
   if (hud.cameraMode !== 'drone' || hud.crashed) return null
 
   const ctx = hudShutterContext(hud, roverPose(live.rover), roverActivity(live.rover) != null, roverDriving())
@@ -77,18 +80,18 @@ export function Viewfinder() {
         {filter ? ' · Mineral filter' : ''}
       </span>
       <span className="vf-foot">
-        {hint ? <span className={ready ? 'vf-hint ready' : 'vf-hint'}>{hint}</span> : null}
+        {hint ? <span className={ready ? 'vf-hint ready' : 'vf-hint'}>{words(hint)}</span> : null}
         <span className="vf-keys">
           {recording.on ? null : (
             <span>
-              <kbd>P</kbd> Photo
+              <Key k="P" /> Photo
             </span>
           )}
           <span>
-            <kbd>V</kbd> {recording.on ? 'Stop' : 'Video'}
+            <Key k="V" /> {recording.on ? 'Stop' : 'Video'}
           </span>
           <span>
-            <kbd>T</kbd> Waypoint
+            <Key k="T" /> Waypoint
           </span>
         </span>
       </span>

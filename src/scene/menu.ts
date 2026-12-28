@@ -42,3 +42,17 @@ export function takeUnstickRequest(): boolean {
   unstickAsked = false
   return asked
 }
+
+let modeAsked = false
+
+/** Ask the flight loop to switch between assisted and manual flight (same as H) on its next running frame. */
+export function requestModeSwitch() {
+  modeAsked = true
+}
+
+/** True once after requestModeSwitch, for the flight loop to act on. */
+export function takeModeRequest(): boolean {
+  const asked = modeAsked
+  modeAsked = false
+  return asked
+}

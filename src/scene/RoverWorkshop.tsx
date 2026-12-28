@@ -35,6 +35,8 @@ import { useCampaign } from '../state/campaign.ts'
 import { useSandbox, workshopUpgrades } from '../state/sandbox.ts'
 import { useEscapeLayer } from './escape.ts'
 import { useFlightHud } from './hud.ts'
+import { Key } from './Key.tsx'
+import { useControlText } from './pad.ts'
 import { captureMouse } from './pointer.ts'
 import { useEffect, useState, type ReactNode } from 'react'
 import { installing, queueUpgrade, startCleaning, useRoverArm } from './roverRig.ts'
@@ -88,7 +90,7 @@ export function RoverWorkshop() {
           : ''
     return (
       <p className="interact-prompt panel">
-        <kbd>E</kbd> Rover workshop{spinning ? ' (once the rotors stop)' : ''}
+        <Key k="E" /> Rover workshop{spinning ? ' (once the rotors stop)' : ''}
         {busyLine}
       </p>
     )
@@ -144,6 +146,7 @@ function WorkshopWindow() {
     useCampaign.getState().buy(def.id)
   }
   const percy = roverPose(live.rover)
+  const words = useControlText()
   const card = (def: UpgradeDef) => (
     <UpgradeCard
       key={def.id}
@@ -182,11 +185,12 @@ function WorkshopWindow() {
               type="button"
               className={tab === name ? 'workshop-tab active' : 'workshop-tab'}
               aria-pressed={tab === name}
+              data-pad-page={name === 'upgrades' ? 'previous' : 'next'}
               onMouseDown={keepFlightKeys}
               onClick={() => setWorkshopTab(name)}
             >
               {name === 'upgrades' ? 'Upgrades' : 'Resources'}
-              {name === 'resources' ? <kbd>R</kbd> : null}
+              {name === 'resources' ? <Key k="Workshop R" /> : null}
             </button>
           ))}
           {tab === 'resources' ? <StoreCount /> : null}
@@ -210,7 +214,7 @@ function WorkshopWindow() {
                 type="button"
                 className="workshop-secondary"
                 disabled={!dusty || spinning || busy || job != null || queued != null}
-                title={spinning && dusty ? 'Hold Left Shift to stop the rotors' : undefined}
+                title={spinning && dusty ? words('Hold Left Shift to stop the rotors') : undefined}
                 onMouseDown={keepFlightKeys}
                 onClick={startCleaning}
               >
@@ -241,11 +245,11 @@ function WorkshopWindow() {
               </div>
               <div>
                 <dt>Landing light</dt>
-                <dd>{hasLandingLight(live.owned) ? 'Fitted (L)' : 'None'}</dd>
+                <dd>{hasLandingLight(live.owned) ? words('Fitted (L)') : 'None'}</dd>
               </div>
               <div>
                 <dt>Resource scanner</dt>
-                <dd>{scanRange > 0 ? `${statSpecs.scanRange.format(scanRange)} (G)` : 'None'}</dd>
+                <dd>{scanRange > 0 ? words(`${statSpecs.scanRange.format(scanRange)} (G)`) : 'None'}</dd>
               </div>
             </dl>
             </Fold>
@@ -284,7 +288,7 @@ function WorkshopWindow() {
 
           <div className="workshop-shop">
             <InstallProgress />
-            {needed ? <p className="workshop-note workshop-needed">{toolFirstLine(needed)}</p> : null}
+            {needed ? <p className="workshop-note workshop-needed">{words(toolFirstLine(needed))}</p> : null}
             {queued ? (
               <p className="workshop-note">{upgradeById(queued)?.name ?? 'Upgrade'} goes on next, once the arm is free.</p>
             ) : job === 'clean' ? (
@@ -377,6 +381,7 @@ function UpgradeCard({
   const levels = upgradeLevels(def.part)
   const missing = missingMaterials({ store }, def)
   const [open, setOpen] = useState(false)
+  const words = useControlText()
   return (
     <li className="upgrade-card">
       <UpgradeArt id={def.id} part={def.part} />
@@ -393,7 +398,7 @@ function UpgradeCard({
             </button>
           ) : null}
         </div>
-        <p className="upgrade-description">{def.description}</p>
+        <p className="upgrade-description">{words(def.description)}</p>
         {Object.entries(missing).map(([id, count]) => (
           <p key={id} className="upgrade-description upgrade-missing">
             Bring {count} {materialName(id).toLowerCase()}. {patchLine(id, percy)}

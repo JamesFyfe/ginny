@@ -66,7 +66,7 @@ The player is told how it works by an update when it is fitted (`howTo`), its wo
 
 ## Boost motors
 
-Hold **J**, the right mouse button or the gamepad's left stick for up to 5 real seconds of extra power (`src/game/boost.ts`, tuning in `src/config/boost.ts`). Thrust goes up 40%, the rotors answer faster, and assisted flight leans further, so Ginny climbs hard or gathers speed. It drains the battery well beyond what the thrust alone costs. After a full burst the motors cool for 15 s, and the HUD line under the scanner's shows what is left. They cost one pallasite, the only one in the game.
+Hold **J**, the right mouse button or the gamepad's left stick pressed in for up to 5 real seconds of extra power (`src/game/boost.ts`, tuning in `src/config/boost.ts`). Thrust goes up 40%, the rotors answer faster, and assisted flight leans further, so Ginny climbs hard or gathers speed. It drains the battery well beyond what the thrust alone costs. After a full burst the motors cool for 15 s, and the HUD line under the scanner's shows what is left. They cost one pallasite, the only one in the game.
 
 ## Built list
 

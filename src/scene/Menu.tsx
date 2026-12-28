@@ -12,9 +12,14 @@ import { setFreeFly, useFreeFly } from './freeFly.ts'
 import { Gallery } from './Gallery.tsx'
 import { MissionJump } from './MissionJump.tsx'
 import { UpdateLog } from './Updates.tsx'
-import { closeMenu, openMenu, requestReset, requestUnstick, useMenu, type MenuPage } from './menu.ts'
+import { closeMenu, openMenu, requestModeSwitch, requestReset, requestUnstick, useMenu, type MenuPage } from './menu.ts'
+import { useFlightHud } from './hud.ts'
+import { toggleMap, useMapView } from './mapView.ts'
+import { useKeyName, usePadInUse } from './pad.ts'
 import { captureMouse } from './pointer.ts'
+import { toggleResources, useResources } from './resources.ts'
 import { keepFlightKeys } from './ui.ts'
+import { useWorkshop } from './workshop.ts'
 import { toggleWinchTrial, useWinchTrial } from './winch.ts'
 
 const keyboard: ReadonlyArray<[string, string]> = [
@@ -49,17 +54,39 @@ const keyboard: ReadonlyArray<[string, string]> = [
 
 const gamepad: ReadonlyArray<[string, string]> = [
   ['Left stick', 'Pitch and roll'],
-  ['Right stick', 'Yaw'],
-  ['Triggers', 'Power up / down'],
-  ['Y', 'Switch camera'],
-  ['X', "Onboard camera takes a photo. Chase view samples or opens the workshop on the pad with rotors stopped."],
-  ['Left bumper', 'Onboard camera starts / stops recording a clip'],
-  ['A', 'Assisted / manual flight'],
-  ['Right bumper', 'Hold to lower the winch, let go to wind it in'],
-  ['Left stick press', 'Hold in flight for a burst of power (once fitted)'],
-  ['D-pad up / down', 'Switch missions'],
-  ['B', 'Restart from before the last flight'],
+  ['Right stick', 'Orbit the chase camera / aim the onboard camera'],
+  ['L1 / R1', 'Yaw left / right'],
+  ['R2', 'Power up'],
+  ['L2', 'Descend; hold to cut the rotors'],
+  ['△', 'Switch chase / onboard camera'],
+  ['✕', 'Take an onboard photo or an instrument reading'],
+  ['□', "Scoop or drill a sample. On Percy's pad with the rotors stopped, open the workshop."],
+  ['○', 'Hold to lower what hangs on the winch, let go to wind it in (once fitted). Parked, take the offer to sleep, or wake.'],
+  ['Create', 'In the onboard camera, start / stop recording a clip (up to 30 s)'],
+  ['R3', 'In the onboard camera, set a waypoint where it points (up to 3), or remove the one there'],
+  ['L3', 'Hold in flight for a burst of power (once fitted)'],
+  ['D-pad ↑ / ↓', 'Switch missions, or zoom the onboard camera (once fitted)'],
+  ['D-pad ←', 'Landing light on / off (once fitted)'],
+  ['D-pad →', 'Mark every resource deposit in range (needs a Resource scanner)'],
+  ['Touchpad', 'Open the map. Left stick pans, L2 / R2 zoom, R1 turns to Resources.'],
+  ['Options', 'Menu, with the map, Resources, the flight mode and the last spawn'],
+  ['In a window', 'D-pad or left stick to move, ✕ to choose, ○ to go back, right stick to scroll'],
 ]
+
+/** The same buttons by their Xbox names. */
+const xboxNames: Readonly<Record<string, string>> = {
+  'L1 / R1': 'LB / RB',
+  R2: 'RT',
+  L2: 'LT',
+  '△': 'Y',
+  '✕': 'A',
+  '□': 'X',
+  '○': 'B',
+  Create: 'View',
+  R3: 'Right stick press',
+  L3: 'Left stick press',
+  Options: 'Menu',
+}
 
 const titles: Record<MenuPage, string> = {
   main: 'Paused',
@@ -154,6 +181,7 @@ export function Menu() {
                 <button type="button" onMouseDown={keepFlightKeys} onClick={resume}>
                   Resume
                 </button>
+                <PadButtons onPick={resume} />
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={resetToSpawn}>
                   Reset to last spawn
                 </button>
@@ -193,10 +221,7 @@ export function Menu() {
             {page === 'missions' ? <MissionJump onPick={resume} /> : null}
 
             {page === 'controls' ? (
-              <div className="controls-grid">
-                <ControlList title="Keyboard" rows={keyboard} />
-                <ControlList title="Gamepad" rows={gamepad} />
-              </div>
+              <ControlsPage />
             ) : null}
 
             {page === 'restart' ? (
@@ -217,6 +242,48 @@ export function Menu() {
       ) : null}
     </>
   )
+}
+
+/** What the keyboard has keys for and a gamepad has no buttons left for. Only while one is in use. */
+function PadButtons({ onPick }: { onPick: () => void }) {
+  const pad = usePadInUse()
+  const manual = useFlightHud((state) => state.controlMode === 'manual')
+  const parkedAtWorkshop = useWorkshop((state) => state.open)
+  if (!pad) return null
+  const pick = (action: () => void) => () => {
+    onPick()
+    action()
+  }
+  return (
+    <>
+      {parkedAtWorkshop ? null : (
+        <>
+          <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={pick(() => useMapView.getState().open || toggleMap())}>
+            Map
+          </button>
+          <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={pick(() => useResources.getState().open || toggleResources())}>
+            Resources
+          </button>
+        </>
+      )}
+      <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={pick(requestModeSwitch)}>
+        {manual ? 'Flight mode: manual' : 'Flight mode: assisted'}
+      </button>
+    </>
+  )
+}
+
+/** The controls, with whatever is in use first. */
+function ControlsPage() {
+  const pad = usePadInUse()
+  const xbox = useKeyName()('P') === 'A'
+  const rows = xbox ? gamepad.map(([key, action]): [string, string] => [xboxNames[key] ?? key, xboxAction(action)]).filter(([key]) => key !== 'Touchpad') : gamepad
+  const lists = [<ControlList key="keyboard" title="Keyboard" rows={keyboard} />, <ControlList key="gamepad" title="Gamepad" rows={rows} />]
+  return <div className="controls-grid">{pad ? lists.reverse() : lists}</div>
+}
+
+function xboxAction(action: string): string {
+  return action.replace('✕', 'A').replace('○', 'B')
 }
 
 function ControlList({ title, rows }: { title: string; rows: ReadonlyArray<[string, string]> }) {

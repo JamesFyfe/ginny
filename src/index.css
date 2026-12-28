@@ -3404,3 +3404,10 @@ button.danger:hover {
     transform: translateY(8px) scale(0.98);
   }
 }
+
+/* The control the gamepad is on, in a window (src/scene/pad.ts) */
+
+[data-pad-focus] {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
