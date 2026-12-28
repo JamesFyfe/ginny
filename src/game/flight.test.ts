@@ -1070,6 +1070,50 @@ describe('assisted flight', () => {
   })
 })
 
+describe('assisted flight on a gamepad', () => {
+  const direct: FlightInput = { ...zeroFlightInput(), controlMode: 'assisted', direct: true }
+  const fly = (input: Partial<FlightInput>, height: number, seconds: number, from: Partial<FlightState> = {}) =>
+    simulateFlight(flying({ position: { x: 0, y: height, z: 0 }, ...from }), { ...direct, ...input }, seconds, calm(), level)
+
+  it('leans her as far whatever the power', () => {
+    for (const collective of [-0.5, 0, 0.5, 1]) {
+      for (const input of [{ pitch: -1 }, { roll: 1 }]) {
+        const state = fly({ ...input, collective }, 200, 3)
+        expect(flightReadout(state, calm(), level).tiltDeg, `power ${collective}`).toBeCloseTo((flightTuning.maxTilt * 180) / Math.PI, 0)
+      }
+    }
+  })
+
+  it('loses height at full tilt on anything less than full power', () => {
+    const lost = [1, 0.7, 0.3, 0, -0.3].map((collective) => 200 - fly({ pitch: -1, collective }, 200, 8).position.y)
+    expect(Math.abs(lost[0])).toBeLessThan(0.5)
+    for (let i = 1; i < lost.length; i += 1) expect(lost[i]).toBeGreaterThan(lost[i - 1] + 1)
+  })
+
+  it('has no flare: she meets the ground as fast as she was sinking', () => {
+    const sink = { velocity: { x: 0, y: -6, z: 0 }, assistedClimb: -6 }
+    const high = fly({}, 60, 0.5, sink)
+    const low = fly({}, 9, 0.5, sink)
+    // Between 9 m and 6 m, where the flare would brake hardest.
+    expect(low.velocity.y).toBeCloseTo(high.velocity.y, 1)
+    expect(fly({}, 6, 4, sink).crashed).toBe(true)
+    expect(simulateFlight(flying({ position: { x: 0, y: 6, z: 0 }, ...sink }), { ...direct, direct: false }, 4, calm(), level).crashed).toBe(false)
+  })
+
+  it('lands gently on a trigger held less than half way, and crashes on more', () => {
+    for (const collective of [-0.3, -0.45]) {
+      const state = fly({ collective }, 15, 20)
+      expect(state.crashed, `${collective}`).toBe(false)
+      expect(state.airborne, `${collective}`).toBe(false)
+    }
+    expect(fly({ collective: -0.7 }, 15, 20).crashed).toBe(true)
+  })
+
+  it('can still be caught with full power', () => {
+    expect(fly({ collective: 1 }, 20, 6, { velocity: { x: 0, y: -5, z: 0 }, assistedClimb: -5 }).crashed).toBe(false)
+  })
+})
+
 describe('manual flight', () => {
   it('can pitch, roll, and yaw past the assisted limits', () => {
     const config = calm()

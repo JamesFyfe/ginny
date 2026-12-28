@@ -41,8 +41,9 @@ export function captureMouse() {
   }
 }
 
-/** Let the mouse go, for a window that needs the cursor. */
+/** Let the mouse go, for a window that needs the cursor. A gamepad works windows without one, so then it stays away. */
 export function releaseMouse() {
+  if (usePointer.getState().pad) return
   if (typeof document !== 'undefined' && document.pointerLockElement) document.exitPointerLock()
 }
 

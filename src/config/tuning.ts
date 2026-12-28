@@ -318,6 +318,8 @@ export const inputTuning = {
   /** The right stick scrolls a window, and the left stick pans the map, this many pixels a second. */
   padScrollSpeed: 1100,
   padPanSpeed: 600,
+  /** With a gamepad in use, moving the mouse this many pixels at once brings the cursor back. */
+  mouseTakesOver: 40,
   /** The triggers zoom the map this many times a second. */
   padMapZoom: 3,
 } as const

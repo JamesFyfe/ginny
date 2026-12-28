@@ -3407,6 +3407,13 @@ button.danger:hover {
 
 /* The control the gamepad is on, in a window (src/scene/pad.ts) */
 
+/* No cursor while a gamepad is in use */
+
+.pad-in-use,
+.pad-in-use * {
+  cursor: none !important;
+}
+
 [data-pad-focus] {
   outline: 2px solid #fff;
   outline-offset: 2px;
