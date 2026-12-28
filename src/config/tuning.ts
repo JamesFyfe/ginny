@@ -275,6 +275,9 @@ export const cameraTuning = {
   landingDown: 0.4,
   /** It leans no further from any higher than this, metres. */
   landingMost: 3,
+  /** Only near a landing: it comes in over these heights above the pad or the ground, metres, and speeds across it, m/s. */
+  landingHeight: { full: 5, none: 8 },
+  landingSpeed: { full: 2, none: 4.5 },
   /** Climbing, it levels off again, over these speeds up, m/s: a takeoff looks ahead. */
   landingClimb: { full: 0.3, none: 1.5 },
   /** An orbit this far up from rest, radians, puts it off altogether: the player is looking at the sky. */

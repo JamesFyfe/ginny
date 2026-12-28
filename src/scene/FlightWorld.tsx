@@ -295,24 +295,34 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (frame.cameraEdge) {
       bag.cameraMode = bag.cameraMode === 'chase' ? 'drone' : 'chase'
       const distance = view.chaseDistance + bag.lineOut * cameraTuning.winchBack
-      // Coming back to the chase view, it leans over a landing only once it is there.
-      const leaning = bag.cameraMode === 'drone' ? bag.landing * (cameraTuning.landingUp + cameraTuning.landingDown) : 0
-      bag.landing = 0
-      const above = view.chaseHeight + bag.lineOut * (cameraTuning.winchUp + cameraTuning.winchDown) + leaning - cameraTuning.lookHeight
+      const aboveAim = (landing: number) =>
+        view.chaseHeight + bag.lineOut * (cameraTuning.winchUp + cameraTuning.winchDown) + landing * (cameraTuning.landingUp + cameraTuning.landingDown) - cameraTuning.lookHeight
       // Each view opens looking the way the other did.
       if (bag.cameraMode === 'drone' && !surveying) {
-        const aim = gimbalToward(onboardLook(camera.getWorldDirection(lookDir), distance, above), axesFromQuat(bag.state.orientation))
+        const aim = gimbalToward(onboardLook(camera.getWorldDirection(lookDir), distance, aboveAim(bag.landing)), axesFromQuat(bag.state.orientation))
         bag.cameraPan = aim.pan
         bag.cameraTilt = clamp(aim.tilt, cameraTuning.droneTiltMin, cameraTuning.droneTiltMax)
       }
       if (bag.cameraMode === 'chase') {
-        const look = chaseLook(onboard.current.getWorldDirection(lookDir), bag.state.yaw, bag.cameraPan, distance, above)
+        onboard.current.getWorldDirection(lookDir)
+        // Over a landing it opens leaning as far as it would settle, which itself hangs on how far up it looks.
+        const settled = (landing: number) => landingRoomNow(bag, roverSync.current.body, chaseLook(lookDir, bag.state.yaw, bag.cameraPan, distance, aboveAim(landing)).pitch)
+        let [low, high] = [0, cameraTuning.landingMost as number]
+        for (let i = 0; i < 16; i += 1) {
+          const middle = (low + high) / 2
+          if (settled(middle) > middle) low = middle
+          else high = middle
+        }
+        bag.landing = low < 0.001 ? 0 : low
+        const above = aboveAim(bag.landing)
+        const look = chaseLook(lookDir, bag.state.yaw, bag.cameraPan, distance, above)
         bag.lookYaw = look.yaw
         const { position } = bag.state
-        const lineUp = bag.lineOut * cameraTuning.winchUp
+        const up = bag.lineOut * cameraTuning.winchUp + bag.landing * cameraTuning.landingUp
+        const lower = bag.lineOut * cameraTuning.winchDown + bag.landing * cameraTuning.landingDown
         // The ground may hold that orbit up: then the one that looks the same way from where it ends.
         const pitch = heldPitch(look.pitch, distance, above, (pitch) => {
-          const aimY = placeChase(position, bag.state.yaw + look.yaw, pitch, distance, view.chaseHeight + lineUp, bag.lineOut * cameraTuning.winchDown)
+          const aimY = placeChase(position, bag.state.yaw + look.yaw, pitch, distance, view.chaseHeight + up, lower)
           return Math.atan2(desiredCam.y - aimY, Math.hypot(desiredCam.x - position.x, desiredCam.z - position.z))
         })
         bag.lookPitch = clamp(pitch, cameraTuning.lookPitchMin, cameraTuning.lookPitchMax)
@@ -697,14 +707,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // The landing light rides with the craft but outside its group, which hides in the onboard view.
     lightRig.current?.position.copy(drawn.position)
     lightRig.current?.quaternion.copy(drawn.orientation)
-    const agl = state.position.y - terrain.height(state.position.x, state.position.z)
-    const landing = { airborne: state.airborne, crashed: state.crashed, agl, speed: Math.hypot(state.velocity.x, state.velocity.z) }
     const chasing = bag.cameraMode === 'chase' && !surveying
     const rover = roverSync.current.body
-    guide.update({ ...landing, position: drawn.position }, rover, chasing, dt)
-    const below = (rover && roverLive.padShare >= 1 ? heightOverPad(rover, state.position) : null) ?? agl
-    // A load on the winch has the camera leaning already.
-    const room = chasing ? landingRoom(guideShine(landing), below, state.velocity.y, bag.lookPitch) * Math.max(0, 1 - bag.lineOut) : 0
+    guide.update({ ...landingCraft(state), position: drawn.position }, rover, chasing, dt)
+    const room = chasing ? landingRoomNow(bag, rover, bag.lookPitch) : 0
     bag.landing += (room - bag.landing) * approach(cameraTuning.landingEase, dt)
     rotorSpeed.current = state.crashed ? 0 : state.rotorSpeed
     bag.lineOut += ((bag.load && bag.load.length > winchTuning.slungLength ? bag.load.length : 0) - bag.lineOut) * (1 - Math.exp(-dt * cameraTuning.winchEase))
@@ -1137,6 +1143,24 @@ function resetGimbal(bag: SimBag) {
   bag.cameraTilt = cameraTuning.droneTilt
   bag.cameraPan = 0
   bag.zoom = 1
+}
+
+/** Ginny as the guide light needs her (guideShine). */
+function landingCraft(state: SimBag['state']) {
+  return {
+    airborne: state.airborne,
+    crashed: state.crashed,
+    agl: state.position.y - terrain.height(state.position.x, state.position.z),
+    speed: Math.hypot(state.velocity.x, state.velocity.z),
+  }
+}
+
+/** The height the chase camera makes room for right now with its orbit at `lookPitch` (landingRoom), before easing. */
+function landingRoomNow(bag: SimBag, rover: RoverBody | null, lookPitch: number): number {
+  const craft = landingCraft(bag.state)
+  const below = (rover && roverLive.padShare >= 1 ? heightOverPad(rover, bag.state.position) : null) ?? craft.agl
+  // A load on the winch has the camera leaning already.
+  return landingRoom(guideShine(craft), below, { speed: craft.speed, climb: bag.state.velocity.y }, lookPitch) * Math.max(0, 1 - bag.lineOut)
 }
 
 /**

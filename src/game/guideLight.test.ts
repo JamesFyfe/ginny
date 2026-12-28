@@ -27,9 +27,11 @@ describe('guide light', () => {
 })
 
 describe('chase camera coming in to land', () => {
+  const sinking = { speed: 0.5, climb: -0.5 }
+
   /** How far the ring's near edge is inside the bottom of the picture, radians. With `radius` 0, its dot. */
   const inView = (below: number, radius = guideRadius(below)) => {
-    const room = landingRoom(1, below, -0.5, 0)
+    const room = landingRoom(1, below, sinking, 0)
     const up = cameraTuning.chaseHeight + room * cameraTuning.landingUp
     const down = up - cameraTuning.lookHeight + room * cameraTuning.landingDown
     const bottom = Math.atan2(down, cameraTuning.chaseDistance) + (cameraTuning.fov * Math.PI) / 360
@@ -41,9 +43,11 @@ describe('chase camera coming in to land', () => {
     for (const below of [3, 2, 1, 0.3]) expect(inView(below)).toBeGreaterThan(0)
   })
 
-  it('leaves the view alone taking off, looking up, or with the light off', () => {
-    expect(landingRoom(1, 3, 2, 0)).toBe(0)
-    expect(landingRoom(1, 3, -1, -0.5)).toBe(0)
-    expect(landingRoom(0, 3, -1, 0)).toBe(0)
+  it('leaves the view alone taking off, looking up, travelling, higher up, or with the light off', () => {
+    expect(landingRoom(1, 3, { ...sinking, climb: 2 }, 0)).toBe(0)
+    expect(landingRoom(1, 3, sinking, -0.5)).toBe(0)
+    expect(landingRoom(1, 3, { ...sinking, speed: 5 }, 0)).toBe(0)
+    expect(landingRoom(1, 9, sinking, 0)).toBe(0)
+    expect(landingRoom(0, 3, sinking, 0)).toBe(0)
   })
 })
