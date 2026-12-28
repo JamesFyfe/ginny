@@ -52,6 +52,13 @@ export function overRoverPad(rover: RoverBody, craft: Vec3, tuning: PadTuning & 
   )
 }
 
+/** How far above the pad's top Ginny's feet are, metres, or null when she is not over it. */
+export function heightOverPad(rover: RoverBody, craft: Vec3, tuning: PadTuning = roverPadTuning): number | null {
+  const local = inRoverFrame(rover, craft)
+  const over = Math.hypot(local.x - tuning.x, local.z - tuning.z) <= tuning.radius && local.y >= tuning.y - tuning.heightBelow
+  return over ? local.y - tuning.y : null
+}
+
 /** Ginny's distance from the pad's centre, metres, altitude included, for the deploy. */
 export function padDistance(rover: RoverBody, craft: Vec3, tuning: PadTuning = roverPadTuning): number {
   const centre = padCentre(rover, tuning)
