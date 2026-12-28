@@ -1076,7 +1076,6 @@ describe('assisted flight on a gamepad', () => {
     simulateFlight(flying({ position: { x: 0, y: height, z: 0 }, ...from }), { ...direct, ...input }, seconds, calm(), level)
 
   const tilt = (state: FlightState) => flightReadout(state, calm(), level).tiltDeg
-  const speed = (state: FlightState) => Math.hypot(state.velocity.x, state.velocity.z)
   const most = (flightTuning.maxTilt * 180) / Math.PI
   const cruise = { velocity: { x: 0, y: 0, z: -12 } }
 
@@ -1095,16 +1094,19 @@ describe('assisted flight on a gamepad', () => {
     expect(tilt(fly({ pitch: -1 }, 200, 7))).toBeCloseTo(most, 0)
   })
 
-  it('stops her soon after the stick is let go, whichever way she faces, without rocking back', () => {
-    for (const yaw of [0, 1.1, -2.5]) {
-      for (const input of [{ pitch: -1 }, { roll: 1 }]) {
-        const moving = fly(input, 200, 1, { yaw })
-        const stopped = simulateFlight(moving, direct, 4, calm(), level)
-        expect(speed(moving)).toBeGreaterThan(0.7)
-        expect(speed(stopped)).toBeLessThan(0.15)
-        expect(tilt(stopped)).toBeLessThan(2)
-        expect(Math.hypot(stopped.position.x - moving.position.x, stopped.position.z - moving.position.z)).toBeLessThan(3)
-      }
+  it('leans her well under half as far on a stick held halfway', () => {
+    expect(tilt(fly({ roll: 0.5 }, 200, 1.5, cruise))).toBeLessThan(most * 0.3)
+    expect(tilt(fly({ roll: 0.5 }, 200, 1.5, cruise))).toBeGreaterThan(most * 0.15)
+  })
+
+  it('levels her slowly once the stick is let go, and never leans her the other way', () => {
+    for (const from of [cruise, {}]) {
+      let state = fly({ roll: 1 }, 200, 1.5, from)
+      const start = state.roll
+      const after = (seconds: number) => (state = simulateFlight(state, direct, seconds, calm(), level)).roll / start
+      expect(after(0.5)).toBeGreaterThan(0.5)
+      for (let i = 0; i < 20; i += 1) expect(after(0.1)).toBeGreaterThan(-0.01)
+      expect(after(0)).toBeLessThan(0.05)
     }
   })
 
@@ -1114,23 +1116,25 @@ describe('assisted flight on a gamepad', () => {
     for (let i = 1; i < lost.length; i += 1) expect(lost[i]).toBeGreaterThan(lost[i - 1] + 1)
   })
 
-  it('has no flare: she meets the ground as fast as she was sinking', () => {
-    const sink = { velocity: { x: 0, y: -6, z: 0 }, assistedClimb: -6 }
-    const high = fly({}, 60, 0.5, sink)
-    const low = fly({}, 9, 0.5, sink)
-    // Between 9 m and 6 m, where the flare would brake hardest.
-    expect(low.velocity.y).toBeCloseTo(high.velocity.y, 1)
-    expect(fly({}, 6, 4, sink).crashed).toBe(true)
-    expect(simulateFlight(flying({ position: { x: 0, y: 6, z: 0 }, ...sink }), { ...direct, direct: false }, 4, calm(), level).crashed).toBe(false)
+  it('has about half the flare: let go low, she is slowed less than on the keyboard and more than with none', () => {
+    const sink = { position: { x: 0, y: 9, z: 0 }, velocity: { x: 0, y: -6, z: 0 }, assistedClimb: -6 }
+    const fall = (directFlare: number) => simulateFlight(flying(sink), direct, 0.8, { ...calm(), directFlare }, level).velocity.y
+    const half = fall(flightTuning.directFlare)
+    expect(half).toBeGreaterThan(fall(0) + 0.3)
+    expect(half).toBeLessThan(fall(1) - 0.3)
+    // It saves her from this, where no flare would not.
+    const low = { ...sink, position: { x: 0, y: 6, z: 0 } }
+    expect(simulateFlight(flying(low), direct, 4, calm(), level).crashed).toBe(false)
+    expect(simulateFlight(flying(low), direct, 4, { ...calm(), directFlare: 0 }, level).crashed).toBe(true)
   })
 
-  it('lands gently on a trigger held less than half way, and crashes on more', () => {
-    for (const collective of [-0.3, -0.45]) {
-      const state = fly({ collective }, 15, 20)
+  it('lands safely on a trigger held up to about 60%, and crashes on more', () => {
+    for (const collective of [-0.3, -0.45, -0.6]) {
+      const state = fly({ collective }, 15, 40)
       expect(state.crashed, `${collective}`).toBe(false)
       expect(state.airborne, `${collective}`).toBe(false)
     }
-    expect(fly({ collective: -0.7 }, 15, 20).crashed).toBe(true)
+    expect(fly({ collective: -0.8 }, 15, 20).crashed).toBe(true)
   })
 
   it('keeps ground effect: it slows a steady descent by the ground', () => {

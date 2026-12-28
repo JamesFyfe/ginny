@@ -90,14 +90,13 @@ export const flightTuning = {
    */
   directHoverTilt: 0.54,
   directTiltSpeed: 8,
-  /**
-   * With the stick centred she leans against her drift to stop, as camera drones do: radians
-   * for each m/s, up to the most. The spring that swings her there is quick and hardly overshoots.
-   */
-  directBrake: (8 * Math.PI) / 180,
-  directBrakeMost: (10 * Math.PI) / 180,
-  directBrakeStiffness: 30,
-  directBrakeDamping: 10,
+  /** Softens a part-held stick on a gamepad, as attitudeExpo does on the keyboard: held halfway she leans about a sixth as far as at full. */
+  directExpo: 2,
+  /** On a gamepad: the spring that levels her once the stick is let go. Slow, and it does not swing past level. */
+  directReturnStiffness: 7,
+  directReturnDamping: 5.2,
+  /** On a gamepad: share of the auto-flare that is left. */
+  directFlare: 0.5,
   attitudeStiffness: 90,
   attitudeDamping: 16,
   attitudeReturnStiffness: 11,
