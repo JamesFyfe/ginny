@@ -60,7 +60,7 @@ import { headingFromLook, headingFromYaw, wrapDegrees } from '../game/compass.ts
 import { focusPoint, tearApart } from '../game/wreck.ts'
 import { devilAirAt, devilLean, dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from '../game/dustDevil.ts'
 import { clearingNow } from '../game/rotorWash.ts'
-import { landingRoom, laserShine } from '../game/laser.ts'
+import { landingRoom } from '../game/laser.ts'
 import { skyAt } from '../game/time.ts'
 import { withGust } from '../game/gusts.ts'
 import { buffetStick, percyWaitsOut, stormFelt, withStorm } from '../game/storm.ts'
@@ -1143,7 +1143,7 @@ function resetGimbal(bag: SimBag) {
   bag.zoom = 1
 }
 
-/** Ginny as the landing laser needs her (laserShine). */
+/** Ginny as the landing laser needs her (LaserCraft), and how high over the ground she is. */
 function landingCraft(state: SimBag['state']) {
   return {
     airborne: state.airborne,
@@ -1158,7 +1158,7 @@ function landingRoomNow(bag: SimBag, rover: RoverBody | null, lookPitch: number)
   const craft = landingCraft(bag.state)
   const below = (rover && roverLive.padShare >= 1 ? heightOverPad(rover, bag.state.position) : null) ?? craft.agl
   // A load on the winch has the camera leaning already.
-  return landingRoom(laserShine(craft), below, { speed: craft.speed, climb: bag.state.velocity.y }, lookPitch) * Math.max(0, 1 - bag.lineOut)
+  return landingRoom(craft.airborne && !craft.crashed, below, { speed: craft.speed, climb: bag.state.velocity.y }, lookPitch) * Math.max(0, 1 - bag.lineOut)
 }
 
 /**

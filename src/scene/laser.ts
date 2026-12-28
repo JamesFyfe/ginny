@@ -43,14 +43,13 @@ export type LaserCraft = {
   orientation: Quaternion
   airborne: boolean
   crashed: boolean
-  agl: number
   speed: number
 }
 
 /** The laser's light: the dot (a real light, so it lies on the pad, Percy, rocks and slopes as they are) and the faint beam to it. */
 export function createLaser() {
   // Wide enough for the dot's glow at touchdown. The pattern does the rest.
-  const light = new SpotLight(tuning.color, 0, tuning.reach, 0.7, 0.1, 0)
+  const light = new SpotLight(tuning.color, 0, 2 * tuning.height.none, 0.7, 0.1, 0)
   // The renderer reads this on spot lights; the types do not list it.
   ;(light as SpotLight & { colorNode: typeof dot }).colorNode = dot
   const material = new MeshBasicMaterial({ color: tuning.color, transparent: true, opacity: 0, blending: AdditiveBlending, depthWrite: false, fog: false })
@@ -70,17 +69,18 @@ export function createLaser() {
      * in the pictures. `surfaceUnder` finds the height of the first surface straight down from a point, or null.
      */
     update(craft: LaserCraft, shown: boolean, dt: number, surfaceUnder: (from: Vector3, depth: number) => number | null) {
-      const goal = shown ? laserShine(craft) : 0
+      // Only the first surface in range counts: a pad or a rock hides what is under it.
+      lens.set(tuning.at.x, tuning.at.y, tuning.at.z).applyQuaternion(craft.orientation).add(craft.position)
+      const looking = shown && craft.airborne && !craft.crashed && craft.speed < tuning.speed.none
+      const y = looking ? surfaceUnder(lens, tuning.height.none + tuning.at.y) : null
+      const goal = y == null ? 0 : laserShine({ ...craft, below: craft.position.y - y })
       let shine = shown ? laserLive.shine + (goal - laserLive.shine) * approach(tuning.ease, dt) : 0
       if (goal === 0 && shine < 0.004) shine = 0
       laserLive.shine = shine
       light.intensity = 0
       lands.value.w = 0
       beam.visible = false
-      if (shine === 0) return
-      lens.set(tuning.at.x, tuning.at.y, tuning.at.z).applyQuaternion(craft.orientation).add(craft.position)
-      const y = surfaceUnder(lens, tuning.reach)
-      if (y == null) return
+      if (shine === 0 || y == null) return
       const daylight = Math.min(1, airLight.sky.value.g)
       const between = (night: number, day: number) => shine * (night + (day - night) * daylight)
       light.intensity = between(tuning.night, tuning.day)

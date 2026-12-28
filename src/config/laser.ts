@@ -35,12 +35,10 @@ export const laserTuning = {
   depth: 0.3,
   /** The beam, as the dust in the air shows it: its radius, metres, and its strength at noon and in the dark. */
   beam: { radius: 0.0025, day: 0.05, night: 0.2 },
-  /** It comes on over these heights above the ground, metres, coming down. */
-  height: { full: 9, none: 14 },
+  /** It comes on this near whatever is straight below, the pad or the ground, metres, coming down. */
+  height: { full: 4.7, none: 5 },
   /** It goes off over these speeds across the ground, m/s: only for coming in to land, not for travel. */
   speed: { full: 5, none: 8 },
   /** How quickly it comes on and goes off, 1/s. */
   ease: 14,
-  /** How far down it reaches, metres. */
-  reach: 40,
 } as const
