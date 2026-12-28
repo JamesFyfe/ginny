@@ -100,9 +100,9 @@ export const scannerTuning = {
   /** Real seconds before the next pulse. */
   cooldownSeconds: 8,
   /** Real seconds the marked find stays marked: long enough to fly to it. */
-  showSeconds: 90,
+  showSeconds: 120,
   /** Real seconds the other finds stay named on the ground after the sweep passes them: long enough to look round. */
-  flashSeconds: 10,
+  flashSeconds: 30,
   /** Real seconds the ring takes to sweep out to full range. */
   sweepSeconds: 1.6,
   /** Colour of the sweep. Each find is marked in its own material's scan colour (materials.json). */
@@ -113,12 +113,11 @@ export const scannerTuning = {
   /** Fade at the end of each label's lifetime, in real seconds. */
   fadeSeconds: 6,
   flashFadeSeconds: 3,
-  /** Label height in CSS pixels, including the pointer. */
-  labelPixels: 24,
+  /** Height of the name plate and its downward arrow in CSS pixels. */
+  labelPixels: 40,
   pointerPixels: 9,
   /** The original mission marker, fitted to the sampling radius. Dimensions in metres. */
   outline: {
-    color: '#6f8fae',
     opacity: 0.85,
     width: 0.14,
     lift: 0.12,

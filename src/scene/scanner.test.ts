@@ -14,9 +14,11 @@ describe('tagging by scan label', () => {
     expect(markedScanHit(pulse, halfway)).toBeNull()
     const swept = pulse.at + scannerTuning.sweepSeconds + 0.1
     expect(activeScanIds(pulse, swept)).toEqual(new Set([marked.deposit.id, other.deposit.id]))
+    expect(activeScanIds(pulse, swept + 25)).toEqual(new Set([marked.deposit.id, other.deposit.id]))
     const later = swept + scannerTuning.flashSeconds
     expect(activeScanIds(pulse, later)).toEqual(new Set([marked.deposit.id]))
     expect(markedScanHit(pulse, later)).toBe(marked)
+    expect(activeScanIds(pulse, pulse.at + 110)).toEqual(new Set([marked.deposit.id]))
     const end = pulse.at + scannerTuning.showSeconds
     expect(activeScanIds(pulse, end).size).toBe(0)
     expect(markedScanHit(pulse, end)).toBeNull()
