@@ -358,6 +358,31 @@
     "insight": 30
   },
   {
+    "id": "earth-photo",
+    "title": "A picture of home",
+    "stop": 2,
+    "purpose": [
+      "science"
+    ],
+    "finds": [
+      "earth-photo"
+    ],
+    "urgent": "fleeting",
+    "lifeSols": 0.15,
+    "briefing": "Look west after sunset. Earth is the pale blue light above Venus, which is brighter. Ginny's camera shows their names.",
+    "objective": "From the ground, photograph Earth in the evening sky.",
+    "shots": [
+      {
+        "label": "Photograph Earth after sunset (C, then P)",
+        "frame": "earth",
+        "landed": true,
+        "fromPad": true,
+        "bytes": 2000000
+      }
+    ],
+    "insight": 16
+  },
+  {
     "id": "dusty-cameras",
     "title": "Dusty cameras",
     "stop": 2,

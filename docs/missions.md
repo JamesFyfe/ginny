@@ -1,6 +1,6 @@
 # Missions
 
-Updated Dec 27, 2026. Rules and every mission, by area. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`, urgent events in `src/config/urgent.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md). Materials: [resources.md](resources.md).
+Updated Dec 28, 2026. Rules and every mission, by area. Built missions are in `src/content/missions.json` (ids below), logic in `src/game/mission.ts`, site positions in `src/config/sites.ts`, urgent events in `src/config/urgent.ts`. Places: [map.md](map.md). What each finding means: [story.md](story.md). Rover schedule: [percy.md](percy.md). Materials: [resources.md](resources.md).
 
 The board shows one chain mission at a time.
 
@@ -36,7 +36,7 @@ When a target needs directions, the briefing says what the thing looks like, the
 
 ### Urgent missions
 
-Things that happen on Percy's drive and want Ginny now: Percy needs help, or something worth seeing will not last. Built: the rescues Stuck on the ramp and Dusty cameras, the fleeting Dust devil and Phobos crosses the sun, and the lasting A new crater. Planned: the storm front (below).
+Things that happen on Percy's drive and want Ginny now: Percy needs help, or something worth seeing will not last. Built: the rescues Stuck on the ramp and Dusty cameras, the fleeting Dust devil, A picture of home and Phobos crosses the sun, and the lasting A new crater. Planned: the storm front (below).
 
 - **Fixed points, not random.** Each is an event at a set place on the drive (`urgentEvents` in `src/config/urgent.ts`), like Percy's finds. The exception is an event the weather or the sky brings (`conditionEvents` there), which opens wherever Percy is. Reaching it makes a find (`src/content/finds.json`), and the urgent mission lists that find in `finds`. Percy only drives inside the daytime drive window, so those events always fire by day.
 - **Dust devil** opens only while Ginny is landed and has not started the next chain mission (a chain mission with shots in, or files still sending, has started; one merely on the board has not). Once open, it keeps its short life, even if she lifts off.
@@ -45,7 +45,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 - **Dusty cameras** opens when the first dust storm from the hills on has passed, once a game (`dustCameras` in `src/game/campaign.ts`). It may open mid-mission and in flight. Percy stops where it is, and stays until the rescue is done. If Percy is already stuck on the ramp or has its arm on a rock when the storm passes, that is finished first and the rescue opens after it (`StormState.dusted`, saved). No new storm starts while it is open.
 - **A sleep wakes** when an urgent mission opens (`sleepStep`), so a fleeting event is not slept through. A held dust devil does not wake her: it is not on the board yet.
 - **Rescues (Percy needs help)** have no timer: Percy waits. Percy stops at the event (`RoverState.stuck`) and does not drive until the rescue is complete; then `freeRover` lets it go. Rescues pay **no Insight** (Percy moving again is the reward) and never expire.
-- **Fleeting events** have a short real timer: `lifeSols` of a few game hours (0.1 sol ≈ 2.4 h, about 5 real minutes at 30×), counted from when the mission opened. Unless every shot is in by then, they go to the Mission log. The card shows "Gone in …". Insight is the same however long the event took. Phobos crosses the sun ends with its crossing instead (`lifeEnds`), and a missed one comes back.
+- **Fleeting events** have a short real timer: `lifeSols` of a few game hours (0.1 sol ≈ 2.4 h, about 5 real minutes at 30×), counted from when the mission opened. Unless every shot is in by then, they go to the Mission log. The card shows "Gone in …". Insight is the same however long the event took. Phobos crosses the sun and A picture of home end with the crossing and with Earth setting instead (`lifeEnds`), and a missed one comes back.
 - **Lasting events** have no timer and pay Insight like a fleeting one. Percy is not stuck. The card says "No time limit."
 - **A new crater** opens after a small meteorite lands near the volcano, once a game (`src/game/meteorite.ts`, `src/config/meteorite.ts`). It comes down at night while Percy is parked at stop 10 and Ginny is parked clear of the spot, and wakes her if she sleeps. The fireball burns for 8 real seconds and lights the ground, then comes a flash, a thump as late as sound on Mars makes it, and a dust cloud that drifts off over minutes. The mission opens a few seconds later. The climb needs its find, so it waits for the impact, not for the mission. Storms hold off while it falls. The crater and its dark streaks stay for the rest of the game.
 - In the JSON: `"urgent": "rescue"`, `"fleeting"` or `"lasting"`. Each needs a find. A rescue pays 0 Insight, and a fleeting event needs `lifeSols`.
@@ -55,11 +55,19 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | Stuck on the ramp | Rescue | The ramp, about half way up | `stuck-stair` | Built |
 | Dusty cameras | Rescue | Wherever Percy is when the first storm has passed, from the hills on | `dusty-cameras` | Built |
 | Dust devil | Fleeting | Drive from the crater toward the lake shore | `dust-devil` | Built |
+| A picture of home | Fleeting | Anywhere, late in the day, once The view from the butte is done | `earth-photo` | Built |
 | Phobos crosses the sun | Fleeting | Anywhere, from the hot springs on (stop 8) | `phobos-sun` | Built |
 | A new crater | Lasting | South-west of Percy at the foot of the volcano, at night | `meteorite` | Built |
 | Storm front | Fleeting | Before the long exposed flights | `storm-front` | Planned |
 
 **Dust devil** (`src/game/dustDevil.ts`, tuning `dustDevilTuning`). A column that forms near Percy when the mission opens (which may be after the find, if Ginny was in the air or on the next chain mission) and drifts across its track behind it over the mission's life, wandering a little; it builds up and breaks up over the first and last 6%. It is a pure function of the clock and the mission's `availableAt`, so a reload or a sleep lands on the same devil. Up to `reach` (120 m) it adds a swirl with some inflow to the breeze, peaking at 24 m/s at the core's edge and pushing four times harder than the breeze. The column leans the way it travels and snakes a little (`devilLean`), and the wind and the deadly core follow it. In the air inside the core (7 m) Ginny is torn apart (crash cause `wind`; not in the sandbox). Pictures frame it with `"frame": "dust-devil"`. While it is there, and for a minute after, big gusts come every 13 s or so near it and half as often far off, harder the closer she is ([plan.md](plan.md), Big gusts). It is drawn as a volume of dust marched through for each pixel (`src/scene/dustDevilColumn.ts`, looks in `dustDevilLook`): a hollow, sunlit funnel of billows that turns faster at its foot, a low cloud dragged round its base, and a soft shadow on the ground. Steps per Graphics setting: `devilSteps`. Dust-devil tracks earlier on the flats lead into this event.
+
+**A picture of home** (`src/game/earthSky.ts` finds Earth's evenings, `src/game/earthMission.ts` runs the mission, tuning `src/config/earthPhoto.ts`). A photo of Earth as an evening star, and the player's first reason to point the camera at the night sky.
+
+- **Opens** at about 17:00, some 3 real minutes before Earth shows, on the first evening after The view from the butte with Ginny landed. It never opens earlier in the day, so there is no day to wait or sleep through. It may open in the middle of a chain mission, unlike the other fleeting events: the picture is taken from where Ginny stands. Not with a storm, a rescue or another fleeting event about.
+- **Earth is up** from about 18:35, the sun 5° down, to about 19:55, Earth 5° up: nearly 3 real minutes.
+- **Sleep.** From when it opens, the only sleep on offer is "Sleep until Earth is up". Any other sleep ends when the mission opens. None is offered while Earth is up and the picture is not in.
+- **Missed**, it is locked again and opens the next evening, as often as it takes. Taken, it is done for good.
 
 **Phobos crosses the sun** (`src/game/phobosSun.ts` finds the crossings, `src/game/phobosMission.ts` runs the mission, tuning `src/config/phobosSun.ts`). Phobos passes in front of the sun every few sols, round midday, and a clip of it is the job.
 
@@ -103,6 +111,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | `light` | Landing light fitted and switched on (L) | Built |
 | `side` | With `"frame": "rover"`: which side of Percy the camera stands on, relative to its heading: `front`, `front-left`, `left`, `rear-left`, `rear`, `rear-right`, `right`, `front-right`, each ±35° (`framing.sideHalfAngle`). It judges where the camera is, not where it looks; directly over Percy (within 1.5 m) is no side. The board's readout says "Go to front left". Rescues use it for their set views | Built |
 | `film` | A **clip** instead of a photo: the shot's picture, judged as usual but all the while the camera records (V), held for `seconds` without a break in one take. See Clips below. Needs a `frame` or a `part`, and `bytes` | Built |
+| `"frame": "earth"` | Only with `landed`: Earth in the picture (21° as for `frame`), out, and no terrain in the way. It has no place or range | Built |
 | `"frame": "phobos"` | Only with `film`: the camera on the sun (21° as for `frame`), no terrain or lava tube roof in the way, and Phobos on the disc. It has no place or range | Built |
 | `"frame": "dust-devil"` | The dust devil in the picture while it lasts (reach, close-up or whole as usual; size 20 m, framed 25 m up). Refused once it has broken up | Built |
 
@@ -211,6 +220,7 @@ One climb: the butte is the highest ground for a kilometre, and from its top the
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
 | The view from the butte | `butte-lookout` | Land on the summit; Photograph the canyon mouth |  | 30 |
+| A picture of home | `earth-photo` | **Urgent.** From the ground, Earth in the evening sky | find `earth-photo`, in the evening | 16 |
 | Dusty cameras | `dusty-cameras` | **Urgent.** Hover over Percy's cameras; Photograph Percy from the front | find `dusty-cameras` | 0 |
 
 ## 3 · The crater: What is buried under the plain?
@@ -301,7 +311,7 @@ Percy parks on the relay ridge. The longest, hardest flying in the game.
 | The way we came | `summit-panorama` | Panorama from the rim |  | 36 |
 | The source | `the-source` | Into the vent |  | 0 |
 
-Urgent missions (`dust-devil`, `stuck-stair`, `dusty-cameras`, `phobos-sun`, `meteorite`) sit off the chain and open on their finds.
+Urgent missions (`dust-devil`, `stuck-stair`, `dusty-cameras`, `earth-photo`, `phobos-sun`, `meteorite`) sit off the chain and open on their finds.
 
 ## Built content
 

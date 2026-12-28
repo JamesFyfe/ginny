@@ -14,7 +14,8 @@ import { craterPartAt, craterParts, type CraterPart } from './map.ts'
 import { nearestOnTrack, trackForSite } from './siteGround.ts'
 import { terrainHeight } from './terrain.ts'
 import { parseWork, type WorkStep } from './workSteps.ts'
-import { nextCrossing, sunHidden } from './phobosSun.ts'
+import { nextEarthEvening } from './earthSky.ts'
+import { nextCrossing, skyHidden } from './phobosSun.ts'
 import type { Vec3 } from './vec.ts'
 import { zoomedOffAxis } from './zoom.ts'
 
@@ -38,6 +39,9 @@ export const patchFrame = 'patch'
 
 /** The frame of a clip of Phobos crossing the sun: the camera on the sun while it lasts. */
 export const phobosFrame = 'phobos'
+
+/** The frame of a picture of Earth in the evening sky. */
+export const earthFrame = 'earth'
 
 /**
  * Which side of Percy a picture is taken from, relative to its heading: where the
@@ -97,7 +101,7 @@ export type ShotDef = {
    * in the air at a site frame the site by default; "none" turns that off (walls shot
    * at set heights). Landed photos frame nothing unless they say so.
    */
-  frame?: 'rover' | 'site' | typeof dustDevilFrame | typeof patchFrame | typeof phobosFrame
+  frame?: 'rover' | 'site' | typeof dustDevilFrame | typeof patchFrame | typeof phobosFrame | typeof earthFrame
   /**
    * A part of the big crater's edge in the middle of the picture, anywhere round the
    * crater, within `reach` of the camera along its line of sight. Takes no site or frame.
@@ -276,6 +280,8 @@ export type ShutterContext = {
    * the sun, whether Phobos is on the disc, and whether a dust storm hides it. Absent, it is over.
    */
   phobos?: { sun: Vec3; on: boolean; dusty: boolean }
+  /** The way to Earth and whether it is out, while its picture is on the board (equipContext fills it in). */
+  earth?: { direction: Vec3; up: boolean }
   /** The onboard camera's position and unit view direction. Only shots with a frame need it. */
   view?: CameraView
   /** Percy is parked at a science stop, working. Only shots with roverWorking need it. */
@@ -545,10 +551,11 @@ function parseShot(raw: unknown, label: string, material?: string): ShotDef {
   }
   if (raw.frame !== undefined) {
     const frame = requireString(raw, 'frame', label)
-    if (frame !== roverSite && frame !== 'site' && frame !== 'none' && frame !== dustDevilFrame && frame !== phobosFrame) {
-      throw new Error(`${label}: "frame" must be "rover", "site", "${dustDevilFrame}", "${phobosFrame}" or "none"`)
+    if (frame !== roverSite && frame !== 'site' && frame !== 'none' && frame !== dustDevilFrame && frame !== phobosFrame && frame !== earthFrame) {
+      throw new Error(`${label}: "frame" must be "rover", "site", "${dustDevilFrame}", "${phobosFrame}", "${earthFrame}" or "none"`)
     }
     if (frame === phobosFrame && work?.kind !== 'film') throw new Error(`${label}: Phobos crosses the sun in a "film" step only`)
+    if (frame === earthFrame && (!shot.landed || shot.site !== undefined)) throw new Error(`${label}: Earth is photographed from the ground, wherever Ginny stands, so "landed" and no "site"`)
     if (frame === 'site' && shot.site === undefined) throw new Error(`${label}: "frame": "site" needs a "site"`)
     if (frame === dustDevilFrame && shot.site !== undefined) throw new Error(`${label}: the dust devil drifts, so no "site"`)
     if (frame !== 'none') shot.frame = frame
@@ -963,8 +970,10 @@ export function refreshAvailability(
     // Read through `next` so a chain of requirements opens in one pass in def order.
     if (lockReasons(def, next ?? states, roverStop, owned, finds).length > 0) continue
     // A rescue or a lasting event can open during a flight. A fleeting find waits until Ginny is
-    // down between jobs, including any pending file transfers and analyses.
-    if (def.urgent === 'fleeting' && (!landed || states.some((item) =>
+    // down between jobs, including any pending file transfers and analyses. The picture of Earth
+    // only waits for her to be down: it is taken from where she stands, in the middle of any job.
+    const anyJob = def.shots.some((shot) => shot.frame === earthFrame)
+    if (def.urgent === 'fleeting' && (!landed || !anyJob && states.some((item) =>
       (item.status === 'active' || item.status === 'captured') && !missionById(defs, item.id)?.urgent
     ))) continue
     if (open >= maxOpen) continue
@@ -1015,10 +1024,11 @@ export function expiresAt(def: MissionDef, state: MissionState, solSeconds: numb
   return lifeEnds(def, state, solSeconds)
 }
 
-/** The end of its short life, or of the crossing it waits for, whichever is first. */
+/** The end of its short life, or of the crossing or the evening it waits for, whichever is first. */
 function lifeEnds(def: MissionDef, state: MissionState, solSeconds: number): number | null {
   if (def.lifeSols == null || state.availableAt == null) return null
   const life = state.availableAt + def.lifeSols * solSeconds
+  if (def.shots.some((shot) => shot.frame === earthFrame)) return Math.min(life, nextEarthEvening(state.availableAt)?.end ?? life)
   if (!def.shots.some((shot) => shot.frame === phobosFrame)) return life
   return Math.min(life, nextCrossing(state.availableAt)?.end ?? life)
 }
@@ -1297,6 +1307,7 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   }
   if (shot.part) return judgePart(shot, shot.part, ctx)
   if (shot.frame === phobosFrame) return judgePhobos(ctx)
+  if (shot.frame === earthFrame) return judgeEarth(ctx)
   if (shot.frame) return judgeFrame(shot, ctx)
   return { ok: true }
 }
@@ -1312,13 +1323,29 @@ function judgePhobos(ctx: ShutterContext): ShotVerdict {
   if (!phobos) return { ok: false, reason: 'gone', message: 'Phobos has crossed the sun.' }
   if (phobos.dusty) return { ok: false, reason: 'hidden', message: 'The dust hides the sun.' }
   const { sun } = phobos
-  const cos = view ? view.dx * sun.x + view.dy * sun.y + view.dz * sun.z : -1
-  if (!view || zoomedOffAxis(Math.acos(Math.min(1, Math.max(-1, cos))), Math.max(1, view.zoom ?? 1)) > framing.halfAngle) {
+  if (!lookingAt(view, sun)) {
     return { ok: false, reason: 'not-in-frame', message: 'Point the camera at the sun.' }
   }
-  if (sunHidden(view, sun)) return { ok: false, reason: 'hidden', message: 'Hidden by terrain. Land in the sunlight.' }
+  if (skyHidden(view, sun)) return { ok: false, reason: 'hidden', message: 'Hidden by terrain. Land in the sunlight.' }
   if (!phobos.on) return { ok: false, reason: 'wait', message: 'Wait for Phobos.' }
   return { ok: true }
+}
+
+/** Earth in the evening sky: out, in the picture, and nothing in the way. */
+function judgeEarth(ctx: ShutterContext): ShotVerdict {
+  const { earth, view } = ctx
+  if (!earth) return { ok: false, reason: 'gone', message: 'Earth has set.' }
+  if (!earth.up) return { ok: false, reason: 'wait', message: 'Earth is not up yet.' }
+  if (!lookingAt(view, earth.direction)) return { ok: false, reason: 'not-in-frame', message: 'Point the camera at Earth, low in the west.' }
+  if (skyHidden(view, earth.direction)) return { ok: false, reason: 'hidden', message: 'Earth is behind a hill. Move to higher ground.' }
+  return { ok: true }
+}
+
+/** The camera has something in the sky properly in the picture. `direction` is a unit vector. */
+function lookingAt(view: CameraView | undefined, direction: Vec3): view is CameraView {
+  if (!view) return false
+  const cos = view.dx * direction.x + view.dy * direction.y + view.dz * direction.z
+  return zoomedOffAxis(Math.acos(Math.min(1, Math.max(-1, cos))), Math.max(1, view.zoom ?? 1)) <= framing.halfAngle
 }
 
 /** What to call each part of the crater's edge. */

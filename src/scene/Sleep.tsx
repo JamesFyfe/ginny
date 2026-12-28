@@ -133,6 +133,7 @@ const sleepingToward: Record<SleepGoal, string> = {
   analysis: "Sleeping until Percy's analysis is done",
   storm: 'Sleeping through the storm',
   crossing: 'Sleeping until Phobos is near the sun',
+  earth: 'Sleeping until Earth is up',
   install: 'Fitting the upgrade',
 }
 

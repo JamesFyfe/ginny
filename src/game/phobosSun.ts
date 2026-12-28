@@ -152,10 +152,10 @@ export function realSecondsUntil(crossing: SunCrossing, absSeconds: number): num
 }
 
 /**
- * The ground, or the lava tube's roof, stands between `from` and the sun. The line is followed
+ * The ground, or the lava tube's roof, stands between `from` and something in the sky (the sun, Earth). `sun` is the way to it. The line is followed
  * to where only something far off and very tall could still hide it.
  */
-export function sunHidden(from: { x: number; y: number; z: number }, sun: Vec3): boolean {
+export function skyHidden(from: { x: number; y: number; z: number }, sun: Vec3): boolean {
   if (sun.y <= 0) return true
   const flat = Math.hypot(sun.x, sun.z)
   // Straight up only the roof overhead matters: at least a few metres of ground are still checked.
