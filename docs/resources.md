@@ -74,7 +74,7 @@ Only a mission's sample is analysed after the hand-over (`missionTuning.analysis
 
 In the drone camera, **T** sets a waypoint where the camera points (up to 2 km, at most 3 at once). Coloured diamonds mark waypoints in both chase and drone views. Aim at a patch or up to 3 m past its edge to tag the deposit by material. It must be in sight and close enough to identify, or have a live scan label. Zoom extends the camera's identify range. T on a waypoint, or a click on it on the map, removes it. Taking the last sample removes the tag too.
 
-**G** names deposits in sight within scanner range. A thin dotted circle follows the edge of each sampling area. An arrow under the name points down to the centre. Both use the material’s scan colour. One label lasts longer and the map marks that patch ([upgrades.md](upgrades.md#resource-scanner)). Only tagged deposits appear on the compass. The Long-range scanner also outlines deposits in identify range.
+**G** names deposits in sight within scanner range. A thin dotted circle follows the edge of each sampling area. A small tick under the name points down to the centre. Both use the material’s scan colour. One label lasts longer and the map marks that patch ([upgrades.md](upgrades.md#resource-scanner)). Each find has a matching ring on the compass while highlighted. A tag replaces the ring with a waypoint that stays after the scan fades. The Long-range scanner also outlines deposits in identify range.
 
 On a deposit or mission sample, the HUD shows the F tip, or what is missing.
 

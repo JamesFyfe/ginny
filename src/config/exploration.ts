@@ -113,8 +113,9 @@ export const scannerTuning = {
   /** Fade at the end of each label's lifetime, in real seconds. */
   fadeSeconds: 6,
   flashFadeSeconds: 3,
-  /** Height of the name plate and its downward arrow in CSS pixels. */
-  labelPixels: 40,
+  /** Size and lift of the name and its small triangular tick in CSS pixels. */
+  labelPixels: 24,
+  labelLiftPixels: 16,
   pointerPixels: 9,
   /** The original mission marker, fitted to the sampling radius. Dimensions in metres. */
   outline: {

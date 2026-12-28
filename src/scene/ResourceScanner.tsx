@@ -111,6 +111,7 @@ function DepositMarker({ deposit, hit }: { deposit: Deposit; hit?: ScanHit }) {
   const at = depositSubject(deposit)
   const color = materialScanColour(deposit.material)
   const label = scanLabel(hit ? materialName(deposit.material) : '', color)
+  const lift = hit ? scannerTuning.labelLiftPixels / scannerTuning.labelPixels : 0
   const scanned = hit != null
   const outline = useMemo(() => scanned ? scanOutline(deposit) : null, [scanned, deposit])
   useEffect(() => () => outline?.dispose(), [outline])
@@ -150,7 +151,7 @@ function DepositMarker({ deposit, hit }: { deposit: Deposit; hit?: ScanHit }) {
           />
         </mesh>
       )}
-      <sprite ref={sprite} position={[at.x, at.y, at.z]} center={[0.5, 0]} renderOrder={22}>
+      <sprite ref={sprite} position={[at.x, at.y, at.z]} center={[0.5, -lift]} renderOrder={22}>
         <spriteMaterial map={label.texture} transparent depthTest={false} depthWrite={false} sizeAttenuation={false} fog={false} toneMapped={false} />
       </sprite>
     </group>

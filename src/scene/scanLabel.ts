@@ -1,11 +1,9 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
-import { scannerTuning } from '../config/exploration.ts'
 
 /** A small material-coloured pointer, with the name above it for a scan. */
 export type ScanLabel = { texture: CanvasTexture; aspect: number }
 
 const font = '500 42px ui-sans-serif, system-ui, sans-serif'
-// Draw at 4× so raising the name lengthens the arrow without scaling the text.
 const height = 68
 const pad = 20
 const pointer = 28
@@ -20,7 +18,7 @@ export function scanLabel(name: string, colour: string): ScanLabel {
   const ctx = canvas.getContext('2d')!
   ctx.font = font
   canvas.width = name ? Math.ceil(ctx.measureText(name).width) + pad * 2 : pointer * 2
-  canvas.height = name ? scannerTuning.labelPixels * 4 : pointer
+  canvas.height = name ? height + pointer : pointer
   if (name) {
     // Sizing the canvas resets its context.
     ctx.font = font
@@ -33,17 +31,10 @@ export function scanLabel(name: string, colour: string): ScanLabel {
     ctx.fillText(name, pad, height / 2 + 2)
   }
   const x = canvas.width / 2
-  const y = canvas.height - (name ? 36 : pointer)
-  const half = name ? 24 : 18
+  const y = canvas.height - pointer
   ctx.beginPath()
-  ctx.moveTo(x - half, y + 3)
-  if (name) {
-    ctx.lineTo(x - 4, y + 3)
-    ctx.lineTo(x - 4, height + 3)
-    ctx.lineTo(x + 4, height + 3)
-    ctx.lineTo(x + 4, y + 3)
-  }
-  ctx.lineTo(x + half, y + 3)
+  ctx.moveTo(x - 18, y + 3)
+  ctx.lineTo(x + 18, y + 3)
   ctx.lineTo(x, canvas.height - 3)
   ctx.closePath()
   ctx.lineJoin = 'round'

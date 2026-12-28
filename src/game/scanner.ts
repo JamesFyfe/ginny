@@ -75,7 +75,7 @@ export function pulseScanner(
   return { ok: true, range, hits, message }
 }
 
-/** "2 basalt sand and 1 clay in sight within 150 m. Marked: clay at 60 m". `hits` nearest first. */
+/** "2 basalt sand and 1 clay in sight within 125 m. Marked: clay at 60 m". `hits` nearest first. */
 export function scanSummary(hits: readonly ScanHit[], range: number, marked?: ScanHit): string {
   if (hits.length === 0 || !marked) return `no deposits in sight within ${formatScanRange(range)}`
   const counts = new Map<string, number>()

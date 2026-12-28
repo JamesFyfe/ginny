@@ -656,6 +656,21 @@ body {
   background: var(--ui-mission);
 }
 
+.compass-scan {
+  fill: rgba(0, 0, 0, 0.4);
+  stroke-width: 1.5;
+}
+
+.compass-key.scan::before {
+  content: '';
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border: 1.5px solid var(--scan);
+  border-radius: 50%;
+}
+
 /* Waypoints on tagged deposits: a dot on the rim and a legend line, each in its own colour (waypointTuning.colors). */
 .compass-waypoint {
   stroke: rgba(0, 0, 0, 0.55);

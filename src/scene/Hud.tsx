@@ -13,7 +13,7 @@ import { bearingTo } from '../game/compass.ts'
 import { airNow } from './air.ts'
 import { Compass, type CompassMark } from './Compass.tsx'
 import { scannerReady } from '../game/scanner.ts'
-import { realSeconds, useScanner, type ScanPulse } from './scanner.ts'
+import { realSeconds, scanCompassMarks, useScanner, type ScanPulse } from './scanner.ts'
 import { clockAt, formatLocalTime, sunAt, sunFactor } from '../game/time.ts'
 import { toneAt, toneClarity, toneHeard, toneKnown } from '../game/tone.ts'
 import { boostSecondsLeft } from '../game/boost.ts'
@@ -153,6 +153,7 @@ export function Hud() {
         craftHeadingDeg={hud.headingDeg}
         percy={percy}
         mission={missionMark(live, hud.craftX, hud.craftZ)}
+        scans={scanCompassMarks(scan, live, hud.craftX, hud.craftZ)}
         waypoints={waypointMarks(live, hud.craftX, hud.craftZ)}
         wind={airNow(storm, devilAirAt(live.missions, live.absSeconds, { x: hud.craftX, z: hud.craftZ }))}
       />
