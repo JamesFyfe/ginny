@@ -984,8 +984,8 @@ body {
   color: var(--ui-good);
 }
 
-.mission-pick + .mission-head {
-  margin-top: 12px;
+.mission-pick + div {
+  margin-top: 16px;
 }
 
 .mission-history-list .check.done,
