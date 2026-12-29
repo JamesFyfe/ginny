@@ -79,16 +79,23 @@ export const flightTuning = {
    */
   maxTilt: zeroClimbTilt,
   /**
-   * How far full stick leans her grows with speed, not with power: this share of maxTilt from a
-   * hover (about 20°), to all of it at fullTiltSpeed, m/s. Small corrections stay small, and a
-   * dash still gets the full lean.
+   * How far full stick leans her grows with her speed that way, not with power: pitch by her
+   * speed along her nose, roll by her speed sideways. It is this share of maxTilt from a hover
+   * (about 16°), to all of it at fullTiltSpeed, m/s. Small corrections and rolls stay small, and
+   * a dash still gets the full lean.
    */
-  hoverTiltShare: 0.54,
+  hoverTiltShare: 0.434,
   fullTiltSpeed: 8,
   /** Softens a part-held stick on a gamepad, as attitudeExpo does on the keyboard: held halfway she leans about a fifth as far as at full. */
   directExpo: 1.7,
-  /** On a gamepad: share of the auto-flare that is left. */
+  /** On a gamepad: hoverTiltShare (about 20°), since a stick can be held part of the way. */
+  directHoverTiltShare: 0.54,
+  /** On a gamepad: flareShare, flareLift, flareHeight, flareFullHeight and assistedDescentSlew. A trigger sets its own descent, so it gets half the help. */
   directFlare: 0.5,
+  directFlareLift: 0.3,
+  directFlareHeight: 10,
+  directFlareFullHeight: 8,
+  directDescentSlew: 3.2,
   /** On a gamepad: the trigger must be held this far down to cut the rotor. Held less, the rotor never drops below directRotorLeast, so it does not look or sound switched off. */
   directCutAt: 0.99,
   directRotorLeast: 0.6,
@@ -155,8 +162,8 @@ export const flightTuning = {
   assistedDescent: 1,
   /**
    * Above flareHeight a part-way power down sinks up to this fast, m/s. Below it the limit eases
-   * to assistedDescent by descentSlowHeight, braking at descentBrake, m/s²: about 5.5 m/s
-   * at 10 m, 4 m/s at 5 m.
+   * to assistedDescent by descentSlowHeight, braking at descentBrake, m/s²: about 6.5 m/s
+   * at 14 m, 4 m/s at 5 m.
    */
   assistedDescentMax: 14,
   descentSlowHeight: 0.5,
@@ -170,7 +177,8 @@ export const flightTuning = {
   descentCutRotor: 0.3,
   /** Metres above descentSlowHeight over which the quicker descent response below comes in. Lower, the gentle one lands her. */
   descentQuickSpan: 8,
-  assistedDescentSlew: 3.2,
+  /** Near the ground: how fast holding power down builds the descent, and letting go ends it, m/s². Quick enough that short taps keep her coming down. */
+  assistedDescentSlew: 5,
   /** Up high: how fast holding power down builds the descent, m/s², the rotor's rate toward it, per second, and the speed error it acts on, m/s. */
   descentQuickSlew: 7,
   descentQuickRate: 1.8,
@@ -183,9 +191,11 @@ export const flightTuning = {
    * for up to flareLiftSpan m/s. The flare starts below flareHeight, m, and the cushion is full
    * by flareFullHeight.
    */
-  flareLift: 0.6,
+  flareLift: 0.5,
   flareLiftSpan: 4,
-  flareHeight: 10,
+  /** Share of the flare's speed limit and quick catch that works. */
+  flareShare: 1,
+  flareHeight: 14,
   flareFullHeight: 8,
   /** How quickly releasing Shift arrests a descent, m/s². */
   assistedRecoverSlew: 3.5,
