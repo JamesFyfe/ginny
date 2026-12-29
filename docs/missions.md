@@ -69,7 +69,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | Stuck on the ramp | Rescue | The ramp, about half way up | `stuck-stair` | Built |
 | Dusty cameras | Rescue | Wherever Percy is when the first storm has passed, from the hills on | `dusty-cameras` | Built |
 | Dust devil | Fleeting | Drive from the crater toward the lake shore | `dust-devil` | Built |
-| A picture of home | Fleeting | Anywhere, late in the day, once The view from the butte is done | `earth-photo` | Built |
+| A picture of home | Fleeting | Anywhere, at dusk, once The view from the butte is done | `earth-photo` | Built |
 | Phobos crosses the sun | Fleeting | Anywhere, from the hot springs on (stop 8) | `phobos-sun` | Built |
 | A new crater | Lasting | South-west of Percy at the foot of the volcano, at night | `meteorite` | Built |
 | Storm front | Fleeting | Before the long exposed flights | `storm-front` | Planned |
@@ -78,9 +78,10 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 
 **A picture of home** (`src/game/earthSky.ts` finds Earth's evenings, `src/game/earthMission.ts` runs the mission, tuning `src/config/earthPhoto.ts`). A photo of Earth as an evening star, and the player's first reason to point the camera at the night sky.
 
-- **Opens** at about 17:00, some 3 real minutes before Earth shows, on the first evening after The view from the butte with Ginny landed. It never opens earlier in the day, so there is no day to wait or sleep through. It may open in the middle of a chain mission, unlike the other fleeting events: the picture is taken from where Ginny stands. Not with a storm, a rescue or another fleeting event about.
-- **Earth is up** from about 18:35, the sun 5° down, to about 19:55, Earth 5° up: nearly 3 real minutes.
-- **Sleep.** From when it opens, the only sleep on offer is "Sleep until Earth is up". Any other sleep ends when the mission opens. None is offered while Earth is up and the picture is not in.
+- **Opens** as Earth comes out, at about 18:35 with the sun 5° down, on the first evening after The view from the butte with Ginny landed. Landing later in the evening will do, with a real minute of Earth left. It may open in the middle of a chain mission, unlike the other fleeting events: the picture is taken from where Ginny stands. Not with a storm, a rescue or another fleeting event about.
+- **Earth sets** into the dust at about 19:55, 5° up: nearly 3 real minutes in all.
+- **Wakes Ginny.** Any sleep ends as it opens, and its card comes to the front of the board. No sleep is offered while Earth is up and the picture is not in.
+- **Not urgent to look at.** The card, the list and the toast say "Tonight" in pale blue (`tag` in the JSON), and the card says "Until 19:55" in place of "Gone in …".
 - **Missed**, it is locked again and opens the next evening, as often as it takes. Taken, it is done for good.
 
 **Phobos crosses the sun** (`src/game/phobosSun.ts` finds the crossings, `src/game/phobosMission.ts` runs the mission, tuning `src/config/phobosSun.ts`). Phobos passes in front of the sun every few sols, round midday, and a clip of it is the job.
@@ -234,7 +235,7 @@ One climb: the butte is the highest ground for a kilometre, and from its top the
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
 | The view from the butte | `butte-lookout` | Land on the summit; Photograph the canyon mouth |  | 30 |
-| A picture of home | `earth-photo` | **Urgent.** From the ground, Earth in the evening sky | find `earth-photo`, in the evening | 16 |
+| A picture of home | `earth-photo` | **Tonight.** From the ground, Earth in the evening sky | find `earth-photo`, in the evening | 16 |
 | Dusty cameras | `dusty-cameras` | **Urgent.** Hover over Percy's cameras; Photograph Percy from the front | find `dusty-cameras` | 0 |
 
 ## 3 · The crater: What is buried under the plain?

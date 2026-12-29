@@ -234,6 +234,8 @@ export type MissionDef = {
   insight: number
   /** Pinned at the top of the board: a rescue (holds Percy, no Insight), a fleeting event (short timer) or a lasting one (no timer). */
   urgent?: UrgentKind
+  /** What an urgent mission's card says in place of "Urgent", when it is a moment to enjoy and not a call for help. */
+  tag?: string
   /**
    * Fleeting events only: sols on the board before it expires unless every shot is in.
    * Counted from when the event opened it, started or not.
@@ -719,6 +721,7 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
     ...(sample ? { sample } : {}),
     ...(raw.ending ? { ending: true } : {}),
     ...(urgent ? { urgent } : {}),
+    ...tagOf(raw, where, urgent),
     ordered: raw.ordered === undefined ? true : raw.ordered,
     shots,
     insight: requireNumber(raw, 'insight', where),
@@ -763,6 +766,12 @@ function parseUrgent(raw: Record<string, unknown>, where: string): UrgentKind | 
     throw new Error(`${where}: a fleeting event needs a short "lifeSols"`)
   }
   return raw.urgent
+}
+
+function tagOf(raw: Record<string, unknown>, where: string, urgent: UrgentKind | undefined): Pick<MissionDef, 'tag'> {
+  if (raw.tag === undefined) return {}
+  if (!urgent) throw new Error(`${where}: "tag" stands in for "Urgent", so only an urgent mission has one`)
+  return { tag: requireString(raw, 'tag', where) }
 }
 
 function lifeOf(

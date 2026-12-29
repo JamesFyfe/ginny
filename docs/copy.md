@@ -8,7 +8,7 @@ Use this guide for all player-facing text, including missions, menus, the HUD, u
 - **Protect surprises.** Write from what the team knows now. Keep future storms, rescues and discoveries out of early copy, including titles, sample labels and hints. Give clear warnings when a hazard is present.
 - **Keep the science credible.** Distinguish observations from possible explanations. A trace of carbon is a finding. Whether life was present is a question.
 - **Use the unnamed science team for story text.** “We” can mean the team and “you” can mean the player. Only name NASA or JPL in factual contexts such as real mission history, credits or an affiliation disclaimer. Never imply endorsement or attribute fictional dialogue or findings to either organisation.
-- **Match the interface.** Start mission cards with the title. Only urgent events get an **Urgent** label above it. Omit location and chapter headings, including during free flight. Workshop cards show the full price in **Insight**. Leave out “X more” and keep the affordability highlight.
+- **Match the interface.** Start mission cards with the title. Only urgent events get an **Urgent** label above it; one that is a moment to enjoy, not a call for help, has its own (`tag`, “Tonight” on A picture of home) in a calmer colour. Omit location and chapter headings, including during free flight. Workshop cards show the full price in **Insight**. Leave out “X more” and keep the affordability highlight.
 - Never tell the player where we are on Mars or what time of year it is.
 
 ## Mission copy

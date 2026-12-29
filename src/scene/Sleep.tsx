@@ -144,7 +144,6 @@ const sleepingToward: Record<SleepGoal, string> = {
   parked: 'Sleeping while Percy drives',
   analysis: "Sleeping until Percy's analysis is done",
   crossing: 'Sleeping until Phobos is near the sun',
-  earth: 'Sleeping until Earth is up',
   install: 'Fitting the upgrade',
 }
 

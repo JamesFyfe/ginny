@@ -22,7 +22,7 @@ import {
 import { panelFactor } from './dust.ts'
 import { analysisEtaSeconds, canCollect } from './lab.ts'
 import { meteoriteFalling, waitForDark } from './meteorite.ts'
-import { earthTime, earthToShoot, earthWakeSeconds } from './earthMission.ts'
+import { earthWaiting } from './earthMission.ts'
 import { crossingTime, crossingToFilm, crossingWakeSeconds } from './phobosMission.ts'
 import { batteryFraction, stepBattery } from './power.ts'
 import { roverDrivePlan, roverNextPark, type CraftNearRover } from './rover.ts'
@@ -32,7 +32,7 @@ import { loadingCargo, waitsFor } from './winch.ts'
 
 export type SleepOffer = {
   goal: SleepGoal
-  /** Under the action, only when the player needs it to choose: when Phobos crosses, when Earth is up, or a charge that runs into tomorrow. */
+  /** Under the action, only when the player needs it to choose: when Phobos crosses, or a charge that runs into tomorrow. */
   note?: string
   /** The button: "Sleep until charged". */
   action: string
@@ -132,14 +132,8 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
     })
   }
 
-  // The picture of Earth is on the board: this sleep covers any other wait of the evening. While
-  // Earth is up there is something to look at, not to sleep through.
-  const evening = earthToShoot(campaign)
-  const untilEarth = earthWakeSeconds(campaign)
-  if (evening && untilEarth != null) {
-    if (untilEarth === 0 || !long(untilEarth)) return []
-    return [{ goal: 'earth', note: `Earth comes out at ${earthTime(evening)}`, action: 'Sleep until Earth is up', gameSeconds: untilEarth }]
-  }
+  // Earth is out and its picture is still to be taken.
+  if (earthWaiting(campaign)) return []
 
   // The mission on the board wants the night: until dark for its next step, or until morning for gear left out.
   const waits = waitsFor(campaign)
@@ -149,9 +143,9 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
     offers.push({ goal: 'dark', action: 'Sleep until dark', gameSeconds: untilDark })
   }
 
-  const lateHours = eveningOrNight(now)
+  const evening = eveningOrNight(now)
   const morning = sunriseWakeSeconds(now)
-  if (anytime || waits === 'morning' || (lateHours && long(morning))) {
+  if (anytime || waits === 'morning' || (evening && long(morning))) {
     offers.push({ goal: 'sunrise', action: 'Sleep until morning', gameSeconds: morning })
   }
 
@@ -183,7 +177,7 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
   }
 
   // At night the morning is the answer; a charge is offered by day, or on Percy's pad.
-  const charge = lateHours && offers.some((offer) => offer.goal === 'sunrise') && context.onPad !== true ? null : chargeEtaSeconds(campaign, context)
+  const charge = evening && offers.some((offer) => offer.goal === 'sunrise') && context.onPad !== true ? null : chargeEtaSeconds(campaign, context)
   if (charge != null && charge > 0 && long(charge)) {
     // Too low to fill before sunset: say so, since the sleep then runs into tomorrow.
     const full = clockAt(now + charge, timeTuning)

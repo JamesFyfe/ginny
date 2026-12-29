@@ -368,12 +368,13 @@
       "earth-photo"
     ],
     "urgent": "fleeting",
+    "tag": "Tonight",
     "lifeSols": 0.15,
-    "briefing": "Look west after sunset. Earth is the pale blue light above Venus, which is brighter. Ginny's camera shows their names.",
+    "briefing": "Look west. Earth is the pale blue light above Venus, which is brighter. Ginny's camera shows their names.",
     "objective": "From the ground, photograph Earth in the evening sky.",
     "shots": [
       {
-        "label": "Photograph Earth after sunset (C, then P)",
+        "label": "Photograph Earth (C, then P)",
         "frame": "earth",
         "landed": true,
         "fromPad": true,

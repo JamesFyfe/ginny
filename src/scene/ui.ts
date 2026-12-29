@@ -9,3 +9,9 @@ export function keepFlightKeys(event: { preventDefault(): void; target?: unknown
   if (target?.closest?.('input, select, textarea')) return
   event.preventDefault()
 }
+
+/** The class for an urgent mission's label or card, in the calmer colour when it has a tag of its own. Empty for any other. */
+export function urgentClass(def: { urgent?: unknown; tag?: string }, name: string): string {
+  if (!def.urgent) return ''
+  return def.tag ? `${name} calm` : name
+}

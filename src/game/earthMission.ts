@@ -1,14 +1,12 @@
 /**
- * The mission to photograph Earth (docs/missions.md, "A picture of home"): when it opens, when a
- * missed one comes back, and when a sleep ends for it. campaign.ts calls these.
+ * The mission to photograph Earth (docs/missions.md, "A picture of home"): when it opens, which
+ * wakes Ginny, and when a missed one comes back. campaign.ts calls these.
  */
 import { earthPhotoTuning } from '../config/earthPhoto.ts'
-import { timeTuning } from '../config/time.ts'
 import { conditionEvents } from '../config/urgent.ts'
 import type { Campaign } from './campaign.ts'
 import { earthDirection, earthUp, nextEarthEvening, type EarthEvening } from './earthSky.ts'
 import { isOpen, missionById, missions, takesShots, type MissionState, type ShutterContext } from './mission.ts'
-import { clockAt, formatLocalTime } from './time.ts'
 
 const tuning = earthPhotoTuning
 const event = conditionEvents.find((item) => item.when === 'earth-evening')
@@ -29,17 +27,6 @@ export function earthSubject(campaign: Sky): ShutterContext['earth'] {
   return { direction: earthDirection(campaign.absSeconds), up: earthUp(campaign.absSeconds) }
 }
 
-/** The local time Earth shows. */
-export function earthTime(evening: EarthEvening): string {
-  return formatLocalTime(clockAt(evening.start, timeTuning))
-}
-
-/** The find's words with the time put in. */
-export function earthNews(text: string, campaign: Pick<Campaign, 'missions'>): string {
-  const evening = earthToShoot(campaign)
-  return evening ? text.replace('{time}', earthTime(evening)) : text
-}
-
 /**
  * Locked, far enough along, no dust storm about, and no rescue or fleeting event to see to first.
  * Not once the last mission is on the board, as with storms.
@@ -54,27 +41,21 @@ function mayOpen(campaign: Pick<Campaign, 'missions' | 'rover' | 'storms'>): boo
   })
 }
 
-/** Late in the day, with Earth soon up or up for a while yet: the mission may open. */
+/** Earth is out, with time left to take the picture: the mission may open. */
 export function earthDue(campaign: Sky & Pick<Campaign, 'rover' | 'storms'>): boolean {
   if (!mayOpen(campaign)) return false
   const evening = nextEarthEvening(campaign.absSeconds)
-  return evening != null && campaign.absSeconds >= evening.start - tuning.lead && campaign.absSeconds <= evening.end - tuning.minLeft
+  return evening != null && campaign.absSeconds >= evening.start && campaign.absSeconds <= evening.end - tuning.minLeft
 }
 
-/** Game seconds until Earth shows for the mission on the board, 0 while it is up, or null with no picture to take. */
-export function earthWakeSeconds(campaign: Sky): number | null {
-  const evening = earthToShoot(campaign)
-  if (!evening || campaign.absSeconds >= evening.end) return null
-  const wait = evening.start - campaign.absSeconds
-  // Within a second is there: a sleep must not creep toward it in ever smaller steps.
-  return wait < 1 ? 0 : wait
+/** Earth is out and its picture is still to be taken: something to look at, not to sleep through. */
+export function earthWaiting(campaign: Sky): boolean {
+  return earthToShoot(campaign) != null && earthUp(campaign.absSeconds)
 }
 
-/** How far a sleep may run in one go: to Earth showing, or to when the mission could open. Infinity when neither is ahead. */
+/** How far a sleep may run in one go: to when the mission could open, which wakes her. Infinity when that is not ahead. */
 export function earthSleepReach(campaign: Sky & Pick<Campaign, 'rover' | 'storms'>): number {
-  const wake = earthWakeSeconds(campaign)
-  if (wake != null) return wake
   if (!mayOpen(campaign)) return Infinity
-  const opens = (nextEarthEvening(campaign.absSeconds)?.start ?? Infinity) - tuning.lead - campaign.absSeconds
+  const opens = (nextEarthEvening(campaign.absSeconds)?.start ?? Infinity) - campaign.absSeconds
   return opens > 0 ? opens + 1 : Infinity
 }
