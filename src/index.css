@@ -613,6 +613,10 @@ body {
   stroke: var(--ui-mission);
 }
 
+.compass-pip.devil {
+  stroke: var(--ui-urgent);
+}
+
 .compass-legend {
   display: flex;
   flex-direction: column;
@@ -640,7 +644,8 @@ body {
 }
 
 .compass-key.percy::before,
-.compass-key.goal::before {
+.compass-key.goal::before,
+.compass-key.devil::before {
   content: '';
   display: inline-block;
   width: 7px;
@@ -656,6 +661,10 @@ body {
 
 .compass-key.goal::before {
   background: var(--ui-mission);
+}
+
+.compass-key.devil::before {
+  background: var(--ui-urgent);
 }
 
 .compass-scan {

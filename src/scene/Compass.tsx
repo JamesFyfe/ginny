@@ -5,7 +5,7 @@ import { formatCompassDist } from '../game/finding.ts'
  * A heading-up compass. The top of the dial is where the camera is looking; the
  * card turns underneath. Ginny's craft mark turns to her nose. A blue tick
  * on the rim points at Percy when she is more than 5 m away, an orange one at the
- * board's mission target when it has a place to go, and a dot in its own colour
+ * board's mission target when it has a place to go, a pink one at the dust devil while it lasts, and a dot in its own colour
  * at each waypoint. Hollow rings follow active scans. Mission distance is coarse. The pip hides once Ginny
  * is inside the search area.
  */
@@ -24,6 +24,8 @@ type CompassProps = {
   /** Null when Ginny is close enough that the mark would only clutter the dial. */
   percy: CompassMark | null
   mission: CompassMark | null
+  /** The dust devil, while there is one. */
+  devil: CompassMark | null
   /** Waypoints, each in its colour, with a short name. */
   waypoints?: readonly (CompassMark & { color: string; label: string })[]
   /** All highlighted deposits on the dial, only the longer-lived one in the legend. */
@@ -60,7 +62,7 @@ function Pip({ mark, heading, className }: { mark: CompassMark; heading: number;
   return <line className={className} x1={inner.x} y1={inner.y} x2={outer.x} y2={outer.y} />
 }
 
-export function Compass({ headingDeg, craftHeadingDeg, percy, mission, waypoints = [], scans = [], wind }: CompassProps) {
+export function Compass({ headingDeg, craftHeadingDeg, percy, mission, devil, waypoints = [], scans = [], wind }: CompassProps) {
   const marked = scans.find((scan) => scan.marked)
   const heading = ((headingDeg % 360) + 360) % 360
   const craftTurn = ((((craftHeadingDeg - heading) % 360) + 360) % 360)
@@ -103,6 +105,7 @@ export function Compass({ headingDeg, craftHeadingDeg, percy, mission, waypoints
           return <circle key={index} className="compass-waypoint" cx={at.x} cy={at.y} r={3.2} style={{ fill: mark.color }} />
         })}
         {mission ? <Pip mark={mission} heading={heading} className="compass-pip goal" /> : null}
+        {devil ? <Pip mark={devil} heading={heading} className="compass-pip devil" /> : null}
         {percy ? <Pip mark={percy} heading={heading} className="compass-pip percy" /> : null}
         {/* Ginny in the middle, nose along her heading, and the lubber mark for the camera. */}
         <polygon
@@ -118,6 +121,7 @@ export function Compass({ headingDeg, craftHeadingDeg, percy, mission, waypoints
         </span>
         {percy ? <span className="compass-key percy">Percy {formatMetres(percy.metres)}</span> : null}
         {mission ? <span className="compass-key goal">Mission {formatCompassDist(mission.metres)}</span> : null}
+        {devil ? <span className="compass-key devil">Dust devil {formatCompassDist(devil.metres)}</span> : null}
         {waypoints.map((mark, index) => (
           <span key={index} className="compass-key waypoint" style={{ ['--waypoint' as string]: mark.color }}>
             {mark.label} {formatMetres(mark.metres)}

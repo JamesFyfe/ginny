@@ -8,6 +8,8 @@ import { dustDevilTuning } from '../config/urgent.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { timeTuning } from '../config/time.ts'
 import { gustTuning, windTuning } from '../config/wind.ts'
+import { compass, formatBriefingDist } from './briefing.ts'
+import { bearingTo } from './compass.ts'
 import { devilPathAt, devilTravelled } from './devilPath.ts'
 import type { FlightConfig, FlightState } from './flight.ts'
 import { missionById, missions, type CameraView, type MissionState } from './mission.ts'
@@ -80,6 +82,22 @@ function devilCourse(
   if (!(life > 0) || age < 0) return null
   const at = devilPathAt(Math.min(1, age / life), route, tuning)
   return at && { ...at, age, life }
+}
+
+/**
+ * The mission's briefing with `{devil}` filled in: about how far off it is and which way, from
+ * Percy, as "200 metres south". It moves, so this is worked out as the card is shown. With no
+ * devil any more, the sentence goes.
+ */
+export function devilBriefing(text: string, devil: Pick<DustDevil, 'x' | 'z'> | null, rover: { x: number; z: number }): string {
+  if (!text.includes('{devil}')) return text
+  if (!devil) return text.replace(/[^.]*\{devil\}[^.]*\.\s*/, '')
+  return text.replace('{devil}', `${formatBriefingDist(Math.hypot(devil.x - rover.x, devil.z - rover.z))} ${compass(rover, devil)}`)
+}
+
+/** The compass's mark on it while it lasts: which way its foot is from (x, z), and how far. */
+export function devilMark(devil: Pick<DustDevil, 'x' | 'z'> | null, x: number, z: number): { bearing: number; metres: number } | null {
+  return devil && { bearing: bearingTo(x, z, devil.x, devil.z), metres: Math.hypot(devil.x - x, devil.z - z) }
 }
 
 /** Metres of track it has left so far, 0 before it forms. The track stays when it is gone. */

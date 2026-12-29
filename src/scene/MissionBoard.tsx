@@ -44,7 +44,7 @@ import { creditedPhoto, type PhotoRecord } from '../game/savedPhoto.ts'
 import { useGallery } from '../state/gallery.ts'
 import { formatCompassDist } from '../game/finding.ts'
 import { bearingTo, compassPoint } from '../game/compass.ts'
-import { dustDevilAt, dustDevilSubject } from '../game/dustDevil.ts'
+import { devilBriefing, dustDevilAt, dustDevilSubject } from '../game/dustDevil.ts'
 import { useSandbox, workshopUpgrades } from '../state/sandbox.ts'
 import { linkBytesPerSecond, signalBars, signalMaxBars, transferRemainingSeconds } from '../game/transfer.ts'
 import { maxZoomFor, powerFor, radioFor, scanRangeFor } from '../game/upgrades.ts'
@@ -386,7 +386,9 @@ function MissionCard({
         <h2>{def.title}</h2>
       </header>
       <MissionWhy id={def.id} />
-      {def.briefing && <p className="mission-brief">{words(def.briefing)}</p>}
+      {def.briefing && (
+        <p className="mission-brief">{words(devilBriefing(def.briefing, dustDevilAt(live.missions, live.absSeconds), roverPose(live.rover)))}</p>
+      )}
       {def.urgent === 'rescue' ? <p className="mission-expiry">Percy will wait. No time limit.</p> : null}
       {def.urgent === 'lasting' ? <p className="mission-expiry">No time limit.</p> : null}
       {expiry != null ? (

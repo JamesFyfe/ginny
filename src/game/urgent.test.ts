@@ -22,7 +22,7 @@ import {
   type Campaign,
   type SleepRun,
 } from './campaign.ts'
-import { devilDistance, devilLean, devilTrackMetres, dustDevilAt, dustDevilSubject, dustDevilWind, insideDustDevil, throwFromDevil, withDustDevil } from './dustDevil.ts'
+import { devilBriefing, devilDistance, devilLean, devilMark, devilTrackMetres, dustDevilAt, dustDevilSubject, dustDevilWind, insideDustDevil, throwFromDevil, withDustDevil } from './dustDevil.ts'
 import { devilLine } from './devilPath.ts'
 import { createFlightState, flightFixedDt, stepFlight, zeroFlightInput, type FlightConfig } from './flight.ts'
 import {
@@ -511,6 +511,17 @@ describe('The dust devil', () => {
     const parked = createFlightState()
     expect(throwFromDevil(devil, parked, 0)).toBe(false)
     expect(parked.velocity).toEqual({ x: 0, y: 0, z: 0 })
+  })
+
+  it('is on the compass and in its briefing, wherever it has got to, for as long as it lasts', () => {
+    const def = missionById(missions, 'dust-devil')!
+    const devil = { x: 0, z: 210 }
+    expect(devilBriefing(def.briefing!, devil, { x: 0, z: 0 })).toContain('about 200 metres south of Percy.')
+    expect(devilBriefing(def.briefing!, devil, { x: 400, z: 210 })).toContain('about 400 metres west of Percy.')
+    expect(devilBriefing(def.briefing!, null, { x: 0, z: 0 })).toBe('Film from a safe distance. The column will throw Ginny if you fly into it.')
+    expect(devilMark(devil, 0, 0)).toEqual({ bearing: 180, metres: 210 })
+    expect(devilMark(null, 0, 0)).toBeNull()
+    for (const other of missions) if (other.id !== def.id) expect(other.briefing ?? '').not.toContain('{')
   })
 
   it('is heard from the side of its column, wherever that leans to', () => {

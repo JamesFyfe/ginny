@@ -7,7 +7,7 @@ import { focusedSearchArea, searchMark } from '../game/finding.ts'
 import { focusedMission, missions } from '../game/mission.ts'
 import { roverActivity, roverParkEtaSeconds, roverPose } from '../game/rover.ts'
 import { roverScienceText } from '../config/rover.ts'
-import { devilAirAt } from '../game/dustDevil.ts'
+import { devilAirAt, devilMark, dustDevilAt } from '../game/dustDevil.ts'
 import { percyWaitsOut, stormSunlight } from '../game/storm.ts'
 import { bearingTo } from '../game/compass.ts'
 import { airNow } from './air.ts'
@@ -152,6 +152,7 @@ export function Hud() {
         headingDeg={hud.cameraHeadingDeg}
         craftHeadingDeg={hud.headingDeg}
         percy={percy}
+        devil={devilMark(dustDevilAt(live.missions, live.absSeconds), hud.craftX, hud.craftZ)}
         mission={missionMark(live, hud.craftX, hud.craftZ)}
         scans={scanCompassMarks(scan, live, hud.craftX, hud.craftZ)}
         waypoints={waypointMarks(live, hud.craftX, hud.craftZ)}

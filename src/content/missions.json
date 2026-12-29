@@ -543,7 +543,7 @@
     "urgent": "fleeting",
     "lifeSols": 0.1,
     "ordered": false,
-    "briefing": "Film from a safe distance. The column will throw Ginny if you fly into it.",
+    "briefing": "Look for it about {devil} of Percy. Film from a safe distance. The column will throw Ginny if you fly into it.",
     "objective": "Film the dust devil.",
     "shots": [
       {

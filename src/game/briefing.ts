@@ -10,6 +10,8 @@
  *                    waits, also work as a or b)
  *   {dir:a>b}        direction from a to b
  *
+ * `{devil}` is not filled in here: the dust devil moves (devilBriefing in dustDevil.ts).
+ *
  * Distances match the compass: nearest 100 m above 300 m, nearest 50 m from
  * 50–300 m, and `<50 metres` inside 50 m. Direction is an eight-point compass word.
  */

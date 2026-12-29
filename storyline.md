@@ -551,7 +551,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Why:** We saw the tracks near the landing site. Now we can watch a dust devil at work. Where does the dust rise fastest?
 
-**Briefing:** Film from a safe distance. The column will throw Ginny if you fly into it.
+**Briefing:** Look for it about 200 metres south-west of Percy. (The distance and direction follow the dust devil.) Film from a safe distance. The column will throw Ginny if you fly into it.
 
 **Steps:**
 
