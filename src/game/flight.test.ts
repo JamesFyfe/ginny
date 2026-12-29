@@ -283,18 +283,33 @@ describe('speed and power targets', () => {
     expect(groundSpeed(flatOut)).toBeLessThan(20)
   })
 
-  it('turns full power into speed, not height, at full tilt', () => {
+  it('holds its height on full stick alone, through a run and after full power is let go', () => {
+    const start = flying({ position: { x: 0, y: 100, z: 0 } })
+    for (const seconds of [5, 20]) {
+      expect(Math.abs(simulateFlight(start, forward(-1, 0), seconds, calm(), flat).position.y - 100)).toBeLessThan(3)
+    }
+    expect(Math.abs(settle(forward(-1, 0)).position.y - 100)).toBeLessThan(10)
+    const fast = simulateFlight(start, forward(-1, 1), 20, calm(), flat)
+    const eased = simulateFlight(fast, forward(-1, 0), 5, calm(), flat)
+    expect(simulateFlight(eased, forward(-1, 0), 20, calm(), flat).position.y).toBeGreaterThan(eased.position.y - 5)
+  })
+
+  it('turns full power into speed more than height at full stick', () => {
     const flatOut = settle(forward(-1, 1))
     expect(flatOut.rotorSpeed).toBeCloseTo(flightTuning.climbRotorMax, 2)
-    expect(Math.abs(flatOut.velocity.y)).toBeLessThan(0.2)
-    expect(Math.abs(flatOut.position.y - 100)).toBeLessThan(3)
+    // Leaning less at first, she gains a little height getting up to speed, and floats on gently.
+    expect(flatOut.velocity.y).toBeGreaterThan(0)
+    expect(flatOut.velocity.y).toBeLessThan(2)
+  })
+
+  it('is as fast on full stick alone as with full power', () => {
+    expect(groundSpeed(settle(forward(-1, 0)))).toBeGreaterThan(groundSpeed(settle(forward(-1, 1))) - 0.5)
   })
 
   it('slows smoothly with less tilt, with no hard cap', () => {
     const fullStick = groundSpeed(settle(forward(-1, 0)))
     const halfStick = groundSpeed(settle(forward(-0.5, 0)))
     expect(halfStick).toBeLessThan(fullStick - 3)
-    expect(fullStick).toBeLessThan(groundSpeed(settle(forward(-1, 1))) - 2)
     const slow = length(speedDrag({ x: 0, y: 0, z: -9 }, flightTuning))
     const fast = length(speedDrag({ x: 0, y: 0, z: -18 }, flightTuning))
     expect(fast).toBeCloseTo(slow * 4, 6)
@@ -305,7 +320,7 @@ describe('speed and power targets', () => {
   })
 
   it('draws about 1.1× hover at a 10–12 m/s cruise', () => {
-    const cruise = settle(forward(-0.75, 0))
+    const cruise = settle(forward(-0.53, 0))
     expect(groundSpeed(cruise)).toBeGreaterThan(10)
     expect(groundSpeed(cruise)).toBeLessThan(12)
     expect(drawRatio(cruise)).toBeGreaterThan(1.05)
@@ -688,7 +703,7 @@ describe('assisted flight', () => {
     expect(next.collective).toBeLessThanOrEqual(flightTuning.descentRotorMax + 1e-6)
   })
 
-  it('never passes 90% hands off or 80% holding power down, however fast she falls', () => {
+  it('never passes 90% hands off and level or 80% holding power down, however fast she falls', () => {
     for (const fall of [0, 3.4, 8, 16]) {
       for (const y of [6, 30, 120]) {
         for (const [collective, most] of [[0, flightTuning.hoverRotorMax], [-1, flightTuning.descentRotorMax]] as const) {
@@ -699,7 +714,7 @@ describe('assisted flight', () => {
               state = stepFlight(state, { ...assisted, pitch, collective }, flightFixedDt, calm(), terrain)
               highest = Math.max(highest, state.rotorSpeed)
             }
-            expect(highest, `falling ${fall} at ${y} m, stick ${collective}`).toBeLessThanOrEqual(most + 1e-6)
+            expect(highest, `falling ${fall} at ${y} m, power ${collective}, stick ${pitch}`).toBeLessThanOrEqual((pitch !== 0 && collective === 0 ? 1 : most) + 1e-6)
           }
         }
       }
@@ -754,14 +769,10 @@ describe('assisted flight', () => {
     expect(after(60).velocity.y).toBeLessThan(after(8).velocity.y - 0.3)
   })
 
-  it('eases the lean back over about a second when power up is let go with the stick held', () => {
-    const config = calm()
-    const fast = simulateFlight(flying({ position: { x: 0, y: 140, z: 0 } }), { ...assisted, pitch: -1, collective: 1 }, 1.5, config, terrain)
-    const lean = (seconds: number) => -simulateFlight(fast, { ...assisted, pitch: -1 }, seconds, config, terrain).pitch
-    const hover = config.maxTilt * config.hoverTiltShare
-    expect(lean(0)).toBeCloseTo(config.maxTilt, 2)
-    expect(lean(0.4)).toBeGreaterThan(hover + 0.1)
-    expect(lean(2)).toBeCloseTo(hover, 2)
+  it('leans as far whether power is up, off or down', () => {
+    const moving = flying({ position: { x: 0, y: 140, z: 0 }, velocity: { x: 0, y: 0, z: -10 } })
+    const lean = (collective: number) => simulateFlight(moving, { ...assisted, pitch: -1, collective }, 1.2, calm(), terrain).pitch
+    for (const collective of [1, -1]) expect(lean(collective), `power ${collective}`).toBeCloseTo(lean(0), 1)
   })
 
   it('crashes with power down held to the ground from any real height, and not from a low hover', () => {
@@ -916,7 +927,7 @@ describe('assisted flight', () => {
     expect(next.crashReason).not.toBe('none')
   })
 
-  it('levels slowly and swings past flat after the stick is released', () => {
+  it('levels unhurriedly after the stick is released, and does not swing past flat', () => {
     const config = calm()
     const pitched = simulateFlight(
       flying({ velocity: { x: 0, y: 0, z: -6 } }),
@@ -936,10 +947,8 @@ describe('assisted flight', () => {
       state = stepFlight(state, assisted, flightFixedDt, config, terrain)
       if (state.pitch > highest) highest = state.pitch
     }
-    // The swing starts from the no-power stick tilt, so measure it against that.
-    const released = config.maxTilt * config.hoverTiltShare
-    expect(highest).toBeGreaterThan(released * 0.114)
-    expect(highest).toBeLessThan(released * 0.229)
+    expect(highest).toBeLessThan(0.01)
+    expect(state.pitch).toBeGreaterThan(-0.01)
   })
 
   it('does not swing far past level after a quick pitch or yaw tap', () => {
@@ -1009,17 +1018,14 @@ describe('assisted flight', () => {
     expect(flicked.collective).toBe(0)
   })
 
-  it('tilts furthest with power up, less at hover, least with power down', () => {
+  it('leans gently from a hover, and further the faster she goes', () => {
     const config = calm()
-    const start = flying({ position: { x: 0, y: 140, z: 0 } })
-    const settle = (collective: number) =>
-      simulateFlight(start, { ...assisted, pitch: -1, collective }, 1.2, config, terrain).pitch
-    const up = settle(1)
-    const hover = settle(0)
-    const down = settle(-1)
-    expect(up).toBeCloseTo(-config.maxTilt, 2)
-    expect(hover).toBeCloseTo(-config.maxTilt * config.hoverTiltShare, 2)
-    expect(down).toBeCloseTo(-config.maxTilt * config.descentTiltShare, 2)
+    const start = flying({ position: { x: 0, y: 200, z: 0 } })
+    const hold = (seconds: number) => (-simulateFlight(start, { ...assisted, pitch: -1 }, seconds, config, terrain).pitch * 180) / Math.PI
+    expect(hold(0.8)).toBeGreaterThan(18)
+    expect(hold(0.8)).toBeLessThan(22)
+    expect(hold(3)).toBeGreaterThan(hold(0.8) + 4)
+    expect(hold(8)).toBeCloseTo((config.maxTilt * 180) / Math.PI, 0)
   })
 
   it('carries a yaw a little further after the stick is released', () => {
@@ -1036,7 +1042,7 @@ describe('assisted flight', () => {
     const config = calm()
     const start = flying({ position: { x: 0, y: 60, z: 0 } })
     const pitched = simulateFlight(start, { ...assisted, pitch: -1 }, 1.3, config, terrain)
-    const unassisted = simulateFlight(start, { ...assisted, pitch: -1 }, 1.3, { ...config, tiltLiftAssist: 0 }, terrain)
+    const unassisted = simulateFlight(start, { ...assisted, pitch: -1 }, 1.3, { ...config, tiltLiftAssist: 0, tiltSinkGain: 0 }, terrain)
     expect(pitched.collective).toBeGreaterThan(start.collective + 0.005)
     expect(unassisted.collective).toBeCloseTo(start.collective, 2)
     expect(pitched.velocity.y).toBeLessThan(0)
@@ -1058,7 +1064,7 @@ describe('assisted flight', () => {
     expect(Math.cos(config.maxTilt) * climbThrustToWeight(config)).toBeGreaterThanOrEqual(1 - 1e-9)
     const input = { ...assisted, pitch: -1, collective: 1 }
     const settled = simulateFlight(
-      flying({ collective: 1, rotorSpeed: 1, position: { x: 0, y: 140, z: 0 } }),
+      flying({ collective: 1, rotorSpeed: 1, position: { x: 0, y: 140, z: 0 }, velocity: { x: 0, y: 0, z: -10 } }),
       input,
       1.15,
       config,
@@ -1110,10 +1116,15 @@ describe('assisted flight on a gamepad', () => {
     }
   })
 
-  it('loses height at full tilt on anything less than full power', () => {
-    const lost = [1, 0.7, 0.3, 0, -0.3].map((collective) => 200 - fly({ pitch: -1, collective }, 200, 6, cruise).position.y)
-    expect(Math.abs(lost[0])).toBeLessThan(0.5)
-    for (let i = 1; i < lost.length; i += 1) expect(lost[i]).toBeGreaterThan(lost[i - 1] + 1)
+  it('holds height at full stick however little power is held, and flies the same as the keyboard', () => {
+    for (const collective of [0, 0.1, 0.3, 0.7, 1]) {
+      const low = 200 - fly({ pitch: -1, collective }, 200, 15).position.y
+      expect(low, `power ${collective}`).toBeLessThan(2)
+    }
+    const pad = fly({ pitch: -1 }, 200, 10)
+    const keys = fly({ pitch: -1, direct: false }, 200, 10)
+    expect(pad.position.y).toBeCloseTo(keys.position.y, 6)
+    expect(pad.position.z).toBeCloseTo(keys.position.z, 6)
   })
 
   it('has about half the flare: let go low, she is slowed less than on the keyboard and more than with none', () => {
