@@ -9,7 +9,7 @@ import { soundTuning } from '../config/sound.ts'
 import { timeTuning } from '../config/time.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { play, secondsSinceShot, setMusicScene, setWorldMix, silenceWorld } from '../audio/engine.ts'
-import { stormMix, armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, toneMix, winchMix, windMix, windStrength } from '../audio/mix.ts'
+import { stormMix, armMix, batteryAlert, devilMix, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, toneMix, winchMix, windMix, windStrength } from '../audio/mix.ts'
 import { moodAt, motionLevel } from '../audio/score.ts'
 import type { FlightState } from '../game/flight.ts'
 import { batteryFraction } from '../game/power.ts'
@@ -21,7 +21,7 @@ import { powerConfigFor } from '../game/upgrades.ts'
 import { clamp } from '../game/vec.ts'
 import { currentStorm, pressingStorm } from '../game/campaign.ts'
 import { stormTuning } from '../config/storm.ts'
-import { devilAirAt } from '../game/dustDevil.ts'
+import { devilAirAt, devilDistance, dustDevilAt } from '../game/dustDevil.ts'
 import { gustAt, gustWind } from '../game/gusts.ts'
 import { windAt, windHeightFactor } from '../game/wind.ts'
 import { useCampaign } from '../state/campaign.ts'
@@ -225,6 +225,11 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     const nearness = storm ? Math.max(storm.strength, 0.35 * storm.haze, storm.age < stormTuning.leadSeconds ? 0.35 * (storm.age / stormTuning.leadSeconds) ** 3 : 0) : 0
     const swell = storm ? (airAt(live.absSeconds, storm).speed - stormTuning.speed) / stormTuning.gustSpeed : 0
 
+    // The dust devil roars, from the side of the view it is on.
+    const devil = dustDevilAt(live.missions, live.absSeconds)
+    const [rightX, , rightZ] = camera.matrixWorld.elements
+    const devilRight = devil ? ((devil.x - at.x) * rightX + (devil.z - at.z) * rightZ) / Math.max(1, Math.hypot(devil.x - at.x, devil.z - at.z)) : 0
+
     // The tone on the radio, once Percy has found it: louder with the view on it, drowned by the rotors.
     m.toneAt += step
     m.toneParked = rotorSpeed > 0 ? 0 : m.toneParked + step
@@ -234,6 +239,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     setWorldMix({
       rotor: rotorMix(rotorSpeed, load, craftDistance),
       wind: stormMix(windMix(windFelt, gust), nearness, storm?.phase === 'overhead' ? swell : 0),
+      devil: devil ? devilMix(devilDistance(devil, at), devil.strength, devilRight) : devilMix(Infinity, 0, 0),
       drive: m.roverMoving > 0 ? rt.drive * roverNear : 0,
       arm: armMix(Math.max(roverLive.armSpeed, roverLive.padSpeed), roverListener),
       puff: puffing ? rt.puff * roverNear : 0,

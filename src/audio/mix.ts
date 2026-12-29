@@ -93,6 +93,23 @@ export function stormMix(breeze: WindMix, strength: number, swell: number, tunin
   }
 }
 
+export type DevilMix = { level: number; hz: number; pan: number }
+
+/**
+ * The dust devil's roar from the metres to its column, its `strength` as it builds up and
+ * breaks up (0..1), and how far to the right of the view it is (-1..1).
+ */
+export function devilMix(metres: number, strength: number, right: number, tuning: SoundTuning['devil'] = soundTuning.devil): DevilMix {
+  const away = clamp((metres - tuning.near) / (tuning.reach - tuning.near), 0, 1)
+  const close = (1 - away) ** tuning.falloff
+  return {
+    level: tuning.gain * close * clamp(strength, 0, 1),
+    hz: tuning.farHz * (tuning.nearHz / tuning.farHz) ** close,
+    // Close by it is all round her.
+    pan: 0.7 * clamp(right, -1, 1) * Math.min(1, Math.max(0, metres) / 25),
+  }
+}
+
 export type ArmMix = { level: number; hz: number }
 
 /**

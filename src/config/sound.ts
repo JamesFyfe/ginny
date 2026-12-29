@@ -66,6 +66,31 @@ export const soundTuning = {
     stormHz: 950,
   },
 
+  /**
+   * The dust devil roars without a break, in uneven gusts, louder and brighter the nearer it
+   * is. It is the loudest thing around: well over the rotors when Ginny is close.
+   */
+  devil: {
+    /** Level right beside the column. */
+    gain: 0.9,
+    /** The roar and the gust that throws Ginny are squeezed under this together, so they are loud without crackling. */
+    ceiling: 0.85,
+    /** Full within this many metres of the column's side, and gone at `reach`. A higher `falloff` drops sooner. */
+    near: 12,
+    reach: 320,
+    falloff: 2,
+    /** The roar's low-pass, Hz: a far rumble, and beside it. */
+    farHz: 220,
+    nearHz: 1100,
+    /** How far slow gusts and quick flutter swing its level, and slow gusts its brightness, as shares. */
+    gusts: 0.4,
+    flutter: 0.25,
+    brighten: 0.5,
+    /** How much of the wind's hollow howl is in it, and round what pitch, Hz. */
+    howl: 0.5,
+    howlHz: 420,
+  },
+
   rover: {
     /**
      * Wheels on sand while Percy is moving: a soft rolling rumble with sand grains crunching
@@ -160,7 +185,7 @@ export const soundTuning = {
     sleep: 0.2,
     impact: 0.9,
     boost: 0.22,
-    thrown: 0.5,
+    thrown: 1.5,
     toggle: 0.09,
     waypoint: 0.13,
     waypointOff: 0.07,

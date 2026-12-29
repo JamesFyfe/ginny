@@ -172,6 +172,15 @@ export function withDustDevil(flight: FlightConfig, gust: { x: number; z: number
   }
 }
 
+/** Metres from (x, y, z) to the side of the column at about that height, 0 inside it. */
+export function devilDistance(devil: DustDevil, at: { x: number; y: number; z: number }, tuning: Tuning = dustDevilTuning): number {
+  const agl = at.y - terrainHeight(devil.x, devil.z, terrainTuning)
+  const up = Math.min(tuning.height, Math.max(0, agl))
+  const lean = devilLean(devil, up, tuning)
+  const radius = tuning.coreRadius + (tuning.topRadius - tuning.coreRadius) * (up / tuning.height)
+  return Math.hypot(Math.max(0, Math.hypot(at.x - devil.x - lean.x, at.z - devil.z - lean.z) - radius), agl - up)
+}
+
 /** Inside the column, `agl` metres up, where it leans to at that height. */
 export function insideDustDevil(devil: DustDevil | null, x: number, z: number, agl: number, tuning: Tuning = dustDevilTuning): boolean {
   if (!devil || devil.strength < tuning.throw.minStrength) return false

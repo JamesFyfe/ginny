@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { soundTuning } from '../config/sound.ts'
-import { armMix, batteryAlert, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, toneMix, winchMix, windMix, windStrength } from './mix.ts'
+import { armMix, batteryAlert, devilMix, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, toneMix, winchMix, windMix, windStrength } from './mix.ts'
 
 describe('distanceGain', () => {
   it('is full inside the reference distance and falls off past it', () => {
@@ -110,6 +110,25 @@ describe('mastMix', () => {
 })
 
 
+
+describe('devilMix', () => {
+  const { gain, near, reach } = soundTuning.devil
+
+  it('is loudest beside the column, falls off all the way out, and is silent past its reach', () => {
+    expect(devilMix(0, 1, 0).level).toBe(gain)
+    expect(devilMix(near, 1, 0).level).toBe(gain)
+    for (const [closer, farther] of [[near, 40], [40, 100], [100, 200]]) expect(devilMix(closer, 1, 0).level).toBeGreaterThan(devilMix(farther, 1, 0).level)
+    expect(devilMix(reach, 1, 0).level).toBe(0)
+    expect(devilMix(Infinity, 0, 0)).toMatchObject({ level: 0, pan: 0 })
+  })
+
+  it('is brighter close by, fades with the column, and comes from its side of the view', () => {
+    expect(devilMix(20, 1, 0).hz).toBeGreaterThan(devilMix(200, 1, 0).hz * 2)
+    expect(devilMix(20, 0.5, 0).level).toBeCloseTo(devilMix(20, 1, 0).level / 2)
+    expect(devilMix(80, 1, 1).pan).toBeGreaterThan(0.5)
+    expect(Math.abs(devilMix(0, 1, 1).pan)).toBe(0)
+  })
+})
 
 describe('winchMix', () => {
   it('is silent with the drum still, rises with its speed, and labours lifting a load', () => {

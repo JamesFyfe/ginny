@@ -22,7 +22,7 @@ import {
   type Campaign,
   type SleepRun,
 } from './campaign.ts'
-import { devilLean, devilTrackMetres, dustDevilAt, dustDevilSubject, dustDevilWind, insideDustDevil, throwFromDevil, withDustDevil } from './dustDevil.ts'
+import { devilDistance, devilLean, devilTrackMetres, dustDevilAt, dustDevilSubject, dustDevilWind, insideDustDevil, throwFromDevil, withDustDevil } from './dustDevil.ts'
 import { devilLine } from './devilPath.ts'
 import { createFlightState, flightFixedDt, stepFlight, zeroFlightInput, type FlightConfig } from './flight.ts'
 import {
@@ -511,6 +511,19 @@ describe('The dust devil', () => {
     const parked = createFlightState()
     expect(throwFromDevil(devil, parked, 0)).toBe(false)
     expect(parked.velocity).toEqual({ x: 0, y: 0, z: 0 })
+  })
+
+  it('is heard from the side of its column, wherever that leans to', () => {
+    const devil = { x: 0, z: 0, strength: 1, age: 0, toward: { x: 1, z: 0 } }
+    const ground = terrainHeight(0, 0, terrainTuning)
+    for (const up of [2, 60, 150]) {
+      const lean = devilLean(devil, up)
+      expect(devilDistance(devil, { x: lean.x, y: ground + up, z: lean.z })).toBe(0)
+      const away = devilDistance(devil, { x: lean.x, y: ground + up, z: lean.z + 100 })
+      expect(away).toBeGreaterThan(100 - dustDevilTuning.topRadius)
+      expect(away).toBeLessThan(100)
+    }
+    expect(devilDistance(devil, { x: 0, y: ground + dustDevilTuning.height + 500, z: 0 })).toBeGreaterThan(499)
   })
 
   it('leaves its track behind it as it goes, and for good', () => {

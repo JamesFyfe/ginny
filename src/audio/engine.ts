@@ -1,5 +1,5 @@
 import { soundTuning } from '../config/sound.ts'
-import type { ArmMix, RotorMix, ToneMix, WindMix } from './mix.ts'
+import type { ArmMix, DevilMix, RotorMix, ToneMix, WindMix } from './mix.ts'
 import { createMusic, type MusicPlayer, type MusicScene } from './music.ts'
 import { loadPiano } from './piano.ts'
 import { toggleMute, useSoundSettings } from './settings.ts'
@@ -14,6 +14,8 @@ import { toggleMute, useSoundSettings } from './settings.ts'
 export type WorldMix = {
   rotor: RotorMix
   wind: WindMix
+  /** The dust devil's roar. */
+  devil: DevilMix
   /** Rover drive level, 0..1 after distance. */
   drive: number
   /** Rover arm servos. */
@@ -63,6 +65,9 @@ type Voices = {
   world: GainNode
   ui: GainNode
   noise: AudioBuffer
+  wander: AudioBuffer
+  /** Into the world through a soft limit, for wind loud enough to clip. */
+  gale: GainNode
   music: MusicPlayer
   rotor: {
     hum1: OscillatorNode
@@ -74,6 +79,7 @@ type Voices = {
     whine: GainNode
   }
   wind: { filter: BiquadFilterNode; gain: GainNode }
+  devil: { roar: BiquadFilterNode; swing: GainNode; gain: GainNode; pan: StereoPannerNode }
   drive: GainNode
   arm: { gain: GainNode; motor: OscillatorNode; grit: BiquadFilterNode }
   puff: GainNode
@@ -237,6 +243,34 @@ function build(): Voices | null {
   const sway = osc(ctx, 'sine', 0.7)
   sway.connect(gain(ctx, 0.2)).connect(windSway.gain)
 
+  // The dust devil: a broad roar and a hollow howl, both blown about by gusts that never come
+  // on a beat. A gust is brighter as well as louder, which is what makes it sound like wind.
+  const dv = soundTuning.devil
+  // A shaper takes -1..1, so what comes in is scaled down to fit and the curve puts it back.
+  const headroom = 4
+  const gale = gain(ctx, 1 / headroom)
+  const limit = ctx.createWaveShaper()
+  limit.curve = Float32Array.from({ length: 2049 }, (_, i) => dv.ceiling * Math.tanh(((i / 1024 - 1) * headroom) / dv.ceiling))
+  gale.connect(limit).connect(world)
+  const devilPan = ctx.createStereoPanner()
+  const devilGain = gain(ctx)
+  const devilGusts = gain(ctx, 1)
+  devilGusts.connect(devilGain).connect(devilPan).connect(gale)
+  const slowGusts = loopNoise(ctx, wander, 0.17)
+  slowGusts.connect(gain(ctx, dv.gusts)).connect(devilGusts.gain)
+  loopNoise(ctx, wander, 1.3).connect(gain(ctx, dv.flutter)).connect(devilGusts.gain)
+  const devilRoar = filter(ctx, 'lowpass', dv.farHz, 0.5)
+  const devilSwing = gain(ctx, dv.farHz * dv.brighten)
+  slowGusts.connect(devilSwing).connect(devilRoar.frequency)
+  const devilAir = filter(ctx, 'highpass', 50)
+  // Two loops at different speeds, so no pattern shows in a sound this long.
+  loopNoise(ctx, noise).connect(devilAir)
+  loopNoise(ctx, noise, 0.71).connect(devilAir)
+  devilAir.connect(devilRoar).connect(devilGusts)
+  const howl = filter(ctx, 'bandpass', dv.howlHz, 5)
+  loopNoise(ctx, wander, 0.23).connect(gain(ctx, 700)).connect(howl.detune)
+  devilRoar.connect(howl).connect(gain(ctx, dv.howl * 2)).connect(devilGusts)
+
   // Rover drive: a soft low rumble of wheels rolling, with sand grains crunching under them.
   // Two crunch loops at different speeds, so the grains never fall into an audible pattern.
   const rv = soundTuning.rover
@@ -306,10 +340,13 @@ function build(): Voices | null {
     world,
     ui,
     noise,
+    wander,
+    gale,
     // Straight to the master: the score is not in Mars' air.
     music: createMusic(ctx, master, useSoundSettings.getState().music),
     rotor: { hum1, hum2, hum, lfo, chop, whineOsc, whine },
     wind: { filter: windLow, gain: windGain },
+    devil: { roar: devilRoar, swing: devilSwing, gain: devilGain, pan: devilPan },
     drive,
     arm: { gain: armGain, motor, grit },
     winch: { gain: winchGain, motor: winchMotor, grit: winchGrit },
@@ -357,6 +394,10 @@ export function setWorldMix(mix: WorldMix) {
   set(rotor.whine.gain, mix.rotor.whine, ctx)
   set(v.wind.gain.gain, mix.wind.gain, ctx)
   set(v.wind.filter.frequency, mix.wind.hz, ctx)
+  set(v.devil.gain.gain, mix.devil.level, ctx, 0.15)
+  set(v.devil.roar.frequency, mix.devil.hz, ctx, 0.15)
+  set(v.devil.swing.gain, mix.devil.hz * soundTuning.devil.brighten, ctx, 0.15)
+  set(v.devil.pan.pan, mix.devil.pan, ctx, 0.12)
   // Eased in and out over driveEase, so starting and stopping is a roll, not a whoosh.
   set(v.drive.gain, mix.drive, ctx, soundTuning.rover.driveEase / 3)
   set(v.arm.gain.gain, mix.arm.level, ctx)
@@ -385,7 +426,7 @@ export function setMusicScene(scene: MusicScene) {
 export function silenceWorld() {
   const v = ready()
   if (!v) return
-  for (const param of [v.rotor.hum.gain, v.rotor.chop.gain, v.rotor.whine.gain, v.wind.gain.gain, v.drive.gain, v.arm.gain.gain, v.winch.gain.gain, v.puff.gain, v.weld.gain, v.mast.gain.gain, v.signal.note.gain, v.signal.static.gain]) {
+  for (const param of [v.rotor.hum.gain, v.rotor.chop.gain, v.rotor.whine.gain, v.wind.gain.gain, v.devil.gain.gain, v.drive.gain, v.arm.gain.gain, v.winch.gain.gain, v.puff.gain, v.weld.gain, v.mast.gain.gain, v.signal.note.gain, v.signal.static.gain]) {
     set(param, 0, v.ctx)
   }
 }
@@ -442,6 +483,37 @@ function burst(v: Voices, bus: AudioNode, spec: NoiseSpec) {
   source.connect(shape).connect(env).connect(bus)
   source.start(start, Math.random() * (v.noise.duration - spec.seconds - 0.1))
   source.stop(end + 0.02)
+}
+
+/**
+ * One great gust: a wall of wind that slams in, buffets, and dies away over `seconds`. Its
+ * pitch barely moves. A band of noise that slides down in pitch sounds like a ray gun, not wind.
+ */
+function blast(v: Voices, bus: AudioNode, seconds: number, level: number) {
+  const { ctx } = v
+  const start = ctx.currentTime
+  const end = start + seconds
+  const env = gain(ctx)
+  env.gain.setValueAtTime(0, start)
+  env.gain.linearRampToValueAtTime(level, start + 0.14)
+  env.gain.setValueAtTime(level, start + seconds * 0.2)
+  env.gain.setTargetAtTime(0, start + seconds * 0.2, seconds * 0.2)
+  env.gain.linearRampToValueAtTime(0, end)
+  const buffet = gain(ctx, 1)
+  buffet.connect(env).connect(bus)
+  // Opens as it hits, and is muffled again as it goes.
+  const roar = filter(ctx, 'lowpass', 500, 0.4)
+  roar.frequency.setValueAtTime(500, start)
+  roar.frequency.linearRampToValueAtTime(1500, start + 0.2)
+  roar.frequency.setTargetAtTime(450, start + seconds * 0.25, seconds * 0.25)
+  const low = filter(ctx, 'highpass', 40)
+  low.connect(roar).connect(buffet)
+  const flutter = loopNoise(ctx, v.wander, 2)
+  flutter.connect(gain(ctx, 0.45)).connect(buffet.gain)
+  const sources = [loopNoise(ctx, v.noise), loopNoise(ctx, v.noise, 0.63), flutter]
+  sources[0].connect(low)
+  sources[1].connect(low)
+  for (const source of sources) source.stop(end + 0.05)
 }
 
 /** Seconds since the last one-shot, so a notice can stay quiet behind the sound that caused it. */
@@ -578,9 +650,8 @@ export function play(name: OneShot, strength = 1) {
       burst(v, world, { seconds: 0.7, level: s.boost * 0.9, type: 'bandpass', hz: 500, to: 1800, q: 0.9, attack: 0.08 })
       return
     case 'thrown':
-      // Flung out of the dust devil: a gust that rips past and falls away.
-      burst(v, world, { seconds: 1.8, level: s.thrown, type: 'bandpass', hz: 1500, to: 160, q: 0.8, attack: 0.03 })
-      burst(v, world, { seconds: 0.5, level: s.thrown * 0.8, type: 'lowpass', hz: 260, to: 60, q: 0.7, attack: 0.01 })
+      // Flung out of the dust devil: the wind that takes her.
+      blast(v, v.gale, 3.4, s.thrown)
       return
     case 'sleep':
       // Time passing: a slow falling breath of air.
