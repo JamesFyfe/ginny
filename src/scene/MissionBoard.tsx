@@ -137,7 +137,7 @@ export function MissionBoard() {
               ))}
             </ul>
           ) : null}
-          {focused ? <MissionCard key={focused.def.id} def={focused.def} state={focused.state} hud={hud} live={live} /> : null}
+          {focused ? <MissionCard key={focused.def.id} def={focused.def} state={focused.state} hud={hud} live={live} listed={open.length > 1} /> : null}
         </div>
       )}
       <MissionHistory items={history} />
@@ -364,11 +364,14 @@ function MissionCard({
   state,
   hud,
   live,
+  listed,
 }: {
   def: MissionDef
   state: MissionState
   hud: HudState
   live: Campaign
+  /** The switch list above already shows the title and the urgent label. */
+  listed: boolean
 }) {
   const sending = live.outbound.filter((item) => item.missionId === def.id)
   const steps = checklist(def, state, hud, live, sending.length > 0)
@@ -380,10 +383,12 @@ function MissionCard({
 
   return (
     <div className={urgentClass(def, 'mission-urgent-card') || undefined}>
-      <header className="mission-head">
-        {def.urgent && <span className="label">{def.tag ?? 'Urgent'}</span>}
-        <h2>{def.title}</h2>
-      </header>
+      {listed ? null : (
+        <header className="mission-head">
+          {def.urgent && <span className="label">{def.tag ?? 'Urgent'}</span>}
+          <h2>{def.title}</h2>
+        </header>
+      )}
       <MissionWhy id={def.id} />
       {def.briefing && <p className="mission-brief">{words(def.briefing)}</p>}
       {def.urgent === 'rescue' ? <p className="mission-expiry">Percy will wait. No time limit.</p> : null}
