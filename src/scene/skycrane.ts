@@ -1,11 +1,13 @@
 import { useGLTF } from '@react-three/drei'
-import { AdditiveBlending, CylinderGeometry, FrontSide, Group, InstancedMesh, type Material, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from 'three'
+import { AdditiveBlending, Color, CylinderGeometry, FrontSide, Group, InstancedMesh, type Material, Mesh, MeshStandardMaterial, Object3D, SphereGeometry, Vector3 } from 'three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
 import { materialOpacity, normalView, positionViewDirection, time, uv } from 'three/tsl'
 import { shadowLayers } from '../config/graphics.ts'
-import { bridlePoints, landingLook, landingTuning } from '../config/landing.ts'
+import { bridlePoints, landingLook } from '../config/landing.ts'
 import { modelFiles, modelUrl } from '../config/models.ts'
+import { physics } from '../config/tuning.ts'
 import type { LandingPose } from '../game/landing.ts'
+import { createRope, stepRope, type Rope } from '../game/rope.ts'
 import { markCraftShadows } from './craftShadows.ts'
 import { softGlow } from './glow.ts'
 import { materialsByName } from './materialsByName.ts'
@@ -13,16 +15,17 @@ import { materialsByName } from './materialsByName.ts'
 const skycraneUrl = modelUrl(modelFiles.skycrane)
 const perseveranceUrl = modelUrl(modelFiles.perseverance)
 
-/** Pieces each bridle is drawn in, and the coiled cable. */
-const bridlePieces = 12
-const cablePieces = 160
+/** Pieces the coiled cable is drawn in. */
+const cablePieces = 170
+/** Joints of a cut bridle. */
+const ropePieces = 14
 
 export type Skycrane = {
   /** The stage. Its origin is where the bridles leave it. */
   group: Group
   /** The bridles and the cable, in world space. */
   lines: Group
-  update: (pose: LandingPose, percy: Object3D, trail: Vector3, seconds: number) => void
+  update: (pose: LandingPose, percy: Object3D, seconds: number, dt: number) => void
   dispose: () => void
 }
 
@@ -38,9 +41,9 @@ export function loadSkycrane() {
 }
 
 const up = new Vector3(0, 1, 0)
+const right = new Vector3(1, 0, 0)
 const from = new Vector3()
 const to = new Vector3()
-const bow = new Vector3()
 const point = new Vector3()
 const before = new Vector3()
 const along = new Vector3()
@@ -99,9 +102,12 @@ export function createSkycrane(source: Object3D, paintedLike: Object3D): Skycran
   const bridleGeometry = new CylinderGeometry(bridle.radius, bridle.radius, 1, 6)
   const cableGeometry = new CylinderGeometry(cable.radius, cable.radius, 1, 5)
   const bridleMaterial = new MeshStandardMaterial({ color: bridle.colour, roughness: 0.8 })
-  const cableMaterial = new MeshStandardMaterial({ color: cable.colour, roughness: 0.6 })
-  const bridles = bridlePoints.stage.map(() => new InstancedMesh(bridleGeometry, bridleMaterial, bridlePieces))
+  const cableMaterial = new MeshStandardMaterial({ roughness: 0.85 })
+  const bridles = bridlePoints.stage.map(() => new InstancedMesh(bridleGeometry, bridleMaterial, ropePieces * 3))
   const cord = new InstancedMesh(cableGeometry, cableMaterial, cablePieces)
+  const cloth = new Color(cable.colour)
+  const band = new Color(cable.band)
+  for (let i = 0; i < cablePieces; i += 1) cord.setColorAt(i, i % cable.bandEvery === 0 ? band : cloth)
   for (const mesh of [...bridles, cord]) {
     mesh.frustumCulled = false
     lines.add(mesh)
@@ -126,34 +132,36 @@ export function createSkycrane(source: Object3D, paintedLike: Object3D): Skycran
     mesh.instanceMatrix.needsUpdate = true
   }
 
-  /** The two ends of a line in the world, and which way it bows between them. Cut loose, it streams from the stage along `trail`. */
-  const ends = (pose: LandingPose, percy: Object3D, trail: Vector3, stageAt: { x: number; y: number; z: number }, percyAt: { x: number; y: number; z: number }, seconds: number, index: number) => {
-    from.set(stageAt.x, stageAt.y, stageAt.z).applyMatrix4(group.matrixWorld)
-    if (pose.attached) {
-      to.set(percyAt.x, percyAt.y, percyAt.z).applyMatrix4(percy.matrixWorld)
-      const straight = from.distanceTo(to)
-      const slack = Math.max(0, pose.bridle - (pose.stage.y - pose.percy - landingTuning.deck))
-      // A shallow curve this much longer than its chord bows by about this.
-      bow.subVectors(to, from).setY(0)
-      if (bow.lengthSq() < 1e-4) bow.set(1, 0, 0)
-      bow.normalize().multiplyScalar(Math.sqrt(0.375 * slack * straight))
-      return
+  const lineEnds = [...bridlePoints.stage.map((stage, index) => ({ stage, percy: bridlePoints.percy[index] })), bridlePoints.cable]
+  /** The bridles and the cable once they are cut, or null while they hold Percy. */
+  let loose: Rope[] | null = null
+  const cutLoose = (percy: Object3D): Rope[] =>
+    lineEnds.map((ends, index) => {
+      from.copy(ends.stage).applyMatrix4(group.matrixWorld)
+      to.copy(ends.percy).applyMatrix4(percy.matrixWorld)
+      const { recoil, aside } = landingLook.loose
+      const angle = index * 2.2 + 0.6
+      return createRope(from, to, ropePieces, (share) => ({ x: Math.cos(angle) * aside * share, y: recoil * share * share, z: Math.sin(angle) * aside * share }))
+    })
+  /** The line `index` through the world, share 0..1 from the stage. */
+  const lineFrom = (index: number, percy: Object3D): ((share: number, out: Vector3) => void) => {
+    const rope = loose?.[index]
+    if (!rope) {
+      from.copy(lineEnds[index].stage).applyMatrix4(group.matrixWorld)
+      to.copy(lineEnds[index].percy).applyMatrix4(percy.matrixWorld)
+      return (share, out) => void out.lerpVectors(from, to, share)
     }
-    const since = seconds - landingTuning.cut
-    const whip = Math.exp(-0.7 * since)
-    to.copy(from).addScaledVector(trail, pose.bridle)
-    // They spring up and thrash as the load comes off them.
-    side.set(Math.sin(since * 5.1 + index * 2.1), 0, Math.cos(since * 4.3 + index * 1.7)).multiplyScalar(0.25 + 0.7 * whip)
-    to.add(side)
-    to.y += 1.6 * whip * Math.sin(Math.min(Math.PI, since * 5))
-    bow.copy(side).multiplyScalar(-0.8)
+    return (share, out) => {
+      const at = Math.min(share * ropePieces, ropePieces - 1e-6)
+      const i = Math.floor(at)
+      out.copy(rope.points[i]).lerp(to.copy(rope.points[i + 1]), at - i)
+    }
   }
-  const curve = (share: number, out: Vector3) => out.lerpVectors(from, to, share).addScaledVector(bow, 4 * share * (1 - share))
 
   return {
     group,
     lines,
-    update(pose, percy, trail, seconds) {
+    update(pose, percy, seconds, dt) {
       group.updateMatrixWorld(true)
       percy.updateWorldMatrix(true, false)
       ;[pose.hover, pose.assist].forEach((thrust, index) => {
@@ -163,22 +171,29 @@ export function createSkycrane(source: Object3D, paintedLike: Object3D): Skycran
         bank.core.opacity = Math.min(1, plume.opacity * 1.5) * thrust
         bank.glow.opacity = thrust * flicker
       })
-      bridles.forEach((mesh, index) => {
-        ends(pose, percy, trail, bridlePoints.stage[index], bridlePoints.percy[index], seconds, index)
-        lay(mesh, bridlePieces, curve)
+      if (pose.attached) loose = null
+      else loose ??= cutLoose(percy)
+      loose?.forEach((rope, index) => {
+        from.copy(lineEnds[index].stage).applyMatrix4(group.matrixWorld)
+        stepRope(rope, from, dt, { gravity: physics.gravity, drag: landingLook.loose.drag })
       })
-      ends(pose, percy, trail, bridlePoints.cable.stage, bridlePoints.cable.percy, seconds, 3)
-      along.subVectors(to, from).normalize()
-      side.crossVectors(along, Math.abs(along.x) > 0.9 ? up : bow.set(1, 0, 0)).normalize()
+      bridles.forEach((mesh, index) => lay(mesh, ropePieces * 3, lineFrom(index, percy)))
+
+      // The cable coils round its own line: the shorter that is, the wider the coils.
+      const line = lineFrom(bridles.length, percy)
+      line(0, point)
+      line(1, along)
+      const reach = Math.min(cable.metres, along.distanceTo(point))
+      const coil = Math.sqrt(cable.metres ** 2 - reach ** 2) / (2 * Math.PI * cable.turns)
+      along.sub(point).normalize()
+      side.crossVectors(along, right).normalize()
       across.crossVectors(along, side)
-      bow.set(0, 0, 0)
-      const axis = side.clone()
-      const other = across.clone()
       lay(cord, cablePieces, (share, out) => {
         const angle = share * cable.turns * Math.PI * 2
         // Straight where it is plugged in at each end.
-        const wide = cable.coil * Math.min(1, 7 * share, 12 * (1 - share))
-        curve(share, out).addScaledVector(axis, Math.cos(angle) * wide).addScaledVector(other, Math.sin(angle) * wide)
+        const wide = coil * Math.min(1, 12 * share, 12 * (1 - share))
+        line(share, out)
+        out.addScaledVector(side, Math.cos(angle) * wide).addScaledVector(across, Math.sin(angle) * wide)
       })
     },
     dispose() {

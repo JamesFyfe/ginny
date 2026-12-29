@@ -33,21 +33,19 @@ describe('landing', () => {
     expect(pose.stage.y).toBeCloseTo(t.deck + t.bridle.long)
   })
 
-  it('never stretches the bridles, and lets them go slack before the cut', () => {
+  it('keeps the bridles taut all the way to the cut', () => {
     for (const time of times.filter((time) => time < t.cut)) {
       const pose = landingPose(time)
-      expect(pose.stage.y - pose.percy - t.deck).toBeLessThanOrEqual(pose.bridle + 1e-9)
+      expect(pose.attached).toBe(true)
+      expect(pose.stage.y - pose.percy - t.deck).toBeCloseTo(pose.bridle)
     }
-    const before = landingPose(t.cut - 0.01)
-    expect(before.attached).toBe(true)
-    expect(before.stage.y - t.deck).toBeLessThan(before.bridle - 0.3)
     expect(landingPose(t.cut + 0.01).attached).toBe(false)
   })
 
   it('flies the stage up and well away, with Percy left standing', () => {
     const pose = landingPose(t.end)
-    expect(Math.hypot(pose.stage.x, pose.stage.z)).toBeGreaterThan(150)
-    expect(pose.stage.y).toBeGreaterThan(40)
+    expect(Math.hypot(pose.stage.x, pose.stage.z)).toBeGreaterThan(90)
+    expect(pose.stage.y).toBeGreaterThan(30)
     expect(pose).toMatchObject({ percy: 0, mast: 1, lean: t.lean.angle })
     expect(Math.abs(pose.hang)).toBeLessThan(1e-6)
   })

@@ -6,40 +6,38 @@
 
 export const landingTuning = {
   /** Percy starts down its bridles, and is at the end of them. */
-  lowerFrom: 2.6,
-  lowerTo: 9.6,
+  lowerFrom: 1.4,
+  lowerTo: 6.2,
   /** Percy's wheels take its weight. */
-  touchdown: 16.4,
-  /** The bridles are cut. */
-  cut: 18.3,
+  touchdown: 10.2,
+  /** The bridles are cut. Until then the stage keeps them taut. */
+  cut: 11,
   /** The mast stands up, and is up. */
-  mastFrom: 23.4,
-  mastTo: 26.4,
+  mastFrom: 13.7,
+  mastTo: 15.4,
   /** The picture starts to go dark. */
-  end: 28.2,
+  end: 16.8,
 
   /** Steady sink rate for the last of the way down, m/s, reached at `steadyFrom` by braking this hard, m/s² (halved). */
-  sink: 1.5,
-  steadyFrom: 8.4,
-  braking: 0.55,
+  sink: 1.9,
+  steadyFrom: 6.6,
+  braking: 0.85,
 
   /** Bridle from the stage to Percy's deck, tucked up and paid out. */
   bridle: { short: 1.15, long: 6.4 },
   /** Percy's deck above its wheels, where the bridles hold it. */
   deck: 1.13,
-  /** The stage sinks this much further after touchdown, over this long, so the bridles go slack. */
-  slack: { metres: 0.45, seconds: 1.1 },
 
   /** After the cut: height gained and distance flown are rate · seconds ^ power, the latter after a moment's straight climb. */
-  climb: { rate: 1.3, power: 1.5 },
-  flight: { after: 0.7, rate: 1.3, power: 2.25 },
+  climb: { rate: 2.4, power: 1.45 },
+  flight: { after: 0.35, rate: 3, power: 2.2 },
   /** How far it leans into the flight, and how long it takes to. */
-  lean: { angle: 0.72, seconds: 2.4 },
+  lean: { angle: 0.72, seconds: 1.4 },
   /** Bearing it leaves on, clockwise from Percy's nose seen from above. */
   leaves: 0.3,
 
   /** Percy swings on the bridles and turns a little as it goes down, both gone by touchdown. */
-  swing: { angle: 0.03, seconds: 4.6 },
+  swing: { angle: 0.03, seconds: 3.4 },
   turn: 0.3,
 
   /** With no weight on them Percy's wheels hang this much lower. */
@@ -59,8 +57,8 @@ export const bridlePoints = {
     { x: -0.2, y: -0.09, z: -0.115 },
     { x: 0.2, y: -0.09, z: -0.115 },
   ],
-  /** The coiled cable for power and data. */
-  cable: { percy: { x: 0.12, y: 1.13, z: 0.05 }, stage: { x: 0.34, y: -0.1, z: -0.05 } },
+  /** The coiled cable for power and data, down the middle of the three. */
+  cable: { percy: { x: 0, y: 1.13, z: -0.12 }, stage: { x: 0, y: -0.1, z: 0 } },
 } as const
 
 export type LandingShot = {
@@ -79,11 +77,11 @@ export type LandingShot = {
 /** The mid-morning sun is behind Percy, to the right, so that is the side to look from. */
 export const landingShots: readonly LandingShot[] = [
   // Far below, as they come down out of the sky.
-  { until: 6.4, on: 'ground', from: [17, 1.6, 27], to: [15, 1.6, 24], look: [0.4, -0.3], pan: 1, fov: 27 },
-  // From the stage's belly, straight down past Percy to the ground.
-  { until: 11.4, on: 'stage', from: [-0.1, -0.3, 0.02], to: [-0.06, -0.34, -0.04], look: [0, 0], pan: 1, fov: 60 },
+  { until: 4.1, on: 'ground', from: [17, 1.6, 27], to: [15, 1.6, 24], look: [0.4, -0.3], pan: 1, fov: 27 },
+  // From the stage's belly, down the bridles to Percy and the ground.
+  { until: 7.3, on: 'stage', from: [0.62, -0.25, 0.42], to: [0.56, -0.3, 0.36], look: [0, 0], pan: 1, fov: 60 },
   // Beside the touchdown.
-  { until: 19.9, on: 'ground', from: [10.5, 1.1, 4.6], to: [8.6, 1.4, 3.2], look: [0.42, 0.4], pan: 1, fov: 54 },
+  { until: 12, on: 'ground', from: [10.5, 1.1, 4.6], to: [8.6, 1.4, 3.2], look: [0.42, 0.4], pan: 1, fov: 54 },
   // Past Percy as the stage leaves and the mast comes up.
   { until: Infinity, on: 'ground', from: [3.9, 1.5, 6.6], to: [4.3, 1.7, 7.4], look: [0.75, 0.01], pan: 1.7, fov: 46 },
 ]
@@ -98,8 +96,11 @@ export const landingLook = {
   /** Skipping works after this long, so the click that began it does not end it. */
   skipAfter: 0.5,
   plume: { length: 2.9, throat: 0.105, mouth: 0.42, colour: '#ffd9b0', core: '#dfe9ff', opacity: 0.5 },
-  bridle: { radius: 0.011, colour: '#d8cda9' },
-  cable: { radius: 0.009, colour: '#2b2a2c', coil: 0.075, turns: 11 },
+  bridle: { radius: 0.009, colour: '#f1eee6' },
+  /** Its own length, so its coils draw in as it is pulled out straight, and a red band every so many pieces. */
+  cable: { radius: 0.02, colour: '#eee6df', band: '#a33a2c', bandEvery: 9, metres: 7.3, turns: 13 },
+  /** The bridles once cut: how fast their ends spring up, m/s, and the air's hold on them. */
+  loose: { recoil: 5.5, aside: 1.6, drag: 0.9 },
   /** Dust off the ground under the engines. */
   dust: {
     /** Metres over the ground where the exhaust starts to lift it. */

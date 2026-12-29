@@ -20,7 +20,7 @@ export type LandingPose = {
   swing: number
   /** Bridle paid out from the stage to Percy's deck, m. */
   bridle: number
-  /** The bridles still hold Percy, slack or not. */
+  /** The bridles still hold Percy. */
   attached: boolean
   /** Thrust of the four engines that hover, and of the other four, 0..1. */
   hover: number
@@ -51,8 +51,7 @@ export function landingPose(time: number): LandingPose {
   const since = Math.max(0, time - t.cut)
   const away = Math.max(0, since - t.flight.after)
   const flown = t.flight.rate * away ** t.flight.power
-  const sag = t.slack.metres * smooth((time - t.touchdown) / t.slack.seconds)
-  const stageY = t.deck + long + above(time) - sag + t.climb.rate * since ** t.climb.power
+  const stageY = t.deck + long + above(time) + t.climb.rate * since ** t.climb.power
   const airborne = time < t.touchdown
   // The last of the swing and the turn is gone before the wheels touch.
   const calm = 1 - smooth(time / (t.touchdown - 1))

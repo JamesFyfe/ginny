@@ -28,7 +28,6 @@ const site = new Vector3()
 const stageAt = new Vector3()
 const percyAt = new Vector3()
 const heading = new Vector3()
-const trail = new Vector3()
 const eye = new Vector3()
 const eyeTo = new Vector3()
 const look = new Vector3()
@@ -101,8 +100,7 @@ export function Landing({ percy }: LandingProps) {
       .multiply(turned)
       .multiply(tip.setFromAxisAngle(right, 0.012 * Math.sin(seconds * 1.9)))
       .multiply(tip.setFromAxisAngle(forward, 0.012 * Math.sin(seconds * 1.4 + 1)))
-    trail.set(0, -Math.cos(pose.lean * 1.15), 0).addScaledVector(heading, -Math.sin(pose.lean * 1.15))
-    crane.update(pose, body, trail, seconds)
+    crane.update(pose, body, seconds, dt)
 
     aim(camera, seconds, pose.hover + pose.assist)
 
