@@ -1,6 +1,3 @@
-import { setMusicVolume, setVolume, toggleMute, useSoundSettings } from '../audio/settings.ts'
-import { graphicsQualities, qualityPresets } from '../config/graphics.ts'
-import { setGraphicsQuality, useGraphics } from '../state/graphics.ts'
 import { meteoriteTuning } from '../config/meteorite.ts'
 import { currentStorm } from '../game/campaign.ts'
 import { meteoriteMinStop } from '../game/meteorite.ts'
@@ -9,8 +6,10 @@ import { eraseSave } from '../state/save.ts'
 import { toggleSandbox, useSandbox } from '../state/sandbox.ts'
 import { useEscapeLayer } from './escape.ts'
 import { setFreeFly, useFreeFly } from './freeFly.ts'
+import { FlightRecordPage } from './FlightRecordPage.tsx'
 import { Gallery } from './Gallery.tsx'
 import { MissionJump } from './MissionJump.tsx'
+import { Settings } from './Settings.tsx'
 import { UpdateLog } from './Updates.tsx'
 import { closeMenu, openMenu, requestModeSwitch, requestReset, requestUnstick, useMenu, type MenuPage } from './menu.ts'
 import { useFlightHud } from './hud.ts'
@@ -33,7 +32,7 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['V', 'In the onboard camera, start / stop recording a clip (up to 30 s)'],
   ['F', 'Scoop while landed, or drill while landed or hovering low'],
   ['B', 'Hold to lower what hangs on the winch, let go to wind it in (once fitted)'],
-  ['J or right mouse button', 'Hold in flight for a burst of power (once fitted)'],
+  ['J', 'Hold in flight for a burst of power (once fitted). The right mouse button does the same.'],
   ['E', "Open the workshop on Percy's pad with the rotors stopped"],
   ['L', 'Landing light on / off (once fitted)'],
   ['R', "Open Percy's store and material guide. Time keeps running."],
@@ -44,6 +43,7 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['G', 'Scan for known materials and Percy’s clues (needs a Resource scanner)'],
   ['Wheel or = / -', 'Zoom the onboard camera (4× with the Telephoto lens, 8× with the Long lens)'],
   ['N', 'Mute / unmute sound and music'],
+  ['U', 'Hide / show the display, for the view'],
   ['V', 'Sandbox, from the chase camera: free fly camera on / off (WASD, Space/E up, Q down, Shift faster, wheel sets speed)'],
   ['Click the view', 'Capture the mouse and fly'],
   ['Mouse', 'Orbit the chase camera / tilt the onboard camera'],
@@ -91,15 +91,17 @@ const xboxNames: Readonly<Record<string, string>> = {
 const titles: Record<MenuPage, string> = {
   main: 'Paused',
   gallery: 'Gallery',
+  record: 'Flight record',
   log: 'Log',
+  settings: 'Settings',
   controls: 'Controls',
   missions: 'Go to a mission',
   restart: 'Restart game',
 }
 
 /**
- * Corner button for the pause menu: resume, the photo gallery, controls, sound
- * and a full restart. The game pauses while it is open. Escape steps back a page,
+ * Corner button for the pause menu: resume, the photo gallery, the flight record,
+ * controls, settings and a full restart. The game pauses while it is open. Escape steps back a page,
  * then closes it.
  */
 export function Menu() {
@@ -191,14 +193,18 @@ export function Menu() {
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('gallery')}>
                   Gallery
                 </button>
+                <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('record')}>
+                  Flight record
+                </button>
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('log')}>
                   Log
                 </button>
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('controls')}>
                   Controls
                 </button>
-                <SoundControls />
-                <GraphicsControls />
+                <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('settings')}>
+                  Settings
+                </button>
                 <SandboxToggle />
                 <MissionsButton onPick={() => setPage('missions')} />
                 <FreeFlyToggle onPick={resume} />
@@ -209,7 +215,8 @@ export function Menu() {
                   Restart game
                 </button>
                 <p className="credit">Helicopter and rover models: NASA/JPL-Caltech<br />
-                  <a href="/stars.txt" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Stars from HYG · CC BY-SA 4.0, constellations from d3-celestial, Milky Way from NASA/Goddard SVS</a>
+                  <a href="/stars.txt" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Stars from HYG · CC BY-SA 4.0, constellations from d3-celestial, Milky Way from NASA/Goddard SVS</a><br />
+                  Not a NASA product, and not endorsed by NASA.
                 </p>
               </nav>
             ) : null}
@@ -217,6 +224,10 @@ export function Menu() {
             {page === 'gallery' ? <Gallery /> : null}
 
             {page === 'log' ? <UpdateLog /> : null}
+
+            {page === 'record' ? <FlightRecordPage /> : null}
+
+            {page === 'settings' ? <Settings /> : null}
 
             {page === 'missions' ? <MissionJump onPick={resume} /> : null}
 
@@ -292,7 +303,7 @@ function ControlList({ title, rows }: { title: string; rows: ReadonlyArray<[stri
       <h3 className="label">{title}</h3>
       <dl>
         {rows.map(([key, action]) => (
-          <div key={key} className="control-row">
+          <div key={action} className="control-row">
             <dt>
               <kbd>{key}</kbd>
             </dt>
@@ -406,74 +417,5 @@ function MeteoriteButton({ onPick }: { onPick: () => void }) {
     >
       Drop the meteorite
     </button>
-  )
-}
-
-/** Lighting and image quality against frame rate. Kept in the browser like the sound. */
-function GraphicsControls() {
-  const quality = useGraphics((state) => state.quality)
-  return (
-    <div className="graphics-controls" role="group" aria-label="Graphics quality">
-      <span className="graphics-head">
-        <span>Graphics</span>
-        <span className="graphics-note">{qualityPresets[quality].summary}</span>
-      </span>
-      <span className="graphics-options">
-        {graphicsQualities.map((each) => (
-          <button
-            key={each}
-            type="button"
-            className="secondary"
-            aria-pressed={quality === each}
-            onMouseDown={keepFlightKeys}
-            onClick={() => setGraphicsQuality(each)}
-          >
-            {qualityPresets[each].label}
-          </button>
-        ))}
-      </span>
-    </div>
-  )
-}
-
-function SoundControls() {
-  const volume = useSoundSettings((state) => state.volume)
-  const music = useSoundSettings((state) => state.music)
-  const muted = useSoundSettings((state) => state.muted)
-  return (
-    <>
-      <div className="sound-controls">
-        <VolumeSlider name="Sound" value={volume} muted={muted} onChange={setVolume} />
-        <button type="button" className="secondary sound-mute" aria-pressed={muted} onMouseDown={keepFlightKeys} onClick={toggleMute}>
-          {muted ? 'Unmute' : 'Mute'}
-        </button>
-      </div>
-      <div className="sound-controls">
-        <VolumeSlider name="Music" value={music} muted={muted} onChange={setMusicVolume} />
-      </div>
-    </>
-  )
-}
-
-function VolumeSlider({ name, value, muted, onChange }: { name: string; value: number; muted: boolean; onChange: (value: number) => void }) {
-  const pct = Math.round(value * 100)
-  return (
-    <label className="sound-slider">
-      <span className="sound-slider-head">
-        <span>{name}</span>
-        <span className="sound-level">{muted ? 'Muted' : `${pct}%`}</span>
-      </span>
-      <input
-        type="range"
-        min={0}
-        max={100}
-        step={5}
-        value={muted ? 0 : pct}
-        aria-label={`${name} volume`}
-        onChange={(event) => onChange(Number(event.currentTarget.value) / 100)}
-        // Keys fly the craft; give focus back once the slider is let go.
-        onPointerUp={(event) => event.currentTarget.blur()}
-      />
-    </label>
   )
 }

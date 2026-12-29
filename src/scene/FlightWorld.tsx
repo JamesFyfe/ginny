@@ -94,6 +94,8 @@ import { Landing } from './Landing.tsx'
 import { landingOn, useLanding } from './landing.ts'
 import { Rover } from './Rover.tsx'
 import { RoverRoute } from './RoverRoute.tsx'
+import { LandingMarks } from './LandingMarks.tsx'
+import { rumble } from './rumble.ts'
 import { DepositFilter } from './DepositFilter.tsx'
 import { activeScanIds, useScanner } from './scanner.ts'
 import { ResourceScanner } from './ResourceScanner.tsx'
@@ -416,7 +418,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     })
     // What hangs on the winch weighs on her and tugs a little.
     const config = { ...loadedFlight(withBoost(blown, bag.boost.level), bag.load, useCampaign.getState().live), invulnerable: sandbox }
-    if (dt > 0 && throwFromDevil(devil, bag.state, aglNow)) play('thrown')
+    if (dt > 0 && throwFromDevil(devil, bag.state, aglNow)) {
+      play('thrown')
+      rumble('thrown')
+    }
     const air = airNow(storm, devilAir)
     particleWind.x = air.x
     particleWind.z = air.z
@@ -611,6 +616,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         usingPercy,
         roverPace: pace,
         craft: craftNear,
+        yaw: state.yaw,
         film: recording ? { recording, shutter: shutterContext(state, config, onboard.current, bag.zoom) } : undefined,
         winch: winchReport(bag.load),
       })
@@ -769,6 +775,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     <>
       <Terrain color={groundColor} />
       <RoverRoute />
+      <LandingMarks />
       <SiteFeatures />
       <DepositFilter />
       <WaypointMarkers />
@@ -890,6 +897,7 @@ function takePicture(
     return
   }
   play('shutter')
+  rumble('shutter')
   if (!noPicture) useGallery.getState().flash()
   if (noPicture) {
     useCampaign.getState().shutter(context)

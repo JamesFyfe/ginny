@@ -29,6 +29,7 @@ import { useCampaign } from '../state/campaign.ts'
 import { airAt } from '../game/storm.ts'
 import { takeKnock, winchLive } from './winch.ts'
 import { useFlightHud } from './hud.ts'
+import { rumble } from './rumble.ts'
 import { landingLive, landingOn, useLanding } from './landing.ts'
 import { armJobKind, cleaningElapsed, installing, roverLive } from './roverRig.ts'
 
@@ -201,11 +202,18 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     if (impact != null && m.impact != null) {
       const metres = Math.hypot(at.x - impactSite.x, at.z - impactSite.z)
       const heard = thumpDelay(metres)
-      if (m.impact < heard && impact >= heard && impact < heard + 1) play('impact', clamp(900 / Math.max(metres, 1), 0.25, 1))
+      if (m.impact < heard && impact >= heard && impact < heard + 1) {
+        const strength = clamp(900 / Math.max(metres, 1), 0.25, 1)
+        play('impact', strength)
+        rumble('impact', strength)
+      }
     }
     m.impact = impact
     const boostOn = hud.boost != null && boosting(hud.boost.state)
-    if (boostOn && !m.boosting) play('boost')
+    if (boostOn && !m.boosting) {
+      play('boost')
+      rumble('boost')
+    }
     m.boosting = boostOn
 
     // Wind comes in occasional gusts rather than a steady bed.
@@ -326,11 +334,17 @@ function events(
   battery: number,
   dt: number,
 ) {
-  if (!m.crashed && state.crashed) play(state.damage.apart ? 'breakup' : 'crash')
+  if (!m.crashed && state.crashed) {
+    play(state.damage.apart ? 'breakup' : 'crash')
+    rumble('crash')
+  }
   else if (m.crashed && !m.apart && state.damage.apart) play('breakup')
   else if (m.airborne && !state.airborne && !state.crashed) {
     const strength = landingStrength(m.vy)
-    if (strength > 0) play('landing', strength)
+    if (strength > 0) {
+      play('landing', strength)
+      rumble('landing', strength)
+    }
   }
 
   if (live.absSeconds - m.absSeconds > soundTuning.sleepJumpSeconds) play('sleep')

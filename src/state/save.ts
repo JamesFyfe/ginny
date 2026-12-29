@@ -14,6 +14,7 @@ import {
   type StoredFile,
   type TeamMessage,
 } from '../game/campaign.ts'
+import type { FlightRecord } from '../game/flightRecord.ts'
 import { encodeMask } from '../game/explored.ts'
 import type { MaterialCounts } from '../game/materials.ts'
 import type { Waypoint } from '../game/waypoints.ts'
@@ -75,6 +76,8 @@ export type SaveState = {
   gustsTold?: number
   /** The meteorite, once one is on its way. */
   meteorite?: MeteoriteState
+  /** Every flight so far. Older saves leave it out. */
+  record?: FlightRecord
   /** Debriefs not yet closed. Older saves leave it out. */
   debriefs?: Debrief[]
   /** Worked steps, radar surveys and the winch's cargo. Older saves leave them out. */
@@ -152,6 +155,7 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     storms: campaign.storms ? { ...campaign.storms } : undefined,
     gustsTold: campaign.gustsTold,
     meteorite: campaign.meteorite ? { ...campaign.meteorite } : undefined,
+    record: { ...campaign.record },
     debriefs: campaign.debriefs.map((item) => ({ ...item, materials: { ...item.materials }, team: [...item.team], ...(item.upgrades ? { upgrades: [...item.upgrades] } : {}) })),
     ...cloneWork(campaign),
   }
