@@ -976,6 +976,22 @@ export function descentLimit(height: number, config: FlightConfig, ahead = 0): n
   return Math.min(most, Math.sqrt(low * low + 2 * config.descentBrake * room))
 }
 
+/** The trigger, -1..0, that asks direct assisted flight (assistedCollective) for a steady descent at `speed`, `drop` metres up. Never far enough to cut the rotor. */
+export function directDescentStick(speed: number, drop: number, climb: number, config: FlightConfig): number {
+  const direct = padConfig(config)
+  const near = descentLimit(Math.max(0, drop), direct, Math.max(0, -climb) * 0.3)
+  const limit = lerp(descentLimit(Number.POSITIVE_INFINITY, direct), near, direct.flareShare)
+  return -Math.min(Math.sqrt(speed / limit), config.directCutAt - 0.05)
+}
+
+/** The stick that leans her by `pitch` (nose up) and `roll` (right side down), radians, in direct assisted flight. */
+export function directLeanStick(state: FlightState, pitch: number, roll: number, config: FlightConfig): { pitch: number; roll: number } {
+  const direct = padConfig(config)
+  const most = tiltLimits(state, direct)
+  const stick = (lean: number, limit: number) => shapedStick(clamp(lean / limit, -1, 1), 1 / direct.attitudeExpo)
+  return { pitch: stick(pitch, most.pitch), roll: stick(roll, most.roll) }
+}
+
 /** Power down pressed at least this far is all the way: held, it cuts the rotor. */
 const fullPowerDown = -0.95
 

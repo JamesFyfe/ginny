@@ -4,7 +4,7 @@ import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import { Color, PerspectiveCamera, Quaternion, Vector3, type Camera, type Group } from 'three'
 import { rockArea, rockAssets } from '../config/rocks.ts'
 import { siteRocks } from '../config/sites.ts'
-import { campaignTuning } from '../config/campaign.ts'
+import { campaignTuning, missionTuning } from '../config/campaign.ts'
 import { cleanTiming, roverArmTuning, roverPadTuning } from '../config/rover.ts'
 import { stormLook } from '../config/storm.ts'
 import { timeTuning } from '../config/time.ts'
@@ -34,9 +34,10 @@ import { canCollect } from '../game/lab.ts'
 import { chaseLook, gimbalToward, heldPitch, onboardLook } from '../game/chaseLook.ts'
 import { chargeLinkProgress, currentStorm, landOnPadHint, shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
 import { initialPadDeploy, initialPadHold, padHoldsRover, padOpen, padUnlocked, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from '../game/padDeploy.ts'
+import { autoLandInput, crossingHeight, noAutoLand, stepAutoLand, type AutoLand } from '../game/autoLand.ts'
 import { askRescue, createRescue, padMayClose, rescueSpawn, stepRescue, type Rescue, type RescueWorld } from '../game/unstick.ts'
 import { unstickText } from '../config/unstick.ts'
-import { onRoverPad, overRoverPad, padDistance, yawOnPad, type RoverBody } from '../game/roverPad.ts'
+import { onRoverPad, overRoverPad, padCentre, padDistance, yawOnPad, type RoverBody } from '../game/roverPad.ts'
 import { airNow, gustNow } from './air.ts'
 import { startSampleArm } from './sampleArm.ts'
 import { showPickup } from './pickup.ts'
@@ -113,7 +114,7 @@ import { Winch, winchDrawnFrom } from './Winch.tsx'
 import { winchTuning } from '../config/winch.ts'
 import { airOver, loadedFlight, stepWinchLoad, winchHud, winchReport } from './winch.ts'
 import { setWorkshopOpen, useWorkshop } from './workshop.ts'
-import { takeModeRequest, takeResetRequest, takeUnstickRequest, useMenu } from './menu.ts'
+import { takeAutoLandRequest, takeModeRequest, takeResetRequest, takeUnstickRequest, useMenu } from './menu.ts'
 import { creditClip, recordingNow, startRecording, stepRecording, stopRecording } from './recording.ts'
 import { wakingClockRate } from '../game/phobosMission.ts'
 import { easeRate } from '../game/phobosSun.ts'
@@ -152,6 +153,8 @@ type SimBag = {
   pad: PadDeploy | null
   /** Whether Percy should hold for Ginny coming back to the pad (src/game/padDeploy.ts). */
   padHold: PadHold | null
+  /** The automatic landing on Percy's pad (src/game/autoLand.ts). */
+  autoLand: AutoLand
   /**
    * Seconds since NASA shut Ginny down for flying off the mission area, or -1.
    * The rotors stay off until the campaign is put back as it was at liftoff.
@@ -210,6 +213,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         efficiency: createEfficiencyMeter(),
         pad: null,
         padHold: null,
+        autoLand: noAutoLand,
         terminated: -1,
         rescue: createRescue(),
         jumps: useCampaign.getState().jumps,
@@ -454,7 +458,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const batteryDead = useCampaign.getState().live.batteryWh <= 1e-4
     // Asleep, Ginny sits still with the rotors stopped while the world fast-forwards.
     const sleeping = useCampaign.getState().sleep != null
-    const stick = bag.state.crashed
+    const flown = bag.state.crashed
       ? zeroFlightInput()
       : bag.terminated >= 0
       ? { ...zeroFlightInput(), collective: -1 }
@@ -475,6 +479,37 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     )
     const world = obstacles.current
     if (!world) return
+    // The automatic landing: F, the gamepad's □ or its button starts it and stops it.
+    const landPad = roverSync.current.body && padCentre(roverSync.current.body)
+    const landAsked = takeAutoLandRequest()
+    const landKey = (bag.autoLand.offered || bag.autoLand.active) && (frame.sampleEdge || frame.padInteractEdge)
+    bag.autoLand = landPad
+      ? stepAutoLand(bag.autoLand, {
+          state: bag.state,
+          pad: landPad,
+          allowed:
+            loaded && !surveying && !sleeping && !batteryDead && bag.terminated < 0 && (storm?.strength ?? 0) <= 0 &&
+            padUnlocked(useCampaign.getState().live.missions),
+          low: aglNow <= missionTuning.sampleReachAgl,
+          pressed: landAsked || landKey,
+          stick: frame.stick,
+          boost: frame.boost,
+        })
+      : noAutoLand
+    const stick = bag.autoLand.active && landPad
+      ? autoLandInput(bag.autoLand, {
+          state: bag.state,
+          pad: landPad,
+          crossing: crossingHeight(
+            bag.state.position,
+            landPad,
+            (from) => (world.solids ? (world.solids.surfaceUnder(from, 60, terrain)?.y ?? null) : terrain.height(from.x, from.z)),
+            bag.load?.length ?? 0,
+          ),
+          open: bag.pad != null && padOpen(bag.pad),
+          config,
+        })
+      : flown
     // Percy's deck pad opens as she comes back and folds away once she is far off; she can
     // land on it only fully open (padDeploy.ts).
     const padBody = roverSync.current.body
@@ -565,7 +600,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (bag.pad && !state.crashed) {
       const grounded = !state.airborne
       bag.padHold = bag.padHold
-        ? stepPadHold(bag.padHold, { distance: padDistanceNow, grounded, deploy: bag.pad })
+        ? stepPadHold(bag.padHold, { distance: padDistanceNow, grounded, deploy: bag.pad, landing: bag.autoLand.active })
         : initialPadHold(padDistanceNow, grounded && padDistanceNow < 1)
     }
     const padHeld = bag.padHold != null && padHoldsRover(bag.padHold)
@@ -637,7 +672,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       }
       // F: the side arm scoops a sample once landed, or drills one landed or hovering low.
       // Hand-over on the pad needs no key: Percy takes the sample once the rotors stop.
-      const samplePressed = frame.sampleEdge || (frame.padInteractEdge && !parkedByRover)
+      const samplePressed = !landKey && (frame.sampleEdge || (frame.padInteractEdge && !parkedByRover))
       if (samplePressed && !useWorkshop.getState().open && !surveying) {
         // The side arm reaches out as it takes one.
         const before = useCampaign.getState().live
@@ -746,6 +781,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       gamepad: frame.gamepad,
       grounded: !state.airborne && !state.crashed,
       onPad: parkedByRover,
+      autoLand: bag.autoLand.active ? 'landing' : bag.autoLand.offered ? 'offered' : 'off',
       roverDistance: range.radio,
       horizontalToRover: range.horizontal,
       craftX: state.position.x,

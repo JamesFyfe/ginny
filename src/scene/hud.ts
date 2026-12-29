@@ -15,6 +15,8 @@ export type HudState = FlightReadout & {
   grounded: boolean
   /** Parked on Percy's deck pad: the workshop, hand-over, charge, cleaning and the save work only here. */
   onPad: boolean
+  /** The automatic landing on Percy's pad: its button is up, or it is flying her (src/game/autoLand.ts). */
+  autoLand: 'off' | 'offered' | 'landing'
   roverDistance: number
   horizontalToRover: number
   /** Craft position on the ground plane, world metres. Mission readouts use it. */
@@ -74,6 +76,7 @@ export const useFlightHud = create<HudState>(() => ({
   backend: 'Starting renderer…',
   grounded: true,
   onPad: false,
+  autoLand: 'off',
   roverDistance: 4,
   horizontalToRover: 4,
   craftX: 0,

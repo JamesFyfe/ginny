@@ -43,6 +43,20 @@ export function takeUnstickRequest(): boolean {
   return asked
 }
 
+let autoLandAsked = false
+
+/** Start or stop the automatic landing (src/game/autoLand.ts), same as its key, on the flight loop's next running frame. */
+export function requestAutoLand() {
+  autoLandAsked = true
+}
+
+/** True once after requestAutoLand, for the flight loop to act on. */
+export function takeAutoLandRequest(): boolean {
+  const asked = autoLandAsked
+  autoLandAsked = false
+  return asked
+}
+
 let modeAsked = false
 
 /** Ask the flight loop to switch between assisted and manual flight (same as H) on its next running frame. */

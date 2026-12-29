@@ -2786,6 +2786,20 @@ button.danger:hover {
   background: rgba(255, 255, 255, 0.08);
 }
 
+/* The automatic landing: Percy's pad from above, with its orange ring. */
+.land-target {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #e4e1da 0 34%, #d0611c 36% 46%, #e4e1da 48% 62%, #3a3836 64%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+}
+
+.land-card.running .land-target {
+  animation: sleep-breathe 2.4s ease-in-out infinite;
+}
+
 /* Asleep: the card cools to night and the moon breathes. */
 .sleep-card.running {
   border-color: rgba(150, 160, 255, 0.45);

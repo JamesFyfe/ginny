@@ -81,11 +81,12 @@ export function initialPadHold(
 /**
  * Percy keeps driving after takeoff. Once she has gone past holdLeaveRadius and
  * comes back within holdReturnRadius, it holds while the pad is out, until she
- * lands or goes far enough for the pad to be put away.
+ * lands or goes far enough for the pad to be put away. An automatic landing (`landing`,
+ * autoLand.ts) holds it from the start.
  */
 export function stepPadHold(
   hold: PadHold,
-  input: { distance: number; grounded: boolean; deploy: PadDeploy },
+  input: { distance: number; grounded: boolean; deploy: PadDeploy; landing?: boolean },
   tuning: HoldTuning = padDeployTuning,
 ): PadHold {
   if (input.grounded) return { away: false, holding: false }
@@ -93,7 +94,7 @@ export function stepPadHold(
   if (input.distance >= tuning.stowRadius) return { away, holding: false }
   const padOut = input.deploy.opening || input.deploy.share > 0
   const returning = away && input.distance <= tuning.holdReturnRadius && padOut
-  return { away, holding: hold.holding || returning }
+  return { away, holding: hold.holding || returning || input.landing === true }
 }
 
 /** True while Percy should ease to a stop for Ginny's return. */

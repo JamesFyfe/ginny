@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { installSound } from './audio/engine.ts'
+import { AutoLandPrompt } from './scene/AutoLandPrompt.tsx'
 import { Boundary } from './scene/Boundary.tsx'
 import { Ending } from './scene/Ending.tsx'
 import { isEnded } from './game/campaign.ts'
@@ -106,6 +107,7 @@ export default function App() {
           <div className="top-centre">
             <StormCard />
             <SleepPrompt />
+            <AutoLandPrompt />
             <FlyPrompt />
             <RadarScope />
           </div>
