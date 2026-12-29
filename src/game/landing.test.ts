@@ -70,7 +70,7 @@ describe('landing', () => {
   })
 
   it('sets Ginny down upright before Percy moves off', () => {
-    expect(deployPose(t.deploy)).toEqual({ arm: 0, held: true, fallen: 0, fold: 1, blades: 1, ahead: d.ahead, toGame: 0 })
+    expect(deployPose(t.deploy)).toEqual({ arm: 0, held: true, fingers: 0, wrist: 0, fallen: 0, fold: 1, blades: 1, ahead: d.ahead, toGame: 0 })
     expect(deployPose(d.drop - 1e-6)).toMatchObject({ arm: 1, held: true, fallen: 0, fold: 0 })
     expect(deployPose(d.driveFrom)).toMatchObject({ held: false, fallen: 1, ahead: d.ahead })
   })
@@ -90,7 +90,7 @@ describe('landing', () => {
   })
 
   it('leaves everything where the game starts', () => {
-    expect(deployPose(t.end)).toEqual({ arm: 0, held: false, fallen: 1, fold: 0, blades: 0, ahead: 0, toGame: 1 })
+    expect(deployPose(t.end)).toEqual({ arm: 0, held: false, fingers: 0, wrist: 1, fallen: 1, fold: 0, blades: 0, ahead: 0, toGame: 1 })
   })
 
   it('works the ground harder the lower it is', () => {

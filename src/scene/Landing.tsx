@@ -1,8 +1,8 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, type RefObject } from 'react'
-import { BoxGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, PerspectiveCamera, Quaternion, Vector3 } from 'three'
+import { MathUtils, PerspectiveCamera, Quaternion, Vector3, type Group } from 'three'
 import { play, setEngines } from '../audio/engine.ts'
-import { percyShadowTuning, shadowLayers } from '../config/graphics.ts'
+import { percyShadowTuning } from '../config/graphics.ts'
 import { deployTuning, landingLook, landingTuning, landingVideo } from '../config/landing.ts'
 import { particleTuning } from '../config/particles.ts'
 import { cameraTuning, terrainTuning } from '../config/tuning.ts'
@@ -12,7 +12,7 @@ import { roverPose, roverSuspensionPose } from '../game/rover.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { reportLoading, useLoading } from '../state/loading.ts'
-import { markCraftShadows } from './craftShadows.ts'
+import { poseDeployArm } from './deployArm.ts'
 import { finishLanding, landingLive, useLanding } from './landing.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
 import { liftFrom, roverBumps } from './roverGround.ts'
@@ -66,10 +66,7 @@ export function Landing({ percy, ginny }: LandingProps) {
   const { stage, paints } = useSkycraneModel()
   const crane = useMemo(() => createSkycrane(stage, paints), [stage, paints])
 
-  const arm = useMemo(() => createArm(), [])
-
   useEffect(() => reportLoading('skycrane'), [])
-  useEffect(() => () => arm.dispose(), [arm])
   useEffect(() => () => crane.dispose(), [crane])
   useEffect(() => {
     const bodies = [percy.current, ginny.current]
@@ -79,6 +76,7 @@ export function Landing({ percy, ginny }: LandingProps) {
         body?.quaternion.identity()
       }
       Object.assign(landingLive, { hang: 0, mast: 1, shadow: null, bars: 0, wheels: null, driving: false, servo: 0, watching: false, fold: 0, blades: 0 })
+      poseDeployArm(0, 1, 0)
       setEngines(0, 0)
     }
   }, [percy, ginny])
@@ -131,8 +129,7 @@ export function Landing({ percy, ginny }: LandingProps) {
 
     // Ginny turns with the arm under the belly, is let go, and drops to where the game has her.
     const swung = tip.setFromAxisAngle(back, (1 - deploy.arm) * (Math.PI / 2))
-    arm.group.position.copy(hinge).applyQuaternion(ground).add(percyAt)
-    arm.group.quaternion.copy(ground).multiply(swung)
+    poseDeployArm(deploy.arm, deploy.wrist, deploy.fingers)
     if (!deploy.held) swung.identity()
     carriedAt.set(-deployTuning.hinge.x, deployTuning.gap - deployTuning.hinge.y, 0).applyQuaternion(swung).add(hinge)
     carriedAt.applyQuaternion(ground).add(percyAt)
@@ -206,32 +203,8 @@ export function Landing({ percy, ginny }: LandingProps) {
     <>
       <primitive object={crane.group} />
       <primitive object={crane.lines} />
-      <primitive object={arm.group} />
     </>
   )
-}
-
-/** The arm that turns Ginny upright: down from its hinge on the belly, then in to her side. */
-function createArm() {
-  const { down, across, thick, colour } = deployTuning.arm
-  const material = new MeshStandardMaterial({ color: colour, metalness: 0.6, roughness: 0.45 })
-  const group = new Group()
-  const bar = (w: number, h: number, d: number, x: number, y: number) => {
-    const mesh = new Mesh(new BoxGeometry(w, h, d), material)
-    mesh.position.set(x, y, 0)
-    group.add(mesh)
-  }
-  bar(thick, down, thick * 1.6, 0, -down / 2)
-  bar(across, thick, thick * 1.6, -across / 2, -down)
-  bar(thick * 2.2, thick * 2.2, thick * 5, 0, 0)
-  markCraftShadows(group, shadowLayers.percy)
-  return {
-    group,
-    dispose() {
-      for (const mesh of group.children) (mesh as Mesh).geometry.dispose()
-      material.dispose()
-    },
-  }
 }
 
 /** The field of view that gives the 16 by 9 middle of a taller screen the height `fov` has, degrees. */

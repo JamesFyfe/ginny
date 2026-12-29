@@ -77,6 +77,9 @@ export type DeployPose = {
   arm: number
   /** The arm has her. */
   held: boolean
+  /** The arm's fingers, 0 closed .. 1 open, and its wrist, 0 out to her side .. 1 folded in. */
+  fingers: number
+  wrist: number
   /** Share of the drop to the ground, 0..1. */
   fallen: number
   /** Her legs folded up, 1, to standing, 0. */
@@ -98,6 +101,9 @@ export function deployPose(time: number): DeployPose {
   return {
     arm: during(time, d.swingFrom, d.swingTo) - during(time, d.armFrom, d.armTo),
     held: time < d.drop,
+    // They close again as the wrist folds.
+    fingers: during(time, d.drop, d.drop + d.fingersOpen) - during(time, d.wristFrom, d.wristTo),
+    wrist: during(time, d.wristFrom, d.wristTo),
     fallen: clamp((0.5 * d.gravity * falling * falling) / d.gap, 0, 1),
     fold: 1 - during(time, d.legsFrom, d.legsTo),
     blades: 1 - during(time, d.bladesFrom, d.bladesTo),
