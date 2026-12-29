@@ -5,7 +5,7 @@
  *
  *   npm install --no-save mediabunny
  *   npm run dev
- *   node scripts/record-landing.mjs [http://localhost:5173/]
+ *   node scripts/record-landing.mjs [http://localhost:5173/] [out.mp4] [frames a second] [bits a second]
  *
  * It drives a hidden Chrome. The picture is stepped a frame at a time, so none is dropped however
  * slow the machine is; the sound is made in real time in a second run. After the cut comes a few
@@ -20,7 +20,9 @@ import { landingTuning, landingVideo } from '../src/config/landing.ts'
 const url = process.argv[2] ?? 'http://localhost:5173/'
 const out = process.argv[3] ?? new URL('../src/assets/landing.mp4', import.meta.url).pathname
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
-const { width, height, fps, bitrate, holdFrom, holdTo, join: joinSeconds } = landingVideo
+const fps = Number(process.argv[4] ?? landingVideo.fps)
+const bitrate = Number(process.argv[5] ?? landingVideo.bitrate)
+const { width, height, holdFrom, holdTo, join: joinSeconds } = landingVideo
 /** Drawn this many times larger each way and scaled down, for smooth edges. */
 const oversample = 1.5
 /** What closes each Chrome still open. */

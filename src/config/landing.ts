@@ -182,4 +182,6 @@ export const landingVideo = {
   holdFrom: 16.3,
   holdTo: 21.3,
   join: 0.5,
+  /** The scene behind it is drawn again this long before the cut, seconds. */
+  drawBefore: 1,
 } as const

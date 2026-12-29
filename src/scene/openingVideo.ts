@@ -26,6 +26,11 @@ export function openingPlaying(): boolean {
   return playing != null
 }
 
+/** How far the video has got. */
+export function openingSeconds(): number {
+  return playing?.currentTime ?? 0
+}
+
 /** Offers Begin once the video can run through, and plays it. Resolves when it is under way, or cannot be. */
 export async function playOpening(): Promise<void> {
   const screen = document.getElementById('loading')
