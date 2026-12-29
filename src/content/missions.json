@@ -543,21 +543,13 @@
     "urgent": "fleeting",
     "lifeSols": 0.1,
     "ordered": false,
-    "briefing": "Stay clear of the column. Flying into it will destroy Ginny.",
-    "objective": "Photograph the whole dust devil and film its base up close.",
+    "briefing": "Film from a safe distance. The column will throw Ginny if you fly into it.",
+    "objective": "Film the dust devil.",
     "shots": [
       {
-        "label": "Photograph the whole column (within 220 m)",
+        "label": "Film the dust devil for 6 s within 500 m (V)",
         "frame": "dust-devil",
-        "whole": true,
-        "maxRange": 220,
-        "bytes": 2500000
-      },
-      {
-        "label": "Film for 6 s within 70 m (V)",
-        "frame": "dust-devil",
-        "maxAgl": 15,
-        "maxRange": 70,
+        "maxRange": 500,
         "film": {
           "seconds": 6
         },

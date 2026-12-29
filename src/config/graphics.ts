@@ -31,7 +31,8 @@ export type QualityPreset = {
   /** The dust storm's cloud: its picture of the whole sky, pixels. */
   stormWidth: number
   stormHeight: number
-  /** Steps through the dust devil's column for each pixel. */
+  /** The dust devil's picture: its size as a share of the screen's, and the most steps through the dust for each pixel of it. */
+  devilScale: number
   devilSteps: number
   /** Looks into the ledges of layered rock for each pixel: along the line of sight, and toward the sun for their shadows. */
   strataSteps: { view: number; sun: number }
@@ -52,7 +53,8 @@ export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
     environmentEvery: 3,
     stormWidth: 1280,
     stormHeight: 360,
-    devilSteps: 36,
+    devilScale: 0.5,
+    devilSteps: 56,
     strataSteps: { view: 7, sun: 3 },
   },
   quality: {
@@ -69,7 +71,8 @@ export const qualityPresets: Record<GraphicsQuality, QualityPreset> = {
     environmentEvery: 0.75,
     stormWidth: 1792,
     stormHeight: 512,
-    devilSteps: 48,
+    devilScale: 0.5,
+    devilSteps: 72,
     strataSteps: { view: 12, sun: 5 },
   },
 }

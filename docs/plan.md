@@ -108,7 +108,7 @@ NASA's Perseverance and Ingenuity models, exported as GLB in metres, rotors sepa
 
 **Next, in order:**
 1. Tune the flight targets above, charge times, landing light and deck pad timing on stock and fully equipped flights.
-2. Playtest the new mechanics: following the ice edge under 8 m/s on a keyboard, and the battery on Through the lava; the swing of the load, hooking the weather station again, and the climb out of the canyon with it; the probe in the skylights' warm air; filming the dust devil and Phobos; whether hovering low over the boulder explains itself.
+2. Playtest the new mechanics: following the ice edge under 8 m/s on a keyboard, and the battery on Through the lava; the swing of the load, hooking the weather station again, and the climb out of the canyon with it; the probe in the skylights' warm air; filming the dust devil and Phobos; being thrown by the dust devil, and what she hits on the way; whether hovering low over the boulder explains itself.
 3. Refine the tube interior, foothills rocks and resource art.
 4. Playtest dust storms: how often they come, the one minute warning, the dark inside, the gusts, landing in one, and the dust on an open panel.
 5. Playtest the tone: how loud it is against the music, on headphones and laptop speakers, and whether players turn to find it.

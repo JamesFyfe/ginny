@@ -160,6 +160,7 @@ export const soundTuning = {
     sleep: 0.2,
     impact: 0.9,
     boost: 0.22,
+    thrown: 0.5,
     toggle: 0.09,
     waypoint: 0.13,
     waypointOff: 0.07,

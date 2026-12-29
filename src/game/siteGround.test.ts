@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { trackReach, writeTrackFrame } from './siteGround.ts'
+import { devilLine } from './devilPath.ts'
+import { freshTrackFrom, trackReach, trackShade, writeTrackFrame } from './siteGround.ts'
 
 const frame = new Float32Array(3)
 function at(x: number, z: number) {
@@ -36,5 +37,23 @@ describe('writeTrackFrame', () => {
       const next = at(x + 0.1, z)
       if (next.strength > 0) expect(Math.abs(next.along - here.along)).toBeLessThan(0.5)
     }
+  })
+})
+
+describe('the track of the dust devil to come', () => {
+  const { points, along } = devilLine()
+
+  it('lies along its line, marked apart from the old ones', () => {
+    expect(points.length).toBeGreaterThan(100)
+    for (let i = 20; i < points.length - 20; i += 15) {
+      const here = at(points[i].x, points[i].z)
+      expect(Math.abs(here.across)).toBeLessThan(0.1)
+      expect(here.along - freshTrackFrom).toBeCloseTo(along[i], 0)
+      expect(here.strength).toBeGreaterThan(0.5)
+    }
+  })
+
+  it('is not in the ground colours the map is painted from, which would give it away', () => {
+    for (const { x, z } of points) expect(trackShade(x, z)).toBe(0)
   })
 })

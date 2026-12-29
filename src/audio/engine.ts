@@ -55,6 +55,7 @@ export type OneShot =
   | 'roverChirp'
   | 'impact'
   | 'boost'
+  | 'thrown'
 
 type Voices = {
   ctx: AudioContext
@@ -575,6 +576,11 @@ export function play(name: OneShot, strength = 1) {
       // The Boost motors taking hold: a rising whine over a push of air.
       tone(v, world, { hz: 210, to: 620, seconds: 0.55, level: s.boost, type: 'sawtooth', attack: 0.05 })
       burst(v, world, { seconds: 0.7, level: s.boost * 0.9, type: 'bandpass', hz: 500, to: 1800, q: 0.9, attack: 0.08 })
+      return
+    case 'thrown':
+      // Flung out of the dust devil: a gust that rips past and falls away.
+      burst(v, world, { seconds: 1.8, level: s.thrown, type: 'bandpass', hz: 1500, to: 160, q: 0.8, attack: 0.03 })
+      burst(v, world, { seconds: 0.5, level: s.thrown * 0.8, type: 'lowpass', hz: 260, to: 60, q: 0.7, attack: 0.01 })
       return
     case 'sleep':
       // Time passing: a slow falling breath of air.

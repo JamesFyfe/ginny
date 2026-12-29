@@ -5,6 +5,8 @@
  * vertices, so there the shader draws them (scene/trackNodes.ts); the map keeps the colour.
  */
 import { boulderTrack, dustDevilTracks, sites, type SiteStain } from '../config/sites.ts'
+import { dustDevilTuning } from '../config/urgent.ts'
+import { devilLine } from './devilPath.ts'
 import { fbm, hash2 } from './noise.ts'
 
 type P = { x: number; z: number }
@@ -140,6 +142,32 @@ export const trackReach = 3.4
 /** Metres over which a track fades in and out at its ends. */
 const trackEnds = 14
 
+/** Metres along a track start from here for the one the dust devil of the mission leaves, so the shader can tell it from the old ones. */
+export const freshTrackFrom = 10_000
+
+let drawn: Track[] | null = null
+
+/** Every track the shader draws: the old ones, and the line the dust devil is going to take, which stays hidden until it has. */
+function drawnTracks(): readonly Track[] {
+  if (drawn) return drawn
+  const { points, along } = devilLine()
+  const { width, strength } = dustDevilTuning.track
+  const xs = points.map((p) => p.x)
+  const zs = points.map((p) => p.z)
+  const fresh: Track[] = points.length < 2 ? [] : [{
+    points: [...points],
+    along: along.map((metres) => freshTrackFrom + metres),
+    halfWidth: width / 2,
+    strength,
+    minX: Math.min(...xs),
+    maxX: Math.max(...xs),
+    minZ: Math.min(...zs),
+    maxZ: Math.max(...zs),
+  }]
+  drawn = [...tracks().tracks, ...fresh]
+  return drawn
+}
+
 /**
  * Where (x, z) lies on the nearest dust-devil track, for the ground's shader to draw it in
  * finer detail than the vertices hold: half widths across it (signed), metres along it, and
@@ -150,10 +178,9 @@ export function writeTrackFrame(x: number, z: number, spacing: number, out: Floa
   out[offset] = 1e3
   out[offset + 1] = 0
   out[offset + 2] = 0
-  const all = tracks()
   const slack = spacing * 4.5
   let nearest = Infinity
-  for (const track of all.tracks) {
+  for (const track of drawnTracks()) {
     const reach = track.halfWidth * trackReach
     const far = reach + slack
     if (x < track.minX - far || x > track.maxX + far || z < track.minZ - far || z > track.maxZ + far) continue
@@ -162,6 +189,7 @@ export function writeTrackFrame(x: number, z: number, spacing: number, out: Floa
       const b = track.points[i]
       const dx = b.x - a.x
       const dz = b.z - a.z
+      if (Math.abs(x - a.x) > far + Math.abs(dx) || Math.abs(z - a.z) > far + Math.abs(dz)) continue
       const lengthSq = dx * dx + dz * dz
       if (lengthSq === 0) continue
       const t = Math.min(1, Math.max(0, ((x - a.x) * dx + (z - a.z) * dz) / lengthSq))
@@ -171,10 +199,11 @@ export function writeTrackFrame(x: number, z: number, spacing: number, out: Floa
       if (d >= nearest || d > far) continue
       nearest = d
       const s = track.along[i - 1] + (track.along[i] - track.along[i - 1]) * t
-      const total = track.along[track.along.length - 1]
+      const past = s - track.along[0]
+      const left = track.along[track.along.length - 1] - s
       out[offset] = (dx * oz - dz * ox < 0 ? -d : d) / track.halfWidth
       out[offset + 1] = s
-      out[offset + 2] = d > reach + spacing * 1.5 ? 0 : track.strength * smoothstep(0, trackEnds, s) * smoothstep(0, trackEnds, total - s)
+      out[offset + 2] = d > reach + spacing * 1.5 ? 0 : track.strength * smoothstep(0, trackEnds, past) * smoothstep(0, trackEnds, left)
     }
   }
 }

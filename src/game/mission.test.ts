@@ -672,10 +672,14 @@ describe('expiry', () => {
   })
 
   it('expires a started fleeting event unless every shot is in', () => {
-    const started = recordShot(offered(0), devil, 0)
-    expect(expireMissions(started, missions, 3, 1, sol).expired).toEqual([])
-    const life = expiresAt(devil, started.find((s) => s.id === devil.id)!, sol)!
-    expect(expireMissions(started, missions, 3, life + 1, sol).expired.map((d) => d.id)).toEqual([devil.id])
+    // One with a second step, so that it can be part way through.
+    const longer = { ...devil, shots: [...devil.shots, ...devil.shots] }
+    const defs = missions.map((item) => (item.id === devil.id ? longer : item))
+    const started = recordShot(offered(0), longer, 0)
+    expect(expireMissions(started, defs, 3, 1, sol).expired).toEqual([])
+    const life = expiresAt(longer, started.find((s) => s.id === devil.id)!, sol)!
+    expect(expireMissions(started, defs, 3, life + 1, sol).expired.map((d) => d.id)).toEqual([devil.id])
+    expect(expireMissions(recordShot(started, longer, 1), defs, 3, life + 1, sol).expired).toEqual([])
   })
 
   it('never expires a chain mission', () => {

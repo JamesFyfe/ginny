@@ -74,7 +74,13 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | A new crater | Lasting | South-west of Percy at the foot of the volcano, at night | `meteorite` | Built |
 | Storm front | Fleeting | Before the long exposed flights | `storm-front` | Planned |
 
-**Dust devil** (`src/game/dustDevil.ts`, tuning `dustDevilTuning`). A column that forms near Percy when the mission opens (which may be after the find, if Ginny was in the air or on the next chain mission) and drifts across its track behind it over the mission's life, wandering a little; it builds up and breaks up over the first and last 6%. It is a pure function of the clock and the mission's `availableAt`, so a reload or a sleep lands on the same devil. Up to `reach` (120 m) it adds a swirl with some inflow to the breeze, peaking at 24 m/s at the core's edge and pushing four times harder than the breeze. The column leans the way it travels and snakes a little (`devilLean`), and the wind and the deadly core follow it. In the air inside the core (7 m) Ginny is torn apart (crash cause `wind`; not in the sandbox). Pictures frame it with `"frame": "dust-devil"`. While it is there, and for a minute after, big gusts come every 13 s or so near it and half as often far off, harder the closer she is ([plan.md](plan.md), Big gusts). It is drawn as a volume of dust marched through for each pixel (`src/scene/dustDevilColumn.ts`, looks in `dustDevilLook`): a hollow, sunlit funnel of billows that turns faster at its foot, a low cloud dragged round its base, and a soft shadow on the ground. Steps per Graphics setting: `devilSteps`. Dust-devil tracks earlier on the flats lead into this event.
+**Dust devil** (`src/game/dustDevil.ts`, tuning `dustDevilTuning`). A column that forms near Percy when the mission opens (which may be after the find, if Ginny was in the air or on the next chain mission) and drifts across its track behind it over the mission's life, wandering a little; it builds up and breaks up over the first and last 6%. It is a pure function of the clock and the mission's `availableAt`, so a reload or a sleep lands on the same devil. The job is one clip, from anywhere within 500 m with any part of the column in the middle of the picture.
+
+- **Wind.** Up to `reach` (120 m) it adds a swirl with some inflow to the breeze, peaking at 24 m/s at the core's edge and pushing four times harder than the breeze. While it is there, and for a minute after, big gusts come every 13 s or so near it and half as often far off, harder the closer she is ([plan.md](plan.md), Big gusts).
+- **Shape.** The column leans far over the way it travels, upright at its foot and steepest half way up, and snakes a little (`devilLean`). The wind and the throw follow it.
+- **The throw.** Flying into the column throws Ginny out (`throwFromDevil`, `dustDevilTuning.throw`): 75 m/s over the ground, four times her top speed, and upward, with a spin. It breaks nothing by itself. Hands off in assisted flight she slows down about 200 m away; hills and rocks on the way still crash her. Parked, she is left alone.
+- **Its track.** It leaves a dark track like the ones in Lines in the sand, for good. Its line is fixed by the map (`src/game/devilPath.ts`), so the terrain's vertices carry it from the start, and the shader uncovers it as the devil goes (`freshTrack`, `src/scene/trackNodes.ts`). The map does not show it.
+- **Look.** A volume of dust marched through for each pixel (`src/scene/dustDevilColumn.ts`, looks in `dustDevilLook`): a hollow, sunlit funnel of billows that turns faster at its foot, a low cloud dragged round its base, and a soft shadow on the ground. For speed it is drawn into a picture of its own at half the screen's size and laid over the scene, hidden by whatever is nearer. Per Graphics setting: `devilScale`, `devilSteps`.
 
 **A picture of home** (`src/game/earthSky.ts` finds Earth's evenings, `src/game/earthMission.ts` runs the mission, tuning `src/config/earthPhoto.ts`). A photo of Earth as an evening star, and the player's first reason to point the camera at the night sky.
 
@@ -128,7 +134,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | `film` | A **clip** instead of a photo: the shot's picture, judged as usual but all the while the camera records (V), held for `seconds` without a break in one take. See Clips below. Needs a `frame` or a `part`, and `bytes` | Built |
 | `"frame": "earth"` | Only with `landed`: Earth in the picture (21° as for `frame`), out, and no terrain in the way. It has no place or range | Built |
 | `"frame": "phobos"` | Only with `film`: the camera on the sun (21° as for `frame`), no terrain or lava tube roof in the way, and Phobos on the disc. It has no place or range | Built |
-| `"frame": "dust-devil"` | The dust devil in the picture while it lasts (reach, close-up or whole as usual; size 20 m, framed 25 m up). Refused once it has broken up | Built |
+| `"frame": "dust-devil"` | The dust devil in the picture while it lasts (reach, close-up or whole as usual; size 20 m; the part of the column between 25 and 150 m up that is nearest the middle of the picture). Refused once it has broken up | Built |
 
 ### Rotor wash
 
@@ -247,7 +253,7 @@ A descent into a bowl and a climb out. Percy parks on the lip; the wall is in st
 | The crater wall | `wall-strata` | Cliff under the rim, talus slope and lower slope, from within 30 m each, in any order; then land on the crater bench (advice, not a step) |  | 30 |
 | Grey nodules | `hematite-nodules` | Scoop grey beads on the crater floor. Percy identifies hematite | Sample scoop | 30 |
 | The oldest mud | `quarry-floor` | Hover low to clear the dust; Drill the bed at the foot of the wall; analysis: crater wall mudstone | Drill sampler | 45 |
-| Dust devil | `dust-devil` | **Urgent.** Whole column; Low close-up (6 s clip) | find `dust-devil` | 24 |
+| Dust devil | `dust-devil` | **Urgent.** A 6 s clip from within 500 m | find `dust-devil` | 24 |
 
 ## 4 · The lake shore: How deep was the lake?
 

@@ -551,19 +551,18 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Why:** We saw the tracks near the landing site. Now we can watch a dust devil at work. Where does the dust rise fastest?
 
-**Briefing:** Stay clear of the column. Flying into it will destroy Ginny.
+**Briefing:** Film from a safe distance. The column will throw Ginny if you fly into it.
 
 **Timer line:** Gone in … (live countdown)
 
 **Steps:**
 
-1. Photograph the whole column (within 220 m)
-2. Film for 6 s within 70 m (V), up to 15 m
-3. Send to Percy
+1. Film the dust devil for 6 s within 500 m (V)
+2. Send to Percy
 
-**Mission log summary:** Photograph the whole dust devil and film its base up close.
+**Mission log summary:** Film the dust devil.
 
-**Findings report:** Dust races upwards near the base of the column. Higher up, the wind carries the dust sideways across the plain.
+**Findings report:** Dust races upwards near the base of the column. Higher up, the wind carries the dust sideways across the plain. The column left a dark track behind it, just like the two near the landing site.
 
 **New in the workshop:** nothing
 

@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { dustDevilTuning, urgentEvents } from '../config/urgent.ts'
 import { sites } from '../config/sites.ts'
-import { terrainTuning } from '../config/tuning.ts'
+import { flightTuning, terrainTuning } from '../config/tuning.ts'
 import { terrainHeight } from './terrain.ts'
 import { timeTuning } from '../config/time.ts'
 import {
@@ -22,8 +22,9 @@ import {
   type Campaign,
   type SleepRun,
 } from './campaign.ts'
-import { dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from './dustDevil.ts'
-import type { FlightConfig } from './flight.ts'
+import { devilLean, devilTrackMetres, dustDevilAt, dustDevilSubject, dustDevilWind, insideDustDevil, throwFromDevil, withDustDevil } from './dustDevil.ts'
+import { devilLine } from './devilPath.ts'
+import { createFlightState, flightFixedDt, stepFlight, zeroFlightInput, type FlightConfig } from './flight.ts'
 import {
   expireMissions,
   expiresAt,
@@ -284,7 +285,7 @@ describe('a rescue in the campaign', () => {
 describe('a fleeting event', () => {
   const def = missionById(missions, 'dust-devil')!
 
-  it('expires on its short clock even once started, unless every shot is in', () => {
+  it('expires on its short clock unless every shot is in', () => {
     const opened = refreshAvailability(
       missions.map((item) => ({ id: item.id, status: 'locked' as const, taken: [], availableAt: null })) as MissionState[],
       missions,
@@ -293,16 +294,14 @@ describe('a fleeting event', () => {
       0,
       ['dust-devil'],
     ).states
-    const started = recordShot(opened, def, 0)
     const life = (def.lifeSols ?? 0) * sol
     // About 5 real minutes at 30× (docs/missions.md): 0.1 sol is 4.93.
     expect(Math.abs(life / timeTuning.clockRate / 60 - 5)).toBeLessThan(0.25)
-    const state = started.find((item) => item.id === def.id)!
-    expect(state.status).toBe('active')
+    const state = opened.find((item) => item.id === def.id)!
     expect(expiresAt(def, state, sol)).toBeCloseTo(life)
-    expect(expireMissions(started, missions, def.stop, life - 1, sol).expired).toEqual([])
-    expect(expireMissions(started, missions, def.stop, life, sol).expired.map((item) => item.id)).toEqual(['dust-devil'])
-    const captured = recordShot(started, def, 1)
+    expect(expireMissions(opened, missions, def.stop, life - 1, sol).expired).toEqual([])
+    expect(expireMissions(opened, missions, def.stop, life, sol).expired.map((item) => item.id)).toEqual(['dust-devil'])
+    const captured = recordShot(opened, def, 0)
     expect(expireMissions(captured, missions, def.stop, life + 1, sol).expired).toEqual([])
   })
 
@@ -469,7 +468,7 @@ describe('The dust devil', () => {
     expect(ctx.dustDevil).toBeDefined()
   })
 
-  it('blows hard near the core, nothing far off, and tears Ginny apart inside it', () => {
+  it('blows hard near the core, and nothing far off', () => {
     const devil = { x: 0, z: 0, strength: 1, age: 0, toward: { x: 1, z: 0 } }
     const edge = dustDevilWind(devil, dustDevilTuning.coreRadius, 0)
     expect(Math.hypot(edge.x, edge.z)).toBeGreaterThan(dustDevilTuning.swirl * 0.9)
@@ -482,6 +481,75 @@ describe('The dust devil', () => {
     expect(insideDustDevil(devil, 30, 0, 30)).toBe(false)
     expect(insideDustDevil(devil, 2, 2, dustDevilTuning.height + 1)).toBe(false)
     expect(insideDustDevil(null, 0, 0, 1)).toBe(false)
+  })
+
+  it('throws Ginny out far faster than she flies, once, and lets her fly on', () => {
+    const devil = { x: 0, z: 0, strength: 1, age: 0, toward: { x: 1, z: 0 } }
+    const flat = { height: () => 0, normal: () => ({ x: 0, y: 1, z: 0 }) }
+    const calm = { ...flightTuning, windX: 0, windZ: 0, windAccelX: 0, windAccelZ: 0 }
+    for (const up of [3, 20, 90]) {
+      const lean = devilLean(devil, up)
+      let state = createFlightState({
+        position: { x: lean.x + 40, y: up, z: lean.z + 1 }, velocity: { x: -15, y: 0, z: 0 }, yaw: Math.PI / 2, airborne: true, rotorSpeed: 0.89, collective: 0.89,
+      })
+      let throws = 0
+      let fastest = 0
+      for (let t = 0; t < 15; t += flightFixedDt) {
+        if (throwFromDevil(devil, state, state.position.y)) throws += 1
+        fastest = Math.max(fastest, Math.hypot(state.velocity.x, state.velocity.z))
+        state = stepFlight(state, { ...zeroFlightInput(), controlMode: 'assisted' }, flightFixedDt, calm, flat)
+      }
+      expect(throws, `${up} m`).toBe(1)
+      expect(fastest).toBeGreaterThan(60)
+      expect(state.crashed).toBe(false)
+      expect(Math.hypot(state.position.x - lean.x, state.position.z - lean.z)).toBeGreaterThan(100)
+    }
+  })
+
+  it('leaves her alone on the ground', () => {
+    const devil = { x: 0, z: 0, strength: 1, age: 0, toward: { x: 1, z: 0 } }
+    const parked = createFlightState()
+    expect(throwFromDevil(devil, parked, 0)).toBe(false)
+    expect(parked.velocity).toEqual({ x: 0, y: 0, z: 0 })
+  })
+
+  it('leaves its track behind it as it goes, and for good', () => {
+    const { missions: states, absSeconds } = reachEvent('dust-devil')
+    const born = states.find((state) => state.id === 'dust-devil')!.availableAt!
+    const life = missionById(missions, 'dust-devil')!.lifeSols! * sol
+    const { points, along } = devilLine()
+    const total = along[along.length - 1]
+    expect(devilTrackMetres([], absSeconds)).toBe(0)
+    expect(devilTrackMetres(states, born - 1)).toBe(0)
+    expect(devilTrackMetres(states, born + life * 20)).toBeCloseTo(total)
+    // Its end is under the devil.
+    for (const share of [0.1, 0.37, 0.8]) {
+      const now = dustDevilAt(states, born + life * share)!
+      const metres = devilTrackMetres(states, born + life * share)
+      const end = points[along.findIndex((at) => at >= metres)]
+      expect(Math.hypot(end.x - now.x, end.z - now.z)).toBeLessThan(3)
+    }
+  })
+
+  it('is filmed from far off, at any height, with the camera on any part of it', () => {
+    const campaign = reachEvent('dust-devil')
+    const def = missionById(missions, 'dust-devil')!
+    const now = { ...campaign, absSeconds: campaign.missions.find((state) => state.id === def.id)!.availableAt! + 3000 }
+    const devil = dustDevilAt(now.missions, now.absSeconds)!
+    const foot = dustDevilSubject(devil)!.y - dustDevilTuning.subjectHeight
+    const verdict = (away: number, agl: number, up: number, aside = 0) => {
+      const eye = { x: devil.x + away, y: foot + agl, z: devil.z }
+      const lean = devilLean(devil, up)
+      const [dx, dy, dz] = [devil.x + lean.x - eye.x, foot + up - eye.y, devil.z + lean.z + aside - eye.z]
+      const length = Math.hypot(dx, dy, dz)
+      return judgeShot(def.shots[0], equipContext(now, {
+        x: eye.x, z: eye.z, yaw: 0, agl, airborne: true, grounded: false, crashed: false, rover: { x: 0, z: 0 },
+        view: { ...eye, dx: dx / length, dy: dy / length, dz: dz / length },
+      }))
+    }
+    for (const up of [25, 80, 140]) for (const away of [60, 150, 350]) expect(verdict(away, 60, up), `${up} m up, ${away} m away`).toEqual({ ok: true })
+    expect(verdict(150, 60, 60, 400)).toMatchObject({ ok: false, reason: 'not-in-frame' })
+    expect(verdict(700, 60, 60)).toMatchObject({ ok: false, reason: 'too-far' })
   })
 
   it('adds its wind on top of the breeze, pushing harder than the breeze', () => {

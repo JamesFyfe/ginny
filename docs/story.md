@@ -35,7 +35,7 @@ Impacts and wind → a river → a lake → organics → a lake that shrank whil
 | Foothills | Rough lava over small hollow tubes, some fallen in. Percy's last drive. The tone is strongest toward the summit | Radar survey and relay ridge |
 | The volcano | The longest, hardest climb, in stages, sleeping on ledges. Warm air rises from a vent in the summit crater. Following the tone down the vent ends the game | The climb; the source |
 
-Dust-devil tracks by the pad give a first look at the wind. The later encounter shows a dust devil in motion. Each area's missions explore a shared question through their **why** lines and debriefs. Collection missions teach workshop materials and add story beats only through their analyses ([resources.md](resources.md)).
+Dust-devil tracks by the pad give a first look at the wind. The later encounter shows a dust devil in motion, leaving a track of the same kind. Each area's missions explore a shared question through their **why** lines and debriefs. Collection missions teach workshop materials and add story beats only through their analyses ([resources.md](resources.md)).
 
 ## The tone
 

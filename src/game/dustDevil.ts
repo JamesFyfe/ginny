@@ -4,13 +4,14 @@
  * is a pure function of the campaign clock and the mission's state, like the wind, so
  * a reload or a sleep lands on the same devil. x is east, z is south.
  */
-import { dustDevilTuning, urgentEvents } from '../config/urgent.ts'
+import { dustDevilTuning } from '../config/urgent.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { timeTuning } from '../config/time.ts'
 import { gustTuning, windTuning } from '../config/wind.ts'
-import type { FlightConfig } from './flight.ts'
-import { missionById, missions, type MissionState } from './mission.ts'
-import { roverPoseAt, roverRoute, type RoverRoute } from './rover.ts'
+import { devilPathAt, devilTravelled } from './devilPath.ts'
+import type { FlightConfig, FlightState } from './flight.ts'
+import { missionById, missions, type CameraView, type MissionState } from './mission.ts'
+import { roverRoute, type RoverRoute } from './rover.ts'
 import { terrainHeight } from './terrain.ts'
 
 export type DustDevil = {
@@ -77,56 +78,58 @@ function devilCourse(
   const life = (def.lifeSols ?? 0) * timeTuning.solSeconds
   const age = absSeconds - state.availableAt
   if (!(life > 0) || age < 0) return null
-  const origin = devilOrigin(def.finds, route)
-  if (!origin) return null
-  const t = Math.min(1, age / life)
-  const ahead = tuning.from.ahead + (tuning.to.ahead - tuning.from.ahead) * t
-  const left = tuning.from.left + (tuning.to.left - tuning.from.left) * t
-  // Wanders either side of its straight path.
-  const wander = Math.sin(((t * life) / tuning.wanderSeconds) * Math.PI * 2) * tuning.wander
-  const forward = { x: -Math.sin(origin.yaw), z: -Math.cos(origin.yaw) }
-  const leftward = { x: -Math.cos(origin.yaw), z: Math.sin(origin.yaw) }
-  const along = tuning.to.ahead - tuning.from.ahead
-  const across = tuning.to.left - tuning.from.left
-  const length = Math.hypot(along, across) || 1
-  return {
-    x: origin.x + forward.x * (ahead + wander) + leftward.x * left,
-    z: origin.z + forward.z * (ahead + wander) + leftward.z * left,
-    age,
-    life,
-    toward: {
-      x: (forward.x * along + leftward.x * across) / length,
-      z: (forward.z * along + leftward.z * across) / length,
-    },
-  }
+  const at = devilPathAt(Math.min(1, age / life), route, tuning)
+  return at && { ...at, age, life }
+}
+
+/** Metres of track it has left so far, 0 before it forms. The track stays when it is gone. */
+export function devilTrackMetres(states: readonly MissionState[], absSeconds: number): number {
+  const course = devilCourse(states, absSeconds, roverRoute, dustDevilTuning)
+  return course ? devilTravelled(course.age / course.life) : 0
 }
 
 /**
  * How far the column's middle has moved from over its foot, `up` metres above the ground:
- * it leans the way it travels, and snakes a little. src/scene/dustDevilColumn.ts draws the same.
+ * it leans the way it travels, over hardest half way up, and snakes a little. src/scene/dustDevilColumn.ts draws the same.
  */
 export function devilLean(devil: Pick<DustDevil, 'age' | 'toward'>, up: number, tuning: Tuning = dustDevilTuning): { x: number; z: number } {
   const { sway } = tuning
   const share = Math.min(1, Math.max(0, up / tuning.height))
   const turn = (devil.age / timeTuning.clockRate) * sway.pace
-  const lean = tuning.lean * share
+  const curve = share * share * (3 - 2 * share)
+  const lean = tuning.lean * (share + (curve - share) * tuning.bend)
   return {
     x: devil.toward.x * lean + Math.sin(up / sway.length - turn) * sway.metres * share,
     z: devil.toward.z * lean + Math.sin(up / (sway.length * 1.37) - turn * 0.83 + 1.7) * sway.metres * share,
   }
 }
 
-/** Percy's pose at the urgent event whose find opens the devil's mission. */
-function devilOrigin(finds: readonly string[], route: RoverRoute): { x: number; z: number; yaw: number } | null {
-  const event = urgentEvents.find((item) => finds.includes(item.find))
-  const site = event ? route.urgent.find((item) => item.find === event.find) : undefined
-  return site ? roverPoseAt(site.distance, route) : null
-}
+/** How many places up the column a picture may be of. */
+const subjectSteps = 12
 
-/** The devil's middle, for the frame check: subjectHeight above the ground under it. */
-export function dustDevilSubject(devil: DustDevil | null, tuning: Tuning = dustDevilTuning): { x: number; y: number; z: number } | undefined {
+/**
+ * The part of the column a picture is of, for the frame check: the place between subjectHeight
+ * and subjectTop nearest the middle of the view, or subjectHeight up it with no view.
+ */
+export function dustDevilSubject(devil: DustDevil | null, view?: CameraView, tuning: Tuning = dustDevilTuning): { x: number; y: number; z: number } | undefined {
   if (!devil) return undefined
-  return { x: devil.x, y: terrainHeight(devil.x, devil.z, terrainTuning) + tuning.subjectHeight, z: devil.z }
+  const ground = terrainHeight(devil.x, devil.z, terrainTuning)
+  const at = (up: number) => {
+    const lean = devilLean(devil, up, tuning)
+    return { x: devil.x + lean.x, y: ground + up, z: devil.z + lean.z }
+  }
+  let best = at(tuning.subjectHeight)
+  if (!view) return best
+  let nearest = -Infinity
+  for (let i = 0; i <= subjectSteps; i += 1) {
+    const point = at(tuning.subjectHeight + ((tuning.subjectTop - tuning.subjectHeight) * i) / subjectSteps)
+    const [x, y, z] = [point.x - view.x, point.y - view.y, point.z - view.z]
+    const cos = (x * view.dx + y * view.dy + z * view.dz) / Math.max(1e-6, Math.hypot(x, y, z))
+    if (cos <= nearest) continue
+    nearest = cos
+    best = point
+  }
+  return best
 }
 
 /**
@@ -169,9 +172,43 @@ export function withDustDevil(flight: FlightConfig, gust: { x: number; z: number
   }
 }
 
-/** Ginny in the air inside the core, under the column's top: the devil tears her apart. */
+/** Inside the column, `agl` metres up, where it leans to at that height. */
 export function insideDustDevil(devil: DustDevil | null, x: number, z: number, agl: number, tuning: Tuning = dustDevilTuning): boolean {
-  if (!devil || devil.strength < 0.3) return false
+  if (!devil || devil.strength < tuning.throw.minStrength) return false
+  const share = Math.max(0, agl / tuning.height)
+  if (share > tuning.throw.top) return false
   const lean = devilLean(devil, agl, tuning)
-  return agl < tuning.height && Math.hypot(x - devil.x - lean.x, z - devil.z - lean.z) <= tuning.coreRadius * devil.strength
+  const radius = tuning.coreRadius + (tuning.topRadius - tuning.coreRadius) * share
+  return Math.hypot(x - devil.x - lean.x, z - devil.z - lean.z) <= radius * devil.strength
+}
+
+/**
+ * Throws Ginny out if she is in the air inside the column: out and round with the swirl, up, and
+ * spinning. Changes `state` and says whether it did. Already on her way out, she is left alone.
+ */
+export function throwFromDevil(
+  devil: DustDevil | null,
+  state: Pick<FlightState, 'position' | 'velocity' | 'yawRate' | 'airborne' | 'crashed'>,
+  agl: number,
+  tuning: Tuning = dustDevilTuning,
+): boolean {
+  const { position, velocity } = state
+  if (!devil || !state.airborne || state.crashed || !insideDustDevil(devil, position.x, position.z, agl, tuning)) return false
+  const { speed, up, outward, spin } = tuning.throw
+  const lean = devilLean(devil, agl, tuning)
+  const dx = position.x - devil.x - lean.x
+  const dz = position.z - devil.z - lean.z
+  const r = Math.hypot(dx, dz)
+  // Dead in the middle there is no way out to speak of: the way the column travels will do.
+  const out = r > 1e-3 ? { x: dx / r, z: dz / r } : devil.toward
+  const round = Math.sqrt(1 - outward * outward)
+  // The way the swirl turns, as in dustDevilWind.
+  const x = out.x * outward + out.z * round
+  const z = out.z * outward - out.x * round
+  if (velocity.x * x + velocity.z * z > speed / 2) return false
+  velocity.x = x * speed
+  velocity.y = Math.max(velocity.y, up)
+  velocity.z = z * speed
+  state.yawRate = spin
+  return true
 }

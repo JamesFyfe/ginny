@@ -56,8 +56,8 @@ import { batteryFraction } from '../game/power.ts'
 import { zeroStick } from '../game/input.ts'
 import { clamp } from '../game/vec.ts'
 import { headingFromLook, headingFromYaw, wrapDegrees } from '../game/compass.ts'
-import { focusPoint, tearApart } from '../game/wreck.ts'
-import { devilAirAt, devilLean, dustDevilAt, dustDevilWind, insideDustDevil, withDustDevil } from '../game/dustDevil.ts'
+import { focusPoint } from '../game/wreck.ts'
+import { devilAirAt, devilLean, dustDevilAt, dustDevilWind, throwFromDevil, withDustDevil } from '../game/dustDevil.ts'
 import { clearingNow } from '../game/rotorWash.ts'
 import { skyAt } from '../game/time.ts'
 import { withGust } from '../game/gusts.ts'
@@ -373,7 +373,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const aglNow = bag.state.position.y - terrain.height(bag.state.position.x, bag.state.position.z)
     const owned = useCampaign.getState().live.owned
     const sandbox = sandboxOn()
-    // Near the dust devil (an urgent event) the wind swirls hard; inside its core it tears her apart.
+    // Near the dust devil (an urgent event) the wind swirls hard; the column itself throws her out.
     const devil = dustDevilAt(useCampaign.getState().live.missions, useCampaign.getState().live.absSeconds)
     // The column leans, so its wind circles a point off to one side of its foot higher up.
     const lean = devil ? devilLean(devil, aglNow) : { x: 0, z: 0 }
@@ -406,9 +406,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     })
     // What hangs on the winch weighs on her and tugs a little.
     const config = { ...loadedFlight(withBoost(blown, bag.boost.level), bag.load, useCampaign.getState().live), invulnerable: sandbox }
-    if (!sandbox && bag.state.airborne && !bag.state.crashed && insideDustDevil(devil, bag.state.position.x, bag.state.position.z, aglNow)) {
-      tearApart(bag.state, 'wind')
-    }
+    if (dt > 0 && throwFromDevil(devil, bag.state, aglNow)) play('thrown')
     const air = airNow(storm, devilAir)
     particleWind.x = air.x
     particleWind.z = air.z

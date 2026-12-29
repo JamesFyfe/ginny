@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { videoTuning } from '../config/video.ts'
 import { saveFromCampaign } from '../state/save.ts'
 import { filmFrom, filmTick } from '../test/work.ts'
-import { campaignFromSave, createCampaign, takePhoto, type Campaign } from './campaign.ts'
+import { campaignFromSave, createCampaign, stepCampaign, takePhoto, type Campaign } from './campaign.ts'
 import { missionById, missions, type MissionDef, type ShutterContext } from './mission.ts'
 import { currentHold, roverRoute } from './rover.ts'
 import { takesSavedPhoto } from './savedPhoto.ts'
@@ -126,11 +126,24 @@ describe('a clip of Percy on the ramp', () => {
 
 describe('older saves part way through a mission that gained a clip', () => {
   it('keep what was taken, whichever step it was', () => {
-    for (const def of [stuckStair, missionById(missions, 'dust-devil')!]) {
-      const fresh = filming(def)
-      const states = fresh.missions.map((state) => (state.id === def.id ? { ...state, status: 'active' as const, taken: [0] } : state))
-      const loaded = campaignFromSave(saveFromCampaign({ ...fresh, absSeconds: 10, missions: states }))
-      expect(stateOf(loaded, def.id)).toMatchObject({ status: 'active', taken: [0] })
+    const fresh = filming(stuckStair)
+    const states = fresh.missions.map((state) => (state.id === stuckStair.id ? { ...state, status: 'active' as const, taken: [0] } : state))
+    const loaded = campaignFromSave(saveFromCampaign({ ...fresh, absSeconds: 10, missions: states }))
+    expect(stateOf(loaded, stuckStair.id)).toMatchObject({ status: 'active', taken: [0] })
+  })
+
+  it('finish the dust devil with the photo it used to ask for', () => {
+    const def = missionById(missions, 'dust-devil')!
+    const fresh = filming(def)
+    const old: Campaign = {
+      ...fresh,
+      files: [{ id: 'photo-dust-devil-0', missionId: def.id, bytes: 2_500_000, agl: 10 }],
+      missions: fresh.missions.map((state) => (state.id === def.id ? { ...state, status: 'active' as const, taken: [0] } : state)),
     }
+    let next = campaignFromSave(saveFromCampaign(old))
+    for (let i = 0; i < 600 && stateOf(next, def.id).status !== 'complete'; i += 1) {
+      next = stepCampaign(next, { dt: 1, drawWatts: 0, roverDistance: 5, airborne: false, grounded: true })
+    }
+    expect(stateOf(next, def.id).status).toBe('complete')
   })
 })

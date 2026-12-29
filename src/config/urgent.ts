@@ -3,7 +3,6 @@
  * where something happens that opens an urgent mission through a find. Percy only
  * drives inside the daytime drive window, so they always fire by day.
  */
-import { timeTuning } from './time.ts'
 
 export type UrgentEventDef = {
   /** The find it makes (src/content/finds.json id). The mission it opens, usually urgent, lists it in `finds`. */
@@ -54,17 +53,16 @@ export const conditionEvents: readonly ConditionEventDef[] = [
   { find: 'meteorite', when: 'meteorite', minStop: 10 },
 ]
 
-/** Wind is felt in real seconds on screen; the devil's drift is in game seconds, so speeds divide by this. */
-const realSecond = timeTuning.clockRate
-
 /**
  * The dust devil: a column of spinning dust that drifts across Percy's track. It
  * lives as long as its mission (the mission's lifeSols, from when the mission opened),
- * then breaks up. Strong wind near it; inside the core it tears Ginny apart.
+ * then breaks up. Strong wind near it; the column throws out a Ginny who flies into it.
  */
 export const dustDevilTuning = {
   /** The mission whose clock it follows (src/content/missions.json). */
   mission: 'dust-devil',
+  /** The find that opens it, which marks where on Percy's route it forms (urgentEvents). */
+  find: 'dust-devil',
   /**
    * Where it forms and where it breaks up, in Percy's frame at the event point (metres
    * ahead along the leg, metres to its left). It crosses the track behind Percy, so
@@ -72,17 +70,24 @@ export const dustDevilTuning = {
    */
   from: { ahead: -40, left: 260 },
   to: { ahead: -160, left: -260 },
-  /** Side to side wander of its path, m, and its period in real seconds. */
+  /** Side to side wander of its path, m, and how many times it swings there and back on the way. */
   wander: 25,
-  wanderSeconds: 50 * realSecond,
-  /** The deadly core, m: an airborne Ginny inside it under `height` is torn apart. */
+  wanders: 5.9,
+  /** The dark track it leaves (src/scene/trackNodes.ts): how wide, m, and how strong, as for dustDevilTracks (sites.ts). */
+  track: { width: 4.4, strength: 0.6 },
+  /** Radius of the column at its foot, m. */
   coreRadius: 7,
   /** Height of the column, m. */
   height: 260,
   /** Radius of the column's top, m: it flares out as it rises. */
-  topRadius: 26,
-  /** How far its top leans ahead of its foot, m, and how it snakes: metres at the top, metres of height to a bend, and how fast the bends climb. */
-  lean: 34,
+  topRadius: 22,
+  /**
+   * How far its top leans ahead of its foot, m, and how much of that is a curve: 0 leans evenly,
+   * 1 stands upright at the foot and the top and lies over hardest half way up.
+   */
+  lean: 185,
+  bend: 1,
+  /** How it snakes: metres at the top, metres of height to a bend, and how fast the bends climb. */
   sway: { metres: 9, length: 30, pace: 0.5 },
   /** Peak swirl at the core's edge, m/s. Falls off as (core / r)^falloff outside it. */
   swirl: 24,
@@ -96,10 +101,18 @@ export const dustDevilTuning = {
   inflow: 0.35,
   /** Past this many metres from the core it adds nothing. */
   reach: 120,
+  /**
+   * Flying into the column throws Ginny out: how fast over the ground and upward, m/s (flat out she
+   * does about 19), the share of it straight out rather than round with the swirl, and how fast it
+   * spins her, rad/s. Not above `top` of its height, where the dust has thinned out, or below
+   * `minStrength`, while it builds up or breaks up.
+   */
+  throw: { speed: 75, up: 17, outward: 0.6, spin: 14, top: 0.75, minStrength: 0.3 },
   /** Share of its life spent building up at the start and breaking up at the end. */
   fadeShare: 0.06,
-  /** What a picture of it frames: this far above the ground, m, and this big across. */
+  /** What a picture of it frames: the part of the column nearest where the camera points, between these heights, m, and this big across. */
   subjectHeight: 25,
+  subjectTop: 150,
   size: 20,
 } as const
 
@@ -121,6 +134,9 @@ export const dustDevilLook = {
   twist: 0.035,
   /** The cloud of dust round its foot: how far out and how high it reaches, m, and how thick it is. */
   skirt: { radius: 30, height: 5, thick: 0.13 },
+  /** Metres between looks through it: a share of the column's radius there, and the most in the cloud round its foot. */
+  step: 0.16,
+  skirtStep: 2.2,
   /** The most of the sunlight its shadow takes from the ground. */
   shadow: 0.5,
 } as const

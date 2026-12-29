@@ -929,7 +929,7 @@ export function equipContext(campaign: Campaign, ctx: ShutterContext): ShutterCo
     roverWorkingHint: ctx.roverWorking ? undefined : roverWorkLine(campaign),
     // Percy's heading for pictures from one side of it, and the dust devil while it lasts.
     rover: { ...ctx.rover, yaw: ctx.rover.yaw ?? roverPose(campaign.rover).yaw },
-    dustDevil: ctx.dustDevil ?? dustDevilSubject(dustDevilAt(campaign.missions, campaign.absSeconds)),
+    dustDevil: ctx.dustDevil ?? dustDevilSubject(dustDevilAt(campaign.missions, campaign.absSeconds), ctx.view),
     phobos: phobosSubject(campaign),
     earth: earthSubject(campaign),
   }

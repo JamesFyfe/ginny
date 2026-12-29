@@ -95,9 +95,9 @@ describe('the air of the dust devil', () => {
     expect(devilAirAt(states, when(life + after + 30), devil)).toBeNull()
   })
 
-  it('tears Ginny apart in the column where it leans, not over its foot', () => {
+  it('has Ginny in the column where it leans, not over its foot', () => {
     const devil = { ...dustDevilAt(states, when(100))!, x: 0, z: 0 }
-    const up = 200
+    const up = 150
     const lean = devilLean(devil, up)
     expect(Math.hypot(lean.x, lean.z)).toBeGreaterThan(dustDevilTuning.coreRadius)
     expect(insideDustDevil(devil, lean.x, lean.z, up)).toBe(true)
