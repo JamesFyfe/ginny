@@ -36,7 +36,9 @@ export function createDustCoat(root: Object3D, most: number = look.top): DustCoa
       // 0 where it settles first and leaves last.
       const late = patches.mul(0.6).add(up.oneMinus().mul(0.4))
       const settled = smoothstep(0, 0.5, amount.mul(1.5).sub(late))
-      covered.assign(settled.mul(mix(Math.min(look.under, most), most, smoothstep(0.2, 0.9, up))))
+      // Never an even coat of paint: thinner in places, and thinner all over as it wears.
+      const thick = patches.mul(0.25).add(0.75).mul(amount.mul(0.5).add(0.5))
+      covered.assign(settled.mul(thick).mul(mix(Math.min(look.under, most), most, smoothstep(0.2, 0.9, up))))
     })
     return covered
   })() as unknown as Node<'float'>
