@@ -86,7 +86,7 @@ export function createGinnyMotion(model: Object3D, upper: Object3D | undefined, 
     return leg ? [leg] : []
   })
   const stock = stockWhip(model)
-  const led = statusLight(model)
+  const led = statusLight(stock?.object)
 
   const squash: Spring = { at: 0, speed: 0 }
   const swayX: Spring = { at: 0, speed: 0 }
@@ -328,18 +328,19 @@ function poseWhip(whip: Whip, x: number, z: number) {
 // ---------------------------------------------------------------------------
 // Status light
 
-/** A small light on the back edge of the solar panel, where the chase camera sees it. */
-function statusLight(model: Object3D) {
+/** A small light on the tip of the stock radio antenna, swaying with it. */
+function statusLight(mast: Object3D | undefined) {
   const { size, glow, every, blink } = tuning.led
-  const anchor = model.getObjectByName('attach_solar')
+  const tip = mast instanceof Mesh ? tipOf(mast.geometry) : null
   const bulb = new Mesh(ledGeometry, new MeshBasicMaterial({ color: '#000000', toneMapped: false }))
   const halo = new Mesh(ledGeometry, softGlow('#ffffff'))
   bulb.scale.setScalar(size)
   halo.scale.setScalar(glow)
   halo.renderOrder = 3
   for (const mesh of [bulb, halo]) {
-    mesh.position.set(0.025, 0.004, 0.076)
-    anchor?.add(mesh)
+    if (!mast || !tip) continue
+    mesh.position.copy(tip)
+    mast.add(mesh)
   }
   const core = bulb.material as MeshBasicMaterial
   const around = halo.material
@@ -364,6 +365,23 @@ function statusLight(model: Object3D) {
       }
     },
   }
+}
+
+/** The middle of the top of an antenna, which stands along its own z. */
+function tipOf(geometry: BufferGeometry): Vector3 {
+  const position = geometry.getAttribute('position')
+  let top = Number.NEGATIVE_INFINITY
+  for (let i = 0; i < position.count; i += 1) top = Math.max(top, position.getZ(i))
+  const tip = new Vector3()
+  const point = new Vector3()
+  let count = 0
+  for (let i = 0; i < position.count; i += 1) {
+    point.fromBufferAttribute(position, i)
+    if (top - point.z > 0.001) continue
+    tip.add(point)
+    count += 1
+  }
+  return tip.divideScalar(count)
 }
 
 /** On for `length` from 0, with a soft edge either side. */

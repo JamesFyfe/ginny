@@ -372,7 +372,7 @@ export const droneVisual = {
     legs: { hang: 0.007, kick: 0.45, most: 0.034, rate: 24, damping: 0.34 },
     /** Whip antennas: radians per m/s² of the craft's push, their swing, rad/s, and damping. */
     whip: { push: 0.012, rate: 30, damping: 0.13, most: 0.3, shake: 0.05 },
-    /** The status light on the back edge of the panel: seconds between blinks, and how long one lasts. */
+    /** The status light on the tip of her radio antenna: seconds between blinks, and how long one lasts. */
     led: { every: 2.6, blink: 0.14, size: 0.004, glow: 0.018 },
   },
 } as const
