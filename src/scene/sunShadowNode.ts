@@ -39,7 +39,7 @@ export type CraftShadowOptions = {
 }
 
 /** `near` is a layer nothing uses, so the near map keeps its own mask instead of copying the camera's. */
-export type ShadowLayers = { terrain: number; ginny: number; percy: number; percyShadow: number; near: number }
+export type ShadowLayers = { terrain: number; ginny: number; percy: number; percyShadow: number; ginnyShadow: number; near: number }
 
 /** A shadow like `shadow` with its own map, drawing only `layer`. */
 function copyShadow(shadow: LightShadow, options: { mapSize: number; bias: number; normalBias: number; radius: number }, layer: number): LightShadow {
@@ -138,6 +138,7 @@ export class SunShadowNode extends ShadowBaseNode {
     light.shadow.camera.layers.enable(layers.near)
     this.ginny = new CraftMap(light, ginny, layers.ginny)
     this.percy = new CraftMap(light, percy, layers.percy)
+    this.ginny.caster.shadow.camera.layers.enable(layers.ginnyShadow)
     this.percy.caster.shadow.camera.layers.enable(layers.percyShadow)
     this.far = far && new ShadowCaster(copyShadow(light.shadow, far, layers.terrain))
     if (this.far) this.far.shadow.autoUpdate = false

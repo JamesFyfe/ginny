@@ -38,6 +38,7 @@ import { createGinnyMotion, type GinnyMotion, type StatusLight, type Whip } from
 import { cleaningRemoved, installing, roverLive } from './roverRig.ts'
 import { sampleArmReach, sampleArmWork } from './sampleArm.ts'
 import { markCraftShadows } from './craftShadows.ts'
+import { drawTogether, type DrawnTogether } from './drawTogether.ts'
 import { bringIn, cellMaterials, fitUpgrades, fixedParts, poseSampleArm, upgradeLook, type FittedUpgrades } from './upgradeParts.ts'
 
 const ingenuityUrl = modelUrl(modelFiles.ingenuity)
@@ -188,6 +189,18 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
     coat.current.wear([upper, lower])
   }, [model, library, upper, lower, ownedKey, fittingKey, chargePort])
 
+  // After all of the above: whatever changes her parts or their paint takes this apart first.
+  const together = useRef<DrawnTogether | null>(null)
+  useLayoutEffect(() => {
+    // Broken-off pieces may fly anywhere.
+    const drawn = drawTogether(model, { layer: shadowLayers.ginny, shadowLayer: shadowLayers.ginnyShadow, reach: null })
+    together.current = drawn
+    return () => {
+      drawn.dispose()
+      together.current = null
+    }
+  }, [model, library, upper, lower, ownedKey, fittingKey, chargePort])
+
   useFrame((_, frameDt) => {
     // The menu freezes everything, rotors included.
     const dt = useFlightHud.getState().paused ? 0 : frameDt
@@ -230,6 +243,7 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
       stowed: landingLive,
       knock: landingLive.knock,
     })
+    together.current?.follow()
   })
 
   return <primitive object={model} />
