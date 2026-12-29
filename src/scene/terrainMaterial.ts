@@ -6,6 +6,7 @@ import { blastStreaks } from './blastNodes.ts'
 import { sandStreamers } from './dustNodes.ts'
 import { devilShadow } from './dustDevilColumn.ts'
 import { dustDevilTracks } from './trackNodes.ts'
+import { landingMarks } from './landingMarkNodes.ts'
 import { wheelTracks } from './wheelTrackNodes.ts'
 import { bedTilt, contactReach, contacts, contactWaves, gorges, lavaFadeIn, lavaFill, riverFoot, strataWaves } from '../game/strata.ts'
 import { strataRelief } from './strataRelief.ts'
@@ -272,7 +273,7 @@ export function terrainMaterial(grain: Texture) {
   // Percy's wheels press into sand and only scuff bare rock.
   const softness = float(1).sub(max(max(pavement, melt), slope.mul(0.6)).mul(0.55))
   const wheels = wheelTracks(dustDevilTracks(groundTint, footprint), softness, footprint)
-  material.colorNode = devilShadow(sandStreamers(blastStreaks(wheels.color))).mul(ground)
+  material.colorNode = devilShadow(sandStreamers(blastStreaks(landingMarks(wheels.color, softness, footprint)))).mul(ground)
 
   // Combine slopes in world space before projecting onto the terrain.
   const gx = sideX.rg.mul(2).sub(1).mul(1.35).add(bedX.rg.sub(128 / 255).mul(2).mul(bedDetail))

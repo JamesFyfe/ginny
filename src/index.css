@@ -2383,6 +2383,73 @@ button.danger:hover {
   filter: brightness(1.1);
 }
 
+/* U hides the readouts and the sleep offer. Windows, storm and edge warnings and hints stay. */
+
+.app.bare :is(.hud, .sleep-card:not(.running), .menu-button, .mission, .updates, .viewfinder, .fly-hint, .radar-scope, .fps) {
+  visibility: hidden;
+}
+
+/* Menu: settings and the flight record */
+
+.menu-list h3 {
+  margin: 10px 0 0;
+}
+
+.menu-list h3:first-child {
+  margin-top: 0;
+}
+
+.menu-list .setting-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  text-align: left;
+}
+
+.setting-switch i {
+  position: relative;
+  width: 30px;
+  height: 16px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.16);
+  transition: background 0.15s ease;
+}
+
+.setting-switch i::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--ui-text);
+  transition: transform 0.15s ease;
+}
+
+.setting-switch[aria-checked='true'] i {
+  background: var(--ui-accent);
+}
+
+.setting-switch[aria-checked='true'] i::after {
+  transform: translateX(14px);
+}
+
+.flight-record {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 14px 0 18px;
+}
+
+.flight-record dd {
+  margin: 3px 0 0;
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Onboard camera viewfinder */
 
 .viewfinder {
@@ -2443,6 +2510,7 @@ button.danger:hover {
 }
 
 .vf-tag {
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
   position: absolute;
   top: 10px;
   left: 50%;

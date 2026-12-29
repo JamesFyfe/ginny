@@ -74,7 +74,7 @@ export function Viewfinder() {
             REC {clockText(recording.seconds)}
           </span>
         ) : null}
-        Nav cam · tilt {tilt <= 0 ? `${-tilt}° up` : `${tilt}° down`}
+        Nav cam · {tilt === 0 ? 'level' : `tilt ${Math.abs(tilt)}° ${tilt < 0 ? 'up' : 'down'}`}
         {pan !== 0 ? ` · pan ${Math.abs(pan)}° ${pan > 0 ? 'right' : 'left'}` : ''}
         {` · ${hud.cameraZoom.toFixed(1)}×`}
         {filter ? ' · Mineral filter' : ''}

@@ -11,6 +11,8 @@ import {
   sceneTuning,
   viewConfigFromLeva,
 } from './config/tuning.ts'
+import { installAutoPause } from './scene/autoPause.ts'
+import { installHudToggle, useHudHidden } from './scene/hudHidden.ts'
 import { installEscape } from './scene/escape.ts'
 import { FlyPrompt, ShutterFlash } from './scene/FlyPrompt.tsx'
 import { FpsCounter } from './scene/FpsCounter.tsx'
@@ -54,6 +56,9 @@ export default function App() {
   useEffect(() => installSound(), [])
   useEffect(() => installPointer(), [])
   useEffect(() => installPad(), [])
+  useEffect(() => installAutoPause(), [])
+  useEffect(() => installHudToggle(), [])
+  const bare = useHudHidden((state) => state.on)
   // Escape with nothing open opens the menu.
   useEffect(() => installEscape(() => openMenu()), [])
   // The last mission done: the ending plays once, over everything, then back to the menu.
@@ -85,7 +90,7 @@ export default function App() {
   }
 
   return (
-    <main className={arriving ? 'app arriving' : 'app'}>
+    <main className={`app${arriving ? ' arriving' : ''}${bare ? ' bare' : ''}`}>
       <GameCanvas
         background={skyTuning.horizon}
         groundColor="#ffffff"

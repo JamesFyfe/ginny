@@ -3,6 +3,7 @@
  * The scene ticks it; visiting the rover is what copies it into the save.
  */
 
+import { emptyRecord, soundRecord, stepRecord, type FlightRecord } from './flightRecord.ts'
 import { campaignTuning, dustTuning } from '../config/campaign.ts'
 import { radioTuning, type RadioConfig } from '../config/radio.ts'
 import { roverPaceTuning, roverTuning } from '../config/rover.ts'
@@ -277,6 +278,8 @@ export type Campaign = {
   gustsTold?: number
   /** The meteorite that lands near Percy, once one is on its way (meteorite.ts). Saved. */
   meteorite?: MeteoriteState
+  /** Every flight so far, and the marks they left (flightRecord.ts). Saved. */
+  record: FlightRecord
   /** Finished missions waiting in the debrief window, oldest first. Saved. */
   debriefs: Debrief[]
   /**
@@ -316,6 +319,8 @@ export type CampaignTick = {
   rotorSpeed?: number
   /** Where Ginny is, so the rover stops short of it. Omitted, the rover ignores it. */
   craft?: CraftNearRover
+  /** Ginny's heading, radians, for the marks she leaves where she lands. */
+  yaw?: number
   /** In the air: the radio link to the rover only works on the ground, so sending pauses. */
   airborne?: boolean
   /** Parked on the ground, not crashed. With craft, a landing can complete an arrive shot. */
@@ -384,6 +389,7 @@ export function createCampaign(): Campaign {
     noticeId: 0,
     log: [],
     missionSpend: {},
+    record: emptyRecord(),
     debriefs: [],
     hint: '',
     hintId: 0,
@@ -427,6 +433,7 @@ export function campaignFromSave(saved: {
   storms?: StormState
   gustsTold?: number
   meteorite?: MeteoriteState
+  record?: Partial<FlightRecord>
   debriefs?: Debrief[]
   work?: Record<string, number>
   surveys?: Record<string, SurveyState>
@@ -490,6 +497,7 @@ export function campaignFromSave(saved: {
     storms: saved.storms ? { ...saved.storms } : undefined,
     gustsTold: saved.gustsTold,
     meteorite: saved.meteorite ? { ...saved.meteorite } : undefined,
+    record: soundRecord(saved.record),
     debriefs: (saved.debriefs ?? []).map(cloneDebrief),
     ...cloneWork(saved),
     hint: '',
@@ -1193,7 +1201,16 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   const panelDust = stormedPanel(washed, campaign, gameDt, tick.craft)
   const peakAgl = tick.airborne && tick.agl != null ? Math.max(campaign.peakAgl, tick.agl) : campaign.peakAgl
   const landed = landedFromTick(campaign, tick)
-  const stepped = { ...called, batteryWh, absSeconds, panelDust, peakAgl, chargeLink, rover, visitLatch, landed }
+  const record = stepRecord(campaign.record, {
+    dt: tick.dt,
+    airborne: tick.airborne === true,
+    agl: tick.agl ?? 0,
+    speed: tick.speed ?? 0,
+    at: tick.craft ? { x: tick.craft.x, z: tick.craft.z, yaw: tick.yaw ?? 0 } : undefined,
+    onPad,
+    storm: storm?.phase === 'overhead',
+  })
+  const stepped = { ...called, batteryWh, absSeconds, panelDust, peakAgl, record, chargeLink, rover, visitLatch, landed }
   // The link only runs on the ground with the rotors stopped; otherwise the queue waits where it is.
   let next =
     tick.airborne || spinning ? refreshMissions(stepped) : advanceOutbound(stepped, gameDt, tick.roverDistance)

@@ -11,6 +11,7 @@ import {
   type RawStick,
 } from '../game/input.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { usePreferences } from '../state/preferences.ts'
 import { cameraDetached } from './freeFly.ts'
 import { flightPad } from './pad.ts'
 import { notePad, usePointer } from './pointer.ts'
@@ -43,7 +44,7 @@ export type InputFrame = {
   zoomSteps: number
   /** = or d-pad up held zooms in (+1), - or d-pad down out (-1), neither 0. */
   zoomHeld: number
-  /** Pixels of mouse movement since the last read, only while the mouse is captured, plus what the right stick adds. */
+  /** Pixels of mouse movement since the last read, only while the mouse is captured, plus what the right stick adds, times the player's camera speed. */
   lookX: number
   lookY: number
 }
@@ -215,6 +216,7 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       const stick = mergeSticks(usePointer.getState().locked ? keyboardStick(held.current) : zeroStick, padStick)
       const buttons = gamepadButtons(pad?.buttons ?? [])
       const previous = edges.current
+      const { lookSpeed, invertLook } = usePreferences.getState()
       const frame: InputFrame = {
         stick,
         gamepad: pad !== null,
@@ -232,8 +234,8 @@ export function useFlightInput(): RefObject<() => InputFrame> {
         zoomSteps: wheel.current,
         zoomHeld:
           (zoomInKeys.some((key) => held.current.has(key)) ? 1 : 0) - (zoomOutKeys.some((key) => held.current.has(key)) ? 1 : 0) || buttons.zoom,
-        lookX: look.current.x + padLook.x * turned,
-        lookY: look.current.y + padLook.y * turned,
+        lookX: (look.current.x + padLook.x * turned) * lookSpeed,
+        lookY: (look.current.y + padLook.y * turned) * lookSpeed * (invertLook ? -1 : 1),
       }
       pending.current.mode = false
       pending.current.camera = false

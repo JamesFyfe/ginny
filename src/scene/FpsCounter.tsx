@@ -1,7 +1,13 @@
 import { useEffect, useRef } from 'react'
+import { usePreferences } from '../state/preferences.ts'
+
+/** Settings · Show frame rate. */
+export function FpsCounter() {
+  return usePreferences((state) => state.frameRate) ? <Counter /> : null
+}
 
 /** Frames per second, averaged over half a second, bottom left. Writes the text directly so it never re-renders React. */
-export function FpsCounter() {
+function Counter() {
   const label = useRef<HTMLSpanElement>(null)
 
   useEffect(() => {
