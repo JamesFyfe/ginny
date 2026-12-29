@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { shortestOffer, sleepOffers } from '../game/sleep.ts'
-import type { SleepGoal } from '../game/campaign.ts'
+import { pressingStorm, type SleepGoal } from '../game/campaign.ts'
 import { upgradeById } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useSandbox } from '../state/sandbox.ts'
@@ -16,7 +16,7 @@ import { useWorkshop } from './workshop.ts'
  * The sleep prompt, top middle. The clock already runs fast awake, so there is no
  * sleep button: the prompt appears only when waiting would be long or there is
  * nothing to do (src/game/sleep.ts sleepOffers): once Percy has stopped for the day, while a charge or a send
- * has a while to go, while Ginny waits on Percy with no mission to fly, or in a dust storm. In the
+ * has a while to go, or while Ginny waits on Percy with no mission to fly. None comes up in a dust storm. In the
  * sandbox it is always up while parked. Only one sleep is ever shown: the shortest.
  * Z or a click takes it. While a sleep plays the same card says what she sleeps
  * toward, and Z, Escape or a click wakes her where she is. An install shows only
@@ -36,17 +36,19 @@ export function SleepPrompt() {
   const craftZ = Math.round(hud.craftZ)
   const distance = Math.round(hud.roverDistance * 2) / 2
   const asleep = sleeping != null
+  // A storm's warning takes the offer down at once.
+  const stormy = pressingStorm(live) != null
   const onPad = hud.onPad
   const { outbound, analyses, missions, owned, carried, cargo, placed, focus, finds, meteorite } = live
   const offers = useMemo(
     () =>
-      parked && !asleep && minute >= 0
+      parked && !asleep && !stormy && minute >= 0
         ? sleepOffers(
             { ...useCampaign.getState().live, outbound, analyses, missions, owned, carried, cargo, placed, focus, finds, meteorite },
             { roverDistance: distance, onPad, craft: { x: craftX, z: craftZ }, anytime },
           )
         : [],
-    [parked, asleep, minute, distance, onPad, craftX, craftZ, outbound, analyses, missions, owned, carried, cargo, placed, focus, finds, meteorite, anytime],
+    [parked, asleep, stormy, minute, distance, onPad, craftX, craftZ, outbound, analyses, missions, owned, carried, cargo, placed, focus, finds, meteorite, anytime],
   )
   const first = workshop || menu ? null : shortestOffer(offers)
 
@@ -141,7 +143,6 @@ const sleepingToward: Record<SleepGoal, string> = {
   send: 'Sleeping until the files are sent',
   parked: 'Sleeping while Percy drives',
   analysis: "Sleeping until Percy's analysis is done",
-  storm: 'Sleeping through the storm',
   crossing: 'Sleeping until Phobos is near the sun',
   earth: 'Sleeping until Earth is up',
   install: 'Fitting the upgrade',

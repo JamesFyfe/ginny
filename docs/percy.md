@@ -81,7 +81,7 @@ Science-stop rate follows mission pace: extra stops when Percy is ahead of the m
 Drawing only: none of it changes the driving, the reach of the arms, the timings above or the flight model. Numbers are in `src/config/rover.ts` and `droneVisual.motion` (`src/config/tuning.ts`); the maths is in `src/game/motion.ts`, `rockerBogie.ts`, `scienceMotion.ts`, `mastLook.ts` and `craftMotion.ts`, with tests.
 
 - **Suspension and wheels.** The rockers, bogies and differential bar follow the ground under each wheel, the four corner wheels steer into bends on their forks, and outer wheels roll farther. The body leans a little on starting and stopping. Stuck on the ramp, the left front wheel sinks, slips and throws dust: a try every 6 s in drive hours, so a 6 s clip always has one in it.
-- **Mast.** The head turns on motors that speed up and slow down: panoramas while driving, a mosaic at science stops, a look at Ginny as she takes off or comes in, a nod once she has handed over a sample. The high-gain antenna follows Earth.
+- **Mast.** The head turns on motors that speed up and slow down: panoramas while driving, a mosaic at science stops, a look at Ginny as she takes off or comes in, a nod once she has handed over a sample. The high-gain antenna follows Earth. At night, and from a storm's warning until the air is clear, it is put away as the real rover's is for sleep (`percyRests`): the head points straight down and the arm folds. The head still comes up at night for Ginny taking off or landing close by, and for a job on her.
 - **Science stops.** The drill sits down on its prongs, the bit spins and feeds in with grit coming off, then it draws back and a puff of gas clears the hole. The close-up camera focuses in and out.
 - **Ginny.** Blades droop at rest, straighten and cone up with the lift, and change pitch with the collective; the discs lean with the stick. Her legs give on landing, the frame shakes as the rotors run up, and the antennas sway. The scoop digs and the drill bites in. The landing light takes half a second to warm up.
 - **Status light** on the back edge of her panel: green blinks when landed, slow amber while charging, white double flashes in flight, quick red under 20% battery.
@@ -117,9 +117,8 @@ Built in `src/game/unstick.ts`, tuned in `src/config/unstick.ts`; tests in `unst
 
 ## Sleep
 
-There is no sleep button. Parked on the ground, a prompt pops up top middle only when waiting would be long or there is nothing to do (`sleepOffers` in `src/game/sleep.ts`); Z or a click takes its first offer, and Z or Escape wakes:
+There is no sleep button. Parked on the ground, a prompt pops up top middle only when waiting would be long or there is nothing to do (`sleepOffers` in `src/game/sleep.ts`); Z or a click takes its first offer, and Z or Escape wakes. None is offered from a dust storm's warning until the air is clear ([plan.md](plan.md#dust-storms)). The offers:
 
-- **through the storm**: a dust storm less than 30 s away or overhead, instead of every other offer ([plan.md](plan.md#dust-storms));
 - **until Earth is up**: the picture of Earth is on the board, late in the day. It is the only sleep on offer then, and none is offered while Earth is up;
 - **until just before the crossing**: Phobos is about to cross the sun and the mission is on the board. Any other sleep ends there as well, 20 real seconds before it, and no sleep is offered from then until it is over;
 - **until morning**: from just after Percy has stopped for the day (18:03, a bit before sunset) through the night. The sleep wakes at 06:27, just before Percy starts driving. Offered at any hour while the weather station stands out;

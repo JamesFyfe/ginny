@@ -222,7 +222,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     const gust = Math.max(m.gustAt >= 0 ? gustEnvelope(m.gustAt, m.gustLength) : 0, clamp(blast?.strength ?? 0, 0, 1))
 
     // The roar rises as the front closes in, before the wind does, and fades as the storm moves off.
-    const nearness = storm ? Math.max(storm.strength, 0.35 * storm.haze, storm.phase === 'approaching' ? 0.35 * (1 - storm.hitsIn / stormTuning.leadSeconds) ** 3 : 0) : 0
+    const nearness = storm ? Math.max(storm.strength, 0.35 * storm.haze, storm.age < stormTuning.leadSeconds ? 0.35 * (storm.age / stormTuning.leadSeconds) ** 3 : 0) : 0
     const swell = storm ? (airAt(live.absSeconds, storm).speed - stormTuning.speed) / stormTuning.gustSpeed : 0
 
     // The tone on the radio, once Percy has found it: louder with the view on it, drowned by the rotors.

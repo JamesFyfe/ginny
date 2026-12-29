@@ -7,7 +7,7 @@ import { useMenu } from './menu.ts'
 
 /**
  * A dust storm on its way or overhead, top middle: where it comes from, how long until
- * it hits or passes, and what to do. Parked, the sleep card under it offers to sleep through it.
+ * it hits or passes, and what to do.
  */
 export function StormCard() {
   const live = useCampaign((state) => state.live)

@@ -20,12 +20,14 @@ export const stormTuning = {
 
   /** From when it can be seen, with word of higher winds, until the front reaches Ginny. */
   leadSeconds: 120,
-  /** The storm warning proper (the card, the klaxon, the sleep through it) goes up this long before the front. */
-  warnSeconds: 30,
+  /** Ginny counts as in it this long before the foot of its front reaches her: its dust is all round by then. */
+  arriveSeconds: 7,
+  /** The storm warning proper (the card, the klaxon) goes up this long before she is in it. */
+  warnSeconds: 60,
   /** How long it blows once it has hit, the clearing included. */
   blowSeconds: 90,
-  /** Percy stops driving this long before the front arrives, and goes on once the air is clear. */
-  percyStops: 30,
+  /** Percy stops driving this long before it is in the storm, and goes on once the air is clear. */
+  percyStops: 60,
   /** How long it stays in sight after that, moving off downwind. The air is clear and Ginny can fly. */
   leaveSeconds: 100,
   /** The wind builds from this long before the front arrives to this long after, and dies down over the last clearSeconds. */
@@ -64,6 +66,12 @@ export const stormTuning = {
   sunLoss: 0.9,
   /** Dust a storm at full strength lays on an open panel, per second: about 0.35 over a whole storm. */
   panelDustPerSecond: 0.0056,
+
+  /**
+   * The dust seen on Ginny and Percy: thick this long after the front, all there for `hold` after the air
+   * clears, then worn off by the breeze over `wear`. Only for the eye: the panel's own dust stays until cleaned.
+   */
+  coat: { full: 40, hold: 120, wear: 480 },
 
   /** Behind shelter: the share of the wind and of the panel dust that full shelter keeps off. */
   shelterWind: 0.75,
@@ -143,4 +151,11 @@ export const stormLook = {
   overtake: 15,
   /** Puffs of dust along the ground, a second. */
   wisps: 34,
+  /**
+   * The coat of dust on Ginny and Percy: its colour, how much it hides of what faces down and up, and of the solar
+   * cells, how much thinner its thin patches are, and the metres its patches repeat over: finer on Ginny's thin parts.
+   */
+  coat: { color: '#a67852', under: 0.3, top: 0.92, cells: 0.6, uneven: 0.55, ginny: 0.42, percy: 1.1 },
+  /** Panel dust from which the cells show the whole coat: behind shelter, or once cleaned, they show less. */
+  coatPanel: 0.25,
 } as const

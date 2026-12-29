@@ -45,13 +45,17 @@ import { mosaicFrame, nodAngle, watchGinny, type GinnyWatch } from '../game/mast
 import { installHold, weldSpot } from '../game/installWork.ts'
 import { approach, smooth, stepServo, stepSpring, type Servo, type Spring } from '../game/motion.ts'
 import { stuckTry } from '../game/rockerBogie.ts'
-import { roverActivity } from '../game/rover.ts'
+import { percyRests, roverActivity } from '../game/rover.ts'
 import { scienceMotion, type ScienceMotion } from '../game/scienceMotion.ts'
 import { planetAt } from '../game/skyBodies.ts'
 import { clockAt } from '../game/time.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import type { Vec3 } from '../game/vec.ts'
+import { currentStorm, type Campaign } from '../game/campaign.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { stormLook } from '../config/storm.ts'
+import { percyWaitsOut, stormCoat } from '../game/storm.ts'
+import { createDustCoat, wearCoat, type DustCoat } from './dustCoat.ts'
 import { animateDustyMast, createDustyMast, type DustyMast } from './dustyMast.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
 import { armPathAt, armPathJoints, planArmPath, type ArmChain, type ArmPath, type ArmPlan } from '../game/armPath.ts'
@@ -299,6 +303,8 @@ type Rig = {
   /** The Sample rack upgrade on the deck (sampleRack.ts). */
   sampleRack: Object3D
   mast: Mast | null
+  /** The dust a storm leaves on all of it. */
+  coat: DustCoat
   antenna: Antenna | null
   dustCarry: { value: number }
   jetCarry: { value: number }
@@ -329,6 +335,7 @@ function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
     deckPad: fitDeckPad(root, padParts),
     sampleRack: fitSampleRack(root, rackParts),
     mast: rigMast(root),
+    coat: createDustCoat(root, stormLook.coat.percy),
     antenna: rigAntenna(root),
     dustCarry: { value: 0 },
     jetCarry: { value: 0 },
@@ -341,6 +348,7 @@ function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
   const held = heldObjects(rig)
   joinRigid(root, held)
   rig.shadows = shadowShapes(root, held)
+  wearCoat(root, rig.coat)
   root.userData.percyRig = rig
   return rig
 }
@@ -556,6 +564,7 @@ function animate(rig: Rig, dt: number, time: number) {
   animateChargeArm(rig.chargeArm, rig.root, dt, time)
   animateDeckPad(rig.deckPad, dt)
   animateSampleRack(rig.sampleRack)
+  rig.coat.amount.value = stormCoat(useCampaign.getState().live.storms, useCampaign.getState().live.absSeconds)
   if (rig.mast) animateMast(rig, rig.mast, dt, time)
   if (rig.antenna) animateAntenna(rig, rig.antenna, dt, time)
 }
@@ -625,6 +634,14 @@ function animateMast(rig: Rig, mast: Mast, dt: number, time: number) {
     watching = false
     lookAt.set(0, 0, -tuning.glanceDistance.max).applyMatrix4(rig.root.matrixWorld)
   }
+  // Put away, unless Ginny needs it: she is coming or going at night, it is working on her, or its cameras are to be blown clean.
+  const { live } = useCampaign.getState()
+  const busy = roverTaskHeld() || roverLive.mastFaceAhead || live.rover.stuck === dustyMastTuning.mission
+  const resting = putAway(live) && !busy && (percyWaitsOut(currentStorm(live)) || !event)
+  if (resting) {
+    watching = false
+    lookAt.set(0, 0, -tuning.glanceDistance.max).applyMatrix4(rig.root.matrixWorld)
+  }
   const speed = watching ? tuning.trackSpeed : tuning.glanceSpeed
 
   // Pan first, measured with the head level, then tilt with the pan applied.
@@ -636,7 +653,7 @@ function animateMast(rig: Rig, mast: Mast, dt: number, time: number) {
   mast.pan.quaternion.multiply(turnQ.setFromAxisAngle(yAxis, panServo.at))
   // The tilt joint is measured in the panned frame, so carry the pan down to it first.
   mast.pan.updateMatrixWorld(true)
-  const wantTilt = Math.min(tuning.tiltLimit, Math.max(-tuning.tiltLimit, aimAngle(mast.tilt, mast.faceTilt, lookAt)))
+  const wantTilt = resting ? mast.dips * tuning.rest.tilt : Math.min(tuning.tiltLimit, Math.max(-tuning.tiltLimit, aimAngle(mast.tilt, mast.faceTilt, lookAt)))
   stepServo(tiltServo, wantTilt, speed, tuning.accel, dt)
   // Done with Ginny, sample or repair in hand, the head dips to her. The mast sways with the body as well.
   const helping = roverLive.tubeHeld || installing() != null || cleaningElapsed() != null
@@ -651,6 +668,11 @@ function animateMast(rig: Rig, mast: Mast, dt: number, time: number) {
   roverLive.mastAhead =
     roverLive.mastFaceAhead && Math.abs(wantPan - panServo.at) < 0.12 && Math.abs(wantTilt - tiltServo.at) < 0.12
   roverLive.mastSpeed = Math.abs(panServo.speed) + Math.abs(tiltServo.speed)
+}
+
+/** Percy is put away for a storm or the night. */
+function putAway(live: Campaign): boolean {
+  return percyRests(live.absSeconds, currentStorm(live))
 }
 
 /** Somewhere new on the ground to look: mostly ahead while driving, anywhere round the front otherwise, now and then a panorama. */
@@ -839,8 +861,9 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
   installFx.glow.visible = false
   // A science stop set aside for Ginny: the arm lifts to its ready pose and waits there.
   const sciencePaused = roverTaskHeld() && roverActivity(useCampaign.getState().live.rover) != null
+  const resting = putAway(useCampaign.getState().live)
   const goal =
-    installGoal(rig) ?? cleaningGoal(rig, time) ?? handOverGoal(rig) ?? (sciencePaused ? null : scienceGoal(rig, arm))
+    installGoal(rig) ?? cleaningGoal(rig, time) ?? handOverGoal(rig) ?? (sciencePaused || resting ? null : scienceGoal(rig, arm))
   // Folding away runs at the pace of the job it finished.
   if (goal) arm.speed = goal.speed
 

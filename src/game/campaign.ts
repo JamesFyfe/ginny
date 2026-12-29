@@ -1427,7 +1427,7 @@ export function completeMissionNow(campaign: Campaign, id: string): Campaign {
  * upgrade: Percy stays put and the upgrade goes on when it ends. The sleep prompt
  * (src/game/sleep.ts) says when each is worth offering.
  */
-export type SleepGoal = 'charge' | 'send' | 'parked' | 'analysis' | 'sunrise' | 'dark' | 'storm' | 'crossing' | 'earth' | 'install'
+export type SleepGoal = 'charge' | 'send' | 'parked' | 'analysis' | 'sunrise' | 'dark' | 'crossing' | 'earth' | 'install'
 
 /** A sleep under way. The scene plays it forward a slice per frame so the world can be seen moving. */
 export type SleepRun = {
@@ -1515,6 +1515,8 @@ export function darkWakeSeconds(now: number): number | null {
  * charge times are estimates; the sleep itself re-checks the goal as it goes.
  */
 export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: number, onPad = false): SleepRun | null {
+  // Nobody sleeps through a storm.
+  if (pressingStorm(campaign)) return null
   let length: number | null = null
   if (goal === 'charge') {
     if (batteryFraction(campaign.batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction) {
@@ -1527,8 +1529,6 @@ export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: nu
     // Waiting for the meteorite it has to get darker still: the sleep ends as it lights up.
     const wait = waitForDark(campaign)
     length = wait != null ? wait + campaignTuning.afterDarkSeconds : darkWakeSeconds(campaign.absSeconds)
-  } else if (goal === 'storm') {
-    length = pressingStorm(campaign)?.gameSecondsLeft ?? null
   } else if (goal === 'crossing') {
     length = crossingWakeSeconds(campaign)
   } else if (goal === 'earth') {
@@ -1600,7 +1600,7 @@ export function sleepStep(
     woken = sleeping && (urgentMissions(next).length > urgentMissions(campaign).length || crossingWakeSeconds(next) === 0 || earthWakeSeconds(next) === 0 || (meteoriteFalling(next) && !campaign.meteorite))
   }
   const elapsed = run.elapsed + step - left
-  // So does a storm warning: she may want to do something other than sleep through it.
+  // So does a storm warning: nobody sleeps through one.
   const warned = run.goal !== 'install' && pressingStorm(campaign) == null && pressingStorm(next) != null
   const done = elapsed >= run.seconds - 1e-6 || sleepGoalMet(next, run, roverDistance) || woken || warned
   return { campaign: next, run: { ...run, elapsed }, done }
@@ -1610,7 +1610,6 @@ function sleepGoalMet(campaign: Campaign, run: SleepRun, roverDistance: number):
   if (run.goal === 'charge') {
     return batteryFraction(campaign.batteryWh, powerFor(campaign)) >= campaignTuning.chargedFraction
   }
-  if (run.goal === 'storm') return pressingStorm(campaign) == null
   if (run.goal === 'send') {
     return campaign.outbound.length === 0 || sendRemainingSeconds(campaign, roverDistance) == null
   }

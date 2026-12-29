@@ -11,6 +11,7 @@ import {
   roverDailyMetres,
   roverDriveLine,
   roverExtraScienceStops,
+  roverMastTuning,
   roverPaceTuning,
   roverScienceStops,
   roverScienceText,
@@ -28,6 +29,7 @@ import { roverPlacement, roverWheels } from '../config/tuning.ts'
 import { eulerToQuat, quatMul, quatNormalize, quatToEuler, type Quat } from './quat.ts'
 import { padSeat, type RoverBody } from './roverPad.ts'
 import { lineCumulative, roundPoint } from './roundLine.ts'
+import { percyWaitsOut, type Storm } from './storm.ts'
 import type { Vec3 } from './vec.ts'
 import { withVisit, type RoverVisit } from './roverVisit.ts'
 
@@ -632,6 +634,13 @@ export function roverAtScience(
   }
   const worked = Math.min(site.seconds, rover.working ?? 0)
   return { site, worked, stowing: worked >= site.workSeconds }
+}
+
+/** Head down and arm folded: from a storm's warning until the air is clear, and through the night, when it neither drives nor works. */
+export function percyRests(absSeconds: number, storm: Storm | null): boolean {
+  const { hour } = clockAt(absSeconds, timeTuning)
+  const { eveningHours, morningHours } = roverMastTuning.rest
+  return percyWaitsOut(storm) || hour >= roverTuning.driveEndHour + eveningHours || hour < roverTuning.driveStartHour - morningHours
 }
 
 /** The science stop Percy is working at with its arm on the rock, or null (driving, waiting, or stowing the arm). */
