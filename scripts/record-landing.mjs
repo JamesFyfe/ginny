@@ -5,7 +5,7 @@
  *
  *   npm install --no-save mediabunny
  *   npm run dev
- *   node scripts/record-landing.mjs [http://localhost:5173/] [out.mp4] [frames a second] [bits a second]
+ *   node scripts/record-landing.mjs [http://localhost:5173/] [out.mp4] [frames a second]
  *
  * It drives a hidden Chrome. The picture is stepped a frame at a time, so none is dropped however
  * slow the machine is; the sound is made in real time in a second run. After the cut comes a few
@@ -15,19 +15,20 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { landingTuning, landingVideo } from '../src/config/landing.ts'
+import { landingShots, landingTuning, landingVideo } from '../src/config/landing.ts'
 
 const url = process.argv[2] ?? 'http://localhost:5173/'
 const out = process.argv[3] ?? new URL('../src/assets/landing.mp4', import.meta.url).pathname
 const chrome = process.env.CHROME ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 const fps = Number(process.argv[4] ?? landingVideo.fps)
-const bitrate = Number(process.argv[5] ?? landingVideo.bitrate)
-const { width, height, holdFrom, holdTo, join: joinSeconds } = landingVideo
+const { width, height, quantizer, grain, holdFrom, holdTo, join: joinSeconds } = landingVideo
 /** Drawn this many times larger each way and scaled down, for smooth edges. */
 const oversample = 1.5
 /** What closes each Chrome still open. */
 const open = []
 const pieceBytes = 3 << 18
+/** The sound may be this far out of step with the scene, seconds. */
+const outOfStep = 0.08
 
 /** A Chrome of its own with the game waiting on Begin and nothing saved, and a way to run code in it. */
 async function openGame(before) {
@@ -154,13 +155,24 @@ async function recordSound() {
     tap.port.onmessage = ({ data }) => blocks.push(data)
     connect.call(node, tap)
     const { landingLive, beginLanding } = window.landing
-    beginLanding()
-    // Where the scene's clock starts on the sound's.
-    let start = 0
-    while (landingLive.time < ${landingTuning.deploy}) {
-      await new Promise((resolve) => requestAnimationFrame(resolve))
-      if (!start && landingLive.time > 0) start = context.currentTime - landingLive.time
+    const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+    // The sound says it is running up to seconds before its clock moves, and the scene would get ahead of it.
+    const asked = performance.now()
+    for (let moved = 0, last = context.currentTime; moved < 10; last = context.currentTime) {
+      await frame()
+      if (context.currentTime > last) moved += 1
+      if (performance.now() - asked > 20000) throw new Error('The sound did not start')
     }
+    beginLanding()
+    // How far the sound's clock is ahead of the scene's, frame by frame.
+    const ahead = []
+    while (landingLive.time < ${landingTuning.deploy}) {
+      await frame()
+      if (landingLive.time > 0) ahead.push(context.currentTime - landingLive.time)
+    }
+    ahead.sort((a, b) => a - b)
+    const start = ahead[ahead.length >> 1]
+    const drift = ahead.at(-1) - ahead[0]
     const rate = context.sampleRate
     const length = Math.round(${landingTuning.deploy} * rate)
     const samples = [new Float32Array(length), new Float32Array(length)]
@@ -174,7 +186,7 @@ async function recordSound() {
     const bytes = new Uint8Array(samples[0].length * 8)
     samples.forEach((all, side) => bytes.set(new Uint8Array(all.buffer), side * all.byteLength))
     window.file = bytes
-    return { rate, length }`)
+    return { rate, length, drift }`)
   sound.bytes = await game.take()
   await open.pop()()
   return sound
@@ -185,13 +197,23 @@ async function recordPicture(sound) {
   await game.give(sound.bytes)
   const bunny = new URL('/node_modules/mediabunny/dist/bundles/mediabunny.mjs', url).href
   await game.run(`
-    const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource } = await import(${JSON.stringify(bunny)})
+    const { Output, Mp4OutputFormat, BufferTarget, CanvasSource, AudioBufferSource, Quality } = await import(${JSON.stringify(bunny)})
     const canvas = document.querySelector('.app canvas')
     const paper = new OffscreenCanvas(${width}, ${height})
     const pen = paper.getContext('2d', { alpha: false })
     pen.imageSmoothingQuality = 'high'
+    const speck = new OffscreenCanvas(256, 256)
+    const specks = speck.getContext('2d')
+    const dots = specks.createImageData(speck.width, speck.height)
+    // Black or white, and next to nothing of either.
+    for (let i = 0; i < dots.data.length; i += 4) {
+      dots.data.fill(Math.random() < 0.5 ? 0 : 255, i, i + 3)
+      dots.data[i + 3] = Math.round(Math.random() * ${2 * grain})
+    }
+    specks.putImageData(dots, 0, 0)
+    const grain = pen.createPattern(speck, 'repeat')
     const output = new Output({ format: new Mp4OutputFormat({ fastStart: 'in-memory' }), target: new BufferTarget() })
-    const video = new CanvasSource(paper, { codec: 'avc', bitrate: ${bitrate}, bitrateMode: 'variable', keyFrameInterval: 2, latencyMode: 'quality' })
+    const video = new CanvasSource(paper, { codec: 'avc', quality: new Quality({ quantizer: ${quantizer.rest} }), keyFrameInterval: 2, latencyMode: 'quality' })
     const audio = new AudioBufferSource({ codec: 'aac', bitrate: 128000 })
     output.addVideoTrack(video, { frameRate: ${fps} })
     output.addAudioTrack(audio)
@@ -222,7 +244,10 @@ async function recordPicture(sound) {
           pen.globalAlpha = Math.min(1, intoJoin / join)
           pen.drawImage(first.shift(), 0, 0)
         }
-        await video.add(time, 1 / fps)
+        pen.globalAlpha = 1
+        pen.fillStyle = grain
+        pen.fillRect(0, 0, paper.width, paper.height)
+        await video.add(time, 1 / fps, time < ${landingShots[0].until} ? { avc: { quantizer: ${quantizer.firstShot} } } : undefined)
         await window.realFrame()
         window.recorded.frame += 1
         window.recorded.done = window.recorded.frame >= holdTo * fps
@@ -245,7 +270,13 @@ async function recordPicture(sound) {
 }
 
 try {
-  const sound = await recordSound()
+  let sound = await recordSound()
+  // Something held the computer up, so either the scene or the sound fell behind.
+  for (let tries = 1; sound.drift > outOfStep; tries += 1) {
+    console.log(`The sound was ${sound.drift.toFixed(2)} s out of step.`)
+    if (tries === 4) throw new Error('The sound would not keep step. Close other programs and try again.')
+    sound = await recordSound()
+  }
   console.log('The sound is made. Now the picture.')
   const film = await recordPicture(sound)
   writeFileSync(out, film)

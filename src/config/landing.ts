@@ -177,7 +177,13 @@ export const landingVideo = {
   width: 1920,
   height: 1080,
   fps: 30,
-  bitrate: 4_500_000,
+  /**
+   * How hard each frame is squeezed, 0 (not at all) .. 51. Rather than a bit rate, which left the first shot
+   * in blocks: it is nearly all sky, whose soft shades show squeezing most and cost least to keep.
+   */
+  quantizer: { firstShot: 14, rest: 20 },
+  /** A grain too faint to see, or the sky's shades part in steps. Most it lightens or darkens by, of 255. */
+  grain: 1.5,
   /** After the cut's place in it, the last view stands still. Not ready yet, it goes round from `holdTo` to `holdFrom`, whose join takes `join` seconds. */
   holdFrom: 16.3,
   holdTo: 21.3,
