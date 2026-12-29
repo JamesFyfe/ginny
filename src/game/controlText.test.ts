@@ -7,10 +7,11 @@ import { waypointsFullHint } from './waypoints.ts'
 describe('control text', () => {
   it('leaves the keys for the keyboard', () => {
     expect(controlText('Press F to scoop', null)).toBe('Press F to scoop')
-    expect(keyName('Workshop R', null)).toBe('R')
+    expect(keyName('Window E', null)).toBe('E')
   })
 
   it('names the buttons of the controller in use', () => {
+    expect(keyName('Window E', 'playstation')).toBe('R1')
     expect(controlText('Press C for the onboard camera, then P for a photo.', 'playstation')).toBe('Press △ for the onboard camera, then ✕ for a photo.')
     expect(controlText('Press C for the onboard camera, then P for a photo.', 'xbox')).toBe('Press Y for the onboard camera, then A for a photo.')
     expect(controlText('Land clear of Percy\'s pad (Left Shift)', 'playstation')).toBe('Land clear of Percy\'s pad (L2)')

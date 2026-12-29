@@ -70,7 +70,7 @@ Only a mission's sample is analysed after the hand-over (`missionTuning.analysis
 
 ## Resources window and tagging
 
-**R** anywhere, and a tab in the workshop; the clock keeps running. Every material shows a resource picture, what it is, how it forms, where it is found, which upgrades use it, the count in the store, and a discard button. A material not found yet is a silhouette with a hint. Older saves keep any names previously revealed by camera tags in this window.
+**R** anywhere, and a tab in the workshop; the clock keeps running. A list of every material, with the picked one's details beside it ([controls](upgrades.md#installing)): a resource picture, what it is, how it forms, where it is found, which upgrades use it, the count in the store, and a discard button. A material not found yet is a silhouette with a hint. Older saves keep any names previously revealed by camera tags in this window.
 
 In the drone camera, **T** sets a waypoint where the camera points (up to 2 km, at most 3 at once). Coloured diamonds mark waypoints in both chase and drone views. Aim at a patch or up to 3 m past its edge to tag the deposit. It must be in sight and close enough to tag, or have a live scan label. Zoom extends the camera's tagging range. A tag on an unfamiliar patch reads **Unknown deposit** until Percy identifies the material. The tag itself gives the scanner no new information. T on a waypoint, or a click on it on the map, removes it. Taking the last sample removes the tag too.
 

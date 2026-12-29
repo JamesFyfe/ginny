@@ -1,13 +1,14 @@
 import { create } from 'zustand'
 import { releaseMouse } from './pointer.ts'
 
-export type WorkshopTab = 'upgrades' | 'resources'
+export const workshopTabs = ['upgrades', 'ginny', 'resources'] as const
+export type WorkshopTab = (typeof workshopTabs)[number]
 
 /**
- * Whether the rover workshop window is open, which tab it shows, and the ids of its
- * unfolded sections. E opens it on the pad with the rotors stopped.
+ * Whether the rover workshop window is open, and which tab it shows. E opens it on the
+ * pad with the rotors stopped.
  */
-export const useWorkshop = create<{ open: boolean; tab: WorkshopTab; sections: readonly string[] }>(() => ({ open: false, tab: 'upgrades', sections: [] }))
+export const useWorkshop = create<{ open: boolean; tab: WorkshopTab }>(() => ({ open: false, tab: 'upgrades' }))
 
 export function setWorkshopOpen(open: boolean) {
   if (useWorkshop.getState().open === open) return
@@ -15,12 +16,6 @@ export function setWorkshopOpen(open: boolean) {
   useWorkshop.setState(open ? { open, tab: 'upgrades' } : { open })
   // The window needs the mouse, so give it back from the flight view.
   if (open) releaseMouse()
-}
-
-/** Opens or closes one folding section. */
-export function toggleWorkshopSection(id: string) {
-  const { sections } = useWorkshop.getState()
-  useWorkshop.setState({ sections: sections.includes(id) ? sections.filter((item) => item !== id) : [...sections, id] })
 }
 
 export function setWorkshopTab(tab: WorkshopTab) {

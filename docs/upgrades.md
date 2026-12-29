@@ -8,9 +8,9 @@ Upgrades help; they do not gate. Only true tools are required by missions: the s
 
 ## Lines and levels
 
-Each part is a **line** of one to four levels (`upgradeLines`), fitted in order. The workshop shows the next level of each line, with a dot for each level. So there are 33 upgrades and never more than 18 cards, usually five to nine.
+Each part is a **line** of one to four levels (`upgradeLines`), fitted in order. The workshop shows the next level of each line, with a dot for each level. So there are 33 upgrades and never more than 18 in the list, usually five to nine.
 
-A level opens when its `after` mission is complete. **Missing materials never hide it:** the card says what to bring, how much is in the store, and how far the nearest patch is from Percy (only what to look for until Percy identifies it or while a mission asks for it). A **tool** goes on offer 3 missions before the one that needs it (`workshopTuning.toolMissionsAhead`), so the player sees it coming.
+A level opens when its `after` mission is complete. **Missing materials never hide it:** its details say what to bring, how much is in the store, and how far the nearest patch is from Percy (only what to look for until Percy identifies it or while a mission asks for it). A **tool** goes on offer 3 missions before the one that needs it (`workshopTuning.toolMissionsAhead`), so the player sees it coming.
 
 The mission complete window shows what the mission opened. An offer that opens any other way comes as an update ("New in the workshop: …", `logOffers`). Older saves keep what they own; parts that no longer exist are paid back (`retiredParts`).
 
@@ -44,7 +44,19 @@ Percy's arm takes `campaignTuning.installSeconds` of real time at the normal clo
 
 **Software** (`software` in `upgrades.json`; the Long-range scanner is the only one) goes over the radio instead: `campaignTuning.uploadSeconds`, about as long as a part with the arm's reach. The arm stays put and Percy keeps driving.
 
-**The window.** Ready to fit is on top, in the order it had when the window opened. Below it, Still to collect for: the rest, the nearest to done first, each with what is missing (`src/game/workshopShelves.ts`). Before-and-after numbers are behind a Numbers link on each card. Ginny's numbers, equipment and fitted lines are folded on the left.
+**The window.** Three tabs: Upgrades, Ginny (the numbers, equipment and fitted lines, only to read) and Resources. Upgrades is one list with the picked upgrade's details beside it: before-and-after numbers, cost, and where to find what is missing. Ready to fit is on top, in the order it had when the window opened. Below it, Still to collect for: the rest, the nearest to done first (`src/game/workshopShelves.ts`). The bottom bar shows what the arm is doing, or the solar panel's dust and the offer to clean it.
+
+It works the same on both devices (`src/scene/windowControls.ts`), as does the Resources window: up and down pick a row, and every action has a button of its own, printed on it. Nothing needs a highlight moved to it.
+
+| | Keyboard | Gamepad |
+| --- | --- | --- |
+| Pick | ↑ ↓ or W S, or click | D-pad or left stick |
+| Install, or cancel the one waiting | Enter | ✕ |
+| Clean the panel | C | △ |
+| Discard one unit (Resources) | F | □ |
+| Change tab | Q E | L1 R1 |
+| Scroll the details | Mouse wheel | Right stick |
+| Close | Esc | ○ |
 
 A battery part comes charged: its watt-hours are added to the charge when it is fitted.
 

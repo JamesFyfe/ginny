@@ -13,12 +13,14 @@ import { closeMenu, openMenu, useMenu } from './menu.ts'
 import { nextInDirection, type Direction } from './padFocus.ts'
 import { notePad, releaseMouse, usePointer } from './pointer.ts'
 import { toggleResources, useResources } from './resources.ts'
+import { act, openWindow, scrollWindow, tabButton, takesActions, type WindowAction } from './windowControls.ts'
 
 /**
  * The gamepad. With no window open it flies (useFlightInput.ts reads flightPad) and its
  * other buttons go to whoever listens with onPadPress. With one open it works the window:
  * the d-pad or left stick moves a highlight, ✕ presses, ○ goes back, L1 and R1 change tab,
- * and the right stick scrolls. A button that was down when a window closed does nothing in
+ * and the right stick scrolls. The workshop and Resources take the buttons themselves
+ * (windowControls.ts). A button that was down when a window closed does nothing in
  * flight until it is let go, so the ✕ on Resume takes no photo.
  */
 export type PadReading = { axes: readonly number[]; buttons: readonly number[] }
@@ -91,17 +93,6 @@ function readPad(): (PadReading & { id: string }) | null {
   return { id: pad.id, axes: pad.axes, buttons: pad.buttons.map((button) => button.value) }
 }
 
-/** The window the gamepad works, or null while it flies. The menu goes over everything, then the debrief. */
-function openWindow(): HTMLElement | null {
-  const windows = [...document.querySelectorAll<HTMLElement>('[aria-modal="true"]')]
-  return (
-    (useMenu.getState().page != null ? windows.find((each) => each.closest('.side')) : undefined) ??
-    windows.find((each) => each.classList.contains('debrief')) ??
-    windows.at(-1) ??
-    null
-  )
-}
-
 const mark = 'data-pad-focus'
 const controls = 'button:not(:disabled), a[href], input:not(:disabled), summary, video'
 let focused: HTMLElement | null = null
@@ -151,16 +142,7 @@ function move(root: HTMLElement, direction: Direction) {
   const next = from ? nextInDirection(from, all.map((each) => each.getBoundingClientRect()), direction) : -1
   if (next >= 0) focusOn(all[next])
   // Nothing further that way: show the rest of the text.
-  else if (direction === 'up' || direction === 'down') scroll(root, direction === 'down' ? 120 : -120)
-}
-
-/** Scrolls what the highlight is in, or else the window's longest part. */
-function scroll(root: HTMLElement, pixels: number) {
-  const scrolls = (each: Element) => each.scrollHeight > each.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(each).overflowY)
-  let at: Element | null = focused
-  while (at && root.contains(at) && !scrolls(at)) at = at.parentElement
-  if (!at || !root.contains(at)) at = [root, ...root.querySelectorAll('*')].find(scrolls) ?? null
-  if (at) at.scrollTop += pixels
+  else if (direction === 'up' || direction === 'down') scrollWindow(root, direction === 'down' ? 120 : -120, focused)
 }
 
 function press(root: HTMLElement) {
@@ -173,9 +155,9 @@ function press(root: HTMLElement) {
 
 /** L1 and R1: the tab or picture either side, or between the map and Resources. */
 function turnPage(root: HTMLElement, to: 'previous' | 'next') {
-  const button = root.querySelector<HTMLButtonElement>(`[data-pad-page="${to}"]`)
+  const button = tabButton(root, to)
   if (button) {
-    focusOn(button)
+    if (!takesActions(root)) focusOn(button)
     button.click()
   } else if (useMenu.getState().page != null) return
   else if (useMapView.getState().open) toggleResources()
@@ -254,8 +236,15 @@ export function installPad(): () => void {
     }
     if (!usePointer.getState().pad) return focusOn(null)
 
-    settleFocus(root)
+    // A window that takes actions itself shows what is picked, with no highlight of ours.
+    const own = takesActions(root)
+    if (own) {
+      focusOn(null)
+      page = ''
+    } else settleFocus(root)
     if (pressed.includes('circle')) return void stepBack()
+    const action = own ? pressed.find((name): name is WindowAction & PadButton => name === 'cross' || name === 'square' || name === 'triangle') : undefined
+    if (action) return void act(root, action)
     if (pressed.includes('cross')) return press(root)
     if (pressed.includes('l1')) return turnPage(root, 'previous')
     if (pressed.includes('r1')) return turnPage(root, 'next')
@@ -264,12 +253,13 @@ export function installPad(): () => void {
     const steers = root.hasAttribute('data-pad-steers')
     const direction = pads ?? (steers ? null : stickDirection(pad.axes))
     if (direction && (direction !== held || now >= nextStep)) {
-      move(root, direction)
+      if (own) act(root, direction)
+      else move(root, direction)
       nextStep = now + 1000 * (direction === held ? inputTuning.padRepeat : inputTuning.padRepeatDelay)
     }
     held = direction
     const roll = steers ? 0 : applyDeadzone(pad.axes[3] ?? 0, inputTuning.deadzone)
-    if (roll !== 0) scroll(root, roll * inputTuning.padScrollSpeed * dt)
+    if (roll !== 0) scrollWindow(root, roll * inputTuning.padScrollSpeed * dt, focused)
   }
   frame = requestAnimationFrame(poll)
 

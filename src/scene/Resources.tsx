@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { depositForm, depositsOf } from '../config/deposits.ts'
 import { materialFound, occupiedSlots, storeSlots } from '../game/lab.ts'
 import { materials, type MaterialDef } from '../game/materials.ts'
@@ -6,9 +6,13 @@ import { materialUses } from '../game/upgrades.ts'
 import { materialIdentified } from '../game/waypoints.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useEscapeLayer } from './escape.ts'
+import { Key } from './Key.tsx'
+import { usePick } from './pick.ts'
+import { PickRow } from './PickRow.tsx'
 import { captureMouse } from './pointer.ts'
 import { useResources } from './resources.ts'
 import { keepFlightKeys } from './ui.ts'
+import { useWindowControls } from './windowControls.ts'
 import { useWorkshop } from './workshop.ts'
 
 /**
@@ -41,12 +45,14 @@ export function ResourcesWindow() {
       >
         <header className="modal-head">
           <h2>Resources</h2>
-          <StoreCount />
           <button type="button" className="icon-button" aria-label="Close" onMouseDown={keepFlightKeys} onClick={closeAndFly}>
             ×
           </button>
         </header>
         <ResourcesPanel />
+        <footer className="workshop-foot">
+          <WindowHints />
+        </footer>
       </section>
     </div>
   )
@@ -65,70 +71,114 @@ export function StoreCount() {
   )
 }
 
-/** Every material, found or not, with what Percy holds of it. */
+/** How to work the workshop and Resources, for whatever is in use. */
+export function WindowHints({ list = true }: { list?: boolean }) {
+  return (
+    <p className="window-hints">
+      {list ? (
+        <span>
+          <Key k="Window ↑ ↓" /> Choose
+        </span>
+      ) : null}
+      <span>
+        <Key k="Window Esc" /> Close
+      </span>
+    </p>
+  )
+}
+
+/** Every material, found or not, with what Percy holds of it. The picked one's details are beside the list. */
 export function ResourcesPanel() {
   const live = useCampaign((state) => state.live)
   const discard = useCampaign((state) => state.discard)
+  const panel = useRef<HTMLDivElement>(null)
+  const rows = materials.flatMap((def) => {
+    const found = materialFound(live, def.id)
+    // Nothing hints at the one that cannot be looked for.
+    if (def.only && !found) return []
+    // Older saves may have named materials through a camera tag.
+    return [{ def, found, known: materialIdentified(live, def.id, found), count: live.store[def.id] ?? 0 }]
+  })
+  const { picked, choose, step } = usePick(rows.map((row) => row.def.id))
+  const shown = rows.find((row) => row.def.id === picked)
+  const canDiscard = shown != null && shown.count > 0 && !shown.def.only
+  const discardShown = () => {
+    if (canDiscard) discard(shown.def.id)
+  }
+  useWindowControls(panel, (action) => {
+    if (action === 'up' || action === 'down') step(action === 'down' ? 1 : -1)
+    else if (action === 'square') discardShown()
+    else return false
+    return true
+  })
   return (
-    <ul className="resources-list">
-      {materials.map((def) => {
-        const found = materialFound(live, def.id)
-        // Older saves may have named materials through a camera tag.
-        const known = materialIdentified(live, def.id, found)
-        const count = live.store[def.id] ?? 0
-        // Nothing hints at the one that cannot be looked for.
-        if (def.only && !found) return null
-        const uses = materialUses(def.id).map((use) => `${use.def.name} ×${use.count}`)
-        return (
-          <li key={def.id} className={found ? 'resource' : known ? 'resource identified' : 'resource unknown'}>
-            <MaterialArt def={def} found={known} />
-            <div className="resource-main">
-              <div className="resource-head">
-                <span className="resource-name">
+    <div className="workshop-body" ref={panel}>
+      <div className="workshop-list">
+        <StoreCount />
+        <ul className="picks">
+          {rows.map(({ def, known, found, count }) => (
+            <PickRow key={def.id} picked={def.id === picked} className={known ? '' : 'dim'} onPick={() => choose(def.id)}>
+              <MaterialArt def={def} found={known} />
+              <span className="pick-main">
+                <span className="pick-name">
                   {known ? <i className="resource-scan" style={{ background: def.scanColour }} title="Its colour on the scanner" /> : null}
                   {known ? def.name : 'Not found yet'}
                 </span>
-                <span className="resource-held">{count > 0 ? `${count} in store` : found ? '' : known ? 'Tagged only' : ''}</span>
-              </div>
-              {known ? (
-                <>
-                  <p className="resource-text">{def.what}</p>
-                  <p className="resource-text">
-                    <span className="resource-label">Look</span> {def.look}
-                  </p>
-                  <p className="resource-text">
-                    <span className="resource-label">Forms</span> {def.forms}
-                  </p>
-                  <p className="resource-text">
-                    <span className="resource-label">Found</span> {def.where}
-                  </p>
-                </>
-              ) : (
-                <p className="resource-text">
-                  <span className="resource-label">Hint</span> {def.hint}
-                  {depositsOf(def.id).length > 0 ? ` ${depositsOf(def.id).length} known spots.` : ''}
-                </p>
-              )}
-              {uses.length > 0 ? (
-                <p className="resource-text resource-uses">
-                  <span className="resource-label">Used by</span> {uses.join(', ')}
-                </p>
-              ) : null}
-            </div>
+                {known && !found ? <small>Tagged only</small> : null}
+              </span>
+              {count > 0 ? <span className="pick-side good">{count}</span> : null}
+            </PickRow>
+          ))}
+        </ul>
+      </div>
+      {shown ? (
+        <article className="workshop-detail">
+          <div className="workshop-detail-scroll" data-pad-scroll>
+            <ResourceDetail {...shown} />
+          </div>
+          {shown.known ? (
             <button
               type="button"
-              className="workshop-secondary resource-discard"
-              disabled={count <= 0 || def.only === true}
-              title={def.only ? 'There is no more of this' : 'Discard one unit to free a slot'}
-              onMouseDown={keepFlightKeys}
-              onClick={() => discard(def.id)}
+              className="workshop-action quiet"
+              disabled={!canDiscard}
+              title={shown.def.only ? 'There is no more of this' : 'Discard one unit to free a slot'}
+              onClick={discardShown}
             >
-              Discard 1
+              Discard 1 <Key k="F" />
             </button>
-          </li>
-        )
-      })}
-    </ul>
+          ) : null}
+        </article>
+      ) : null}
+    </div>
+  )
+}
+
+function ResourceDetail({ def, known, count }: { def: MaterialDef; known: boolean; count: number }) {
+  const uses = materialUses(def.id).map((use) => `${use.def.name} ×${use.count}`)
+  const spots = depositsOf(def.id).length
+  const facts = known
+    ? [['Look', def.look], ['Forms', def.forms], ['Found', def.where]]
+    : [['Hint', `${def.hint}${spots > 0 ? ` ${spots} known spots.` : ''}`]]
+  if (uses.length > 0) facts.push(['Used by', uses.join(', ')])
+  return (
+    <>
+      <header className="workshop-detail-head">
+        <MaterialArt def={def} found={known} />
+        <div>
+          <p className="label">{count > 0 ? `${count} in Percy's store` : 'None in store'}</p>
+          <h3>{known ? def.name : 'Not found yet'}</h3>
+        </div>
+      </header>
+      {known ? <p className="workshop-text">{def.what}</p> : null}
+      <dl className="workshop-facts">
+        {facts.map(([label, text]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
   )
 }
 

@@ -1,6 +1,7 @@
 import { dustTuning } from '../config/campaign.ts'
 import { panelFactor } from '../game/dust.ts'
-import { materialFound, storeSlots, storeUnits, tubesFilled } from '../game/lab.ts'
+import { materialFound, tubesFilled } from '../game/lab.ts'
+import type { Campaign } from '../game/campaign.ts'
 import { bearingTo, compassPoint } from '../game/compass.ts'
 import { wantedMaterials } from '../game/deposits.ts'
 import { formatPatchMetres, nearestPatch } from '../game/goal.ts'
@@ -18,7 +19,6 @@ import {
   missingMaterials,
   neededTool,
   scanRangeFor,
-  toolFirstLine,
   toolsFor,
   shownStats,
   statChanges,
@@ -27,7 +27,6 @@ import {
   upgradeLevels,
   upgradeLines,
   upgradeParts,
-  type BuyCheck,
   type UpgradeDef,
 } from '../game/upgrades.ts'
 import { shelves, topShelf } from '../game/workshopShelves.ts'
@@ -37,21 +36,24 @@ import { useEscapeLayer } from './escape.ts'
 import { useFlightHud } from './hud.ts'
 import { Key } from './Key.tsx'
 import { useControlText } from './pad.ts'
+import { usePick } from './pick.ts'
+import { PickRow } from './PickRow.tsx'
 import { captureMouse } from './pointer.ts'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { installing, queueUpgrade, startCleaning, useRoverArm } from './roverRig.ts'
 import { keepFlightKeys } from './ui.ts'
 import { UpgradeArt } from './UpgradeArt.tsx'
-import { ResourcesPanel, StoreCount } from './Resources.tsx'
-import { setWorkshopOpen, setWorkshopTab, toggleWorkshopSection, useWorkshop } from './workshop.ts'
+import { ResourcesPanel, WindowHints } from './Resources.tsx'
+import { useWindowControls } from './windowControls.ts'
+import { setWorkshopOpen, setWorkshopTab, useWorkshop, workshopTabs, type WorkshopTab } from './workshop.ts'
 
 /**
  * The rover's arm, offered only while Ginny is parked on Percy's pad:
  * spend Insight on upgrades and blow dust off the solar panel. E opens it as a
  * window in the middle of the screen; its ×, Esc, or taking off closes it. Buying or
  * cleaning leaves it open: it shows the arm's progress, and one more part can wait its
- * turn. What Ginny can have now is on top; below it, what each other upgrade still needs
- * and where to find it.
+ * turn. The list has what Ginny can have now on top, then the rest; beside it, what the
+ * picked upgrade changes, needs and where to find that.
  * Charging starts on its own once she is on the pad.
  */
 export function RoverWorkshop() {
@@ -100,10 +102,10 @@ export function RoverWorkshop() {
 
 const [firstPay, nextPay] = storeTuning.sampleInsight
 
+const tabNames: Readonly<Record<WorkshopTab, string>> = { upgrades: 'Upgrades', ginny: 'Ginny', resources: 'Resources' }
+
 function WorkshopWindow() {
-  const live = useCampaign((state) => state.live)
-  const busy = useCampaign((state) => state.sleep != null)
-  const fittingId = useCampaign((state) => (state.sleep?.goal === 'install' ? state.sleep.upgradeId : undefined))
+  const insight = useCampaign((state) => state.live.insight)
   const tab = useWorkshop((state) => state.tab)
   const close = () => setWorkshopOpen(false)
   // The × button goes straight back to flying; Escape steps back to the cursor first.
@@ -112,55 +114,7 @@ function WorkshopWindow() {
     captureMouse()
   }
   useEscapeLayer(true, close)
-
-  // A part waiting its turn goes on after the one being fitted, so judge it as if that one were on.
-  const next = fittingId ? finishInstall(live, fittingId) : live
-  // The top shelf is settled when the window opens, so nothing jumps about under the cursor.
-  const sandbox = useSandbox((state) => state.on)
-  const defs = workshopUpgrades(sandbox)
-  const [top] = useState(() => topShelf(next, defs))
-  // Free, all of it can go on now, the next level of a part just fitted included.
-  const laid = shelves(next, sandbox ? topShelf(next, defs) : top, defs)
-  // Nothing has to wait for the tool when everything is free.
-  const needed = sandbox ? undefined : neededTool(next)
-  const scanRange = scanRangeFor(live.owned)
-  const stats = craftStats(live.owned)
-  const tools = toolsFor(live.owned)
-  const instruments = instrumentsFor(live.owned)
-  const tubes = tubesFilled(live)
-  const dustPct = Math.round(live.panelDust * 100)
-  const dusty = live.panelDust >= 0.005
-  const dirty = live.panelDust >= dustTuning.warnAbove
-  // The gas puff would be lost in the downwash, and a moving rotor is no place for an arm.
-  const spinning = useFlightHud((state) => state.rotor > 0)
-
-  const job = useRoverArm((state) => state.job?.kind ?? null)
-  const queued = useRoverArm((state) => state.queued)
-  const buy = (def: UpgradeDef) => {
-    // What the arm is doing (fitting a part, cleaning, collecting a sample) finishes first
-    // and this one goes on straight after.
-    if (installing() || job) {
-      queueUpgrade(def.id)
-      return
-    }
-    useCampaign.getState().buy(def.id)
-  }
-  const percy = roverPose(live.rover)
-  const words = useControlText()
-  const card = (def: UpgradeDef) => (
-    <UpgradeCard
-      key={def.id}
-      def={def}
-      owned={next.owned}
-      check={buyCheck(next, def.id, defs)}
-      refusal={buyRefusal(next, def.id, defs)}
-      store={live.store}
-      short={live.insight < def.cost}
-      percy={percy}
-      queue={queued === def.id ? 'queued' : queued != null ? 'full' : busy || job != null ? 'open' : null}
-      onBuy={() => (queued === def.id ? queueUpgrade(null) : buy(def))}
-    />
-  )
+  const at = workshopTabs.indexOf(tab)
   return (
     <div className="modal-backdrop" onMouseDown={keepFlightKeys} onClick={close}>
       <section
@@ -172,275 +126,309 @@ function WorkshopWindow() {
       >
         <header className="modal-head">
           <h2>Rover workshop</h2>
-          <span className="workshop-insight">{live.insight} Insight</span>
-          <button type="button" className="icon-button" aria-label="Close" onMouseDown={keepFlightKeys} onClick={closeAndFly}>
+          <nav className="workshop-tabs" aria-label="Workshop">
+            <Key k="Window Q" />
+            {workshopTabs.map((name, index) => (
+              <button
+                key={name}
+                type="button"
+                className="workshop-tab"
+                aria-pressed={tab === name}
+                data-pad-page={index === at - 1 ? 'previous' : index === at + 1 ? 'next' : undefined}
+                onClick={() => setWorkshopTab(name)}
+              >
+                {tabNames[name]}
+              </button>
+            ))}
+            <Key k="Window E" />
+          </nav>
+          <span className="workshop-insight">{insight} Insight</span>
+          <button type="button" className="icon-button" aria-label="Close" onClick={closeAndFly}>
             ×
           </button>
         </header>
-
-        <nav className="workshop-tabs" aria-label="Workshop">
-          {(['upgrades', 'resources'] as const).map((name) => (
-            <button
-              key={name}
-              type="button"
-              className={tab === name ? 'workshop-tab active' : 'workshop-tab'}
-              aria-pressed={tab === name}
-              data-pad-page={name === 'upgrades' ? 'previous' : 'next'}
-              onMouseDown={keepFlightKeys}
-              onClick={() => setWorkshopTab(name)}
-            >
-              {name === 'upgrades' ? 'Upgrades' : 'Resources'}
-              {name === 'resources' ? <Key k="Workshop R" /> : null}
-            </button>
-          ))}
-          {tab === 'resources' ? <StoreCount /> : null}
-        </nav>
-
-        {tab === 'resources' ? (
-          <ResourcesPanel />
-        ) : (
-        <div className="workshop-body">
-          <aside className="workshop-ginny">
-            <div className={dirty ? 'workshop-clean dirty' : 'workshop-clean'}>
-              <span className="workshop-item">
-                <span className="workshop-name">Solar panel</span>
-                <small>
-                  {dusty ? `Dust ${dustPct}% · solar at ${Math.round(panelFactor(live.panelDust) * 100)}%` : 'Clean'}
-                  {dirty ? ' · clean to charge faster' : ''}
-                  {dusty && spinning ? ' · stop the rotors first' : ''}
-                </small>
-              </span>
-              <button
-                type="button"
-                className="workshop-secondary"
-                disabled={!dusty || spinning || busy || job != null || queued != null}
-                title={spinning && dusty ? words('Hold Left Shift to stop the rotors') : undefined}
-                onMouseDown={keepFlightKeys}
-                onClick={startCleaning}
-              >
-                {job === 'clean' ? 'Cleaning…' : 'Clean panel'}
-              </button>
-            </div>
-
-            <Fold id="stats" title="Ginny's numbers">
-            <dl className="workshop-stats">
-              {shownStats.map((key) => (
-                <div key={key}>
-                  <dt>{statSpecs[key].label}</dt>
-                  <dd>{statSpecs[key].format(stats[key])}</dd>
-                </div>
-              ))}
-            </dl>
-            </Fold>
-
-            <Fold id="equipment" title="Equipment">
-            <dl className="workshop-stats">
-              <div>
-                <dt>Sample tools</dt>
-                <dd>{tools.map(capitalise).join(', ')}</dd>
-              </div>
-              <div>
-                <dt>Instruments</dt>
-                <dd>{instruments.length > 0 ? instruments.map(instrumentName).join(', ') : 'Camera only'}</dd>
-              </div>
-              <div>
-                <dt>Landing light</dt>
-                <dd>{hasLandingLight(live.owned) ? words('Fitted (L)') : 'None'}</dd>
-              </div>
-              <div>
-                <dt>Resource scanner</dt>
-                <dd>{scanRange > 0 ? words(`${statSpecs.scanRange.format(scanRange)} (G)`) : 'None'}</dd>
-              </div>
-            </dl>
-            </Fold>
-
-            <Fold id="installed" title="Fitted" count={live.owned.length}>
-              <ul className="workshop-lines">
-                {upgradeParts.map((part) => {
-                  const levels = upgradeLevels(part)
-                  const fitted = levels.filter((def) => live.owned.includes(def.id))
-                  return (
-                    <li key={part} className={fitted.length > 0 ? 'workshop-line' : 'workshop-line none'} title={fitted.map((def) => def.name).join(', ') || undefined}>
-                      <span>{upgradeLines[part]}</span>
-                      <LevelPips done={fitted.length} of={levels.length} />
-                    </li>
-                  )
-                })}
-              </ul>
-            </Fold>
-
-            <h3 className="label workshop-subhead">
-              Percy's store {storeUnits(live)} / {storeSlots(live)}
-            </h3>
-            {storeUnits(live) > 0 ? (
-              <ul className="workshop-installed">
-                {Object.entries(live.store).map(([id, count]) => (
-                  <li key={id}>
-                    {count} {materialName(id)}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="workshop-note">Empty. Bring Percy samples.</p>
-            )}
-            <p className="workshop-note">Sample tubes filled: {tubes}</p>
-          </aside>
-
-          <div className="workshop-shop">
-            <InstallProgress />
-            {needed ? <p className="workshop-note workshop-needed">{words(toolFirstLine(needed))}</p> : null}
-            {queued ? (
-              <p className="workshop-note">{upgradeById(queued)?.name ?? 'Upgrade'} goes on next, once the arm is free.</p>
-            ) : job === 'clean' ? (
-              <p className="workshop-note">Percy is cleaning the panel. Upgrades install after cleaning.</p>
-            ) : null}
-            {laid.top.length > 0 ? (
-              <>
-                <h3 className="label">Ready to fit</h3>
-                <ul className="upgrade-cards">{laid.top.map(card)}</ul>
-              </>
-            ) : laid.rest.length === 0 ? (
-              <p className="workshop-note workshop-empty">Everything on offer is fitted. Missions open more.</p>
-            ) : null}
-            {laid.rest.length > 0 ? (
-              <>
-                <h3 className="label workshop-subhead">Still to collect for</h3>
-                <p className="workshop-note">
-                  Samples build Ginny. Each one adds a unit to Percy's store and pays Insight: {firstPay} for a new material, {nextPay} after that.
-                </p>
-                <ul className="upgrade-cards">{laid.rest.map(card)}</ul>
-              </>
-            ) : null}
-          </div>
-        </div>
-        )}
-
+        {tab === 'upgrades' ? <UpgradesPanel /> : tab === 'ginny' ? <GinnyPanel /> : <ResourcesPanel />}
+        <footer className="workshop-foot">
+          <ArmStatus />
+          <WindowHints list={tab !== 'ginny'} />
+        </footer>
       </section>
     </div>
   )
 }
 
-/** A heading that opens and closes what is under it. It stays as the player left it. */
-function Fold({ id, title, count, children }: { id: string; title: string; count?: number; children: ReactNode }) {
-  const open = useWorkshop((state) => state.sections.includes(id))
-  return (
-    <section className="workshop-fold">
-      <button type="button" className="workshop-fold-head" aria-expanded={open} onMouseDown={keepFlightKeys} onClick={() => toggleWorkshopSection(id)}>
-        <span className="workshop-fold-arrow" aria-hidden="true" />
-        {title}
-        {count != null ? <span className="workshop-fold-count">{count}</span> : null}
-      </button>
-      {open ? children : null}
-    </section>
-  )
-}
+/** What is on offer, and all about the picked one. */
+function UpgradesPanel() {
+  const live = useCampaign((state) => state.live)
+  const busy = useCampaign((state) => state.sleep != null)
+  const fittingId = useCampaign((state) => (state.sleep?.goal === 'install' ? state.sleep.upgradeId : undefined))
+  const job = useRoverArm((state) => state.job?.kind ?? null)
+  const queued = useRoverArm((state) => state.queued)
+  const panel = useRef<HTMLDivElement>(null)
 
-/** What the arm is fitting now and how far along it is. Its own component, as it changes every frame. */
-function InstallProgress() {
-  const run = useCampaign((state) => state.sleep)
-  if (run?.goal !== 'install' || !run.upgradeId) return null
-  const fitting = installing()
-  const progress = fitting?.progress ?? 0
-  const name = upgradeById(run.upgradeId)?.name ?? 'the upgrade'
-  const line = run.software ? `Sending ${name} over the radio. Percy drives on.` : fitting && !fitting.waiting ? `Fitting ${name}` : `${name}: Percy's arm is reaching over`
+  // A part waiting its turn goes on after the one being fitted, so judge it as if that one were on.
+  const next = fittingId ? finishInstall(live, fittingId) : live
+  // The top shelf is settled when the window opens, so nothing jumps about under the cursor.
+  const sandbox = useSandbox((state) => state.on)
+  const defs = workshopUpgrades(sandbox)
+  const [top] = useState(() => topShelf(next, defs))
+  // Free, all of it can go on now, the next level of a part just fitted included.
+  const laid = shelves(next, sandbox ? topShelf(next, defs) : top, defs)
+  // Nothing has to wait for the tool when everything is free.
+  const needed = sandbox ? undefined : neededTool(next)
+
+  const all = [...laid.top, ...laid.rest]
+  const { picked, choose, step } = usePick(all.map((def) => def.id))
+  const def = all.find((each) => each.id === picked)
+  const isQueued = def != null && queued === def.id
+  const armBusy = busy || job != null
+  const canAct = def != null && (isQueued || (queued == null && buyCheck(next, def.id, defs) === 'ok'))
+  const press = () => {
+    if (!canAct) return
+    if (isQueued) queueUpgrade(null)
+    // What the arm is doing (fitting a part, cleaning, collecting a sample) finishes first
+    // and this one goes on straight after.
+    else if (installing() || job) queueUpgrade(def.id)
+    else useCampaign.getState().buy(def.id)
+  }
+  useWindowControls(panel, (action) => {
+    if (action === 'up' || action === 'down') step(action === 'down' ? 1 : -1)
+    else if (action === 'cross') press()
+    else return false
+    return true
+  })
+
+  const row = (each: UpgradeDef) => {
+    const short = Object.keys(missingMaterials(next, each)).length > 0
+    return (
+      <PickRow key={each.id} picked={each.id === picked} onPick={() => choose(each.id)}>
+        <UpgradeArt id={each.id} part={each.part} />
+        <span className="pick-main">
+          <span className="pick-name">{each.name}</span>
+          {queued === each.id ? (
+            <small className="accent">Goes on next</small>
+          ) : needed?.tool.id === each.id ? (
+            <small className="warn">Needed for the next mission</small>
+          ) : (
+            <small>
+              {upgradeLines[each.part]}
+              {short ? ' · needs materials' : ''}
+            </small>
+          )}
+        </span>
+        <span className={live.insight < each.cost ? 'pick-side' : 'pick-side accent'}>{isFree(each) ? 'Free' : each.cost}</span>
+      </PickRow>
+    )
+  }
   return (
-    <div className="workshop-fitting" role="status">
-      <p className="workshop-note">{line}</p>
-      <span className="install-bar" aria-hidden="true">
-        <span style={{ width: `${Math.round(progress * 100)}%` }} />
-      </span>
+    <div className="workshop-body" ref={panel}>
+      <div className="workshop-list">
+        {laid.top.length > 0 ? (
+          <>
+            <h3 className="label">Ready to fit</h3>
+            <ul className="picks">{laid.top.map(row)}</ul>
+          </>
+        ) : null}
+        {laid.rest.length > 0 ? (
+          <>
+            <h3 className="label">Still to collect for</h3>
+            <ul className="picks">{laid.rest.map(row)}</ul>
+          </>
+        ) : null}
+        {all.length === 0 ? <p className="workshop-note">Everything on offer is fitted. Missions open more.</p> : null}
+      </div>
+      {def ? (
+        <article className="workshop-detail">
+          <div className="workshop-detail-scroll" data-pad-scroll key={def.id}>
+            <UpgradeDetail def={def} campaign={next} defs={defs} />
+          </div>
+          <button type="button" className={isQueued ? 'workshop-action quiet' : 'workshop-action'} disabled={!canAct} onClick={press}>
+            {isQueued ? 'Cancel' : armBusy ? 'Install next' : 'Install'} <Key k="Enter" />
+          </button>
+        </article>
+      ) : null}
     </div>
   )
 }
 
-function UpgradeCard({
-  def,
-  owned,
-  check,
-  refusal,
-  store,
-  short,
-  percy,
-  queue,
-  onBuy,
-}: {
-  def: UpgradeDef
-  owned: readonly string[]
-  /** What the game rules say to buying it now, and the line saying why not. */
-  check: BuyCheck
-  refusal: string | null
-  store: Readonly<Record<string, number>>
-  short: boolean
-  /** Where Percy is, to say how far the nearest patch is. */
-  percy: { x: number; z: number }
-  /** The arm is busy: this one is waiting its turn, another is, or there is room for it to. Null when the arm is free. */
-  queue: 'queued' | 'full' | 'open' | null
-  onBuy: () => void
-}) {
-  const changes = statChanges(owned, def.id)
-  const levels = upgradeLevels(def.part)
-  const missing = missingMaterials({ store }, def)
-  const [open, setOpen] = useState(false)
+/** What an upgrade does, changes and costs, and what is in the way of it. */
+function UpgradeDetail({ def, campaign, defs }: { def: UpgradeDef; campaign: Campaign; defs: readonly UpgradeDef[] }) {
   const words = useControlText()
+  const check = buyCheck(campaign, def.id, defs)
+  const missing = missingMaterials(campaign, def)
+  const percy = roverPose(campaign.rover)
+  const levels = upgradeLevels(def.part)
+  const changes = statChanges(campaign.owned, def.id)
   return (
-    <li className="upgrade-card">
-      <UpgradeArt id={def.id} part={def.part} />
-      <div className="upgrade-main">
-        <div className="upgrade-line">
-          {upgradeLines[def.part]}
-          <LevelPips done={levels.filter((level) => owned.includes(level.id)).length} of={levels.length} />
+    <>
+      <header className="workshop-detail-head">
+        <UpgradeArt id={def.id} part={def.part} />
+        <div>
+          <p className="label">
+            {upgradeLines[def.part]} <LevelPips done={levels.filter((level) => campaign.owned.includes(level.id)).length} of={levels.length} />
+          </p>
+          <h3>{def.name}</h3>
         </div>
-        <div className="upgrade-head">
-          <span className="upgrade-name">{def.name}</span>
-          {changes.length > 0 ? (
-            <button type="button" className="upgrade-details" aria-expanded={open} onMouseDown={keepFlightKeys} onClick={() => setOpen(!open)}>
-              {open ? 'Hide numbers' : 'Numbers'}
-            </button>
+      </header>
+      <p className="workshop-text">{words(def.description)}</p>
+      {changes.length > 0 ? (
+        <dl className="workshop-stats">
+          {changes.map((change) => (
+            <div key={change.key} className={change.improves ? 'gain' : 'cost'}>
+              <dt>{change.label}</dt>
+              <dd>
+                {change.from} <span aria-label="to">→</span> <strong>{change.to}</strong>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : null}
+      <h4 className="label">Cost</h4>
+      <ul className="workshop-cost">
+        <li className={campaign.insight < def.cost ? 'short' : 'met'}>{isFree(def) ? 'Free' : `${def.cost} Insight`}</li>
+        {Object.entries(def.materials ?? {}).map(([id, count]) => (
+          <li key={id} className={missing[id] ? 'short' : 'met'}>
+            {materialName(id)} {Math.min(campaign.store[id] ?? 0, count)} / {count}
+            {missing[id] ? <small>{patchLine(id, percy)}</small> : null}
+          </li>
+        ))}
+      </ul>
+      {check === 'reserved' || check === 'tool-first' ? (
+        <p className="workshop-note warn">{words(buyRefusal(campaign, def.id, defs) ?? '')}</p>
+      ) : check === 'insight' || check === 'material' ? (
+        <p className="workshop-note">
+          Each sample adds a unit to Percy's store and pays Insight: {firstPay} for a new material, {nextPay} after that.
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+/** Ginny as fitted now: the numbers, the equipment and how far along each line is. Only to read. */
+function GinnyPanel() {
+  const live = useCampaign((state) => state.live)
+  const words = useControlText()
+  const stats = craftStats(live.owned)
+  const instruments = instrumentsFor(live.owned)
+  const tools = toolsFor(live.owned)
+  const scanRange = scanRangeFor(live.owned)
+  const equipment = [
+    ['Sample tools', tools.length > 0 ? tools.map(capitalise).join(', ') : 'None'],
+    ['Instruments', instruments.length > 0 ? instruments.map(instrumentName).join(', ') : 'Camera only'],
+    ['Landing light', hasLandingLight(live.owned) ? words('Fitted (L)') : 'None'],
+    ['Resource scanner', scanRange > 0 ? words(`${statSpecs.scanRange.format(scanRange)} (G)`) : 'None'],
+    ['Sample tubes filled', tubesFilled(live)],
+  ]
+  return (
+    <div className="workshop-ginny" data-pad-scroll>
+      <section>
+        <h3 className="label">Ginny's numbers</h3>
+        <dl className="workshop-stats">
+          {shownStats.map((key) => (
+            <div key={key}>
+              <dt>{statSpecs[key].label}</dt>
+              <dd>{statSpecs[key].format(stats[key])}</dd>
+            </div>
+          ))}
+        </dl>
+        <h3 className="label">Equipment</h3>
+        <dl className="workshop-stats">
+          {equipment.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <section>
+        <h3 className="label">Fitted</h3>
+        <dl className="workshop-stats">
+          {upgradeParts.map((part) => {
+            const levels = upgradeLevels(part)
+            const fitted = levels.filter((def) => live.owned.includes(def.id))
+            return (
+              <div key={part} className={fitted.length > 0 ? undefined : 'none'}>
+                <dt>{upgradeLines[part]}</dt>
+                <dd>
+                  {fitted.at(-1)?.name}
+                  <LevelPips done={fitted.length} of={levels.length} />
+                </dd>
+              </div>
+            )
+          })}
+        </dl>
+      </section>
+    </div>
+  )
+}
+
+/** What the arm is doing and how far along it is; with nothing to do, the solar panel and the offer to clean it. */
+function ArmStatus() {
+  const dust = useCampaign((state) => state.live.panelDust)
+  const run = useCampaign((state) => state.sleep)
+  const job = useRoverArm((state) => state.job?.kind ?? null)
+  const queued = useRoverArm((state) => state.queued)
+  // The gas puff would be lost in the downwash, and a moving rotor is no place for an arm.
+  const spinning = useFlightHud((state) => state.rotor > 0)
+  const words = useControlText()
+  const place = useRef<HTMLDivElement>(null)
+  const dusty = dust >= 0.005
+  const canClean = dusty && !spinning && run == null && job == null && queued == null
+  const clean = () => {
+    if (canClean) startCleaning()
+  }
+  useWindowControls(place, (action) => {
+    if (action !== 'triangle') return false
+    clean()
+    return true
+  })
+
+  const fitting = run?.goal === 'install' && run.upgradeId ? (upgradeById(run.upgradeId)?.name ?? 'the upgrade') : null
+  const arm = fitting ? installing() : null
+  const line = fitting
+    ? run?.software
+      ? `Sending ${fitting} over the radio`
+      : arm && !arm.waiting
+        ? `Fitting ${fitting}`
+        : `${fitting}: Percy's arm is reaching over`
+    : job === 'clean'
+      ? 'Percy is cleaning the panel'
+      : job === 'handover'
+        ? 'Percy is collecting the sample'
+        : null
+  const waiting = queued ? ` · ${upgradeById(queued)?.name ?? 'Upgrade'} goes on next` : ''
+  return (
+    <div className="workshop-arm" ref={place}>
+      {line ? (
+        <div className="workshop-progress" role="status">
+          {line}
+          {waiting}
+          {fitting ? (
+            <span className="install-bar" aria-hidden="true">
+              <span style={{ width: `${Math.round((arm?.progress ?? 0) * 100)}%` }} />
+            </span>
           ) : null}
         </div>
-        <p className="upgrade-description">{words(def.description)}</p>
-        {Object.entries(missing).map(([id, count]) => (
-          <p key={id} className="upgrade-description upgrade-missing">
-            Bring {count} {materialName(id).toLowerCase()}. {patchLine(id, percy)}
-          </p>
-        ))}
-        {check === 'reserved' && refusal ? <p className="upgrade-description upgrade-reserved">{refusal}</p> : null}
-        {open ? (
-          <ul className="upgrade-stats">
-            {changes.map((change) => (
-              <li key={change.key} className={change.improves ? 'gain' : 'cost'}>
-                <span className="upgrade-stat-label">{change.label}</span>
-                <span className="upgrade-stat-value">
-                  {change.from} <span aria-label="to">→</span> <strong>{change.to}</strong>
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </div>
-      <div className="upgrade-buy">
-        <span className={short ? 'upgrade-cost short' : 'upgrade-cost'}>{isFree(def) ? 'Free' : `${def.cost} Insight`}</span>
-        {Object.entries(def.materials ?? {}).map(([id, count]) => {
-          const have = store[id] ?? 0
-          return (
-            <span key={id} className={have >= count ? 'upgrade-material' : 'upgrade-material short'}>
-              {materialName(id)} {Math.min(have, count)} / {count}
-            </span>
-          )
-        })}
-        {check === 'ok' || queue === 'queued' ? (
-          <button
-            type="button"
-            className="workshop-buy"
-            disabled={queue === 'full'}
-            onMouseDown={keepFlightKeys}
-            onClick={onBuy}
-          >
-            {queue === 'queued' ? 'Cancel' : queue ? 'Install next' : 'Install'}
-          </button>
-        ) : null}
-      </div>
-    </li>
+      ) : (
+        <>
+          <span className={dust >= dustTuning.warnAbove ? 'warn' : undefined}>
+            Solar panel: {dusty ? `${Math.round(dust * 100)}% dust, charging at ${Math.round(panelFactor(dust) * 100)}%` : 'clean'}
+          </span>
+          {dusty ? (
+            <button
+              type="button"
+              className="workshop-secondary"
+              disabled={!canClean}
+              title={spinning ? words('Hold Left Shift to stop the rotors') : undefined}
+              onClick={clean}
+            >
+              {spinning ? 'Stop the rotors to clean' : 'Clean panel'} <Key k="C" />
+            </button>
+          ) : null}
+        </>
+      )}
+    </div>
   )
 }
 

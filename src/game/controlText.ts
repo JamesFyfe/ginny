@@ -20,8 +20,11 @@ const padNames: Readonly<Record<string, readonly [string, string]>> = {
   G: ['D-pad →', 'D-pad →'],
   M: ['Touchpad', 'Menu'],
   R: ['Options', 'Menu'],
-  // In the workshop R is a tab, which the bumpers turn to.
-  'Workshop R': ['R1', 'RB'],
+  // In the workshop and Resources these do something else than in flight (windowControls.ts).
+  'Window Q': ['L1', 'LB'],
+  'Window E': ['R1', 'RB'],
+  'Window Esc': ['○', 'B'],
+  'Window ↑ ↓': ['D-pad', 'D-pad'],
   Esc: ['Options', 'Menu'],
   Space: ['R2', 'RT'],
   'Left Shift': ['L2', 'LT'],
@@ -35,7 +38,7 @@ export function padFamily(id: string): PadFamily {
 /** The name of `key` for whatever is flying: itself on the keyboard (null). */
 export function keyName(key: string, pad: PadFamily | null): string {
   const names = pad ? padNames[key] : undefined
-  return names ? names[pad === 'playstation' ? 0 : 1] : key.replace('Workshop ', '')
+  return names ? names[pad === 'playstation' ? 0 : 1] : key.replace('Window ', '')
 }
 
 const keys = '(Left Shift|Space|[A-Z])'
