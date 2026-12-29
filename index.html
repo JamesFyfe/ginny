@@ -91,10 +91,22 @@
         width: 90px;
         height: 2px;
       }
+      /* The bar runs out to its end, and then the words take its place. */
+      #loading.filming.ready .loading-bar {
+        display: block;
+        opacity: 0;
+        transition: opacity 0.2s ease 0.35s;
+      }
       #loading.filming.ready .loading-label {
         display: block;
+        animation: loading-show 0.25s ease 0.5s backwards;
         font-size: 12px;
         text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+      }
+      @keyframes loading-show {
+        from {
+          opacity: 0;
+        }
       }
       .loading-begin,
       .loading-reload {

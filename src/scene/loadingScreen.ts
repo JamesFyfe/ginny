@@ -1,8 +1,9 @@
 import { landingTuning } from '../config/landing.ts'
 import { beginLanding, landingLive, leaveLanding, skipKeys, useLanding } from './landing.ts'
+import { barBuilt, finishBar, shareNow } from './loadingBar.ts'
 import { closeOpening, cutOpening, fadeOpening, openingPlaying } from './openingVideo.ts'
 import { captureMouse } from './pointer.ts'
-import { loadingLabel, loadingShare, useLoading } from '../state/loading.ts'
+import { loadingLabel, useLoading } from '../state/loading.ts'
 
 /**
  * Drives the loading screen. Its markup and styles are in index.html, so it is up
@@ -15,7 +16,6 @@ export function installLoadingScreen() {
   const screen = document.getElementById('loading')
   if (!screen) return
   const bar = screen.querySelector<HTMLElement>('.loading-bar')
-  const fill = screen.querySelector<HTMLElement>('.loading-fill')
   const label = screen.querySelector<HTMLElement>('.loading-label')
   const reload = screen.querySelector<HTMLButtonElement>('.loading-reload')
   reload?.addEventListener('click', () => window.location.reload())
@@ -39,11 +39,16 @@ export function installLoadingScreen() {
   }
   window.addEventListener('keydown', holdKeys, true)
 
+  let built = false
   const show = () => {
     const { progress, open, failed } = useLoading.getState()
-    const share = loadingShare(progress)
-    if (fill) fill.style.transform = `scaleX(${share})`
-    bar?.setAttribute('aria-valuenow', String(Math.round(share * 100)))
+    if (open) finishBar()
+    // The models are the last of what React builds in one go.
+    else if (!built && progress.ginny >= 1 && progress.percy >= 1) {
+      built = true
+      barBuilt()
+    }
+    bar?.setAttribute('aria-valuenow', String(open ? 100 : Math.round(shareNow() * 100)))
     if (failed) {
       closeOpening()
       screen.classList.remove('filming')

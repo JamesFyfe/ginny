@@ -4,11 +4,13 @@
  * building the scene waits for the video to be under way: it holds the page still, and a click on
  * Begin would go unanswered.
  */
+import { startBar } from './scene/loadingBar.ts'
 import { openingPlaying, playOpening } from './scene/openingVideo.ts'
 import { isNewGame } from './state/newGame.ts'
 
 const game = import('./main.tsx')
 if (isNewGame()) await playOpening()
+startBar()
 try {
   ;(await game).start()
 } catch (error) {

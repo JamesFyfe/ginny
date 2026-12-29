@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest'
-import { failLoading, loadingLabel, loadingShare, loadingSteps, reportLoading, sceneLoaded, useLoading } from './loading.ts'
+import { failLoading, loadingLabel, loadingSteps, reportLoading, sceneLoaded, useLoading } from './loading.ts'
 
 const initial = useLoading.getInitialState()
 beforeEach(() => useLoading.setState(initial, true))
@@ -12,10 +12,9 @@ describe('loading', () => {
       reportLoading(step.id)
     }
     expect(useLoading.getState().open).toBe(true)
-    expect(loadingShare(useLoading.getState().progress)).toBe(1)
   })
 
-  it('never moves the bar back', () => {
+  it('never takes a step back', () => {
     reportLoading('ground', 0.6)
     reportLoading('ground', 0.4)
     reportLoading('ground', Number.NaN)

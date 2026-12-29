@@ -2,18 +2,18 @@ import { create } from 'zustand'
 
 /**
  * What has to be ready before the game is first shown, in the order the loading
- * screen names it. Weights are rough shares of the wait, for the bar only.
+ * screen names it. The bar goes by time instead (src/scene/loadingBar.ts).
  */
 export const loadingSteps = [
-  { id: 'renderer', label: 'Starting graphics', weight: 1 },
-  { id: 'ginny', label: 'Unpacking Ginny', weight: 2 },
-  { id: 'percy', label: 'Unpacking Percy', weight: 4 },
-  { id: 'skycrane', label: 'Unpacking the skycrane', weight: 1 },
-  { id: 'collision', label: 'Preparing the landing site', weight: 1 },
-  { id: 'sites', label: 'Preparing the landing site', weight: 1 },
-  { id: 'ground', label: 'Shaping the ground', weight: 5 },
-  { id: 'rocks', label: 'Scattering rocks', weight: 6 },
-  { id: 'frames', label: 'Final checks', weight: 1 },
+  { id: 'renderer', label: 'Starting graphics' },
+  { id: 'ginny', label: 'Unpacking Ginny' },
+  { id: 'percy', label: 'Unpacking Percy' },
+  { id: 'skycrane', label: 'Unpacking the skycrane' },
+  { id: 'collision', label: 'Preparing the landing site' },
+  { id: 'sites', label: 'Preparing the landing site' },
+  { id: 'ground', label: 'Shaping the ground' },
+  { id: 'rocks', label: 'Scattering rocks' },
+  { id: 'frames', label: 'Final checks' },
 ] as const
 
 export type LoadingStep = (typeof loadingSteps)[number]['id']
@@ -48,17 +48,6 @@ export function failLoading() {
 export function sceneLoaded(): boolean {
   const { progress } = useLoading.getState()
   return loadingSteps.every(({ id }) => id === 'frames' || progress[id] >= 1)
-}
-
-/** The whole bar, 0..1. */
-export function loadingShare(progress: Loading['progress']): number {
-  let done = 0
-  let total = 0
-  for (const { id, weight } of loadingSteps) {
-    done += progress[id] * weight
-    total += weight
-  }
-  return done / total
 }
 
 /** What is being waited on: the first step not finished. */
