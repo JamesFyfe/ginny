@@ -789,12 +789,12 @@ describe('assisted flight', () => {
     expect(low.airborne).toBe(false)
   })
 
-  it('flares below 10 m once power down is let go: halfway down is soon enough', () => {
+  it('flares below 14 m once power down is let go: with 60% of the height left is soon enough', () => {
     for (const height of [3, 3.5, 4, 4.5, 5, 6, 8, 10, 12, 16, 20, 25, 30]) {
       const solids = createPrimitiveSolids([])
       const world = { query: () => [], solids }
       let state = flying({ position: { x: 0, y: height, z: 0 } })
-      while (state.position.y > height / 2) state = stepFlight(state, { ...assisted, collective: -1 }, flightFixedDt, calm(), level, world)
+      while (state.position.y > height * 0.6) state = stepFlight(state, { ...assisted, collective: -1 }, flightFixedDt, calm(), level, world)
       state = simulateFlight(state, assisted, 10, calm(), level, world)
       solids.free()
       expect(state.crashed, `from ${height} m`).toBe(false)
@@ -827,9 +827,19 @@ describe('assisted flight', () => {
     expect(land(3.6, 0, 0, 0).crashed).toBe(true)
   })
 
-  it('has no flare above 10 m', () => {
-    for (const height of [10, 14, 40]) expect(descentLimit(height, calm())).toBe(flightTuning.assistedDescentMax)
-    expect(descentLimit(9.9, calm())).toBeLessThan(6)
+  it('comes down steadily on short taps of power down, all the way to the ground', () => {
+    let state = flying({ position: { x: 0, y: 5, z: 0 } })
+    let seconds = 0
+    for (; seconds < 20 && state.airborne && !state.touching; seconds += flightFixedDt) {
+      state = stepFlight(state, { ...assisted, collective: seconds % 0.6 < 0.3 ? -1 : 0 }, flightFixedDt, calm(), level)
+    }
+    expect(state.crashed).toBe(false)
+    expect(seconds).toBeLessThan(9)
+  })
+
+  it('has no flare above 14 m', () => {
+    for (const height of [14, 20, 40]) expect(descentLimit(height, calm())).toBe(flightTuning.assistedDescentMax)
+    expect(descentLimit(13.9, calm())).toBeLessThan(7)
     expect(descentLimit(0, calm())).toBeCloseTo(flightTuning.assistedDescent, 6)
     const unaided = { ...calm(), flareLift: 0 }
     const from = flying({ position: { x: 0, y: 40, z: 0 }, velocity: { x: 0, y: -8, z: 0 }, assistedClimb: -8 })
@@ -1022,8 +1032,8 @@ describe('assisted flight', () => {
     const config = calm()
     const start = flying({ position: { x: 0, y: 200, z: 0 } })
     const hold = (seconds: number) => (-simulateFlight(start, { ...assisted, pitch: -1 }, seconds, config, terrain).pitch * 180) / Math.PI
-    expect(hold(0.8)).toBeGreaterThan(18)
-    expect(hold(0.8)).toBeLessThan(22)
+    expect(hold(0.8)).toBeGreaterThan(15)
+    expect(hold(0.8)).toBeLessThan(19)
     expect(hold(3)).toBeGreaterThan(hold(0.8) + 4)
     expect(hold(8)).toBeCloseTo((config.maxTilt * 180) / Math.PI, 0)
   })
@@ -1087,9 +1097,18 @@ describe('assisted flight on a gamepad', () => {
 
   it('leans her as far whatever the power', () => {
     for (const collective of [-0.5, 0, 0.5, 1]) {
-      for (const input of [{ pitch: -1 }, { roll: 1 }]) {
-        expect(tilt(fly({ ...input, collective }, 200, 1.5, cruise)), `power ${collective}`).toBeCloseTo(most, 0)
-      }
+      expect(tilt(fly({ pitch: -1, collective }, 200, 1.5, cruise)), `power ${collective}`).toBeCloseTo(most, 0)
+    }
+  })
+
+  it('rolls no further flying fast forward than from a hover, on a gamepad and on the keyboard', () => {
+    for (const isDirect of [true, false]) {
+      const roll = (from: Partial<FlightState>) => Math.abs(fly({ roll: 1, direct: isDirect }, 200, 0.8, from).roll)
+      expect(roll(cruise)).toBeCloseTo(roll({}), 1)
+      // Whichever way she faces: sliding sideways fast is what opens roll up, and not pitch.
+      expect(roll({ yaw: Math.PI / 2, ...cruise })).toBeGreaterThan(roll({}) * 1.5)
+      const pitched = (from: Partial<FlightState>) => Math.abs(fly({ pitch: -1, direct: isDirect }, 200, 0.8, from).pitch)
+      expect(pitched({ yaw: Math.PI / 2, ...cruise })).toBeCloseTo(pitched({}), 1)
     }
   })
 
@@ -1101,8 +1120,8 @@ describe('assisted flight on a gamepad', () => {
   })
 
   it('leans her well under half as far on a stick held halfway', () => {
-    expect(tilt(fly({ roll: 0.5 }, 200, 1.5, cruise))).toBeLessThan(most * 0.35)
-    expect(tilt(fly({ roll: 0.5 }, 200, 1.5, cruise))).toBeGreaterThan(most * 0.15)
+    expect(tilt(fly({ pitch: -0.5 }, 200, 1.5, cruise))).toBeLessThan(most * 0.35)
+    expect(tilt(fly({ pitch: -0.5 }, 200, 1.5, cruise))).toBeGreaterThan(most * 0.15)
   })
 
   it('levels her unhurriedly once the stick is let go, and never leans her the other way', () => {
@@ -1116,27 +1135,28 @@ describe('assisted flight on a gamepad', () => {
     }
   })
 
-  it('holds height at full stick however little power is held, and flies the same as the keyboard', () => {
+  it('holds height at full stick however little power is held, and flies nearly the same as the keyboard', () => {
     for (const collective of [0, 0.1, 0.3, 0.7, 1]) {
       const low = 200 - fly({ pitch: -1, collective }, 200, 15).position.y
       expect(low, `power ${collective}`).toBeLessThan(2)
     }
     const pad = fly({ pitch: -1 }, 200, 10)
     const keys = fly({ pitch: -1, direct: false }, 200, 10)
-    expect(pad.position.y).toBeCloseTo(keys.position.y, 6)
-    expect(pad.position.z).toBeCloseTo(keys.position.z, 6)
+    expect(Math.abs(pad.position.y - keys.position.y)).toBeLessThan(0.5)
+    expect(Math.abs(pad.velocity.z - keys.velocity.z)).toBeLessThan(1)
   })
 
-  it('has about half the flare: let go low, she is slowed less than on the keyboard and more than with none', () => {
+  it('has a weaker flare than the keyboard: let go low, she is slowed less, and more than with none', () => {
     const sink = { position: { x: 0, y: 9, z: 0 }, velocity: { x: 0, y: -6, z: 0 }, assistedClimb: -6 }
-    const fall = (directFlare: number) => simulateFlight(flying(sink), direct, 0.8, { ...calm(), directFlare }, level).velocity.y
-    const half = fall(flightTuning.directFlare)
-    expect(half).toBeGreaterThan(fall(0) + 0.3)
-    expect(half).toBeLessThan(fall(1) - 0.3)
+    const none = { directFlare: 0, directFlareLift: 0 }
+    const fall = (input: FlightInput, config = {}) => simulateFlight(flying(sink), input, 0.8, { ...calm(), ...config }, level).velocity.y
+    const pad = fall(direct)
+    expect(pad).toBeGreaterThan(fall(direct, none) + 0.3)
+    expect(pad).toBeLessThan(fall({ ...direct, direct: false }) - 0.3)
     // It saves her from this, where no flare would not.
     const low = { ...sink, position: { x: 0, y: 6, z: 0 } }
     expect(simulateFlight(flying(low), direct, 4, calm(), level).crashed).toBe(false)
-    expect(simulateFlight(flying(low), direct, 4, { ...calm(), directFlare: 0 }, level).crashed).toBe(true)
+    expect(simulateFlight(flying(low), direct, 4, { ...calm(), ...none }, level).crashed).toBe(true)
   })
 
   it('lands safely on a trigger held up to about 60%, and crashes on more', () => {
