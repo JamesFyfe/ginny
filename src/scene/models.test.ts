@@ -152,4 +152,13 @@ describe('flight models', () => {
     expect(bounds.min[1]).toBeGreaterThan(-0.15)
     expect(bounds.min[1]).toBeLessThan(0.15)
   })
+
+  it('loads the skycrane in metres, wider than Percy, with its eight engines', () => {
+    const gltf = loadGlb(modelFiles.skycrane)
+    const names = new Set((gltf.nodes ?? []).map((node) => node.name))
+    for (let index = 0; index < 8; index += 1) expect(names.has(`engine_${index}`)).toBe(true)
+    const bounds = worldBounds(gltf)
+    expect(bounds.size[0]).toBeGreaterThan(2.8)
+    expect(bounds.size[0]).toBeLessThan(4)
+  })
 })

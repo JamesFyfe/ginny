@@ -28,6 +28,7 @@ import { useCampaign } from '../state/campaign.ts'
 import { airAt } from '../game/storm.ts'
 import { takeKnock, winchLive } from './winch.ts'
 import { useFlightHud } from './hud.ts'
+import { landingOn } from './landing.ts'
 import { armJobKind, cleaningElapsed, installing, roverLive } from './roverRig.ts'
 
 type Memory = {
@@ -134,6 +135,8 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     // Paused, the world holds its breath; it picks up where it was on resume.
     // The music plays on behind the menu, muffled, so its slider can be heard.
     const m = memory.current
+    // The opening scene has only its own sounds (Landing.tsx). The music starts with the game.
+    if (landingOn()) return
     if (hud.paused) {
       silenceWorld()
       setMusicScene({ mood: m.mood ?? 'lake', motion: 0, level: musicTuning.paused.level, muffled: true })

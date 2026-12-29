@@ -31,6 +31,8 @@ import { DebriefWindow } from './scene/Debrief.tsx'
 import { RadarScope } from './scene/RadarScope.tsx'
 import { Hint, Updates } from './scene/Updates.tsx'
 import { Viewfinder } from './scene/Viewfinder.tsx'
+import { LandingScreen } from './scene/LandingScreen.tsx'
+import { useLanding } from './scene/landing.ts'
 import { useLoading } from './state/loading.ts'
 import { useSave } from './state/save.ts'
 
@@ -38,8 +40,10 @@ const view = viewConfigFromLeva(defaultFlightLeva)
 
 export default function App() {
   useSave((state) => state.schemaVersion)
-  // The loading screen (index.html) covers the page until then. The HUD waits too, so its messages are not timed out unseen.
-  const loaded = useLoading((state) => state.open)
+  // The loading screen (index.html) covers the page until then, and a new game opens on Percy's landing.
+  // The HUD waits too, so its messages are not timed out unseen.
+  const landed = useLanding((state) => state.phase === 'done')
+  const loaded = useLoading((state) => state.open) && landed
   useEffect(() => installSound(), [])
   useEffect(() => installPointer(), [])
   useEffect(() => installPad(), [])
@@ -81,6 +85,7 @@ export default function App() {
         forceWebGL={sceneTuning.forceWebGL}
         view={view}
       />
+      <LandingScreen />
       {loaded ? (
         <>
           <SleepVeil />

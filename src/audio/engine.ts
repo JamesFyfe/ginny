@@ -1,4 +1,5 @@
 import { soundTuning } from '../config/sound.ts'
+import { distanceGain } from './mix.ts'
 import type { ArmMix, DevilMix, RotorMix, ToneMix, WindMix } from './mix.ts'
 import { createMusic, type MusicPlayer, type MusicScene } from './music.ts'
 import { loadPiano } from './piano.ts'
@@ -58,6 +59,8 @@ export type OneShot =
   | 'impact'
   | 'boost'
   | 'thrown'
+  | 'touchdown'
+  | 'bridleCut'
 
 type Voices = {
   ctx: AudioContext
@@ -80,6 +83,7 @@ type Voices = {
   }
   wind: { filter: BiquadFilterNode; gain: GainNode }
   devil: { roar: BiquadFilterNode; swing: GainNode; gain: GainNode; pan: StereoPannerNode }
+  engines: { filter: BiquadFilterNode; gain: GainNode }
   drive: GainNode
   arm: { gain: GainNode; motor: OscillatorNode; grit: BiquadFilterNode }
   puff: GainNode
@@ -271,6 +275,17 @@ function build(): Voices | null {
   loopNoise(ctx, wander, 0.23).connect(gain(ctx, 700)).connect(howl.detune)
   devilRoar.connect(howl).connect(gain(ctx, dv.howl * 2)).connect(devilGusts)
 
+  // The skycrane's engines: a steady roar with a deep rumble under it, a little ragged.
+  const engineGain = gain(ctx)
+  const engineRoar = filter(ctx, 'lowpass', soundTuning.engines.farHz, 0.5)
+  const engineRough = gain(ctx, 1)
+  loopNoise(ctx, wander, 3).connect(gain(ctx, 0.22)).connect(engineRough.gain)
+  loopNoise(ctx, noise).connect(engineRoar)
+  loopNoise(ctx, noise, 0.58).connect(engineRoar)
+  engineRoar.connect(engineRough)
+  loopNoise(ctx, noise, 0.4).connect(filter(ctx, 'lowpass', 75)).connect(gain(ctx, 1.6)).connect(engineRough)
+  engineRough.connect(engineGain).connect(gale)
+
   // Rover drive: a soft low rumble of wheels rolling, with sand grains crunching under them.
   // Two crunch loops at different speeds, so the grains never fall into an audible pattern.
   const rv = soundTuning.rover
@@ -347,6 +362,7 @@ function build(): Voices | null {
     rotor: { hum1, hum2, hum, lfo, chop, whineOsc, whine },
     wind: { filter: windLow, gain: windGain },
     devil: { roar: devilRoar, swing: devilSwing, gain: devilGain, pan: devilPan },
+    engines: { filter: engineRoar, gain: engineGain },
     drive,
     arm: { gain: armGain, motor, grit },
     winch: { gain: winchGain, motor: winchMotor, grit: winchGrit },
@@ -414,6 +430,16 @@ export function setWorldMix(mix: WorldMix) {
   set(v.signal.note.gain, mix.tone.note, ctx)
   set(v.signal.static.gain, mix.tone.static, ctx)
   set(v.signal.pan.pan, mix.tone.pan, ctx, 0.12)
+}
+
+/** The skycrane's engines this frame, in the opening scene: thrust 0..1, and metres to the camera. */
+export function setEngines(thrust: number, distance: number) {
+  const v = ready()
+  if (!v) return
+  const s = soundTuning.engines
+  const near = distanceGain(distance, s.refDistance)
+  set(v.engines.gain.gain, s.gain * thrust * near, v.ctx, 0.12)
+  set(v.engines.filter.frequency, s.farHz + (s.nearHz - s.farHz) * near, v.ctx, 0.12)
 }
 
 /** Where the music is. Cheap to call every frame. */
@@ -652,6 +678,17 @@ export function play(name: OneShot, strength = 1) {
     case 'thrown':
       // Flung out of the dust devil: the wind that takes her.
       blast(v, v.gale, 3.4, s.thrown)
+      return
+    case 'touchdown':
+      // Six wheels taking a tonne: a heavy thud, then the suspension and the bridles rattling.
+      tone(v, world, { hz: 74, to: 30, seconds: 0.5, level: s.touchdown })
+      burst(v, world, { seconds: 0.45, level: s.touchdown * 0.6, type: 'lowpass', hz: 520, to: 120 })
+      for (let i = 0; i < 4; i++) burst(v, world, { seconds: 0.07, level: s.touchdown * (0.2 - i * 0.04), type: 'bandpass', hz: 900 + Math.random() * 900, q: 5, delay: 0.09 + i * 0.1 })
+      return
+    case 'bridleCut':
+      // The blades going through the bridles: sharp cracks almost together, and the ring of the deck.
+      for (const delay of [0, 0.035, 0.08]) burst(v, world, { seconds: 0.09, level: s.bridleCut, type: 'bandpass', hz: 1900, to: 700, q: 1.2, delay })
+      tone(v, world, { hz: 410, to: 380, seconds: 0.4, level: s.bridleCut * 0.3, type: 'triangle', delay: 0.02 })
       return
     case 'sleep':
       // Time passing: a slow falling breath of air.

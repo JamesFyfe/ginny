@@ -6,6 +6,7 @@ import { applyDeadzone, padButton } from '../game/input.ts'
 import { useLoading } from '../state/loading.ts'
 import { stepBack } from './escape.ts'
 import { toggleMap, useMapView } from './mapView.ts'
+import { beginLanding, landingOn, skipLanding, useLanding } from './landing.ts'
 import { closeMenu, openMenu, useMenu } from './menu.ts'
 import { nextInDirection, type Direction } from './padFocus.ts'
 import { notePad, releaseMouse, usePointer } from './pointer.ts'
@@ -221,6 +222,14 @@ export function installPad(): () => void {
       const family = padFamily(pad.id)
       if (usePadFamily.getState().family !== family) usePadFamily.setState({ family })
       notePad(true)
+    }
+
+    if (landingOn()) {
+      pad.buttons.forEach((value, index) => value > 0 && spent.add(index))
+      if (!pressed.some((name) => name === 'cross' || name === 'options')) return
+      if (useLanding.getState().phase === 'waiting') beginLanding()
+      else skipLanding()
+      return
     }
 
     if (pressed.includes('options')) {
