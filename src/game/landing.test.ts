@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deployTuning as d, landingShots, landingTuning as t } from '../config/landing.ts'
+import { bridlePoints, deployTuning as d, landingShots, landingTuning as t } from '../config/landing.ts'
 import { deployPose, groundBlast, landingPose, landingShot } from './landing.ts'
 
 const times = Array.from({ length: Math.round((t.end + 1) * 60) }, (_, i) => i / 60)
@@ -31,6 +31,19 @@ describe('landing', () => {
     expect(pose.swing).toBeCloseTo(0)
     expect(pose.turn).toBeCloseTo(0)
     expect(pose.stage.y).toBeCloseTo(t.deck + t.bridle.long)
+  })
+
+  it('plugs the cable in at the middle of the three bridles', () => {
+    for (const end of ['percy', 'stage'] as const) {
+      const cable = bridlePoints.cable[end]
+      const points = bridlePoints[end]
+      // The same distance in from each side of the triangle they make.
+      const inset = points.map((a, i) => {
+        const b = points[(i + 1) % 3]
+        return Math.abs((b.x - a.x) * (cable.z - a.z) - (b.z - a.z) * (cable.x - a.x)) / Math.hypot(b.x - a.x, b.z - a.z)
+      })
+      expect(Math.max(...inset) - Math.min(...inset)).toBeLessThan(0.05)
+    }
   })
 
   it('keeps the bridles taut all the way to the cut', () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { roverWheels } from '../config/tuning.ts'
 import { roverPoseAt, roverRoute } from './rover.ts'
-import { rutReach, rutsUntil, wheelFrames, wheelRuts } from './wheelTracks.ts'
+import { landingRuts, rutReach, rutsUntil, wheelFrames, wheelRuts } from './wheelTracks.ts'
 
 const everywhere = { minX: -1e5, maxX: 1e5, minZ: -1e5, maxZ: 1e5 }
 const total = roverRoute.cumulative.at(-1)!
@@ -49,6 +49,17 @@ describe('wheel tracks', () => {
     const out = new Float32Array(3)
     wheelFrames({ minX: 9000, maxX: 9128, minZ: 9000, maxZ: 9128 }, 1)(9050, 9050, out, 0)
     expect([...out]).toEqual([1000, 0, 0])
+  })
+
+  it('starts with the ruts from where Percy landed, over the spot Ginny starts from', () => {
+    const { x, z, fx, fz, metres, wheels } = landingRuts
+    const parked = roverPoseAt(0)
+    expect([x, z]).toEqual([parked.x, parked.z])
+    // Ginny's spot, the origin, is between the two ruts, and between the first and last wheels' ends of them.
+    const along = -(x * fx + z * fz)
+    expect(Math.abs(z * fx - x * fz)).toBeLessThan(1e-6)
+    expect(along).toBeGreaterThan(Math.max(...wheels))
+    expect(along).toBeLessThan(metres + Math.max(...wheels))
   })
 
   it('runs up to the front wheels, and shows none before the first drive', () => {

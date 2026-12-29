@@ -62,7 +62,7 @@ export const bridlePoints = {
     { x: 0.2, y: -0.09, z: -0.115 },
   ],
   /** The coiled cable for power and data, down the middle of the three. */
-  cable: { percy: { x: 0, y: 1.13, z: -0.12 }, stage: { x: 0, y: -0.1, z: 0 } },
+  cable: { percy: { x: 0, y: 1.13, z: -0.3 }, stage: { x: 0, y: -0.1, z: 0 } },
 } as const
 
 /** Ginny under Percy's belly: carried on her side, swung upright on an arm, dropped, and left clear. Points are in Percy's frame. */
@@ -125,8 +125,8 @@ export type LandingShot = {
 export const landingShots: readonly LandingShot[] = [
   // Far below, as they come down out of the sky.
   { until: 4.1, on: 'ground', from: [17, 1.6, 27], to: [15, 1.6, 24], look: [0.4, -0.3], pan: 1, fov: 27 },
-  // From the stage's belly, down the bridles to Percy and the ground.
-  { until: 7.3, on: 'stage', from: [0.62, -0.25, 0.42], to: [0.56, -0.3, 0.36], look: [0, 0], pan: 1, fov: 60 },
+  // From the stage's belly, down the bridles to Percy and the ground. From here none hides another, and the cable runs between them.
+  { until: 7.3, on: 'stage', from: [0.77, -0.08, 0.17], to: [0.72, -0.13, 0.12], look: [0, 0], pan: 1, fov: 60 },
   // Beside the touchdown.
   { until: 12, on: 'ground', from: [10.5, 1.1, 4.6], to: [8.6, 1.4, 3.2], look: [0.42, 0.4], pan: 1, fov: 54 },
   // Past Percy as the stage leaves and the mast comes up.

@@ -4,7 +4,8 @@
  * restart that puts Percy back takes them back too. The terrain's vertices carry only where they
  * lie along and across the line; the shader draws the ruts (scene/wheelTrackNodes.ts).
  */
-import { roverWheels } from '../config/tuning.ts'
+import { deployTuning } from '../config/landing.ts'
+import { roverPlacement, roverWheels } from '../config/tuning.ts'
 import { roverPoseAt, roverRoute } from './rover.ts'
 
 /** Metres from the line's middle to the middle of a rut, half a rut's width, and how far ahead of Percy's centre its front wheels touch. */
@@ -12,6 +13,20 @@ export const wheelRuts = {
   offset: roverWheels.reduce((sum, wheel) => sum + Math.abs(wheel.x), 0) / roverWheels.length,
   halfWidth: 0.25,
   front: -Math.min(...roverWheels.map((wheel) => wheel.z)),
+} as const
+
+/**
+ * The straight ruts from where the skycrane set Percy down, back to its parked spot. They lie ahead
+ * of that spot along its nose, are there from the start of every game, and are drawn as it backs up
+ * in the opening scene. `wheels` is how far ahead of Percy's middle each pair of wheels stands.
+ */
+export const landingRuts = {
+  x: roverPlacement.x,
+  z: roverPlacement.z,
+  fx: -Math.sin(roverPlacement.yaw),
+  fz: -Math.cos(roverPlacement.yaw),
+  metres: deployTuning.ahead,
+  wheels: [0, 2, 4].map((index) => -(roverWheels[index].z + roverWheels[index + 1].z) / 2),
 } as const
 
 /** Metres either side of the line that anything is drawn. */
