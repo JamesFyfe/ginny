@@ -4,6 +4,7 @@ import { terrainTuning } from '../config/tuning.ts'
 import { terrainHeight } from './terrain.ts'
 import {
   expireMissions,
+  endIsForeseen,
   expiresAt,
   focusedMission,
   initialMissions,
@@ -656,6 +657,11 @@ describe('framing a site: in the picture, close up or whole', () => {
 describe('expiry', () => {
   const sol = 1000
   const devil = def('dust-devil')
+
+  it('says when it will end only for what keeps to a timetable', () => {
+    expect(missions.filter((item) => item.urgent === 'fleeting' && endIsForeseen(item)).map((item) => item.id).sort()).toEqual(['earth-photo', 'phobos-sun'])
+  })
+
   const offered = (at: number, stop = 3): MissionState[] =>
     initialMissions(missions).map((state) =>
       state.id === devil.id ? { ...state, status: 'available', availableAt: at, availableStop: stop } : state,

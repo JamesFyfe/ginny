@@ -68,11 +68,14 @@ export const dustDevilTuning = {
    * ahead along the leg, metres to its left). It crosses the track behind Percy, so
    * Percy drives away from it.
    */
-  from: { ahead: -40, left: 260 },
-  to: { ahead: -160, left: -260 },
-  /** Side to side wander of its path, m, and how many times it swings there and back on the way. */
-  wander: 25,
-  wanders: 5.9,
+  from: { ahead: -70, left: 190 },
+  to: { ahead: -105, left: -300 },
+  /**
+   * How it wanders on the way: slow, middling and quick turns on top of each other, each up to `by`
+   * radians off its course and `metres` apart, so no bend is like the last. `seed` picks the path:
+   * this one keeps to open ground, between the crater's rim and the hills.
+   */
+  wander: { seed: 265, turns: [{ by: 1.44, metres: 120 }, { by: 0.94, metres: 47 }, { by: 0.44, metres: 17 }] },
   /** The dark track it leaves (src/scene/trackNodes.ts): how wide, m, and how strong, as for dustDevilTracks (sites.ts). */
   track: { width: 4.4, strength: 0.6 },
   /** Radius of the column at its foot, m. */

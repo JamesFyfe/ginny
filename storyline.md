@@ -553,8 +553,6 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Briefing:** Film from a safe distance. The column will throw Ginny if you fly into it.
 
-**Timer line:** Gone in … (live countdown)
-
 **Steps:**
 
 1. Film the dust devil for 6 s within 500 m (V)

@@ -24,6 +24,7 @@ import {
   judgeShot,
   judgeSide,
   sideName,
+  endIsForeseen,
   expiresAt,
   makesFile,
   shotRadius,
@@ -375,7 +376,7 @@ function MissionCard({
   const words = useControlText()
   const next = steps.findIndex((step) => !step.done)
   const sandbox = useSandbox((value) => value.on)
-  const ends = expiresAt(def, state, timeTuning.solSeconds)
+  const ends = endIsForeseen(def) ? expiresAt(def, state, timeTuning.solSeconds) : null
   const expiry = ends != null ? Math.max(0, ends - live.absSeconds) : null
 
   return (

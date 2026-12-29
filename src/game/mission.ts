@@ -1033,6 +1033,14 @@ export function expiresAt(def: MissionDef, state: MissionState, solSeconds: numb
   return lifeEnds(def, state, solSeconds)
 }
 
+/**
+ * Whether anyone could know when a fleeting event will end, so the card may say. The sky keeps
+ * to a timetable; a dust devil does not.
+ */
+export function endIsForeseen(def: MissionDef): boolean {
+  return def.shots.some((shot) => shot.frame === earthFrame || shot.frame === phobosFrame)
+}
+
 /** The end of its short life, or of the crossing or the evening it waits for, whichever is first. */
 function lifeEnds(def: MissionDef, state: MissionState, solSeconds: number): number | null {
   if (def.lifeSols == null || state.availableAt == null) return null
