@@ -571,9 +571,9 @@ describe('The dust devil', () => {
         view: { ...eye, dx: dx / length, dy: dy / length, dz: dz / length },
       }))
     }
-    for (const up of [25, 80, 140]) for (const away of [60, 150, 350]) expect(verdict(away, 60, up), `${up} m up, ${away} m away`).toEqual({ ok: true })
+    for (const up of [25, 80, 140]) for (const away of [60, 120, 180]) expect(verdict(away, 60, up), `${up} m up, ${away} m away`).toEqual({ ok: true })
     expect(verdict(150, 60, 60, 400)).toMatchObject({ ok: false, reason: 'not-in-frame' })
-    expect(verdict(700, 60, 60)).toMatchObject({ ok: false, reason: 'too-far' })
+    expect(verdict(230, 60, 60)).toMatchObject({ ok: false, reason: 'too-far' })
   })
 
   it('adds its wind on top of the breeze, pushing harder than the breeze', () => {

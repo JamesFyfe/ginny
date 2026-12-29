@@ -413,7 +413,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Why:** Everyone who built Percy and Ginny is in this picture. How bright Earth looks will also tell us how much dust hangs in the air at night.
 
-**Briefing:** Look west. Earth is the pale blue light above Venus, which is brighter. Ginny's camera shows their names.
+**Briefing:** Look west. Earth is the pale blue light above the bright yellow Venus. Ginny's camera shows their names.
 
 **Timer line:** Until 19:55
 
@@ -555,7 +555,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Steps:**
 
-1. Film the dust devil for 6 s within 500 m (V)
+1. Film the dust devil for 6 s within 200 m (V)
 2. Send to Percy
 
 **Mission log summary:** Film the dust devil.

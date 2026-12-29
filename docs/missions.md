@@ -74,7 +74,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | A new crater | Lasting | South-west of Percy at the foot of the volcano, at night | `meteorite` | Built |
 | Storm front | Fleeting | Before the long exposed flights | `storm-front` | Planned |
 
-**Dust devil** (`src/game/dustDevil.ts`, tuning `dustDevilTuning`). A column that forms near Percy when the mission opens (which may be after the find, if Ginny was in the air or on the next chain mission) and drifts across its track behind it over the mission's life, on an irregular, wandering path (`dustDevilTuning.wander`); it builds up and breaks up over the first and last 6%. It is a pure function of the clock and the mission's `availableAt`, so a reload or a sleep lands on the same devil. The job is one clip, from anywhere within 500 m with any part of the column in the middle of the picture.
+**Dust devil** (`src/game/dustDevil.ts`, tuning `dustDevilTuning`). A column that forms near Percy when the mission opens (which may be after the find, if Ginny was in the air or on the next chain mission) and drifts across its track behind it over the mission's life, on an irregular, wandering path (`dustDevilTuning.wander`); it builds up and breaks up over the first and last 6%. It is a pure function of the clock and the mission's `availableAt`, so a reload or a sleep lands on the same devil. The job is one clip, from anywhere within 200 m with any part of the column in the middle of the picture.
 
 - **Wind.** Up to `reach` (120 m) it adds a swirl with some inflow to the breeze, peaking at 24 m/s at the core's edge and pushing four times harder than the breeze. While it is there, and for a minute after, big gusts come every 13 s or so near it and half as often far off, harder the closer she is ([plan.md](plan.md), Big gusts).
 - **Shape.** The column leans far over the way it travels, upright at its foot and steepest half way up, and snakes a little (`devilLean`). The wind and the throw follow it.
@@ -255,7 +255,7 @@ A descent into a bowl and a climb out. Percy parks on the lip; the wall is in st
 | The crater wall | `wall-strata` | Cliff under the rim, talus slope and lower slope, from within 30 m each, in any order; then land on the crater bench (advice, not a step) |  | 30 |
 | Grey nodules | `hematite-nodules` | Scoop grey beads on the crater floor. Percy identifies hematite | Sample scoop | 30 |
 | The oldest mud | `quarry-floor` | Hover low to clear the dust; Drill the bed at the foot of the wall; analysis: crater wall mudstone | Drill sampler | 45 |
-| Dust devil | `dust-devil` | **Urgent.** A 6 s clip from within 500 m | find `dust-devil` | 24 |
+| Dust devil | `dust-devil` | **Urgent.** A 6 s clip from within 200 m | find `dust-devil` | 24 |
 
 ## 4 · The lake shore: How deep was the lake?
 
