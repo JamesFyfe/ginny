@@ -176,8 +176,8 @@ export const landingLook = {
 export const landingVideo = {
   width: 1920,
   height: 1080,
-  fps: 60,
-  bitrate: 5_000_000,
+  fps: 30,
+  bitrate: 4_500_000,
   /** After the cut's place in it, the last view stands still. Not ready yet, it goes round from `holdTo` to `holdFrom`, whose join takes `join` seconds. */
   holdFrom: 16.3,
   holdTo: 21.3,
