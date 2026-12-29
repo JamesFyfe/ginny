@@ -32,15 +32,17 @@ export type StormState = {
   fromDeg: number
   /** One has blown over Percy and dusted its cameras, and the rescue has yet to open (campaign.ts dustCameras). */
   dusted?: boolean
+  /** The latest storm, for the dust it leaves on Ginny and Percy: when it was sighted, and what was still on them then. */
+  coat?: { at: number; from: number }
 }
 
 /** The storm right now. */
 export type Storm = {
-  /** 'approaching' until the front reaches Ginny, 'leaving' once the air is clear and it is moving off. */
+  /** 'approaching' until Ginny is in it (arriveSeconds before the front), 'leaving' once the air is clear and it is moving off. */
   phase: 'approaching' | 'overhead' | 'leaving'
   /** Real seconds since it was sighted. */
   age: number
-  /** Real seconds until it hits, and until the air is clear (0 once it has, and is). */
+  /** Real seconds until she is in it, and until the air is clear (0 once it has, and is). */
   hitsIn: number
   left: number
   /** Game seconds until the air is clear. */
@@ -70,11 +72,12 @@ export function stormAt(state: StormState | undefined, absSeconds: number, tunin
   const age = gone / timeTuning.clockRate
   const { leadSeconds: lead, blowSeconds, buildSeconds: build, clearSeconds, hazeSeconds: haze } = tuning
   const end = lead + blowSeconds
+  const arrives = lead - tuning.arriveSeconds
   if (gone < 0 || age >= end + tuning.leaveSeconds) return null
   return {
-    phase: age < lead ? 'approaching' : gone < stormGameSeconds ? 'overhead' : 'leaving',
+    phase: age < arrives ? 'approaching' : gone < stormGameSeconds ? 'overhead' : 'leaving',
     age,
-    hitsIn: Math.max(0, lead - age),
+    hitsIn: Math.max(0, arrives - age),
     left: Math.max(0, end - age),
     gameSecondsLeft: Math.max(0, stormGameSeconds - gone),
     strength: smooth(lead - build.before, lead + build.after, age) * (1 - smooth(end - clearSeconds, end, age)),
@@ -92,7 +95,21 @@ function drawWait(span: { min: number; max: number }, absSeconds: number, count:
 
 /** A storm sighted now: it comes from where the breeze blows. */
 export function beginStorm(state: StormState | undefined, absSeconds: number): StormState {
-  return { count: (state?.count ?? 0) + 1, wait: null, at: absSeconds, fromDeg: windAt(absSeconds).fromDeg }
+  return { count: (state?.count ?? 0) + 1, wait: null, at: absSeconds, fromDeg: windAt(absSeconds).fromDeg, coat: { at: absSeconds, from: stormCoat(state, absSeconds) } }
+}
+
+/**
+ * The dust a storm leaves on Ginny and Percy, for the eye only, 0..1: it gathers while the storm
+ * blows, stays a while after, then wears off. A function of the clock, like the storm.
+ */
+export function stormCoat(state: StormState | undefined, absSeconds: number, tuning: Tuning = stormTuning): number {
+  const at = state?.coat?.at ?? state?.at
+  if (at == null || absSeconds < at) return 0
+  const age = (absSeconds - at) / timeTuning.clockRate
+  const { leadSeconds: lead, blowSeconds, arriveSeconds, coat } = tuning
+  const gathered = smooth(lead - arriveSeconds, lead + coat.full, age)
+  const worn = clamp((age - lead - blowSeconds - coat.hold) / coat.wear, 0, 1)
+  return Math.max(gathered, (state?.coat?.from ?? 0) * (1 - clamp(age / coat.wear, 0, 1))) * (1 - worn)
 }
 
 /** The storm while it matters to Ginny: from its warning until the air is clear. Null while it is only something in the distance. */
@@ -100,7 +117,7 @@ export function pressing(storm: Storm | null, tuning: Tuning = stormTuning): Sto
   return storm && storm.phase !== 'leaving' && storm.hitsIn <= tuning.warnSeconds ? storm : null
 }
 
-/** Percy stands still for it: from shortly before the front arrives until the air is clear. */
+/** Percy stands still for it: from a minute before it is in it until the air is clear. */
 export function percyWaitsOut(storm: Storm | null, tuning: Tuning = stormTuning): boolean {
   return pressing(storm) != null && storm!.hitsIn <= tuning.percyStops
 }

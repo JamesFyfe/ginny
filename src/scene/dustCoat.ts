@@ -1,0 +1,67 @@
+import { Color, Matrix4, Mesh, type Material, type MeshStandardMaterial, type Object3D } from 'three'
+import { If, Fn, materialColor, materialMetalness, materialRoughness, mix, normalWorldGeometry, positionWorld, smoothstep, texture, uniform, vec2, vec3, vec4 } from 'three/tsl'
+import type { MeshStandardNodeMaterial, Node } from 'three/webgpu'
+import { stormLook } from '../config/storm.ts'
+import { wisps } from './dustNoise.ts'
+import { sharedUniform } from './sharedUniform.ts'
+
+/**
+ * The dust a storm leaves on Ginny and Percy (src/game/storm.ts stormCoat). It lies thickest on what
+ * faces up, gathers there first, and wears off in patches, the sides before the top. It is part of
+ * the craft's own paints, so nothing is added to draw and nothing is swapped when a storm comes.
+ */
+export type DustCoat = {
+  /** 0 clean .. 1 covered. Written each frame. */
+  amount: { value: number }
+  /** Colour, and how much of the paint is hidden, at the shaded point. */
+  cover: Node<'float'>
+}
+
+const look = stormLook.coat
+const dust = uniform(new Color(look.color))
+
+/** A coat for everything in `root`'s frame, metres and y up, that hides `most` of what faces up. */
+export function createDustCoat(root: Object3D, most: number = look.top): DustCoat {
+  const amount = sharedUniform(0)
+  // Read as it is drawn, once everything has moved, or the patches would slide about on a moving craft.
+  const inverse = new Matrix4()
+  const toCraft = uniform(inverse).onRenderUpdate(() => inverse.copy(root.matrixWorld).invert())
+  const cover = Fn(() => {
+    const covered = amount.mul(0).toVar()
+    If(amount.greaterThan(0.001), () => {
+      const p = toCraft.mul(vec4(positionWorld, 1)).xyz
+      const up = toCraft.mul(vec4(normalWorldGeometry, 0)).xyz.normalize().y.mul(0.5).add(0.5)
+      const at = p.xz.add(vec2(p.y.mul(0.7), p.y.mul(-0.45)))
+      const patches = smoothstep(0.25, 0.75, texture(wisps, at.div(1.1)).r.mul(0.6).add(texture(wisps, at.div(0.31)).g.mul(0.4)))
+      // 0 where it settles first and leaves last.
+      const late = patches.mul(0.6).add(up.oneMinus().mul(0.4))
+      const settled = smoothstep(0, 0.5, amount.mul(1.5).sub(late))
+      covered.assign(settled.mul(mix(Math.min(look.under, most), most, smoothstep(0.2, 0.9, up))))
+    })
+    return covered
+  })() as unknown as Node<'float'>
+  return { amount, cover }
+}
+
+/** Every solid paint in `root` takes `coat`, unless it has one already or `takes` says no. Glass, overlays and glows stay clear. */
+export function wearCoat(root: Object3D, coat: DustCoat, takes: (mesh: Mesh, material: Material) => boolean = () => true): void {
+  root.traverse((child) => {
+    if (!(child instanceof Mesh)) return
+    for (const material of [child.material].flat() as Material[]) {
+      if (material.transparent || !isStandard(material) || coated.has(material) || !takes(child, material)) continue
+      coated.add(material)
+      // The renderer carries these over to the node version of a plain material.
+      const paint = material as unknown as MeshStandardNodeMaterial
+      const own = (paint.colorNode ?? materialColor) as Node<'vec3'>
+      paint.colorNode = mix(vec3(own), dust, coat.cover)
+      paint.roughnessNode = mix(materialRoughness, 1, coat.cover)
+      paint.metalnessNode = mix(materialMetalness, 0, coat.cover)
+    }
+  })
+}
+
+const coated = new WeakSet<Material>()
+
+function isStandard(material: Material): boolean {
+  return (material as MeshStandardMaterial).isMeshStandardMaterial === true || (material as MeshStandardNodeMaterial).isMeshStandardNodeMaterial === true
+}

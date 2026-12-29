@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stormGameSeconds, stormTuning } from '../config/storm.ts'
+import { stormTuning } from '../config/storm.ts'
 import { timeTuning } from '../config/time.ts'
 import { flightTuning, physics } from '../config/tuning.ts'
 import { createCampaign, currentStorm, pressingStorm, planSleep, sleepStep, stepCampaign, callStorm, type Campaign } from './campaign.ts'
@@ -7,7 +7,7 @@ import { createFlightState, flightFixedDt, stepFlight, type FlightState } from '
 import { gustySpell } from './gusts.ts'
 import { roverRoute } from './rover.ts'
 import { sleepOffers } from './sleep.ts'
-import { airAt, beginStorm, buffetStick, dustSpeed, percyWaitsOut, pressing, shelterAt, stepStorms, stormAt, stormDust, stormFelt, withStorm, type StormState } from './storm.ts'
+import { airAt, beginStorm, buffetStick, dustSpeed, percyWaitsOut, pressing, shelterAt, stepStorms, stormAt, stormCoat, stormDust, stormFelt, withStorm, type StormState } from './storm.ts'
 import { clockAt, marsHourSeconds } from './time.ts'
 import { windTuning } from '../config/wind.ts'
 
@@ -58,7 +58,7 @@ describe('a storm', () => {
   const state = beginStorm(undefined, noon)
   const after = (seconds: number) => stormAt(state, noon + seconds * timeTuning.clockRate)
 
-  const { leadSeconds: lead, blowSeconds, leaveSeconds, buildSeconds, hazeSeconds } = stormTuning
+  const { leadSeconds: lead, blowSeconds, leaveSeconds, arriveSeconds, buildSeconds, hazeSeconds } = stormTuning
   const end = lead + blowSeconds
 
   it('is seen two minutes before it hits, blows a minute and a half, moves off in sight and is gone', () => {
@@ -92,15 +92,38 @@ describe('a storm', () => {
     expect(after(end + leaveSeconds - 1)!.back).toBeLessThan(-2000)
   })
 
-  it('keeps Ginny down until the air is clear, and Percy only from just before it hits', () => {
-    // Seen coming for a minute and a half before the warning.
+  it('is on her a little before the foot of its front', () => {
+    expect(after(lead - arriveSeconds - 1)).toMatchObject({ phase: 'approaching', hitsIn: 1 })
+    expect(after(lead - arriveSeconds + 1)).toMatchObject({ phase: 'overhead', hitsIn: 0 })
+  })
+
+  it('is warned of a minute ahead, when Percy stops, and keeps them both down until the air is clear', () => {
+    // Seen coming for most of a minute before the warning.
     expect(pressing(after(1))).toBeNull()
-    expect(pressing(after(lead - 31))).toBeNull()
-    expect(pressing(after(lead - 29))).not.toBeNull()
+    expect(pressing(after(lead - arriveSeconds - 61))).toBeNull()
+    expect(pressing(after(lead - arriveSeconds - 59))).not.toBeNull()
     expect(pressing(after(end + 1))).toBeNull()
-    expect(percyWaitsOut(after(1))).toBe(false)
-    expect(percyWaitsOut(after(lead - 5))).toBe(true)
+    expect(percyWaitsOut(after(lead - arriveSeconds - 61))).toBe(false)
+    expect(percyWaitsOut(after(lead - arriveSeconds - 59))).toBe(true)
     expect(percyWaitsOut(after(end + 1))).toBe(false)
+  })
+
+  it('coats Ginny and Percy as it blows, and the coat wears off slowly some time after', () => {
+    const { hold, wear, full } = stormTuning.coat
+    const coat = (seconds: number, from = state) => stormCoat(from, noon + seconds * timeTuning.clockRate)
+    expect(stormCoat(undefined, noon)).toBe(0)
+    expect(coat(lead - arriveSeconds)).toBe(0)
+    expect(coat(lead + 15)).toBeGreaterThan(0.2)
+    expect(coat(lead + full)).toBe(1)
+    expect(coat(end + hold)).toBe(1)
+    expect(coat(end + hold + wear / 2)).toBeCloseTo(0.5)
+    expect(coat(end + hold + wear)).toBe(0)
+    // It outlives the storm's own record, and one called up over it goes on from there.
+    const gone = stepStorms({ ...state, wait: 5000 }, { dt: 1, absSeconds: noon + (end + leaveSeconds + 1) * timeTuning.clockRate, stop: 2, clear: true })
+    expect(gone?.at).toBeNull()
+    expect(coat(end + hold, gone)).toBe(1)
+    const again = beginStorm(gone, noon + (end + hold) * timeTuning.clockRate)
+    expect(coat(end + hold, again)).toBe(1)
   })
 
   it('blows its dust past Ginny however fast it carries her', () => {
@@ -186,11 +209,11 @@ describe('the campaign in a storm', () => {
     return next
   }
 
-  it('tells of higher winds as it is sighted, warns 30 s before it hits, and says once it has passed', () => {
+  it('tells of higher winds as it is sighted, warns a minute before she is in it, and says once it has passed', () => {
     const start = from()
     expect(start.notice).toContain('higher wind activity')
     expect(start.logOnly).toBe(false)
-    const near = run(start, stormTuning.leadSeconds - stormTuning.warnSeconds - 1)
+    const near = run(start, stormTuning.leadSeconds - stormTuning.arriveSeconds - stormTuning.warnSeconds - 1)
     expect(near.noticeId).toBe(start.noticeId)
     expect(pressingStorm(near)).toBeNull()
     const warned = run(near, 2)
@@ -248,22 +271,17 @@ describe('the campaign in a storm', () => {
     expect(pressingStorm(step.campaign)).not.toBeNull()
   })
 
-  it('offers only a sleep through it once warned, which wakes her in clear air', () => {
-    expect(sleepOffers(from(), { roverDistance: 300 }).map((offer) => offer.goal)).not.toContain('storm')
-    const start = run(from(), stormTuning.leadSeconds - stormTuning.warnSeconds + 1)
-    const offers = sleepOffers(start, { roverDistance: 300 })
-    expect(offers.map((offer) => offer.goal)).toEqual(['storm'])
-    const plan = planSleep(start, 'storm', 300)
-    expect(plan?.seconds).toBeCloseTo((stormTuning.warnSeconds + stormTuning.blowSeconds - 1) * timeTuning.clockRate, -1)
-    let step = { campaign: start, run: plan!, done: false }
-    for (let i = 0; i < 500 && !step.done; i += 1) step = sleepStep(step.campaign, step.run, 60, 300)
-    expect(step.done).toBe(true)
-    // She wakes to clear air, with the storm still in sight as it goes.
-    expect(currentStorm(step.campaign)?.phase).toBe('leaving')
-    expect(sleepOffers(step.campaign, { roverDistance: 300 }).map((offer) => offer.goal)).not.toContain('storm')
-    expect(step.campaign.absSeconds - noon).toBeLessThan(stormGameSeconds + 60)
-    expect(step.campaign.panelDust).toBeGreaterThan(0.2)
-    expect(planSleep(step.campaign, 'storm', 300)).toBeNull()
+  it('offers no sleep from its warning until the air is clear, not even in the sandbox', () => {
+    const { leadSeconds, arriveSeconds, warnSeconds, blowSeconds } = stormTuning
+    const offers = (campaign: Campaign) => sleepOffers(campaign, { roverDistance: 300, anytime: true })
+    const start = run(from(), leadSeconds - arriveSeconds - warnSeconds - 1)
+    expect(offers(start)).not.toEqual([])
+    const warned = run(start, 2)
+    expect(offers(warned)).toEqual([])
+    const overhead = run(warned, warnSeconds + 20)
+    expect(currentStorm(overhead)?.phase).toBe('overhead')
+    expect(offers(overhead)).toEqual([])
+    expect(offers(run(overhead, blowSeconds))).not.toEqual([])
   })
 })
 

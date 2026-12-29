@@ -52,6 +52,8 @@ import { clockAt } from '../game/time.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import type { Vec3 } from '../game/vec.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { stormCoat } from '../game/storm.ts'
+import { createDustCoat, wearCoat, type DustCoat } from './dustCoat.ts'
 import { animateDustyMast, createDustyMast, type DustyMast } from './dustyMast.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
 import { armPathAt, armPathJoints, planArmPath, type ArmChain, type ArmPath, type ArmPlan } from '../game/armPath.ts'
@@ -299,6 +301,8 @@ type Rig = {
   /** The Sample rack upgrade on the deck (sampleRack.ts). */
   sampleRack: Object3D
   mast: Mast | null
+  /** The dust a storm leaves on all of it. */
+  coat: DustCoat
   antenna: Antenna | null
   dustCarry: { value: number }
   jetCarry: { value: number }
@@ -329,6 +333,7 @@ function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
     deckPad: fitDeckPad(root, padParts),
     sampleRack: fitSampleRack(root, rackParts),
     mast: rigMast(root),
+    coat: createDustCoat(root),
     antenna: rigAntenna(root),
     dustCarry: { value: 0 },
     jetCarry: { value: 0 },
@@ -341,6 +346,7 @@ function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
   const held = heldObjects(rig)
   joinRigid(root, held)
   rig.shadows = shadowShapes(root, held)
+  wearCoat(root, rig.coat)
   root.userData.percyRig = rig
   return rig
 }
@@ -556,6 +562,7 @@ function animate(rig: Rig, dt: number, time: number) {
   animateChargeArm(rig.chargeArm, rig.root, dt, time)
   animateDeckPad(rig.deckPad, dt)
   animateSampleRack(rig.sampleRack)
+  rig.coat.amount.value = stormCoat(useCampaign.getState().live.storms, useCampaign.getState().live.absSeconds)
   if (rig.mast) animateMast(rig, rig.mast, dt, time)
   if (rig.antenna) animateAntenna(rig, rig.antenna, dt, time)
 }

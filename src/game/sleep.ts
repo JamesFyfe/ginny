@@ -113,16 +113,8 @@ export function sleepOffers(campaign: Campaign, context: SleepContext): SleepOff
   // Percy's arm is collecting a sample, or it is hanging cargo on the winch: a few seconds, not to be slept through.
   if (context.onPad === true && (canCollect(campaign) || loadingCargo(campaign))) return offers
 
-  // A dust storm: nothing else is worth waiting for, and nothing can be flown until it is over.
-  const storm = pressingStorm(campaign)
-  if (storm) {
-    offers.push({
-      goal: 'storm',
-      action: 'Sleep through the storm',
-      gameSeconds: storm.gameSecondsLeft,
-    })
-    return offers
-  }
+  // A dust storm warned of or overhead: something to live through, not to sleep through.
+  if (pressingStorm(campaign)) return offers
 
   // The meteorite is coming down: something to watch, not to sleep through.
   if (meteoriteFalling(campaign)) return offers

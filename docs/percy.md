@@ -117,9 +117,8 @@ Built in `src/game/unstick.ts`, tuned in `src/config/unstick.ts`; tests in `unst
 
 ## Sleep
 
-There is no sleep button. Parked on the ground, a prompt pops up top middle only when waiting would be long or there is nothing to do (`sleepOffers` in `src/game/sleep.ts`); Z or a click takes its first offer, and Z or Escape wakes:
+There is no sleep button. Parked on the ground, a prompt pops up top middle only when waiting would be long or there is nothing to do (`sleepOffers` in `src/game/sleep.ts`); Z or a click takes its first offer, and Z or Escape wakes. None is offered from a dust storm's warning until the air is clear ([plan.md](plan.md#dust-storms)). The offers:
 
-- **through the storm**: a dust storm less than 30 s away or overhead, instead of every other offer ([plan.md](plan.md#dust-storms));
 - **until Earth is up**: the picture of Earth is on the board, late in the day. It is the only sleep on offer then, and none is offered while Earth is up;
 - **until just before the crossing**: Phobos is about to cross the sun and the mission is on the board. Any other sleep ends there as well, 20 real seconds before it, and no sleep is offered from then until it is over;
 - **until morning**: from just after Percy has stopped for the day (18:03, a bit before sunset) through the night. The sleep wakes at 06:27, just before Percy starts driving. Offered at any hour while the weather station stands out;

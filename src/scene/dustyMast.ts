@@ -4,6 +4,7 @@ import { dustyMastTuning } from '../config/rotorWash.ts'
 import type { Campaign } from '../game/campaign.ts'
 import { missionById, missions } from '../game/mission.ts'
 import { clearedShare } from '../game/rotorWash.ts'
+import { stormCoat } from '../game/storm.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
 
 /**
@@ -31,17 +32,28 @@ function dustLeft(campaign: Campaign): number {
   return 1 - clearedShare(campaign, dustyShot, dustyMastTuning.mission, dustyMastTuning.step)
 }
 
+/**
+ * Blown clean while the storm's dust is still on the rest of Percy (dustCoat.ts): the head keeps its own
+ * paints, which do not take that dust, until it has worn off. A later storm dusts the head like the rest.
+ */
+function cleanedFirst(campaign: Campaign): boolean {
+  const status = campaign.missions.find((mission) => mission.id === dustyMastTuning.mission)?.status
+  return status != null && status !== 'locked' && campaign.storms?.count === 1 && stormCoat(campaign.storms, campaign.absSeconds) > 0
+}
+
 export function animateDustyMast(mast: DustyMast, campaign: Campaign, dt: number): void {
   const left = dustLeft(campaign)
-  if (left <= 0 && !mast.coats) return
+  const bare = left <= 0 && !cleanedFirst(campaign)
+  if (bare && !mast.coats) return
   mast.blowing = left < mast.left ? blowHold : Math.max(0, mast.blowing - dt)
-  if (left <= 0) {
+  if (bare) {
     mast.left = 0
     takeOff(mast)
     return
   }
+  const fresh = mast.coats == null
   mast.coats ??= putOn(mast.head)
-  if (left !== mast.left) for (const { paints } of mast.coats) for (const paint of paints) tint(paint.from, paint.to, left)
+  if (fresh || left !== mast.left) for (const { paints } of mast.coats) for (const paint of paints) tint(paint.from, paint.to, left)
   mast.left = left
   if (mast.blowing > 0) emitOff(mast, dt)
 }

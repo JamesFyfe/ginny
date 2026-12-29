@@ -21,12 +21,15 @@ import { shadowLayers } from '../config/graphics.ts'
 import { modelFiles, modelUrl, rotorNames } from '../config/models.ts'
 import { roverChargeArmTuning } from '../config/rover.ts'
 import { dustTuning } from '../config/campaign.ts'
+import { stormLook } from '../config/storm.ts'
 import { droneVisual } from '../config/tuning.ts'
 import { smooth } from '../game/motion.ts'
+import { stormCoat } from '../game/storm.ts'
 import { batteryFraction } from '../game/power.ts'
 import { powerFor } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { reportLoading } from '../state/loading.ts'
+import { createDustCoat, wearCoat, type DustCoat } from './dustCoat.ts'
 import { makeDustTextures } from './dustTexture.ts'
 import { useFlightHud } from './hud.ts'
 import { fitLaser } from './laser.ts'
@@ -177,6 +180,13 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
     markCraftShadows(model, shadowLayers.ginny)
   }, [model, ownedKey, fittingKey, chargePort])
 
+  // A storm's dust. Last, so it goes on everything she has fitted, new paint included.
+  const coat = useRef<GinnyCoat | null>(null)
+  useLayoutEffect(() => {
+    coat.current ??= createGinnyCoat(model)
+    coat.current.wear([upper, lower])
+  }, [model, library, upper, lower, ownedKey, fittingKey, chargePort])
+
   useFrame((_, frameDt) => {
     // The menu freezes everything, rotors included.
     const dt = useFlightHud.getState().paused ? 0 : frameDt
@@ -189,6 +199,7 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
     placePart(parts.current.get('body'), pieceOf(debris, 'body'), world)
 
     const speed = state.crashed ? 0 : (rotorSpeed.current ?? 0)
+    coat.current?.show(speed, dt)
     // Upgrade hardware: bring in the part being fitted, stretch the blade tips, spin the gyro.
     const fit = fitted.current
     let span = 1
@@ -367,6 +378,43 @@ function fitDust(model: Object3D, rotors: (Object3D | undefined)[]): DustLook {
       new Set(overlays.map((overlay) => overlay.geometry)).forEach((geometry) => geometry.dispose())
       for (const texture of textures) texture.dispose()
       for (const [material, original] of tinted) material.color.copy(original)
+    },
+  }
+}
+
+/** Seconds of turning in which the rotors throw off a storm's dust. */
+const rotorsShed = 2
+
+type GinnyCoat = { wear: (rotors: (Object3D | undefined)[]) => void; show: (rotorSpeed: number, dt: number) => void }
+
+/**
+ * The dust a storm leaves on her (stormCoat), wearing off on its own. The rotors throw theirs off as
+ * they turn. The cells take it only as far as the panel is really dusty, so cleaning it shows.
+ */
+function createGinnyCoat(model: Object3D): GinnyCoat {
+  const body: DustCoat = createDustCoat(model)
+  const blades: DustCoat = createDustCoat(model)
+  const cells: DustCoat = createDustCoat(model, stormLook.coat.cells)
+  let last: number | null = null
+  let onBlades = 0
+  return {
+    wear(rotors) {
+      const turning = new Set<Object3D>()
+      for (const rotor of rotors) rotor?.traverse((child) => turning.add(child))
+      // The hubs share the body's metals, so the body goes first.
+      wearCoat(model, cells, (mesh, material) => !turning.has(mesh) && cellMaterials.has(material.name))
+      wearCoat(model, body, (mesh) => !turning.has(mesh))
+      wearCoat(model, blades)
+    },
+    show(rotorSpeed, dt) {
+      const { live } = useCampaign.getState()
+      const dust = stormCoat(live.storms, live.absSeconds)
+      onBlades = last == null ? dust : Math.min(dust, onBlades + Math.max(0, dust - last))
+      if (rotorSpeed > 0) onBlades = Math.max(0, onBlades - dt / rotorsShed)
+      last = dust
+      body.amount.value = dust
+      blades.amount.value = onBlades
+      cells.amount.value = dust * Math.min(1, (live.panelDust * (1 - cleaningRemoved())) / stormLook.coatPanel)
     },
   }
 }
