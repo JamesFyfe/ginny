@@ -1,6 +1,6 @@
 import { useGLTF } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
-import { useEffect, useLayoutEffect, useMemo } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import {
   AdditiveBlending,
   Box3,
@@ -18,7 +18,7 @@ import {
   Vector3,
 } from 'three'
 import { campaignTuning } from '../config/campaign.ts'
-import { shadowLayers } from '../config/graphics.ts'
+import { percyPartsReach, shadowLayers } from '../config/graphics.ts'
 import { armJoints, modelFiles, modelUrl } from '../config/models.ts'
 import { useFlightHud } from './hud.ts'
 import { particleTuning } from '../config/particles.ts'
@@ -70,7 +70,8 @@ import { animateDeckPad, fitDeckPad, type DeckPad } from './deckPad.ts'
 import { fitDeployArm, type DeployArm } from './deployArm.ts'
 import { animateSampleRack, fitSampleRack } from './sampleRack.ts'
 import { markCraftShadows } from './craftShadows.ts'
-import { castJoined, heldObjects, joinRigid, shadowShapes, type ShadowShapes } from './joinRigid.ts'
+import { drawTogether, type DrawnTogether } from './drawTogether.ts'
+import { heldObjects, joinRigid } from './joinRigid.ts'
 import { softGlow } from './glow.ts'
 import { reportLoading } from '../state/loading.ts'
 
@@ -101,10 +102,16 @@ export function Rover() {
   const { scene: ginnyParts } = useGLTF(ginnyPartsUrl)
   useEffect(() => reportLoading('percy'), [])
   const world = useThree((state) => state.scene)
+  const together = useRef<DrawnTogether | null>(null)
   const rig = useMemo(() => rigFor(scene, padParts, rackParts), [scene, padParts, rackParts])
   useLayoutEffect(() => {
     markCraftShadows(scene, shadowLayers.percy)
-    castJoined(rig.shadows, shadowLayers.percyShadow)
+    const drawn = drawTogether(scene, { layer: shadowLayers.percy, shadowLayer: shadowLayers.percyShadow, reach: percyPartsReach })
+    together.current = drawn
+    return () => {
+      drawn.dispose()
+      together.current = null
+    }
   }, [scene, rig])
   // The gripper brings copies of Ginny's own parts.
   useEffect(() => {
@@ -121,6 +128,7 @@ export function Rover() {
     // The menu freezes the arm with everything else.
     if (useFlightHud.getState().paused) return
     animate(rig, Math.min(Math.max(dt, 0), 0.1), state.clock.elapsedTime)
+    together.current?.follow()
   })
   return <primitive object={scene} />
 }
@@ -287,8 +295,6 @@ type Antenna = { node: Object3D; rest: Quaternion; servo: Servo; goal: number; n
 
 type Rig = {
   root: Object3D
-  /** What casts Percy's shadow, in place of the model's own meshes. */
-  shadows: ShadowShapes
   chassis: Chassis | null
   /** What the running gear was last given, reused every frame. */
   drive: ChassisDrive
@@ -328,7 +334,6 @@ function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
   plainGlass(root)
   const rig: Rig = {
     root,
-    shadows: { shapes: [], covered: [] },
     chassis: rigChassis(root),
     drive: { driven: 0, turned: 0, curvature: 0, turnBlend: 0, offsets: [0, 0, 0, 0, 0, 0], lean: 0, slip: [0, 0, 0, 0, 0, 0] },
     last: { distance: roverLive.distance + landingLive.rolled, turnSpin: roverLive.turnSpin },
@@ -355,7 +360,6 @@ function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
   // Whatever the rig holds may move. The rest is joined up, to draw in far fewer calls.
   const held = heldObjects(rig)
   joinRigid(root, held)
-  rig.shadows = shadowShapes(root, held)
   wearCoat(root, rig.coat)
   root.userData.percyRig = rig
   return rig

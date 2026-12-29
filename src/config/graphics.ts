@@ -126,9 +126,16 @@ export const shadowLayers = {
   near: 5,
   ginny: 6,
   percy: 7,
-  /** Percy's shadow in fewer, joined shapes (src/scene/joinRigid.ts). Only Percy's shadow map sees them. */
+  /** Their shadows in one joined shape each (src/scene/drawTogether.ts). Only their own shadow maps see them. */
   percyShadow: 8,
+  ginnyShadow: 9,
 } as const
+
+/**
+ * Metres past where they start that Percy's arms, mast and pad may swing. All of Percy is drawn while
+ * the camera sees anything within it (src/scene/drawTogether.ts).
+ */
+export const percyPartsReach = 3.5
 
 /**
  * Ginny's own shadow map. A pixel of the near map is as wide as her legs, so there her shadow on

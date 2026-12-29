@@ -14,6 +14,7 @@ import {
   dot,
   exp,
   float,
+  floor,
   fract,
   interleavedGradientNoise,
   length,
@@ -57,6 +58,8 @@ const reach = 6000
 const below = 0.28
 const crowd = 1.5
 const half = Math.PI / 2
+/** Side of the squares the picture is drawn in, by turns, pixels: big enough for the graphics card to skip whole. */
+const squareSize = 8
 
 function cloudUniforms() {
   return {
@@ -73,6 +76,8 @@ function cloudUniforms() {
     time: uniform(0),
     /** Shifts the steps from frame to frame, 0..1. */
     jitter: uniform(0),
+    /** 0 or 1: which of the squares are drawn this frame. */
+    turn: uniform(0),
     /** Share of the new frame in the running average. */
     blend: uniform(1),
     haze: uniform(0),
@@ -114,67 +119,78 @@ function marchMaterial(u: CloudUniforms, volume: ReturnType<typeof sharedBillows
   }
 
   const march = Fn(() => {
-    const dir = directionAt(uv())
-    const along = dot(dir, u.upwind)
-    const over = dot(dir, u.across)
-    // The stretch of the ray that can hold dust: between its skirt ahead and behind, and under its top.
-    const safe = sign(along).mul(max(abs(along), 1e-4))
-    const toFront = u.front.sub(look.skirt).div(safe)
-    const toBack = u.back.add(look.skirt).div(safe)
-    const from = max(min(toFront, toBack), 0)
-    const ceiling = float(look.height * 1.5).sub(u.height).max(1).div(max(dir.y, 1e-3))
-    const to = min(min(max(toFront, toBack), ceiling), reach)
-    // Shade, distance and how much is hidden, front to back.
-    const seen = vec4(0).toVar()
-    If(to.greaterThan(from), () => {
-      const span = min(to.sub(from), float(2600)).toVar()
-      // Inside, take short steps close by and longer ones further off.
-      const inside = float(1).sub(smoothstep(0, 260, from))
-      const power = mix(float(1), float(1.9), inside)
-      const shift = fract(interleavedGradientNoise(screenCoordinate.xy).add(u.jitter)).toVar()
-      const clear = float(1).toVar()
-      const last = float(0).toVar()
-      Loop(look.steps, ({ i }) => {
-        const share = float(i).add(shift).add(0.5).div(look.steps).pow(power)
-        const t = from.add(span.mul(share)).toVar()
-        const step = t.sub(last.add(from.mul(float(i).lessThan(1).select(float(1), float(0))))).max(1).toVar()
-        last.assign(t)
-        const h = u.height.add(dir.y.mul(t)).toVar()
-        const s = along.mul(t).sub(u.front).toVar()
-        const p = vec3(over.mul(t).add(u.side), h, s.add(u.time.mul(look.churn))).toVar()
-        // Broad swells shape its face; big billows roll up it, bent by the swells, with finer ones on them.
-        const swell = billows(p.div(vec3(2300, 1500, 2300)).add(vec3(0, u.time.mul(-0.002), 0))).b.sub(0.5).toVar()
-        const bend = billows(p.div(610).add(vec3(0.31, u.time.mul(-0.011), 0.17))).b.sub(0.5)
-        const rolled = p.sub(vec3(0, u.time.mul(look.roll), 0)).add(vec3(bend.mul(70), bend.mul(-46), swell.mul(90))).toVar()
-        const big = billows(rolled.div(vec3(760, 640, 760))).r.toVar()
-        const fine = billows(rolled.sub(vec3(0, u.time.mul(look.roll * 0.8), 0)).div(238)).g
-        const pile = big.mul(0.62).add(fine.mul(0.38)).toVar()
-        const deep = depthIn(s, h, swell)
-        const dense = smoothstep(0.02, 0.42, deep.add(pile.sub(0.52).mul(1.9))).mul(mix(float(0.3), float(1), smoothstep(0.32, 0.62, pile)))
-        // Thin dust hugging the ground runs ahead of it and trails after it.
-        const ahead = smoothstep(-look.skirt, 80, s).mul(smoothstep(-look.skirt, 80, u.back.sub(u.front).sub(s)))
-        const low = ahead.mul(exp(h.max(0).div(-85))).mul(smoothstep(0.25, 0.75, fine.mul(0.5).add(bend.add(0.5).mul(0.5)))).mul(0.085)
-        const thick = dense.div(look.clearPath).add(low.div(look.clearPath)).toVar()
-        If(thick.greaterThan(0.00001), () => {
-          // How much dust stands between here and the sun: one look a little way toward it.
-          const sun = skyUniforms.sunDirection
-          const toSun = vec3(dot(sun, u.across), sun.y.max(0.12), dot(sun, u.upwind))
-          const lit = rolled.add(toSun.mul(75))
-          const shaded = depthIn(s.add(toSun.z.mul(75)), h.add(toSun.y.mul(75)), swell).add(billows(lit.div(vec3(760, 640, 760))).r.sub(0.52).mul(1.9))
-          const glow = exp(smoothstep(-0.25, 1.05, shaded).mul(-2.3))
-          // Creases between the billows hold shadow, and it is darker toward the ground.
-          const open = smoothstep(0.28, 0.72, pile).mul(0.55).add(0.45)
-          const tall = smoothstep(-0.05, 0.75, h.div(look.height)).mul(0.5).add(0.5)
-          const hides = float(1).sub(exp(thick.mul(step).negate())).mul(clear)
-          seen.addAssign(vec4(glow.mul(open).mul(hides), open.mul(tall).mul(hides), t.div(reach).mul(hides), hides))
-          clear.mulAssign(exp(thick.mul(step).negate()))
-        })
-        If(clear.lessThan(0.015), () => {
-          Break()
+    // Half the picture is marched each frame, in squares like a chessboard's; the rest keeps what it had.
+    const was = before.toVar()
+    const square = floor(screenCoordinate.xy.div(squareSize)).toVar()
+    const resting = square.x.add(square.y).add(u.turn).mod(2).greaterThan(0.5).and(u.blend.lessThan(1))
+    const next = was.toVar()
+    If(resting.not(), () => {
+      const dir = directionAt(uv())
+      const along = dot(dir, u.upwind)
+      const over = dot(dir, u.across)
+      // The stretch of the ray that can hold dust: between its skirt ahead and behind, and under its top.
+      const safe = sign(along).mul(max(abs(along), 1e-4))
+      const toFront = u.front.sub(look.skirt).div(safe)
+      const toBack = u.back.add(look.skirt).div(safe)
+      const from = max(min(toFront, toBack), 0)
+      const ceiling = float(look.height * 1.5).sub(u.height).max(1).div(max(dir.y, 1e-3))
+      const to = min(min(max(toFront, toBack), ceiling), reach)
+      // Shade, distance and how much is hidden, front to back.
+      const seen = vec4(0).toVar()
+      If(to.greaterThan(from), () => {
+        const span = min(to.sub(from), float(2600)).toVar()
+        // Inside, take short steps close by and longer ones further off.
+        const inside = float(1).sub(smoothstep(0, 260, from))
+        const power = mix(float(1), float(1.9), inside)
+        const shift = fract(interleavedGradientNoise(screenCoordinate.xy).add(u.jitter)).toVar()
+        const clear = float(1).toVar()
+        const last = float(0).toVar()
+        Loop(look.steps, ({ i }) => {
+          const share = float(i).add(shift).add(0.5).div(look.steps).pow(power)
+          const t = from.add(span.mul(share)).toVar()
+          const step = t.sub(last.add(from.mul(float(i).lessThan(1).select(float(1), float(0))))).max(1).toVar()
+          last.assign(t)
+          const h = u.height.add(dir.y.mul(t)).toVar()
+          const s = along.mul(t).sub(u.front).toVar()
+          const p = vec3(over.mul(t).add(u.side), h, s.add(u.time.mul(look.churn))).toVar()
+          // Broad swells shape its face; big billows roll up it, bent by the swells, with finer ones on them.
+          const swell = billows(p.div(vec3(2300, 1500, 2300)).add(vec3(0, u.time.mul(-0.002), 0))).b.sub(0.5).toVar()
+          // Thin dust hugging the ground runs ahead of it and trails after it.
+          const ahead = smoothstep(-look.skirt, 80, s).mul(smoothstep(-look.skirt, 80, u.back.sub(u.front).sub(s))).toVar()
+          const deep = depthIn(s, h, swell).toVar()
+          // Clear air: too far out for the tallest billow, and too high or too far off for the thin dust.
+          If(deep.greaterThan(-0.9).or(ahead.greaterThan(0).and(h.lessThan(430))), () => {
+            const bend = billows(p.div(610).add(vec3(0.31, u.time.mul(-0.011), 0.17))).b.sub(0.5)
+            const rolled = p.sub(vec3(0, u.time.mul(look.roll), 0)).add(vec3(bend.mul(70), bend.mul(-46), swell.mul(90))).toVar()
+            const big = billows(rolled.div(vec3(760, 640, 760))).r.toVar()
+            const fine = billows(rolled.sub(vec3(0, u.time.mul(look.roll * 0.8), 0)).div(238)).g
+            const pile = big.mul(0.62).add(fine.mul(0.38)).toVar()
+            const dense = smoothstep(0.02, 0.42, deep.add(pile.sub(0.52).mul(1.9))).mul(mix(float(0.3), float(1), smoothstep(0.32, 0.62, pile)))
+            const low = ahead.mul(exp(h.max(0).div(-85))).mul(smoothstep(0.25, 0.75, fine.mul(0.5).add(bend.add(0.5).mul(0.5)))).mul(0.085)
+            const thick = dense.div(look.clearPath).add(low.div(look.clearPath)).toVar()
+            If(thick.greaterThan(0.00001), () => {
+              // How much dust stands between here and the sun: one look a little way toward it.
+              const sun = skyUniforms.sunDirection
+              const toSun = vec3(dot(sun, u.across), sun.y.max(0.12), dot(sun, u.upwind))
+              const lit = rolled.add(toSun.mul(75))
+              const shaded = depthIn(s.add(toSun.z.mul(75)), h.add(toSun.y.mul(75)), swell).add(billows(lit.div(vec3(760, 640, 760))).r.sub(0.52).mul(1.9))
+              const glow = exp(smoothstep(-0.25, 1.05, shaded).mul(-2.3))
+              // Creases between the billows hold shadow, and it is darker toward the ground.
+              const open = smoothstep(0.28, 0.72, pile).mul(0.55).add(0.45)
+              const tall = smoothstep(-0.05, 0.75, h.div(look.height)).mul(0.5).add(0.5)
+              const hides = float(1).sub(exp(thick.mul(step).negate())).mul(clear)
+              seen.addAssign(vec4(glow.mul(open).mul(hides), open.mul(tall).mul(hides), t.div(reach).mul(hides), hides))
+              clear.mulAssign(exp(thick.mul(step).negate()))
+            })
+          })
+          If(clear.lessThan(0.015), () => {
+            Break()
+          })
         })
       })
+      next.assign(mix(was, seen, u.blend))
     })
-    return mix(before, seen, u.blend)
+    return next
   })
 
   const material = new NodeMaterial()
@@ -253,6 +269,7 @@ export function createStormCloud(width: number, height: number): StormCloud {
       previous.value = before.texture
       picture.value = now.texture
       u.blend.value = fresh ? 1 : look.blend
+      u.turn.value = 1 - u.turn.value
       u.jitter.value = (u.jitter.value + 0.618034) % 1
       const back = renderer.getRenderTarget()
       renderer.setRenderTarget(now)

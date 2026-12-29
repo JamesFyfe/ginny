@@ -141,10 +141,15 @@ const groundKeep = tileSize * 1.5
 export const rockCellSize = 8
 /** Rock cells within this many metres of the craft are always loaded. */
 const rockReach = 16
+/** In flight, cells this near are built at once and the rest within rockReach one at a time, this many steps apart. */
+const rockNow = 8
+const rockEvery = 4
 /** Rock cells whose centre is farther than this are dropped. Wider than the reach so edges do not churn. */
 const rockKeep = rockReach + rockCellSize * 1.5
 /** A question about a place this near the last one loaded needs no more loading: well inside rockReach. */
 const queryReach = rockReach * 0.6
+/** The same while cells further out are still to be built. */
+const queryNow = rockNow * 0.4
 const rotorNames = new Set(['rotor_upper', 'rotor_lower'])
 const legNames = new Set<string>(['leg_01', 'leg_02', 'leg_03', 'leg_04'])
 /** How far up `underground` looks: more rock than there is over any part of the lava tube. */
@@ -239,7 +244,9 @@ class Simulation {
   /** The rover has moved since the world last stepped, so shape queries would still find it at the old place. */
   private roverStale = false
   /** Where the ground and rocks were last loaded round. */
-  private loadedAt: { x: number; z: number } | null = null
+  private loadedAt: { x: number; z: number; reach: number } | null = null
+  /** Steps since a rock cell further out was last built. */
+  private rockWait = 0
   private mass = -1
   private inertia = -1
   private friction = -1
@@ -292,7 +299,8 @@ class Simulation {
     terrain: TerrainSampler,
     attitude: SolidAttitude,
   ): Impact {
-    this.ensureGround(terrain, state.position)
+    this.rockWait += 1
+    this.ensureGround(terrain, state.position, true)
     this.syncMass(tuning)
     this.syncFriction(tuning)
     this.syncCraft(state)
@@ -362,14 +370,14 @@ class Simulation {
   }
 
   clearance(state: ContactBody, terrain: TerrainSampler): number {
-    this.ensureGround(terrain, state.position)
+    this.ensureGround(terrain, state.position, true)
     const gaps = this.footGapList(state)
     if (gaps.length === 0) return 1
     return Math.min(...gaps)
   }
 
   footGaps(state: ContactBody, terrain: TerrainSampler): number[] {
-    this.ensureGround(terrain, state.position)
+    this.ensureGround(terrain, state.position, true)
     return feet.map((foot) => this.gapUnder(localToWorld(state.position, state.orientation, footCenter(foot.at)), footRadius))
   }
 
@@ -519,7 +527,7 @@ class Simulation {
   private freshen(terrain: TerrainSampler, at: Vec3) {
     // A search asks about hundreds of places close together: what was loaded for one does for the next.
     const from = this.loadedAt
-    const near = from && this.groundSampler === terrain && Math.hypot(at.x - from.x, at.z - from.z) < queryReach
+    const near = from && this.groundSampler === terrain && Math.hypot(at.x - from.x, at.z - from.z) < from.reach
     if (!near) this.ensureGround(terrain, at)
     if (this.roverStale) this.refresh()
   }
@@ -698,9 +706,9 @@ class Simulation {
   /**
    * Keeps heightfield tiles loaded under and around the craft. The map is
    * kilometres across, so one field for all of it would be millions of cells.
+   * `flying`: rocks further out may follow over the next steps, so no frame builds them all.
    */
-  private ensureGround(terrain: TerrainSampler, at: Vec3) {
-    this.loadedAt = { x: at.x, z: at.z }
+  private ensureGround(terrain: TerrainSampler, at: Vec3, flying = false) {
     let changed = false
     if (this.groundSampler !== terrain) {
       for (const key of [...this.ground.keys()]) this.dropTile(key)
@@ -714,7 +722,9 @@ class Simulation {
         changed = true
       }
     }
-    if (this.ensureRocks(at)) changed = true
+    const rocks = this.ensureRocks(at, flying)
+    if (rocks.changed) changed = true
+    this.loadedAt = { x: at.x, z: at.z, reach: rocks.whole ? queryReach : queryNow }
     for (const { tx, tz } of tilesAround(at.x, at.z, groundReach)) {
       const key = tileKey(tx, tz)
       if (this.ground.has(key)) continue
@@ -739,14 +749,16 @@ class Simulation {
   }
 
   /**
-   * Rock colliders follow the craft: built for every cell within reach, dropped
-   * past the keep distance. They sit on the sampler the world was
+   * Rock colliders follow the craft: built for every cell within reach (`flying`: those
+   * further out a few steps apart, and `whole` once they are all there), dropped past
+   * the keep distance. They sit on the sampler the world was
    * created with, as the scene places them.
    */
-  private ensureRocks(at: Vec3): boolean {
+  private ensureRocks(at: Vec3, flying: boolean): { changed: boolean; whole: boolean } {
     const source = this.rockSource
-    if (!source) return false
+    if (!source) return { changed: false, whole: true }
     let changed = false
+    let whole = true
     for (const [key, cell] of this.rockCells) {
       const cx = (cell.tx + 0.5) * rockCellSize
       const cz = (cell.tz + 0.5) * rockCellSize
@@ -760,6 +772,14 @@ class Simulation {
       if (this.rockCells.has(key)) continue
       const minX = tx * rockCellSize
       const minZ = tz * rockCellSize
+      const away = Math.max(minX - at.x, at.x - minX - rockCellSize, minZ - at.z, at.z - minZ - rockCellSize)
+      if (flying && away > rockNow) {
+        if (this.rockWait < rockEvery) {
+          whole = false
+          continue
+        }
+        this.rockWait = 0
+      }
       const colliders: RAPIER.Collider[] = []
       for (const rock of source.read({ minX, maxX: minX + rockCellSize, minZ, maxZ: minZ + rockCellSize })) {
         const collider = this.addRock(rock, source.terrain, source.assets, source.library)
@@ -770,7 +790,7 @@ class Simulation {
       this.rockCells.set(key, { tx, tz, colliders })
       changed = true
     }
-    return changed
+    return { changed, whole }
   }
 
   private dropRockCell(key: string) {
