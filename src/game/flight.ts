@@ -93,12 +93,13 @@ export type FlightConfig = SurfaceTuning &
   directExpo: number
   /** On a gamepad: hoverTiltShare. */
   directHoverTiltShare: number
-  /** On a gamepad: flareShare, flareLift, flareHeight, flareFullHeight and assistedDescentSlew. */
+  /** On a gamepad: flareShare, flareLift, flareHeight, flareFullHeight and the descent and recovery rates. */
   directFlare: number
   directFlareLift: number
   directFlareHeight: number
   directFlareFullHeight: number
   directDescentSlew: number
+  directRecoverSlew: number
   /** On a gamepad: how far down the power-down trigger cuts the rotor, 0..1, and the slowest the rotor turns on less. */
   directCutAt: number
   directRotorLeast: number
@@ -609,6 +610,7 @@ function padConfig(config: FlightConfig): FlightConfig {
       flareHeight: config.directFlareHeight,
       flareFullHeight: config.directFlareFullHeight,
       assistedDescentSlew: config.directDescentSlew,
+      assistedRecoverSlew: config.directRecoverSlew,
     }
     padConfigs.set(config, pad)
   }
@@ -997,15 +999,16 @@ function descentQuickness(height: number, config: FlightConfig): number {
   return t * t * (3 - 2 * t)
 }
 
-/** Air rushing up through the rotor in a fast descent adds lift, and near the ground the flare's cushion adds more. */
-function descentLiftFactor(verticalSpeed: number, drop: number, config: FlightConfig): number {
-  const fade = (config.flareHeight - drop) / Math.max(config.flareHeight - config.flareFullHeight, 1e-3)
-  const cushion = config.flareLift * clamp(fade, 0, 1) * clamp(-verticalSpeed - config.assistedDescent, 0, config.flareLiftSpan)
-  return 1 + cushion + config.descentLift * clamp(-verticalSpeed - config.descentLiftFrom, 0, 8)
+/** Both the lift and the quicker rotor recovery build up below the flare height. */
+function flareStrength(drop: number, config: FlightConfig): number {
+  return clamp((config.flareHeight - drop) / Math.max(config.flareHeight - config.flareFullHeight, 1e-3), 0, 1)
 }
 
-/** Metres above flareHeight over which the quick catch near the ground gives way to descentReleaseRate. */
-const releaseBlend = 6
+/** Air rushing up through the rotor in a fast descent adds lift, and near the ground the flare's cushion adds more. */
+function descentLiftFactor(verticalSpeed: number, drop: number, config: FlightConfig): number {
+  const cushion = config.flareLift * flareStrength(drop, config) * clamp(-verticalSpeed - config.assistedDescent, 0, config.flareLiftSpan)
+  return 1 + cushion + config.descentLift * clamp(-verticalSpeed - config.descentLiftFrom, 0, 8)
+}
 
 function lerp(from: number, to: number, t: number): number {
   return from + (to - from) * t
@@ -1032,7 +1035,7 @@ function assistedCollective(
   // The flare brings the limit in below flareHeight. Taken a moment ahead, since the rotor lags.
   const flare = config.flareShare
   const limit = lerp(descentLimit(Number.POSITIVE_INFINITY, config), descentLimit(drop, config, Math.max(0, -climb) * 0.3), flare)
-  // Letting go, the rotor comes back as quickly as it dropped, so a tap is only a small step down.
+  // A lower descent slew near the ground makes short taps finer.
   const quick = lerp(1, descentQuickness(drop, config), flare)
   const slew = lerp(config.assistedDescentSlew, config.descentQuickSlew, quick)
   // A climb is over the moment power up is let go, and a descent target never runs on past her real one.
@@ -1064,9 +1067,9 @@ function assistedCollective(
   let rate = lerp(config.hoverCollectiveRate, config.descentQuickRate, quick)
   if (cut || (down && climb > 0)) rate = Math.max(rate, config.descentCutRate)
   else if (climb > 0) rate = config.climbCutRate
-  // Falling with the rotor low, or cut: bring it back at once by the ground, gently higher up.
+  // Releasing power down brings the rotor back gently until the flare builds.
   if (aim > s.collective && climb < -config.assistedDescent) {
-    const near = flare * clamp((config.flareHeight + releaseBlend - drop) / releaseBlend, 0, 1)
+    const near = flare * flareStrength(drop, config)
     rate = down ? Math.max(rate, config.catchRate) : lerp(config.descentReleaseRate, config.catchRate, near)
   }
   return clamp(s.collective + clamp(aim - s.collective, -rate * dt, rate * dt), 0, cap)
