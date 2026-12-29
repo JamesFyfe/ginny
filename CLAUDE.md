@@ -14,13 +14,13 @@ Read [docs/plan.md](docs/plan.md), including its "Rules for agents", then only t
 
 ```bash
 npm run dev
-npm test                                  # every test, about 30 s; before merging or pushing to main
+npm test                                  # every test, about 30 s; rarely needed
 npx vitest run src/game/flight.test.ts    # one file, the usual choice
 npm run lint                              # oxlint; it already prints warnings, so add no new ones
 npm run build                             # type check and build; the tests do not type check
 ```
 
-Before calling a code change done, run the test files that cover it, the lint and the build. Skip the tests if none cover it. Run every test only before merging or pushing to `main`, or when a change reaches widely across `src/game`, `src/config` or `src/content`.
+Before calling a code change done, run the lint, the build and only the tests the change may have affected. Skip the tests if it affects none. This goes for merging and pushing to `main` too: do not run every test unless the change could affect them all.
 
 ## Where things go
 
