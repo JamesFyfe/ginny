@@ -52,6 +52,7 @@ import { clockAt } from '../game/time.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import type { Vec3 } from '../game/vec.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { stormLook } from '../config/storm.ts'
 import { stormCoat } from '../game/storm.ts'
 import { createDustCoat, wearCoat, type DustCoat } from './dustCoat.ts'
 import { animateDustyMast, createDustyMast, type DustyMast } from './dustyMast.ts'
@@ -333,7 +334,7 @@ function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
     deckPad: fitDeckPad(root, padParts),
     sampleRack: fitSampleRack(root, rackParts),
     mast: rigMast(root),
-    coat: createDustCoat(root),
+    coat: createDustCoat(root, stormLook.coat.percy),
     antenna: rigAntenna(root),
     dustCarry: { value: 0 },
     jetCarry: { value: 0 },

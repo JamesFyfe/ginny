@@ -20,8 +20,8 @@ export type DustCoat = {
 const look = stormLook.coat
 const dust = uniform(new Color(look.color))
 
-/** A coat for everything in `root`'s frame, metres and y up, that hides `most` of what faces up. */
-export function createDustCoat(root: Object3D, most: number = look.top): DustCoat {
+/** A coat for everything in `root`'s frame, metres and y up: `patch` metres to a tile of its patches, hiding `most` of what faces up. */
+export function createDustCoat(root: Object3D, patch: number, most: number = look.top): DustCoat {
   const amount = sharedUniform(0)
   // Read as it is drawn, once everything has moved, or the patches would slide about on a moving craft.
   const inverse = new Matrix4()
@@ -32,12 +32,12 @@ export function createDustCoat(root: Object3D, most: number = look.top): DustCoa
       const p = toCraft.mul(vec4(positionWorld, 1)).xyz
       const up = toCraft.mul(vec4(normalWorldGeometry, 0)).xyz.normalize().y.mul(0.5).add(0.5)
       const at = p.xz.add(vec2(p.y.mul(0.7), p.y.mul(-0.45)))
-      const patches = smoothstep(0.25, 0.75, texture(wisps, at.div(1.1)).r.mul(0.6).add(texture(wisps, at.div(0.31)).g.mul(0.4)))
+      const patches = smoothstep(0.25, 0.75, texture(wisps, at.div(patch)).r.mul(0.6).add(texture(wisps, at.div(patch * 0.28)).g.mul(0.4)))
       // 0 where it settles first and leaves last.
       const late = patches.mul(0.6).add(up.oneMinus().mul(0.4))
       const settled = smoothstep(0, 0.5, amount.mul(1.5).sub(late))
       // Never an even coat of paint: thinner in places, and thinner all over as it wears.
-      const thick = patches.mul(0.25).add(0.75).mul(amount.mul(0.5).add(0.5))
+      const thick = patches.oneMinus().mul(look.uneven).oneMinus().mul(amount.mul(0.5).add(0.5))
       covered.assign(settled.mul(thick).mul(mix(Math.min(look.under, most), most, smoothstep(0.2, 0.9, up))))
     })
     return covered

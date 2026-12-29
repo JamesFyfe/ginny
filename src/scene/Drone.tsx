@@ -392,9 +392,9 @@ type GinnyCoat = { wear: (rotors: (Object3D | undefined)[]) => void; show: (roto
  * they turn. The cells take it only as far as the panel is really dusty, so cleaning it shows.
  */
 function createGinnyCoat(model: Object3D): GinnyCoat {
-  const body: DustCoat = createDustCoat(model)
-  const blades: DustCoat = createDustCoat(model)
-  const cells: DustCoat = createDustCoat(model, stormLook.coat.cells)
+  const body: DustCoat = createDustCoat(model, stormLook.coat.ginny)
+  const blades: DustCoat = createDustCoat(model, stormLook.coat.ginny)
+  const cells: DustCoat = createDustCoat(model, stormLook.coat.ginny, stormLook.coat.cells)
   let last: number | null = null
   let onBlades = 0
   return {

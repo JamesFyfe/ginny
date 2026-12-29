@@ -151,8 +151,11 @@ export const stormLook = {
   overtake: 15,
   /** Puffs of dust along the ground, a second. */
   wisps: 34,
-  /** The coat of dust on Ginny and Percy: its colour, and how much it hides of what faces down and up, and of the solar cells. */
-  coat: { color: '#a67852', under: 0.3, top: 0.92, cells: 0.6 },
+  /**
+   * The coat of dust on Ginny and Percy: its colour, how much it hides of what faces down and up, and of the solar
+   * cells, how much thinner its thin patches are, and the metres its patches repeat over: finer on Ginny's thin parts.
+   */
+  coat: { color: '#a67852', under: 0.3, top: 0.92, cells: 0.6, uneven: 0.55, ginny: 0.42, percy: 1.1 },
   /** Panel dust from which the cells show the whole coat: behind shelter, or once cleaned, they show less. */
   coatPanel: 0.25,
 } as const
