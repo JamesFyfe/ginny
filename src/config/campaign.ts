@@ -115,7 +115,7 @@ export const missionTuning = {
   /** An optional mission left untouched this many sols expires, so the board never piles up. */
   optionalLifeSols: 1.5,
   /** Real seconds Percy's lab takes to analyse a mission's sample. Any other goes straight to the store. */
-  analysisRealSeconds: 25,
+  analysisRealSeconds: 12.5,
   /** Height above the ground of a site's subject for the frame check, m, unless the shot says otherwise. */
   subjectHeight: 0.5,
   /**

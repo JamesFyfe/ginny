@@ -90,12 +90,13 @@ export const flightTuning = {
   directExpo: 1.7,
   /** On a gamepad: hoverTiltShare (about 20°), since a stick can be held part of the way. */
   directHoverTiltShare: 0.54,
-  /** On a gamepad: flareShare, flareLift, flareHeight, flareFullHeight and assistedDescentSlew. A trigger sets its own descent, so it gets half the help. */
+  /** On a gamepad: flareShare, flareLift, flareHeight, flareFullHeight and the descent and recovery rates. A trigger sets its own descent, so it gets half the help. */
   directFlare: 0.5,
   directFlareLift: 0.3,
   directFlareHeight: 10,
   directFlareFullHeight: 8,
   directDescentSlew: 3.2,
+  directRecoverSlew: 3.5,
   /** On a gamepad: the trigger must be held this far down to cut the rotor. Held less, the rotor never drops below directRotorLeast, so it does not look or sound switched off. */
   directCutAt: 0.99,
   directRotorLeast: 0.6,
@@ -148,7 +149,7 @@ export const flightTuning = {
   climbCut: 0.55,
   /** How fast the rotor drops and returns doing that, per second. */
   climbCutRate: 2.5,
-  /** How fast the rotor comes back when power down is let go well above flareHeight, per second. */
+  /** How fast the rotor comes back when power down is let go above flareHeight, per second. */
   descentReleaseRate: 0.9,
   /** The same three for power down pressed in a climb, or held until it cuts the rotor: quicker, since it was asked for. */
   descentCutGain: 1.6,
@@ -162,8 +163,8 @@ export const flightTuning = {
   assistedDescent: 1,
   /**
    * Above flareHeight a part-way power down sinks up to this fast, m/s. Below it the limit eases
-   * to assistedDescent by descentSlowHeight, braking at descentBrake, m/s²: about 6.5 m/s
-   * at 14 m, 4 m/s at 5 m.
+   * to assistedDescent by descentSlowHeight, braking at descentBrake, m/s²: about 5.6 m/s
+   * just below 10 m, 4 m/s at 5 m.
    */
   assistedDescentMax: 14,
   descentSlowHeight: 0.5,
@@ -191,14 +192,14 @@ export const flightTuning = {
    * for up to flareLiftSpan m/s. The flare starts below flareHeight, m, and the cushion is full
    * by flareFullHeight.
    */
-  flareLift: 0.5,
+  flareLift: 0.35,
   flareLiftSpan: 4,
   /** Share of the flare's speed limit and quick catch that works. */
   flareShare: 1,
-  flareHeight: 14,
-  flareFullHeight: 8,
+  flareHeight: 10,
+  flareFullHeight: 6,
   /** How quickly releasing Shift arrests a descent, m/s². */
-  assistedRecoverSlew: 3.5,
+  assistedRecoverSlew: 1.5,
   horizontalBleedTau: 8,
   manualAttitudeRate: 0.95,
   manualAttitudeTau: 0.045,

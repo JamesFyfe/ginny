@@ -2,7 +2,7 @@
  * Samples and Percy's lab (docs/percy.md "Lab"). Ginny takes a sample on a
  * `sample` shot, or at a deposit (src/config/deposits.ts), and carries it (one at
  * a time, two with the Drill sampler); the arm takes it automatically on
- * Percy’s pad if its store has room. A mission's sample is analysed, about 25 real
+ * Percy’s pad if its store has room. A mission's sample is analysed in 12.5 real
  * seconds; when the result returns, the mission completes and pays. Any other sample
  * skips the analysis. Either way it adds a unit of its material to Percy's store.
  * Upgrades use the units up.
@@ -328,7 +328,7 @@ export function analysisProgress(item: Analysis, absSeconds: number): number {
   return Math.min(1, Math.max(0, (absSeconds - start) / span))
 }
 
-/** Lab time in Mars hours and minutes, like the clock on the HUD: "2 h", "1.5 h", "12 min". */
+/** Lab time in Mars hours and minutes, like the clock on the HUD: "2 h", "1.5 h", "6 min". */
 export function formatLabTime(seconds: number): string {
   const hours = Math.max(0, seconds) / marsHourSeconds(timeTuning)
   if (hours >= 0.95) {
@@ -338,7 +338,7 @@ export function formatLabTime(seconds: number): string {
   return `${Math.max(1, Math.round(hours * 60))} min`
 }
 
-/** Board lines for the lab: "Percy: analysing Black beads, 12 min", soonest first. */
+/** Board lines for the lab: "Percy: analysing Black beads, 6 min", soonest first. */
 export function analysisLines(campaign: Pick<Campaign, 'analyses' | 'absSeconds'>): string[] {
   return [...campaign.analyses]
     .sort((a, b) => a.readyAt - b.readyAt || a.sampleId.localeCompare(b.sampleId))

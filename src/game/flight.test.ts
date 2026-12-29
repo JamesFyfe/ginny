@@ -758,13 +758,14 @@ describe('assisted flight', () => {
     expect(later.position.y).toBeLessThan(diving.position.y - 2)
   })
 
-  it('brings the rotor back gently when power down is let go high up, and at once near the ground', () => {
+  it('brings the rotor back faster only once the descent crosses 10 m', () => {
     const after = (y: number) =>
       simulateFlight(
         flying({ position: { x: 0, y, z: 0 }, velocity: { x: 0, y: -3, z: 0 }, assistedClimb: -3, collective: 0.3, rotorSpeed: 0.35 }),
         assisted, 0.5, calm(), level,
       )
     expect(after(60).rotorSpeed).toBeLessThan(0.62)
+    expect(after(13).rotorSpeed).toBeCloseTo(after(60).rotorSpeed, 5)
     expect(after(8).rotorSpeed).toBeGreaterThan(after(60).rotorSpeed + 0.08)
     expect(after(60).velocity.y).toBeLessThan(after(8).velocity.y - 0.3)
   })
@@ -789,12 +790,13 @@ describe('assisted flight', () => {
     expect(low.airborne).toBe(false)
   })
 
-  it('flares below 14 m once power down is let go: with 60% of the height left is soon enough', () => {
+  it('catches a released descent with more room needed after a long drop', () => {
     for (const height of [3, 3.5, 4, 4.5, 5, 6, 8, 10, 12, 16, 20, 25, 30]) {
       const solids = createPrimitiveSolids([])
       const world = { query: () => [], solids }
       let state = flying({ position: { x: 0, y: height, z: 0 } })
-      while (state.position.y > height * 0.6) state = stepFlight(state, { ...assisted, collective: -1 }, flightFixedDt, calm(), level, world)
+      const releaseHeight = height * (height <= 16 ? 0.6 : 0.75)
+      while (state.position.y > releaseHeight) state = stepFlight(state, { ...assisted, collective: -1 }, flightFixedDt, calm(), level, world)
       state = simulateFlight(state, assisted, 10, calm(), level, world)
       solids.free()
       expect(state.crashed, `from ${height} m`).toBe(false)
@@ -827,19 +829,20 @@ describe('assisted flight', () => {
     expect(land(3.6, 0, 0, 0).crashed).toBe(true)
   })
 
-  it('comes down steadily on short taps of power down, all the way to the ground', () => {
-    let state = flying({ position: { x: 0, y: 5, z: 0 } })
+  it('keeps descending between short taps of Shift and lands safely from 10 m', () => {
+    let state = flying({ position: { x: 0, y: 10, z: 0 } })
     let seconds = 0
     for (; seconds < 20 && state.airborne && !state.touching; seconds += flightFixedDt) {
       state = stepFlight(state, { ...assisted, collective: seconds % 0.6 < 0.3 ? -1 : 0 }, flightFixedDt, calm(), level)
+      if (state.position.y < 8 && state.position.y > 3) expect(state.velocity.y).toBeLessThan(-1)
     }
     expect(state.crashed).toBe(false)
     expect(seconds).toBeLessThan(9)
   })
 
-  it('has no flare above 14 m', () => {
-    for (const height of [14, 20, 40]) expect(descentLimit(height, calm())).toBe(flightTuning.assistedDescentMax)
-    expect(descentLimit(13.9, calm())).toBeLessThan(7)
+  it('starts limiting descent just below 10 m', () => {
+    for (const height of [10, 14, 20, 40]) expect(descentLimit(height, calm())).toBe(flightTuning.assistedDescentMax)
+    expect(descentLimit(9.9, calm())).toBeLessThan(6)
     expect(descentLimit(0, calm())).toBeCloseTo(flightTuning.assistedDescent, 6)
     const unaided = { ...calm(), flareLift: 0 }
     const from = flying({ position: { x: 0, y: 40, z: 0 }, velocity: { x: 0, y: -8, z: 0 }, assistedClimb: -8 })

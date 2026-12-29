@@ -158,6 +158,13 @@ describe('offers and buying', () => {
     expect(buyCheck({ ...open, store: sand }, 'battery-pack')).toBe('ok')
   })
 
+  it('opens the Double sample box at the canyon mouth', () => {
+    const ready = campaign({ insight: 100, owned: [...kit, 'sample-box-1'], store: { 'river-pebbles': 2 } })
+    const early = done(ready, 'basalt-sand', 'rounded-pebbles')
+    expect(buyCheck(early, 'sample-box-2')).toBe('not-offered')
+    expect(buyCheck(done(early, 'the-gate'), 'sample-box-2')).toBe('ok')
+  })
+
   it('the drill waits on the scoop', () => {
     const ready = done(campaign({ insight: 200, store: { hematite: 1 } }), 'butte-lookout')
     expect(buyCheck(ready, 'sampler-1')).toBe('prerequisite')

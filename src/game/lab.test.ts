@@ -252,7 +252,7 @@ describe('hand-over and analysis', () => {
     expect(given.carried).toHaveLength(0)
     expect(given.analyses).toHaveLength(1)
     // A hint, not a logged update: the hand-over itself is not news.
-    expect(given.hint).toBe('Percy has the lab glass: analysis about 12 min.')
+    expect(given.hint).toBe('Percy has the lab glass: analysis about 6 min.')
     expect(given.noticeId).toBe(c.noticeId)
     expect(sampleStage(given, def('lab-scoop'))).toBe('analysing')
     expect(tubesFilled(given)).toBe(1)
@@ -275,7 +275,7 @@ describe('hand-over and analysis', () => {
     expect(given.store).toEqual({ clay: 1 })
     expect(given.analyses.map((item) => item.sampleId)).toEqual(['lab-glass'])
     expect(status(given, 'lab-scoop')).toBe('captured')
-    expect(given.hint).toBe('Percy has stored the clay. Percy has the lab glass: analysis about 12 min.')
+    expect(given.hint).toBe('Percy has stored the clay. Percy has the lab glass: analysis about 6 min.')
     const back = waitSeconds(given, analysisEtaSeconds(given)! + 1, 3)
     expect(back.store).toEqual({ clay: 1, 'lab-glass': 1 })
     expect(status(back, 'lab-scoop')).toBe('complete')
@@ -288,18 +288,18 @@ describe('hand-over and analysis', () => {
     expect(after.store).toEqual({ clay: 1 })
   })
 
-  it("runs every mission sample's analysis for 25 real seconds", () => {
+  it("runs every mission sample's analysis for 12.5 real seconds", () => {
     const start = withScoop(['lab-sampler'])
     let c = sample(focusOn(start, 'lab-drill'))
     c = sample(focusOn(reopen(c, 'lab-scoop-2'), 'lab-scoop-2'))
     const given = handOver(c)
     const core = given.analyses.find((item) => item.sampleId === 'lab-core')!
     const sand = given.analyses.find((item) => item.sampleId === 'lab-sand')!
-    const duration = missionTuning.analysisRealSeconds * timeTuning.clockRate
+    const duration = 12.5 * timeTuning.clockRate
     expect(core.readyAt - c.absSeconds).toBeCloseTo(duration)
     expect(sand.readyAt - c.absSeconds).toBeCloseTo(duration)
     expect(analysisEtaSeconds(given)).toBeCloseTo(duration)
-    expect(analysisLines(given)).toEqual(['Percy: analysing Lab core, 12 min', 'Percy: analysing Lab sand, 12 min'])
+    expect(analysisLines(given)).toEqual(['Percy: analysing Lab core, 6 min', 'Percy: analysing Lab sand, 6 min'])
     expect(given.hint).toMatch(/lab core and the lab sand/)
   })
 
@@ -386,7 +386,7 @@ describe('hand-over and analysis', () => {
     expect(formatLabTime(2 * hour)).toBe('2 h')
     expect(formatLabTime(1.5 * hour)).toBe('1.5 h')
     // Short waits too: an analysis reads in game time, never real seconds.
-    expect(formatLabTime(missionTuning.analysisRealSeconds * timeTuning.clockRate)).toBe('12 min')
+    expect(formatLabTime(missionTuning.analysisRealSeconds * timeTuning.clockRate)).toBe('6 min')
     expect(formatLabTime(1)).toBe('1 min')
   })
 })

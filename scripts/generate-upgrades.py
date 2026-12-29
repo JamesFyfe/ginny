@@ -377,8 +377,10 @@ def panel_top():
         p.append(rod((x + 0.004 * math.cos(a), y + 0.012, z + 0.004 * math.sin(a)), (x + 0.022 * math.cos(a), y + 0.012, z + 0.022 * math.sin(a)), 0.002, "part_orange", 8))
     part("gyro-1_wheel", (x, y + 0.012, z), p)
 
-    # Resource scanner: a small turret with a lit dome, on the other end of the panel.
-    x, z = -0.125, 0.03
+
+def belly():
+    # Resource scanner: dome down between the long lens and the spectrometer.
+    x, y, z = 0.0315, 0.130, -0.052
     p = [turned([(0.0215, 0), (0.0215, 0.0025), (0.018, 0.004), (0.0165, 0.012), (0.0185, 0.014), (0.0185, 0.017), (0.0155, 0.0185)], (x, y, z), "y", "part_grey", 28)]
     p.append(turned([(0.0172, 0.0065), (0.0172, 0.0095)], (x, y, z), "y", "part_orange", 28))
     p.append(turned([(0.0135 * math.cos(t), 0.0183 + 0.0125 * math.sin(t)) for t in (i * math.pi / 2 / 7 for i in range(7))] + [(0.0004, 0.0308)], (x, y, z), "y", "part_dome", 24))
@@ -386,10 +388,9 @@ def panel_top():
         a = 0.4 + k * 2 * math.pi / 3
         p.append(rod((x + 0.0165 * math.cos(a), y + 0.017, z + 0.0165 * math.sin(a)), (x + 0.0155 * math.cos(a), y + 0.0255, z + 0.0155 * math.sin(a)), 0.0012, "gunmetal", 6))
     p += screws([(x + 0.0195 * math.cos(a), y + 0.0025, z + 0.0195 * math.sin(a)) for a in (0, 1.57, 3.14, 4.71)], "y", radius=0.0011)
-    part("scanner-1", (x, y, z), p)
+    scanner = part("scanner-1", (x, y, z), p)
+    scanner.data.transform(Matrix.Rotation(math.pi, 4, "X") @ Matrix.Scale(0.6, 4))
 
-
-def belly():
     # Charge lead: contact pads round the belly socket, fed by a heavy cable from the packs.
     p = [turned([(0.0235, 0.0), (0.0285, 0.0), (0.0285, 0.006), (0.0235, 0.0085), (0.0235, 0.0)], (0, 0.1215, 0), "y", "part_black", 32)]
     for k in range(8):

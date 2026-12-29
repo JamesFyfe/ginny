@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { Group, Mesh, MeshStandardMaterial, BoxGeometry, Object3D } from 'three'
+import { Box3, Group, Mesh, MeshStandardMaterial, BoxGeometry, Object3D } from 'three'
 import { describe, expect, it } from 'vitest'
 import { modelFiles } from '../config/models.ts'
 import { laserTuning } from '../config/laser.ts'
@@ -72,6 +72,20 @@ describe('upgrade parts', () => {
     const owned = new Set(['camera-tele', 'camera-2'])
     const fit = fitUpgrades(model, library(), owned, owned, rotorsOf(model))
     expect(fit.parts.get(fixedParts)?.map((part) => part.name)).toEqual(['camera-2'])
+  })
+
+  it('mounts the scanner under the body between the camera and spectrometer', () => {
+    const model = craft()
+    const owned = new Set(['scanner-1'])
+    fitUpgrades(model, library(), owned, owned, rotorsOf(model))
+    expect(model.getObjectByName('scanner-1')?.parent?.name).toBe('attach_battery')
+
+    const bounds = (name: string) => new Box3().setFromArray(clouds.find((part) => part.name === name)!.vertices)
+    const scanner = bounds('scanner-1')
+    expect(scanner.max.y).toBeCloseTo(0.131, 2)
+    expect(scanner.min.y).toBeLessThan(0.12)
+    expect(scanner.min.x).toBeGreaterThan(bounds('camera-2').max.x)
+    expect(scanner.max.x).toBeLessThan(bounds('spectrometer').min.x)
   })
 
   it('leaves the charge socket and the winch line clear from below', () => {
