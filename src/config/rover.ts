@@ -623,6 +623,11 @@ export const roverMastTuning = {
   easeAngle: 0.3,
   /** Tilt limit either side of level, radians. */
   tiltLimit: 1.2,
+  /**
+   * Put away, as the real one does when it sleeps: the head points straight down, radians from level, and the arm
+   * folds. In a storm, and at night from this long after the day's driving ends to this long before it begins, hours.
+   */
+  rest: { tilt: Math.PI / 2, eveningHours: 0.35, morningHours: 0.05 },
   /** Idle glances: seconds between them, and where on the ground they land (metres, and radians off the nose). */
   glanceSeconds: { min: 3.5, max: 9 },
   glanceDistance: { min: 4, max: 18 },

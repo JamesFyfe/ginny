@@ -5,7 +5,7 @@ import { flightTuning, physics } from '../config/tuning.ts'
 import { createCampaign, currentStorm, pressingStorm, planSleep, sleepStep, stepCampaign, callStorm, type Campaign } from './campaign.ts'
 import { createFlightState, flightFixedDt, stepFlight, type FlightState } from './flight.ts'
 import { gustySpell } from './gusts.ts'
-import { roverRoute } from './rover.ts'
+import { percyRests, roverRoute } from './rover.ts'
 import { sleepOffers } from './sleep.ts'
 import { airAt, beginStorm, buffetStick, dustSpeed, percyWaitsOut, pressing, shelterAt, stepStorms, stormAt, stormCoat, stormDust, stormFelt, withStorm, type StormState } from './storm.ts'
 import { clockAt, marsHourSeconds } from './time.ts'
@@ -124,6 +124,17 @@ describe('a storm', () => {
     expect(coat(end + hold, gone)).toBe(1)
     const again = beginStorm(gone, noon + (end + hold) * timeTuning.clockRate)
     expect(coat(end + hold, again)).toBe(1)
+  })
+
+  it('has Percy put its head and arm away from the warning until the air is clear, and at night', () => {
+    expect(percyRests(noon, null)).toBe(false)
+    expect(percyRests(noon, after(lead - arriveSeconds - 61))).toBe(false)
+    expect(percyRests(noon, after(lead - arriveSeconds - 59))).toBe(true)
+    expect(percyRests(noon, after(end + 1))).toBe(false)
+    for (const night of [0, 5, 19, 23]) expect(percyRests(night * hour, null)).toBe(true)
+    // Up again as the morning's wake-up comes, just before it drives.
+    expect(percyRests(6.46 * hour, null)).toBe(false)
+    expect(percyRests(17.9 * hour, null)).toBe(false)
   })
 
   it('blows its dust past Ginny however fast it carries her', () => {
