@@ -90,7 +90,7 @@ describe('the sleep prompt', () => {
 
   it('offers to wait for Percy only when there is nothing to fly, even while it charges her on its pad', () => {
     const d = roverRoute.stopDistances
-    const padClear = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'backup-cell', 'basalt-sand']
+    const padClear = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'fit-scanner', 'basalt-sand']
     const driving = idle({
       ...createCampaign(),
       absSeconds: at(10),

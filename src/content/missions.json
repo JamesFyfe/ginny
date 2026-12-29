@@ -103,14 +103,15 @@
     "requires": [
       "land-on-pad"
     ],
-    "briefing": "The first line is {dist:tracks-1} {dir:tracks-1} of Percy's next stop. The second is {dist:tracks-1>tracks-2} {dir:tracks-1>tracks-2} of the first. Get within 35 m of any part of each line.",
+    "briefing": "The first line is {dist:tracks-1} {dir:tracks-1} of Percy's next stop. The second is {dist:tracks-1>tracks-2} {dir:tracks-1>tracks-2} of the first. Get within 70 m of any part of each line.",
     "objective": "Photograph both dark lines in the sand from at least 20 m up.",
+    "ordered": false,
     "shots": [
       {
         "label": "Photograph the first line",
         "site": "tracks-1",
         "minAgl": 20,
-        "maxRange": 35,
+        "maxRange": 70,
         "subjectHeight": 0,
         "bytes": 2400000
       },
@@ -118,7 +119,7 @@
         "label": "Photograph the second line",
         "site": "tracks-2",
         "minAgl": 20,
-        "maxRange": 35,
+        "maxRange": 70,
         "subjectHeight": 0,
         "bytes": 1100000
       }
@@ -126,8 +127,8 @@
     "insight": 18
   },
   {
-    "id": "backup-cell",
-    "title": "Spare cell",
+    "id": "fit-scanner",
+    "title": "Resource scanner",
     "stop": 0,
     "holdAt": 0.65,
     "minutes": 1.5,
@@ -138,11 +139,11 @@
     "requires": [
       "ventifacts"
     ],
-    "objective": "Land on Percy's pad, press E and fit the Backup cell.",
+    "objective": "Land on Percy's pad, press E and fit the Resource scanner.",
     "shots": [
       {
-        "label": "Fit the Backup cell",
-        "install": "backup-cell"
+        "label": "Fit the Resource scanner",
+        "install": "scanner-1"
       }
     ],
     "insight": 0
@@ -158,12 +159,12 @@
       "upgrade"
     ],
     "requires": [
-      "backup-cell"
+      "fit-scanner"
     ],
     "upgrades": [
       "scoop-1"
     ],
-    "briefing": "Percy spotted drifts of black grains on the flats. Look for dark streaks against the red ground. With a scanner fitted, press G to pick them out.",
+    "briefing": "Percy spotted drifts of black grains on the flats. Press G to scan for them, or look for dark streaks against the red ground.",
     "objective": "Scoop black sand and deliver it to Percy.",
     "shots": [
       {
@@ -194,7 +195,8 @@
       "basalt-sand"
     ],
     "briefing": "The south route is {dist:route-south} {dir:route-south} of Percy's next stop. The north route is {dist:route-south>route-north} {dir:route-south>route-north} of the first.",
-    "objective": "Photograph the south route, then the north, from an altitude of at least 50 m.",
+    "objective": "Photograph the south and north routes from an altitude of at least 50 m.",
+    "ordered": false,
     "shots": [
       {
         "label": "Photograph the south route",

@@ -490,6 +490,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
           allowed:
             loaded && !surveying && !sleeping && !batteryDead && bag.terminated < 0 && (storm?.strength ?? 0) <= 0 &&
             padUnlocked(useCampaign.getState().live.missions),
+          returning: bag.padHold != null && padHoldsRover(bag.padHold),
           low: aglNow <= missionTuning.sampleReachAgl,
           pressed: landAsked || landKey,
           stick: frame.stick,

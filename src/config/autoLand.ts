@@ -1,12 +1,13 @@
 /** The automatic landing on Percy's deck pad (src/game/autoLand.ts). */
 export const autoLandTuning = {
-  /** Offered within this many metres of the pad, 3D, and taken down past the second. The pad opens at 10 m. */
+  /**
+   * Once she has turned back to the pad (stepPadHold in src/game/padDeploy.ts), offered within this many
+   * metres of it, 3D, and taken down past the second. The pad opens at 10 m.
+   */
   offerRadius: 10,
   withdrawRadius: 13,
   /** Not offered while she goes by faster than this, m/s. */
   offerSpeed: 6,
-  /** After leaving the pad, not offered until she has been this far from it, metres, or a takeoff would bring it up. */
-  armRadius: 4,
   /** Below the pad's top she must be this far out from its middle, metres, or her blades would meet it on the way up. */
   besideRadius: 2,
   /** She crosses to the pad this high over its top, metres: her feet clear of the mast's head. */

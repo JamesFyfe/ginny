@@ -21,10 +21,10 @@ beforeAll(async () => {
 })
 afterAll(() => solids.free())
 
-const free = { pad, allowed: true, low: false, pressed: false, stick: zeroStick, boost: false }
+const free = { pad, allowed: true, returning: true, low: false, pressed: false, stick: zeroStick, boost: false }
 const near = (dx: number, dy: number, dz: number, more: Partial<FlightState> = {}) =>
   createFlightState({ airborne: true, rotorSpeed: 0.85, collective: 0.85, position: { x: pad.x + dx, y: pad.y + dy, z: pad.z + dz }, ...more })
-const flying: AutoLand = { ...noAutoLand, armed: true, active: true }
+const flying: AutoLand = { ...noAutoLand, active: true }
 
 /** Flies it to a stop. `opensAt`: seconds until the pad is out. `drive`: Percy's speed, m/s, for the first two seconds. */
 function land(state: FlightState, { config = calm, opensAt = 0, drive = 0, seconds = 40 } = {}) {
@@ -97,10 +97,8 @@ describe('the automatic landing', () => {
 })
 
 describe('offering it', () => {
-  const armed = { ...noAutoLand, armed: true }
-
   it('comes up close to the pad and starts when pressed', () => {
-    const offered = stepAutoLand(armed, { ...free, state: near(6, 1, 0) })
+    const offered = stepAutoLand(noAutoLand, { ...free, state: near(6, 1, 0) })
     expect(offered).toMatchObject({ offered: true, active: false })
     expect(stepAutoLand(offered, { ...free, state: near(6, 1, 0), pressed: true }).active).toBe(true)
   })
@@ -111,17 +109,10 @@ describe('offering it', () => {
     ['under the pad', { state: near(0.5, -1, 0) }],
     ['going fast', { state: near(6, 1, 0, { velocity: { x: 12, y: 0, z: 0 } }) }],
     ['not allowed', { state: near(6, 1, 0), allowed: false }],
+    ['taking off', { state: near(0, 5, 0), returning: false }],
     ['near the ground', { state: near(6, -1.8, 0), low: true }],
   ])('stays away %s, and a press does nothing', (_, more) => {
-    expect(stepAutoLand(armed, { ...free, pressed: true, ...more })).toMatchObject({ offered: false, active: false })
-  })
-
-  it('does not come up on taking off from the pad, only after going a little way off', () => {
-    let auto = stepAutoLand(armed, { ...free, state: near(0, 0, 0, { airborne: false }) })
-    auto = stepAutoLand(auto, { ...free, state: near(0, 2, 0) })
-    expect(auto.offered).toBe(false)
-    auto = stepAutoLand(auto, { ...free, state: near(0, 5, 0) })
-    expect(auto.offered).toBe(true)
+    expect(stepAutoLand(noAutoLand, { ...free, pressed: true, ...more })).toMatchObject({ offered: false, active: false })
   })
 
   it('gives her back when a control is moved, but not for one still held from before', () => {

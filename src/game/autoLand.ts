@@ -11,8 +11,6 @@ import type { RawStick } from './input.ts'
 import { clamp, type Vec3 } from './vec.ts'
 
 export type AutoLand = {
-  /** She has been away from the pad since she last stood on it. */
-  armed: boolean
   /** The button is up. */
   offered: boolean
   /** It is flying her. */
@@ -23,7 +21,7 @@ export type AutoLand = {
   descending: boolean
 }
 
-export const noAutoLand: AutoLand = { armed: false, offered: false, active: false, released: false, descending: false }
+export const noAutoLand: AutoLand = { offered: false, active: false, released: false, descending: false }
 
 export type AutoLandContext = {
   state: FlightState
@@ -31,6 +29,8 @@ export type AutoLandContext = {
   pad: Vec3
   /** She may use it now: the pad is in use, she has charge, no storm blows, the player has the controls. */
   allowed: boolean
+  /** She has been away from the pad and turned back to it (padHoldsRover in padDeploy.ts), so a takeoff does not bring it up. */
+  returning: boolean
   /** Too close to the ground to offer: F may be taking a sample. */
   low: boolean
   /** The button or its key was pressed. */
@@ -40,28 +40,26 @@ export type AutoLandContext = {
   boost: boolean
 }
 
-export function stepAutoLand(auto: AutoLand, { state, pad, allowed, low, pressed, stick, boost }: AutoLandContext): AutoLand {
+export function stepAutoLand(auto: AutoLand, { state, pad, allowed, returning, low, pressed, stick, boost }: AutoLandContext): AutoLand {
   const across = Math.hypot(state.position.x - pad.x, state.position.z - pad.z)
   const distance = Math.hypot(across, state.position.y - pad.y)
-  const armed = auto.armed ? state.airborne || across > 1 : distance > tuning.armRadius
-  const idle = { ...noAutoLand, armed }
-  if (!allowed || state.crashed) return idle
+  if (!allowed || state.crashed) return noAutoLand
   if (auto.active) {
     // Down: it holds on until the rotors have stopped.
     const parked = !state.airborne && state.rotorSpeed <= 0
     const held = boost || [stick.pitch, stick.roll, stick.yaw, stick.collective].some((value) => Math.abs(value) > tuning.takeOver)
-    if (parked || pressed || (auto.released && held)) return idle
+    if (parked || pressed || (auto.released && held)) return noAutoLand
     const speed = Math.hypot(state.velocity.x, state.velocity.z)
     const descending = auto.descending ? across < tuning.offCentre : across < tuning.centred && speed < tuning.settledSpeed
-    return { ...auto, armed, released: auto.released || !held, descending }
+    return { ...auto, released: auto.released || !held, descending }
   }
   const offered =
-    state.airborne && armed && !low &&
+    state.airborne && returning && !low &&
     distance <= (auto.offered ? tuning.withdrawRadius : tuning.offerRadius) &&
     Math.hypot(state.velocity.x, state.velocity.y, state.velocity.z) <= tuning.offerSpeed &&
     (state.position.y > pad.y || across > tuning.besideRadius)
   // Pressed only counts for a button that was up.
-  return { ...idle, offered, active: offered && auto.offered && pressed }
+  return { ...noAutoLand, offered, active: offered && auto.offered && pressed }
 }
 
 /** The height of whatever is below a point, or null with nothing there (the point is inside a hill). */

@@ -7,7 +7,7 @@ import { missionTuning } from '../config/campaign.ts'
 import { siteById, siteRocks, siteSize } from '../config/sites.ts'
 import { dustDevilTuning } from '../config/urgent.ts'
 import { terrainTuning } from '../config/tuning.ts'
-import { resolveBriefing, roundMissionMetres } from './briefing.ts'
+import { resolveBriefing, roundLiveMetres } from './briefing.ts'
 import { materialById } from './materials.ts'
 import { groundInView } from './groundInView.ts'
 import { craterPartAt, craterParts, type CraterPart } from './map.ts'
@@ -1187,7 +1187,7 @@ export function shotDistance(shot: ShotDef, ctx: Pick<ShutterContext, 'x' | 'z' 
 
 // A shutter miss should not reveal the centre of the search to the metre.
 function missionDistance(distance: number): string {
-  return `${roundMissionMetres(distance) ?? '<50'} m`
+  return `${roundLiveMetres(distance) ?? '<25'} m`
 }
 
 function metres(value: number): string {
@@ -1387,6 +1387,40 @@ export function craterPartInView(view: CameraView | undefined): { part: CraterPa
   const found = ground && part ? { part, metres: ground.metres } : null
   lastPart = { view: { ...view }, found }
   return found
+}
+
+/** The top, middle and foot of each part of the crater's edge, every few metres round it. */
+let partPoints: Record<CraterPart, { x: number; z: number }[]> | undefined
+
+function craterPartPoints(part: CraterPart): readonly { x: number; z: number }[] {
+  if (partPoints) return partPoints[part]
+  partPoints = { cliff: [], talus: [], slope: [] }
+  const { at, radius } = terrainTuning.map.quarry
+  const spokes = 180
+  for (let i = 0; i < spokes; i += 1) {
+    const angle = (i / spokes) * Math.PI * 2
+    const bands: Record<CraterPart, { x: number; z: number }[]> = { cliff: [], talus: [], slope: [] }
+    for (let r = radius * 1.5; r > 1; r -= 1) {
+      const point = { x: at[0] + Math.cos(angle) * r, z: -at[1] + Math.sin(angle) * r }
+      const on = craterPartAt(point.x, point.z, terrainTuning.map)
+      if (on) bands[on].push(point)
+    }
+    for (const name of craterParts) {
+      const band = bands[name]
+      if (band.length > 0) partPoints[name].push(band[0], band[band.length >> 1], band[band.length - 1])
+    }
+  }
+  return partPoints[part]
+}
+
+/** The nearest stretch of a part of the crater's edge to (x, z): any of it will do. */
+export function nearestCraterPart(part: CraterPart, x: number, z: number): { x: number; z: number; metres: number } | null {
+  let best: { x: number; z: number; metres: number } | null = null
+  for (const point of craterPartPoints(part)) {
+    const metres = Math.hypot(point.x - x, point.z - z)
+    if (!best || metres < best.metres) best = { ...point, metres }
+  }
+  return best
 }
 
 /** The middle of the picture is on the wanted part of the crater's edge, within reach. */

@@ -19,9 +19,9 @@
     "why": "Two dark lines wind across the sand ahead. What left those marks?",
     "learned": "They're dust devil tracks. Spinning columns of air lifted the pale surface dust and exposed the darker sand underneath."
   },
-  "backup-cell": {
-    "why": "Percy packed a spare battery cell. With a little more charge, Ginny can explore farther from the pad.",
-    "learned": "The spare adds 2 Wh per charge. Percy's workshop can build more parts from the samples Ginny brings back."
+  "fit-scanner": {
+    "why": "Percy packed a scanner that picks out useful ground from the air. With it, Ginny can find samples faster.",
+    "learned": "The scanner reaches 100 m. Percy's workshop can build more parts from the samples Ginny brings back."
   },
   "basalt-sand": {
     "why": "Percy's workshop can turn local rock into parts. Let's see what we can make from the black sand on the flats.",

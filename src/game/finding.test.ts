@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
+import { mapLayout } from '../config/map.ts'
 import { sites } from '../config/sites.ts'
-import { formatBriefingDist, formatCompassDist, insideSearchArea, roundMissionMetres, searchAreaFor, searchMark } from './finding.ts'
+import { missionById, missions } from './mission.ts'
+import { missionMarks, formatBriefingDist, formatCompassDist, insideSearchArea, roundMissionMetres, searchAreaFor, searchMark } from './finding.ts'
 import type { ShotDef } from './mission.ts'
 import { trackForSite } from './siteGround.ts'
 
@@ -19,11 +21,14 @@ describe('coarse mission distance', () => {
     expect(roundMissionMetres(1240)).toBe(1200)
   })
 
-  it('formats briefing and compass text from the same steps', () => {
+  it('formats briefing text, and live text that counts on down to 25 m', () => {
     expect(formatBriefingDist(40)).toBe('<50 metres')
     expect(formatBriefingDist(63)).toBe('50 metres')
     expect(formatBriefingDist(436)).toBe('400 metres')
-    expect(formatCompassDist(40)).toBe('<50')
+    expect(formatCompassDist(24.9)).toBe('<25 m')
+    expect(formatCompassDist(25)).toBe('25 m')
+    expect(formatCompassDist(42)).toBe('40 m')
+    expect(formatCompassDist(49.9)).toBe('50 m')
     expect(formatCompassDist(80)).toBe('100 m')
     expect(formatCompassDist(1240)).toBe('1.2 km')
   })
@@ -84,5 +89,29 @@ describe('search area', () => {
   it('honours an optional searchRadius override', () => {
     const shot: ShotDef = { label: 'Land', site: 'first-hop', radius: 3, landed: true, arrive: true, bytes: 0 }
     expect(searchAreaFor(shot, 80)?.radius).toBe(80)
+  })
+})
+
+describe('compass marks for steps in any order', () => {
+  const marks = (id: string, taken: number[], x: number, z: number) => {
+    const def = missionById(missions, id)!
+    return missionMarks(def, { id, status: 'active', taken, availableAt: 0 }, x, z)
+  }
+
+  it('has one for each line left in the sand, to its nearest point, until close', () => {
+    expect(marks('ventifacts', [], 0, 0)).toHaveLength(2)
+    expect(marks('ventifacts', [0], 0, 0)).toHaveLength(1)
+    const [end] = trackForSite('tracks-1')!
+    expect(marks('ventifacts', [1], end.x, end.z)).toEqual([])
+  })
+
+  it("has one for each part of the crater's edge, from inside the crater too", () => {
+    const { at } = mapLayout.quarry
+    expect(marks('wall-strata', [], at[0], -at[1])).toHaveLength(3)
+    expect(marks('wall-strata', [0, 2], at[0], -at[1])).toHaveLength(1)
+  })
+
+  it('keeps one, for the next step, when the order matters', () => {
+    expect(marks('stair-scout', [], 0, 0)).toHaveLength(1)
   })
 })

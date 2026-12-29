@@ -7,7 +7,7 @@ import { roverPose } from '../game/rover.ts'
 import type { HudState } from './hud.ts'
 import type { Readout } from './workReadout.ts'
 
-const exactWithin = 20
+const exactWithin = 25
 
 /** The board's reading for dust being cleared: how far, then how high, then how much is gone. */
 export function clearReadout(def: MissionDef, index: number, hud: HudState, live: Campaign): Readout {
@@ -16,9 +16,8 @@ export function clearReadout(def: MissionDef, index: number, hud: HudState, live
   if (!target || hud.crashed) return undefined
   const distance = Math.hypot(hud.craftX - target.x, hud.craftZ - target.z)
   if (distance > (shot.radius ?? 0)) {
-    const coarse = formatCompassDist(distance)
     // Beside it a few metres decide it, so the last of the way reads exactly.
-    const text = distance < exactWithin ? `${Math.ceil(distance)} m` : coarse === '<50' ? '<50 m' : coarse
+    const text = distance < exactWithin ? `${Math.ceil(distance)} m` : formatCompassDist(distance)
     return { text: `${text} ${compassPoint(bearingTo(hud.craftX, hud.craftZ, target.x, target.z))}`, good: false }
   }
   if (!hud.airborne) return { text: 'Lift off', good: false }

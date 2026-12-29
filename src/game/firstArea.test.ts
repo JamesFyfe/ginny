@@ -18,7 +18,7 @@ import { availableUpgrades, buyCheck, buyUpgrade, powerFor, upgrades } from './u
 import { terrainHeight } from './terrain.ts'
 
 const beside = 4
-const padChain = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'backup-cell', 'basalt-sand'] as const
+const padChain = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'fit-scanner', 'basalt-sand'] as const
 /** The flying lessons: small pay, before the workshop tutorial and the first sample. */
 const lessons = padChain.slice(0, 4)
 
@@ -149,9 +149,9 @@ describe('first area playthrough', () => {
     expect(missionById(missions, 'first-hop')?.requires).toEqual(['five-metre-hop'])
     expect(missionById(missions, 'land-on-pad')?.requires).toEqual(['first-hop'])
     expect(missionById(missions, 'ventifacts')?.requires).toEqual(['land-on-pad'])
-    expect(missionById(missions, 'backup-cell')?.requires).toEqual(['ventifacts'])
-    expect(missionById(missions, 'basalt-sand')?.requires).toEqual(['backup-cell'])
-    expect(missionById(missions, 'backup-cell')?.insight).toBe(0)
+    expect(missionById(missions, 'fit-scanner')?.requires).toEqual(['ventifacts'])
+    expect(missionById(missions, 'basalt-sand')?.requires).toEqual(['fit-scanner'])
+    expect(missionById(missions, 'fit-scanner')?.insight).toBe(0)
     const hill = sites['first-hop']
     expect(terrainHeight(hill.x, hill.z, terrainTuning)).toBeGreaterThan(5)
   })
@@ -178,8 +178,8 @@ describe('first area playthrough', () => {
   it('runs from the pad to the rover leaving for the hills', () => {
     let game = createCampaign()
     for (const id of padChain.slice(0, 6)) game = fly(game, id)
-    // The workshop tutorial fitted the backup cell; the basalt sand needs the scoop.
-    expect(game.owned).toEqual(['backup-cell'])
+    // The workshop tutorial fitted the scanner; the basalt sand needs the scoop.
+    expect(game.owned).toEqual(['scanner-1'])
     expect(status(game, 'basalt-sand')).toBe('locked')
     const scoop = upgrades.find((upgrade) => upgrade.id === 'scoop-1')!
     expect(game.insight).toBeGreaterThanOrEqual(scoop.cost)

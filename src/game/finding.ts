@@ -6,10 +6,12 @@ import { bearingTo } from './compass.ts'
 import { findingTuning } from '../config/finding.ts'
 import { mapLayout, plan } from '../config/map.ts'
 import { siteById, siteSize } from '../config/sites.ts'
-import { formatBriefingDist, roundMissionMetres } from './briefing.ts'
+import { formatBriefingDist, roundLiveMetres, roundMissionMetres } from './briefing.ts'
 import {
+  nearestCraterPart,
   openShots,
   roverSite,
+  shotTarget,
   type MissionDef,
   type MissionState,
   type ShotDef,
@@ -21,10 +23,10 @@ export { formatBriefingDist, roundMissionMetres }
 
 export type SearchArea = { x: number; z: number; radius: number }
 
-/** Compass legend: `<50`, `50 m`, `1.2 km`. */
+/** Live distances on the compass and the board: `<25 m`, `35 m`, `50 m`, `1.2 km`. */
 export function formatCompassDist(metres: number): string {
-  const rounded = roundMissionMetres(metres)
-  if (rounded == null) return '<50'
+  const rounded = roundLiveMetres(metres)
+  if (rounded == null) return '<25 m'
   return rounded >= 1000 ? `${(rounded / 1000).toFixed(1)} km` : `${rounded} m`
 }
 
@@ -66,10 +68,18 @@ export function searchAreaFor(shot: ShotDef, overrideRadius?: number): SearchAre
   return { x: site.x, z: site.z, radius }
 }
 
-/** Search area for the board's next open shot, shared by map and compass. */
-export function focusedSearchArea(def: MissionDef, state: MissionState): SearchArea | null {
-  const index = openShots(def, state)[0]
-  return index == null ? null : searchAreaFor(def.shots[index], def.searchRadius)
+/**
+ * Search areas for the shots open now, shared by map and compass: one for an ordered
+ * mission, every place left when the steps can be done in any order. Steps at the same
+ * place share one.
+ */
+export function focusedSearchAreas(def: MissionDef, state: MissionState): SearchArea[] {
+  const areas: SearchArea[] = []
+  for (const index of openShots(def, state)) {
+    const area = searchAreaFor(def.shots[index], def.searchRadius)
+    if (area && !areas.some((other) => other.x === area.x && other.z === area.z)) areas.push(area)
+  }
+  return areas
 }
 
 /**
@@ -81,4 +91,21 @@ export function focusedSearchArea(def: MissionDef, state: MissionState): SearchA
 export function searchMark(x: number, z: number, area: SearchArea | null) {
   if (!area || insideSearchArea(x, z, area)) return null
   return { bearing: bearingTo(x, z, area.x, area.z), metres: Math.hypot(area.x - x, area.z - z) }
+}
+
+/**
+ * The compass's mission ticks from (x, z). An ordered mission has one, for its search area.
+ * When the steps can be done in any order, each one left has its own, on the spot the
+ * board measures its distance to, until that is within 25 m. Percy and the dust devil have
+ * marks of their own.
+ */
+export function missionMarks(def: MissionDef, state: MissionState, x: number, z: number): { bearing: number; metres: number }[] {
+  if (def.ordered) return focusedSearchAreas(def, state).flatMap((area) => searchMark(x, z, area) ?? [])
+  return openShots(def, state).flatMap((index) => {
+    const shot = def.shots[index]
+    const fixed = shot.site && shot.site !== roverSite && shot.frame !== roverSite
+    const at = shot.part ? nearestCraterPart(shot.part, x, z) : fixed ? shotTarget(shot, { x, z }, undefined, { x, z }) : null
+    const metres = at ? Math.hypot(at.x - x, at.z - z) : 0
+    return at && roundLiveMetres(metres) != null ? [{ bearing: bearingTo(x, z, at.x, at.z), metres }] : []
+  })
 }

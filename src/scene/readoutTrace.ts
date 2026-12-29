@@ -23,8 +23,7 @@ export function traceReadout(def: MissionDef, index: number, hud: HudState, live
     // Where the briefing sends her, until something is read; then back to the survey.
     const begun = (live.surveys?.[survey.def.id]?.stations.length ?? 0) > 0
     const to = begun ? survey.centre : (siteById(shot.site ?? '') ?? survey.centre)
-    const coarse = formatCompassDist(Math.hypot(to.x - x, to.z - z))
-    return { text: `${coarse === '<50' ? '<50 m' : coarse} ${compassPoint(bearingTo(x, z, to.x, to.z))}`, good: false }
+    return { text: `${formatCompassDist(Math.hypot(to.x - x, to.z - z))} ${compassPoint(bearingTo(x, z, to.x, to.z))}`, good: false }
   }
   if (!hud.airborne) return { text: 'Lift off', good: false }
   const { sight } = radarSight(survey, shot, radarStand(x, z, hud.agl), hud.speed)

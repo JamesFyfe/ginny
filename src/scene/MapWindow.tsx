@@ -5,7 +5,7 @@ import { exploreTuning, mapImageTuning } from '../config/exploration.ts'
 import { inputTuning } from '../config/tuning.ts'
 import { mapLabels, mapLayout, plan, routeStops, type PlanPoint } from '../config/map.ts'
 import { exploreGrid, exploredShare, isExplored } from '../game/explored.ts'
-import { focusedSearchArea } from '../game/finding.ts'
+import { focusedSearchAreas } from '../game/finding.ts'
 import { focusedMission, missions } from '../game/mission.ts'
 import { mapFromGamepad } from '../game/input.ts'
 import { toneBearings } from '../game/toneBearings.ts'
@@ -289,8 +289,7 @@ function MapCanvas() {
       // No circle and no centre pip: the player still has to look.
       const open = focusedMission(live.missions, missions, live.focus)
       const percy = roverPose(live.rover)
-      const area = open ? focusedSearchArea(open.def, open.state) : null
-      if (area) {
+      for (const area of open ? focusedSearchAreas(open.def, open.state) : []) {
         const p = toScreen(area.x, area.z)
         const size = Math.max(12, area.radius * v.scale)
         // Over a soft dark patch, or the orange is lost on the orange ground.

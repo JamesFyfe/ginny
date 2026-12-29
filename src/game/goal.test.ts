@@ -9,7 +9,7 @@ const flats: Campaign = {
   ...createCampaign(),
   owned: ['scoop-1', 'backup-cell', 'scanner-1', 'sample-box-1'],
   missions: createCampaign().missions.map((state) =>
-    ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'backup-cell', 'basalt-sand'].includes(state.id)
+    ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'fit-scanner', 'basalt-sand'].includes(state.id)
       ? { ...state, status: 'complete' as const }
       : state,
   ),

@@ -40,8 +40,7 @@ function away(live: Campaign, hud: HudState, shot: ShotDef): string | null {
   if (!target) return null
   const metres = Math.hypot(ctx.x - target.x, ctx.z - target.z)
   if (metres <= (shotRadius(shot, ctx.radiusScale) ?? Infinity)) return null
-  const distance = formatCompassDist(metres)
-  return `${distance === '<50' ? '<50 m' : distance} ${compassPoint(bearingTo(ctx.x, ctx.z, target.x, target.z))}`
+  return `${formatCompassDist(metres)} ${compassPoint(bearingTo(ctx.x, ctx.z, target.x, target.z))}`
 }
 
 /** The board's reading for a clip: what is in the way, then the key, then the seconds held. */

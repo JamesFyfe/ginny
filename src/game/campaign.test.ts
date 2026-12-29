@@ -227,8 +227,8 @@ describe('missions in general', () => {
   it('pays a survey only when the last of its files reaches the rover', () => {
     let campaign = tracksReady()
     expect(status(campaign, 'ventifacts')).toBe('available')
-    // Out of order: just a picture, counted for nothing.
-    expect(takePhoto(campaign, over('tracks-2')).files).toEqual([])
+    // Either line first.
+    expect(takePhoto(campaign, over('tracks-2')).missions.find((mission) => mission.id === 'ventifacts')?.taken).toEqual([1])
     // Beyond the reach for a subject that size: the hint says why, for the mission it was lined up for.
     const far = takePhoto(campaign, over('tracks-1', 125))
     expect(far.files).toEqual([])
@@ -258,7 +258,7 @@ describe('missions in general', () => {
   it('keeps the current mission\'s pictures and will not focus a locked one', () => {
     let campaign = takePhoto(tracksReady(), over('tracks-1'))
     expect(status(campaign, 'ventifacts')).toBe('active')
-    expect(focusMission(campaign, 'backup-cell')).toBe(campaign)
+    expect(focusMission(campaign, 'fit-scanner')).toBe(campaign)
     expect(campaign.missions.find((mission) => mission.id === 'ventifacts')?.taken).toEqual([0])
     expect(focusMission(campaign, 'float-rock')).toBe(campaign)
   })
@@ -267,7 +267,7 @@ describe('missions in general', () => {
     const campaign = tracksReady()
     const shot = takePhoto(campaign, over('tracks-1'))
     expect(status(shot, 'ventifacts')).toBe('active')
-    expect(status(shot, 'backup-cell')).toBe('locked')
+    expect(status(shot, 'fit-scanner')).toBe('locked')
   })
 
   it("opens the next chain mission when the rover arrives, and upgrade missions once they are owned", () => {
@@ -278,13 +278,13 @@ describe('missions in general', () => {
       'land-on-pad',
       'ventifacts',
     ])
-    // The tutorial completes once the backup cell is fitted.
-    expect(status(padDone, 'backup-cell')).toBe('available')
-    const fitted = stepCampaign({ ...padDone, owned: ['backup-cell'] }, tick(1))
-    expect(status(fitted, 'backup-cell')).toBe('complete')
+    // The tutorial completes once the scanner is fitted.
+    expect(status(padDone, 'fit-scanner')).toBe('available')
+    const fitted = stepCampaign({ ...padDone, owned: ['scanner-1'] }, tick(1))
+    expect(status(fitted, 'fit-scanner')).toBe('complete')
     // The basalt sand needs the scoop.
     expect(status(fitted, 'basalt-sand')).toBe('locked')
-    const scoop = stepCampaign({ ...fitted, owned: ['backup-cell', 'scoop-1'] }, tick(1))
+    const scoop = stepCampaign({ ...fitted, owned: ['scanner-1', 'scoop-1'] }, tick(1))
     expect(status(scoop, 'basalt-sand')).toBe('available')
     const sanded = withComplete(scoop, ['basalt-sand'])
     // Everything on the flats waits for Percy there, then follows the scouting, one at a time.

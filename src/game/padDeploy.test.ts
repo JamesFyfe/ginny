@@ -45,7 +45,7 @@ describe("Percy's deck pad deploy", () => {
     hold = stepPadHold(hold, { distance: 8, grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(false)
     hold = stepPadHold(hold, { distance: padDeployTuning.holdLeaveRadius + 1, grounded: false, deploy: open })
-    expect(hold.away).toBe(true)
+    expect(hold.farthest).toBe(padDeployTuning.holdLeaveRadius + 1)
     expect(padHoldsRover(hold)).toBe(false)
     hold = stepPadHold(hold, { distance: 9, grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(false)
@@ -53,12 +53,25 @@ describe("Percy's deck pad deploy", () => {
     expect(padHoldsRover(hold)).toBe(true)
     hold = stepPadHold(hold, { distance: 8, grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(true)
-    hold = stepPadHold(hold, { distance: 4, grounded: true, deploy: open })
+    hold = stepPadHold(hold, { distance: 0.2, grounded: true, deploy: open })
     expect(padHoldsRover(hold)).toBe(false)
     hold = stepPadHold(hold, { distance: 2, grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(false)
-    hold = stepPadHold({ away: true, holding: true }, { distance: padDeployTuning.stowRadius, grounded: false, deploy: open })
+    hold = stepPadHold({ farthest: 50, holding: true }, { distance: padDeployTuning.stowRadius, grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(false)
+  })
+
+  it('holds for her sooner when she turns back before going far, at half the way she went', () => {
+    const open: PadDeploy = { share: 1, opening: true }
+    const fly = (...distances: number[]) =>
+      distances.reduce((hold, distance) => stepPadHold(hold, { distance, grounded: false, deploy: open }), initialPadHold(0, true))
+    // Taking off and hovering close by is no return.
+    expect(padHoldsRover(fly(1, 3, 1))).toBe(false)
+    expect(padHoldsRover(fly(2, 6, 3.5))).toBe(false)
+    expect(padHoldsRover(fly(2, 6, 3))).toBe(true)
+    expect(padHoldsRover(fly(4, 2))).toBe(true)
+    // Once it holds, it does not let go for a little drift outwards.
+    expect(padHoldsRover(fly(6, 3, 7))).toBe(true)
   })
 
   it('is open at once whenever she is over it, as after a restart', () => {
@@ -74,7 +87,7 @@ describe("Percy's deck pad deploy", () => {
     }
     // Near, over it, any time: folded, not landable, and Percy does not hold for it.
     let d = initialPadDeploy({ distance: 2, overPad: false, locked: true })
-    let hold: PadHold = { away: true, holding: false }
+    let hold: PadHold = { farthest: 50, holding: false }
     for (let t = 0; t < 10; t += 0.1) {
       d = stepPadDeploy(d, { distance: 1, overPad: t > 5, locked: true, dt: 0.1 })
       hold = stepPadHold(hold, { distance: 1, grounded: false, deploy: d })

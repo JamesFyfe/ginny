@@ -20,6 +20,7 @@ import {
   dustDevilFrame,
   earthFrame,
   craterPartInView,
+  nearestCraterPart,
   judgeFrame,
   judgeShot,
   judgeSide,
@@ -581,14 +582,18 @@ function checklist(
   const next = steps.findIndex((step) => !step.done)
   const current = steps[next]
   if (current && !current.done && current.key.startsWith('shot-')) {
-    const index = Number(current.key.slice(5))
-    if (open.has(index)) current.value = shotReadout(def.shots[index]!, hud, rover, live) ?? workReadout(def, index, hud, live)
-    // Any order round the crater: the reading goes on the part she is looking at.
-    const seen = def.shots[index].part && hud.cameraMode === 'drone' ? craterPartInView(hud.view ?? undefined)?.part : undefined
-    const looking = seen ? def.shots.findIndex((shot, i) => shot.part === seen && open.has(i)) : -1
-    if (looking >= 0 && looking !== index) {
-      current.value = undefined
-      steps[looking].value = shotReadout(def.shots[looking], hud, rover, live)
+    // Any order: every step left has its own reading. The shots are the first steps, in order.
+    for (const index of open) {
+      steps[index].value = shotReadout(def.shots[index], hud, rover, live) ?? workReadout(def, index, hud, live)
+    }
+    // Round the crater, what to do goes on the part she is looking at. The others only say how far.
+    const parts = [...open].filter((index) => def.shots[index].part)
+    if (parts.length > 0 && !hud.crashed) {
+      const seen = hud.cameraMode === 'drone' ? craterPartInView(hud.view ?? undefined)?.part : undefined
+      const looking = parts.find((index) => def.shots[index].part === seen) ?? parts[0]
+      for (const index of parts) {
+        if (index !== looking) steps[index].value = partDistance(def.shots[index], hud)?.value
+      }
     }
   } else if (current?.key === 'hand-over') {
     const text = !canCollect(live) ? 'Make room (R)' : !hud.onPad ? 'Land on pad' : hud.rotor > 0 ? 'Stop rotors' : 'Arm is busy'
@@ -655,6 +660,14 @@ function bandText(shot: ShotDef): string {
   return ''
 }
 
+/** How far off and which way the nearest stretch of a part of the crater's edge is. */
+function partDistance(shot: ShotDef, hud: HudState): { metres: number; value: Step['value'] } | null {
+  const at = shot.part ? nearestCraterPart(shot.part, hud.craftX, hud.craftZ) : null
+  if (!at) return null
+  const heading = compassPoint(bearingTo(hud.craftX, hud.craftZ, at.x, at.z))
+  return { metres: at.metres, value: { text: `${formatCompassDist(at.metres)} ${heading}`, good: false } }
+}
+
 /** Live reading for the shot being lined up: the first condition not yet met, else ready. */
 function shotReadout(
   shot: ShotDef,
@@ -672,9 +685,8 @@ function shotReadout(
   const scale = zoomReachScale(clampZoom(hud.view?.zoom ?? 1, maxZoomFor(live.owned)))
   const radius = rendezvous ? shot.radius : shotRadius(shot, scale)
   const distance = target ? Math.hypot(hud.craftX - target.x, hud.craftZ - target.z) : 0
-  const coarse = formatCompassDist(distance)
   const heading = target ? ` ${compassPoint(bearingTo(hud.craftX, hud.craftZ, target.x, target.z))}` : ''
-  const away = coarse === '<50' ? `<50 m${heading}` : `${coarse}${heading}`
+  const away = `${formatCompassDist(distance)}${heading}`
   // Any patch of the mission's material counts, and finding one is the player's job.
   if (shot.patch !== undefined && shot.sample && depositUnder(live, hud.craftX, hud.craftZ)?.material !== shot.patch) {
     return { text: scanRangeFor(live.owned) > 0 ? 'G' : 'Find a patch', good: false }
@@ -725,6 +737,8 @@ function shotReadout(
   }
   if (shot.part) {
     if (hud.crashed) return undefined
+    const nearest = partDistance(shot, hud)
+    if (nearest && nearest.metres > (radius ?? 0)) return nearest.value
     if (hud.cameraMode !== 'drone') return { text: 'C', good: false }
     const seen = craterPartInView(hud.view ?? undefined)
     if (seen?.part !== shot.part) return { text: 'Aim at it', good: false }

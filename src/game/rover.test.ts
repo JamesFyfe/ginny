@@ -236,7 +236,7 @@ describe('departure gate', () => {
   })
 
   it('drives on from the flats during its missions, once the pad leg is done', () => {
-    const pad = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'backup-cell']
+    const pad = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'fit-scanner']
     expect(departureReady(1, done(pad))).toBe(false)
     expect(departureReady(1, done([...pad, 'basalt-sand']))).toBe(true)
   })
@@ -979,7 +979,7 @@ describe('mission hold and pace', () => {
 
   it('keeps one long step and many short frames on the same timed drive', () => {
     const now = at(1, 10)
-    const missions = drivingMission('backup-cell', now)
+    const missions = drivingMission('fit-scanner', now)
     const start: RoverState = { distance: holdDistance(0, percyHolds.ventifacts.at!), stop: 0, science: 0 }
     const plan = roverDrivePlan(start, missions, now)
     const long = stepRover(start, 3000, now, true, Infinity, roverRoute, roverTuning, timeTuning, plan).rover

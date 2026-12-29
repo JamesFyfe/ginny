@@ -6,8 +6,8 @@ import { keepFlightKeys } from './ui.ts'
 
 /**
  * The automatic landing's button, top middle: up while Ginny flies close to Percy's pad
- * (src/game/autoLand.ts). F or a click starts it. While it flies the same card stops it,
- * as does any flight control.
+ * and has turned back to it (src/game/autoLand.ts). F or a click starts it. While it flies the
+ * card lights up and stops it, as does any flight control.
  */
 export function AutoLandPrompt() {
   const state = useFlightHud((hud) => hud.autoLand)
@@ -24,10 +24,11 @@ export function AutoLandPrompt() {
     >
       <span className="land-target" aria-hidden="true" />
       <span className="sleep-card-lines">
-        <span className="sleep-card-action">{landing ? "Landing on Percy's pad" : "Land on Percy's pad"}</span>
-        {landing ? <span className="sleep-card-note">Use any flight control to take over</span> : null}
+        {landing ? <span className="land-card-status">Auto landing</span> : <span className="sleep-card-action">Land on Percy's pad</span>}
+        {landing ? <span className="sleep-card-note">Hands off the controls. Move any to take over.</span> : null}
       </span>
       <Key k="F" className="sleep-card-key" />
+      {landing ? <span className="land-card-run" aria-hidden="true" /> : null}
     </button>
   )
 }

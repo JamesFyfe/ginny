@@ -3,7 +3,7 @@ import { timeTuning } from '../config/time.ts'
 import { cargoTuning, winchTuning } from '../config/winch.ts'
 import { panelFactor } from '../game/dust.ts'
 import { batteryFraction, chargeRateWatts } from '../game/power.ts'
-import { focusedSearchArea, searchMark } from '../game/finding.ts'
+import { missionMarks } from '../game/finding.ts'
 import { focusedMission, missions } from '../game/mission.ts'
 import { roverActivity, roverParkEtaSeconds, roverPose } from '../game/rover.ts'
 import { roverScienceText } from '../config/rover.ts'
@@ -153,7 +153,7 @@ export function Hud() {
         craftHeadingDeg={hud.headingDeg}
         percy={percy}
         devil={devilMark(dustDevilAt(live.missions, live.absSeconds), hud.craftX, hud.craftZ)}
-        mission={missionMark(live, hud.craftX, hud.craftZ)}
+        missions={boardMarks(live, hud.craftX, hud.craftZ)}
         scans={scanCompassMarks(scan, live, hud.craftX, hud.craftZ)}
         waypoints={waypointMarks(live, hud.craftX, hud.craftZ)}
         wind={airNow(storm, devilAirAt(live.missions, live.absSeconds, { x: hud.craftX, z: hud.craftZ }))}
@@ -234,10 +234,10 @@ function sampleLines(live: Campaign) {
   )
 }
 
-/** The next place the board's mission needs Ginny, or null when it has none or she is already in the search area. */
-function missionMark(live: Campaign, x: number, z: number): CompassMark | null {
+/** The places the board's mission needs Ginny next. */
+function boardMarks(live: Campaign, x: number, z: number): CompassMark[] {
   const open = focusedMission(live.missions, missions, live.focus)
-  return open ? searchMark(x, z, focusedSearchArea(open.def, open.state)) : null
+  return open ? missionMarks(open.def, open.state, x, z) : []
 }
 
 /**

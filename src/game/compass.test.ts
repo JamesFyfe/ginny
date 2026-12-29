@@ -29,7 +29,8 @@ describe('compass headings', () => {
 
   it('shows mission distance on the same coarse steps as the briefing', () => {
     expect(roundMissionMetres(49)).toBeNull()
-    expect(formatCompassDist(49)).toBe('<50')
+    expect(formatCompassDist(24)).toBe('<25 m')
+    expect(formatCompassDist(38)).toBe('40 m')
     expect(formatCompassDist(63)).toBe('50 m')
     expect(formatCompassDist(275)).toBe('300 m')
     expect(formatCompassDist(436)).toBe('400 m')

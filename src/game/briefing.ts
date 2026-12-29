@@ -12,7 +12,7 @@
  *
  * `{devil}` is not filled in here: the dust devil moves (devilBriefing in dustDevil.ts).
  *
- * Distances match the compass: nearest 100 m above 300 m, nearest 50 m from
+ * Distances are coarse: nearest 100 m above 300 m, nearest 50 m from
  * 50–300 m, and `<50 metres` inside 50 m. Direction is an eight-point compass word.
  */
 import { holdPoint } from '../config/holds.ts'
@@ -48,6 +48,15 @@ export function roundMissionMetres(metres: number): number | null {
   if (metres < 50) return null
   if (metres <= 300) return Math.max(50, Math.round(metres / 50) * 50)
   return Math.round(metres / 100) * 100
+}
+
+/**
+ * The same steps for a live reading, which keeps counting on the way in: nearest 5 m from
+ * 25–50 m, and null only inside 25 m (shown as `<25 m`).
+ */
+export function roundLiveMetres(metres: number): number | null {
+  if (metres < 25) return null
+  return roundMissionMetres(metres) ?? Math.round(metres / 5) * 5
 }
 
 /** Briefing `{dist}` text: `<50 metres`, `50 metres`, `400 metres`. */

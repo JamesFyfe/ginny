@@ -32,8 +32,8 @@
     "part": "scanner",
     "description": "Press G to scan within 100 m. Follow Percy's clues to unknown deposits. Known materials show their names and colours.",
     "cost": 5,
-    "after": "backup-cell",
-    "howTo": "Resource scanner fitted. Press G to scan within {range}. Ginny needs a clear line of sight. A faint dotted circle marks an unknown deposit Percy has noticed. Bring back a sample to learn its name. Known deposits also show on the compass. In the onboard camera, press T near a label to keep a waypoint.",
+    "after": "ventifacts",
+    "howTo": "Resource scanner fitted. Press G to scan within {range}. Ginny needs a clear line of sight. A faint dotted circle marks an unknown deposit Percy has noticed. Bring back a sample to learn its name. Every deposit it finds shows on the compass for 30 seconds. In the onboard camera, press T near a label to keep it marked.",
     "effects": {
       "scanRange": 100,
       "massKg": 0.005

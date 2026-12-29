@@ -17,7 +17,7 @@ const realMinute = 60 * rate
 const d = roverRoute.stopDistances
 
 const legs: readonly (readonly string[])[] = [
-  ['ventifacts', 'backup-cell', 'basalt-sand'],
+  ['ventifacts', 'fit-scanner', 'basalt-sand'],
   ['spherule-patch', 'route-bend', 'float-rock', 'rounded-pebbles'],
   ['butte-lookout'],
 ]

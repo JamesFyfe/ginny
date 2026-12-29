@@ -86,10 +86,10 @@ describe('jumping to a mission (sandbox)', () => {
   })
 
   it('takes off a part the mission is to fit, so it is not done on arrival', () => {
-    expect(end.owned).toContain('backup-cell')
-    const back = jumpToMission(end, 'backup-cell')
-    expect(back.owned).not.toContain('backup-cell')
-    expect(status(tick(tick(back)), 'backup-cell')).toBe('available')
+    expect(end.owned).toContain('scanner-1')
+    const back = jumpToMission(end, 'fit-scanner')
+    expect(back.owned).not.toContain('scanner-1')
+    expect(status(tick(tick(back)), 'fit-scanner')).toBe('available')
   })
 
   it('starts Ginny on the pad, or beside Percy while the pad is still to be learned', () => {

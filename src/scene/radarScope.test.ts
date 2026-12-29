@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { missionById, missions } from '../game/mission.ts'
-import { focusedSearchArea } from '../game/finding.ts'
+import { focusedSearchAreas } from '../game/finding.ts'
 import { createCampaign, stepCampaign, type Campaign } from '../game/campaign.ts'
 import { surveyById } from '../game/survey.ts'
 import { useFlightHud, type HudState } from './hud.ts'
@@ -63,7 +63,7 @@ describe('the radar panel', () => {
   })
 
   it('searches the whole survey on the map and the compass', () => {
-    const area = focusedSearchArea(def, board('polygons').missions.find((state) => state.id === 'polygons')!)!
+    const area = focusedSearchAreas(def, board('polygons').missions.find((state) => state.id === 'polygons')!)[0]
     for (const station of ice.stations) expect(Math.hypot(station.x - area.x, station.z - area.z)).toBeLessThan(area.radius)
     expect(area.radius).toBeLessThan(110)
   })

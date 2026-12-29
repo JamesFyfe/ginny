@@ -74,9 +74,9 @@ Only a mission's sample is analysed after the hand-over (`missionTuning.analysis
 
 In the drone camera, **T** sets a waypoint where the camera points (up to 2 km, at most 3 at once). Coloured diamonds mark waypoints in both chase and drone views. Aim at a patch or up to 3 m past its edge to tag the deposit. It must be in sight and close enough to tag, or have a live scan label. Zoom extends the camera's tagging range. A tag on an unfamiliar patch reads **Unknown deposit** until Percy identifies the material. The tag itself gives the scanner no new information. T on a waypoint, or a click on it on the map, removes it. Taking the last sample removes the tag too.
 
-**G** scans in line of sight. Unfamiliar materials stay hidden until Percy notices them. A clue from Percy gives matching patches a faint neutral dotted outline, a tick and **Unknown deposit**. These have no automatic map or compass markers. See [Discovering a material](missions.md#discovering-a-material).
+**G** scans in line of sight. Unfamiliar materials stay hidden until Percy notices them. A clue from Percy gives matching patches a faint neutral dotted outline, a tick and **Unknown deposit**. Each has a grey compass ring while highlighted, and no map marker. See [Discovering a material](missions.md#discovering-a-material).
 
-Once Percy identifies a sample, the outlines and ticks use the material’s scan colour. Each named patch has a matching compass ring while highlighted. The priority patch stays highlighted longer and appears on the map if known. A tag replaces the ring with a waypoint that stays after the scan fades. The [Long-range scanner](upgrades.md#resource-scanner) also outlines known deposits in camera range.
+Once Percy identifies a sample, the outlines and ticks use the material’s scan colour. Each named patch has a matching compass ring while highlighted. The priority patch appears on the map if known. A tag replaces the ring with a waypoint, and the patch stays highlighted after the scan fades. The [Long-range scanner](upgrades.md#resource-scanner) also outlines known deposits in camera range.
 
 On a deposit or mission sample, the HUD shows the F tip, or what is missing.
 

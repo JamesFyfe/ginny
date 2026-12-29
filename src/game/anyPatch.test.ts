@@ -5,7 +5,7 @@ import { terrainTuning } from '../config/tuning.ts'
 import { saveFromCampaign } from '../state/save.ts'
 import { campaignFromSave, createCampaign, takePhoto, takeSampleNow, type Campaign } from './campaign.ts'
 import { spendDeposit } from './deposits.ts'
-import { focusedSearchArea } from './finding.ts'
+import { focusedSearchAreas } from './finding.ts'
 import { handOver, stepLab } from './lab.ts'
 import { scanDiscovery } from './scanner.ts'
 import { missions, shotTarget, type ShutterContext } from './mission.ts'
@@ -39,7 +39,7 @@ describe('any patch of a material', () => {
       expect(shot.site, def.id).toBeUndefined()
       expect(shotTarget(shot, { x: 0, z: 0 }), def.id).toBeNull()
       const before = def.shots.map((_, i) => i).slice(0, index)
-      expect(focusedSearchArea(def, { id: def.id, status: 'active', taken: before, availableAt: 0 }), def.id).toBeNull()
+      expect(focusedSearchAreas(def, { id: def.id, status: 'active', taken: before, availableAt: 0 }), def.id).toEqual([])
       // A mission that is only the sample gives no directions at all.
       if (def.shots.every((item) => item.patch)) expect(def.briefing, def.id).not.toMatch(/\d+ (m|km)\b/)
     }

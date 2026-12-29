@@ -548,6 +548,12 @@ export const padDeployTuning = {
   holdLeaveRadius: 10,
   /** After leaving, Percy starts stopping once she comes back within this many metres. */
   holdReturnRadius: 8,
+  /**
+   * Turned back before holdLeaveRadius: having gone at least this far, metres, she counts as
+   * returning once she is back within `turnBackShare` of the farthest she went.
+   */
+  turnBackRadius: 4,
+  turnBackShare: 0.5,
   deploySeconds: 3.6,
   stowSeconds: 3,
   /** Shares of the move: arm and tube rise to vertical, the tube swings up level, then the fan. */

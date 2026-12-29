@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { mapLayout, plan } from '../config/map.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { createCampaign, takePhoto, type Campaign } from './campaign.ts'
-import { focusedSearchArea } from './finding.ts'
+import { focusedSearchAreas } from './finding.ts'
 import { craterPartAt, craterParts, type CraterPart } from './map.ts'
 import { judgeShot, missionById, missions, parseMissions, type CameraView, type ShutterContext } from './mission.ts'
 import { terrainHeight } from './terrain.ts'
@@ -98,7 +98,10 @@ describe('The crater wall', () => {
       missions: createCampaign().missions.map((state) => ({ ...state, status: state.id === def.id ? 'available' : 'locked' })),
     }
     const state = () => game.missions.find((item) => item.id === def.id)!
-    const area = focusedSearchArea(def, state())!
+    const areas = focusedSearchAreas(def, state())
+    // One mark for all three: any of the edge will do.
+    expect(areas).toHaveLength(1)
+    const [area] = areas
     for (const bearing of bearings) {
       const rim = along(bearing, 'cliff')[0]
       expect(Math.hypot(rim.x - area.x, rim.z - area.z)).toBeLessThan(area.radius)

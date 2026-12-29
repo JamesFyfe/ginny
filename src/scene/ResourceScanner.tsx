@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import { AdditiveBlending, DoubleSide, Group, Mesh, MeshBasicMaterial, type Sprite } from 'three'
-import type { Deposit } from '../config/deposits.ts'
+import { depositById, type Deposit } from '../config/deposits.ts'
 import { scannerTuning } from '../config/exploration.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { workshopTuning } from '../config/workshop.ts'
@@ -37,11 +37,15 @@ function sendPulse() {
   useScanner.setState({ at: now, x: hud.craftX, y: ground + Math.min(hud.agl, 20) + 0.5, z: hud.craftZ, range: verdict.range, hits: verdict.hits })
 }
 
-/** The sweep reveals a dotted outline and name at each deposit. The first hit stays marked longer. */
+/** The sweep reveals a dotted outline and name at each deposit for a while. A waypoint on one keeps them up. */
 export function ResourceScanner() {
   const overlay = useRef<Group>(null)
   const sweep = useRef<Mesh>(null)
   const pulse = useScanner()
+  // As one string, so this renders again only when a waypoint comes or goes.
+  const pinned = useCampaign((state) => state.live.waypoints.flatMap((item) => ('deposit' in item ? [item.deposit] : [])).join())
+  const kept = pinned.split(',').flatMap((id) => depositById(id) ?? [])
+  const marked = [...pulse.hits.map((hit) => hit.deposit), ...kept.filter((deposit) => !pulse.hits.some((hit) => hit.deposit === deposit))]
 
   usePadPress((button) => {
     if (button === 'right') sendPulse()
@@ -100,12 +104,15 @@ export function ResourceScanner() {
           toneMapped={false}
         />
       </mesh>
-      {pulse.hits.map((hit) => <DepositMarker key={hit.deposit.id} deposit={hit.deposit} hit={hit} />)}
+      {marked.map((deposit) => (
+        <DepositMarker key={deposit.id} deposit={deposit} hit={pulse.hits.find((hit) => hit.deposit === deposit)} pinned={kept.includes(deposit)} />
+      ))}
     </group>
   )
 }
 
-function DepositMarker({ deposit, hit }: { deposit: Deposit; hit?: ScanHit }) {
+/** A deposit from the last scan (`hit`), one with a waypoint on it (`pinned`), or neither: the workshop's pointer. */
+function DepositMarker({ deposit, hit, pinned = false }: { deposit: Deposit; hit?: ScanHit; pinned?: boolean }) {
   const marker = useRef<Group>(null)
   const sprite = useRef<Sprite>(null)
   const line = useRef<MeshBasicMaterial>(null)
@@ -114,9 +121,9 @@ function DepositMarker({ deposit, hit }: { deposit: Deposit; hit?: ScanHit }) {
   const known = discovery === 'known'
   const color = known ? materialScanColour(deposit.material) : scannerTuning.unknownColor
   const nameText = known ? materialName(deposit.material) : unknownDeposit
-  const label = scanLabel(hit ? nameText : '', color)
-  const lift = hit ? scannerTuning.labelLiftPixels / scannerTuning.labelPixels : 0
-  const scanned = hit != null
+  const scanned = hit != null || pinned
+  const label = scanLabel(scanned ? nameText : '', color)
+  const lift = scanned ? scannerTuning.labelLiftPixels / scannerTuning.labelPixels : 0
   const outline = useMemo(() => scanned ? scanOutline(deposit) : null, [scanned, deposit])
   useEffect(() => () => outline?.dispose(), [outline])
 
@@ -126,15 +133,16 @@ function DepositMarker({ deposit, hit }: { deposit: Deposit; hit?: ScanHit }) {
     if (!group || !name) return
     const pulse = useScanner.getState()
     const now = realSeconds()
-    const opacity = hit ? scanOpacity(pulse, hit, now) : 1
-    // A scan replaces the workshop pointer at the same patch.
-    group.visible = discovery !== 'hidden' && opacity > 0 && depositRemaining(useCampaign.getState().live, deposit) &&
-      (hit != null || !pulse.hits.some((find) => find.deposit === deposit && scanOpacity(pulse, find, now) > 0))
+    const live = useCampaign.getState().live
+    const opacity = hit && !pinned ? scanOpacity(pulse, hit, now) : 1
+    // A scan or a waypoint replaces the workshop pointer at the same patch.
+    group.visible = (pinned || discovery !== 'hidden') && opacity > 0 && depositRemaining(live, deposit) &&
+      (scanned || !live.waypoints.some((item) => 'deposit' in item && item.deposit === deposit.id) && !pulse.hits.some((find) => find.deposit === deposit && scanOpacity(pulse, find, now) > 0))
     if (!group.visible) return
     if (line.current) line.current.opacity = (known ? scannerTuning.outline.opacity : scannerTuning.unknownOutlineOpacity) * opacity
     name.material.opacity = opacity
     const pixel = 2 / (size.height * camera.projectionMatrix.elements[5])
-    const high = pixel * (hit ? scannerTuning.labelPixels : scannerTuning.pointerPixels)
+    const high = pixel * (scanned ? scannerTuning.labelPixels : scannerTuning.pointerPixels)
     name.scale.set(high * label.aspect, high, 1)
   })
 

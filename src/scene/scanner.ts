@@ -4,8 +4,8 @@ import { depositDistance } from '../config/deposits.ts'
 import type { Campaign } from '../game/campaign.ts'
 import { bearingTo } from '../game/compass.ts'
 import { depositRemaining, type DepositState } from '../game/deposits.ts'
-import { materialFound, type MaterialHistory } from '../game/lab.ts'
-import { materialName, materialScanColour } from '../game/materials.ts'
+import { depositName, materialFound, type MaterialHistory } from '../game/lab.ts'
+import { materialScanColour } from '../game/materials.ts'
 import type { ScanHit } from '../game/scanner.ts'
 
 /**
@@ -35,9 +35,7 @@ export function scanOpacity(pulse: ScanPulse, hit: ScanHit, now: number): number
   const age = now - pulse.at
   const since = age - (hit.metres / pulse.range) * scannerTuning.sweepSeconds
   if (since < 0) return 0
-  const fade = hit === pulse.hits[0]
-    ? (scannerTuning.showSeconds - age) / scannerTuning.fadeSeconds
-    : (scannerTuning.flashSeconds - since) / scannerTuning.flashFadeSeconds
+  const fade = (scannerTuning.showSeconds - since) / scannerTuning.fadeSeconds
   return Math.max(0, Math.min(1, fade))
 }
 
@@ -45,7 +43,7 @@ export function activeScanIds(pulse: ScanPulse, now = realSeconds()): Set<string
   return new Set(pulse.hits.filter((hit) => scanOpacity(pulse, hit, now) > 0).map((hit) => hit.deposit.id))
 }
 
-/** Follow each label's fade on the dial. A tag replaces its scan mark with a waypoint. */
+/** Follow each label's fade on the dial, unknown deposits included. A tag replaces its scan mark with a waypoint. */
 export function scanCompassMarks(
   pulse: ScanPulse,
   live: MaterialHistory & DepositState & Pick<Campaign, 'waypoints'>,
@@ -56,14 +54,14 @@ export function scanCompassMarks(
   return pulse.hits.flatMap((hit) => {
     const { deposit } = hit
     const opacity = scanOpacity(pulse, hit, now)
-    if (!opacity || !depositRemaining(live, deposit) || !materialFound(live, deposit.material)) return []
+    if (!opacity || !depositRemaining(live, deposit)) return []
     if (live.waypoints.some((item) => 'deposit' in item && item.deposit === deposit.id)) return []
     return [{
       id: deposit.id,
       bearing: bearingTo(x, z, deposit.x, deposit.z),
       metres: depositDistance(deposit, x, z),
-      color: scanColor(hit),
-      label: materialName(deposit.material),
+      color: materialFound(live, deposit.material) ? scanColor(hit) : scannerTuning.unknownColor,
+      label: depositName(live, deposit.material),
       marked: hit === pulse.hits[0],
       opacity,
     }]

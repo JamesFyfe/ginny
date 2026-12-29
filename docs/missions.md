@@ -9,7 +9,7 @@ The board shows one chain mission at a time.
 - **One mission at a time.** The board shows the current chain mission. The next opens when that one completes, including when a sample is handed over. `requires` is a single chain, so only one non-urgent mission is available. Urgent missions may sit beside it. No accept step.
 - **Every mission has a purpose.** Each mission advances the area's science question, gets Percy further or teaches the next tool. The `purpose` field records which.
 - **Nothing is staged.** No feature is on the map only because a mission wants it, and nothing is photographed twice for the sake of two shots.
-- The mission card shows the title (left out while the switch list above it is up, which already names the mission), **why**, optional **briefing** and **checklist**. The briefing stays visible during the mission. Height bands are added automatically. Only the current step shows a live reading. The send step reads "Send to Percy". See [Writing for Ginny](copy.md#mission-copy) for what goes in each field.
+- The mission card shows the title (left out while the switch list above it is up, which already names the mission), **why**, optional **briefing** and **checklist**. The briefing stays visible during the mission. Height bands are added automatically. The current step shows a live reading, or every step left when they can be done in any order. The send step reads "Send to Percy". See [Writing for Ginny](copy.md#mission-copy) for what goes in each field.
 - A chain or urgent mission that completes opens the **debrief window** in the middle of the screen (`src/scene/Debrief.tsx`, logic `src/game/debrief.ts`): Insight gained, materials added to Percy's store, the battery Ginny spent while the mission was on the board (Wh and % of the pack; `missionSpend` in the campaign, saved, rewound with the battery by a crash), one result combining what Percy found in any sample with the mission's **learned** line, any science-team message, and the upgrades it opened in the workshop. Debriefs queue until Ginny lands. Its button, Enter or Escape closes it; the clock keeps running. On close its Insight flies to the counter top left, which holds it back until then. The ending mission has no debrief.
 - Finished missions fold into the **Mission log** under the board; each opens to its why and objective. A fleeting event that ends before its shots are in also goes to the log.
 - **Updates are toasts.** The board, the HUD and the checklist show progress, so updates are few: Percy moving on or holding, new upgrades on offer, the first samples of a material, finds, saved photos used for a step and science-team messages between missions. Awards, mission analyses and messages tied to a completion go to the debrief window instead. Nothing the player clearly just did themselves (an upgrade bought, a sample handed over, one step of a mission) gets an update. Toasts stack bottom left (`updateTuning.visible`, 4) and fade after their reading time (`updateTuning`, 6–40 s); a click or X clears the oldest. A find that opens a mission stays until dismissed (× or X). Every line stays in **Menu · Log** with its sol and time (`log` in the campaign, saved; `logNotice` files each new notice; awards are filed read). A key press that did nothing ("Land first", "too far") gets a short **hint** bottom centre instead: it fades after a few seconds and is not logged.
@@ -27,9 +27,9 @@ When a target needs directions, the briefing says what the thing looks like, the
 
 - **Lines in the sand** keeps the mission ID `ventifacts` for saved games. The map covers the full length of each line. The board measures horizontal distance to the nearest point on the drawn curve. The camera checks distance in 3D to any visible part, including the ends.
 - **No in-world mission circles.** Internal radii still decide "close enough" for a landing, sample or reading. The player sees the hill, pad, stain, rocks, wall or vein.
-- **Compass.** The current dial stays. Mission distance rounds to the nearest 100 m above 300 m, the nearest 50 m from 50–300 m, and shows `<50` inside 50 m. The mission card uses the same coarse steps. The mission pip points at the middle of the search area; its distance stays coarse. Once Ginny is inside the search area, the pip hides. A larger minimap can wait for playtest.
+- **Compass.** The current dial stays. Mission distance rounds to the nearest 100 m above 300 m, the nearest 50 m from 50–300 m and the nearest 5 m from 25–50 m, and shows `<25 m` inside 25 m. The mission card uses the same steps. A mission pip points at the middle of the search area. Once Ginny is inside the search area, the pip hides. When the steps can be done in any order (`ordered` false), every step left has its own pip, distance and direction, to the nearest point of a line or stretch of the crater's edge. Those pips stay until she is within 25 m (`missionMarks`). The map shades every place left. A larger minimap can wait for playtest.
 - **Map (M).** A shaded search area, larger than the true target. No mission circle and no centre pip. Search radius is derived from the shot radius and site size: at least 35 m, or the inner radius plus 25 m, or three times the inner radius, whichever is larger. Content may set `searchRadius`. A step that takes any patch of a material has no area, and no mark on the compass: finding one is the job, and the Resource scanner helps ([upgrades.md](upgrades.md#resource-scanner)).
-- `{dist}` and `{dir}` stay, coarsened to match the compass and the shaded area.
+- `{dist}` and `{dir}` stay, coarse as the shaded area: `<50 metres` inside 50 m.
 - Every target has a readable look: terrain when the landform itself is obvious (hill, wall, ledge, crater, plunge pool, skylight) or drawn stains, rocks and veins (`siteStains` / `siteScatters` in `src/config/sites.ts`). The clusters of black blocks along Percy's track through the a'a are drawn, because the track does not read from cruise.
 - Percy near the mission area is a landmark. Canyon floor missions use Percy at the mouth or on the rim: the walls hide the floor ([map.md](map.md#the-canyon)).
 - Playtest: decide whether a late hint is needed if the player lingers in the search area. None is built yet.
@@ -41,7 +41,7 @@ For a step marked `anyPatch`, describe the texture, colour and landscape in the 
 | What Percy knows | What **G** shows |
 | --- | --- |
 | No observation or sample | Nothing. Ginny can still collect a visible patch with **F**. |
-| A clue from the drive or an open patch mission | A faint neutral dotted circle, a tick and **Unknown deposit**. The player can press **T** in the onboard camera to keep a waypoint. |
+| A clue from the drive or an open patch mission | A faint neutral dotted circle, a tick, **Unknown deposit** and a grey compass ring while the scan lasts. The player can press **T** in the onboard camera to keep a waypoint. |
 | A sample has been identified | The material name, a coloured circle and tick, and a compass ring while the scan lasts. The priority patch also appears on the map if known. |
 
 A briefing gives the scanner a clue as soon as the mission opens, even if a photo or reading comes first. The clue lasts through delivery and analysis. A find with `noticed` in `src/content/finds.json` can give the same clue earlier. A find with `material` means Percy already collected a sample. Extra samples Ginny finds independently are identified on handover. Recognition survives spending or discarding the last unit.
@@ -213,7 +213,7 @@ Allow about three and a half real hours for the 40 chain missions, with long wai
 
 ## 0 · Landing site: get Ginny flying
 
-Percy is parked beside the landing pad, and Ginny starts on the ground next to it ([percy.md](percy.md#deck-pad)). Camera, a hop, a landing on a hill, then a landing on Percy's pad. The first science mission investigates two dark lines in the sand. The pad pays for the Backup cell and the Sample scoop.
+Percy is parked beside the landing pad, and Ginny starts on the ground next to it ([percy.md](percy.md#deck-pad)). Camera, a hop, a landing on a hill, then a landing on Percy's pad. The first science mission investigates two dark lines in the sand. The pad pays for the Resource scanner and the Sample scoop.
 
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
@@ -221,8 +221,8 @@ Percy is parked beside the landing pad, and Ginny starts on the ground next to i
 | First hop | `five-metre-hop` | Climb to 5 m; Land on the ground |  | 2 |
 | Land on the hill | `first-hop` | Land on the hill |  | 4 |
 | Percy's pad | `land-on-pad` | Land on Percy's pad with at least 80% charge or charge to 80% after landing |  | 5 |
-| Lines in the sand | `ventifacts` | Photograph both dark lines in order, at least 20 m up and within 35 m of each line |  | 18 |
-| Spare cell | `backup-cell` | Fit the Backup cell |  | 0 |
+| Lines in the sand | `ventifacts` | Photograph both dark lines in any order, at least 20 m up and within 70 m of each line |  | 18 |
+| Resource scanner | `fit-scanner` | Fit the Resource scanner |  | 0 |
 | Black sand | `basalt-sand` | Scoop black grains from the flats. Percy identifies basalt sand | Sample scoop | 12 |
 
 ## 1 · The flats: What happened to this ground?
@@ -231,7 +231,7 @@ About 370 m north-west of the pad. Percy stops short of the butte until Ginny ha
 
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
-| Scout Percy's path | `route-bend` | South route; North route |  | 22 |
+| Scout Percy's path | `route-bend` | South route and north route, in any order |  | 22 |
 | Black beads | `spherule-patch` | Scoop black beads. Percy identifies spherule glass | Sample scoop | 20 |
 | The black boulder | `float-rock` | Hover low to clear its foot; Photograph the boulder from within 10 m |  | 18 |
 | Rounded pebbles | `rounded-pebbles` | Photograph any patch of tan stones from within 10 m and scoop some. Percy identifies river pebbles | Sample scoop, find `pebbles` | 30 |

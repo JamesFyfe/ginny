@@ -1073,6 +1073,9 @@ body {
 }
 
 .step-value {
+  /* A distance stays on one line. Longer words may wrap. */
+  flex: none;
+  max-width: 50%;
   font-variant-numeric: tabular-nums;
   font-weight: 600;
   color: var(--ui-warn);
@@ -2805,9 +2808,6 @@ button.danger:hover {
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
 }
 
-.land-card.running .land-target {
-  animation: sleep-breathe 2.4s ease-in-out infinite;
-}
 
 /* Asleep: the card cools to night and the moon breathes. */
 .sleep-card.running {
@@ -2819,6 +2819,82 @@ button.danger:hover {
     0 10px 30px rgba(0, 0, 0, 0.45),
     0 0 22px rgba(120, 130, 255, 0.22);
   animation: sleep-prompt-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+
+/* Landing by itself: the card turns bright orange, with rings closing on the pad and a stripe running under it. */
+.sleep-card.land-card.running {
+  position: relative;
+  overflow: hidden;
+  min-width: 320px;
+  padding: 12px 14px 18px 12px;
+  border: 2px solid #ffd2a6;
+  color: #1d0f06;
+  background: linear-gradient(160deg, #ffb673, #ee8436);
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.45),
+    0 0 36px rgba(255, 150, 70, 0.6);
+}
+
+.land-card.running .land-target {
+  position: relative;
+}
+
+.land-card.running .land-target::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border: 3px solid #1d0f06;
+  border-radius: 50%;
+  animation: land-close 1.2s ease-in infinite;
+}
+
+.land-card-status {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.land-card.running .sleep-card-note {
+  color: rgba(29, 15, 6, 0.82);
+}
+
+.land-card.running .sleep-card-key {
+  border-color: rgba(29, 15, 6, 0.45);
+  color: #1d0f06;
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.land-card-run {
+  position: absolute;
+  inset: auto 0 0 -28px;
+  height: 7px;
+  background: repeating-linear-gradient(90deg, #1d0f06 0 14px, transparent 14px 28px);
+  opacity: 0.75;
+  transform: skewX(-30deg);
+  animation: land-run 0.7s linear infinite;
+}
+
+@keyframes land-run {
+  to {
+    transform: translateX(28px) skewX(-30deg);
+  }
+}
+
+@keyframes land-close {
+  from {
+    opacity: 0;
+    transform: scale(1.7);
+  }
+
+  60% {
+    opacity: 1;
+  }
+
+  to {
+    opacity: 0;
+    transform: scale(0.35);
+  }
 }
 
 .sleep-card.running .sleep-moon {

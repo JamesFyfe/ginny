@@ -1,8 +1,8 @@
 /**
  * The Resource scanner (docs/upgrades.md): G sends a pulse from Ginny, from any
  * camera view. Percy can point out an unfamiliar deposit, but only a sample
- * teaches the scanner its name and colour. The nearest match for a mission
- * stays marked longer (src/scene/ResourceScanner.tsx).
+ * teaches the scanner its name and colour. The nearest match for a mission is
+ * marked first (src/scene/ResourceScanner.tsx).
  * Hills and crater walls hide what is behind them, so climbing finds more.
  * Tuning in src/config/exploration.ts (scannerTuning).
  */

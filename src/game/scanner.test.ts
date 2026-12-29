@@ -50,7 +50,7 @@ describe('resource scanner', () => {
     expect(buyCheck(rich, 'scanner-2')).toBe('prerequisite')
     expect(buyCheck({ ...rich, owned: [...rich.owned, 'scanner-1'] }, 'scanner-2')).toBe('ok')
     // Early, and Insight only.
-    expect(upgradeById('scanner-1')?.after).toBe('backup-cell')
+    expect(upgradeById('scanner-1')?.after).toBe('ventifacts')
     expect(upgradeById('scanner-1')?.materials).toBeUndefined()
   })
 

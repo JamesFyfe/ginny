@@ -22,7 +22,7 @@ function reading(north: number, agl: number, over: Partial<HudState> = {}, campa
 describe('the board while dust is being cleared', () => {
   it('says how far, then how high, then how much is gone', () => {
     expect(reading(410, 3)?.text).toBe('400 m N')
-    expect(reading(30, 3)?.text).toBe('<50 m N')
+    expect(reading(30, 3)?.text).toBe('30 m N')
     expect(reading(8.5, 3)?.text).toBe('9 m N')
     expect(reading(4, 9)?.text).toBe('Hover lower')
     expect(reading(4, 1)?.text).toBe('Too low')

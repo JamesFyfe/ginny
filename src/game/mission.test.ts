@@ -217,7 +217,7 @@ describe('parseMissions', () => {
       expect.objectContaining({ work: { kind: 'clear', seconds: 10 } }),
       expect.objectContaining({ orLanded: true, landed: false, reach: 10 }),
     ])
-    expect(def('ventifacts').shots[1]).toMatchObject({ minAgl: 20, reach: 35 })
+    expect(def('ventifacts').shots[1]).toMatchObject({ minAgl: 20, reach: 70 })
     expect(def('spherule-patch').shots).toEqual([expect.objectContaining({ sample: 'scoop', patch: 'spherule-glass' })])
     expect(def('rounded-pebbles').shots[0]).toMatchObject({ frame: 'patch', patch: 'river-pebbles', reach: 10 })
     expect(def('land-on-pad').shots[0]).toMatchObject({ arrive: true, fromPad: true })
@@ -226,7 +226,7 @@ describe('parseMissions', () => {
       expect.objectContaining({ check: 'reach', reachAgl: 5 }),
       expect.objectContaining({ arrive: true, ground: true }),
     ])
-    expect(def('backup-cell').shots).toEqual([expect.objectContaining({ check: 'install', installId: 'backup-cell' })])
+    expect(def('fit-scanner').shots).toEqual([expect.objectContaining({ check: 'install', installId: 'scanner-1' })])
   })
 })
 
@@ -415,12 +415,13 @@ describe('mission flow', () => {
   })
 
   it('takes ordered shots in order and captures after the last', () => {
+    const strict = { ...tracks, ordered: true }
     let states = active()
-    expect(openShots(tracks, stateOf(states))).toEqual([0])
-    const early = judgeMissionShot(tracks, stateOf(states), facing('tracks-2', 22))
+    expect(openShots(strict, stateOf(states))).toEqual([0])
+    const early = judgeMissionShot(strict, stateOf(states), facing('tracks-2', 22))
     expect(early).toMatchObject({ ok: false, message: expect.stringMatching(/^First dark line is/) })
-    states = recordShot(states, tracks, 0)
-    expect(judgeMissionShot(tracks, stateOf(states), facing('tracks-2', 22))).toEqual({
+    states = recordShot(states, strict, 0)
+    expect(judgeMissionShot(strict, stateOf(states), facing('tracks-2', 22))).toEqual({
       ok: true,
       index: 1,
     })
@@ -431,10 +432,9 @@ describe('mission flow', () => {
   })
 
   it('lets unordered missions take any open shot', () => {
-    const loose = { ...tracks, ordered: false }
     const states = active()
-    expect(openShots(loose, stateOf(states))).toEqual([0, 1])
-    expect(judgeMissionShot(loose, stateOf(states), facing('tracks-2', 22))).toEqual({
+    expect(openShots(tracks, stateOf(states))).toEqual([0, 1])
+    expect(judgeMissionShot(tracks, stateOf(states), facing('tracks-2', 22))).toEqual({
       ok: true,
       index: 1,
     })
@@ -613,9 +613,9 @@ describe('framing a site: in the picture, close up or whole', () => {
       const down = (agl: number) => ctx({ x, z, agl, view: { x, y: ground + agl, z, dx: 0, dy: -1, dz: 0 } })
       expect(shotDistance(shot, down(25))).toBeCloseTo(0)
       expect(judgeShot(shot, down(20))).toEqual({ ok: true })
-      expect(judgeShot(shot, down(34.9))).toEqual({ ok: true })
+      expect(judgeShot(shot, down(69.9))).toEqual({ ok: true })
       expect(judgeShot(shot, down(19))).toMatchObject({ reason: 'too-low' })
-      expect(judgeShot(shot, down(37))).toMatchObject({ reason: 'too-far' })
+      expect(judgeShot(shot, down(72))).toMatchObject({ reason: 'too-far' })
       const away = down(25)
       away.view = { ...away.view!, dy: 1 }
       expect(judgeShot(shot, away)).toMatchObject({ reason: 'not-in-frame' })

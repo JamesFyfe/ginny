@@ -132,7 +132,7 @@ describe('what the workshop offers along the path', () => {
     const kitted = { ...start, owned: ['scoop-1', 'backup-cell'] }
     expect(newlyOffered(kitted, setDone(kitted, 'basalt-sand')).map((def) => def.id)).toEqual(['sample-box-1', 'battery-pack'])
     // The first sample can be anywhere: the scanner is there to find it, and what is left after the scoop pays for it.
-    expect(newlyOffered(kitted, setDone(kitted, 'backup-cell')).map((def) => def.id)).toEqual(['scanner-1'])
+    expect(newlyOffered(kitted, setDone(kitted, 'ventifacts')).map((def) => def.id)).toEqual(['scanner-1'])
     const earned = chain.slice(0, chain.findIndex((def) => def.id === 'basalt-sand')).reduce((sum, def) => sum + def.insight, 0)
     const cost = (id: string) => upgrades.find((def) => def.id === id)!.cost
     expect(earned).toBeGreaterThanOrEqual(cost('backup-cell') + cost('scoop-1') + cost('scanner-1'))

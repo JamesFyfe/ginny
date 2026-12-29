@@ -36,12 +36,12 @@ describe('multi-shot sites', () => {
     expect(byId.get('the-tone')!.shots.every((shot) => shot.arrive)).toBe(true)
   })
 
-  it('briefs each second site relative to the first and opens the sites in order', () => {
+  it('briefs each second site relative to the first, and only takes sites in any order when they are all pictures', () => {
     for (const { id, briefing = '' } of raw) {
       const def = byId.get(id)!
       const places = [...new Set(def.shots.map((shot) => shot.site).filter((site) => site && site !== 'rover'))]
       if (places.length < 2) continue
-      expect(def.ordered, id).toBe(true)
+      expect(def.ordered || def.shots.every((shot) => shot.frame), id).toBe(true)
       const [first, second] = places
       for (const key of ['dist', 'dir']) {
         const start = briefing.indexOf(`{${key}:${first}}`)
