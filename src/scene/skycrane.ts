@@ -25,6 +25,7 @@ export type Skycrane = {
   group: Group
   /** The bridles and the cable, in world space. */
   lines: Group
+  show: (visible: boolean) => void
   update: (pose: LandingPose, percy: Object3D, seconds: number, dt: number) => void
   dispose: () => void
 }
@@ -161,6 +162,10 @@ export function createSkycrane(source: Object3D, paintedLike: Object3D): Skycran
   return {
     group,
     lines,
+    show(visible) {
+      group.visible = visible
+      lines.visible = visible
+    },
     update(pose, percy, seconds, dt) {
       group.updateMatrixWorld(true)
       percy.updateWorldMatrix(true, false)

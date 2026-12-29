@@ -1,18 +1,21 @@
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, type RefObject } from 'react'
-import { type Group, MathUtils, PerspectiveCamera, Quaternion, Vector3 } from 'three'
+import { BoxGeometry, Group, MathUtils, Mesh, MeshStandardMaterial, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import { play, setEngines } from '../audio/engine.ts'
-import { landingLook, landingTuning } from '../config/landing.ts'
+import { percyShadowTuning, shadowLayers } from '../config/graphics.ts'
+import { deployTuning, landingLook, landingTuning } from '../config/landing.ts'
 import { particleTuning } from '../config/particles.ts'
-import { terrainTuning } from '../config/tuning.ts'
-import { groundBlast, landingPose, landingShot } from '../game/landing.ts'
+import { cameraTuning, terrainTuning } from '../config/tuning.ts'
+import { deployPose, groundBlast, landingPose, landingShot, type DeployPose } from '../game/landing.ts'
 import { smooth } from '../game/motion.ts'
-import { roverPose } from '../game/rover.ts'
+import { roverPose, roverSuspensionPose } from '../game/rover.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { reportLoading, useLoading } from '../state/loading.ts'
-import { landingLive, leaveLanding, useLanding } from './landing.ts'
+import { markCraftShadows } from './craftShadows.ts'
+import { finishLanding, landingLive, useLanding } from './landing.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
+import { liftFrom, roverBumps } from './roverGround.ts'
 import { createSkycrane, loadSkycrane, useSkycraneModel } from './skycrane.ts'
 
 if (useLanding.getState().phase === 'waiting') loadSkycrane()
@@ -36,36 +39,56 @@ const turned = new Quaternion()
 const tip = new Quaternion()
 const ground = new Quaternion()
 const carry = { value: 0 }
+const back = new Vector3(0, 0, 1)
+const carriedAt = new Vector3()
+const carried = new Quaternion()
+const unspawn = new Quaternion()
+const gameEye = new Vector3()
+const gameLook = new Vector3()
+const hinge = new Vector3(deployTuning.hinge.x, deployTuning.hinge.y, deployTuning.back)
+/** Ginny faces Percy: the other way round. */
+const facing = new Quaternion().setFromAxisAngle(up, Math.PI)
+const groundAt = (x: number, z: number) => terrainHeight(x, z, terrainTuning)
 
 type LandingProps = {
   /** Percy inside its placed group: moved off its parked spot while it is in the air. */
   percy: RefObject<Group | null>
+  /** Ginny inside hers: under Percy until she is set down. */
+  ginny: RefObject<Group | null>
 }
 
 /**
- * The opening scene: the skycrane lowers Percy, cuts it loose and flies off (src/game/landing.ts).
+ * The opening scene: the skycrane lowers Percy, cuts it loose and flies off; Percy sets Ginny down
+ * and backs away, and the camera comes round to the view the game starts with (src/game/landing.ts).
  * It runs over the parked start of a new game, whose clock waits for it.
  */
-export function Landing({ percy }: LandingProps) {
+export function Landing({ percy, ginny }: LandingProps) {
   const { stage, paints } = useSkycraneModel()
   const crane = useMemo(() => createSkycrane(stage, paints), [stage, paints])
 
+  const arm = useMemo(() => createArm(), [])
+
   useEffect(() => reportLoading('skycrane'), [])
+  useEffect(() => () => arm.dispose(), [arm])
   useEffect(() => () => crane.dispose(), [crane])
   useEffect(() => {
-    const body = percy.current
+    const bodies = [percy.current, ginny.current]
     return () => {
-      body?.position.set(0, 0, 0)
-      body?.quaternion.identity()
-      Object.assign(landingLive, { hang: 0, mast: 1, shadow: null })
+      for (const body of bodies) {
+        body?.position.set(0, 0, 0)
+        body?.quaternion.identity()
+      }
+      Object.assign(landingLive, { hang: 0, mast: 1, shadow: null, wheels: null, driving: false, servo: 0, watching: false, fold: 0, blades: 0 })
       setEngines(0, 0)
     }
-  }, [percy])
+  }, [percy, ginny])
 
   useFrame(({ camera }, frameDt) => {
     const body = percy.current
     const parked = body?.parent
-    if (!body || !parked || !(camera instanceof PerspectiveCamera)) return
+    const craft = ginny.current
+    const spawn = craft?.parent
+    if (!body || !parked || !craft || !spawn || !(camera instanceof PerspectiveCamera)) return
     const loaded = useLoading.getState().open
     const { phase } = useLanding.getState()
     const dt = phase === 'playing' || phase === 'leaving' ? Math.min(Math.max(frameDt, 0), 0.1) : 0
@@ -73,11 +96,20 @@ export function Landing({ percy }: LandingProps) {
     if (loaded) landingLive.time += dt
     const seconds = loaded ? landingLive.time : warmAt
     const pose = landingPose(seconds)
+    const deploy = deployPose(seconds)
 
     // Percy, off its parked spot. In the air it hangs level; near the ground it takes the slope it will stand on.
-    site.copy(parked.position)
-    ground.copy(parked.quaternion)
-    frame.setFromAxisAngle(up, roverPose(useCampaign.getState().live.rover).yaw)
+    // It stands ahead of that spot, over Ginny's, until it backs away. The rocks are looked up from the parked spot, as FlightWorld does.
+    const at = roverPose(useCampaign.getState().live.rover)
+    const { bumps } = roverBumps(at.x, at.z, performance.now() / 1000)
+    const stand = roverSuspensionPose(
+      { x: at.x - Math.sin(at.yaw) * deploy.ahead, z: at.z - Math.cos(at.yaw) * deploy.ahead, yaw: at.yaw },
+      groundAt,
+      liftFrom(bumps),
+    )
+    site.copy(stand.position)
+    ground.copy(stand.orientation)
+    frame.setFromAxisAngle(up, at.yaw)
     turned.copy(frame).multiply(tip.setFromAxisAngle(up, pose.turn))
     const lift = pose.percy + pose.hang * landingTuning.hang
     percyAt.set(Math.sin(pose.swing) * (pose.bridle + landingTuning.deck), 0, 0).applyQuaternion(turned).add(site)
@@ -86,9 +118,34 @@ export function Landing({ percy }: LandingProps) {
     const hanging = turned.clone().multiply(tip)
     ground.slerp(hanging, smooth(pose.percy / 3))
     const unpark = parked.quaternion.clone().invert()
-    body.position.copy(percyAt).sub(site).applyQuaternion(unpark)
+    body.position.copy(percyAt).sub(parked.position).applyQuaternion(unpark)
     body.quaternion.copy(unpark).multiply(ground)
     landingLive.hang = pose.hang * landingTuning.hang
+    const { rolled } = landingLive
+    landingLive.rolled = deploy.ahead - deployTuning.ahead
+    landingLive.driving = loaded && Math.abs(landingLive.rolled - rolled) > 0.1 * dt && dt > 0
+    landingLive.wheels = stand.wheelOffsets
+    landingLive.watching = deploy.ahead < deployTuning.watchWithin
+
+    // Ginny turns with the arm under the belly, is let go, and drops to where the game has her.
+    const swung = tip.setFromAxisAngle(back, (1 - deploy.arm) * (Math.PI / 2))
+    arm.group.position.copy(hinge).applyQuaternion(ground).add(percyAt)
+    arm.group.quaternion.copy(ground).multiply(swung)
+    if (!deploy.held) swung.identity()
+    carriedAt.set(-deployTuning.hinge.x, deployTuning.gap - deployTuning.hinge.y, 0).applyQuaternion(swung).add(hinge)
+    carriedAt.applyQuaternion(ground).add(percyAt)
+    carried.copy(ground).multiply(swung).multiply(facing)
+    // Once she is down Percy leaves without her.
+    carriedAt.lerp(spawn.position, deploy.fallen)
+    carried.slerp(spawn.quaternion, deploy.fallen)
+    unspawn.copy(spawn.quaternion).invert()
+    craft.position.copy(carriedAt).sub(spawn.position).applyQuaternion(unspawn)
+    craft.quaternion.copy(unspawn).multiply(carried)
+    landingLive.fold = deploy.fold
+    landingLive.blades = deploy.blades
+    const before = seconds - Math.max(dt, 1e-3)
+    const turnedBy = Math.abs(pose.mast - landingPose(before).mast) + Math.abs(deploy.arm - deployPose(before).arm)
+    landingLive.servo = dt > 0 ? (turnedBy * (Math.PI / 2)) / dt : 0
     landingLive.mast = pose.mast
 
     // The stage leans into its flight, and never sits quite still.
@@ -101,11 +158,16 @@ export function Landing({ percy }: LandingProps) {
       .multiply(tip.setFromAxisAngle(right, 0.012 * Math.sin(seconds * 1.9)))
       .multiply(tip.setFromAxisAngle(forward, 0.012 * Math.sin(seconds * 1.4 + 1)))
     crane.update(pose, body, seconds, dt)
+    // Out of sight behind the camera from then on.
+    const gone = seconds >= landingTuning.deploy
+    crane.show(!gone)
 
-    aim(camera, seconds, pose.hover + pose.assist)
+    if (gone) aimDeploy(camera, seconds, deploy, spawn.position)
+    else aim(camera, seconds, pose.hover + pose.assist)
 
     const between = pose.attached ? 0.5 : 0
-    landingLive.shadow = {
+    if (gone) landingLive.shadow = { x: percyAt.x, y: percyAt.y + percyShadowTuning.middle, z: percyAt.z, halfSize: percyShadowTuning.halfSize, height: percyShadowTuning.middle }
+    else landingLive.shadow = {
       x: MathUtils.lerp(percyAt.x, stageAt.x, between),
       y: pose.attached ? (percyAt.y + stageAt.y + 1) / 2 : percyAt.y + 1,
       z: MathUtils.lerp(percyAt.z, stageAt.z, between),
@@ -119,21 +181,85 @@ export function Landing({ percy }: LandingProps) {
       return
     }
     const thrust = (pose.hover + pose.assist) / 2
-    blowDust(groundBlast(stageAt.y - terrainHeight(stageAt.x, stageAt.z, terrainTuning), landingLook.dust.height, 0.35 + thrust), dt)
+    if (!gone) blowDust(groundBlast(stageAt.y - terrainHeight(stageAt.x, stageAt.z, terrainTuning), landingLook.dust.height, 0.35 + thrust), dt)
     const distance = camera.position.distanceTo(stageAt)
-    setEngines(phase === 'playing' ? thrust : 0, distance)
+    setEngines(phase === 'playing' && !gone ? thrust : 0, distance)
     const passed = (at: number) => last < at && landingLive.time >= at
     if (passed(landingTuning.touchdown)) play('touchdown')
     if (passed(landingTuning.cut)) play('bridleCut')
-    if (seconds >= landingTuning.end) leaveLanding()
+    if (passed(deployTuning.legsTo - 0.15)) play('roverTick', 1)
+    if (passed(deployTuning.drop)) play('roverTick', 1)
+    const down = deploy.fallen === 1 && deployPose(last).fallen < 1
+    // For one frame: Drone.tsx passes it on in the next.
+    landingLive.knock = down ? deployTuning.knock : 0
+    if (down) {
+      play('landing', 0.3)
+      puffUnder(spawn.position)
+    }
+    if (seconds >= landingTuning.end) finishLanding()
   }, 0.3) // After FlightWorld has placed Percy and the camera, before FirstFrames looks round and Rocks picks what is in view.
 
   return (
     <>
       <primitive object={crane.group} />
       <primitive object={crane.lines} />
+      <primitive object={arm.group} />
     </>
   )
+}
+
+/** The arm that turns Ginny upright: down from its hinge on the belly, then in to her side. */
+function createArm() {
+  const { down, across, thick, colour } = deployTuning.arm
+  const material = new MeshStandardMaterial({ color: colour, metalness: 0.6, roughness: 0.45 })
+  const group = new Group()
+  const bar = (w: number, h: number, d: number, x: number, y: number) => {
+    const mesh = new Mesh(new BoxGeometry(w, h, d), material)
+    mesh.position.set(x, y, 0)
+    group.add(mesh)
+  }
+  bar(thick, down, thick * 1.6, 0, -down / 2)
+  bar(across, thick, thick * 1.6, -across / 2, -down)
+  bar(thick * 2.2, thick * 2.2, thick * 5, 0, 0)
+  markCraftShadows(group, shadowLayers.percy)
+  return {
+    group,
+    dispose() {
+      for (const mesh of group.children) (mesh as Mesh).geometry.dispose()
+      material.dispose()
+    },
+  }
+}
+
+/** On Ginny under Percy, then back and up to where FlightWorld has just put the camera, so the game starts with no cut. */
+function aimDeploy(camera: PerspectiveCamera, seconds: number, { toGame }: DeployPose, ginnyAt: Vector3) {
+  const { shot } = deployTuning
+  gameEye.copy(camera.position)
+  gameLook.copy(ginnyAt)
+  gameLook.y += cameraTuning.lookHeight
+  const share = MathUtils.clamp((seconds - landingTuning.deploy) / (deployTuning.cameraTo - landingTuning.deploy), 0, 1)
+  eye.set(...shot.from).lerp(eyeTo.set(...shot.to), share).applyQuaternion(frame).add(ginnyAt)
+  look.set(...shot.look).applyQuaternion(frame).add(ginnyAt)
+  camera.position.copy(eye.lerp(gameEye, toGame))
+  camera.up.copy(up)
+  camera.lookAt(look.lerp(gameLook, toGame))
+  camera.fov = MathUtils.lerp(shot.fov, camera.fov, toGame)
+  camera.updateProjectionMatrix()
+}
+
+/** A little dust as Ginny's feet come down. */
+function puffUnder(at: Vector3) {
+  const o = deployTuning.puffs
+  const { r, g, b } = particleTuning.dust
+  for (let i = 0; i < o.count; i += 1) {
+    const angle = Math.random() * Math.PI * 2
+    const speed = o.speed * (0.5 + Math.random())
+    const out = 0.2 + Math.random() * 0.25
+    const x = at.x + Math.cos(angle) * out
+    const z = at.z + Math.sin(angle) * out
+    const y = groundAt(x, z) + o.size * 0.3
+    emitParticle({ x, y, z, vx: Math.cos(angle) * speed, vy: 0.12 * Math.random(), vz: Math.sin(angle) * speed, life: o.life * (0.6 + Math.random() * 0.8), size: o.size * (0.6 + Math.random() * 0.8), grow: o.grow, r, g, b, alpha: o.alpha, drag: 2.2, rise: 0.02, dusty: true, flat: 0.7 })
+  }
 }
 
 function aim(camera: PerspectiveCamera, seconds: number, thrust: number) {

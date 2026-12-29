@@ -1,4 +1,5 @@
-import { landingShots, landingTuning, type LandingShot } from '../config/landing.ts'
+import { deployTuning, landingShots, landingTuning, type LandingShot } from '../config/landing.ts'
+import { clamp } from './vec.ts'
 import { smooth } from './motion.ts'
 import type { Vec3 } from './vec.ts'
 
@@ -71,11 +72,45 @@ export function landingPose(time: number): LandingPose {
   }
 }
 
-/** The shot on screen, and how far through it is, 0..1. The last runs to the end of the fade. */
+export type DeployPose = {
+  /** How far the arm has swung down: 0 with Ginny on her side under the belly, 1 upright. */
+  arm: number
+  /** The arm has her. */
+  held: boolean
+  /** Share of the drop to the ground, 0..1. */
+  fallen: number
+  /** Her legs folded up, 1, to standing, 0. */
+  fold: number
+  /** Her blades lie along Percy, 1, or as they rest, 0. */
+  blades: number
+  /** Percy's distance ahead of its parked spot, m. */
+  ahead: number
+  /** The camera's way from its shot, 0, to the game's own place, 1. */
+  toGame: number
+}
+
+const d = deployTuning
+const during = (time: number, from: number, to: number) => smooth((time - from) / (to - from))
+
+/** Ginny's way out from under Percy, on the same clock. Ends exactly as the game begins. */
+export function deployPose(time: number): DeployPose {
+  const falling = Math.max(0, time - d.drop)
+  return {
+    arm: during(time, d.swingFrom, d.swingTo) - during(time, d.armFrom, d.armTo),
+    held: time < d.drop,
+    fallen: clamp((0.5 * d.gravity * falling * falling) / d.gap, 0, 1),
+    fold: 1 - during(time, d.legsFrom, d.legsTo),
+    blades: 1 - during(time, d.bladesFrom, d.bladesTo),
+    ahead: d.ahead * (1 - during(time, d.driveFrom, d.driveTo)),
+    toGame: during(time, d.cameraFrom, d.cameraTo),
+  }
+}
+
+/** The shot on screen, and how far through it is, 0..1. The last runs until Ginny's (deployTuning.shot). */
 export function landingShot(time: number, shots: readonly LandingShot[] = landingShots): { shot: LandingShot; share: number } {
   const index = Math.max(0, shots.findIndex((shot) => time < shot.until))
   const from = index > 0 ? shots[index - 1].until : 0
-  const until = Math.min(shots[index].until, t.end + 1)
+  const until = Math.min(shots[index].until, t.deploy)
   return { shot: shots[index], share: Math.min(1, Math.max(0, (time - from) / (until - from))) }
 }
 

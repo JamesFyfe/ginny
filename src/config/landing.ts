@@ -1,6 +1,8 @@
+import { roverPlacement } from './tuning.ts'
+
 /**
- * The opening scene of a new game: the skycrane lowers Percy to the ground and flies off
- * (src/game/landing.ts, src/scene/Landing.tsx). Seconds from its start, metres, radians.
+ * The opening scene of a new game: the skycrane lowers Percy to the ground and flies off,
+ * then Percy sets Ginny down and backs away to where the game starts (src/game/landing.ts, src/scene/Landing.tsx). Seconds from its start, metres, radians.
  * Points are in the parked rover's frame: x right, y up from the ground, z back.
  */
 
@@ -13,10 +15,12 @@ export const landingTuning = {
   /** The bridles are cut. Until then the stage keeps them taut. */
   cut: 11,
   /** The mast stands up, and is up. */
-  mastFrom: 13.7,
-  mastTo: 15.4,
-  /** The picture starts to go dark. */
-  end: 16.8,
+  mastFrom: 13.6,
+  mastTo: 15.1,
+  /** The view cuts to Ginny under Percy (deployTuning). */
+  deploy: 15.7,
+  /** The game takes over. */
+  end: 23.5,
 
   /** Steady sink rate for the last of the way down, m/s, reached at `steadyFrom` by braking this hard, m/s² (halved). */
   sink: 1.9,
@@ -61,6 +65,49 @@ export const bridlePoints = {
   cable: { percy: { x: 0, y: 1.13, z: -0.12 }, stage: { x: 0, y: -0.1, z: 0 } },
 } as const
 
+/** Ginny under Percy's belly: carried on her side, swung upright on an arm, dropped, and left clear. Points are in Percy's frame. */
+export const deployTuning = {
+  /** The arm turns her upright, and has. Her legs unfold on the way. */
+  swingFrom: 16,
+  swingTo: 17.6,
+  legsFrom: 16.55,
+  legsTo: 17.75,
+  /** She is let go, and the arm goes back up. */
+  drop: 18.3,
+  armFrom: 18.6,
+  armTo: 19.8,
+  /** Percy backs away to its parked spot. */
+  driveFrom: 18.9,
+  driveTo: 23.1,
+  /** The camera leaves the shot below for the game's own place behind Ginny. */
+  cameraFrom: 18.7,
+  cameraTo: 23.2,
+  /** Her blades turn from lying along Percy to their resting place. */
+  bladesFrom: 20.1,
+  bladesTo: 22,
+
+  /** Where the arm hinges on the belly, right of where she is set down and above the ground. */
+  hinge: { x: 0.23, y: 0.64 },
+  /** How far back along Percy she is set down. */
+  back: -0.25,
+  /** Her feet are this far off the ground when she is let go. */
+  gap: 0.065,
+  gravity: 3.71,
+  /** Percy lands this far ahead of its parked spot, over the place Ginny starts from. */
+  ahead: Math.hypot(roverPlacement.x, roverPlacement.z) - 0.25,
+  /** How far her legs fold up, radians. */
+  fold: 1.85,
+  /** Her legs give as they take her weight, m/s. */
+  knock: 0.35,
+  /** Percy's head finds her once it is within this of its parked spot, metres. */
+  watchWithin: 2.6,
+  /** The arm, reaching down from the hinge and in to her side. */
+  arm: { down: 0.38, across: 0.14, thick: 0.022, colour: '#8d8a86' },
+  puffs: { count: 34, speed: 0.6, life: 1.3, size: 0.09, grow: 1.1, alpha: 0.07 },
+  /** The camera's place and what it looks at, from where Ginny stands, in Percy's directions. */
+  shot: { from: [0.75, 0.36, -2.75], to: [0.4, 0.34, -2.45], look: [0.06, 0.34, 0], fov: 32 },
+} as const
+
 export type LandingShot = {
   until: number
   /** What the camera's place is measured from: the ground where Percy lands, or the stage, moving with it. */
@@ -91,7 +138,7 @@ export const landingLook = {
   groundClearance: 0.7,
   /** The first shot's camera shakes with the engines, metres at full thrust right beside them. */
   shake: 0.02,
-  /** Seconds the picture takes to go dark, and to come back on Ginny. */
+  /** Skipped: seconds the picture takes to go dark, and to come back on Ginny. */
   fade: 0.8,
   /** Skipping works after this long, so the click that began it does not end it. */
   skipAfter: 0.5,

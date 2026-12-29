@@ -32,6 +32,7 @@ import { reportLoading } from '../state/loading.ts'
 import { createDustCoat, wearCoat, type DustCoat } from './dustCoat.ts'
 import { makeDustTextures } from './dustTexture.ts'
 import { useFlightHud } from './hud.ts'
+import { landingLive } from './landing.ts'
 import { fitLaser } from './laser.ts'
 import { createGinnyMotion, type GinnyMotion, type StatusLight, type Whip } from './ginnyMotion.ts'
 import { cleaningRemoved, installing, roverLive } from './roverRig.ts'
@@ -226,6 +227,8 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
       rotorSpeed: speed,
       whips: fit?.whips ?? noWhips,
       status: statusOf(state),
+      stowed: landingLive,
+      knock: landingLive.knock,
     })
   })
 

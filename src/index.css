@@ -2868,6 +2868,16 @@ button.danger:hover {
   text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
 }
 
+.app.arriving > :not(:first-child):not(.landing-screen) {
+  animation: arrive 1.2s ease-out backwards;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
 /* Gallery, in the menu */
 
 .modal-wide {

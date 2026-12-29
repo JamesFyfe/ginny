@@ -5,7 +5,7 @@ import { skipLanding, useLanding } from './landing.ts'
 
 const skipKeys = ['Space', 'Enter', 'NumpadEnter', 'Escape']
 
-/** Over the opening scene: how to skip it, and the dark between it and the game. */
+/** Over the opening scene: how to skip it, and the dark between it and the game when it is. */
 export function LandingScreen() {
   const phase = useLanding((state) => state.phase)
   // Stays through the fade back in. A game that opens without the scene never shows it.

@@ -8,7 +8,7 @@ import { readResume } from '../state/save.ts'
 /**
  * The opening scene, before a new game's clock starts (Landing.tsx). `waiting`: loaded, and
  * waiting for the player to begin, since browsers allow no sound before a click or a key.
- * `leaving`: going dark, to come back on Ginny.
+ * `leaving`: skipped, and going dark, to come back on Ginny.
  */
 export type LandingPhase = 'waiting' | 'playing' | 'leaving' | 'done'
 
@@ -36,12 +36,17 @@ export function leaveLanding() {
   window.setTimeout(() => useLanding.setState({ phase: 'done' }), landingLook.fade * 1000)
 }
 
+/** The scene has run to its end, on the view the game starts with: hand over with no dark between. */
+export function finishLanding() {
+  if (useLanding.getState().phase === 'playing') useLanding.setState({ phase: 'done' })
+}
+
 /** The player wants to get on with it. */
 export function skipLanding() {
   if (landingLive.time >= landingLook.skipAfter) leaveLanding()
 }
 
-/** What the scene is doing this frame, for the parts of Percy, the sun and the sound that follow it. */
+/** What the scene is doing this frame, for the parts of Percy and Ginny, the sun and the sound that follow it. */
 export const landingLive = {
   /** Seconds since it began. */
   time: 0,
@@ -49,6 +54,19 @@ export const landingLive = {
   hang: 0,
   /** Percy's mast, 0 folded .. 1 up. */
   mast: 1,
+  /** Percy's wheel travel where it stands in the scene, or null for its parked spot's. */
+  wheels: null as readonly number[] | null,
+  /** Metres its wheels have rolled in the scene. Stays after it, so they do not jump. */
+  rolled: 0,
+  driving: false,
+  /** How fast the mast hinge or Ginny's arm turns, rad/s, for the servo sound. */
+  servo: 0,
+  /** Percy's head may look for Ginny. */
+  watching: false,
+  /** Ginny's legs folded up and blades lined up along Percy, 0..1, and a knock for her legs to take, m/s. */
+  fold: 0,
+  blades: 0,
+  knock: 0,
   /** Middle and half-width of the box Percy's shadow map covers, and its height over the ground, or null for the usual one. */
   shadow: null as { x: number; y: number; z: number; halfSize: number; height: number } | null,
 }

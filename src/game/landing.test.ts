@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { landingShots, landingTuning as t } from '../config/landing.ts'
-import { groundBlast, landingPose, landingShot } from './landing.ts'
+import { deployTuning as d, landingShots, landingTuning as t } from '../config/landing.ts'
+import { deployPose, groundBlast, landingPose, landingShot } from './landing.ts'
 
 const times = Array.from({ length: Math.round((t.end + 1) * 60) }, (_, i) => i / 60)
 
 describe('landing', () => {
   it('runs its events in order', () => {
-    const order = [0, t.lowerFrom, t.lowerTo, t.touchdown, t.cut, t.mastFrom, t.mastTo, t.end]
+    const order = [0, t.lowerFrom, t.lowerTo, t.touchdown, t.cut, t.mastFrom, t.mastTo, t.deploy, d.swingFrom, d.swingTo, d.legsTo, d.drop, d.armFrom, d.driveFrom, d.driveTo, d.cameraTo, t.end]
     expect([...order].sort((a, b) => a - b)).toEqual(order)
   })
 
@@ -54,6 +54,30 @@ describe('landing', () => {
     expect(landingShot(0)).toEqual({ shot: landingShots[0], share: 0 })
     expect(landingShot(landingShots[0].until).shot).toBe(landingShots[1])
     expect(landingShot(t.end + 50)).toEqual({ shot: landingShots.at(-1), share: 1 })
+  })
+
+  it('sets Ginny down upright before Percy moves off', () => {
+    expect(deployPose(t.deploy)).toEqual({ arm: 0, held: true, fallen: 0, fold: 1, blades: 1, ahead: d.ahead, toGame: 0 })
+    expect(deployPose(d.drop - 1e-6)).toMatchObject({ arm: 1, held: true, fallen: 0, fold: 0 })
+    expect(deployPose(d.driveFrom)).toMatchObject({ held: false, fallen: 1, ahead: d.ahead })
+  })
+
+  it('swings Ginny clear of the ground and of the belly', () => {
+    const { hinge, gap } = d
+    // Her solar panel's edges and her body's underside, in her own frame (metres).
+    const outline = [[0.21, 0.56], [-0.21, 0.56], [0.1, 0.13], [-0.1, 0.13]]
+    for (const time of times.filter((time) => time < d.drop)) {
+      const turn = (1 - deployPose(time).arm) * (Math.PI / 2)
+      for (const [x, y] of outline) {
+        const height = hinge.y + (x - hinge.x) * Math.sin(turn) + (y + gap - hinge.y) * Math.cos(turn)
+        expect(height).toBeGreaterThan(0.05)
+        expect(height).toBeLessThan(hinge.y)
+      }
+    }
+  })
+
+  it('leaves everything where the game starts', () => {
+    expect(deployPose(t.end)).toEqual({ arm: 0, held: false, fallen: 1, fold: 0, blades: 0, ahead: 0, toGame: 1 })
   })
 
   it('works the ground harder the lower it is', () => {

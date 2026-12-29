@@ -228,6 +228,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   const roverGroup = useRef<Group>(null)
   /** Percy within its placed group: only the opening scene moves it. */
   const percyBody = useRef<Group>(null)
+  /** Ginny within hers: only the opening scene moves her. */
+  const ginnyBody = useRef<Group>(null)
   const landing = useLanding((state) => state.phase !== 'done')
   /** The opening scene had the camera last frame. */
   const landed = useRef(false)
@@ -689,8 +691,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const group = drone.current
     if (group) {
       // The onboard camera sits on the craft; hiding the body keeps it out of a downward shot.
-      // In the opening scene she is not out yet, but behind the loading screen she is drawn, to be ready for the end of it.
-      group.visible = !(landingOn() && useLoading.getState().open) && (bag.cameraMode === 'chase' || state.damage.apart || surveying)
+      group.visible = bag.cameraMode === 'chase' || state.damage.apart || surveying
       group.position.copy(drawn.position)
       group.quaternion.copy(drawn.orientation)
     }
@@ -783,9 +784,11 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <primitive object={wash.mesh} />
       <primitive object={laser.group} />
       <group ref={drone}>
-        <Suspense fallback={null}>
-          <Drone rotorSpeed={rotorSpeed} flight={flight} />
-        </Suspense>
+        <group ref={ginnyBody}>
+          <Suspense fallback={null}>
+            <Drone rotorSpeed={rotorSpeed} flight={flight} />
+          </Suspense>
+        </group>
       </group>
       <group ref={lightRig}>
         <LandingLight />
@@ -800,7 +803,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       </Suspense>
       {landing ? (
         <Suspense fallback={null}>
-          <Landing percy={percyBody} />
+          <Landing percy={percyBody} ginny={ginnyBody} />
         </Suspense>
       ) : null}
     </>

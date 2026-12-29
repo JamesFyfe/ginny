@@ -44,6 +44,13 @@ export default function App() {
   // The HUD waits too, so its messages are not timed out unseen.
   const landed = useLanding((state) => state.phase === 'done')
   const loaded = useLoading((state) => state.open) && landed
+  // After the opening scene the HUD fades in. The class goes again, or it would hold back animations of the HUD's own.
+  const [arriving, setArriving] = useState(!landed)
+  useEffect(() => {
+    if (!landed || !arriving) return
+    const timer = window.setTimeout(() => setArriving(false), 1500)
+    return () => window.clearTimeout(timer)
+  }, [landed, arriving])
   useEffect(() => installSound(), [])
   useEffect(() => installPointer(), [])
   useEffect(() => installPad(), [])
@@ -78,7 +85,7 @@ export default function App() {
   }
 
   return (
-    <main className="app">
+    <main className={arriving ? 'app arriving' : 'app'}>
       <GameCanvas
         background={skyTuning.horizon}
         groundColor="#ffffff"
