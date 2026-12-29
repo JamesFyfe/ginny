@@ -294,6 +294,34 @@ describe('streamed rock colliders', () => {
     solids.free()
   })
 
+  it('builds rocks further out one cell at a time in flight, and those close by at once', async () => {
+    const index = await createWorldObstacles(terrainTuning, rockAssets, roverPlacement, spawnKeepOuts, wideArea)
+    const solids = index.solids!
+    const streamed = solids as unknown as { rockCellKeys(): string[] }
+    const fly = (x: number) => {
+      const state = createFlightState({ position: { x, y: terrainHeight(x, site.z, terrainTuning) + 6, z: site.z } })
+      solids.step(state, flightFixedDt, flightTuning, terrain, 'locked')
+      solids.clearance(state, terrain)
+      return streamed.rockCellKeys()
+    }
+    let known = new Set(fly(site.x))
+    for (let i = 0; i < 120; i += 1) known = new Set(fly(site.x))
+    const speed = 20
+    let most = 0
+    for (let x = site.x; x < site.x + 60; x += speed * flightFixedDt) {
+      const now = fly(x)
+      most = Math.max(most, now.filter((key) => !known.has(key)).length)
+      for (const dx of [-7, 0, 7]) {
+        for (const dz of [-7, 0, 7]) {
+          expect(now).toContain(`${Math.floor((x + dx) / rockCellSize)},${Math.floor((site.z + dz) / rockCellSize)}`)
+        }
+      }
+      known = new Set(now)
+    }
+    expect(most).toBe(1)
+    solids.free()
+  })
+
   it('lands on a streamed rock instead of the ground under it', async () => {
     const { rock, top } = tallRock()
     const ground = terrainHeight(rock.x, rock.z, terrainTuning)

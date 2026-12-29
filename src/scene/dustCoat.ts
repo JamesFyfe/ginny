@@ -51,18 +51,28 @@ export function wearCoat(root: Object3D, coat: DustCoat, takes: (mesh: Mesh, mat
     if (!(child instanceof Mesh)) return
     for (const material of [child.material].flat() as Material[]) {
       if (material.transparent || !isStandard(material) || coated.has(material) || !takes(child, material)) continue
-      coated.add(material)
       // The renderer carries these over to the node version of a plain material.
       const paint = material as unknown as MeshStandardNodeMaterial
-      const own = (paint.colorNode ?? materialColor) as Node<'vec3'>
-      paint.colorNode = mix(vec3(own), dust, coat.cover)
-      paint.roughnessNode = mix(materialRoughness, 1, coat.cover)
-      paint.metalnessNode = mix(materialMetalness, 0, coat.cover)
+      if (!paint.colorNode) solid.set(material, coat)
+      coated.add(material)
+      coatPaint(paint, coat, vec3((paint.colorNode ?? materialColor) as Node<'vec3'>), materialRoughness, materialMetalness)
     }
   })
 }
 
+/** Lays `coat` over a paint of this colour, roughness and metalness. */
+export function coatPaint(paint: MeshStandardNodeMaterial, coat: DustCoat, colour: Node<'vec3'>, roughness: Node<'float'>, metalness: Node<'float'>): void {
+  paint.colorNode = mix(colour, dust, coat.cover)
+  paint.roughnessNode = mix(roughness, 1, coat.cover)
+  paint.metalnessNode = mix(metalness, 0, coat.cover)
+}
+
 const coated = new WeakSet<Material>()
+/** Those with nothing but the coat added to them. */
+const solid = new WeakMap<Material, DustCoat>()
+
+/** The coat a paint wears, if that is all it has besides its own settings. */
+export const coatOf = (material: Material): DustCoat | undefined => solid.get(material)
 
 function isStandard(material: Material): boolean {
   return (material as MeshStandardMaterial).isMeshStandardMaterial === true || (material as MeshStandardNodeMaterial).isMeshStandardNodeMaterial === true

@@ -1,11 +1,10 @@
-import { BufferGeometry, DoubleSide, Matrix4, Mesh, MeshBasicMaterial, Object3D, SkinnedMesh, type Material } from 'three'
+import { BufferGeometry, Matrix4, Mesh, Object3D, SkinnedMesh, type Material } from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
 /**
- * Percy's model is some 250 small meshes, and each one costs the page a draw call for the view
- * and another for its shadow map, which is most of a frame's work. Nearly all of them never move
- * against each other, so they are joined once the rig is set up: one mesh per paint for each part that
- * moves, and one plain shape per moving part to cast its shadow.
+ * Percy's model is some 250 small meshes, and nearly all of them never move against each other, so
+ * they are joined once the rig is set up: one mesh per paint for each part that moves. Those are then
+ * drawn together (src/scene/drawTogether.ts).
  */
 
 const relative = new Matrix4()
@@ -79,45 +78,5 @@ export function joinRigid(root: Object3D, held: ReadonlySet<Object3D>): void {
       part.add(joined)
       joined.updateMatrixWorld(true)
     }
-  }
-}
-
-/** Shapes that only cast shadows, and the meshes they cast for. */
-export type ShadowShapes = { shapes: Mesh[]; covered: Mesh[] }
-
-/** The shadow maps draw both sides of these, as they do the model's own paints. */
-const castMaterial = new MeshBasicMaterial({ side: DoubleSide })
-
-/** One shape for the shadow of each part, for `castJoined`. A lone mesh casts its own. */
-export function shadowShapes(root: Object3D, held: ReadonlySet<Object3D>): ShadowShapes {
-  root.updateMatrixWorld(true)
-  const parts = new Map<Object3D, Mesh[]>()
-  eachMesh(root, held, (mesh, part) => {
-    const material = mesh.material as Material | Material[]
-    if (Array.isArray(material) || material.transparent || material instanceof MeshBasicMaterial || material.side !== DoubleSide) return
-    group(parts, part, mesh)
-  })
-  const out: ShadowShapes = { shapes: [], covered: [] }
-  for (const [part, meshes] of parts) {
-    if (meshes.length < 2) continue
-    const shapes = meshes.map((mesh) => shapeIn(part, mesh, ['position']))
-    if (shapes.includes(null)) continue
-    const shape = new Mesh(mergeGeometries(shapes as BufferGeometry[]), castMaterial)
-    shape.name = `${part.name}_shadow`
-    part.add(shape)
-    shape.updateMatrixWorld(true)
-    out.shapes.push(shape)
-    out.covered.push(...meshes)
-  }
-  return out
-}
-
-/** After markCraftShadows: the shapes cast instead of the meshes they stand for. Only a camera that sees `layer` draws them. */
-export function castJoined({ shapes, covered }: ShadowShapes, layer: number): void {
-  for (const mesh of covered) mesh.castShadow = false
-  for (const shape of shapes) {
-    shape.castShadow = true
-    shape.receiveShadow = false
-    shape.layers.set(layer)
   }
 }

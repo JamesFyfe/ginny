@@ -5,9 +5,9 @@ import type { Node } from 'three/webgpu'
 import { MaterialBlending, Vector2, type PerspectiveCamera } from 'three'
 import { BlendMode, RenderPipeline, type WebGPURenderer } from 'three/webgpu'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
-import { ao } from 'three/addons/tsl/display/GTAONode.js'
 import { drawWhileCompiling } from './backgroundCompile.ts'
 import { drawBehindVideo } from './behindVideo.ts'
+import { NearOcclusion, occlusionDepth, reaches } from './nearOcclusion.ts'
 import { photoLevel } from './photoShade.ts'
 import { skyUniforms } from './skyNodes.ts'
 import { smoothOcclusion } from './smoothOcclusion.ts'
@@ -58,7 +58,10 @@ export function PostEffects({ preset }: { preset: QualityPreset }) {
       scenePass.setMRT(targets)
       const normalTexture = scenePass.getTextureNode('normal')
       const normal = sample((uv) => unpackRGBToNormal(normalTexture.sample(uv)))
-      const aoPass = ao(scenePass.getTextureNode('depth'), normal, camera)
+      const depthTexture = occlusionDepth(scenePass.getTextureNode('depth'), postTuning.aoResolution)
+      // Past this it has faded out below, by haze or by size, so it is not worked out.
+      const wanted = () => reaches(depthTexture, skyUniforms.fogNear.min(aoPixelsAtMetre.div(postTuning.aoGonePixels)), near, far)
+      const aoPass = new NearOcclusion(depthTexture, normal, camera, wanted)
       aoPass.resolutionScale = postTuning.aoResolution
       aoPass.samples.value = postTuning.aoSamples
       aoPass.radius.value = postTuning.aoRadius
@@ -71,7 +74,7 @@ export function PostEffects({ preset }: { preset: QualityPreset }) {
       // grid over flat ground (worst when the window's height is odd). Free fly has no fog, so
       // this has to fade by size on screen, not by haze.
       const resolved = smoothstep(postTuning.aoGonePixels, postTuning.aoFullPixels, aoPixelsAtMetre.div(depth))
-      const occlusion = smoothOcclusion(aoPass.getTextureNode(), scenePass.getTextureNode('depth'), near, far, postTuning.aoResolution)
+      const occlusion = smoothOcclusion(aoPass.getTextureNode(), depthTexture, near, far, wanted, postTuning.aoResolution)
       color = color.mul(mix(float(1), occlusion.r, local.mul(resolved).mul(postTuning.aoStrength)))
     }
     // A night photo's exposure, before the bloom: the sky comes in brighter by as much (photoShade.ts).

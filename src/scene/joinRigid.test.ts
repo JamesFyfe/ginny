@@ -1,7 +1,6 @@
 import { BoxGeometry, DoubleSide, Group, Mesh, MeshStandardMaterial, Object3D, Vector3 } from 'three'
 import { describe, expect, it } from 'vitest'
-import { castJoined, heldObjects, joinRigid, shadowShapes } from './joinRigid.ts'
-import { markCraftShadows } from './craftShadows.ts'
+import { heldObjects, joinRigid } from './joinRigid.ts'
 
 const paint = () => new MeshStandardMaterial({ side: DoubleSide })
 
@@ -97,23 +96,5 @@ describe('joining rigid parts', () => {
   it('finds what a rig holds, however deep, without looking inside the model', () => {
     const { root, arm } = model()
     expect(heldObjects({ root, joints: [{ node: arm, angles: new Float32Array(4) }], none: null })).toEqual(new Set([root, arm]))
-  })
-
-  it('casts each part in one shape, seen only by the shadow map', () => {
-    const { root, arm } = model()
-    const held = new Set<Object3D>([arm])
-    const solid = corners(meshes(root).filter((mesh) => !(mesh.material as MeshStandardMaterial).transparent))
-    joinRigid(root, held)
-    const shadows = shadowShapes(root, held)
-    // As it is marked again whenever Percy mounts.
-    for (let i = 0; i < 2; i += 1) {
-      markCraftShadows(root, 7)
-      castJoined(shadows, 8)
-    }
-    const casting = meshes(root).filter((mesh) => mesh.castShadow)
-    // The arm is one mesh by now, and casts for itself.
-    expect(casting).toHaveLength(2)
-    expect(corners(casting)).toEqual(solid)
-    expect(shadows.shapes.map((shape) => shape.layers.mask)).toEqual([1 << 8])
   })
 })
