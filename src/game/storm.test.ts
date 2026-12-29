@@ -289,6 +289,7 @@ describe('the campaign in a storm', () => {
     expect(offers(start)).not.toEqual([])
     const warned = run(start, 2)
     expect(offers(warned)).toEqual([])
+    expect(planSleep(warned, 'sunrise', 300)).toBeNull()
     const overhead = run(warned, warnSeconds + 20)
     expect(currentStorm(overhead)?.phase).toBe('overhead')
     expect(offers(overhead)).toEqual([])

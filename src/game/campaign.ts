@@ -1513,6 +1513,8 @@ export function darkWakeSeconds(now: number): number | null {
  * charge times are estimates; the sleep itself re-checks the goal as it goes.
  */
 export function planSleep(campaign: Campaign, goal: SleepGoal, roverDistance: number, onPad = false): SleepRun | null {
+  // Nobody sleeps through a storm.
+  if (pressingStorm(campaign)) return null
   let length: number | null = null
   if (goal === 'charge') {
     if (batteryFraction(campaign.batteryWh, powerFor(campaign)) < campaignTuning.chargedFraction) {

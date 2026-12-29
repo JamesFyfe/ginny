@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import { shortestOffer, sleepOffers } from '../game/sleep.ts'
-import type { SleepGoal } from '../game/campaign.ts'
+import { pressingStorm, type SleepGoal } from '../game/campaign.ts'
 import { upgradeById } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useSandbox } from '../state/sandbox.ts'
@@ -36,17 +36,19 @@ export function SleepPrompt() {
   const craftZ = Math.round(hud.craftZ)
   const distance = Math.round(hud.roverDistance * 2) / 2
   const asleep = sleeping != null
+  // A storm's warning takes the offer down at once.
+  const stormy = pressingStorm(live) != null
   const onPad = hud.onPad
   const { outbound, analyses, missions, owned, carried, cargo, placed, focus, finds, meteorite } = live
   const offers = useMemo(
     () =>
-      parked && !asleep && minute >= 0
+      parked && !asleep && !stormy && minute >= 0
         ? sleepOffers(
             { ...useCampaign.getState().live, outbound, analyses, missions, owned, carried, cargo, placed, focus, finds, meteorite },
             { roverDistance: distance, onPad, craft: { x: craftX, z: craftZ }, anytime },
           )
         : [],
-    [parked, asleep, minute, distance, onPad, craftX, craftZ, outbound, analyses, missions, owned, carried, cargo, placed, focus, finds, meteorite, anytime],
+    [parked, asleep, stormy, minute, distance, onPad, craftX, craftZ, outbound, analyses, missions, owned, carried, cargo, placed, focus, finds, meteorite, anytime],
   )
   const first = workshop || menu ? null : shortestOffer(offers)
 
