@@ -185,6 +185,8 @@ export const soundTuning = {
     sleep: 0.2,
     impact: 0.9,
     boost: 0.22,
+    touchdown: 0.6,
+    bridleCut: 0.3,
     thrown: 0.75,
     toggle: 0.09,
     waypoint: 0.13,
@@ -193,6 +195,9 @@ export const soundTuning = {
     roverTick: 0.09,
     roverChirp: 0.07,
   },
+
+  /** The skycrane's engines: level right beside them, the distance that holds to, m, and how open the roar is near and far, Hz. */
+  engines: { gain: 0.6, refDistance: 14, nearHz: 900, farHz: 190 },
 
   /** Touchdowns slower than this make no thud; the thud is full at hardSpeed, m/s. */
   landing: { softSpeed: 0.15, hardSpeed: 2.5 },

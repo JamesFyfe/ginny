@@ -10,6 +10,8 @@ export const modelFiles = {
   /** The hardware of Ginny's upgrades, and Percy's Sample rack, ours (scripts/generate-upgrades.py). */
   ginnyParts: 'models/ginny_parts.glb',
   sampleRack: 'models/sample_rack.glb',
+  /** The stage that lowers Percy in the opening scene, ours (scripts/generate-skycrane.py). */
+  skycrane: 'models/skycrane.glb',
 } as const
 
 export function modelUrl(file: string): string {

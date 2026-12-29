@@ -54,9 +54,12 @@
         transform-origin: left;
         transition: transform 0.3s ease-out;
       }
-      #loading.failed .loading-bar {
+      #loading.failed .loading-bar,
+      #loading.ready .loading-bar,
+      #loading.ready .loading-label {
         display: none;
       }
+      .loading-begin,
       .loading-reload {
         padding: 9px 18px;
         border: 0;
@@ -67,6 +70,7 @@
         background: #f0a46a;
         cursor: pointer;
       }
+      .loading-begin[hidden],
       .loading-reload[hidden] {
         display: none;
       }
@@ -86,6 +90,7 @@
         <div class="loading-fill"></div>
       </div>
       <p class="loading-label" role="status">Loading</p>
+      <button class="loading-begin" type="button" hidden>Begin</button>
       <button class="loading-reload" type="button" hidden>Reload</button>
     </div>
     <script type="module" src="/src/main.tsx"></script>

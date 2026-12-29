@@ -55,6 +55,7 @@ import { currentStorm, type Campaign } from '../game/campaign.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { stormLook } from '../config/storm.ts'
 import { percyWaitsOut, stormCoat } from '../game/storm.ts'
+import { landingLive, landingOn } from './landing.ts'
 import { createDustCoat, wearCoat, type DustCoat } from './dustCoat.ts'
 import { animateDustyMast, createDustyMast, type DustyMast } from './dustyMast.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
@@ -238,6 +239,9 @@ function freshMemo(): SolveMemo {
 }
 
 type Mast = {
+  /** Folds the whole mast down onto the deck, as it is for the landing; `up` is it standing. */
+  hinge: Object3D
+  up: Quaternion
   /** Turns the head about the mast's long axis (its own y). */
   pan: Object3D
   /** Tips the head up and down about the elevation axle (its own y). */
@@ -324,7 +328,7 @@ function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
     shadows: { shapes: [], covered: [] },
     chassis: rigChassis(root),
     drive: { driven: 0, turned: 0, curvature: 0, turnBlend: 0, offsets: [0, 0, 0, 0, 0, 0], lean: 0, slip: [0, 0, 0, 0, 0, 0] },
-    last: { distance: roverLive.distance, turnSpin: roverLive.turnSpin },
+    last: { distance: roverLive.distance + landingLive.rolled, turnSpin: roverLive.turnSpin },
     lean: { at: 0, speed: 0 },
     speed: 0,
     dug: 0,
@@ -517,6 +521,8 @@ function rigMast(root: Object3D): Mast | null {
   const turn = new Quaternion().setFromRotationMatrix(new Matrix4().extractRotation(relativeMatrix(root, tilt)))
   const dips = tipped.applyQuaternion(turn).y < 0 ? 1 : -1
   return {
+    hinge,
+    up: hinge.quaternion.clone(),
     pan,
     tilt,
     head,
@@ -591,11 +597,18 @@ function aimAngle(joint: Object3D, face: Vector3, point: Vector3): number {
 function animateMast(rig: Rig, mast: Mast, dt: number, time: number) {
   animateDustyMast(mast.dusty, useCampaign.getState().live, dt)
   const tuning = roverMastTuning
+  // Folded for the landing, and still while it comes up.
+  mast.hinge.quaternion.copy(mast.up).multiply(turnQ.setFromAxisAngle(yAxis, (landingLive.mast - 1) * tuning.deployAngle))
+  if (landingLive.mast < 1) {
+    mast.pan.quaternion.copy(mast.panRest)
+    mast.tilt.quaternion.copy(mast.tiltRest)
+    return
+  }
   mast.pan.parent?.updateWorldMatrix(true, false)
   mast.tilt.getWorldPosition(headAt)
   const craft = roverLive.craft
   lookAt.set(craft.x, craft.y + tuning.lookHeight, craft.z)
-  const near = headAt.distanceTo(lookAt) < tuning.watchRange
+  const near = headAt.distanceTo(lookAt) < tuning.watchRange && (!landingOn() || landingLive.watching)
   roverLive.mastWatching = near
   // She is lifting off or coming in to land: worth a look, whatever it is doing.
   const event = watchGinny(mast.ginny, { landed: roverLive.ginnyLanded, distance: headAt.distanceTo(lookAt), time, dt })
@@ -733,10 +746,11 @@ function animateWheels(rig: Rig, dt: number) {
   const turning = performance.now() / 1000 - roverLive.turnAt < turnHoldSeconds
   const goal = turning ? 1 : 0
   drive.turnBlend += Math.sign(goal - drive.turnBlend) * Math.min(Math.abs(goal - drive.turnBlend), dt * turnSteerRate)
-  drive.driven = roverLive.distance - last.distance
+  const rolled = roverLive.distance + landingLive.rolled
+  drive.driven = rolled - last.distance
   drive.turned = roverLive.turnSpin - last.turnSpin
   drive.curvature = roverLive.curvature
-  last.distance = roverLive.distance
+  last.distance = rolled
   last.turnSpin = roverLive.turnSpin
   const { craft } = roverLive
   const ginnyAway = Math.hypot(craft.x - rig.root.matrixWorld.elements[12], craft.z - rig.root.matrixWorld.elements[14])
@@ -774,14 +788,15 @@ function animateWheels(rig: Rig, dt: number) {
   rig.root.rotation.x = rig.lean.at
   drive.lean = rig.lean.at
   for (let index = 0; index < drive.offsets.length; index += 1) {
-    drive.offsets[index] = (roverLive.wheelOffsets[index] ?? 0) - (index === stuckWheel ? rig.dug * tuning.stuck.sink : 0)
+    drive.offsets[index] = ((landingLive.wheels ?? roverLive.wheelOffsets)[index] ?? 0) - (index === stuckWheel ? rig.dug * tuning.stuck.sink : 0) - landingLive.hang
   }
   if (chassis) poseChassis(chassis, drive, dt)
 
   // A little dust off the treads as it rolls.
-  if (rig.speed > 0.15 && ginnyAway < tuning.dust.seenWithin) {
+  const pace = Math.abs(rig.speed)
+  if (pace > 0.15 && ginnyAway < tuning.dust.seenWithin) {
     const wheel = Math.floor(Math.random() * roverWheels.length)
-    throwDust(rig, wheel, tuning.dust.driving * roverWheels.length * Math.min(1.5, rig.speed / 0.75), 0, dt, rig.wheelCarry)
+    throwDust(rig, wheel, tuning.dust.driving * roverWheels.length * Math.min(1.5, pace / 0.75), 0, dt, rig.wheelCarry)
   }
 }
 

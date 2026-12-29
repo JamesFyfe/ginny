@@ -12,6 +12,7 @@ import {
   type Object3D,
 } from 'three'
 import { droneVisual } from '../config/tuning.ts'
+import { deployTuning } from '../config/landing.ts'
 import { legIds, type BreakPartId } from '../game/craft.ts'
 import { bladeBend, legSwing, liftShare, rotorCoast, rotorShake } from '../game/craftMotion.ts'
 import type { FlightState } from '../game/flight.ts'
@@ -36,6 +37,8 @@ type Rotor = {
   node: Object3D
   rest: Quaternion
   blades: Mesh
+  /** Turn from rest that lines the blades up along the craft. */
+  along: number
 }
 
 type Leg = { id: BreakPartId; node: Object3D; rest: Quaternion; axis: Vector3; reach: number }
@@ -57,6 +60,10 @@ export type MotionInput = {
   /** Antennas fitted since. */
   whips: readonly Whip[]
   status: StatusLight
+  /** How she is packed under Percy in the opening scene (landing.ts). */
+  stowed: { fold: number; blades: number }
+  /** A bump for the legs to take, m/s. */
+  knock: number
 }
 
 const ledGeometry = new SphereGeometry(1, 12, 9)
@@ -71,7 +78,7 @@ const ledColours: Record<StatusLight, Color> = {
 export function createGinnyMotion(model: Object3D, upper: Object3D | undefined, lower: Object3D | undefined): GinnyMotion {
   model.updateMatrixWorld(true)
   const rotors = [upper, lower].flatMap((node, index) => {
-    const rotor = node ? rigRotor(node, index === 0 ? 1 : -1) : null
+    const rotor = node ? rigRotor(model, node, index === 0 ? 1 : -1) : null
     return rotor ? [rotor] : []
   })
   const legs = legIds.flatMap((id) => {
@@ -92,7 +99,7 @@ export function createGinnyMotion(model: Object3D, upper: Object3D | undefined, 
   let clock = 0
 
   return {
-    update({ dt, state, rotorSpeed, whips, status }) {
+    update({ dt, state, rotorSpeed, whips, status, stowed, knock }) {
       const speed = state.crashed ? 0 : rotorSpeed
       // In a crash they hit something: they stop in a turn or two, not at once.
       shown = state.crashed ? shown * (1 - approach(tuning.coast.struck, dt)) : rotorCoast(shown, speed, dt)
@@ -105,13 +112,14 @@ export function createGinnyMotion(model: Object3D, upper: Object3D | undefined, 
       leanPitch += (state.pitchCommand * tuning.disc.lean * steering - leanPitch) * settle
       leanRoll += (state.rollCommand * tuning.disc.lean * steering - leanRoll) * settle
       for (let i = 0; i < rotors.length; i += 1) {
-        if (!isBroken(state, rotors[i].id)) poseRotor(rotors[i], turn, shown, state.collective, leanPitch, leanRoll)
+        if (!isBroken(state, rotors[i].id)) poseRotor(rotors[i], turn + rotors[i].along * stowed.blades, shown, state.collective, leanPitch, leanRoll)
       }
 
       // Legs: stretched when nothing rests on them, squashed as she comes down.
       if (dt > 0) {
         const landed = state.touching && !last.touching
         if (landed && last.y < 0) squash.speed += Math.max(last.y, -3) * tuning.legs.kick
+        squash.speed -= knock
         const hang = tuning.legs.hang * (state.airborne ? 1 : liftShare(speed))
         stepSpring(squash, hang, tuning.legs.rate, tuning.legs.damping, dt)
         if (squash.at < -tuning.legs.most) {
@@ -122,7 +130,7 @@ export function createGinnyMotion(model: Object3D, upper: Object3D | undefined, 
       const rise = state.crashed ? 0 : squash.at
       for (const leg of legs) {
         if (isBroken(state, leg.id)) continue
-        leg.node.quaternion.setFromAxisAngle(leg.axis, legSwing(rise, leg.reach)).multiply(leg.rest)
+        leg.node.quaternion.setFromAxisAngle(leg.axis, legSwing(rise, leg.reach) - stowed.fold * deployTuning.fold).multiply(leg.rest)
       }
 
       // The shake, twice a turn, mostly while she stands on the ground.
@@ -184,7 +192,7 @@ function clampTo(value: number, limit: number): number {
 // ---------------------------------------------------------------------------
 // Rotors
 
-function rigRotor(node: Object3D, up: number): Rotor | null {
+function rigRotor(model: Object3D, node: Object3D, up: number): Rotor | null {
   let blades: Mesh | null = null
   node.traverse((child) => {
     if (child instanceof Mesh && (child.material as Material).name === 'blades') blades = child
@@ -192,7 +200,16 @@ function rigRotor(node: Object3D, up: number): Rotor | null {
   if (!blades) return null
   const mesh = blades as Mesh
   bendable(mesh, up)
-  return { id: up > 0 ? 'rotor_upper' : 'rotor_lower', node, rest: node.quaternion.clone(), blades: mesh }
+  return { id: up > 0 ? 'rotor_upper' : 'rotor_lower', node, rest: node.quaternion.clone(), blades: mesh, along: turnAlong(model, node) }
+}
+
+/** The turn about its shaft that lays a rotor's blades along the craft, the short way: either blade may lead. */
+function turnAlong(model: Object3D, node: Object3D): number {
+  if (!node.parent) return 0
+  const toModel = parentTurn(model, node.parent).multiply(node.quaternion)
+  const span = new Vector3(0, 0, 1).applyQuaternion(toModel)
+  const shaft = new Vector3(1, 0, 0).applyQuaternion(toModel)
+  return -Math.atan(span.x / span.z) * Math.sign(shaft.y)
 }
 
 /** Two shapes the blades can be pushed toward: tips bent up a metre, and turned a radian about their length. Scaled down in use. */

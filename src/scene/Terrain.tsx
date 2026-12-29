@@ -9,9 +9,10 @@ import { Rocks } from './Rocks.tsx'
 import { releaseTerrain, takeTerrain, type TerrainStreamer } from './terrainStreamer.ts'
 import { qualityPresets } from '../config/graphics.ts'
 import { useGraphics } from '../state/graphics.ts'
-import { rutsUntil } from '../game/wheelTracks.ts'
+import { landingRuts, rutsUntil } from '../game/wheelTracks.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { rutsEnd } from './wheelTrackNodes.ts'
+import { landingLive, landingOn } from './landing.ts'
+import { rutsBacked, rutsEnd } from './wheelTrackNodes.ts'
 import { reportLoading, useLoading } from '../state/loading.ts'
 
 const cameraAt = new Vector3()
@@ -57,6 +58,7 @@ export function Terrain({ color }: { color: string }) {
 
   useFrame(({ camera, scene }) => {
     rutsEnd.value = rutsUntil(useCampaign.getState().live.rover.distance)
+    rutsBacked.value = landingOn() ? -landingLive.rolled : landingRuts.metres
     if (!streamer) return
     camera.getWorldPosition(cameraAt)
     const hideBeyond = scene.fog instanceof Fog ? scene.fog.far : Number.POSITIVE_INFINITY

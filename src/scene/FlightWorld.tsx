@@ -90,6 +90,8 @@ import { armReport, cancelCleaning, cleaningElapsed, finishHandOverArm, tickArmC
 import { useCampaign } from '../state/campaign.ts'
 import { failLoading, reportLoading, useLoading } from '../state/loading.ts'
 import { useFlightHud, type CameraMode } from './hud.ts'
+import { Landing } from './Landing.tsx'
+import { landingOn, useLanding } from './landing.ts'
 import { Rover } from './Rover.tsx'
 import { RoverRoute } from './RoverRoute.tsx'
 import { DepositFilter } from './DepositFilter.tsx'
@@ -224,6 +226,13 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   const flight = useRef(createFlightState())
   const obstacles = useRef<ObstacleIndex | null>(null)
   const roverGroup = useRef<Group>(null)
+  /** Percy within its placed group: only the opening scene moves it. */
+  const percyBody = useRef<Group>(null)
+  /** Ginny within hers: only the opening scene moves her. */
+  const ginnyBody = useRef<Group>(null)
+  const landing = useLanding((state) => state.phase !== 'done')
+  /** The opening scene had the camera last frame. */
+  const landed = useRef(false)
   const roverSync = useRef<RoverSync>({
     distance: Number.NaN,
     visit: undefined,
@@ -272,11 +281,12 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   useFrame((_, frameDt) => {
     const bag = sim.current
     const read = readInput.current()
-    // Behind the loading screen everything is put in place, but no time passes and nothing is steered.
-    const loaded = useLoading.getState().open
+    // Behind the loading screen and the opening scene everything is put in place, but no time passes and nothing is steered.
+    const loaded = useLoading.getState().open && !landingOn()
     const dt = loaded ? frameDt : 0
     const frame = loaded ? read : idleFrame
-    let cutToChase = false
+    let cutToChase = landed.current
+    landed.current = landingOn()
     const campaign = useCampaign.getState()
     // The survey view or free fly has the camera: Ginny holds and the keys are theirs.
     const surveying = cameraDetached()
@@ -774,9 +784,11 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <primitive object={wash.mesh} />
       <primitive object={laser.group} />
       <group ref={drone}>
-        <Suspense fallback={null}>
-          <Drone rotorSpeed={rotorSpeed} flight={flight} />
-        </Suspense>
+        <group ref={ginnyBody}>
+          <Suspense fallback={null}>
+            <Drone rotorSpeed={rotorSpeed} flight={flight} />
+          </Suspense>
+        </group>
       </group>
       <group ref={lightRig}>
         <LandingLight />
@@ -784,9 +796,16 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <Suspense fallback={null}>
         {/* Placed each frame from the campaign's rover by placeRover. */}
         <group ref={roverGroup}>
-          <Rover />
+          <group ref={percyBody}>
+            <Rover />
+          </group>
         </group>
       </Suspense>
+      {landing ? (
+        <Suspense fallback={null}>
+          <Landing percy={percyBody} ginny={ginnyBody} />
+        </Suspense>
+      ) : null}
     </>
   )
 }

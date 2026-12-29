@@ -25,6 +25,7 @@ import { currentStorm } from '../game/campaign.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useGraphics } from '../state/graphics.ts'
 import { airNow } from './air.ts'
+import { landingLive } from './landing.ts'
 import { cloudDrift } from './clouds.ts'
 import { starChartOverlay } from './filterOverlay.ts'
 import { caveLamp } from './basalt.ts'
@@ -264,11 +265,16 @@ export function SolLight({ dayHorizon }: SkyProps) {
         const height = Math.max(0, craft.y - terrainHeight(craft.x, craft.z, terrainTuning))
         const drop = (height + shadowTuning.groundDrop) / Math.max(shadowTuning.lowSun, sunDirection.y)
         maps.ginny.follow(ginnyMiddle, sunDirection, useFlightHud.getState().crashed ? ginnyShadowTuning.brokenHalfSize : ginnyShadowTuning.halfSize, drop)
-        percyMiddle.set(percy.x, percy.y + percyShadowTuning.middle, percy.z)
+        // In the opening scene Percy is in the air, under the skycrane: one box for the two.
+        const air = landingLive.shadow
+        const halfSize = air?.halfSize ?? percyShadowTuning.halfSize
+        const over = air?.height ?? percyShadowTuning.middle
+        if (air) percyMiddle.copy(air)
+        else percyMiddle.set(percy.x, percy.y + percyShadowTuning.middle, percy.z)
         // How much of the screen's height Percy takes, by distance and zoom.
-        const share = (percyShadowTuning.halfSize * camera.projectionMatrix.elements[5]) / Math.max(1, percyMiddle.distanceTo(camera.position))
+        const share = (halfSize * camera.projectionMatrix.elements[5]) / Math.max(1, percyMiddle.distanceTo(camera.position))
         if (share < percyShadowTuning.leastShare) maps.percy.rest()
-        else maps.percy.follow(percyMiddle, sunDirection, percyShadowTuning.halfSize, (percyShadowTuning.middle + shadowTuning.groundDrop) / Math.max(shadowTuning.lowSun, sunDirection.y))
+        else maps.percy.follow(percyMiddle, sunDirection, halfSize, (over + shadowTuning.groundDrop) / Math.max(shadowTuning.lowSun, sunDirection.y))
       }
     }
     const ambientLight = ambient.current

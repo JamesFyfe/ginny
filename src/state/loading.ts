@@ -8,6 +8,7 @@ export const loadingSteps = [
   { id: 'renderer', label: 'Starting graphics', weight: 1 },
   { id: 'ginny', label: 'Unpacking Ginny', weight: 2 },
   { id: 'percy', label: 'Unpacking Percy', weight: 4 },
+  { id: 'skycrane', label: 'Unpacking the skycrane', weight: 1 },
   { id: 'collision', label: 'Preparing the landing site', weight: 1 },
   { id: 'sites', label: 'Preparing the landing site', weight: 1 },
   { id: 'ground', label: 'Shaping the ground', weight: 5 },

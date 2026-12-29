@@ -7,6 +7,7 @@ import { mapLayout } from '../config/map.ts'
 import { musicTuning, type Mood } from '../config/music.ts'
 import { soundTuning } from '../config/sound.ts'
 import { timeTuning } from '../config/time.ts'
+import { landingTuning } from '../config/landing.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { play, secondsSinceShot, setMusicScene, setWorldMix, silenceWorld } from '../audio/engine.ts'
 import { stormMix, armMix, batteryAlert, devilMix, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, toneMix, winchMix, windMix, windStrength } from '../audio/mix.ts'
@@ -28,6 +29,7 @@ import { useCampaign } from '../state/campaign.ts'
 import { airAt } from '../game/storm.ts'
 import { takeKnock, winchLive } from './winch.ts'
 import { useFlightHud } from './hud.ts'
+import { landingLive, landingOn } from './landing.ts'
 import { armJobKind, cleaningElapsed, installing, roverLive } from './roverRig.ts'
 
 type Memory = {
@@ -134,6 +136,9 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     // Paused, the world holds its breath; it picks up where it was on resume.
     // The music plays on behind the menu, muffled, so its slider can be heard.
     const m = memory.current
+    // The opening scene has only its own sounds (Landing.tsx) until the skycrane has gone. The wind and the music come in under Ginny's part of it.
+    const opening = landingOn()
+    if (opening && landingLive.time < landingTuning.mastFrom) return
     if (hud.paused) {
       silenceWorld()
       setMusicScene({ mood: m.mood ?? 'lake', motion: 0, level: musicTuning.paused.level, muffled: true })
@@ -240,8 +245,8 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
       rotor: rotorMix(rotorSpeed, load, craftDistance),
       wind: stormMix(windMix(windFelt, gust), nearness, storm?.phase === 'overhead' ? swell : 0),
       devil: devil ? devilMix(devilDistance(devil, at), devil.strength, devilRight) : devilMix(Infinity, 0, 0),
-      drive: m.roverMoving > 0 ? rt.drive * roverNear : 0,
-      arm: armMix(Math.max(roverLive.armSpeed, roverLive.padSpeed), roverListener),
+      drive: m.roverMoving > 0 || (opening && landingLive.driving) ? rt.drive * roverNear : 0,
+      arm: armMix(Math.max(roverLive.armSpeed, roverLive.padSpeed, opening ? landingLive.servo : 0), roverListener),
       puff: puffing ? rt.puff * roverNear : 0,
       weld: welding ? rt.weld * roverNear : 0,
       mast: mastMix(roverLive.mastSpeed, roverListener),
