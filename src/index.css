@@ -2849,6 +2849,7 @@ button.danger:hover {
   position: absolute;
   inset: 0;
   z-index: 3;
+  overflow: hidden;
   background: rgba(12, 7, 5, 0);
   pointer-events: none;
   transition: background-color 0.8s ease;
@@ -2856,6 +2857,16 @@ button.danger:hover {
 
 .landing-screen.dark {
   background: rgb(12, 7, 5);
+}
+
+/* The clear 16 by 9 middle of the picture; its shadow is the bars. */
+.landing-bars {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100vw, 100vh * 16 / 9);
+  aspect-ratio: 16 / 9;
+  box-shadow: 0 0 0 200vmax #000;
 }
 
 .landing-skip {

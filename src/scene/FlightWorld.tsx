@@ -662,8 +662,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       if (bag.terminated < 0) exploreAround(bag, craftNear)
       const pose = parkedPose(state, parkedByRover ? roverSync.current.body : null)
       useCampaign.getState().noteVisit(parkedByRover && !rescuing, !state.airborne, pose)
-      // Parked safely anywhere: a reload resumes here, with everything done so far.
-      if (!state.airborne && !rescuing && bag.terminated < 0) useCampaign.getState().autosave(pose)
+      // Parked safely anywhere: a reload resumes here, with everything done so far. Not before play starts, or the opening scene would be lost.
+      if (loaded && !state.airborne && !rescuing && bag.terminated < 0) useCampaign.getState().autosave(pose)
     }
 
     flight.current = state

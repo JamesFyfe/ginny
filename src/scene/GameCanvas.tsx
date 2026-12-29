@@ -6,6 +6,7 @@ import { skyTuning, skyZenith } from '../config/sky.ts'
 import { useGraphics } from '../state/graphics.ts'
 import { failLoading, reportLoading } from '../state/loading.ts'
 import { cameraTuning, type FlightViewConfig } from '../config/tuning.ts'
+import { compileInBackground } from './backgroundCompile.ts'
 import { rendererBackendName } from './backend.ts'
 import { FirstFrames } from './FirstFrames.tsx'
 import { FlightWorld } from './FlightWorld.tsx'
@@ -54,6 +55,7 @@ export function GameCanvas({ background, groundColor, forceWebGL, view }: GameCa
           failLoading()
           throw error
         }
+        compileInBackground(renderer)
         reportLoading('renderer')
         return renderer
       }}

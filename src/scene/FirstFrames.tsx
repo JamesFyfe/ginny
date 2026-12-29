@@ -1,6 +1,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useRef } from 'react'
 import { MathUtils, PerspectiveCamera, Quaternion, Vector3 } from 'three'
+import { shadersWaiting } from './backgroundCompile.ts'
 import { reportLoading, sceneLoaded, useLoading } from '../state/loading.ts'
 
 /** Smooth frames in a row that count as settled. */
@@ -50,6 +51,8 @@ export function FirstFrames() {
       looked.current += 1
       return
     }
+    // Shaders are still being built in the background, so not everything is drawn yet.
+    if (shadersWaiting() > 0) return
     waited.current += Math.min(dt, longestFrame)
     steady.current = dt < steadyDt ? steady.current + 1 : 0
     if (steady.current >= steadyFrames || waited.current > longestWait) reportLoading('frames')

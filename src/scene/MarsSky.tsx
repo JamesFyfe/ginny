@@ -24,6 +24,7 @@ import { terrainHeight } from '../game/terrain.ts'
 import { currentStorm } from '../game/campaign.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useGraphics } from '../state/graphics.ts'
+import { useLoading } from '../state/loading.ts'
 import { airNow } from './air.ts'
 import { landingLive } from './landing.ts'
 import { cloudDrift } from './clouds.ts'
@@ -259,7 +260,8 @@ export function SolLight({ dayHorizon }: SkyProps) {
       if (maps) maps.shine(sunLight.intensity > 0)
       if (maps && sunLight.intensity > 0) {
         groundUnder.set(camera.position.x, ground, camera.position.z)
-        maps.follow(groundUnder, sunDirection, terrainShadowTuning.moveBy, terrainShadowTuning.turnBy)
+        // While loading, its shaders may not be there yet (backgroundCompile.ts): again each frame, so it is whole.
+        maps.follow(groundUnder, sunDirection, terrainShadowTuning.moveBy, terrainShadowTuning.turnBy, !useLoading.getState().open)
         const { craft, percy } = roverLive
         ginnyMiddle.set(craft.x, craft.y + ginnyShadowTuning.middle, craft.z)
         const height = Math.max(0, craft.y - terrainHeight(craft.x, craft.z, terrainTuning))

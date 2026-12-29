@@ -171,3 +171,15 @@ export const landingLook = {
   /** The shadow map follows the pair while they are joined: half-width of its box. */
   shadowHalfSize: 6,
 } as const
+
+/** The video of the scene up to `landingTuning.deploy`, which a new game plays while it loads (scripts/record-landing.mjs). */
+export const landingVideo = {
+  width: 1920,
+  height: 1080,
+  fps: 60,
+  bitrate: 5_000_000,
+  /** After the cut's place in it, the last view stands still. Not ready yet, it goes round from `holdTo` to `holdFrom`, whose join takes `join` seconds. */
+  holdFrom: 16.3,
+  holdTo: 21.3,
+  join: 0.5,
+} as const

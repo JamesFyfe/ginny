@@ -7,6 +7,8 @@ import { useLoading } from '../state/loading.ts'
 import { stepBack } from './escape.ts'
 import { toggleMap, useMapView } from './mapView.ts'
 import { beginLanding, landingOn, skipLanding, useLanding } from './landing.ts'
+import { skipOpening } from './loadingScreen.ts'
+import { openingPlaying } from './openingVideo.ts'
 import { closeMenu, openMenu, useMenu } from './menu.ts'
 import { nextInDirection, type Direction } from './padFocus.ts'
 import { notePad, releaseMouse, usePointer } from './pointer.ts'
@@ -227,7 +229,8 @@ export function installPad(): () => void {
     if (landingOn()) {
       pad.buttons.forEach((value, index) => value > 0 && spent.add(index))
       if (!pressed.some((name) => name === 'cross' || name === 'options')) return
-      if (useLanding.getState().phase === 'waiting') beginLanding()
+      if (openingPlaying()) skipOpening()
+      else if (useLanding.getState().phase === 'waiting') beginLanding()
       else skipLanding()
       return
     }
