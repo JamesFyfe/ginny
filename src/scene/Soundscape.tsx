@@ -29,7 +29,7 @@ import { useCampaign } from '../state/campaign.ts'
 import { airAt } from '../game/storm.ts'
 import { takeKnock, winchLive } from './winch.ts'
 import { useFlightHud } from './hud.ts'
-import { landingLive, landingOn } from './landing.ts'
+import { landingLive, landingOn, useLanding } from './landing.ts'
 import { armJobKind, cleaningElapsed, installing, roverLive } from './roverRig.ts'
 
 type Memory = {
@@ -136,9 +136,9 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     // Paused, the world holds its breath; it picks up where it was on resume.
     // The music plays on behind the menu, muffled, so its slider can be heard.
     const m = memory.current
-    // The opening scene has only its own sounds (Landing.tsx) until the skycrane has gone. The wind and the music come in under Ginny's part of it.
+    // The opening scene has only its own sounds (Landing.tsx) until the skycrane has gone. The wind comes in then, and the music under Ginny's part of it, which the video does not hold (landingVideo.ts).
     const opening = landingOn()
-    if (opening && landingLive.time < landingTuning.mastFrom) return
+    if (opening && (useLanding.getState().phase === 'waiting' || landingLive.time < landingTuning.mastFrom)) return
     if (hud.paused) {
       silenceWorld()
       setMusicScene({ mood: m.mood ?? 'lake', motion: 0, level: musicTuning.paused.level, muffled: true })
@@ -268,7 +268,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     m.nextMood = place
     if (!m.mood || m.moodHeld >= musicTuning.moodDwell) m.mood = place
     setMusicScene({
-      mood: m.mood,
+      mood: opening && landingLive.time < landingTuning.deploy ? null : m.mood,
       motion: motionLevel(Math.hypot(state.velocity.x, state.velocity.y, state.velocity.z), state.airborne && !state.crashed),
       level: state.crashed ? musicTuning.crashed : 1,
       muffled: false,

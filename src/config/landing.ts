@@ -76,6 +76,10 @@ export const deployTuning = {
   drop: 18.3,
   armFrom: 18.6,
   armTo: 19.8,
+  /** Its fingers open this long after they let her go. Its wrist folds in on the way up. */
+  fingersOpen: 0.22,
+  wristFrom: 18.95,
+  wristTo: 20.1,
   /** Percy backs away to its parked spot. */
   driveFrom: 18.9,
   driveTo: 23.1,
@@ -101,8 +105,23 @@ export const deployTuning = {
   knock: 0.35,
   /** Percy's head finds her once it is within this of its parked spot, metres. */
   watchWithin: 2.6,
-  /** The arm, reaching down from the hinge and in to her side. */
-  arm: { down: 0.38, across: 0.14, thick: 0.022, colour: '#8d8a86' },
+  /** The arm, reaching down from the hinge and in to her side (src/scene/deployArm.ts). Metres, from the hinge. */
+  arm: {
+    down: 0.38,
+    across: 0.14,
+    /** The wrist turns this far in from the middle of the arm, so it can fold flat along it. */
+    wristOut: 0.036,
+    /** Half the arm's width at each end. */
+    width: { hinge: 0.024, wrist: 0.017 },
+    /** The belly above the hinge. */
+    belly: 0.034,
+    /** Where along the arm its cradle holds it, inside the belly's edge. */
+    cradle: 0.29,
+    fingers: { length: 0.036, open: 0.75 },
+    /** The gas strut: its foot, left of the hinge, and its pin, down the arm. */
+    strut: { from: 0.16, pin: 0.13, z: -0.037, sleeve: 0.165, rod: 0.17 },
+    paint: { metal: '#cfcac0', bright: '#efece6', dark: '#3a3836', cable: '#1d1c1c', tape: '#c4772a', latch: '#b5382a' },
+  },
   puffs: { count: 34, speed: 0.6, life: 1.3, size: 0.09, grow: 1.1, alpha: 0.07 },
   /** The camera's place and what it looks at, from where Ginny stands, in Percy's directions. */
   shot: { from: [0.75, 0.36, -2.75], to: [0.4, 0.34, -2.45], look: [0.06, 0.34, 0], fov: 32 },
@@ -170,4 +189,24 @@ export const landingLook = {
   },
   /** The shadow map follows the pair while they are joined: half-width of its box. */
   shadowHalfSize: 6,
+} as const
+
+/** The video of the scene up to `landingTuning.deploy`, which a new game plays while it loads (scripts/record-landing.mjs). */
+export const landingVideo = {
+  width: 1920,
+  height: 1080,
+  fps: 30,
+  /**
+   * How hard each frame is squeezed, 0 (not at all) .. 51. Rather than a bit rate, which left the first shot
+   * in blocks: it is nearly all sky, whose soft shades show squeezing most and cost least to keep.
+   */
+  quantizer: { firstShot: 14, rest: 20 },
+  /** A grain too faint to see, or the sky's shades part in steps. Most it lightens or darkens by, of 255. */
+  grain: 1.5,
+  /** After the cut's place in it, the last view stands still. Not ready yet, it goes round from `holdTo` to `holdFrom`, whose join takes `join` seconds. */
+  holdFrom: 16.3,
+  holdTo: 21.3,
+  join: 0.5,
+  /** The scene behind it is drawn again this long before the cut, seconds. */
+  drawBefore: 1,
 } as const

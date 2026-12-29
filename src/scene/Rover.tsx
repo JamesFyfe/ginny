@@ -67,6 +67,7 @@ import { cleaningElapsed, handOverGrip, installing, markArmReached, roverLive, r
 import { animateChargeArm, createChargeArm, type ChargeArm } from './chargeArm.ts'
 import { poseChassis, rigChassis, type Chassis, type ChassisDrive } from './roverChassis.ts'
 import { animateDeckPad, fitDeckPad, type DeckPad } from './deckPad.ts'
+import { fitDeployArm, type DeployArm } from './deployArm.ts'
 import { animateSampleRack, fitSampleRack } from './sampleRack.ts'
 import { markCraftShadows } from './craftShadows.ts'
 import { castJoined, heldObjects, joinRigid, shadowShapes, type ShadowShapes } from './joinRigid.ts'
@@ -304,6 +305,8 @@ type Rig = {
   chargeArm: ChargeArm
   /** Ginny's landing pad, folding away and fanning out (deckPad.ts). */
   deckPad: DeckPad
+  /** The arm under the belly that set Ginny down, folded away since (deployArm.ts). */
+  deployArm: DeployArm
   /** The Sample rack upgrade on the deck (sampleRack.ts). */
   sampleRack: Object3D
   mast: Mast | null
@@ -337,6 +340,7 @@ function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
     chargeArm: createChargeArm(root, padParts),
     // Ginny's landing pad on the rear deck.
     deckPad: fitDeckPad(root, padParts),
+    deployArm: fitDeployArm(root),
     sampleRack: fitSampleRack(root, rackParts),
     mast: rigMast(root),
     coat: createDustCoat(root, stormLook.coat.percy),

@@ -485,7 +485,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       terrain,
       rover: padBody,
       padUnlocked: padUnlocked(useCampaign.getState().live.missions),
-    }, dt, stick.collective)
+    }, dt, stick.collective, config)
     // On Percy's deck pad she rides with it: the physics carries her as the rover moves (roverPad.ts).
     const advanced = rescuing
       ? { state: bag.state, accumulator: 0, previous: bag.state }
@@ -662,8 +662,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       if (bag.terminated < 0) exploreAround(bag, craftNear)
       const pose = parkedPose(state, parkedByRover ? roverSync.current.body : null)
       useCampaign.getState().noteVisit(parkedByRover && !rescuing, !state.airborne, pose)
-      // Parked safely anywhere: a reload resumes here, with everything done so far.
-      if (!state.airborne && !rescuing && bag.terminated < 0) useCampaign.getState().autosave(pose)
+      // Parked safely anywhere: a reload resumes here, with everything done so far. Not before play starts, or the opening scene would be lost.
+      if (loaded && !state.airborne && !rescuing && bag.terminated < 0) useCampaign.getState().autosave(pose)
     }
 
     flight.current = state
@@ -1084,7 +1084,7 @@ function drawnPose(bag: SimBag): { position: Vector3; orientation: Quaternion; y
  * Keeps Ginny from ever being stuck (src/game/unstick.ts): checks a spot she has just been
  * put on, moves her on request, and watches for the rest. True while it is holding her.
  */
-function keepFree(bag: SimBag, world: RescueWorld, dt: number, power: number): boolean {
+function keepFree(bag: SimBag, world: RescueWorld, dt: number, power: number, config: FlightConfig): boolean {
   const campaign = useCampaign.getState()
   if (bag.spawned) {
     bag.spawned = false
@@ -1092,6 +1092,8 @@ function keepFree(bag: SimBag, world: RescueWorld, dt: number, power: number): b
     bag.rescue = rescue
     const lift = spot.how === 'pad' ? padSpawnLift : 0
     bag.state = createFlightState({ position: { ...spot.position, y: spot.position.y + lift }, yaw: spot.yaw })
+    // Down on all four feet now, not with a jolt in the first moment of play.
+    if (spot.how !== 'pad') world.solids.settle(bag.state, world.terrain, config)
     rememberPose(bag, bag.state)
     // A new game has no spot to correct; anything else moved is written back, so it stays moved.
     if (campaign.live.spawn && (spot.how === 'near' || spot.how === 'percy')) {

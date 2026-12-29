@@ -31,10 +31,10 @@ export function secondsSinceRelease(): number {
 export function captureMouse() {
   // A gamepad flies without the mouse.
   if (typeof document === 'undefined' || document.pointerLockElement || usePointer.getState().pad) return
-  const canvas = document.querySelector<HTMLCanvasElement>('.app canvas')
-  if (!canvas) return
+  // On Begin the game view is not there yet: any element will hold the mouse.
+  const view = document.querySelector<HTMLCanvasElement>('.app canvas') ?? document.body
   try {
-    const request = canvas.requestPointerLock() as unknown
+    const request = view.requestPointerLock() as unknown
     if (request instanceof Promise) request.catch(() => {})
   } catch {
     // The browser refused (no recent gesture, or the lock was just released): the click prompt stays up.
@@ -56,6 +56,8 @@ export function installPointer(): () => void {
     // Taking the mouse back means flying with it, not the gamepad.
     usePointer.setState(locked ? { locked, pad: false } : { locked })
   }
+  // Begin may have taken it already.
+  if (document.pointerLockElement) onChange()
   document.addEventListener('pointerlockchange', onChange)
   return () => document.removeEventListener('pointerlockchange', onChange)
 }

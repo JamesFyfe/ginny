@@ -38,6 +38,7 @@ Before calling a code change done, run the test files that cover it, the lint an
 
 - After changing the relief or one of Percy's stops, run `node scripts/plan-route.ts`. It rewrites `src/config/route.json`; do not edit that by hand.
 - After changing the map layout, run `node scripts/map-preview.ts` to redraw `docs/map.svg`.
+- After changing what the opening scene shows before Ginny is set down (the landing, the skycrane, Percy, the sky, the ground there), run `node scripts/record-landing.mjs` to record its video again. How is at the top of the script.
 - Read [docs/copy.md](docs/copy.md) before writing any text the player sees. Two rules that are easy to break: never use pronouns for Ginny or Percy, and never give away later storms, rescues or discoveries.
 - When a change makes a doc wrong, fix the doc in the same change.
 - Pushing to `main` deploys the live game, and the deploy does not run the tests. Work on a branch unless told otherwise.

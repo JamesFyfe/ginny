@@ -1,21 +1,19 @@
 import { create } from 'zustand'
 import { landingLook } from '../config/landing.ts'
-import { timeTuning } from '../config/time.ts'
-import { startSeconds } from '../game/time.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { readResume } from '../state/save.ts'
+import { isNewGame } from '../state/newGame.ts'
 
 /**
  * The opening scene, before a new game's clock starts (Landing.tsx). `waiting`: loaded, and
- * waiting for the player to begin, since browsers allow no sound before a click or a key.
+ * waiting for the player to begin, since browsers allow no sound before a click or a key; or, as is
+ * usual, for the video of its first part to come to the cut (openingVideo.ts).
  * `leaving`: skipped, and going dark, to come back on Ginny.
  */
 export type LandingPhase = 'waiting' | 'playing' | 'leaving' | 'done'
 
-/** Nothing has been flown or saved yet. */
+/** The stored game says so, and the one that came of it agrees. */
 function newGame(): boolean {
-  const { live } = useCampaign.getState()
-  return live.spawn === null && live.absSeconds <= startSeconds(timeTuning) && readResume() === null
+  return isNewGame() && useCampaign.getState().live.spawn === null
 }
 
 export const useLanding = create<{ phase: LandingPhase }>(() => ({ phase: typeof window !== 'undefined' && newGame() ? 'waiting' : 'done' }))
@@ -29,9 +27,10 @@ export function beginLanding() {
   if (useLanding.getState().phase === 'waiting') useLanding.setState({ phase: 'playing' })
 }
 
-/** Go dark, then hand over to the game. */
+/** Go dark, then hand over to the game. From the video too, once the game is there to go to. */
 export function leaveLanding() {
-  if (useLanding.getState().phase !== 'playing') return
+  const { phase } = useLanding.getState()
+  if (phase !== 'playing' && phase !== 'waiting') return
   useLanding.setState({ phase: 'leaving' })
   window.setTimeout(() => useLanding.setState({ phase: 'done' }), landingLook.fade * 1000)
 }
@@ -40,6 +39,9 @@ export function leaveLanding() {
 export function finishLanding() {
   if (useLanding.getState().phase === 'playing') useLanding.setState({ phase: 'done' })
 }
+
+/** Any of these skips the scene. */
+export const skipKeys: readonly string[] = ['Space', 'Enter', 'NumpadEnter', 'Escape']
 
 /** The player wants to get on with it. */
 export function skipLanding() {
@@ -67,6 +69,8 @@ export const landingLive = {
   fold: 0,
   blades: 0,
   knock: 0,
+  /** The black bars round a 16 by 9 picture: 1 there, 0 drawn back off the screen. */
+  bars: 0,
   /** Middle and half-width of the box Percy's shadow map covers, and its height over the ground, or null for the usual one. */
   shadow: null as { x: number; y: number; z: number; halfSize: number; height: number } | null,
 }

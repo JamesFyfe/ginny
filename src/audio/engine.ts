@@ -739,6 +739,8 @@ export function installSound(): () => void {
   })
   // Its own timer, not the frame loop: the ending has no flight scene.
   const musicTimer = window.setInterval(() => ready()?.music.pump(), 100)
+  // The click on Begin came before this was here to see it.
+  if (navigator.userActivation?.hasBeenActive) unlock()
   window.addEventListener('pointerdown', onGesture, true)
   window.addEventListener('keydown', onGesture, true)
   window.addEventListener('keydown', onKey)

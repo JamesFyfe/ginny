@@ -1,11 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { landingLook } from '../config/landing.ts'
 import { Key } from './Key.tsx'
-import { skipLanding, useLanding } from './landing.ts'
+import { landingLive, skipKeys, skipLanding, useLanding } from './landing.ts'
 
-const skipKeys = ['Space', 'Enter', 'NumpadEnter', 'Escape']
-
-/** Over the opening scene: how to skip it, and the dark between it and the game when it is. */
+/** Over the opening scene: the bars round its picture, how to skip it, and the dark between it and the game when it is. */
 export function LandingScreen() {
   const phase = useLanding((state) => state.phase)
   // Stays through the fade back in. A game that opens without the scene never shows it.
@@ -32,9 +30,27 @@ export function LandingScreen() {
     return () => window.clearTimeout(timer)
   }, [phase, here])
 
+  const bars = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!here) return
+    let frame = 0
+    const draw = () => {
+      frame = requestAnimationFrame(draw)
+      const window = bars.current
+      const screen = window?.parentElement
+      if (!window || !screen) return
+      // The clear middle grows until it covers the screen.
+      const whole = Math.max(screen.clientWidth / window.clientWidth, screen.clientHeight / window.clientHeight) + 0.01
+      window.style.transform = `scale(${1 + (whole - 1) * (1 - landingLive.bars)})`
+    }
+    draw()
+    return () => cancelAnimationFrame(frame)
+  }, [here])
+
   if (!here || phase === 'waiting') return null
   return (
     <div className={phase === 'leaving' ? 'landing-screen dark' : 'landing-screen'} style={{ transitionDuration: `${landingLook.fade}s` }}>
+      <div ref={bars} className="landing-bars" />
       {playing ? (
         <p className="landing-skip">
           <Key k="Enter" /> to skip

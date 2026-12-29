@@ -59,6 +59,55 @@
       #loading.ready .loading-label {
         display: none;
       }
+      /* The opening scene's video, with the bar and then how to skip it in the corner. */
+      .loading-film {
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        background: #000;
+        visibility: hidden;
+      }
+      #loading.filming {
+        background: rgb(12, 7, 5);
+        cursor: none;
+      }
+      #loading.filming .loading-film {
+        visibility: visible;
+      }
+      #loading.filming h1,
+      #loading.filming:not(.ready) .loading-label {
+        display: none;
+      }
+      #loading.filming .loading-bar,
+      #loading.filming.ready .loading-label {
+        position: absolute;
+        right: 20px;
+        bottom: 18px;
+      }
+      #loading.filming .loading-bar {
+        width: 90px;
+        height: 2px;
+      }
+      /* The bar runs out to its end, and then the words take its place. */
+      #loading.filming.ready .loading-bar {
+        display: block;
+        opacity: 0;
+        transition: opacity 0.2s ease 0.35s;
+      }
+      #loading.filming.ready .loading-label {
+        display: block;
+        animation: loading-show 0.25s ease 0.5s backwards;
+        font-size: 12px;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+      }
+      @keyframes loading-show {
+        from {
+          opacity: 0;
+        }
+      }
       .loading-begin,
       .loading-reload {
         padding: 9px 18px;
@@ -93,6 +142,6 @@
       <button class="loading-begin" type="button" hidden>Begin</button>
       <button class="loading-reload" type="button" hidden>Reload</button>
     </div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script type="module" src="/src/boot.ts"></script>
   </body>
 </html>

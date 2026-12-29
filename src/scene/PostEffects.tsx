@@ -6,6 +6,8 @@ import { MaterialBlending, Vector2, type PerspectiveCamera } from 'three'
 import { BlendMode, RenderPipeline, type WebGPURenderer } from 'three/webgpu'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
 import { ao } from 'three/addons/tsl/display/GTAONode.js'
+import { drawWhileCompiling } from './backgroundCompile.ts'
+import { drawBehindVideo } from './behindVideo.ts'
 import { photoLevel } from './photoShade.ts'
 import { skyUniforms } from './skyNodes.ts'
 import { smoothOcclusion } from './smoothOcclusion.ts'
@@ -89,7 +91,7 @@ export function PostEffects({ preset }: { preset: QualityPreset }) {
     aoPixelsAtMetre.value = (postTuning.aoRadius * camera.projectionMatrix.elements[5] * height) / 2
     near.value = (camera as PerspectiveCamera).near
     far.value = (camera as PerspectiveCamera).far
-    pipeline.render()
+    drawBehindVideo(gl, () => drawWhileCompiling(() => pipeline.render()))
   }, 1)
 
   return null
