@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { updateTuning } from '../config/campaign.ts'
 import { timeTuning } from '../config/time.ts'
 import { urgentMissions, type Campaign } from '../game/campaign.ts'
+import { missions } from '../game/mission.ts'
 import { clockAt, formatLocalTime } from '../game/time.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useMenu } from './menu.ts'
@@ -64,6 +65,11 @@ function toastLines(live: Campaign): LogLine[] {
   return [...unread.filter((line) => urgent.includes(line.key)), ...unread.filter((line) => line.kind === 'update')]
 }
 
+/** What an urgent mission is called instead of urgent (MissionDef.tag), from the key of its find's line. */
+function tagFor(key: string): string | undefined {
+  return missions.find((def) => def.tag && def.finds.some((id) => key === `mfind-${id}`))?.tag
+}
+
 /** "Sol 3 · 14:20". */
 function stamp(absSeconds: number): string {
   const clock = clockAt(absSeconds, timeTuning)
@@ -114,12 +120,12 @@ export function Updates() {
       {shown.map((line) => (
         <article
           key={line.key}
-          className={`update ${line.kind}`}
+          className={`update ${line.kind}${tagFor(line.key) ? ' calm' : ''}`}
           style={{ animationDuration: `0.2s, ${toastSeconds(line.text)}s` }}
           onMouseDown={keepFlightKeys}
           onClick={line.dismiss}
         >
-          {line.kind === 'find' ? <header className="label">Urgent mission</header> : null}
+          {line.kind === 'find' ? <header className="label">{tagFor(line.key) ?? 'Urgent mission'}</header> : null}
           <p>{words(line.text)}</p>
         </article>
       ))}

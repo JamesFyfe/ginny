@@ -35,7 +35,6 @@ import { missionTuning } from '../config/campaign.ts'
 import { earthFrame, lockReasons, missionById, missions, openShots, shotSubject, sideDirection, subjectSize, type MissionDef, type ShotDef, type ShutterContext } from './mission.ts'
 import { craterPartAt, type CraterPart } from './map.ts'
 import { dustDevilAt, dustDevilSubject } from './dustDevil.ts'
-import { earthWakeSeconds } from './earthMission.ts'
 import { currentHold, roverPose } from './rover.ts'
 import { terrainHeight } from './terrain.ts'
 import { clockAt, sunAt } from './time.ts'
@@ -153,7 +152,6 @@ function fly(campaign: Campaign, def: MissionDef): Campaign {
       next = toggleLight(next)
     }
     if (shot.frame === earthFrame) {
-      next = waitSeconds(next, (earthWakeSeconds(next) ?? 0) + 60, beside)
       next = takePhoto(next, earthFrom(next))
     } else if (shot.work) next = doWork(next, def, index)
     else if (shot.check === 'reach') next = meetChecks(next, true, shot.reachAgl!)

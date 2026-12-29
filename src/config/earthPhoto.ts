@@ -18,10 +18,6 @@ export const earthPhotoTuning = {
   sunBelow: 5,
   /** Lower than this, degrees, Earth is lost in the dust near the ground, about 19:55. */
   lowest: 5,
-  /**
-   * The mission opens this long before Earth shows, game seconds: about 17:00, late enough that
-   * a day's work is not slept away for it. Not with less than `minLeft` of Earth's time to go.
-   */
-  lead: 190 * realSecond,
+  /** The mission opens as Earth shows, or later in the evening with at least this much of Earth's time to go, game seconds. */
   minLeft: 60 * realSecond,
 } as const

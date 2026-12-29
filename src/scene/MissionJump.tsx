@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { areaName } from '../config/holds.ts'
 import { focusedMission, missions } from '../game/mission.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { keepFlightKeys } from './ui.ts'
+import { keepFlightKeys, urgentClass } from './ui.ts'
 
 /**
  * Sandbox: every mission in order, to jump to (src/game/missionJump.ts). The one on the board is
@@ -40,7 +40,7 @@ export function MissionJump({ onPick }: { onPick: () => void }) {
               >
                 <span className={done ? 'check done' : 'check'} aria-hidden="true" />
                 <span>{def.title}</span>
-                {def.urgent ? <small className="mission-urgent">Urgent</small> : null}
+                {def.urgent ? <small className={urgentClass(def, 'mission-urgent')}>{def.tag ?? 'Urgent'}</small> : null}
               </button>
             </li>
           )

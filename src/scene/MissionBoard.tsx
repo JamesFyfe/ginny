@@ -12,7 +12,6 @@ import {
 } from '../game/campaign.ts'
 import { timeTuning } from '../config/time.ts'
 import { depositUnder } from '../game/deposits.ts'
-import { earthTime, earthToShoot } from '../game/earthMission.ts'
 import { meteoriteFalling, waitForDark } from '../game/meteorite.ts'
 import { analysisLines, analysisProgress, canCollect, formatLabTime, sampleStage } from '../game/lab.ts'
 import {
@@ -39,7 +38,7 @@ import {
   type ShotDef,
 } from '../game/mission.ts'
 import { roverActivity, roverPose } from '../game/rover.ts'
-import { clockAt } from '../game/time.ts'
+import { clockAt, formatLocalTime } from '../game/time.ts'
 import { creditedPhoto, type PhotoRecord } from '../game/savedPhoto.ts'
 import { useGallery } from '../state/gallery.ts'
 import { formatCompassDist } from '../game/finding.ts'
@@ -54,7 +53,7 @@ import { useCampaign } from '../state/campaign.ts'
 import { hudShutterContext, useFlightHud, type HudState } from './hud.ts'
 import { roverDriving } from './roverRig.ts'
 import { useControlText, usePadPress } from './pad.ts'
-import { keepFlightKeys } from './ui.ts'
+import { keepFlightKeys, urgentClass } from './ui.ts'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { presentation } from '../config/tuning.ts'
@@ -122,14 +121,14 @@ export function MissionBoard() {
               {open.map(({ def, state }) => (
                 <li
                   key={def.id}
-                  className={[focused?.def.id === def.id ? 'chosen' : '', def.urgent ? 'urgent' : '']
+                  className={[focused?.def.id === def.id ? 'chosen' : '', urgentClass(def, 'urgent')]
                     .filter(Boolean)
                     .join(' ') || undefined}
                 >
                   <button type="button" onMouseDown={keepFlightKeys} onClick={() => useCampaign.getState().focus(def.id)}>
                     <span className="mission-pick-title">
                       {def.title}
-                      {def.urgent ? <small className="mission-urgent">Urgent</small> : null}
+                      {def.urgent ? <small className={urgentClass(def, 'mission-urgent')}>{def.tag ?? 'Urgent'}</small> : null}
                       {isNewMission(live, def.id) ? <small className="mission-new">New</small> : null}
                     </span>
                     <span className="mission-pick-insight">{pickStatus(def, state, live, hud)}</span>
@@ -380,9 +379,9 @@ function MissionCard({
   const expiry = ends != null ? Math.max(0, ends - live.absSeconds) : null
 
   return (
-    <div className={def.urgent ? 'mission-urgent-card' : undefined}>
+    <div className={urgentClass(def, 'mission-urgent-card') || undefined}>
       <header className="mission-head">
-        {def.urgent && <span className="label">Urgent</span>}
+        {def.urgent && <span className="label">{def.tag ?? 'Urgent'}</span>}
         <h2>{def.title}</h2>
       </header>
       <MissionWhy id={def.id} />
@@ -390,7 +389,7 @@ function MissionCard({
       {def.urgent === 'rescue' ? <p className="mission-expiry">Percy will wait. No time limit.</p> : null}
       {def.urgent === 'lasting' ? <p className="mission-expiry">No time limit.</p> : null}
       {expiry != null ? (
-        <p className="mission-expiry">{`Gone in ${formatDuration(expiry)}`}</p>
+        <p className="mission-expiry">{def.tag && ends != null ? `Until ${formatLocalTime(clockAt(ends, timeTuning))}` : `Gone in ${formatDuration(expiry)}`}</p>
       ) : null}
       <ol className="checklist">
         {steps.map((step, index) => (
@@ -759,12 +758,11 @@ function shotReadout(
   return { text, good }
 }
 
-/** The picture of Earth: down first, then the time it shows, then the camera on it. */
+/** The picture of Earth: down first, then the camera on it. */
 function earthReadout(shot: ShotDef, hud: HudState, rover: { x: number; z: number }, live: Campaign): Step['value'] {
   const verdict = judgeShot(shot, equipContext(live, hudShutterContext(hud, rover, false)))
   if (!verdict.ok && verdict.reason === 'land') return { text: 'Land', good: false }
-  const evening = earthToShoot(live)
-  if (!verdict.ok && verdict.reason === 'wait') return { text: evening ? `Up at ${earthTime(evening)}` : 'Not up yet', good: false }
+  if (!verdict.ok && verdict.reason === 'wait') return { text: 'Not up yet', good: false }
   if (hud.cameraMode !== 'drone') return { text: 'C', good: false }
   if (verdict.ok) return { text: 'P', good: true }
   return { text: verdict.reason === 'hidden' ? 'Behind a hill' : 'Look west', good: false }

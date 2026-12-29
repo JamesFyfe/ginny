@@ -157,11 +157,11 @@ function spawnBy(rover: RoverState): CraftSpawn | null {
   return { x, z, yaw, padYaw: 0 }
 }
 
-/** The clock runs on to just before a crossing for the mission that films one, and to late in the day for the picture of Earth. */
+/** The clock runs on to just before a crossing for the mission that films one, and to Earth coming out for its picture. */
 function clockFor(target: MissionDef, now: number): number {
   if (target.id === earthPhotoTuning.mission) {
-    const evening = nextEarthEvening(now + earthPhotoTuning.lead)
-    return evening ? Math.max(now, evening.start - earthPhotoTuning.lead) : now
+    const evening = nextEarthEvening(now + earthPhotoTuning.minLeft)
+    return evening ? Math.max(now, evening.start) : now
   }
   if (target.id !== phobosSunTuning.mission) return now
   const crossing = nextCrossing(now + phobosSunTuning.lead)

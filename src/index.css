@@ -15,6 +15,8 @@
   --ui-info: #5aa9ff;
   /* Urgent missions (Percy needs help, fleeting events): pinned at the top of the board. */
   --ui-urgent: #ff5f8a;
+  /* The same, for one that is a moment to enjoy (a mission with a tag). */
+  --ui-calm: #a9c8ff;
   --ui-radius: 10px;
   --ui-gap: 14px;
 }
@@ -1018,6 +1020,19 @@ body {
   color: var(--ui-urgent);
 }
 
+.mission-pick li.urgent.calm button {
+  border-left-color: var(--ui-calm);
+}
+
+.mission-urgent.calm {
+  background: var(--ui-calm);
+}
+
+.mission-urgent-card.calm .mission-head .label,
+.mission-urgent-card.calm .mission-expiry {
+  color: var(--ui-calm);
+}
+
 .mission-new {
   margin-left: 6px;
   padding: 0 4px;
@@ -1782,6 +1797,14 @@ body {
 .update.find {
   background: var(--ui-bg-strong);
   box-shadow: inset 3px 0 0 var(--ui-mission);
+}
+
+.update.find.calm {
+  box-shadow: inset 3px 0 0 var(--ui-calm);
+}
+
+.update.find.calm .label {
+  color: var(--ui-calm);
 }
 
 .update p {

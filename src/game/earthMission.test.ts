@@ -4,7 +4,7 @@ import { timeTuning } from '../config/time.ts'
 import { saveFromCampaign } from '../state/save.ts'
 import { earthFrom } from '../test/work.ts'
 import { campaignFromSave, createCampaign, equipContext, planSleep, sleepStep, stepCampaign, takePhoto, waitSeconds, type Campaign } from './campaign.ts'
-import { earthToShoot } from './earthMission.ts'
+import { earthToShoot, earthWaiting } from './earthMission.ts'
 import { nextEarthEvening } from './earthSky.ts'
 import { expiresAt, judgeShot, missionById, missions } from './mission.ts'
 import { jumpToMission } from './missionJump.ts'
@@ -16,7 +16,7 @@ const def = missionById(missions, 'earth-photo')!
 const shot = def.shots[0]
 const { solSeconds } = timeTuning
 const evening = nextEarthEvening(3 * solSeconds)!
-const opens = evening.start - earthPhotoTuning.lead
+const opens = evening.start
 const parked = { dt: 0.1, drawWatts: 0, roverDistance: 100, grounded: true, rotorSpeed: 0 }
 
 /** Between missions at Percy's stop 3, with every chain mission before `next` done. */
@@ -55,13 +55,14 @@ describe('Earth in the evening sky', () => {
 })
 
 describe('the mission on the board', () => {
-  it('opens late in the day, and says when Earth is out', () => {
-    expect(hour(opens)).toBeGreaterThan(16.5)
+  it('opens as Earth comes out, says so, and comes to the front', () => {
     expect(open(stepCampaign(campaignAt(opens - 600), parked))).toBe(false)
     expect(open(opened)).toBe(true)
-    expect(opened.messages.find((item) => item.id === 'find-earth-photo')?.text).toMatch(/from 18:\d\d\.$/)
+    expect(opened.messages.find((item) => item.id === 'find-earth-photo')?.text).toMatch(/^Earth is up\./)
+    expect(opened.focus).toBe('earth-photo')
+    expect(def.tag).toBe('Tonight')
     // Hardly any of the evening left: tomorrow will do.
-    expect(open(stepCampaign(campaignAt(evening.end - 600), parked))).toBe(false)
+    expect(open(stepCampaign(campaignAt(evening.end - earthPhotoTuning.minLeft + 60), parked))).toBe(false)
   })
 
   it('waits for the butte, a landing and clear air, but not for the mission in hand', () => {
@@ -77,7 +78,7 @@ describe('the mission on the board', () => {
     expect(open(stepCampaign(busy, parked))).toBe(true)
   })
 
-  it('goes when Earth sets, and comes back late the next day', () => {
+  it('goes when Earth sets, and comes back the next evening', () => {
     expect(expiresAt(def, state(opened), solSeconds)).toBe(evening.end)
     const missed = waitSeconds(opened, evening.end - opened.absSeconds + 60, 100)
     expect(state(missed).status).toBe('locked')
@@ -91,35 +92,38 @@ describe('the mission on the board', () => {
     expect(earthToShoot(loaded)).toEqual(evening)
   })
 
-  it('opens late in the day from the sandbox list too', () => {
+  it('opens with Earth out from the sandbox list too', () => {
     const jumped = jumpToMission(createCampaign(), def.id)
     expect(open(jumped)).toBe(true)
-    expect(hour(jumped.absSeconds)).toBeGreaterThan(16.5)
-    expect(hour(jumped.absSeconds)).toBeLessThan(17.5)
+    expect(earthWaiting(jumped)).toBe(true)
   })
 })
 
-describe('sleeping until Earth is up', () => {
-  it('is the one sleep on offer, and ends as Earth comes out', () => {
-    const low = { ...opened, batteryWh: 3 }
-    expect(sleepOffers(low, { roverDistance: 100 }).map((item) => item.action)).toEqual(['Sleep until Earth is up'])
-    const run = planSleep(low, 'earth', 100)!
-    const slept = sleepStep(low, run, run.seconds, 100)
-    expect(slept.done).toBe(true)
-    expect(slept.campaign.absSeconds).toBeCloseTo(evening.start, 0)
-    // Nothing to sleep through the view with, until the picture is in.
-    expect(sleepOffers(slept.campaign, { roverDistance: 100, anytime: true })).toEqual([])
-    const taken = takePhoto(slept.campaign, earthFrom(slept.campaign))
+describe('sleeping into the evening', () => {
+  it('wakes Ginny as Earth comes out, in one long step or in many', () => {
+    const before = campaignAt(opens - 1800)
+    const run = planSleep(before, 'sunrise', 100)!
+    const long = sleepStep(before, run, run.seconds, 100)
+    let step = { campaign: before, run, done: false }
+    for (let i = 0; i < 2000 && !step.done; i += 1) step = sleepStep(step.campaign, step.run, 47, 100)
+    for (const slept of [long, step]) {
+      expect(slept.done).toBe(true)
+      expect(open(slept.campaign)).toBe(true)
+      expect(Math.abs(slept.campaign.absSeconds - opens)).toBeLessThan(60)
+    }
+  })
+
+  it('offers no sleep until the picture is in', () => {
+    expect(sleepOffers(opened, { roverDistance: 100, anytime: true })).toEqual([])
+    const taken = takePhoto(opened, earthFrom(opened))
     expect(sleepOffers(taken, { roverDistance: 100 }).map((item) => item.goal)).toContain('sunrise')
   })
 
-  it('wakes from a longer sleep when the mission opens, even in one long step', () => {
-    const before = campaignAt(opens - 20_000)
-    const run = { ...planSleep(before, 'sunrise', 100)!, seconds: 60_000 }
-    const slept = sleepStep(before, run, 60_000, 100)
-    expect(slept.done).toBe(true)
-    expect(open(slept.campaign)).toBe(true)
-    expect(slept.campaign.absSeconds).toBeCloseTo(opens, -1)
+  it('sleeps the night through once it is done', () => {
+    const done = waitSeconds(takePhoto(opened, earthFrom(opened)), 600, 20)
+    expect(state(done).status).toBe('complete')
+    const run = planSleep(done, 'sunrise', 20)!
+    expect(sleepStep(done, run, run.seconds, 20).run.elapsed).toBeCloseTo(run.seconds, 0)
   })
 })
 
@@ -128,7 +132,7 @@ describe('taking the picture', () => {
   const judge = (campaign: Campaign, from = earthFrom(campaign)) => judgeShot(shot, equipContext(campaign, from))
 
   it('says what is missing', () => {
-    expect(judge(opened)).toMatchObject({ reason: 'wait' })
+    expect(judge({ ...opened, absSeconds: evening.start - 600 })).toMatchObject({ reason: 'wait' })
     const ctx = earthFrom(dusk)
     expect(judge(dusk, { ...ctx, grounded: false, airborne: true })).toMatchObject({ reason: 'land' })
     expect(judge(dusk, { ...ctx, view: { ...ctx.view!, dx: 1, dy: 0, dz: 0 } })).toMatchObject({ reason: 'not-in-frame' })

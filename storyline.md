@@ -405,21 +405,21 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 ### Urgent: A picture of home
 
-> **Percy's find:** Earth will be up after sunset. Look west from {time}.
+> **Percy's find:** Earth is up. Look west and take a picture of home.
 
 **+16 Insight**
 
-*Opens at about 17:00 on the first evening after The view from the butte, with Ginny on the ground. If missed, it comes back the next evening. The game fills in {time} with the local time.*
+*Opens as Earth comes out, at about 18:35 on the first evening after The view from the butte, and wakes Ginny. The game labels it “Tonight”, not “Urgent”. If missed, it comes back the next evening.*
 
 **Why:** Everyone who built Percy and Ginny is in this picture. How bright Earth looks will also tell us how much dust hangs in the air at night.
 
-**Briefing:** Look west after sunset. Earth is the pale blue light above Venus, which is brighter. Ginny's camera shows their names.
+**Briefing:** Look west. Earth is the pale blue light above Venus, which is brighter. Ginny's camera shows their names.
 
-**Timer line:** Gone in … (live countdown)
+**Timer line:** Until 19:55
 
 **Steps:**
 
-1. Photograph Earth after sunset (C, then P)
+1. Photograph Earth (C, then P)
 2. Send to Percy
 
 **Mission log summary:** From the ground, photograph Earth in the evening sky.

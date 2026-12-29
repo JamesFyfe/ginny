@@ -21,6 +21,15 @@ it('keeps routine news in the log and only interrupts for a live urgent find', (
   expect(alert).not.toContain('find-pebbles')
   expect(alert).not.toContain('tone-first')
   expect(alert).not.toContain('Battery empty')
+  expect(alert).toContain('Urgent mission')
+  mission.status = 'locked'
+  const earth = live.missions.find((item) => item.id === 'earth-photo')!
+  earth.status = 'available'
+  live.messages.push({ id: 'find-earth-photo', text: 'Earth is up', at: 0, read: false })
+  const calm = renderToStaticMarkup(createElement(Updates))
+  expect(calm).toContain('Tonight')
+  expect(calm).not.toContain('Urgent')
+  earth.status = 'locked'
   mission.status = 'expired'
   expect(renderToStaticMarkup(createElement(Updates))).toContain('Battery empty')
   live.log[0].read = true
