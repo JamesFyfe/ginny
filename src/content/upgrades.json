@@ -75,7 +75,7 @@
     "part": "sampleBox",
     "description": "Carries 2 extra samples each trip: 4 at once with the drill.",
     "cost": 30,
-    "after": "rounded-pebbles",
+    "after": "the-gate",
     "effects": {
       "extraSamples": 2,
       "massKg": 0.01

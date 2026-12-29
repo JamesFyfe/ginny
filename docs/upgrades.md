@@ -79,7 +79,7 @@ Hold **J**, the right mouse button or the gamepad's left stick pressed in for up
 | Sampling tools | Sample scoop | `scoop-1` | 10 |  | start | Land and press F to scoop loose material. Land on Percy's pad to unload. |
 |  | Drill sampler | `sampler-1` | 30 | 1 hematite nodules | `butte-lookout` | Drills rock and ice, landed or from a low hover. The box holds one more sample. |
 | Sample box | Bigger sample box | `sample-box-1` | 20 |  | `basalt-sand` | Carries 1 extra sample each trip. |
-|  | Double sample box | `sample-box-2` | 30 | 2 river pebbles | `rounded-pebbles` | Carries 2 extra samples each trip: 4 at once with the drill. |
+|  | Double sample box | `sample-box-2` | 30 | 2 river pebbles | `the-gate` | Carries 2 extra samples each trip: 4 at once with the drill. |
 | Scanner | Resource scanner | `scanner-1` | 5 |  | `backup-cell` | Press G to scan within 100 m. Follow Percy's clues to unknown deposits. Known materials show their names and colours. |
 |  | Long-range scanner | `scanner-2` | 45 | 1 magnetite sand, 1 spherule glass | `ripples` | Scan up to 200 m away. The onboard camera outlines known materials in their own colours. Percy sends the update by radio. |
 | Camera | Telephoto lens | `camera-tele` | 22 | 1 spherule glass | `spherule-patch` | Zooms to 4×, so mission photos count from 4 times as far away. |
