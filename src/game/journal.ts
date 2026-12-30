@@ -23,7 +23,7 @@ export type JournalEntry = {
   /** Where something like it is found at home. */
   earth: string
   labels: JournalLabel[]
-} & ({ material: string; /** The mission itself names the material, with no sample: its page opens then too. */ namedByMission?: boolean } | { material?: undefined; name: string; what: string })
+} & ({ material: string } | { material?: undefined; name: string; what: string })
 
 export type JournalPage = {
   id: string
@@ -67,11 +67,7 @@ export function parseJournal(raw: unknown): JournalEntry[] {
       return { text: label.text, at: label.at, to: label.to }
     })
     const shared = { id, chapter: text('chapter'), mission: text('mission'), finding: text('finding'), earth: text('earth'), labels }
-    return entry.material === undefined ? { ...shared, name: text('name'), what: text('what') } : {
-          ...shared,
-          material: text('material'),
-          ...(entry.namedByMission === true ? { namedByMission: true } : {}),
-        }
+    return entry.material === undefined ? { ...shared, name: text('name'), what: text('what') } : { ...shared, material: text('material') }
   })
 }
 
@@ -89,9 +85,7 @@ export function journalPages(campaign: JournalHistory, entries: readonly Journal
       return complete.has(entry.mission) ? [{ id, chapter, earth, labels, name: entry.name, what: entry.what, ...learned }] : []
     }
     const material = materialById(entry.material)
-    if (!material) return []
-    const named = entry.namedByMission === true && complete.has(entry.mission)
-    if (!named && !materialIdentified(campaign, material.id, materialFound(campaign, material.id))) return []
+    if (!material || !materialIdentified(campaign, material.id, materialFound(campaign, material.id))) return []
     return [{ id, chapter, earth, labels, name: material.name, what: material.what, material, ...learned }]
   })
 }

@@ -6,7 +6,7 @@ Every sample earns Insight. Twelve materials also supply the workshop. River peb
 
 ## Field journal
 
-The journal in Resources ties 14 sample types and 12 other observations to missions. An identified sample opens its page, and completing the associated mission adds the field finding. Pure observations unlock on mission completion. Each page links a labelled sketch to a comparison on Earth. Definitions live in `src/content/journal.json`.
+The journal in Resources ties 14 sample types and 12 other observations to missions. An identified sample opens its page, and completing the associated mission adds the field finding. Pure observations unlock on mission completion. The boulder and hot springs provide clues. Collecting meteoric iron and sulfur opens their respective pages. Each page links a labelled sketch to a comparison on Earth. Definitions live in `src/content/journal.json`.
 
 ## Materials
 

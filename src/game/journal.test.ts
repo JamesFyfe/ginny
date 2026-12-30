@@ -30,6 +30,7 @@ describe('field journal', () => {
     expect(names(after('ventifacts'))).toEqual(['dust-devil-tracks'])
     const boulder = after('float-rock')
     expect(names(boulder)).not.toContain('meteoric-iron')
+    expect(names(after('sinter-texture'))).not.toContain('sulfur')
     expect(names({ ...boulder, depositsAnalysed: ['float-iron'] })).toContain('meteoric-iron')
     expect(names(after('dim-eye'))).toEqual(['ice', 'perchlorate-salts'])
   })
