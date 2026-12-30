@@ -38,8 +38,7 @@ export function AutoLandPrompt() {
     >
       <PadIcon />
       <span className="sleep-card-lines">
-        <span className="sleep-card-action">{landing ? "Landing on Percy's pad" : "Land on Percy's pad"}</span>
-        {landing ? <span className="sleep-card-note">Move any control to take over.</span> : null}
+        <span className="sleep-card-action">{landing ? 'Auto landing' : "Land on Percy's pad"}</span>
       </span>
       <Key k="F" className="sleep-card-key" />
     </button>
