@@ -77,7 +77,7 @@
         "fromPad": true
       },
       {
-        "label": "Charge to 80%",
+        "label": "Charge to at least 80%",
         "charge": 0.8
       }
     ],
