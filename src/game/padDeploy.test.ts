@@ -1,13 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { padDeployTuning } from '../config/rover.ts'
 import { createCampaign } from './campaign.ts'
-import { initialPadDeploy, initialPadHold, padDeployPhases, padHoldsRover, padOpen, padUnlocked, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from './padDeploy.ts'
+import { initialPadDeploy, initialPadHold, padDeployPhases, padHoldsRover, padOpen, padReturning, padUnlocked, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from './padDeploy.ts'
 
 function run(deploy: PadDeploy, distance: number, seconds: number, overPad = false): PadDeploy {
   let d = deploy
   for (let t = 0; t < seconds; t += 1 / 60) d = stepPadDeploy(d, { distance, overPad, dt: 1 / 60 })
   return d
 }
+
+/** Straight up from the pad, so the distance is all height. */
+const up = (y: number) => ({ x: 0, y, z: 0 })
+const at = (distance: number) => ({ distance, position: up(distance), touching: false })
 
 describe("Percy's deck pad deploy", () => {
   it('starts open with Ginny near or on it, folded away with her far off', () => {
@@ -39,32 +43,32 @@ describe("Percy's deck pad deploy", () => {
 
   it('does not stop Percy on takeoff, only after she leaves 10 m and comes back within 8 m', () => {
     const open = initialPadDeploy({ distance: 0, overPad: true })
-    let hold: PadHold = initialPadHold(0, true)
-    hold = stepPadHold(hold, { distance: 2, grounded: false, deploy: open })
+    let hold: PadHold = initialPadHold(0, true, up(0))
+    hold = stepPadHold(hold, { ...at(2), grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(false)
-    hold = stepPadHold(hold, { distance: 8, grounded: false, deploy: open })
+    hold = stepPadHold(hold, { ...at(8), grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(false)
-    hold = stepPadHold(hold, { distance: padDeployTuning.holdLeaveRadius + 1, grounded: false, deploy: open })
+    hold = stepPadHold(hold, { ...at(padDeployTuning.holdLeaveRadius + 1), grounded: false, deploy: open })
     expect(hold.farthest).toBe(padDeployTuning.holdLeaveRadius + 1)
     expect(padHoldsRover(hold)).toBe(false)
-    hold = stepPadHold(hold, { distance: 9, grounded: false, deploy: open })
+    hold = stepPadHold(hold, { ...at(9), grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(false)
-    hold = stepPadHold(hold, { distance: padDeployTuning.holdReturnRadius, grounded: false, deploy: open })
+    hold = stepPadHold(hold, { ...at(padDeployTuning.holdReturnRadius), grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(true)
-    hold = stepPadHold(hold, { distance: 8, grounded: false, deploy: open })
+    hold = stepPadHold(hold, { ...at(8), grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(true)
-    hold = stepPadHold(hold, { distance: 0.2, grounded: true, deploy: open })
+    hold = stepPadHold(hold, { ...at(0.2), grounded: true, deploy: open })
     expect(padHoldsRover(hold)).toBe(false)
-    hold = stepPadHold(hold, { distance: 2, grounded: false, deploy: open })
+    hold = stepPadHold(hold, { ...at(2), grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(false)
-    hold = stepPadHold({ farthest: 50, holding: true }, { distance: padDeployTuning.stowRadius, grounded: false, deploy: open })
+    hold = stepPadHold({ farthest: 50, from: up(0), flown: 50, holding: true }, { ...at(padDeployTuning.stowRadius), grounded: false, deploy: open })
     expect(padHoldsRover(hold)).toBe(false)
   })
 
   it('holds for her sooner when she turns back before going far, at half the way she went', () => {
     const open: PadDeploy = { share: 1, opening: true }
     const fly = (...distances: number[]) =>
-      distances.reduce((hold, distance) => stepPadHold(hold, { distance, grounded: false, deploy: open }), initialPadHold(0, true))
+      distances.reduce((hold, distance) => stepPadHold(hold, { ...at(distance), grounded: false, deploy: open }), initialPadHold(0, true, up(0)))
     // Taking off and hovering close by is no return.
     expect(padHoldsRover(fly(1, 3, 1))).toBe(false)
     expect(padHoldsRover(fly(2, 6, 3.5))).toBe(false)
@@ -72,6 +76,36 @@ describe("Percy's deck pad deploy", () => {
     expect(padHoldsRover(fly(4, 2))).toBe(true)
     // Once it holds, it does not let go for a little drift outwards.
     expect(padHoldsRover(fly(6, 3, 7))).toBe(true)
+  })
+
+  it('does not take a takeoff for a return after a touch that never settled', () => {
+    const open: PadDeploy = { share: 1, opening: true }
+    let hold = initialPadHold(0, true, up(0))
+    for (const distance of [3, 6, 3, 1]) hold = stepPadHold(hold, { ...at(distance), grounded: false, deploy: open })
+    expect(padReturning(hold)).toBe(true)
+    hold = stepPadHold(hold, { ...at(0), touching: true, grounded: false, deploy: open })
+    // A bounce: Percy still waits, with nothing offered.
+    hold = stepPadHold(hold, { ...at(0.5), grounded: false, deploy: open })
+    expect(padHoldsRover(hold)).toBe(true)
+    expect(padReturning(hold)).toBe(false)
+    for (const distance of [1.5, 3, 5, 7]) {
+      hold = stepPadHold(hold, { ...at(distance), grounded: false, deploy: open })
+      expect(padHoldsRover(hold)).toBe(false)
+    }
+    hold = stepPadHold(hold, { ...at(3), grounded: false, deploy: open })
+    expect(padReturning(hold)).toBe(true)
+  })
+
+  it('counts what she has flown, not how far off she was parked', () => {
+    const open: PadDeploy = { share: 1, opening: true }
+    const beside = (x: number, y: number) => ({ distance: Math.hypot(x, y), position: { x, y, z: 0 }, touching: false, deploy: open })
+    let hold = stepPadHold(initialPadHold(12, false, { x: 12, y: 0, z: 0 }), { ...beside(5, 0), grounded: true })
+    hold = stepPadHold(hold, { ...beside(2.4, 0.5), grounded: false })
+    expect(padHoldsRover(hold)).toBe(false)
+    // Climbing counts as much as crossing.
+    hold = stepPadHold(hold, { ...beside(2.4, 5), grounded: false })
+    hold = stepPadHold(hold, { ...beside(2, 1), grounded: false })
+    expect(padReturning(hold)).toBe(true)
   })
 
   it('is open at once whenever she is over it, as after a restart', () => {
@@ -87,10 +121,10 @@ describe("Percy's deck pad deploy", () => {
     }
     // Near, over it, any time: folded, not landable, and Percy does not hold for it.
     let d = initialPadDeploy({ distance: 2, overPad: false, locked: true })
-    let hold: PadHold = { farthest: 50, holding: false }
+    let hold: PadHold = { farthest: 50, from: up(0), flown: 50, holding: false }
     for (let t = 0; t < 10; t += 0.1) {
       d = stepPadDeploy(d, { distance: 1, overPad: t > 5, locked: true, dt: 0.1 })
-      hold = stepPadHold(hold, { distance: 1, grounded: false, deploy: d })
+      hold = stepPadHold(hold, { ...at(1), grounded: false, deploy: d })
       expect(d).toEqual({ share: 0, opening: false })
       expect(padHoldsRover(hold)).toBe(false)
     }

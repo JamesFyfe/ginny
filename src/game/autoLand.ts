@@ -29,7 +29,7 @@ export type AutoLandContext = {
   pad: Vec3
   /** She may use it now: the pad is in use, she has charge, no storm blows, the player has the controls. */
   allowed: boolean
-  /** She has been away from the pad and turned back to it (padHoldsRover in padDeploy.ts), so a takeoff does not bring it up. */
+  /** She has been away from the pad and turned back to it (padReturning in padDeploy.ts), so a takeoff does not bring it up. */
   returning: boolean
   /** Too close to the ground to offer: F may be taking a sample. */
   low: boolean

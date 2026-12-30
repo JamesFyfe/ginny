@@ -6,6 +6,7 @@
 
 import { padDeployTuning } from '../config/rover.ts'
 import type { MissionState } from './mission.ts'
+import type { Vec3 } from './vec.ts'
 
 export type PadDeploy = {
   /** 0 folded away .. 1 open. */
@@ -35,12 +36,15 @@ export function padUnlocked(missions: readonly Pick<MissionState, 'id' | 'status
 
 type DeployTuning = Pick<typeof padDeployTuning, 'deployRadius' | 'stowRadius' | 'deploySeconds' | 'stowSeconds'>
 
-type HoldTuning = Pick<typeof padDeployTuning, 'holdLeaveRadius' | 'holdReturnRadius' | 'turnBackRadius' | 'turnBackShare' | 'stowRadius'>
+type HoldTuning = Pick<typeof padDeployTuning, 'holdLeaveRadius' | 'holdReturnRadius' | 'turnBackRadius' | 'turnBackShare' | 'bounceRadius' | 'stowRadius'>
 
 /** Whether Ginny has left the pad and turned back to it: Percy stops, and the automatic landing is offered. */
 export type PadHold = {
-  /** The farthest she has been from the pad since she was last on the ground, metres. */
+  /** The farthest she has been from the pad since her feet last touched anything, metres. */
   farthest: number
+  /** Where her feet last touched, and the farthest she has flown from there, metres, altitude included. */
+  from: Vec3
+  flown: number
   /** She is coming back: Percy is holding for her. */
   holding: boolean
 }
@@ -70,37 +74,50 @@ export function padOpen(deploy: PadDeploy): boolean {
 }
 
 /** Where a session starts: not holding, and already away if she loaded far from the pad. */
-export function initialPadHold(distance: number, overPad: boolean): PadHold {
-  return { farthest: overPad ? 0 : distance, holding: false }
+export function initialPadHold(distance: number, overPad: boolean, position: Vec3): PadHold {
+  return { farthest: overPad ? 0 : distance, from: { ...position }, flown: 0, holding: false }
 }
 
 /**
  * Percy keeps driving after takeoff. Once she has gone past holdLeaveRadius and
  * comes back within holdReturnRadius, or turned back sooner (turnBackRadius) and halved her
  * distance, it holds while the pad is out, until she lands or goes far enough for the pad
- * to be put away. An automatic landing (`landing`,
- * autoLand.ts) holds it from the start.
+ * to be put away. Neither counts until she has flown turnBackRadius from where her feet
+ * last touched, so a takeoff is never a return, wherever she was parked. A touch that has
+ * not settled starts her count again too; Percy keeps holding through a bounce, and drives on
+ * once she is bounceRadius clear. An automatic landing (`landing`, autoLand.ts) holds it from the start.
  */
 export function stepPadHold(
   hold: PadHold,
-  input: { distance: number; grounded: boolean; deploy: PadDeploy; landing?: boolean },
+  input: { distance: number; position: Vec3; grounded: boolean; touching: boolean; deploy: PadDeploy; landing?: boolean },
   tuning: HoldTuning = padDeployTuning,
 ): PadHold {
-  if (input.grounded) return { farthest: input.distance, holding: false }
+  if (input.grounded || input.touching) {
+    return { farthest: input.distance, from: { ...input.position }, flown: 0, holding: !input.grounded && (hold.holding || input.landing === true) }
+  }
+  const { from } = hold
+  const flown = Math.max(hold.flown, Math.hypot(input.position.x - from.x, input.position.y - from.y, input.position.z - from.z))
   const farthest = Math.max(hold.farthest, input.distance)
-  if (input.distance >= tuning.stowRadius) return { farthest, holding: false }
+  if (input.distance >= tuning.stowRadius) return { farthest, from, flown, holding: false }
   const padOut = input.deploy.opening || input.deploy.share > 0
   const within =
     farthest > tuning.holdLeaveRadius ? tuning.holdReturnRadius
     : farthest >= tuning.turnBackRadius ? farthest * tuning.turnBackShare
     : 0
-  const returning = padOut && input.distance <= within
-  return { farthest, holding: hold.holding || returning || input.landing === true }
+  const away = flown >= tuning.turnBackRadius
+  const returning = padOut && away && input.distance <= within
+  const kept = hold.holding && (away || flown <= tuning.bounceRadius)
+  return { farthest, from, flown, holding: kept || returning || input.landing === true }
 }
 
 /** True while Percy should ease to a stop for Ginny's return. */
 export function padHoldsRover(hold: PadHold): boolean {
   return hold.holding
+}
+
+/** True while the automatic landing may be offered: she is coming back, and has not touched down since. */
+export function padReturning(hold: PadHold, tuning: Pick<HoldTuning, 'turnBackRadius'> = padDeployTuning): boolean {
+  return hold.holding && hold.flown >= tuning.turnBackRadius
 }
 
 /**

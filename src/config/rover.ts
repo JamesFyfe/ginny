@@ -550,10 +550,13 @@ export const padDeployTuning = {
   holdReturnRadius: 8,
   /**
    * Turned back before holdLeaveRadius: having gone at least this far, metres, she counts as
-   * returning once she is back within `turnBackShare` of the farthest she went.
+   * returning once she is back within `turnBackShare` of the farthest she went. She must also have
+   * flown this far, 3D, from where her feet last touched.
    */
   turnBackRadius: 4,
   turnBackShare: 0.5,
+  /** A touch on the pad that lifts off again: Percy waits until she is this far clear, metres. */
+  bounceRadius: 1,
   deploySeconds: 3.6,
   stowSeconds: 3,
   /** Shares of the move: arm and tube rise to vertical, the tube swings up level, then the fan. */

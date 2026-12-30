@@ -33,7 +33,7 @@ import { framing, missionById, missions, type CameraView, type ShotDef, type Shu
 import { canCollect } from '../game/lab.ts'
 import { chaseLook, gimbalToward, heldPitch, onboardLook } from '../game/chaseLook.ts'
 import { chargeLinkProgress, currentStorm, landOnPadHint, shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
-import { initialPadDeploy, initialPadHold, padHoldsRover, padOpen, padUnlocked, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from '../game/padDeploy.ts'
+import { initialPadDeploy, initialPadHold, padHoldsRover, padOpen, padReturning, padUnlocked, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from '../game/padDeploy.ts'
 import { autoLandInput, crossingHeight, noAutoLand, stepAutoLand, type AutoLand } from '../game/autoLand.ts'
 import { askRescue, createRescue, padMayClose, rescueSpawn, stepRescue, type Rescue, type RescueWorld } from '../game/unstick.ts'
 import { unstickText } from '../config/unstick.ts'
@@ -490,7 +490,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
           allowed:
             loaded && !surveying && !sleeping && !batteryDead && bag.terminated < 0 && (storm?.strength ?? 0) <= 0 &&
             padUnlocked(useCampaign.getState().live.missions),
-          returning: bag.padHold != null && padHoldsRover(bag.padHold),
+          returning: bag.padHold != null && padReturning(bag.padHold),
           low: aglNow <= missionTuning.sampleReachAgl,
           pressed: landAsked || landKey,
           stick: frame.stick,
@@ -601,8 +601,10 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     if (bag.pad && !state.crashed) {
       const grounded = !state.airborne
       bag.padHold = bag.padHold
-        ? stepPadHold(bag.padHold, { distance: padDistanceNow, grounded, deploy: bag.pad, landing: bag.autoLand.active })
-        : initialPadHold(padDistanceNow, grounded && padDistanceNow < 1)
+        ? stepPadHold(bag.padHold, {
+            distance: padDistanceNow, position: state.position, grounded, touching: state.touching, deploy: bag.pad, landing: bag.autoLand.active,
+          })
+        : initialPadHold(padDistanceNow, grounded && padDistanceNow < 1, state.position)
     }
     const padHeld = bag.padHold != null && padHoldsRover(bag.padHold)
     if (sleeping) {
