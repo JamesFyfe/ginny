@@ -296,7 +296,9 @@ function parseMaterialCounts(raw: unknown, label: string): MaterialCounts {
   if (!isRecord(raw)) throw new Error(`${label}: "materials" must be an object of unit counts`)
   const counts: MaterialCounts = {}
   for (const [id, count] of Object.entries(raw)) {
-    if (!materialById(id)) throw new Error(`${label}: unknown material "${id}"`)
+    const material = materialById(id)
+    if (!material) throw new Error(`${label}: unknown material "${id}"`)
+    if (material.scienceOnly) throw new Error(`${label}: science-only material "${id}" has no units`)
     if (typeof count !== 'number' || !Number.isInteger(count) || count < 1) {
       throw new Error(`${label}: material "${id}" needs a whole number of units, 1 or more`)
     }

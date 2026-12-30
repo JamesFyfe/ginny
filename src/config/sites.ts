@@ -41,7 +41,7 @@ export const sites = {
   'tracks-1': { id: 'tracks-1', label: 'First dark line', kind: 'tracks', x: 15, z: -119 },
   'tracks-2': { id: 'tracks-2', label: 'Second dark line', kind: 'tracks', x: -92.5, z: -167 },
   'basalt-sand': { id: 'basalt-sand', label: 'Basalt sand drift', kind: 'stain', x: -202, z: -211 },
-  spherules: { id: 'spherules', label: 'Spherule patch', kind: 'spherules', x: -150, z: -285 },
+  spherules: { id: 'spherules', label: 'Impact glass', kind: 'spherules', x: -150, z: -285 },
   'pedestal-crater': { id: 'pedestal-crater', label: 'Pedestal crater', kind: 'crater', x: -95, z: -510 },
   'float-rock': { id: 'float-rock', label: 'Float rock', kind: 'float-rock', x: -130, z: -400 },
   // The hills through the volcano. Terrain features use the relief from config/map.ts.
@@ -65,7 +65,7 @@ export const sites = {
   'quarry-floor': { id: 'quarry-floor', label: 'Foot of the crater wall', kind: 'feature', x: -1072, z: -616 },
   // Where Ginny can wait between the crater's jobs: files reach Percy on the lip, and the floor is in view.
   'crater-bench': { id: 'crater-bench', label: 'Crater bench', kind: 'bench', x: -988, z: -750 },
-  'hematite-nodules': { id: 'hematite-nodules', label: 'Hematite nodules', kind: 'rocks', x: -1155, z: -620 },
+  'hematite-nodules': { id: 'hematite-nodules', label: 'Hematite spherules', kind: 'rocks', x: -1155, z: -620 },
   // The layered hill at the lake's edge (map.ts, "Shore hill"): clay at its foot, a pale cap of carbonate.
   'shore-foot': { id: 'shore-foot', label: 'Foot of the shore hill', kind: 'feature', x: -1106, z: -1347 },
   'shore-cap': { id: 'shore-cap', label: 'Cap of the shore hill', kind: 'stain', x: -1154, z: -1459 },

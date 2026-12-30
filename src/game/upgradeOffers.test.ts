@@ -185,7 +185,7 @@ describe('the tool the next mission needs', () => {
     expect(buyCheck(drilled, 'battery-pack')).toBe('ok')
   })
 
-  it('the drill costs what Hematite nodules pays, and the hematite it brings', () => {
+  it('the drill costs what Hematite spherules pays, and the hematite it brings', () => {
     const drill = upgradeById('sampler-1')!
     expect(drill.cost).toBe(30)
     expect(drill.materials).toEqual({ hematite: 1 })

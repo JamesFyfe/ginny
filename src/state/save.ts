@@ -53,6 +53,7 @@ export type SaveState = {
   missionDeposits?: string[]
   /** Deposits whose first analysis is back. Older saves leave it out. */
   depositsAnalysed?: string[]
+  legacyDiscoveries?: string[]
   /** The map's explored mask, base64 (src/game/explored.ts). Older saves leave it out. */
   explored?: string
   /** Waypoints, on deposits or spots of ground. Older saves hold only deposits, or leave it out. */
@@ -142,6 +143,7 @@ export function saveFromCampaign(campaign: Campaign): SaveState {
     deposits: { ...campaign.deposits },
     missionDeposits: [...(campaign.missionDeposits ?? [])],
     depositsAnalysed: [...campaign.depositsAnalysed],
+    ...(campaign.legacyDiscoveries && { legacyDiscoveries: [...campaign.legacyDiscoveries] }),
     explored: encodeMask(campaign.explored),
     waypoints: campaign.waypoints.map((item) => ({ ...item })),
     identified: [...campaign.identified],

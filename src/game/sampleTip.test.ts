@@ -27,7 +27,7 @@ describe('the tip at a resource', () => {
 
   it('says F on a deposit exactly when F would work: landed for the scoop, hovering low too for the drill', () => {
     expect(sampleTip(scooped, landedAt(glass))).toEqual({ ready: true, tool: 'scoop', name: 'Unknown deposit' })
-    expect(sampleTip({ ...scooped, analysed: ['spherule-glass'] }, landedAt(glass))?.name).toBe('Spherule glass')
+    expect(sampleTip({ ...scooped, analysed: ['spherule-glass'] }, landedAt(glass))?.name).toBe('Impact glass')
     expect(takeSampleNow(scooped, landedAt(glass)).carried).toHaveLength(1)
     const hover = { ...landedAt(glass), grounded: false, airborne: true, agl: 0.4 }
     // Only landing is left: nothing to say. A missing tool still is, from the air too.

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { createCampaign } from '../game/campaign.ts'
+import { scanDeposits } from '../game/scanner.ts'
 import { depositSubject } from '../game/deposits.ts'
 import { missions } from '../game/mission.ts'
 import { terrainHeight, terrainNormal } from '../game/terrain.ts'
@@ -57,13 +59,19 @@ describe('resource deposits', () => {
     }
   })
 
-  it('teaches all workshop materials through a sample and keeps free deposits independent', () => {
+  it('teaches materials through mission samples except for optional iron and sulfur deposits', () => {
     for (const id of materialIds) {
-      // content.test.ts checks the workshop explanation across the mission and its debrief.
+      if (id === 'sulfur' || id === 'meteoric-iron') {
+        expect(depositsOf(id).length).toBeGreaterThan(0)
+        continue
+      }
       const lesson = missions.find(def => def.sample?.material === id)
       expect(lesson, id).toBeDefined()
       expect(lesson?.shots.some(shot => shot.sample), id).toBe(true)
     }
+  })
+
+  it('keeps free deposits independent', () => {
     for (const [i, a] of deposits.entries()) {
       for (const b of deposits.slice(i + 1)) {
         expect(Math.hypot(a.x - b.x, a.z - b.z), `${a.id} near ${b.id}`).toBeGreaterThan(a.radius + b.radius)
@@ -85,6 +93,20 @@ describe('resource deposits', () => {
       Math.min(...list.flatMap((a, i) => list.slice(i + 1).map((b) => Math.hypot(a.x - b.x, a.z - b.z))))
     expect(hop(carbonate), 'carbonate hop').toBeLessThan(250)
     expect(hop(ice), 'ice hop').toBeLessThan(400)
+  })
+
+  it.each([
+    { material: 'meteoric-iron', tool: 'scoop', landmark: 'float-rock', stops: [1, 2, 3, 10] },
+    { material: 'sulfur', tool: 'drill', landmark: 'sinter', stops: [8, 9, 10] },
+  ])('puts $material within scanner range of $landmark and along the route', ({ material, tool, landmark, stops }) => {
+    const patches = depositsOf(material)
+    expect(new Set(patches.map(patch => patch.stop))).toEqual(new Set(stops))
+    for (const patch of patches) expect(patch.tool, patch.id).toBe(tool)
+
+    const campaign = { ...createCampaign(), store: { [material]: 1 } }
+    const { x, z } = siteById(landmark)!
+    const eye = { x, z, y: terrainHeight(x, z, terrainTuning) + 20 }
+    expect(scanDeposits(campaign, eye, 100).some(hit => hit.deposit.material === material)).toBe(true)
   })
 
   it('puts the ice inside the lava tube, on its floor', () => {

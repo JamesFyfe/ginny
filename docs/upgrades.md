@@ -19,7 +19,7 @@ Walked along the live mission path by `src/game/upgradeOffers.test.ts`:
 - **Always something to save for**, from the first patch of sand to the last offer.
 - **Few at once.** One event opens at most 2; 3 is the hard limit, twice in the game. `after` never names an urgent event, except the Boost motors, whose metal only the meteorite brings.
 
-**Balance.** All upgrades cost 1528 Insight and missions pay 1337. Samples pay the rest: 10 for a new material, 5 for each one after. Mission samples bring one unit of a material; most levels past the first take two, so the good parts need trips of their own. Every level has to be felt in flight or save a wait. A small percentage is not a level.
+**Balance.** All upgrades cost 1528 Insight and missions pay 1357. Samples pay the rest: 10 for a new material, 5 for each one after. Mission samples bring one unit of a material; most levels past the first take two, so the good parts need trips of their own. Every level has to be felt in flight or save a wait. A small percentage is not a level.
 
 ## The next upgrade
 
@@ -34,7 +34,7 @@ The game rules refuse these, not only the window (`buyCheck`):
 - While the current mission needs a tool that is not fitted, nothing else is for sale. The workshop says which tool, and lists it first.
 - A buy that would leave too little Insight for a coming tool on offer (counting what the missions before it pay), or use up its material, is refused with "Save up for the …".
 
-So the Drill sampler can always be bought with the Insight Grey nodules pays (30).
+So the Drill sampler can always be bought with the Insight Martian blueberries pays (30).
 
 In sandbox mode every upgrade on offer is free: no Insight, no materials, and nothing waits for a tool (`freeUpgrades`). What is on offer still follows the missions.
 
@@ -52,7 +52,7 @@ It works the same on both devices (`src/scene/windowControls.ts`), as does the R
 | --- | --- | --- |
 | Pick | ↑ ↓ or W S, or click | D-pad or left stick |
 | Install, or cancel the one waiting | Enter | ✕ |
-| Clean the panel | C | △ |
+| Clean the panel on Ginny, switch Store and Field journal in Resources | C | △ |
 | Discard one unit (Resources) | F | □ |
 | Change tab | Q E | L1 R1 |
 | Scroll the details | Mouse wheel | Right stick |
@@ -72,11 +72,11 @@ Stock legs break at a 3 m/s vertical touchdown (`flightTuning.hardLandingSpeed`)
 
 ## Resource scanner
 
-**G** works from any view. A ring sweeps out from Ginny. The scanner looks for [materials Percy has noticed or identified](missions.md#discovering-a-material) with samples left. Clues appear as **Unknown deposit** with a faint neutral dotted outline and tick. Known materials get a name, a coloured outline and tick, and a compass ring in the same colour. Unknown deposits get a grey ring.
+**G** works from any view. The black boulder calibrates the magnetometer. Within 25 m, including height, it can flag unnamed magnetic deposits. A requested mission sample still gets priority. A ring sweeps out from Ginny. The scanner looks for [materials Percy has noticed or identified](missions.md#discovering-a-material) with samples left. Clues appear as **Unknown deposit** with a faint neutral dotted outline and tick. Known materials get a name, a coloured outline and tick, and a compass ring in the same colour. Unknown deposits get a grey ring.
 
 Highlights and compass rings last 30 s. The nearest match for an open mission, or the nearest hit if there is no match, is the one named beside the compass. The map marks this patch only if known. **T** in the onboard camera [tags a deposit](resources.md#resources-window-and-tagging) to keep it highlighted and on the compass after the scan fades. A live label works even beyond camera range.
 
-Each material has a bright **scan colour** of its own (`scanColour` in `materials.json`), since the real colours of the dark sands are nearly the same; the Resources window shows it beside the name. The update counts the finds by material. It recharges for 8 s. Hills, crater walls and the roof of the lava tube hide what is behind them, so a scan from higher up finds more. The Resource scanner reaches 100 m, the Long-range scanner 200 m.
+Each material has a bright **scan colour** of its own (`scanColour` in `materials.json`), since the real colours of the dark sands are nearly the same; the Resources window shows it beside the name. The update counts the finds by material. It recharges for 8 s. Hills, crater walls and the roof of the lava tube hide what is behind them, so a scan from higher up finds more. The Resource scanner reaches 100 m, the Long-range scanner 200 m. Pair it with the Spectrometer to detect unknown patches even before a clue.
 
 The player is told how it works by an update when it is fitted (`howTo`), its workshop card, and a line on the HUD that stays while a scanner is fitted: G Scan, grayed out while it recharges. Rules in `src/game/scanner.ts`, tuning in `scannerTuning` (`src/config/exploration.ts`), the scene in `src/scene/ResourceScanner.tsx`. The Long-range scanner also outlines known deposits in the drone camera, in the same colours (`mineralFilter`). The Resource scanner is fitted in a mission of its own just before the first sample mission, at a price the first missions cover along with the scoop, because sample missions name no patch.
 
@@ -89,42 +89,42 @@ Hold **J**, the right mouse button or the gamepad's left stick pressed in for up
 | Line | Upgrade | id | Cost | Materials | Opens after | What the card says |
 | --- | --- | --- | --- | --- | --- | --- |
 | Sampling tools | Sample scoop | `scoop-1` | 10 |  | start | Land and press F to scoop loose material. Land on Percy's pad to unload. |
-|  | Drill sampler | `sampler-1` | 30 | 1 hematite nodules | `butte-lookout` | Drills rock and ice, landed or from a low hover. The box holds one more sample. |
+|  | Drill sampler | `sampler-1` | 30 | 1 hematite spherules | `butte-lookout` | Drills rock and ice, landed or from a low hover. The box holds one more sample. |
 | Sample box | Bigger sample box | `sample-box-1` | 20 |  | `basalt-sand` | Carries 1 extra sample each trip. |
-|  | Double sample box | `sample-box-2` | 30 | 2 river pebbles | `the-gate` | Carries 2 extra samples each trip: 4 at once with the drill. |
+|  | Double sample box | `sample-box-2` | 30 | 1 basalt sand, 1 meteoric iron | `the-gate` | Carries 2 extra samples each trip: 4 at once with the drill. |
 | Scanner | Resource scanner | `scanner-1` | 5 |  | `ventifacts` | Press G to scan within 100 m. Follow Percy's clues to unknown deposits. Known materials show their names and colours. |
-|  | Long-range scanner | `scanner-2` | 45 | 1 magnetite sand, 1 spherule glass | `ripples` | Scan up to 200 m away. The onboard camera outlines known materials in their own colours. Percy sends the update by radio. |
-| Camera | Telephoto lens | `camera-tele` | 22 | 1 spherule glass | `spherule-patch` | Zooms to 4×, so mission photos count from 4 times as far away. |
-|  | Long lens | `camera-2` | 45 | 1 spherule glass, 1 carbonate | `shore-hill` | Zooms to 8×, so mission photos count from 8 times as far away. |
-| Spectrometer | Spectrometer | `spectrometer` | 45 | 1 clay | `quarry-floor` | Reads what a rock is made of: land beside it and press P. |
+|  | Long-range scanner | `scanner-2` | 45 |  | `ripples` | Scan 200 m. With the spectrometer fitted, spot unfamiliar deposits without waiting for a clue. |
+| Camera | Telephoto lens | `camera-tele` | 22 | 1 impact glass | `spherule-patch` | Zooms to 4×, so mission photos count from 4 times as far away. |
+|  | Long lens | `camera-2` | 45 | 1 impact glass, 1 carbonate | `shore-hill` | Zooms to 8×, so mission photos count from 8 times as far away. |
+| Spectrometer | Spectrometer | `spectrometer` | 45 |  | `quarry-floor` | Reads what a rock is made of: land beside it and press P. |
 | Winch | Winch | `winch-1` | 35 | 1 magnetite sand | `ripples` | Hold B to lower a load on a 12 m line. Let go to wind it in. |
 | Light | Landing light | `light-1` | 50 | 1 opal | `percy-stair` | Press L to light the ground. Needed in caves and at night. |
-| Radar | Ground radar | `radar-1` | 75 | 1 opal | `sinter-texture` | Draws the ground below as she flies low and slow: ice as a bright band, hollows as dark arches. It switches on by itself ([missions.md](missions.md#ground-radar-surveys)). |
+| Radar | Ground radar | `radar-1` | 75 |  | `sinter-texture` | The radar switches on automatically when Ginny flies low and slow. Ice shows as a bright band and hollows as dark arches. |
 | Battery | Backup cell | `backup-cell` | 15 |  | start | Adds 2 Wh of battery capacity. |
-|  | Extra battery pack | `battery-pack` | 18 | 2 basalt sand | `basalt-sand` | Adds 3 Wh: a quarter more flying time on each charge. |
-|  | Dense cells | `battery-dense` | 50 | 2 hematite nodules | `quarry-floor` | Adds 5 Wh in a small pack. |
-|  | Solid-state pack | `battery-solid` | 165 | 2 water ice, 1 olivine sand | `dim-eye` | Adds 8 Wh. The biggest pack Ginny can lift. |
-| Solar panel | Wider cells | `solar-wide` | 40 | 2 spherule glass | `quarry-floor` | Adds 8 W of solar power, for charging far from Percy. |
-|  | Layered cells | `solar-tandem` | 125 | 2 opal, 1 hematite nodules | `olivine-sand` | Adds 16 W of solar power: three times the stock panel with the Wider cells. |
-| Pad charger | Charge lead | `charge-lead` | 40 | 2 magnetite sand | `ripples` | Percy charges Ginny twice as fast on its pad. |
+|  | Extra battery pack | `battery-pack` | 18 | 2 basalt sand | `basalt-sand` | A basalt fibre case holds spare cells from Earth. Adds 3 Wh for 25% more flight time on the stock battery. |
+|  | Dense cells | `battery-dense` | 50 | 2 hematite spherules | `quarry-floor` | Adds 5 Wh in a small pack. |
+|  | Lithium-sulfur pack | `battery-solid` | 165 | 2 sulfur, 1 water ice | `dim-eye` | Adds 8 Wh. Percy uses purified water to coat the electrodes and dries them before assembly. |
+| Solar panel | Wider cells | `solar-wide` | 40 | 2 impact glass | `quarry-floor` | Adds 8 W of solar power, for charging far from Percy. |
+|  | Layered cells | `solar-tandem` | 125 | 2 opal | `olivine-sand` | Silica protects stacked cells from Earth. Adds 16 W for three times the stock panel power with Wider cells. |
+| Pad charger | Charge lead | `charge-lead` | 40 |  | `ripples` | A spare high-current cable doubles charging speed on the pad. |
 |  | Charge converter | `charge-converter` | 80 | 2 magnetite sand, 1 clay | `stair-scout` | Percy charges Ginny twice as fast again. |
 | Panel coat | Dust-shedding coat | `coating-1` | 25 | 1 clay | `quarry-floor` | Dust builds up on the panel at a third of the speed. |
 | Rotors | Steeper blades | `blade-pitch` | 20 |  | `route-bend` | 15% more thrust: faster climbs, and room for heavier parts. |
-|  | Efficient blades | `rotors-1` | 45 | 2 olivine sand | `butte-lookout` | Hovering takes 18% less power, so every flight lasts longer. |
-|  | Stronger motors | `rotors-motors` | 75 | 2 magnetite sand, 1 hematite nodules | `delta-front` | 12% more thrust for 15% less hover power. |
-|  | Carbon blades | `rotors-carbon` | 150 | 2 carbonate, 2 olivine sand | `polygons` | 15% more thrust for another 15% less hover power. |
-| Body | Smooth fairing | `fairing-1` | 30 | 2 spherule glass | `float-rock` | Cuts drag by 28%: a higher top speed for the same power. |
+|  | Efficient blades | `rotors-1` | 45 | 1 basalt sand, 1 olivine sand | `butte-lookout` | Polished basalt composite blades cut hover power by 18%. |
+|  | Stronger motors | `rotors-motors` | 75 | 2 magnetite sand, 1 hematite spherules | `delta-front` | 12% more thrust for 15% less hover power. |
+|  | Composite blades | `rotors-carbon` | 150 | 1 carbonate, 2 basalt sand, 1 impact glass | `polygons` | Glass and basalt fibres on magnesium hubs give 15% more thrust for 15% less hover power. |
+| Body | Smooth fairing | `fairing-1` | 30 | 2 impact glass | `float-rock` | Cuts drag by 28%: a higher top speed for the same power. |
 | Boost | Boost motors | `boost-1` | 40 | 1 pallasite | `meteorite` | Hold J or the right mouse button for 5 s of extra power. It drains the battery fast. |
-| Wind control | Gust damper | `gyro-1` | 40 | 1 river pebbles, 1 basalt sand | `wall-strata` | Wind pushes Ginny around less than half as much. |
+| Wind control | Gust damper | `gyro-1` | 40 | 1 meteoric iron | `wall-strata` | A stabilising flywheel cuts wind drift by more than half. |
 | Legs | Thicker legs | `legs-thick` | 18 | 1 basalt sand | `route-bend` | Raises the safe landing speed from 3 to 5 m/s. |
-|  | Sturdy legs | `legs-1` | 35 | 2 river pebbles | `rounded-pebbles` | Raises the safe landing speed to 7 m/s, and wide pads stop a sideways slide. |
-| Radio | Bigger mast | `antenna-mast` | 15 | 1 spherule glass | `spherule-patch` | Extends radio range by 1,250 m, so files can be sent from much further out. |
-|  | Stronger transmitter | `antenna-power` | 70 | 2 gypsum | `gypsum-veins` | Files send three times as fast, and hold their speed further out. |
+|  | Sturdy legs | `legs-1` | 35 | 1 meteoric iron | `rounded-pebbles` | Raises the safe landing speed to 7 m/s, and wide pads stop a sideways slide. |
+| Radio | Bigger mast | `antenna-mast` | 15 | 1 impact glass | `spherule-patch` | Extends radio range by 1,250 m, so files can be sent from much further out. |
+|  | Stronger transmitter | `antenna-power` | 70 | 1 magnetite sand | `gypsum-veins` | A new power converter triples file speed and keeps the link fast further out. |
 | Percy's store | Sample rack | `rack-1` | 20 | 2 basalt sand | `butte-lookout` | Percy's store holds 16 units instead of 8. |
 
 Stock pack 10 Wh, panel 14 W, Percy charge 10 W, radio 280 m. Every battery part together gives 28 Wh, every cell part 38 W, every charge part 40 W. The mast reaches 1530 m and covers the climb from the relay ridge, including the height difference. The 4 MB summit panorama takes under four game hours to send with the mast, under one with the transmitter fitted as well. With stock radio, descend to send.
 
-**Models.** Every upgrade with something to bolt on has its own model, made by `scripts/generate-upgrades.py`: Ginny's in `ginny_parts.glb`, named by upgrade id and modelled where they sit, and the Sample rack's eight tubes on Percy's deck. `src/scene/upgradeParts.ts` fits them; panel parts hang on the solar panel and leg parts on the legs, so they break off together. The Long lens takes the Telephoto lens's place. Efficient and Carbon blades are paint, the Dust-shedding coat is a sheen on the cells, and the Long-range scanner is only a program. Nothing may hang under the belly's charge socket.
+**Models.** Every upgrade with something to bolt on has its own model, made by `scripts/generate-upgrades.py`: Ginny's in `ginny_parts.glb`, named by upgrade id and modelled where they sit, and the Sample rack's eight tubes on Percy's deck. `src/scene/upgradeParts.ts` fits them; panel parts hang on the solar panel and leg parts on the legs, so they break off together. The Long lens takes the Telephoto lens's place. Efficient and Composite blades are paint, the Dust-shedding coat is a sheen on the cells, and the Long-range scanner is only a program. Nothing may hang under the belly's charge socket.
 
 Heavier loadouts raise the rotor speed needed to hover. The hands-off rotor limit stays at 90% until that is too little to hover, then rises just enough (`hoverRotorCap`). Full thrust stays the same.
 

@@ -297,7 +297,7 @@ function UpgradeDetail({ def, campaign, defs }: { def: UpgradeDef; campaign: Cam
         <p className="workshop-note warn">{words(buyRefusal(campaign, def.id, defs) ?? '')}</p>
       ) : check === 'insight' || check === 'material' ? (
         <p className="workshop-note">
-          Each sample adds a unit to Percy's store and pays Insight: {firstPay} for a new material, {nextPay} after that.
+          Earn {firstPay} Insight for a first sample and {nextPay} for repeats. Only workshop supplies take up space.
         </p>
       ) : null}
     </>

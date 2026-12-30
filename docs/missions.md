@@ -40,7 +40,7 @@ For a step marked `anyPatch`, describe the texture, colour and landscape in the 
 
 | What Percy knows | What **G** shows |
 | --- | --- |
-| No observation or sample | Nothing. Ginny can still collect a visible patch with **F**. |
+| No observation or sample | The Long-range scanner paired with the Spectrometer flags unknown patches. Otherwise Ginny can still collect a visible patch with **F**. |
 | A clue from the drive or an open patch mission | A faint neutral dotted circle, a tick, **Unknown deposit** and a grey compass ring while the scan lasts. The player can press **T** in the onboard camera to keep a waypoint. |
 | A sample has been identified | The material name, a coloured circle and tick, and a compass ring while the scan lasts. The priority patch also appears on the map if known. |
 
@@ -128,7 +128,7 @@ Things that happen on Percy's drive and want Ginny now: Percy needs help, or som
 | `roverDriving` | A picture of Percy while rolling, or after reaching the specified `arrivalStop` if the crossing was missed | Built |
 | `orLanded` | An air photo that also counts taken on the ground | Built |
 | `fromPad` | A landed picture that also counts sitting on Percy's deck pad (other landed shots refuse the pad: "Hop down off Percy's pad"). A mission of only these needs no flight (Check on Percy) | Built |
-| `sample` | Inside the sample radius, landed (or, with the drill, hovering with her feet under `missionTuning.sampleReachAgl`, 0.6 m): **F** slides Ginny's telescoping side arm out to the ground: the Sample scoop takes only loose or soft material (grains, pebbles, sediment); rock and ice need the Drill sampler. No file. Carried until the hand-over on Percy's pad. The analysis runs `missionTuning.analysisRealSeconds` (12.5 s real time), then the sample adds a unit of its `material` to the store. Refused with full hands or without the tool. With `anyPatch`, any deposit of the sample's material counts, wherever it is, and the step has no `site`: the briefing says what to look for, never where. Until Ginny is on one the board reads "G" (scan), or "Find a patch" with no scanner. An air photo can be `anyPatch` too (the pebbles): it frames the nearest patch with samples left. Without it the sample is about the place: the crater floor, the inverted channel, the mesa, the canyon's shaded mud and the narrows. F on another material takes that deposit's sample ([resources.md](resources.md)). Hand-over is automatic; pickup shows the resource picture | Built |
+| `sample` | Inside the sample radius, landed (or, with the drill, hovering with her feet under `missionTuning.sampleReachAgl`, 0.6 m): **F** slides Ginny's telescoping side arm out to the ground: the Sample scoop takes only loose or soft material (grains, pebbles, sediment); rock and ice need the Drill sampler. No file. Carried until the hand-over on Percy's pad. The analysis runs `missionTuning.analysisRealSeconds` (12.5 s real time), then workshop samples add a unit to the store. River pebbles and gypsum take no slot. Refused with full hands or without the tool. With `anyPatch`, any deposit of the sample's material counts, wherever it is, and the step has no `site`: the briefing says what to look for, never where. Until Ginny is on one the board reads "G" (scan), or "Find a patch" with no scanner. An air photo can be `anyPatch` too (pebbles, hematite, gypsum): it frames the nearest patch with samples left. Without it the sample is about the place: the crater floor, the inverted channel, the mesa, the canyon's shaded mud and the narrows. F on another material takes that deposit's sample ([resources.md](resources.md)). Hand-over is automatic; pickup shows the resource picture | Built |
 | `instrument` | A reading instead of a photo, taken with P (file is a "reading"). Needs the instrument. Spectrometer readings are `landed`. The ground radar takes no key: its steps are surveys (`trace`) | Built |
 | `trace` | With `"instrument": "radar"`: fly the ground radar along a buried line until `share` of its stations are read (below). Takes `minAgl` / `maxAgl`. Makes one file. P does nothing for it | Built |
 | `night` | Sun at or below the horizon. Ordinary photos are allowed at night too | Built |
@@ -233,7 +233,7 @@ About 370 m north-west of the pad. Percy stops short of the butte until Ginny ha
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
 | Scout Percy's path | `route-bend` | South route and north route, in any order |  | 22 |
-| Black beads | `spherule-patch` | Scoop black beads. Percy identifies spherule glass | Sample scoop | 20 |
+| Black beads | `spherule-patch` | Scoop black beads. Percy identifies impact glass | Sample scoop | 20 |
 | The black boulder | `float-rock` | Hover low to clear its foot; Photograph the boulder from within 10 m |  | 18 |
 | Rounded pebbles | `rounded-pebbles` | Photograph any patch of tan stones from within 10 m and scoop some. Percy identifies river pebbles | Sample scoop, find `pebbles` | 30 |
 
@@ -254,7 +254,7 @@ A descent into a bowl and a climb out. Percy parks on the lip; the wall is in st
 | Mission | id | Steps | Needs | Insight |
 | --- | --- | --- | --- | --- |
 | The crater wall | `wall-strata` | Cliff under the rim, talus slope and lower slope, from within 30 m each, in any order; then land on the crater bench (advice, not a step) |  | 30 |
-| Grey nodules | `hematite-nodules` | Scoop grey beads on the crater floor. Percy identifies hematite | Sample scoop | 30 |
+| Martian blueberries | `hematite-nodules` | Photograph and scoop grey beads on the crater floor. Percy identifies hematite | Sample scoop | 30 |
 | The oldest mud | `quarry-floor` | Hover low to clear the dust; Drill the bed at the foot of the wall; analysis: crater wall mudstone | Drill sampler | 45 |
 | Dust devil | `dust-devil` | **Urgent.** A 6 s clip from within 200 m | find `dust-devil` | 24 |
 
@@ -284,7 +284,7 @@ The set piece. At least two flights up the canyon, charging on the sand bar. Per
 | The canyon mouth | `the-gate` | Entrance walls |  | 32 |
 | A way up | `stair-scout` | Marker on the ramp middle; Marker at the ramp top | Winch | 26 |
 | The river, layer by layer | `canyon-section` | Land on the sand bar; Lowest beds (5–30 m); Middle beds (35–60 m); Top beds (70–110 m) |  | 55 |
-| White veins | `gypsum-veins` | Drill a white vein. Percy identifies gypsum | Drill sampler | 16 |
+| White veins | `gypsum-veins` | Photograph and drill a white vein. Percy identifies gypsum | Drill sampler | 16 |
 | The rock tower | `the-temple` | Reading on the cap | Spectrometer | 30 |
 | Percy on the ramp | `percy-stair` | Percy on the ramp (8 s clip) |  | 18 |
 | Stuck on the ramp | `stuck-stair` | **Urgent.** Front-left wheel (6 s clip, up to 6 m); Rear view; Front view (10 m or higher) | find `stuck-stair` | 0 |
@@ -307,7 +307,7 @@ Long exposed flights; storms matter here.
 | --- | --- | --- | --- | --- |
 | The hot springs | `sinter-texture` | Photograph the largest mound and drill pale crust. Percy identifies opal | Drill sampler | 50 |
 | The tone | `the-tone` | Listen among the brown stones; Listen among the green stones | find `the-tone` | 40 |
-| Green sand | `olivine-sand` | Scoop green sand between lava flows. Percy identifies olivine | Sample scoop | 16 |
+| Green sand | `olivine-sand` | Compare a spectrometer reading of the rock with green sand between lava flows | Spectrometer, Sample scoop | 20 |
 | Cracked ground | `polygons` | Follow the edge of the ice (radar, 3–20 m) | Ground radar | 32 |
 | Phobos crosses the sun | `phobos-sun` | **Urgent.** From the ground, Phobos on the sun (6 s clip) | find `phobos-sun`, from stop 8 on | 30 |
 

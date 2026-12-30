@@ -120,7 +120,7 @@ function DepositMarker({ deposit, hit, pinned = false }: { deposit: Deposit; hit
   const discovery = useCampaign((state) => scanDiscovery(state.live, deposit.material))
   const known = discovery === 'known'
   const color = known ? materialScanColour(deposit.material) : scannerTuning.unknownColor
-  const nameText = known ? materialName(deposit.material) : unknownDeposit
+  const nameText = known ? materialName(deposit.material) : hit?.magnetic ? 'Magnetic signal' : unknownDeposit
   const scanned = hit != null || pinned
   const label = scanLabel(scanned ? nameText : '', color)
   const lift = scanned ? scannerTuning.labelLiftPixels / scannerTuning.labelPixels : 0
@@ -136,7 +136,7 @@ function DepositMarker({ deposit, hit, pinned = false }: { deposit: Deposit; hit
     const live = useCampaign.getState().live
     const opacity = hit && !pinned ? scanOpacity(pulse, hit, now) : 1
     // A scan or a waypoint replaces the workshop pointer at the same patch.
-    group.visible = (pinned || discovery !== 'hidden') && opacity > 0 && depositRemaining(live, deposit) &&
+    group.visible = (pinned || hit?.magnetic === true || discovery !== 'hidden') && opacity > 0 && depositRemaining(live, deposit) &&
       (scanned || !live.waypoints.some((item) => 'deposit' in item && item.deposit === deposit.id) && !pulse.hits.some((find) => find.deposit === deposit && scanOpacity(pulse, find, now) > 0))
     if (!group.visible) return
     if (line.current) line.current.opacity = (known ? scannerTuning.outline.opacity : scannerTuning.unknownOutlineOpacity) * opacity

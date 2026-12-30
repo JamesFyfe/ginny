@@ -2,24 +2,38 @@
   {
     "id": "basalt-sand",
     "name": "Basalt sand",
-    "what": "Crushed volcanic rock containing pyroxene, feldspar and olivine.",
-    "forms": "Wind and impacts break basalt into sand.",
+    "what": "Crushed volcanic rock, mostly feldspar and pyroxene with a little olivine.",
+    "forms": "Impacts shatter lava flows. Wind-blown grains wear the fragments down to sand.",
     "where": "Dark drifts across the plains, canyon and foothills.",
     "hint": "Look for dark drifts.",
     "colour": "#3b3433",
     "scanColour": "#ff4b4b",
-    "look": "A drift of small dark-grey grains."
+    "look": "A drift of small dark-grey grains.",
+    "use": "Percy melts the rock and draws it into fibres to reinforce legs, blades, battery housings and sample storage."
   },
   {
     "id": "spherule-glass",
-    "name": "Spherule glass",
-    "what": "Beads of glass smaller than sand grains.",
-    "forms": "Molten rock cools into beads as it flies from an impact.",
+    "name": "Impact glass",
+    "what": "Tiny beads of rock that melted and cooled too fast to grow crystals.",
+    "forms": "An impact sprays molten rock into the air. Surface tension rounds the drops before they cool.",
     "where": "Beds of dark beads across the flats, round the hills and the crater rim, and on the canyon rim.",
     "hint": "Look for scattered black beads on the flats.",
     "colour": "#2a2522",
     "scanColour": "#25e6ff",
-    "look": "A scatter of small near-black beads."
+    "look": "A scatter of small near-black beads.",
+    "use": "Percy refines the glass for lenses and solar covers, and spins fibres for the fairing and mast."
+  },
+  {
+    "id": "meteoric-iron",
+    "name": "Meteoric iron",
+    "what": "Metallic iron mixed with nickel from an asteroid.",
+    "forms": "Metal collected inside a young asteroid. Collisions scattered fragments and some fell on Mars.",
+    "where": "On the flats, in the hills and near impact sites.",
+    "hint": "Look for dark metallic fragments.",
+    "colour": "#746963",
+    "scanColour": "#ff948e",
+    "look": "Pitted scraps of dark metal.",
+    "use": "Percy shapes the metal into landing feet, a flywheel and fittings for the sample box."
   },
   {
     "id": "river-pebbles",
@@ -30,18 +44,21 @@
     "hint": "Check gravel patches on and round the hills.",
     "colour": "#c9b59e",
     "scanColour": "#ffb877",
-    "look": "A scatter of small tan pebbles."
+    "look": "A scatter of small tan pebbles.",
+    "scienceOnly": true,
+    "use": "Compare their size with the sand above the waterfall to see how the current changed."
   },
   {
     "id": "hematite",
-    "name": "Hematite nodules",
-    "what": "Small grey balls of iron oxide.",
-    "forms": "Iron in groundwater collects in wet sediment and forms nodules.",
+    "name": "Hematite spherules",
+    "what": "Grey spheres rich in iron oxide, nicknamed blueberries by Opportunity’s team.",
+    "forms": "Iron minerals grew inside wet sediment. As the softer rock wore away, the spheres fell free.",
     "where": "The crater floor, the plain below the lake shore, and round the delta.",
     "hint": "Look for grey beads on the crater floor.",
     "colour": "#5b5a60",
     "scanColour": "#ff7ad1",
-    "look": "Small grey nodules on the ground."
+    "look": "Small grey spheres on the ground.",
+    "use": "Percy extracts iron for the drill and motors, and processes iron oxide for battery electrodes."
   },
   {
     "id": "magnetite",
@@ -52,7 +69,8 @@
     "hint": "Check the tops of dark ripples.",
     "colour": "#1d1b1e",
     "scanColour": "#9a4dff",
-    "look": "Black grains on ripple crests."
+    "look": "Black grains on ripple crests.",
+    "use": "Percy processes the grains into magnetic cores for motors and power converters."
   },
   {
     "id": "clay",
@@ -63,7 +81,8 @@
     "hint": "Look for patches of fine sediment.",
     "colour": "#9c7c62",
     "scanColour": "#a8792f",
-    "look": "A patch of small brown grains."
+    "look": "A patch of small brown grains.",
+    "use": "Percy fires clay into ceramic insulators and refines it for a smooth panel coating."
   },
   {
     "id": "carbonate",
@@ -74,29 +93,33 @@
     "hint": "Check pale rock round the layered hill on the lake shore.",
     "colour": "#d6cbb6",
     "scanColour": "#fff04a",
-    "look": "Pale cream chunks of rock."
+    "look": "Pale cream chunks of rock.",
+    "use": "Percy extracts magnesium for lightweight camera mounts and rotor fittings."
   },
   {
     "id": "olivine-sand",
     "name": "Olivine sand",
-    "what": "Green-black crystals of iron and magnesium silicate.",
-    "forms": "Olivine crystallises as lava cools.",
+    "what": "Sand rich in the green iron and magnesium silicate found in basalt.",
+    "forms": "Olivine crystallises in cooling magma. Once the rock breaks up, wind can sort and concentrate the grains.",
     "where": "A little below the hills and on the crater rim; much more on the plateau and in the foothills.",
     "hint": "Look for green-black patches, most of them between lava flows.",
     "colour": "#4f5a32",
     "scanColour": "#2fd648",
-    "look": "A patch of small green-black grains."
+    "look": "A patch of small green-black grains.",
+    "use": "Percy grades the hard grains by size and uses them to smooth the blade surfaces."
   },
   {
     "id": "gypsum",
     "name": "Gypsum",
     "what": "White calcium sulfate, soft enough to scratch with a fingernail.",
-    "forms": "Salty water dries in cracks, leaving white crystals.",
+    "forms": "Water flowing through cracks deposits calcium sulfate crystals along the walls.",
     "where": "The canyon, from its mouth to its head.",
     "hint": "Look for white veins in the canyon.",
     "colour": "#ece6da",
     "scanColour": "#ffffff",
-    "look": "White chunks along a vein."
+    "look": "White chunks along a vein.",
+    "scienceOnly": true,
+    "use": "Trace a vein across several beds. The crack and its crystals are younger than every bed they cross."
   },
   {
     "id": "opal",
@@ -107,7 +130,20 @@
     "hint": "Check pale mounds and veins.",
     "colour": "#e7dcd0",
     "scanColour": "#9dffd0",
-    "look": "Pale glassy chunks of silica."
+    "look": "Pale glassy chunks of silica.",
+    "use": "Percy purifies the silica to make glass for the landing light and solar panels."
+  },
+  {
+    "id": "sulfur",
+    "name": "Sulfur",
+    "what": "Yellow crystals of the element sulfur, free of the oxygen it binds to in sulfates.",
+    "forms": "Sulfur can crystallise from volcanic gases. How these crystals formed is still an open question.",
+    "where": "Near the old springs and on the volcanic uplands.",
+    "hint": "Check pale rock for yellow crystals.",
+    "colour": "#f2ca36",
+    "scanColour": "#c1cf00",
+    "look": "Bright yellow crystals in broken rock.",
+    "use": "Percy pairs purified sulfur with lithium brought from Earth to build lighter cells."
   },
   {
     "id": "ice",
@@ -118,7 +154,8 @@
     "hint": "Search deep shade.",
     "colour": "#cfe3ee",
     "scanColour": "#3f7bff",
-    "look": "Pale blue-white chunks of ice."
+    "look": "Pale blue-white chunks of ice.",
+    "use": "Percy distils water to mix a coating for sulfur electrodes, then dries them before sealing the cells."
   },
   {
     "id": "pallasite",
@@ -130,6 +167,7 @@
     "colour": "#b9b7a6",
     "scanColour": "#00aaaa",
     "look": "Shiny metal with green crystals.",
-    "only": true
+    "only": true,
+    "use": "Percy separates the nickel-iron alloy for the magnetic cores of the boost motors."
   }
 ]
