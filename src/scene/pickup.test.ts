@@ -10,7 +10,7 @@ it('shows workshop material for both mission and free samples, replacing a picku
   clearPickup(core.id)
   const nodules = usePickup.getState().show!
   expect(nodules.fieldName).toBe('Unknown sample')
-  expect(nodules.material.name).toBe('Hematite nodules')
+  expect(nodules.material.name).toBe('Hematite spherules')
   clearPickup(nodules.id)
   expect(usePickup.getState().show).toBeNull()
 })

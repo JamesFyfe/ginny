@@ -25,7 +25,7 @@ export const upgradeLook = {
   rotors: { color: '#e08a4c' },
   /** Stronger motors: a brighter paint and slightly longer tips. */
   rotors2: { color: '#f2c14e', tipScale: 1.05 },
-  /** Carbon blades: nearly black. */
+  /** Composite blades: nearly black. */
   rotorsCarbon: { color: '#1d1f23' },
   /** Dust-shedding coat: a violet sheen on the cells. */
   coating: { color: '#5a4f9a', amount: 0.35 },

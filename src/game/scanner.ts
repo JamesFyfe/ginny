@@ -16,7 +16,7 @@ import { depositName, materialFound, unknownDeposit, type MaterialHistory } from
 import { hiddenByGround, isOpen, missions } from './mission.ts'
 import { formatScanRange, scanRangeFor } from './upgrades.ts'
 
-type ScannerState = DepositState & MaterialHistory
+type ScannerState = DepositState & MaterialHistory & Pick<Campaign, 'owned'>
 const patchMissions = missions.filter((def) => def.shots.some((shot) => shot.patch))
 const observations = finds.filter((find) => find.noticed)
 
@@ -24,13 +24,17 @@ const observations = finds.filter((find) => find.noticed)
  * Fixed-site cores keep their own directions and never point at unrelated patches. */
 export function scanDiscovery(campaign: ScannerState, material: string): 'known' | 'noticed' | 'hidden' {
   if (materialFound(campaign, material)) return 'known'
+  // Combining the two instruments flags unfamiliar spectra without identifying them.
+  if (campaign.owned.includes('scanner-2') && campaign.owned.includes('spectrometer')) return 'noticed'
+  const lead = material === 'sulfur' ? 'sinter-texture' : material === 'meteoric-iron' ? 'float-rock' : undefined
+  if (lead && campaign.missions.some((state) => state.id === lead && (isOpen(state) || state.status === 'complete'))) return 'noticed'
   if (observations.some((find) => find.noticed === material && campaign.finds.includes(find.id))) return 'noticed'
   const briefed = patchMissions.some((def) => def.sample?.material === material &&
     campaign.missions.some((state) => state.id === def.id && isOpen(state)))
   return briefed ? 'noticed' : 'hidden'
 }
 
-export type ScanHit = { deposit: Deposit; metres: number }
+export type ScanHit = { deposit: Deposit; metres: number; magnetic?: boolean }
 
 /** Where the scanner looks from: Ginny, world metres. */
 export type ScanEye = { x: number; y: number; z: number }
@@ -52,11 +56,18 @@ export function scanDeposits(
 ): ScanHit[] {
   if (range <= 0) return []
   const hits: ScanHit[] = []
+  const calibrated = campaign.missions.some(state => state.id === 'float-rock' && state.status === 'complete')
   for (const deposit of list) {
     const metres = depositDistance(deposit, eye.x, eye.z)
     if (metres > range || !depositRemaining(campaign, deposit)) continue
-    if (scanDiscovery(campaign, deposit.material) === 'hidden' || !depositInSight(eye, deposit)) continue
-    hits.push({ deposit, metres })
+    // The boulder gives Percy a reference for the magnetometer. Flying low can
+    // reveal a magnetic patch before a briefing, but only a sample can name it.
+    const magnetic = calibrated && metres <= scannerTuning.magneticMetres &&
+      (deposit.material === 'magnetite' || deposit.material === 'meteoric-iron') &&
+      Math.hypot(metres, eye.y - depositSubject(deposit).y) <= scannerTuning.magneticMetres
+    if (!magnetic && scanDiscovery(campaign, deposit.material) === 'hidden') continue
+    if (!depositInSight(eye, deposit)) continue
+    hits.push(magnetic ? { deposit, metres, magnetic } : { deposit, metres })
   }
   return hits.sort((a, b) => a.metres - b.metres)
 }
@@ -70,7 +81,7 @@ export type ScanVerdict =
  * Refused without a scanner, while it recharges, or with the craft down.
  */
 export function pulseScanner(
-  campaign: ScannerState & Pick<Campaign, 'owned'>,
+  campaign: ScannerState,
   eye: ScanEye,
   now: number,
   lastPulse: number,
@@ -83,10 +94,13 @@ export function pulseScanner(
   if (wait > 0) return { ok: false, message: `Scanner recharging: ${Math.ceil(wait)} s.` }
   const found = scanDeposits(campaign, eye, range)
   const wanted = wantedMaterials(campaign.missions)
-  const marked = found.find((hit) => wanted.includes(hit.deposit.material)) ?? found[0]
+  const anomaly = found.find(hit => hit.magnetic && !materialFound(campaign, hit.deposit.material))
+  const marked = found.find((hit) => wanted.includes(hit.deposit.material)) ?? anomaly ?? found[0]
   // The marked one goes first.
   const hits = marked ? [marked, ...found.filter((hit) => hit !== marked)] : found
-  const message = `Scan: ${scanSummary(campaign, found, range, marked)}.`
+  const message = anomaly && marked === anomaly
+    ? `Magnetic signal at ${Math.round(anomaly.metres)} m. Bring back a sample to identify it.`
+    : `Scan: ${scanSummary(campaign, found, range, marked)}.`
   return { ok: true, range, hits, message }
 }
 

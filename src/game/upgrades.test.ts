@@ -32,6 +32,7 @@ import {
 } from './flight.ts'
 import { fullBattery, stepBattery } from './power.ts'
 import { linkBytesPerSecond } from './transfer.ts'
+import { scienceOnly } from './materials.ts'
 import { missions } from './mission.ts'
 import {
   availableUpgrades,
@@ -115,6 +116,7 @@ describe('upgrade content', () => {
       effects: { capacityWh: 20 },
     }
     expect(parseUpgrades([good])).toHaveLength(1)
+    expect(() => parseUpgrades([{ ...good, materials: { gypsum: 1 } }])).toThrow(/science-only/)
     expect(() => parseUpgrades({})).toThrow(/array/)
     expect(() => parseUpgrades([{ ...good, cost: '1' }])).toThrow(/cost/)
     expect(() => parseUpgrades([{ ...good, part: 'wings' }])).toThrow(/part/)
@@ -159,7 +161,7 @@ describe('offers and buying', () => {
   })
 
   it('opens the Double sample box at the canyon mouth', () => {
-    const ready = campaign({ insight: 100, owned: [...kit, 'sample-box-1'], store: { 'river-pebbles': 2 } })
+    const ready = campaign({ insight: 100, owned: [...kit, 'sample-box-1'], store: { 'basalt-sand': 1, 'meteoric-iron': 1 } })
     const early = done(ready, 'basalt-sand', 'rounded-pebbles')
     expect(buyCheck(early, 'sample-box-2')).toBe('not-offered')
     expect(buyCheck(done(early, 'the-gate'), 'sample-box-2')).toBe('ok')
@@ -428,9 +430,9 @@ describe('panel dust', () => {
 })
 
 describe('the upgrade list', () => {
-  it('names every material, and keeps amounts small', () => {
-    expect(materialIds).toHaveLength(12)
-    for (const id of materialIds) expect(upgrades.some((part) => part.materials?.[id]), id).toBe(true)
+  it('uses every workshop material, excludes scientific discoveries and keeps amounts small', () => {
+    expect(materialIds).toHaveLength(14)
+    for (const id of materialIds) expect(upgrades.some((part) => part.materials?.[id]), id).toBe(!scienceOnly(id))
     for (const def of upgrades) {
       for (const [id, count] of Object.entries(def.materials ?? {})) {
         expect(materialIds, def.id).toContain(id)
@@ -494,7 +496,7 @@ describe('stacking parts', () => {
     expect(statChanges([], 'charge-lead')[0]).toMatchObject({ key: 'percyChargeWatts', improves: true })
   })
 
-  it('Stronger motors stack with Efficient blades and Carbon blades', () => {
+  it('Stronger motors stack with Efficient blades and Composite blades', () => {
     const one = flightConfigFor(flightTuning, ['rotors-1'])
     const both = flightConfigFor(flightTuning, ['rotors-1', 'rotors-motors'])
     expect(both.hoverPowerWatts).toBeCloseTo(one.hoverPowerWatts * def('rotors-motors').effects.hoverPowerScale!)

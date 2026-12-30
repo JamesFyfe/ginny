@@ -40,7 +40,7 @@ import {
   type Analysis,
   type CarriedSample,
 } from './lab.ts'
-import { materialName, type MaterialCounts } from './materials.ts'
+import { materialName, scienceOnly, workshopCounts, type MaterialCounts } from './materials.ts'
 import { messagesFor, type StoryEvent, type TeamMessage } from './story.ts'
 import { spendBattery, type Debrief } from './debrief.ts'
 import {
@@ -223,6 +223,8 @@ export type Campaign = {
   missionDeposits?: string[]
   /** Deposits whose first analysis is back (and paid its Insight). */
   depositsAnalysed: string[]
+  /** Materials known only from units removed when loading an older save. */
+  legacyDiscoveries?: string[]
   /**
    * What Ginny has seen, for the pop-up map: a bit per cell of exploreGrid
    * (src/game/explored.ts). Never mutated: revealing makes a new array.
@@ -419,6 +421,7 @@ export function campaignFromSave(saved: {
   deposits?: Record<string, number>
   missionDeposits?: string[]
   depositsAnalysed?: string[]
+  legacyDiscoveries?: string[]
   /** The explored mask as base64 (encodeMask). Older saves leave it out. */
   explored?: string
   waypoints?: Waypoint[]
@@ -448,6 +451,10 @@ export function campaignFromSave(saved: {
   const underway = rover.distance > roverRoute.stopDistances[rover.stop]
   const legacy = !saved.missions.some((state) => state.id === 'land-on-pad')
   const restored = normalizeMissions(saved.missions, missions, rover.stop + (legacy && underway ? 1 : 0))
+  const discoveries = new Set(saved.legacyDiscoveries)
+  for (const [id, count] of Object.entries(saved.store ?? {})) {
+    if (count > 0 && scienceOnly(id)) discoveries.add(id)
+  }
   const campaign: Campaign = {
     absSeconds: saved.absSeconds,
     batteryWh: saved.batteryWh,
@@ -474,7 +481,8 @@ export function campaignFromSave(saved: {
     analyses: (saved.analyses ?? []).map((item) => ({ ...item })),
     analysed: [...(saved.analysed ?? saved.materials ?? [])],
     // Older saves kept analysed samples, not units: they start with an empty store.
-    store: { ...(saved.store ?? {}) },
+    store: workshopCounts(saved.store ?? {}),
+    ...(discoveries.size ? { legacyDiscoveries: [...discoveries] } : {}),
     deposits: { ...(saved.deposits ?? {}) },
     missionDeposits: [...(saved.missionDeposits ?? [])],
     depositsAnalysed: [...(saved.depositsAnalysed ?? [])],
@@ -564,6 +572,7 @@ export function cloneCampaign(campaign: Campaign): Campaign {
     deposits: { ...campaign.deposits },
     missionDeposits: [...(campaign.missionDeposits ?? [])],
     depositsAnalysed: [...campaign.depositsAnalysed],
+    ...(campaign.legacyDiscoveries && { legacyDiscoveries: [...campaign.legacyDiscoveries] }),
     // The mask is never mutated, so snapshots share it.
     explored: campaign.explored,
     waypoints: campaign.waypoints.map((item) => ({ ...item })),
@@ -590,7 +599,7 @@ export function cloneWork(from: Pick<Campaign, 'work' | 'surveys' | 'cargo' | 'p
 }
 
 function cloneDebrief(item: Debrief): Debrief {
-  return { ...item, materials: { ...item.materials }, team: [...item.team], ...(item.upgrades ? { upgrades: [...item.upgrades] } : {}) }
+  return { ...item, materials: workshopCounts(item.materials), team: [...item.team], ...(item.upgrades ? { upgrades: [...item.upgrades] } : {}) }
 }
 
 export function formatDuration(seconds: number): string {
@@ -812,7 +821,7 @@ export function autoHandOver(campaign: Campaign, onPad: boolean, rotorsStopped: 
   return receiveSamples(campaign)
 }
 
-/** The arm takes the carried samples. Any but a mission's goes straight into the store. */
+/** The arm takes the carried samples. Deposit samples are processed immediately. */
 function receiveSamples(campaign: Campaign): Campaign {
   return labStep(handOver(campaign))
 }
@@ -1748,7 +1757,7 @@ function advanceRover(
   const left: string[] = []
   for (const id of found) {
     const material = findById(id)?.material
-    if (!material) continue
+    if (!material || scienceOnly(material)) continue
     if (storeRoom({ ...campaign, store }) > 0) store = addUnits(store, material)
     else left.push(materialName(material).toLowerCase())
   }

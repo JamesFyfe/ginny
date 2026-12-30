@@ -103,7 +103,7 @@ describe('resource scanner', () => {
     const pulse = pulseScanner(fitted, above, 100, -Infinity)
     expect(pulse.ok).toBe(true)
     if (pulse.ok) expect(pulse.hits[0].deposit.id).toBe(glass.id)
-    expect(pulse.message).toMatch(/^Scan: \d spherule glass and \d basalt sand in sight within 100 m\. Marked: spherule glass at \d+ m\.$/)
+    expect(pulse.message).toMatch(/^Scan: \d impact glass and \d basalt sand in sight within 100 m\. Marked: impact glass at \d+ m\.$/)
     expect(pulseScanner(fitted, above, 105, 100).ok).toBe(false)
     expect(scannerCooldownLeft(105, 100)).toBeCloseTo(scannerTuning.cooldownSeconds - 5)
     expect(pulseScanner(fitted, above, 100 + scannerTuning.cooldownSeconds, 100).ok).toBe(true)
@@ -121,7 +121,7 @@ describe('resource scanner', () => {
     expect(pulse.hits[1].deposit.id).toBe(glass.id)
     expect(pulse.message).toMatch(/Marked: unknown deposit at/)
     expect(pulse.message).not.toMatch(/basalt/i)
-    expect(pulse.message).toMatch(/spherule glass/)
+    expect(pulse.message).toMatch(/impact glass/)
   })
 
   it('marks every material in a colour of its own', () => {
@@ -158,4 +158,31 @@ describe('resource scanner', () => {
     expect(scannerReady(owned, readyAt - 0.01, pulse)).toBe(false)
     expect(scannerReady(owned, readyAt, pulse)).toBe(true)
   })
+})
+
+it('combines the spectrometer and long-range scanner to flag unseen material without naming it', () => {
+  const survey = { ...createCampaign(), owned: ['scanner-1', 'scanner-2', 'spectrometer'] }
+  expect(scanDiscovery(survey, glass.material)).toBe('noticed')
+  expect(pulseScanner(survey, above, 0, -Infinity).message).toContain('unknown deposit')
+  expect(scanDiscovery({ ...survey, store }, glass.material)).toBe('known')
+})
+
+it('keeps the sulfur lead after the springs even without the scanner upgrade', () => {
+  const fresh = createCampaign()
+  expect(scanDiscovery(fresh, 'sulfur')).toBe('hidden')
+  const missions = fresh.missions.map(m => m.id === 'sinter-texture' ? { ...m, status: 'complete' as const } : m)
+  expect(scanDiscovery({ ...fresh, missions }, 'sulfur')).toBe('noticed')
+})
+
+it('uses low magnetic passes after the boulder without giving away the mineral', () => {
+  const fresh = { ...createCampaign(), owned: ['scanner-1'] }
+  const target = deposits.find(d => d.material === 'magnetite')!
+  const low = over(target.x + 4, target.z, 5)
+  const missions = fresh.missions.map(m => m.id === 'float-rock' ? { ...m, status: 'complete' as const } : m)
+  const survey = { ...fresh, missions }
+  expect(scanDeposits(fresh, low, 100, [target])).toEqual([])
+  expect(scanDeposits(survey, over(target.x, target.z, 30), 100, [target])).toEqual([])
+  expect(pulseScanner(survey, low, 0, -Infinity).message).toMatch(/^Magnetic signal at 4 m/)
+  expect(scanDiscovery(survey, target.material)).toBe('hidden')
+  expect(pulseScanner({ ...survey, store: { magnetite: 1 } }, low, 0, -Infinity).message).toContain('magnetite')
 })

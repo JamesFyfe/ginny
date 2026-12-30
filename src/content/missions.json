@@ -120,7 +120,7 @@
     "id": "fit-scanner",
     "title": "Resource scanner",
     "why": "Percy packed a scanner that identifies elements from a distance. With it, Ginny can find useful materials to sample.",
-    "learned": "The scanner reaches 100 m. Percy can build more parts from the samples Ginny brings back.",
+    "learned": "The scanner reaches 100 m. Percy carries circuits, magnets and battery cells built on Earth. The workshop combines them with materials Ginny collects here to make new parts.",
     "stop": 0,
     "holdAt": 0.65,
     "minutes": 1.5,
@@ -138,9 +138,9 @@
   {
     "id": "basalt-sand",
     "title": "Black sand",
-    "why": "Percy spotted drifts of black grains on the flats. Let's see what we can make from it.",
+    "why": "Percy spotted drifts of black grains on the flats. What rock did they come from, and can the workshop use it?",
     "briefing": "Use the scanner, or look for dark streaks against the red ground.",
-    "learned": "Percy can use basalt sand to make battery cells and stronger landing legs. The scanner can now pick out basalt sand by name.",
+    "learned": "Lava once covered ground somewhere near here, and wind and impacts have been grinding it down since. The workshop can melt basalt into strong fibres for frames and landing legs.",
     "stop": 0,
     "holdAt": 1,
     "minutes": 3.5,
@@ -161,7 +161,7 @@
       "id": "basalt-sand",
       "material": "basalt-sand",
       "name": "Black sand",
-      "result": "The grains are crushed basalt. Percy found pyroxene, feldspar and a little olivine in them."
+      "result": "The grains are crushed basalt, a volcanic rock. Most are pyroxene and feldspar, with just a trace of green olivine."
     },
     "insight": 12
   },
@@ -199,7 +199,7 @@
     "title": "Black beads",
     "why": "These beads are almost perfectly round. What gave them that shape?",
     "briefing": "Percy's camera picked out clusters of black beads on the flats. Look for them in the sand around the hills too.",
-    "learned": "We think a meteorite impact melted the rock and sprayed droplets across the plain. The workshop can melt the beads into lenses.",
+    "learned": "We think an impact melted the rock and sprayed droplets across the plain. Each drop pulled itself round and froze in flight. The workshop can purify this impact glass and melt it into lenses.",
     "stop": 1,
     "holdAt": "butte-east",
     "minutes": 3.5,
@@ -220,16 +220,16 @@
       "id": "spherule-glass",
       "material": "spherule-glass",
       "name": "Black beads",
-      "result": "The beads are glass spherules. Each drop of molten rock cooled in flight."
+      "result": "The beads are glass with tiny bubbles inside. Traces of nickel hint at a meteorite."
     },
     "insight": 20
   },
   {
     "id": "float-rock",
     "title": "The black boulder",
-    "why": "A lone black boulder sits out on the flats. The sand at its base may have trapped moisture long enough to leave a mark.",
+    "why": "A lone black boulder sits out on the flats, unlike any rock around it. Where did it come from? The sand at its base may have trapped enough moisture to leave a mark.",
     "briefing": "Look {dist:float-rock} {dir:float-rock} of Percy. Hovering lower clears sand faster but kicks more dust onto Ginny's panel.",
-    "learned": "An iron meteorite. There's barely a spot of rust, even under the sand. The plain looks to have stayed dry since it fell.",
+    "learned": "An iron meteorite. Even under the sand there's barely a trace of rust. The plain may have stayed dry since it fell. Look for loose fragments of meteoric iron nearby. Percy used the boulder to calibrate Ginny's magnetometer. Fly low and scan to pick up magnetic signals within 25 m.",
     "stop": 1,
     "holdAt": 0.35,
     "minutes": 3,
@@ -263,7 +263,7 @@
     "title": "Rounded pebbles",
     "why": "What wore the sharp edges off these stones? A close look at the loose pebbles might tell us.",
     "briefing": "Look for loose tan stones on and around the hills. Percy found the same rounded shapes inside a rock.",
-    "learned": "Our best guess is that a river rolled these stones against one another until their edges wore away. If so, it once ran across the ground Percy is driving on.",
+    "learned": "Our best guess is that a river gathered these stones upstream and rolled them against one another until their edges wore away. Wind can't carry stones this big. If we're right, water once ran across the ground Percy is driving on.",
     "stop": 1,
     "holdAt": 1,
     "minutes": 4,
@@ -295,7 +295,7 @@
       "id": "knoll-pebbles",
       "material": "river-pebbles",
       "name": "Rounded pebbles",
-      "result": "The pebbles are smooth on all sides and sorted by size. The workshop can extract iron from their coatings."
+      "result": "The pebbles are smooth on all sides and sorted by size. They come from several kinds of rock."
     },
     "insight": 30
   },
@@ -390,7 +390,7 @@
     "title": "The crater wall",
     "why": "The impact cut through layers of rock buried under the plain. How did those layers build up?",
     "briefing": "Any stretch of wall will do. The nearest is {dist:quarry-east-wall} {dir:quarry-east-wall} of Percy. After the photos, land inside the crater to save a climb. Percy's maps show a gentle bench {dist:crater-bench} {dir:crater-bench} of the rover, in radio range with a view of the floor.",
-    "learned": "Hundreds of thin layers lie level all the way round the crater. Fine mud settling through still water could make beds like these.",
+    "learned": "Hundreds of thin layers lie level all the way round the crater. Fine mud settling through still water could make beds like these. So could falling volcanic ash. We need samples from the crater floor to tell them apart.",
     "stop": 3,
     "minutes": 4,
     "requires": [
@@ -424,10 +424,10 @@
   },
   {
     "id": "hematite-nodules",
-    "title": "Grey nodules",
-    "why": "The workshop needs iron for a drill bit. Could the grey nodules in the lowest beds be a source?",
-    "briefing": "Percy spotted grey beads weathering out of the rock on the crater floor. If Ginny is already inside the crater, start from there. Recharge before the climb back.",
-    "learned": "Water soaked these beds long enough for iron to collect around tiny grains. Percy has enough iron for a drill bit.",
+    "title": "Martian blueberries",
+    "why": "Another rover, Opportunity, found small grey beads on the far side of Mars. The team called them blueberries. Percy has spotted beads like them here. Did they form like the black glass beads on the flats?",
+    "briefing": "Look for grey beads weathering out of the rock on the crater floor. If Ginny is already inside the crater, start from there. Recharge before the climb back.",
+    "learned": "Both kinds of bead are round, but they formed in very different ways. The glass beads were molten drops that cooled in the air. These hematite spherules grew slowly inside wet rock as groundwater left iron behind. The workshop can turn that iron into a drill bit.",
     "stop": 3,
     "requires": [
       "wall-strata"
@@ -437,7 +437,15 @@
     ],
     "shots": [
       {
-        "label": "Scoop grey nodules",
+        "label": "Photograph the grey beads from within 10 m",
+        "anyPatch": true,
+        "maxRange": 10,
+        "orLanded": true,
+        "bytes": 1600000,
+        "subjectHeight": 0
+      },
+      {
+        "label": "Scoop some grey beads",
         "sample": "scoop",
         "anyPatch": true
       }
@@ -445,17 +453,17 @@
     "sample": {
       "id": "hematite-nodules",
       "material": "hematite",
-      "name": "Grey nodules",
-      "result": "The nodules are hematite, an iron oxide. Each has grown in layers around a grain."
+      "name": "Grey beads",
+      "result": "The beads are hematite, an iron oxide. Each one is solid mineral, with no glass and no bubbles."
     },
     "insight": 30
   },
   {
     "id": "quarry-floor",
     "title": "The oldest mud",
-    "why": "The impact dug down to older mud. Most of the crater floor is broken rock, but the bed at the foot of the wall is still in place. Does it show the same fine layers we saw higher up?",
+    "why": "The impact dug down to older beds. Most of the crater floor is broken rock, but the bed at the foot of the wall is still in place. Is it mud or volcanic ash?",
     "briefing": "Look for a grey patch {dist:quarry-floor} {dir:quarry-floor} of Percy, where the crater wall meets the floor. Charge in the sun before climbing out.",
-    "learned": "Even the oldest layers are flat and fine. The mud settled in deep, quiet water.",
+    "learned": "Even the oldest layers are flat and fine, so this mud settled in quiet water. A lake is our best explanation. The layers don't tell us how deep it was.",
     "stop": 3,
     "requires": [
       "hematite-nodules"
@@ -485,7 +493,7 @@
       "id": "quarry-mud",
       "material": "clay",
       "name": "Crater wall mudstone",
-      "result": "The core holds hundreds of paper-thin layers of mudstone. The workshop can use the clay to coat solar panels."
+      "result": "The core holds hundreds of paper-thin layers of mudstone, rich in clay. Clay forms when water slowly changes volcanic minerals."
     },
     "insight": 45
   },
@@ -518,9 +526,9 @@
   {
     "id": "shore-hill",
     "title": "The lake's edge",
-    "why": "How deep was the lake? Minerals at different heights on this hill could tell us where the shoreline was.",
+    "why": "Percy found a pale crust on a core from the shore. Did the water here change as these layers built up? Minerals from the bottom and top of the hill could tell us.",
     "briefing": "The hill rises {dist:shore-foot} {dir:shore-foot} of Percy. On and around the hilltop, look for pale rock that matches the crust on Percy's core.",
-    "learned": "The clay at the foot formed in deep water. The cap formed in the shallows. The lake was at least as deep as this hill is tall.",
+    "learned": "The foot of the hill is rich in clay and the cap in carbonate, so the water or the mud changed over time. Carbonate can form in a lake or in wet ground, at almost any depth. We'll need another clue to find the waterline.",
     "stop": 4,
     "minutes": 6,
     "requires": [
@@ -552,7 +560,7 @@
       "id": "carbonate-sample",
       "material": "carbonate",
       "name": "Pale rock",
-      "result": "The core contains magnesium-rich carbonate. The workshop uses it for camera mounts and radio parts."
+      "result": "The core contains magnesium-rich carbonate. It forms when water carrying dissolved carbon dioxide reacts with rock."
     },
     "insight": 60
   },
@@ -561,7 +569,7 @@
     "title": "Dark dunes",
     "why": "The dunes are much darker than the lake bed beneath them. Where did the sand come from?",
     "briefing": "From Percy's mast, the dunes look striped. Look for black grains along the ripple crests.",
-    "learned": "These grains began as lava. Our best guess is that the river washed them into the lake. After the lake dried up, the north wind piled them into dunes and sorted the heaviest into dark ripples.",
+    "learned": "These grains began as lava. Our best guess is that the river washed them into the lake. After the lake dried up, the wind piled them into dunes and left the heaviest grains on the ripple crests.",
     "stop": 4,
     "minutes": 3.5,
     "requires": [
@@ -581,16 +589,16 @@
       "id": "ripple-sand",
       "material": "magnetite",
       "name": "Dune sand",
-      "result": "Percy found magnetite and olivine. The workshop uses magnetite in chargers and motors."
+      "result": "Percy found magnetite, a heavy magnetic iron oxide, with a little olivine and pyroxene."
     },
     "insight": 24
   },
   {
     "id": "delta-front",
     "title": "The old delta",
-    "why": "Where a river slows as it enters a lake, fine mud settles out. What did that mud trap on its way down?",
+    "why": "Where a river meets a lake, it drops its sand first and its mud further out. Can these layers show us the old waterline, and what did the mud trap?",
     "briefing": "Look for tilted layers on the near face of the hill {dist:delta-face} {dir:delta-face} of Percy. Grey mudstone lies {dist:delta-face>delta-foot} {dir:delta-face>delta-foot} of the cliff.",
-    "learned": "The tilted beds mark the front of a delta. The carbon in the mud could have come from upstream or arrived in meteorites.",
+    "learned": "The tilted beds built outwards as the river dropped sand into the lake. The level beds above them formed close to the surface, so they mark the old waterline. The carbon in the mud could have come from upstream or arrived in meteorites.",
     "stop": 5,
     "minutes": 6,
     "requires": [
@@ -619,7 +627,7 @@
       "id": "delta-mudstone",
       "material": "clay",
       "name": "Delta mudstone",
-      "result": "The fine mud contains traces of simple organic molecules. The workshop can use the clay to coat solar panels."
+      "result": "The fine mud contains clay and traces of simple organic molecules."
     },
     "insight": 75
   },
@@ -733,9 +741,9 @@
   {
     "id": "gypsum-veins",
     "title": "White veins",
-    "why": "White veins cut across the river beds. Whatever filled those cracks came later. The workshop can use the crystals.",
+    "why": "White veins cut across the river beds, so whatever filled those cracks came later. What was still moving through the rock?",
     "briefing": "Percy spotted thin white lines crossing the canyon floor. Look for crystals filling cracks in the rock.",
-    "learned": "Water was still seeping through the rock after the river beds hardened.",
+    "learned": "Salty groundwater seeped through cracks after the river beds had hardened, and left these crystals behind. The veins can't tell us how much later that was.",
     "stop": 6,
     "requires": [
       "canyon-section"
@@ -744,6 +752,14 @@
       "sampler-1"
     ],
     "shots": [
+      {
+        "label": "Photograph a white vein from within 10 m",
+        "anyPatch": true,
+        "maxRange": 10,
+        "orLanded": true,
+        "bytes": 1600000,
+        "subjectHeight": 0
+      },
       {
         "label": "Drill a white vein",
         "sample": "drill",
@@ -754,7 +770,7 @@
       "id": "gypsum-veins",
       "material": "gypsum",
       "name": "White crystals",
-      "result": "The white crystals are gypsum. Salty water left this calcium sulfate behind as it dried in the cracks."
+      "result": "The crystals are gypsum, a calcium sulfate with water locked inside."
     },
     "insight": 16
   },
@@ -855,7 +871,7 @@
     "title": "Out of the sun",
     "why": "Sunlight breaks down organic molecules. How does mud in deep shade compare with the exposed mud at the delta?",
     "briefing": "Look for grey mud on the canyon floor at the foot of the north wall, {dist:sunbar>shaded-mud} {dir:sunbar>shaded-mud} of the sand bar.",
-    "learned": "The shaded mud holds far more organic material than the delta sample. The shade may have helped preserve it.",
+    "learned": "The shaded mud holds far more organic material than the delta sample. The shade may have helped preserve it, or this mud may have held more from the start. Chemistry without life can make molecules like these too.",
     "stop": 7,
     "requires": [
       "percy-stair"
@@ -944,7 +960,7 @@
     "title": "The dry waterfall",
     "why": "The pool below the dry waterfall trapped sediment from upstream. Its top layers record the river's last flows.",
     "briefing": "The narrows begin {dist:narrows-entrance} {dir:narrows-entrance} of Percy. The fall is {dist:narrows-entrance>dry-fall} {dir:narrows-entrance>dry-fall} of the entrance and the pool is {dist:dry-fall>plunge-pool} {dir:dry-fall>plunge-pool} of the fall. Watch for gusts.",
-    "learned": "The current once moved heavy stones. By the end it could barely carry sand. The river dwindled gradually.",
+    "learned": "The current once moved heavy stones. By the end it could barely carry sand. It looks as if the river dwindled gradually.",
     "stop": 7,
     "requires": [
       "night-frost"
@@ -988,8 +1004,8 @@
     "id": "sinter-texture",
     "title": "The hot springs",
     "why": "A line of pale mounds runs beside the old river valley. From orbit they look like silica, a mineral that hot springs leave behind.",
-    "briefing": "Look for a line of pale, wrinkled mounds. The largest is {dist:sinter} {dir:sinter} of Percy. The crust in Percy's close-up also covers patches of ground between the mounds.",
-    "learned": "Hot water rose along a crack here and ran down to the river. The valley carries on past the springs, so rain or melting snow higher up must have fed it first. On Earth, mats of microbes can leave similar wrinkles in the minerals round hot springs.",
+    "briefing": "Look for a line of pale, wrinkled mounds. The largest is {dist:sinter} {dir:sinter} of Percy. The crust in Percy's close-up also covers patches of ground between the mounds. Yellow crystals nearby are worth an extra sample if Ginny has room.",
+    "learned": "Hot water probably rose along a crack here and left silica as it cooled. The valley carries on past the springs, so rain or melting snow may have fed the river first. On Earth, mats of microbes can leave wrinkles like these, but so can flowing water alone. Yellow crystals near hot springs can be sulfur left by volcanic gas. We'd need a sample to know whether these are.",
     "stop": 8,
     "requires": [
       "narrows"
@@ -1015,7 +1031,7 @@
       "id": "sinter-silica",
       "material": "opal",
       "name": "Pale crust",
-      "result": "The core contains thin, rippled layers of opal. The workshop can use it for lenses."
+      "result": "The core contains thin, rippled layers of opal, a form of silica with water inside."
     },
     "insight": 50
   },
@@ -1053,17 +1069,26 @@
   {
     "id": "olivine-sand",
     "title": "Green sand",
-    "why": "Water alters the green crystals in volcanic rock. How much weathering has the sand here seen?",
-    "briefing": "Percy found pockets of sand between the lava flows. Look for dark green grains against the black rock.",
-    "learned": "The grains show little weathering. This surface has stayed mostly dry since the lava cooled. The workshop can use the sand for stiffer rotor blades.",
+    "why": "The black sand near the landing site held a trace of green olivine. Here whole patches of sand look green. Did the lava make more of it, or did something gather the grains?",
+    "briefing": "Start with the green stones where Ginny listened for the tone, {dist:tone-3} {dir:tone-3} of Percy. Then look for dark green grains in the pockets of sand between the lava flows.",
+    "learned": "The stones hold only scattered olivine crystals, while the sand is full of them. Our best guess is that wind carried off the lighter grains and left the heavy olivine behind. Water can alter olivine. These grains may have stayed dry, or only recently worn free of the rock.",
     "stop": 8,
     "requires": [
       "the-tone"
     ],
     "upgrades": [
+      "spectrometer",
       "scoop-1"
     ],
     "shots": [
+      {
+        "label": "Land by the green stones and use the spectrometer",
+        "site": "tone-3",
+        "radius": 10,
+        "landed": true,
+        "instrument": "spectrometer",
+        "bytes": 600000
+      },
       {
         "label": "Scoop the green sand",
         "sample": "scoop",
@@ -1074,9 +1099,9 @@
       "id": "olivine-sand",
       "material": "olivine-sand",
       "name": "Green sand",
-      "result": "The sand contains fresh green olivine crystals from cooling lava."
+      "result": "Most of the grains are olivine. They're fresh, with hardly any clay or rust."
     },
-    "insight": 16
+    "insight": 20
   },
   {
     "id": "polygons",
@@ -1187,7 +1212,7 @@
     "title": "Under the skylights",
     "why": "Percy detected moisture in the air below the skylights. Where does it collect in the cold shade of the tube?",
     "briefing": "Enter the second skylight {dist:middle-eye} {dir:middle-eye} of Percy. Follow the tube {dist:middle-eye>dim-eye} {dir:middle-eye>dim-eye} to the pale patch. Fly slowly past it to see how the bright band changes.",
-    "learned": "These salts can keep water liquid below freezing. Here, under the lava, organic molecules are sheltered from sunlight. The workshop can use the remaining ice.",
+    "learned": "These salts can keep water liquid well below its usual freezing point, and the lava shelters organic molecules from sunlight. That makes this the most promising place yet to look for past life. We haven't found any sign of it.",
     "stop": 9,
     "requires": [
       "warm-skylights"
@@ -1343,7 +1368,7 @@
     "title": "A new crater",
     "why": "A meteorite has just hit the ground near Percy. We rarely see a crater on its first day, before the wind smooths the edges and buries the pieces.",
     "briefing": "Look for dark streaks on the ground {dist:impact} {dir:impact} of Percy, with the crater in the middle. The largest piece of the meteorite lies {dist:impact>impact-piece} {dir:impact>impact-piece} of the crater. It glints under the landing light.",
-    "learned": "Our best guess is that this metal cooled deep inside a small world, long before that world broke apart. One piece of it has now dug a crater about four metres across.",
+    "learned": "We've now found olivine as specks in basalt, as sand gathered by the wind and as crystals set in metal. Our best guess is that this piece cooled deep inside a small world, long before that world broke apart. It has now dug a crater about four metres across.",
     "stop": 10,
     "finds": [
       "meteorite"
@@ -1369,7 +1394,7 @@
       "id": "meteorite-piece",
       "name": "Piece of meteorite",
       "material": "pallasite",
-      "result": "It's iron and nickel, full of green olivine crystals. That makes it a pallasite. The workshop has enough for one set of stronger motors."
+      "result": "Green olivine crystals sit in a web of iron and nickel. That makes it a pallasite. The workshop has enough for one set of Boost motors."
     },
     "insight": 30
   },

@@ -43,18 +43,14 @@
     "id": "scanner-2",
     "name": "Long-range scanner",
     "part": "scanner",
-    "description": "Scan up to 200 m away. The onboard camera outlines known materials in their own colours. Percy sends the update by radio.",
+    "description": "Scan 200 m. With the spectrometer fitted, spot unfamiliar deposits without waiting for a clue.",
     "cost": 45,
     "after": "ripples",
     "software": true,
-    "howTo": "Long-range scanner fitted. Press G to scan within {range}. The onboard camera (C) now outlines known deposits in their own colours.",
+    "howTo": "Long-range scanner fitted. Press G to scan within {range}. The onboard camera (C) outlines known deposits. Fit a spectrometer to pick up unfamiliar patches too.",
     "effects": {
       "scanRange": 200,
       "mineralFilter": 1
-    },
-    "materials": {
-      "magnetite": 1,
-      "spherule-glass": 1
     }
   },
   {
@@ -81,7 +77,8 @@
       "massKg": 0.01
     },
     "materials": {
-      "river-pebbles": 2
+      "basalt-sand": 1,
+      "meteoric-iron": 1
     }
   },
   {
@@ -124,9 +121,6 @@
     "effects": {
       "spectrometer": 1,
       "massKg": 0.02
-    },
-    "materials": {
-      "clay": 1
     }
   },
   {
@@ -154,9 +148,6 @@
     "effects": {
       "radar": 1,
       "massKg": 0.03
-    },
-    "materials": {
-      "opal": 1
     }
   },
   {
@@ -190,7 +181,7 @@
     "id": "battery-pack",
     "name": "Extra battery pack",
     "part": "battery",
-    "description": "Adds 3 Wh: a quarter more flying time on each charge.",
+    "description": "A basalt fibre case holds spare cells from Earth. Adds 3 Wh for 25% more flight time on the stock battery.",
     "cost": 18,
     "after": "basalt-sand",
     "effects": {
@@ -218,9 +209,9 @@
   },
   {
     "id": "battery-solid",
-    "name": "Solid-state pack",
+    "name": "Lithium-sulfur pack",
     "part": "battery",
-    "description": "Adds 8 Wh. The biggest pack Ginny can lift.",
+    "description": "Adds 8 Wh. Percy uses purified water to coat the electrodes and dries them before assembly.",
     "cost": 165,
     "after": "dim-eye",
     "effects": {
@@ -228,8 +219,8 @@
       "massKg": 0.04
     },
     "materials": {
-      "ice": 2,
-      "olivine-sand": 1
+      "sulfur": 2,
+      "ice": 1
     }
   },
   {
@@ -251,7 +242,7 @@
     "id": "solar-tandem",
     "name": "Layered cells",
     "part": "solar",
-    "description": "Adds 16 W of solar power: three times the stock panel with the Wider cells.",
+    "description": "Silica protects stacked cells from Earth. Adds 16 W for three times the stock panel power with Wider cells.",
     "cost": 125,
     "after": "olivine-sand",
     "effects": {
@@ -259,23 +250,19 @@
       "massKg": 0.01
     },
     "materials": {
-      "opal": 2,
-      "hematite": 1
+      "opal": 2
     }
   },
   {
     "id": "charge-lead",
     "name": "Charge lead",
     "part": "chargeLink",
-    "description": "Ginny charges twice as fast on Percy's pad.",
+    "description": "A spare high-current cable doubles charging speed on the pad.",
     "cost": 40,
     "after": "ripples",
     "effects": {
       "percyChargeWatts": 10,
       "massKg": 0.01
-    },
-    "materials": {
-      "magnetite": 2
     }
   },
   {
@@ -322,7 +309,7 @@
     "id": "rotors-1",
     "name": "Efficient blades",
     "part": "rotors",
-    "description": "Hovering takes 18% less power, so every flight lasts longer.",
+    "description": "Polished basalt composite blades cut hover power by 18%.",
     "cost": 45,
     "after": "butte-lookout",
     "effects": {
@@ -330,7 +317,8 @@
       "thrustScale": 1.06
     },
     "materials": {
-      "olivine-sand": 2
+      "basalt-sand": 1,
+      "olivine-sand": 1
     }
   },
   {
@@ -351,9 +339,9 @@
   },
   {
     "id": "rotors-carbon",
-    "name": "Carbon blades",
+    "name": "Composite blades",
     "part": "rotors",
-    "description": "15% more thrust for another 15% less hover power.",
+    "description": "Glass and basalt fibres on magnesium hubs give 15% more thrust for 15% less hover power.",
     "cost": 150,
     "after": "polygons",
     "effects": {
@@ -361,8 +349,9 @@
       "hoverPowerScale": 0.85
     },
     "materials": {
-      "carbonate": 2,
-      "olivine-sand": 2
+      "carbonate": 1,
+      "basalt-sand": 2,
+      "spherule-glass": 1
     }
   },
   {
@@ -400,7 +389,7 @@
     "id": "gyro-1",
     "name": "Gust damper",
     "part": "gyro",
-    "description": "Wind pushes Ginny around less than half as much.",
+    "description": "A stabilising flywheel cuts wind drift by more than half.",
     "cost": 40,
     "after": "wall-strata",
     "effects": {
@@ -408,8 +397,7 @@
       "massKg": 0.02
     },
     "materials": {
-      "river-pebbles": 1,
-      "basalt-sand": 1
+      "meteoric-iron": 1
     }
   },
   {
@@ -444,7 +432,7 @@
       "massKg": 0.01
     },
     "materials": {
-      "river-pebbles": 2
+      "meteoric-iron": 1
     }
   },
   {
@@ -467,7 +455,7 @@
     "id": "antenna-power",
     "name": "Stronger transmitter",
     "part": "antenna",
-    "description": "Files send three times as fast, and hold their speed further out.",
+    "description": "A new power converter triples file speed and keeps the link fast further out.",
     "cost": 70,
     "after": "gypsum-veins",
     "effects": {
@@ -476,7 +464,7 @@
       "massKg": 0.01
     },
     "materials": {
-      "gypsum": 2
+      "magnetite": 1
     }
   },
   {

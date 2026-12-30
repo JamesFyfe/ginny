@@ -2,7 +2,7 @@
   {
     "id": "lake-named",
     "on": { "kind": "mission-complete", "id": "shore-hill" },
-    "text": "That puts the whole landing site underwater. Percy and Ginny landed on the bottom of a lake."
+    "text": "How far did the lake reach? If we find where the river met it, we can work out how much water once covered our landing site."
   },
   {
     "id": "quarry-lake-beds",

@@ -132,6 +132,16 @@ describe('The main path', () => {
     for (const deposit of deposits) expect(materialIds.has(deposit.material), deposit.id).toBe(true)
   })
 
+  it('sustains a complete workshop without spending science samples or requiring repeat deposits', () => {
+    for (const material of materials) {
+      const demand = upgradeDefs.reduce((sum, def) => sum + (def.materials?.[material.id] ?? 0), 0)
+      const supply = deposits.filter(d => d.material === material.id).length + (material.only ? 1 : 0)
+      expect(demand, material.id).toBeLessThanOrEqual(supply)
+      expect(demand > 0, material.id).toBe(!material.scienceOnly)
+      expect(material.use.trim(), material.id).not.toBe('')
+    }
+  })
+
   it('can gather every material an upgrade uses', () => {
     for (const def of upgradeDefs) {
       for (const [id, count] of Object.entries(def.materials ?? {})) {
@@ -145,10 +155,16 @@ describe('The main path', () => {
 
   it('teaches every material through the chain or a mission that waits, including hematite before the first required drill', () => {
     for (const id of materialIds) {
+      if (id === 'meteoric-iron') {
+        expect(byId.get('float-rock')?.learned).toMatch(/meteoric iron/i)
+        continue
+      }
+      if (id === 'sulfur') {
+        expect(byId.get('sinter-texture')?.learned).toMatch(/sulfur|yellow/i)
+        continue
+      }
       const teacher = defs.filter((def) => !def.urgent || def.urgent === 'lasting').find((def) => def.sample?.material === id)
       if (!teacher) throw new Error(`No mission teaches ${id}`)
-      // Workshop uses can be explained after the lab identifies an unknown sample.
-      expect([teacher.why, teacher.briefing, teacher.sample?.result, teacher.learned].join(' '), id).toMatch(/workshop/i)
     }
     expect(chain.findIndex((def) => def.id === 'hematite-nodules')).toBeLessThan(
       chain.findIndex((def) => def.upgrades.includes('sampler-1')),

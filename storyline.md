@@ -2,9 +2,9 @@
 
 Every mission in order, with all of its text, rewards and unlocks. **Spoilers throughout, including the ending.**
 
-This is a snapshot taken on Dec 28, 2026 from the game's own content files. Distances and directions are filled in as the player sees them. Quoted game text is exact; the area introductions, the *italic* notes and the story summary were written for this document.
+This is a snapshot taken on Dec 30, 2026 from the game's own content files. Distances and directions are filled in as the player sees them. Mission text follows the current content; the area introductions, the *italic* notes and the story summary were written for this document.
 
-**In numbers:** 46 missions (40 in the main chain, 6 urgent), 33 upgrades. Missions pay 1353 Insight and all the upgrades cost 1528. Samples make up the rest: 10 Insight for the first sample of each material and 5 for each one after.
+**In numbers:** 46 missions (40 in the main chain, 6 urgent), 33 upgrades. Missions pay 1357 Insight and all the upgrades cost 1528. Samples make up the rest: 10 Insight for the first sample of each material and 5 for each one after.
 
 ## The story in short
 
@@ -41,7 +41,7 @@ Unfamiliar patches are visible on the ground even before a clue. Ginny can colle
 | Urgent | A picture of home | The hills | 16 | 180 | – |
 | Urgent | Dusty cameras | The hills | – | 180 | – |
 | 13 | The crater wall | The crater | 30 | 210 | Gust damper |
-| 14 | Grey nodules | The crater | 30 | 240 | – |
+| 14 | Martian blueberries | The crater | 30 | 240 | – |
 | 15 | The oldest mud | The crater | 45 | 285 | Dense cells, Wider cells, Dust-shedding coat |
 | Urgent | Dust devil | The crater | 24 | 309 | – |
 | 16 | The lake's edge | The lake shore | 60 | 369 | Long lens, Winch |
@@ -59,19 +59,19 @@ Unfamiliar patches are visible on the ground even before a clue. Ginny can colle
 | 27 | The dry waterfall | Canyon head | 55 | 796 | Ground radar |
 | 28 | The hot springs | The hot springs | 50 | 846 | – |
 | 29 | The tone | The hot springs | 40 | 886 | – |
-| 30 | Green sand | The hot springs | 16 | 902 | Layered cells |
-| 31 | Cracked ground | The hot springs | 32 | 934 | Carbon blades |
-| Urgent | Phobos crosses the sun | The hot springs | 30 | 964 | – |
-| 32 | Warm skylights | The lava tube | 50 | 1014 | – |
-| 33 | Under the skylights | The lava tube | 60 | 1074 | Solid-state pack |
-| 34 | The cave-in | The lava tube | 45 | 1119 | – |
-| 35 | Three ears | The lava tube | 40 | 1159 | – |
-| 36 | Through the lava | The lava tube | 28 | 1187 | – |
-| 37 | Practice slope | The volcano | 20 | 1207 | – |
-| Urgent | A new crater | The volcano | 30 | 1237 | Boost motors |
-| 38 | The climb | The volcano | 80 | 1317 | – |
-| 39 | The way we came | The volcano | 36 | 1353 | – |
-| 40 | The source | The volcano | – | 1353 | – |
+| 30 | Green sand | The hot springs | 20 | 906 | Layered cells |
+| 31 | Cracked ground | The hot springs | 32 | 938 | Composite blades |
+| Urgent | Phobos crosses the sun | The hot springs | 30 | 968 | – |
+| 32 | Warm skylights | The lava tube | 50 | 1018 | – |
+| 33 | Under the skylights | The lava tube | 60 | 1078 | Lithium-sulfur pack |
+| 34 | The cave-in | The lava tube | 45 | 1123 | – |
+| 35 | Three ears | The lava tube | 40 | 1163 | – |
+| 36 | Through the lava | The lava tube | 28 | 1191 | – |
+| 37 | Practice slope | The volcano | 20 | 1211 | – |
+| Urgent | A new crater | The volcano | 30 | 1241 | Boost motors |
+| 38 | The climb | The volcano | 80 | 1321 | – |
+| 39 | The way we came | The volcano | 36 | 1357 | – |
+| 40 | The source | The volcano | – | 1357 | – |
 
 The total counts mission pay only, with every urgent mission done where it is listed.
 
@@ -229,7 +229,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Scoop black sand and deliver it to Percy.
 
-**Findings report** (headed “Percy's analysis”): The grains are crushed basalt. Percy found pyroxene, feldspar and a little olivine in them. The workshop can use basalt sand for battery cells and stronger landing legs. The scanner can now pick out basalt sand by name.
+**Findings report** (headed “Percy's analysis”): The grains are crushed basalt, a volcanic rock. Most are pyroxene and feldspar, with just a trace of green olivine. The workshop can use basalt sand for battery cells and stronger landing legs. The scanner can now pick out basalt sand by name.
 
 **Goes into Percy's store:** Basalt sand ×1
 
@@ -239,7 +239,7 @@ The total counts mission pay only, with every urgent mission done where it is li
   - Card: Carries 1 extra sample each trip.
   - Numbers: Sample box 1 sample → 2 samples
 - **Extra battery pack** (Battery, level 2 of 4): 18 Insight + 2 basalt sand
-  - Card: Adds 3 Wh: a quarter more flying time on each charge.
+  - Card: A basalt fibre case holds spare cells from Earth. Adds 3 Wh for 25% more flight time on the stock battery.
   - Needs Backup cell first.
   - Numbers: Battery 12 Wh → 15 Wh; Hover time 2:08 → 2:37
 
@@ -278,7 +278,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 ### 9. Black beads
 
-**+20 Insight** · +10 more for the spherule glass sample, if it is the first one collected · Needs: Sample scoop
+**+20 Insight** · +10 more for the impact glass sample, if it is the first one collected · Needs: Sample scoop
 
 **Why:** These beads are almost perfectly round. What gave them that shape?
 
@@ -292,16 +292,16 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Scoop dark beads and deliver them to Percy.
 
-**Findings report** (headed “Percy's analysis”): The beads are glass spherules. Each drop of molten rock cooled in flight. We think a meteorite impact melted the rock and sprayed droplets across the plain. The workshop can melt the beads into lenses.
+**Findings report** (headed “Percy's analysis”): The beads are glass with tiny bubbles inside. Traces of nickel hint at a meteorite. We think an impact melted the rock and sprayed droplets across the plain. Each drop pulled itself round and froze in flight. The workshop can purify this impact glass and melt it into lenses.
 
-**Goes into Percy's store:** Spherule glass ×1
+**Goes into Percy's store:** Impact glass ×1
 
 **New in the workshop:**
 
-- **Telephoto lens** (Camera, level 1 of 2): 22 Insight + 1 spherule glass
+- **Telephoto lens** (Camera, level 1 of 2): 22 Insight + 1 impact glass
   - Card: Zooms to 4×, so mission photos count from 4 times as far away.
   - Numbers: Camera zoom 1× → 4×
-- **Bigger mast** (Radio, level 1 of 2): 15 Insight + 1 spherule glass
+- **Bigger mast** (Radio, level 1 of 2): 15 Insight + 1 impact glass
   - Card: Extends radio range by 1,250 m, so files can be sent from much further out.
   - Numbers: Radio range 280 m → 1530 m
 
@@ -309,7 +309,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **+18 Insight**
 
-**Why:** A lone black boulder sits out on the flats. The sand at its base may have trapped moisture long enough to leave a mark.
+**Why:** A lone black boulder sits out on the flats, unlike any rock around it. Where did it come from? The sand at its base may have trapped enough moisture to leave a mark.
 
 **Briefing:** Look 150 metres east of Percy. Hovering lower clears sand faster but kicks more dust onto Ginny's panel.
 
@@ -321,11 +321,11 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Clear the sand at the boulder's base and photograph the exposed rock.
 
-**Findings report:** An iron meteorite. There's barely a spot of rust, even under the sand. The plain looks to have stayed dry since it fell.
+**Findings report:** An iron meteorite. Even under the sand there's barely a trace of rust. The plain may have stayed dry since it fell. Look for loose fragments of meteoric iron nearby. Percy used the boulder to calibrate Ginny's magnetometer. Fly low and scan to pick up magnetic signals within 25 m.
 
 **New in the workshop:**
 
-- **Smooth fairing** (Body): 30 Insight + 2 spherule glass
+- **Smooth fairing** (Body): 30 Insight + 2 impact glass
   - Card: Cuts drag by 28%: a higher top speed for the same power.
   - Numbers: Drag 100% → 72%
 
@@ -349,21 +349,21 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Photograph the pebbles from within 10 m, then scoop some.
 
-**Findings report** (headed “Percy's analysis”): The pebbles are smooth on all sides and sorted by size. The workshop can extract iron from their coatings. Our best guess is that a river rolled these stones against one another until their edges wore away. If so, it once ran across the ground Percy is driving on.
+**Findings report** (headed “Percy's analysis”): The pebbles are smooth on all sides and sorted by size. They come from several kinds of rock. Our best guess is that a river gathered these stones upstream and rolled them against one another until their edges wore away. Wind can't carry stones this big. If we're right, water once ran across the ground Percy is driving on.
 
-**Goes into Percy's store:** River pebbles ×1
+**Field journal** — River pebbles
 
 **New in the workshop:**
 
-- **Drill sampler** (Sampling tools, level 2 of 2): 30 Insight + 1 hematite nodules
+- **Drill sampler** (Sampling tools, level 2 of 2): 30 Insight + 1 hematite spherules
   - Card: Drills rock and ice, landed or from a low hover. The box holds one more sample.
   - Needs Sample scoop first.
   - Numbers: Rock drill fitted; Sample box 1 sample → 2 samples
-- **Double sample box** (Sample box, level 2 of 2): 30 Insight + 2 river pebbles
+- **Double sample box** (Sample box, level 2 of 2): 30 Insight + 1 basalt sand + 1 meteoric iron
   - Card: Carries 2 extra samples each trip: 4 at once with the drill.
   - Needs Bigger sample box first.
   - Numbers: Sample box 2 samples → 3 samples
-- **Sturdy legs** (Legs, level 2 of 2): 35 Insight + 2 river pebbles
+- **Sturdy legs** (Legs, level 2 of 2): 35 Insight + 1 meteoric iron
   - Card: Raises the safe landing speed to 7 m/s, and wide pads stop a sideways slide.
   - Needs Thicker legs first.
   - Numbers: Max landing speed 5.0 m/s → 7.0 m/s; Leg shock damping 8 /s → 48 /s
@@ -392,11 +392,11 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Spectrometer** (Spectrometer): 45 Insight + 1 clay
+- **Spectrometer** (Spectrometer): 45 Insight
   - Card: Reads what a rock is made of: land beside it and press P.
   - Numbers: Spectrometer fitted
-- **Efficient blades** (Rotors, level 2 of 4): 45 Insight + 2 olivine sand
-  - Card: Hovering takes 18% less power, so every flight lasts longer.
+- **Efficient blades** (Rotors, level 2 of 4): 45 Insight + 1 basalt sand + 1 olivine sand
+  - Card: Polished basalt composite blades cut hover power by 18%.
   - Needs Steeper blades first.
   - Numbers: Thrust / weight 1.58 → 1.68; Hover time 1:47 → 2:11; Hover draw 336 W → 276 W
 - **Sample rack** (Percy's store): 20 Insight + 2 basalt sand
@@ -460,7 +460,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 ### 13. The crater wall
 
-> **Percy's find:** Percy found green olivine crystals in the rock. *(1 olivine sand goes into Percy's store.)*
+> **Percy's find:** Percy found a few green olivine crystals scattered through basalt. *(1 olivine sand goes into Percy's store.)*
 
 **+30 Insight**
 
@@ -477,33 +477,34 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Photograph the crater's cliff, talus slope and lower slope from within 30 m each.
 
-**Findings report:** Hundreds of thin layers lie level all the way round the crater. Fine mud settling through still water could make beds like these.
+**Findings report:** Hundreds of thin layers lie level all the way round the crater. Fine mud settling through still water could make beds like these. So could falling volcanic ash. We need samples from the crater floor to tell them apart.
 
 **New in the workshop:**
 
-- **Gust damper** (Wind control): 40 Insight + 1 river pebbles + 1 basalt sand
-  - Card: Wind pushes Ginny around less than half as much.
+- **Gust damper** (Wind control): 40 Insight + 1 meteoric iron
+  - Card: A stabilising flywheel cuts wind drift by more than half.
   - Numbers: Gust push 100% → 40%
 
-### 14. Grey nodules
+### 14. Martian blueberries
 
-**+30 Insight** · +10 more for the hematite nodules sample, if it is the first one collected · Needs: Sample scoop
+**+30 Insight** · +10 more for the hematite spherules sample, if it is the first one collected · Needs: Sample scoop
 
-**Why:** The workshop needs iron for a drill bit. Could the grey nodules in the lowest beds be a source?
+**Why:** Another rover, Opportunity, found small grey beads on the far side of Mars. The team called them blueberries. Percy has spotted beads like them here. Did they form like the black glass beads on the flats?
 
-**Briefing:** Percy spotted grey beads weathering out of the rock on the crater floor. If Ginny is already inside the crater, start from there. Recharge before the climb back.
+**Briefing:** Look for grey beads weathering out of the rock on the crater floor. If Ginny is already inside the crater, start from there. Recharge before the climb back.
 
 **Steps:**
 
-1. Scoop grey nodules
-2. Deliver to Percy
-3. Percy's analysis
+1. Photograph the grey beads from within 10 m
+2. Scoop some grey beads
+3. Deliver to Percy
+4. Percy's analysis
 
-**Mission log summary:** Scoop the grey nodules on the crater floor.
+**Mission log summary:** Photograph and scoop the grey beads on the crater floor.
 
-**Findings report** (headed “Percy's analysis”): The nodules are hematite, an iron oxide. Each has grown in layers around a grain. Water soaked these beds long enough for iron to collect around tiny grains. Percy has enough iron for a drill bit.
+**Findings report** (headed “Percy's analysis”): The beads are hematite, an iron oxide. Each one is solid mineral, with no glass and no bubbles. Both kinds of bead are round, but they formed in very different ways. The glass beads were molten drops that cooled in the air. These hematite spherules grew slowly inside wet rock as groundwater left iron behind. The workshop can turn that iron into a drill bit.
 
-**Goes into Percy's store:** Hematite nodules ×1
+**Goes into Percy's store:** Hematite spherules ×1
 
 **New in the workshop:** nothing
 
@@ -511,7 +512,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **+45 Insight** · +10 more for the clay sample, if it is the first one collected · Needs: Drill sampler
 
-**Why:** The impact dug down to older mud. Most of the crater floor is broken rock, but the bed at the foot of the wall is still in place. Does it show the same fine layers we saw higher up?
+**Why:** The impact dug down to older beds. Most of the crater floor is broken rock, but the bed at the foot of the wall is still in place. Is it mud or volcanic ash?
 
 **Briefing:** Look for a grey patch 250 metres south-west of Percy, where the crater wall meets the floor. Charge in the sun before climbing out.
 
@@ -524,17 +525,17 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Clear the dust and bring Percy a core from the foot of the crater wall.
 
-**Findings report** (headed “Percy's analysis”): The core holds hundreds of paper-thin layers of mudstone. The workshop can use the clay to coat solar panels. Even the oldest layers are flat and fine. The mud settled in deep, quiet water.
+**Findings report** (headed “Percy's analysis”): The core holds hundreds of paper-thin layers of mudstone, rich in clay. Clay forms when water slowly changes volcanic minerals. Even the oldest layers are flat and fine, so this mud settled in quiet water. A lake is our best explanation. The layers don't tell us how deep it was.
 
 **Goes into Percy's store:** Clay ×1
 
 **New in the workshop:**
 
-- **Dense cells** (Battery, level 3 of 4): 50 Insight + 2 hematite nodules
+- **Dense cells** (Battery, level 3 of 4): 50 Insight + 2 hematite spherules
   - Card: Adds 5 Wh in a small pack.
   - Needs Extra battery pack first.
   - Numbers: Battery 15 Wh → 20 Wh; Hover time 2:37 → 3:26
-- **Wider cells** (Solar panel, level 1 of 2): 40 Insight + 2 spherule glass
+- **Wider cells** (Solar panel, level 1 of 2): 40 Insight + 2 impact glass
   - Card: Adds 8 W of solar power, for charging far from Percy.
   - Numbers: Solar peak 14 W → 22 W
 - **Dust-shedding coat** (Panel coat): 25 Insight + 1 clay
@@ -574,7 +575,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **+60 Insight** · +10 more for the carbonate sample, if it is the first one collected · Needs: Spectrometer, Drill sampler
 
-**Why:** How deep was the lake? Minerals at different heights on this hill could tell us where the shoreline was.
+**Why:** Percy found a pale crust on a core from the shore. Did the water here change as these layers built up? Minerals from the bottom and top of the hill could tell us.
 
 **Briefing:** The hill rises 200 metres north-west of Percy. On and around the hilltop, look for pale rock that matches the crust on Percy's core.
 
@@ -588,15 +589,15 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Take a spectrometer reading at the foot of the hill, then drill some pale rock.
 
-**Findings report** (headed “Percy's analysis”): The core contains magnesium-rich carbonate. The workshop uses it for camera mounts and radio parts. The clay at the foot formed in deep water. The cap formed in the shallows. The lake was at least as deep as this hill is tall.
+**Findings report** (headed “Percy's analysis”): The core contains magnesium-rich carbonate. It forms when water carrying dissolved carbon dioxide reacts with rock. The foot of the hill is rich in clay and the cap in carbonate, so the water or the mud changed over time. Carbonate can form in a lake or in wet ground, at almost any depth. We'll need another clue to find the waterline.
 
 **Goes into Percy's store:** Carbonate ×1
 
-> **Science team:** That puts the whole landing site underwater. Percy and Ginny landed on the bottom of a lake.
+> **Science team:** How far did the lake reach? If we find where the river met it, we can work out how much water once covered our landing site.
 
 **New in the workshop:**
 
-- **Long lens** (Camera, level 2 of 2): 45 Insight + 1 spherule glass + 1 carbonate
+- **Long lens** (Camera, level 2 of 2): 45 Insight + 1 impact glass + 1 carbonate
   - Card: Zooms to 8×, so mission photos count from 8 times as far away.
   - Needs Telephoto lens first.
   - Numbers: Camera zoom 4× → 8×
@@ -621,19 +622,19 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Scoop dark sand from the dunes.
 
-**Findings report** (headed “Percy's analysis”): Percy found magnetite and olivine. The workshop uses magnetite in chargers and motors. These grains began as lava. Our best guess is that the river washed them into the lake. After the lake dried up, the north wind piled them into dunes and sorted the heaviest into dark ripples.
+**Findings report** (headed “Percy's analysis”): Percy found magnetite, a heavy magnetic iron oxide, with a little olivine and pyroxene. These grains began as lava. Our best guess is that the river washed them into the lake. After the lake dried up, the wind piled them into dunes and left the heaviest grains on the ripple crests.
 
 **Goes into Percy's store:** Magnetite sand ×1
 
 **New in the workshop:**
 
-- **Long-range scanner** (Scanner, level 2 of 2): 45 Insight + 1 magnetite sand + 1 spherule glass
-  - Card: Scan up to 200 m away. The onboard camera outlines known materials in their own colours. Percy sends the update by radio.
+- **Long-range scanner** (Scanner, level 2 of 2): 45 Insight
+  - Card: Scan 200 m. With the spectrometer fitted, spot unfamiliar deposits without waiting for a clue.
   - Needs Resource scanner first.
   - Numbers: Mineral filter fitted; Resource scanner 100 m → 200 m
   - Message when fitted: Long-range scanner fitted. Press G to scan within 200 m. The onboard camera (C) now outlines known deposits in their own colours.
-- **Charge lead** (Pad charger, level 1 of 2): 40 Insight + 2 magnetite sand
-  - Card: Ginny charges twice as fast on Percy's pad.
+- **Charge lead** (Pad charger, level 1 of 2): 40 Insight
+  - Card: A spare high-current cable doubles charging speed on the pad.
   - Numbers: Percy charge 10 W → 20 W
 
 ## The delta: Did the mud keep anything?
@@ -646,7 +647,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **+75 Insight** · +5 more for the clay sample · Needs: Drill sampler
 
-**Why:** Where a river slows as it enters a lake, fine mud settles out. What did that mud trap on its way down?
+**Why:** Where a river meets a lake, it drops its sand first and its mud further out. Can these layers show us the old waterline, and what did the mud trap?
 
 **Briefing:** Look for tilted layers on the near face of the hill 300 metres north-west of Percy. Grey mudstone lies 50 metres south-east of the cliff.
 
@@ -660,7 +661,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Photograph the slanting beds on the hill, then drill the mudstone at its foot.
 
-**Findings report** (headed “Percy's analysis”): The fine mud contains traces of simple organic molecules. The workshop can use the clay to coat solar panels. The tilted beds mark the front of a delta. The carbon in the mud could have come from upstream or arrived in meteorites.
+**Findings report** (headed “Percy's analysis”): The fine mud contains clay and traces of simple organic molecules. The tilted beds built outwards as the river dropped sand into the lake. The level beds above them formed close to the surface, so they mark the old waterline. The carbon in the mud could have come from upstream or arrived in meteorites.
 
 **Goes into Percy's store:** Clay ×1
 
@@ -668,7 +669,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Stronger motors** (Rotors, level 3 of 4): 75 Insight + 2 magnetite sand + 1 hematite nodules
+- **Stronger motors** (Rotors, level 3 of 4): 75 Insight + 2 magnetite sand + 1 hematite spherules
   - Card: 12% more thrust for 15% less hover power.
   - Needs Efficient blades first.
   - Numbers: Thrust / weight 1.68 → 1.88; Hover time 2:11 → 2:34; Hover draw 276 W → 234 W
@@ -679,7 +680,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 ### 19. The canyon mouth
 
-> **Percy's find:** Percy uncovered grey hematite nodules. *(1 hematite nodules goes into Percy's store.)*
+> **Percy's find:** Percy uncovered grey hematite spherules. *(1 hematite spherules goes into Percy's store.)*
 
 **+32 Insight**
 
@@ -754,26 +755,27 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **+16 Insight** · +10 more for the gypsum sample, if it is the first one collected · Needs: Drill sampler
 
-**Why:** White veins cut across the river beds. Whatever filled those cracks came later. The workshop can use the crystals.
+**Why:** White veins cut across the river beds, so whatever filled those cracks came later. What was still moving through the rock?
 
 **Briefing:** Percy spotted thin white lines crossing the canyon floor. Look for crystals filling cracks in the rock.
 
 **Steps:**
 
-1. Drill a white vein
-2. Deliver to Percy
-3. Percy's analysis
+1. Photograph a white vein from within 10 m
+2. Drill a white vein
+3. Deliver to Percy
+4. Percy's analysis
 
 **Mission log summary:** Drill a white vein in the canyon.
 
-**Findings report** (headed “Percy's analysis”): The white crystals are gypsum. Salty water left this calcium sulfate behind as it dried in the cracks. Water was still seeping through the rock after the river beds hardened.
+**Findings report** (headed “Percy's analysis”): The crystals are gypsum, a calcium sulfate with water locked inside. Salty groundwater seeped through cracks after the river beds had hardened, and left these crystals behind. The veins can't tell us how much later that was.
 
-**Goes into Percy's store:** Gypsum ×1
+**Field journal** — Gypsum
 
 **New in the workshop:**
 
-- **Stronger transmitter** (Radio, level 2 of 2): 70 Insight + 2 gypsum
-  - Card: Files send three times as fast, and hold their speed further out.
+- **Stronger transmitter** (Radio, level 2 of 2): 70 Insight + 1 magnetite sand
+  - Card: A new power converter triples file speed and keeps the link fast further out.
   - Needs Bigger mast first.
   - Numbers: Peak upload 640 kbps → 1920 kbps
 
@@ -848,7 +850,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 ### 25. Out of the sun
 
-> **Percy's find:** Percy's core contains bands of opal. *(1 opal goes into Percy's store.)*
+> **Percy's find:** Percy's core contains bands of opal, a silica left by water. *(1 opal goes into Percy's store.)*
 
 **+60 Insight** · +5 more for the clay sample · Needs: Landing light, Drill sampler
 
@@ -866,7 +868,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Land in the shade of the north wall, photograph the mud with the light on, and drill a core.
 
-**Findings report** (headed “Percy's analysis”): Percy found chains and rings of carbon atoms, some bound to sulfur. The shaded mud holds far more organic material than the delta sample. The shade may have helped preserve it.
+**Findings report** (headed “Percy's analysis”): Percy found chains and rings of carbon atoms, some bound to sulfur. The shaded mud holds far more organic material than the delta sample. The shade may have helped preserve it, or this mud may have held more from the start. Chemistry without life can make molecules like these too.
 
 **Goes into Percy's store:** Clay ×1
 
@@ -914,13 +916,13 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Photograph the entrance and dry fall, then scoop sediment from the pool.
 
-**Findings report** (headed “Percy's analysis”): Rounded cobbles fill the bottom of the pool. Thin layers of fine sand cover them. The current once moved heavy stones. By the end it could barely carry sand. The river dwindled gradually.
+**Findings report** (headed “Percy's analysis”): Rounded cobbles fill the bottom of the pool. Thin layers of fine sand cover them. The current once moved heavy stones. By the end it could barely carry sand. It looks as if the river dwindled gradually.
 
-**Goes into Percy's store:** River pebbles ×1
+**Field journal** — River pebbles
 
 **New in the workshop:**
 
-- **Ground radar** (Radar): 75 Insight + 1 opal
+- **Ground radar** (Radar): 75 Insight
   - Card: The radar switches on automatically when Ginny flies low and slow. Ice shows as a bright band and hollows as dark arches.
   - Numbers: Ground radar fitted
 
@@ -948,7 +950,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Land on the largest mound, photograph the surface, and drill the pale crust.
 
-**Findings report** (headed “Percy's analysis”): The core contains thin, rippled layers of opal. The workshop can use it for lenses. Hot water rose along a crack here and ran down to the river. The valley carries on past the springs, so rain or melting snow higher up must have fed it first. On Earth, mats of microbes can leave similar wrinkles in the minerals round hot springs.
+**Findings report** (headed “Percy's analysis”): The core contains thin, rippled layers of opal, a form of silica with water inside. Hot water probably rose along a crack here and left silica as it cooled. The valley carries on past the springs, so rain or melting snow may have fed the river first. On Earth, mats of microbes can leave wrinkles like these, but so can flowing water alone. Yellow crystals near hot springs can be sulfur left by volcanic gas. We'd need a sample to know whether these are.
 
 **Goes into Percy's store:** Opal ×1
 
@@ -981,28 +983,29 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 ### 30. Green sand
 
-**+16 Insight** · +10 more for the olivine sand sample, if it is the first one collected · Needs: Sample scoop
+**+20 Insight** · +10 more for the olivine sand sample, if it is the first one collected · Needs: Spectrometer and Sample scoop
 
-**Why:** Water alters the green crystals in volcanic rock. How much weathering has the sand here seen?
+**Why:** The black sand near the landing site held a trace of green olivine. Here whole patches of sand look green. Did the lava make more of it, or did something gather the grains?
 
-**Briefing:** Percy found pockets of sand between the lava flows. Look for dark green grains against the black rock.
+**Briefing:** Start with the green stones where Ginny listened for the tone, {dist:tone-3} {dir:tone-3} of Percy. Then look for dark green grains in the pockets of sand between the lava flows.
 
 **Steps:**
 
-1. Scoop the green sand
-2. Deliver to Percy
-3. Percy's analysis
+1. Land by the green stones and use the spectrometer
+2. Scoop the green sand
+3. Deliver to Percy
+4. Percy's analysis
 
 **Mission log summary:** Scoop green sand between the lava flows.
 
-**Findings report** (headed “Percy's analysis”): The sand contains fresh green olivine crystals from cooling lava. The grains show little weathering. This surface has stayed mostly dry since the lava cooled. The workshop can use the sand for stiffer rotor blades.
+**Findings report** (headed “Percy's analysis”): Most of the grains are olivine. They're fresh, with hardly any clay or rust. The stones hold only scattered olivine crystals, while the sand is full of them. Our best guess is that wind carried off the lighter grains and left the heavy olivine behind. Water can alter olivine. These grains may have stayed dry, or only recently worn free of the rock.
 
 **Goes into Percy's store:** Olivine sand ×1
 
 **New in the workshop:**
 
-- **Layered cells** (Solar panel, level 2 of 2): 125 Insight + 2 opal + 1 hematite nodules
-  - Card: Adds 16 W of solar power: three times the stock panel with the Wider cells.
+- **Layered cells** (Solar panel, level 2 of 2): 125 Insight + 2 opal
+  - Card: Silica protects stacked cells from Earth. Adds 16 W for three times the stock panel power with Wider cells.
   - Needs Wider cells first.
   - Numbers: Solar peak 22 W → 38 W
 
@@ -1025,8 +1028,8 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Carbon blades** (Rotors, level 4 of 4): 150 Insight + 2 carbonate + 2 olivine sand
-  - Card: 15% more thrust for another 15% less hover power.
+- **Composite blades** (Rotors, level 4 of 4): 150 Insight + 1 carbonate + 2 basalt sand + 1 impact glass
+  - Card: Glass and basalt fibres on magnesium hubs give 15% more thrust for 15% less hover power.
   - Needs Stronger motors first.
   - Numbers: Thrust / weight 1.88 → 2.16; Hover time 2:34 → 3:01; Hover draw 234 W → 199 W
 
@@ -1097,7 +1100,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Sweep the tube floor with the radar, then land and drill a pale patch.
 
-**Findings report** (headed “Percy's analysis”): The core contains water ice, perchlorates, sulfates and traces of organic molecules. These salts can keep water liquid below freezing. Here, under the lava, organic molecules are sheltered from sunlight. The workshop can use the remaining ice.
+**Findings report** (headed “Percy's analysis”): The core contains water ice, perchlorates, sulfates and traces of organic molecules. These salts can keep water liquid well below its usual freezing point, and the lava shelters organic molecules from sunlight. That makes this the most promising place yet to look for past life. We haven't found any sign of it.
 
 **Goes into Percy's store:** Water ice ×1
 
@@ -1105,8 +1108,8 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Solid-state pack** (Battery, level 4 of 4): 165 Insight + 2 water ice + 1 olivine sand
-  - Card: Adds 8 Wh. The biggest pack Ginny can lift.
+- **Lithium-sulfur pack** (Battery, level 4 of 4): 165 Insight + 2 sulfur + 1 water ice
+  - Card: Adds 8 Wh. Percy uses purified water to coat the electrodes and dries them before assembly.
   - Needs Dense cells first.
   - Numbers: Battery 20 Wh → 28 Wh; Hover time 3:26 → 4:39
 
@@ -1220,7 +1223,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Photograph the crater and bring Percy a piece of the meteorite.
 
-**Findings report** (headed “Percy's analysis”): It's iron and nickel, full of green olivine crystals. That makes it a pallasite. The workshop has enough for one set of stronger motors. Our best guess is that this metal cooled deep inside a small world, long before that world broke apart. One piece of it has now dug a crater about four metres across.
+**Findings report** (headed “Percy's analysis”): Green olivine crystals sit in a web of iron and nickel. That makes it a pallasite. The workshop has enough for one set of Boost motors. We've now found olivine as specks in basalt, as sand gathered by the wind and as crystals set in metal. Our best guess is that this piece cooled deep inside a small world, long before that world broke apart. It has now dug a crater about four metres across.
 
 **Goes into Percy's store:** Pallasite ×1
 
@@ -1316,55 +1319,78 @@ After Ginny lands in the vent, a scripted scene of about 73 seconds plays. It ca
 >
 > [Back to the menu]
 
+
 ## Materials
 
-What the player can read about each material, and what it is used for.
+River pebbles and gypsum earn Insight and a journal entry. The other samples also supply the workshop. The scanner can detect unfamiliar patches once Ginny pairs the Long-range scanner with the Spectrometer.
 
-- **Basalt sand.** Crushed volcanic rock containing pyroxene, feldspar and olivine. Wind and impacts break basalt into sand.
+- **Basalt sand.** Crushed volcanic rock, mostly feldspar and pyroxene with a little olivine. Impacts shatter lava flows. Wind-blown grains wear the fragments down to sand.
   - Where: Dark drifts across the plains, canyon and foothills.
   - Hint: Look for dark drifts.
-  - Used for: Extra battery pack (2), Gust damper (1), Thicker legs (1), Sample rack (2)
-- **Spherule glass.** Beads of glass smaller than sand grains. Molten rock cools into beads as it flies from an impact.
+  - Percy melts the rock and draws it into fibres to reinforce legs, blades, battery housings and sample storage.
+  - Used for: Double sample box, Extra battery pack, Efficient blades, Composite blades, Thicker legs, Sample rack
+- **Impact glass.** Tiny beads of rock that melted and cooled too fast to grow crystals. An impact sprays molten rock into the air. Surface tension rounds the drops before they cool.
   - Where: Beds of dark beads across the flats, round the hills and the crater rim, and on the canyon rim.
   - Hint: Look for scattered black beads on the flats.
-  - Used for: Long-range scanner (1), Telephoto lens (1), Long lens (1), Wider cells (2), Smooth fairing (2), Bigger mast (1)
+  - Percy refines the glass for lenses and solar covers, and spins fibres for the fairing and mast.
+  - Used for: Telephoto lens, Long lens, Wider cells, Composite blades, Smooth fairing, Bigger mast
+- **Meteoric iron.** Metallic iron mixed with nickel from an asteroid. Metal collected inside a young asteroid. Collisions scattered fragments and some fell on Mars.
+  - Where: On the flats, in the hills and near impact sites.
+  - Hint: Look for dark metallic fragments.
+  - Percy shapes the metal into landing feet, a flywheel and fittings for the sample box.
+  - Used for: Double sample box, Gust damper, Sturdy legs
 - **River pebbles.** Rounded pebbles of basalt and other rock. River currents roll stones until the edges wear smooth.
   - Where: The hills, old channels in the flats and by the delta, and the canyon floor.
   - Hint: Check gravel patches on and round the hills.
-  - Used for: Double sample box (2), Gust damper (1), Sturdy legs (2)
-- **Hematite nodules.** Small grey balls of iron oxide. Iron in groundwater collects in wet sediment and forms nodules.
+  - Compare their size with the sand above the waterfall to see how the current changed.
+  - Used for: Journal only
+- **Hematite spherules.** Grey spheres rich in iron oxide, nicknamed blueberries by Opportunity’s team. Iron minerals grew inside wet sediment. As the softer rock wore away, the spheres fell free.
   - Where: The crater floor, the plain below the lake shore, and round the delta.
   - Hint: Look for grey beads on the crater floor.
-  - Used for: Drill sampler (1), Dense cells (2), Layered cells (1), Stronger motors (1)
+  - Percy extracts iron for the drill and motors, and processes iron oxide for battery electrodes.
+  - Used for: Drill sampler, Dense cells, Stronger motors
 - **Magnetite sand.** Black, magnetic grains of iron oxide. Wind sorts heavy magnetic grains onto ripple crests.
   - Where: The dunes, the canyon floor, the plateau and the foothills.
   - Hint: Check the tops of dark ripples.
-  - Used for: Long-range scanner (1), Winch (1), Charge lead (2), Charge converter (2), Stronger motors (2)
+  - Percy processes the grains into magnetic cores for motors and power converters.
+  - Used for: Winch, Charge converter, Stronger motors, Stronger transmitter
 - **Clay.** Fine minerals that hold water in their crystal structure. Water slowly changes volcanic minerals into clay.
   - Where: The crater floor, the lake shore, the foot of the delta and the canyon floor.
   - Hint: Look for patches of fine sediment.
-  - Used for: Spectrometer (1), Charge converter (1), Dust-shedding coat (1)
+  - Percy fires clay into ceramic insulators and refines it for a smooth panel coating.
+  - Used for: Charge converter, Dust-shedding coat
 - **Carbonate.** Pale rock rich in magnesium and iron carbonates. Water rich in dissolved carbon dioxide reacts with rock.
   - Where: The top of the layered hill on the lake shore and the ground round it, and below the delta.
   - Hint: Check pale rock round the layered hill on the lake shore.
-  - Used for: Long lens (1), Carbon blades (2)
-- **Olivine sand.** Green-black crystals of iron and magnesium silicate. Olivine crystallises as lava cools.
+  - Percy extracts magnesium for lightweight camera mounts and rotor fittings.
+  - Used for: Long lens, Composite blades
+- **Olivine sand.** Sand rich in the green iron and magnesium silicate found in basalt. Olivine crystallises in cooling magma. Once the rock breaks up, wind can sort and concentrate the grains.
   - Where: A little below the hills and on the crater rim; much more on the plateau and in the foothills.
   - Hint: Look for green-black patches, most of them between lava flows.
-  - Used for: Solid-state pack (1), Efficient blades (2), Carbon blades (2)
-- **Gypsum.** White calcium sulfate, soft enough to scratch with a fingernail. Salty water dries in cracks, leaving white crystals.
+  - Percy grades the hard grains by size and uses them to smooth the blade surfaces.
+  - Used for: Efficient blades
+- **Gypsum.** White calcium sulfate, soft enough to scratch with a fingernail. Water flowing through cracks deposits calcium sulfate crystals along the walls.
   - Where: The canyon, from its mouth to its head.
   - Hint: Look for white veins in the canyon.
-  - Used for: Stronger transmitter (2)
+  - Trace a vein across several beds. The crack and its crystals are younger than every bed they cross.
+  - Used for: Journal only
 - **Opal.** Glassy, pale silica with water in it. Warm water deposits silica as it cools.
   - Where: The canyon floor and rim, the hot springs, and near the lava tube.
   - Hint: Check pale mounds and veins.
-  - Used for: Landing light (1), Ground radar (1), Layered cells (2)
+  - Percy purifies the silica to make glass for the landing light and solar panels.
+  - Used for: Landing light, Layered cells
+- **Sulfur.** Yellow crystals of the element sulfur, free of the oxygen it binds to in sulfates. Sulfur can crystallise from volcanic gases. How these crystals formed is still an open question.
+  - Where: Near the old springs and on the volcanic uplands.
+  - Hint: Check pale rock for yellow crystals.
+  - Percy pairs purified sulfur with lithium brought from Earth to build lighter cells.
+  - Used for: Lithium-sulfur pack
 - **Water ice.** Frozen water, mixed with dust and salts. Frozen water persists in cold, sheltered ground.
   - Where: Under the roof of the lava tube.
   - Hint: Search deep shade.
-  - Used for: Solid-state pack (2)
+  - Percy distils water to mix a coating for sulfur electrodes, then dries them before sealing the cells.
+  - Used for: Lithium-sulfur pack
 - **Pallasite.** Iron and nickel full of green olivine crystals. Molten metal and rock mix deep inside a small world, then cool for millions of years.
   - Where: One piece, beside the new crater in the foothills.
   - Hint: Look beside the new crater.
-  - Used for: Boost motors (1)
+  - Percy separates the nickel-iron alloy for the magnetic cores of the boost motors.
+  - Used for: Boost motors

@@ -9,7 +9,7 @@
 import { storeTuning } from '../config/deposits.ts'
 import type { Campaign } from './campaign.ts'
 import { completionText } from './insight.ts'
-import type { MaterialCounts } from './materials.ts'
+import { scienceOnly, type MaterialCounts } from './materials.ts'
 import { missionById, missions, type MissionState } from './mission.ts'
 import { fullBattery } from './power.ts'
 import { messageDefs } from './story.ts'
@@ -97,7 +97,7 @@ export function fileDebriefs(before: Campaign, after: Campaign): Campaign {
       .filter((id) => !id.startsWith('analysis-'))
       .flatMap((id) => messages.filter((msg) => msg.id === id).map((msg) => msg.text))
     messages = messages.map((msg) => (ids.includes(msg.id) && !msg.read ? { ...msg, read: true } : msg))
-    const materials: MaterialCounts = def.sample ? { [def.sample.material]: storeTuning.unitsPerSample } : {}
+    const materials: MaterialCounts = def.sample && !scienceOnly(def.sample.material) ? { [def.sample.material]: storeTuning.unitsPerSample } : {}
     debriefs.push({
       missionId: def.id,
       at: after.absSeconds,

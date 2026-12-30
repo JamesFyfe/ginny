@@ -2,9 +2,9 @@
  * Samples and Percy's lab (docs/percy.md "Lab"). Ginny takes a sample on a
  * `sample` shot, or at a deposit (src/config/deposits.ts), and carries it (one at
  * a time, two with the Drill sampler); the arm takes it automatically on
- * Percy’s pad if its store has room. A mission's sample is analysed in 12.5 real
+ * Percy's pad if the sample fits. A mission's sample is analysed in 12.5 real
  * seconds; when the result returns, the mission completes and pays. Any other sample
- * skips the analysis. Either way it adds a unit of its material to Percy's store.
+ * skips the analysis. Only workshop materials add a unit to Percy's store.
  * Upgrades use the units up.
  *
  * A mission's result text is kept in the science team's message log (id
@@ -16,7 +16,7 @@ import { timeTuning } from '../config/time.ts'
 import type { Campaign } from './campaign.ts'
 import { finds } from './finds.ts'
 import { completionText } from './insight.ts'
-import { materialById, materialName, unitsIn, type MaterialCounts } from './materials.ts'
+import { materialById, materialName, scienceOnly, unitsIn, type MaterialCounts } from './materials.ts'
 import { markComplete, missionById, missions, recordShot, type MissionDef } from './mission.ts'
 import { marsHourSeconds } from './time.ts'
 import { carryCapacityFor, storeSlotsFor } from './upgrades.ts'
@@ -38,7 +38,7 @@ export type CarriedSample = { sampleId: string; missionId: string; depositId?: s
  */
 export type Analysis = CarriedSample & { readyAt: number; startedAt?: number }
 
-/** The material a carried or analysing sample adds to the store. */
+/** The material a carried or analysing sample identifies. */
 export function sampleMaterial(item: CarriedSample): string | undefined {
   if (item.depositId) return depositById(item.depositId)?.material ?? item.sampleId
   return missionById(missions, item.missionId)?.sample?.material
@@ -54,9 +54,13 @@ export function storeSlots(campaign: Pick<Campaign, 'owned'>): number {
   return storeSlotsFor(campaign.owned)
 }
 
-/** Occupied slots include the samples Percy is still analysing. */
+function sampleSlots(item: CarriedSample): number {
+  return scienceOnly(sampleMaterial(item)) ? 0 : storeTuning.unitsPerSample
+}
+
+/** Reserve space for workshop materials while Percy analyses them. */
 export function occupiedSlots(campaign: Pick<Campaign, 'store' | 'analyses'>): number {
-  return storeUnits(campaign) + campaign.analyses.length * storeTuning.unitsPerSample
+  return storeUnits(campaign) + campaign.analyses.reduce((sum, item) => sum + sampleSlots(item), 0)
 }
 
 /** Units the store can still take, after reserving room for running analyses. */
@@ -66,6 +70,7 @@ export function storeRoom(campaign: Pick<Campaign, 'store' | 'owned' | 'analyses
 
 /** Adds `units` of `material` to a store. */
 export function addUnits(store: MaterialCounts, material: string, units: number = storeTuning.unitsPerSample): MaterialCounts {
+  if (scienceOnly(material)) return store
   return { ...store, [material]: (store[material] ?? 0) + units }
 }
 
@@ -79,7 +84,7 @@ export function discardMaterial(campaign: Campaign, material: string, count = 1)
   return { ...campaign, store }
 }
 
-export type MaterialHistory = Pick<Campaign, 'store' | 'analysed' | 'depositsAnalysed' | 'finds'>
+export type MaterialHistory = Pick<Campaign, 'store' | 'analysed' | 'depositsAnalysed' | 'finds' | 'legacyDiscoveries'>
 
 const analysedMaterials = new Map(missions.flatMap(({ sample }) => sample ? [[sample.id, sample.material] as const] : []))
 
@@ -89,7 +94,7 @@ const analysedMaterials = new Map(missions.flatMap(({ sample }) => sample ? [[sa
  * silhouettes.
  */
 export function materialFound(campaign: MaterialHistory, id: string): boolean {
-  if ((campaign.store[id] ?? 0) > 0) return true
+  if ((campaign.store[id] ?? 0) > 0 || campaign.legacyDiscoveries?.includes(id)) return true
   if (campaign.analysed.some((sampleId) => analysedMaterials.get(sampleId) === id)) return true
   if (campaign.depositsAnalysed.some((depositId) => depositById(depositId)?.material === id)) return true
   return campaign.finds.some((findId) => finds.some((find) => find.id === findId && find.material === id))
@@ -169,24 +174,27 @@ export function takeSample(campaign: Campaign, def: MissionDef, index: number): 
 
 /** Ginny carries a sample that Percy's store has room for. */
 export function canCollect(campaign: Campaign): boolean {
-  return campaign.carried.length > 0 && storeRoom(campaign) >= storeTuning.unitsPerSample
+  if (!campaign.carried.length) return false
+  const room = Math.max(0, storeRoom(campaign))
+  return campaign.carried.some((item) => sampleSlots(item) <= room)
 }
 
 /**
  * Landed on Percy's pad with the rotors stopped: the arm takes every carried sample
- * its store has room for: a mission's into the lab, any other for the store at once
- * (stepLab puts it there). A sample that would not fit stays in the box,
+ * that fits. Science-only samples always fit. Mission samples go to the lab and
+ * other samples are processed immediately. A sample that would not fit stays in the box,
  * with a hint to make room in the Resources window.
  */
 export function handOver(campaign: Campaign): Campaign {
   if (campaign.carried.length === 0) return campaign
-  let room = storeRoom(campaign)
+  let room = Math.max(0, storeRoom(campaign))
   const taken: CarriedSample[] = []
   const kept: CarriedSample[] = []
   for (const item of campaign.carried) {
-    if (room >= storeTuning.unitsPerSample) {
+    const needed = sampleSlots(item)
+    if (room >= needed) {
       taken.push(item)
-      room -= storeTuning.unitsPerSample
+      room -= needed
     } else kept.push(item)
   }
   const slots = storeSlots(campaign)
@@ -202,10 +210,12 @@ export function handOver(campaign: Campaign): Campaign {
   const names = (items: readonly Analysis[]) => items
     .map((item) => (item.depositId ? materialName(item.sampleId) : sampleName(item.sampleId)).toLowerCase())
     .join(' and the ')
-  const stored = started.filter((item) => item.depositId)
+  const stored = started.filter((item) => item.depositId && sampleSlots(item) > 0)
+  const studied = started.filter((item) => item.depositId && sampleSlots(item) === 0)
   const analysing = started.filter((item) => !item.depositId)
   const line = [
     ...(stored.length > 0 ? [`Percy has stored the ${names(stored)}.`] : []),
+    ...(studied.length > 0 ? [`Percy has examined the ${names(studied)}.`] : []),
     ...(analysing.length > 0 ? [`Percy has the ${names(analysing)}: analysis about ${formatLabTime(duration)}.`] : []),
   ].join(' ')
   return {
@@ -225,7 +235,7 @@ export function analysisBack(campaign: Pick<Campaign, 'analysed'>, def: MissionD
 
 /**
  * Finishes what the lab is done with: a mission's sample when its analysis is back, any
- * other at once. Each adds a unit of its material to the store, a mission's result is
+ * other at once. Workshop materials add a unit to the store, a mission's result is
  * kept in the message log, and its mission completes and pays when its files are all in. Every sample pays a little Insight by how many of its
  * material came before (sampleInsight), a mission's too. The notice is the awards. campaign.ts re-checks the board afterwards, so a result can
  * open the next mission.
@@ -251,7 +261,8 @@ export function stepLab(campaign: Campaign): Campaign {
     ],
   }
   const lines: string[] = []
-  const quiet: string[] = []
+  const stored: string[] = []
+  const science: string[] = []
   const seen: Record<string, number> = {}
   for (const item of done) {
     const deposit = item.depositId ? depositById(item.depositId) : undefined
@@ -267,7 +278,8 @@ export function stepLab(campaign: Campaign): Campaign {
     // The first two of a material are news; after that it is routine, a passing hint.
     if (before === 0) lines.push(`First ${materialName(material).toLowerCase()} sample. Insight +${paid}.`)
     else if (before === 1) lines.push(`Second ${materialName(material).toLowerCase()} sample. Insight +${paid}.`)
-    else quiet.push(`${materialName(material)}, Insight +${paid}`)
+    else if (scienceOnly(material)) science.push(`${materialName(material)}, Insight +${paid}`)
+    else stored.push(`${materialName(material)}, Insight +${paid}`)
     if (deposit) {
       if (!next.depositsAnalysed.includes(deposit.id)) next = { ...next, depositsAnalysed: [...next.depositsAnalysed, deposit.id] }
       continue
@@ -285,8 +297,12 @@ export function stepLab(campaign: Campaign): Campaign {
     next = award.campaign
     if (award.text) lines.push(award.text)
   }
-  if (quiet.length > 0) {
-    next = { ...next, hint: `In Percy's store: ${quiet.join('; ')} (${storeUnits(next)}/${slots}).`, hintId: next.hintId + 1 }
+  if (stored.length || science.length) {
+    const hint = [
+      stored.length && `In Percy's store: ${stored.join('; ')} (${storeUnits(next)}/${slots}).`,
+      science.length && `Analysed: ${science.join('; ')}.`,
+    ].filter(Boolean).join(' ')
+    next = { ...next, hint, hintId: next.hintId + 1 }
   }
   if (lines.length === 0) return next
   return { ...next, notice: lines.join(' '), logOnly: false, noticeId: next.noticeId + 1 }
@@ -345,7 +361,7 @@ export function analysisLines(campaign: Pick<Campaign, 'analyses' | 'absSeconds'
     .map((item) => `Percy: analysing ${sampleName(item.sampleId)}, ${formatLabTime(item.readyAt - campaign.absSeconds)}`)
 }
 
-/** HUD line for the sample box: "Sample box: Spherule glass (1/2)", or '' when empty. */
+/** HUD line for the sample box: "Sample box: Impact glass (1/2)", or '' when empty. */
 export function sampleBoxLine(campaign: MaterialHistory & Pick<Campaign, 'carried' | 'owned'>): string {
   if (campaign.carried.length === 0) return ''
   const names = campaign.carried.map((item) => {

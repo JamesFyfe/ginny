@@ -1,8 +1,6 @@
 /**
- * Materials for upgrades (src/content/materials.json): what Percy's store holds,
- * counted in units. They come from samples (mission samples name theirs
- * in missions.json `sample.material`; deposits in src/config/deposits.ts) and from
- * Percy's own finds (finds.json `material`). Buying an upgrade uses them up.
+ * Materials come from mission samples, deposits and Percy's own finds.
+ * Only workshop materials count as units that upgrades can use.
  */
 import materialsJson from '../content/materials.json'
 
@@ -11,6 +9,10 @@ export type MaterialDef = {
   name: string
   /** What it is, one sentence. */
   what: string
+  /** Workshop use or scientific value. */
+  use: string
+  /** A discovery that never takes space in Percy's store. */
+  scienceOnly?: boolean
   /** How it forms on Mars, short and accurate. */
   forms: string
   /** Where it is found on the map, as area hints. */
@@ -45,10 +47,15 @@ export function parseMaterials(raw: unknown): MaterialDef[] {
       if (typeof value !== 'string' || value.length === 0) throw new Error(`${label}: "${key}" must be a non-empty string`)
       return value
     }
+    if (entry.scienceOnly !== undefined && typeof entry.scienceOnly !== 'boolean') {
+      throw new Error(`${label}: "scienceOnly" must be a boolean`)
+    }
     const def: MaterialDef = {
       id: text('id'),
       name: text('name'),
       what: text('what'),
+      use: text('use'),
+      ...(entry.scienceOnly === true ? { scienceOnly: true } : {}),
       forms: text('forms'),
       where: text('where'),
       hint: text('hint'),
@@ -71,6 +78,15 @@ export function materialById(id: string): MaterialDef | undefined {
   return materials.find((def) => def.id === id)
 }
 
+export function scienceOnly(id: string | undefined): boolean {
+  return id !== undefined && materialById(id)?.scienceOnly === true
+}
+
+/** Remove units that older saves awarded for scientific discoveries. */
+export function workshopCounts(counts: MaterialCounts = {}): MaterialCounts {
+  return Object.fromEntries(Object.entries(counts).filter(([id]) => !scienceOnly(id)))
+}
+
 /** The name the workshop shows for a material id, or the id itself if it is not known. */
 export function materialName(id: string): string {
   return materialById(id)?.name ?? id
@@ -91,7 +107,7 @@ export function unitsIn(counts: MaterialCounts | undefined): number {
   return total
 }
 
-/** "2 Hematite nodules and 1 Clay". */
+/** "2 Hematite spherules and 1 Clay". */
 export function formatCounts(counts: MaterialCounts): string {
   const parts = Object.entries(counts).map(([id, count]) => `${count} ${materialName(id)}`)
   if (parts.length <= 1) return parts.join('')

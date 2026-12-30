@@ -95,6 +95,8 @@ export const mapImageTuning = {
  * is the upgrade's `scanRange`. Rules in src/game/scanner.ts.
  */
 export const scannerTuning = {
+  /** Short magnetic survey range, measured from the sensor in three dimensions. */
+  magneticMetres: 25,
   /** The scanner's height over Ginny's feet, m: it looks from the top of her mast. */
   eyeHeight: 0.6,
   /** Real seconds before the next pulse. */

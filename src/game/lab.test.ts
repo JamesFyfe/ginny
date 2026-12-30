@@ -531,8 +531,8 @@ describe('deposits', () => {
       expect(c.insight).toBe(before)
       c = waitSeconds(handOver(c), hour, 3)
       earned.push(c.insight - before)
-      if (earned.length === 1) expect(c.notice).toMatch(/First hematite nodules sample\. Insight \+10/)
-      if (earned.length === 3) expect(c.hint).toMatch(/Hematite nodules, Insight \+5/)
+      if (earned.length === 1) expect(c.notice).toMatch(/First hematite spherules sample\. Insight \+10/)
+      if (earned.length === 3) expect(c.hint).toMatch(/Hematite spherules, Insight \+5/)
     }
     expect(earned).toEqual([10, 5, 5, 5])
     expect(c.store).toEqual({ hematite: 4 })
