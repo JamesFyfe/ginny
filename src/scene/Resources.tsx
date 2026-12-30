@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { depositForm, depositsOf } from '../config/deposits.ts'
-import { materialFound, occupiedSlots, storeSlots } from '../game/lab.ts'
+import { materialFound, occupiedSlots, storeSlots, storeUnits } from '../game/lab.ts'
 import { materials, type MaterialDef } from '../game/materials.ts'
 import { materialUses } from '../game/upgrades.ts'
 import { materialIdentified } from '../game/waypoints.ts'
@@ -10,15 +10,17 @@ import { Key } from './Key.tsx'
 import { usePick } from './pick.ts'
 import { PickRow } from './PickRow.tsx'
 import { captureMouse } from './pointer.ts'
-import { useResources } from './resources.ts'
+import { JournalPanel } from './Journal.tsx'
+import { turnResources, useResources } from './resources.ts'
+import { ResourcesSide } from './ResourcesSide.tsx'
 import { keepFlightKeys } from './ui.ts'
 import { useWindowControls } from './windowControls.ts'
 import { useWorkshop } from './workshop.ts'
 
 /**
- * Percy's store and every material Ginny can collect (docs/upgrades.md,
- * "Materials"). R opens it anywhere (resources.ts); it does not hold the clock, so
- * reading it fills charging time. The workshop shows the same list as a tab.
+ * Percy's store with every material for the workshop, and the field journal
+ * (docs/resources.md, "Resources window and tagging"). R opens it anywhere (resources.ts); it does not hold the clock, so
+ * reading it fills charging time. The workshop shows the same as a tab.
  */
 export function ResourcesWindow() {
   const open = useResources((state) => state.open)
@@ -62,11 +64,12 @@ export function ResourcesWindow() {
 export function StoreCount() {
   const live = useCampaign((state) => state.live)
   const units = occupiedSlots(live)
+  const reserved = units - storeUnits(live)
   const slots = storeSlots(live)
   return (
     <span className={units >= slots ? 'resources-count full' : 'resources-count'}>
       Percy's store {units} / {slots}
-      {live.analyses.length > 0 && ` (including ${live.analyses.length} in lab)`}
+      {reserved > 0 && ` (including ${reserved} in lab)`}
     </span>
   )
 }
@@ -87,12 +90,20 @@ export function WindowHints({ list = true }: { list?: boolean }) {
   )
 }
 
-/** Every material, found or not, with what Percy holds of it. The picked one's details are beside the list. */
+/** What Percy holds, or the field journal. */
 export function ResourcesPanel() {
+  const view = useResources((state) => state.view)
+  return view === 'journal' ? <JournalPanel /> : <StorePanel />
+}
+
+/** Every workshop material, found or not, with what Percy holds of it. The picked one's details are beside the list. */
+function StorePanel() {
   const live = useCampaign((state) => state.live)
   const discard = useCampaign((state) => state.discard)
   const panel = useRef<HTMLDivElement>(null)
   const rows = materials.flatMap((def) => {
+    // Percy keeps none of it: the journal has its page.
+    if (def.scienceOnly) return []
     const found = materialFound(live, def.id)
     // Nothing hints at the one that cannot be looked for.
     if (def.only && !found) return []
@@ -108,12 +119,13 @@ export function ResourcesPanel() {
   useWindowControls(panel, (action) => {
     if (action === 'up' || action === 'down') step(action === 'down' ? 1 : -1)
     else if (action === 'square') discardShown()
+    else if (action === 'triangle') turnResources()
     else return false
     return true
   })
   return (
     <div className="workshop-body" ref={panel}>
-      <div className="workshop-list">
+      <ResourcesSide>
         <StoreCount />
         <ul className="picks">
           {rows.map(({ def, known, found, count }) => (
@@ -130,7 +142,7 @@ export function ResourcesPanel() {
             </PickRow>
           ))}
         </ul>
-      </div>
+      </ResourcesSide>
       {shown ? (
         <article className="workshop-detail">
           <div className="workshop-detail-scroll" data-pad-scroll>
@@ -159,6 +171,7 @@ function ResourceDetail({ def, known, count }: { def: MaterialDef; known: boolea
   const facts = known
     ? [['Look', def.look], ['Forms', def.forms], ['Found', def.where]]
     : [['Hint', `${def.hint}${spots > 0 ? ` ${spots} known spots.` : ''}`]]
+  if (known) facts.push(['Workshop', def.use])
   if (uses.length > 0) facts.push(['Used by', uses.join(', ')])
   return (
     <>
