@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { missionStory, spendText, type Debrief } from '../game/debrief.ts'
+import { rotorsTurning } from '../game/flight.ts'
 import { materialById } from '../game/materials.ts'
 import { missionById, missions } from '../game/mission.ts'
 import { upgradeById } from '../game/upgrades.ts'
@@ -22,7 +23,7 @@ import { useWorkshop } from './workshop.ts'
  * The debrief window (docs/missions.md): a finished mission's Insight, materials,
  * battery used, Percy's analysis, what it told us, any science-team message and the
  * upgrades it opened in the workshop.
- * It waits for Ginny to be on the ground, queues several completions, and closes
+ * It waits for Ginny to be on the ground with the rotors stopped, queues several completions, and closes
  * with its button, Enter or Escape. The clock keeps running. The cursor is free while
  * it is up, unless a gamepad is in use; closing the last one goes back to flying, unless another window is open.
  * Closing sends the Insight flying to the counter.
@@ -32,9 +33,10 @@ export function DebriefWindow() {
   const queued = useCampaign((state) => state.live.debriefs.length)
   const airborne = useFlightHud((state) => state.airborne && !state.crashed)
   const crashed = useFlightHud((state) => state.crashed)
+  const spinning = useFlightHud((state) => rotorsTurning(state.rotor))
   const menuOpen = useMenu((state) => state.page != null)
   const insightRef = useRef<HTMLElement>(null)
-  const open = debrief != null && !airborne && !crashed && !menuOpen
+  const open = debrief != null && !airborne && !spinning && !crashed && !menuOpen
 
   const close = () => {
     const current = useCampaign.getState().live.debriefs[0]
@@ -72,12 +74,12 @@ export function DebriefWindow() {
   const def = missionById(missions, debrief.missionId)
   const title = def?.title ?? 'Mission'
   const result = [debrief.analysis, missionStory(debrief.missionId)?.learned].filter(Boolean).join(' ')
-  // In the air the window would cover the view: a small note waits until she lands.
-  if (airborne) {
+  // In the air the window would cover the view, and at touchdown it would interrupt the landing: a small note waits until the rotors stop.
+  if (airborne || spinning) {
     return (
       <div className="debrief-waiting panel" role="status">
         <span className="label">Mission complete</span> {title}
-        {queued > 1 ? ` and ${queued - 1} more` : ''} · debrief when you land
+        {queued > 1 ? ` and ${queued - 1} more` : ''} · {airborne ? 'debrief when you land' : 'debrief when the rotors stop'}
       </div>
     )
   }
