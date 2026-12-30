@@ -48,7 +48,7 @@ import { useWindowControls } from './windowControls.ts'
 import { setWorkshopOpen, setWorkshopTab, useWorkshop, workshopTabs, type WorkshopTab } from './workshop.ts'
 
 /**
- * The rover's arm, offered only while Ginny is parked on Percy's pad:
+ * The rover's arm, offered only while Ginny is parked on Percy's pad with the rotors stopped:
  * spend Insight on upgrades and blow dust off the solar panel. E opens it as a
  * window in the middle of the screen; its ×, Esc, or taking off closes it. Buying or
  * cleaning leaves it open: it shows the arm's progress, and one more part can wait its
@@ -82,7 +82,7 @@ export function RoverWorkshop() {
   }, [queued, parked, job, fitting])
   if (!parked) return null
   if (!open) {
-    if (fitting || filming) return null
+    if (spinning || fitting || filming) return null
     const busyLine = queued
       ? ` · ${upgradeById(queued)?.name ?? 'Upgrade'} waits for the arm`
       : job === 'clean'
@@ -92,7 +92,7 @@ export function RoverWorkshop() {
           : ''
     return (
       <p className="interact-prompt panel">
-        <Key k="E" /> Rover workshop{spinning ? ' (once the rotors stop)' : ''}
+        <Key k="E" /> Rover workshop
         {busyLine}
       </p>
     )

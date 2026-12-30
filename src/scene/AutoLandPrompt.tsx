@@ -21,7 +21,7 @@ function PadIcon() {
 /**
  * The automatic landing's button, top middle: up while Ginny flies close to Percy's pad
  * and has turned back to it (src/game/autoLand.ts). F or a click starts it. While it flies the
- * card lights up and stops it, as does any flight control.
+ * card cools like the sleeping one, its arrows drop to the pad, and it stops the landing, as does any flight control.
  */
 export function AutoLandPrompt() {
   const state = useFlightHud((hud) => hud.autoLand)
@@ -38,11 +38,10 @@ export function AutoLandPrompt() {
     >
       <PadIcon />
       <span className="sleep-card-lines">
-        {landing ? <span className="land-card-status">Auto landing</span> : <span className="sleep-card-action">Land on Percy's pad</span>}
-        {landing ? <span className="sleep-card-note">Hands off the controls. Move any to take over.</span> : null}
+        <span className="sleep-card-action">{landing ? "Landing on Percy's pad" : "Land on Percy's pad"}</span>
+        {landing ? <span className="sleep-card-note">Move any control to take over.</span> : null}
       </span>
       <Key k="F" className="sleep-card-key" />
-      {landing ? <span className="land-card-run" aria-hidden="true" /> : null}
     </button>
   )
 }

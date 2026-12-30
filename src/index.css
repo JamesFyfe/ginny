@@ -2802,62 +2802,10 @@ button.danger:hover {
   animation: sleep-prompt-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 
-/* Landing by itself: the card turns bright orange, with the arrows dropping to the pad and a stripe running under it. */
-.sleep-card.land-card.running {
-  position: relative;
-  overflow: hidden;
-  min-width: 320px;
-  padding: 12px 14px 18px 12px;
-  border: 2px solid #ffd2a6;
-  color: #1d0f06;
-  background: linear-gradient(160deg, #ffb673, #ee8436);
-  box-shadow:
-    0 10px 30px rgba(0, 0, 0, 0.45),
-    0 0 36px rgba(255, 150, 70, 0.6);
-}
-
-.land-card.running :is(.land-pad-legs, .land-pad-arrow) {
-  stroke: #1d0f06;
-}
-
-.land-card.running .land-pad-side {
-  fill: #1d0f06;
-}
-
+/* Landing by itself: the running card, with the arrows dropping to the pad. */
 .land-card.running .land-pad-arrow {
-  animation: land-drop 1s ease-in infinite;
-}
-
-.land-card-status {
-  font-size: 18px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.land-card.running .sleep-card-note {
-  color: rgba(29, 15, 6, 0.82);
-}
-
-.land-card.running .sleep-card-key {
-  color: #1d0f06;
-  background: rgba(255, 255, 255, 0.35);
-}
-
-.land-card-run {
-  position: absolute;
-  inset: auto 0 0 -28px;
-  height: 7px;
-  background: repeating-linear-gradient(90deg, #1d0f06 0 14px, transparent 14px 28px);
-  opacity: 0.75;
-  transform: skewX(-30deg);
-  animation: land-run 0.7s linear infinite;
-}
-
-@keyframes land-run {
-  to {
-    transform: translateX(28px) skewX(-30deg);
-  }
+  stroke: #aab2ff;
+  animation: land-drop 1.6s ease-in-out infinite;
 }
 
 @keyframes land-drop {
