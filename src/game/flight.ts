@@ -226,8 +226,6 @@ export type FlightConfig = SurfaceTuning &
   contactFriction: number
   /** Leg and foot friction, combined with the ground by taking the lower. Low, so the skids slide instead of tripping. */
   legFriction: number
-  /** Rotor speed (0…1) at which yaw on the ground has full authority. Stopped rotors cannot turn the craft. */
-  groundYawRotor: number
   /** Feet stay dead. The shell is a little livelier. */
   contactRestitution: number
   /** Yaw inertia, kg·m². Large enough that a catch tumbles instead of twitching. */
@@ -673,7 +671,8 @@ function stepBody(
   if (!s.airborne) {
     s.pitchRate = 0
     s.rollRate = 0
-    applyYaw(s, yawIn * groundYawAuthority(s.rotorSpeed, config), dt, config, input.controlMode !== 'manual')
+    // Her feet hold her: she turns only once she is off the ground.
+    s.yawRate = 0
     const rate = collectiveIn < 0 ? config.groundCollectiveDrop : config.collectiveRate
     const most = input.controlMode === 'manual' ? 1 : config.climbRotorMax
     s.collective = clamp(s.collective + collectiveIn * rate * dt, 0, most)
@@ -1314,12 +1313,6 @@ function applyManualAttitude(
   state.pitch += state.pitchRate * dt
   state.roll += state.rollRate * dt
   applyYaw(state, yawCmd, dt, config, false)
-}
-
-/** On the skids, yaw comes from rotor torque: none with the rotors stopped, full from groundYawRotor up. */
-export function groundYawAuthority(rotorSpeed: number, config: Pick<FlightConfig, 'groundYawRotor'>): number {
-  if (!(rotorSpeed > 0)) return 0
-  return clamp(rotorSpeed / Math.max(config.groundYawRotor, 1e-3), 0, 1)
 }
 
 function applyYaw(state: FlightState, yawCmd: number, dt: number, config: FlightConfig, limited: boolean) {

@@ -181,15 +181,19 @@ describe('rotor and power', () => {
     expect(spooled.rotorSpeed).toBeGreaterThan(0.9)
   })
 
-  it('cannot turn on the ground with the rotors stopped, and can once they spin', () => {
+  it.each(['assisted', 'manual'] as const)('cannot turn on the ground, even with the rotors spinning up (%s)', (controlMode) => {
     const config = calm()
-    const turn = { ...zeroFlightInput(), controlMode: 'assisted' as const, yaw: 1 }
-    const stopped = simulateFlight(createFlightState(), turn, 1, config, terrain)
-    expect(stopped.airborne).toBe(false)
-    expect(stopped.yaw).toBe(0)
-    const idling = simulateFlight(createFlightState({ collective: 0.5, rotorSpeed: 0.5 }), turn, 1, config, terrain)
-    expect(idling.airborne).toBe(false)
-    expect(Math.abs(idling.yaw)).toBeGreaterThan(0.5)
+    const turn = { ...zeroFlightInput(), controlMode, yaw: 1 }
+    const parked = createFlightState({ position: { x: 0, y: terrain.height(0, 0), z: 0 } })
+    expect(simulateFlight(parked, turn, 1, config, terrain).yaw).toBe(0)
+    let state = parked
+    for (let i = 0; i < 600 && !state.airborne; i++) {
+      state = simulateFlight(state, { ...turn, collective: 1 }, 1 / 60, config, terrain)
+      if (!state.airborne) expect(state.yaw).toBe(0)
+    }
+    expect(state.airborne).toBe(true)
+    // Off the ground the same stick turns her.
+    expect(simulateFlight(state, { ...turn, collective: 1 }, 1, config, terrain).yaw).toBeLessThan(-0.3)
   })
 
   it('shuts the rotors down after five seconds parked with no power held', () => {

@@ -115,14 +115,14 @@ export const flightTuning = {
   /** Pitch/roll command growth once the input is already underway, per second. */
   attitudeCommandFull: 10,
   maxAttitudeRate: 2.5,
-  maxYawRate: 1.6,
-  manualYawRate: 3.6,
+  maxYawRate: 1.07,
+  manualYawRate: 2.4,
   /** Yaw acceleration at the first moment of a stick input, rad/s². */
-  yawAccel: 4.2,
+  yawAccel: 2.8,
   /** Yaw acceleration once the turn is already moving, rad/s². */
-  yawAccelFull: 14,
+  yawAccelFull: 9.3,
   /** Yaw rate at which acceleration has firmed up, rad/s. */
-  yawAccelRamp: 0.85,
+  yawAccelRamp: 0.57,
   /** How quickly yaw rate falls away after the stick is released, seconds. */
   yawTau: 0.11,
   groundEffect: 0.18,
@@ -213,7 +213,6 @@ export const flightTuning = {
   speedPowerExponent: 3,
   contactFriction: 0.95,
   legFriction: 0.45,
-  groundYawRotor: 0.3,
   contactRestitution: 0.02,
   inertia: 0.42,
   breakupSpeed: 5.8,
