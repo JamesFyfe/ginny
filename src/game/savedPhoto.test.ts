@@ -26,7 +26,7 @@ function overCrater(agl: number, crater: { x: number; z: number } = sites['pedes
 
 const [pedestal] = parseMissions([
   {
-    id: 'saved-crater', title: 'T', briefing: 'b', purpose: ['science'], insight: 1,
+    id: 'saved-crater', title: 'T', briefing: 'b', insight: 1,
     shots: [{ label: 'Crater', site: 'pedestal-crater', minAgl: 50, overhead: true, whole: true, bytes: 1 }],
   },
 ])
@@ -117,7 +117,6 @@ describe('saved photos', () => {
         id: 'saved-test',
         title: 'T',
         briefing: 'b',
-        purpose: ['science'],
         insight: 1,
         shots: [
           { label: 'Ventifacts', site: 'ventifacts', bytes: 1 },

@@ -147,7 +147,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Land on top of the hill.
 
-**Findings report:** Right on the mark. From here we can see over the next rise.
+**Findings report:** Right on the mark.
 
 **New in the workshop:** nothing
 

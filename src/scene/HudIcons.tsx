@@ -45,6 +45,22 @@ export function SunLowIcon(props: IconProps) {
   )
 }
 
+export function TrashIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M2.5 4.5h11M6 4.5v-2h4v2M4 4.5l.6 9h6.8l.6-9M6.7 7v4M9.3 7v4" />
+    </Icon>
+  )
+}
+
+export function DownloadIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M8 2v8M4.8 7L8 10.2 11.2 7M2.5 13.5h11" />
+    </Icon>
+  )
+}
+
 export function MoonIcon(props: IconProps) {
   return (
     <Icon {...props}>

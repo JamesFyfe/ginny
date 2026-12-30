@@ -2,7 +2,7 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, it, vi } from 'vitest'
 import { useCampaign } from '../state/campaign.ts'
-import { UpdateLog, Updates } from './Updates.tsx'
+import { Updates } from './Updates.tsx'
 
 vi.mock('../state/campaign.ts', async () => {
   const { create } = await import('zustand')
@@ -10,7 +10,7 @@ vi.mock('../state/campaign.ts', async () => {
   return { useCampaign: create(() => ({ live: createCampaign() })) }
 })
 
-it('keeps routine news in the log and only interrupts for a live urgent find', () => {
+it('only interrupts for a live urgent find and the science team', () => {
   const { live } = useCampaign.getState()
   live.messages = ['find-pebbles', 'tone-first', 'find-dust-devil'].map((id) => ({ id, text: id, at: 0, read: false }))
   const mission = live.missions.find((item) => item.id === 'dust-devil')!
@@ -33,7 +33,11 @@ it('keeps routine news in the log and only interrupts for a live urgent find', (
   mission.status = 'expired'
   expect(renderToStaticMarkup(createElement(Updates))).toContain('Battery empty')
   live.log[0].read = true
+  const team = renderToStaticMarkup(createElement(Updates))
+  expect(team).toContain('Science team')
+  expect(team).toContain('tone-first')
+  // These wait for the debrief window.
+  live.messages.push(...['tone-cavity', 'analysis-basalt'].map((id) => ({ id, text: id, at: 0, read: false })))
+  live.messages.find((item) => item.id === 'tone-first')!.read = true
   expect(renderToStaticMarkup(createElement(Updates))).toBe('')
-  const log = renderToStaticMarkup(createElement(UpdateLog))
-  for (const item of live.messages) expect(log).toContain(item.text)
 })

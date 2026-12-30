@@ -51,6 +51,14 @@ const mentions = [
   new RegExp(`(^|· )${keys}$`, 'g'),
 ]
 
+/**
+ * `text` cut where it names a key, for drawing the keys as key caps: every odd part is a key,
+ * by its keyboard name.
+ */
+export function keyParts(text: string): string[] {
+  return mentions.reduce((line, mention) => line.replace(mention, '$1\n$2\n'), text).split('\n')
+}
+
 export function controlText(text: string, pad: PadFamily | null): string {
   if (!pad) return text
   const spoken = text

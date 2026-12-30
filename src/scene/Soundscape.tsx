@@ -26,6 +26,7 @@ import { devilAirAt, devilDistance, dustDevilAt } from '../game/dustDevil.ts'
 import { gustAt, gustWind } from '../game/gusts.ts'
 import { windAt, windHeightFactor } from '../game/wind.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { useLoading } from '../state/loading.ts'
 import { airAt } from '../game/storm.ts'
 import { takeKnock, winchLive } from './winch.ts'
 import { useFlightHud } from './hud.ts'
@@ -131,6 +132,8 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
   )
 
   useFrame((_, dt) => {
+    // Behind the loading screen the scene is already drawn, but there is nothing to see yet, so nothing is heard.
+    if (!useLoading.getState().open) return
     const state = flight.current
     const live = useCampaign.getState().live
     const hud = useFlightHud.getState()

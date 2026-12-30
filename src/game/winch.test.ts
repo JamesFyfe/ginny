@@ -303,6 +303,6 @@ describe('the board', () => {
     const out = hang(pad(on('night-frost'), 6), ground('frost-floor'), 1.3)
     expect(winchReadout(frost, 1, hud, out)?.text).toBe('Wait for morning')
     const hook = { ...winch, x: sites['frost-floor'].x, z: sites['frost-floor'].z }
-    expect(winchReadout(frost, 2, { ...hud, airborne: true, winch: hook }, out)?.text).toBe('Hook it (hold B)')
+    expect(winchReadout(frost, 2, { ...hud, airborne: true, winch: hook }, out)?.text).toBe('Hook it · hold B')
   })
 })

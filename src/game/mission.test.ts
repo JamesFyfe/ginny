@@ -75,19 +75,14 @@ const minimal = {
   id: 'm',
   title: 'M',
   briefing: 'b',
-  objective: 'o',
-  purpose: ['science'],
   shots: [{ label: 's', bytes: 1 }],
   insight: 1,
 }
 
 describe('parseMissions', () => {
-  it('allows steps without a briefing and keeps an objective for the log', () => {
+  it('allows steps without a briefing', () => {
     const [stepsOnly] = parseMissions([{ ...minimal, briefing: undefined }])
     expect(stepsOnly.briefing).toBeUndefined()
-    expect(stepsOnly.objective).toBe(minimal.objective)
-    expect(parseMissions([{ ...minimal, objective: undefined }])[0].objective).toBe(minimal.briefing)
-    expect(() => parseMissions([{ ...minimal, briefing: undefined, objective: undefined }])).toThrow(/objective/)
   })
 
   it('fills defaults: stop 0, no requirements, ordered, airborne shots', () => {
@@ -193,7 +188,6 @@ describe('parseMissions', () => {
   it('ships every mission against real sites', () => {
     expect(missions).toHaveLength(46)
     for (const mission of missions) {
-      expect(mission.purpose.length, mission.id).toBeGreaterThan(0)
       for (const shot of mission.shots) {
         if (shot.site && shot.site !== 'rover') expect(sites).toHaveProperty(shot.site)
         if (shot.arrive || shot.sample) {
@@ -357,7 +351,7 @@ describe('judgeShot', () => {
   it('never takes a picture for an arrive shot: landing in the circle is the shot', () => {
     const hop = def('first-hop')
     const site = sites['first-hop']
-    expect(hop.shots).toEqual([{ label: 'Land on the flat summit', site: 'first-hop', radius: 9, landed: true, arrive: true, bytes: 0 }])
+    expect(hop.shots).toEqual([{ label: 'Land on the flat summit', site: 'first-hop', radius: 30, top: 6, landed: true, arrive: true, bytes: 0 }])
     expect(judgeShot(hop.shots[0], landedCtx(site.x + 1, site.z))).toMatchObject({ reason: 'arrive' })
   })
 
@@ -465,7 +459,7 @@ describe('framing', () => {
   })
 
   it('parses frame and overhead, and rejects overhead without a frame', () => {
-    const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1, purpose: ['science'] }
+    const base = { id: 'x', title: 'X', briefing: 'b', insight: 1 }
     const parsed = parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, frame: 'rover', overhead: true }] }])
     expect(parsed[0]?.shots[0]).toMatchObject({ frame: 'rover', overhead: true })
     expect(() => parseMissions([{ ...base, shots: [{ label: 'l', bytes: 1, overhead: true }] }])).toThrow(/needs a framed subject/)
@@ -543,7 +537,7 @@ describe('shot conditions: night, light, instruments, samples, zoom', () => {
   })
 
   it('parses the new conditions', () => {
-    const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1, purpose: ['science'] }
+    const base = { id: 'x', title: 'X', briefing: 'b', insight: 1 }
     const site = sites['first-hop'].id
     const parsed = parseMissions([
       {
@@ -693,7 +687,6 @@ describe('expiry', () => {
       state.id === 'ventifacts' ? { ...state, status: 'available' as const, availableAt: 0, availableStop: 0 } : state,
     )
     expect(expireMissions(states, missions, 5, 1e9, sol).expired).toEqual([])
-    expect(() => parseMissions([{ ...minimal, required: true }])).toThrow(/purpose/)
     expect(() => parseMissions([{ ...minimal, lifeSols: 1 }])).toThrow(/fleeting/)
   })
 })

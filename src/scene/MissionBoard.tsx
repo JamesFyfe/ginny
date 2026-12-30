@@ -31,6 +31,7 @@ import {
   shotRadius,
   missionById,
   missions,
+  onTop,
   openMissions,
   openShots,
   shotTarget,
@@ -54,13 +55,13 @@ import { clampZoom, zoomReachScale } from '../game/zoom.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { hudShutterContext, useFlightHud, type HudState } from './hud.ts'
 import { roverDriving } from './roverRig.ts'
-import { useControlText, usePadPress } from './pad.ts'
+import { KeyText } from './Key.tsx'
+import { usePadPress } from './pad.ts'
 import { keepFlightKeys, urgentClass } from './ui.ts'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { presentation } from '../config/tuning.ts'
 import { celebrateCompletion, clearInsightFlight, holdInsight, landInsight, useInsightFlight } from './insightFlight.ts'
-import { missionStory } from '../game/debrief.ts'
 import { liveGoal } from '../game/goal.ts'
 import { workReadout } from './workReadout.ts'
 
@@ -68,7 +69,7 @@ type Step = {
   key: string
   label: string
   done: boolean
-  /** Live reading beside the label while the step is open. */
+  /** Live reading beside the label while the step is open. The only place on the card that names a key. */
   value?: { text: string; good: boolean }
   /** Shows the uplink bars under this step. */
   uplink?: boolean
@@ -299,17 +300,15 @@ function InsightChip({ flightKey, amount, from: start }: { flightKey: number; am
 }
 
 /** The science team's reason for the job, as a lead-in above the briefing. */
-function MissionWhy({ id }: { id: string }) {
-  const why = missionStory(id)?.why
+function MissionWhy({ why }: { why?: string }) {
   return why ? <p className="mission-why">{why}</p> : null
 }
 
 /**
- * Finished and expired missions, folded away; each opens to its objective and
- * what it paid.
+ * Finished and expired missions, folded away; each opens to its why and, once
+ * finished, what came of it, as in its debrief. An expired one does not say what was missed.
  */
 function MissionHistory({ items }: { items: { state: MissionState; def: MissionDef }[] }) {
-  const words = useControlText()
   if (items.length === 0) return null
   const done = items.filter((item) => item.state.status === 'complete').length
   return (
@@ -328,8 +327,8 @@ function MissionHistory({ items }: { items: { state: MissionState; def: MissionD
                   {state.status === 'complete' ? `+${def.insight}` : 'Expired'}
                 </span>
               </summary>
-              <MissionWhy id={def.id} />
-              <p>{words(def.objective)}</p>
+              <MissionWhy why={def.why} />
+              {state.status === 'complete' ? <p>{[def.sample?.result, def.learned].filter(Boolean).join(' ')}</p> : null}
             </details>
           </li>
         ))}
@@ -377,7 +376,6 @@ function MissionCard({
 }) {
   const sending = live.outbound.filter((item) => item.missionId === def.id)
   const steps = checklist(def, state, hud, live, sending.length > 0)
-  const words = useControlText()
   const next = steps.findIndex((step) => !step.done)
   const sandbox = useSandbox((value) => value.on)
   const ends = endIsForeseen(def) ? expiresAt(def, state, timeTuning.solSeconds) : null
@@ -391,9 +389,9 @@ function MissionCard({
           <h2>{def.title}</h2>
         </header>
       )}
-      <MissionWhy id={def.id} />
+      <MissionWhy why={def.why} />
       {def.briefing && (
-        <p className="mission-brief">{words(devilBriefing(def.briefing, dustDevilAt(live.missions, live.absSeconds), roverPose(live.rover)))}</p>
+        <p className="mission-brief">{devilBriefing(def.briefing, dustDevilAt(live.missions, live.absSeconds), roverPose(live.rover))}</p>
       )}
       {def.urgent === 'rescue' ? <p className="mission-expiry">Percy will wait. No time limit.</p> : null}
       {def.urgent === 'lasting' ? <p className="mission-expiry">No time limit.</p> : null}
@@ -406,9 +404,11 @@ function MissionCard({
             <span className="check" aria-hidden="true" />
             <span className="step-body">
               <span className="step-line">
-                <span>{words(step.label)}</span>
+                <span>{step.label}</span>
                 {step.value ? (
-                  <span className={step.value.good ? 'step-value good' : 'step-value'}>{words(step.value.text)}</span>
+                  <span className={step.value.good ? 'step-value good' : 'step-value'}>
+                    <KeyText text={step.value.text} />
+                  </span>
                 ) : null}
               </span>
               {step.saved ? <SavedPhotoNote photo={step.saved} /> : null}
@@ -596,7 +596,7 @@ function checklist(
       }
     }
   } else if (current?.key === 'hand-over') {
-    const text = !canCollect(live) ? 'Make room (R)' : !hud.onPad ? 'Land on pad' : hud.rotor > 0 ? 'Stop rotors' : 'Arm is busy'
+    const text = !canCollect(live) ? 'Make room · R' : !hud.onPad ? 'Land on pad' : hud.rotor > 0 ? 'Stop rotors' : 'Arm is busy'
     current.value = collecting(live) ? { text: 'Hold still', good: true } : { text, good: false }
   }
   return steps
@@ -646,7 +646,7 @@ function sampleSteps(def: MissionDef, live: Campaign): Step[] {
 /** Short readouts for the refusals the new conditions give. */
 const conditionText: Partial<Record<string, string>> = {
   'need-night': 'Wait for dark',
-  'need-light': 'Light on (L)',
+  'need-light': 'Light on · L',
   'too-close': 'Back off',
   hidden: 'Hidden',
   'hands-full': 'Hands full',
@@ -696,21 +696,23 @@ function shotReadout(
   }
   if (shot.check === 'reach') {
     const height = shot.reachAgl ?? 0
-    return hud.airborne ? { text: `${hud.agl.toFixed(1)} / ${height} m`, good: hud.agl >= height } : undefined
+    return hud.airborne ? { text: `${hud.agl.toFixed(1)} / ${height} m`, good: hud.agl >= height } : { text: 'Hold Space', good: false }
   }
   if (shot.check === 'charge') {
+    if (hud.grounded && hud.rotor > 0) return { text: 'Hold Left Shift', good: false }
     const percent = Math.round(batteryFraction(live.batteryWh, powerFor(live)) * 100)
     return { text: `${percent} / ${Math.round((shot.chargeFraction ?? 1) * 100)}%`, good: false }
   }
   if (shot.check === 'install') return { text: hud.onPad ? 'E' : "Land on Percy's pad", good: hud.onPad }
   if (shot.ground && hud.onPad) return { text: 'Land on the ground', good: false }
   if (shot.arrive) {
+    if (!onTop(shot, hud.craftX, hud.craftZ)) return { text: 'Fly over the top', good: false }
     if (shot.listen && hud.grounded) {
       if (hud.rotor > 0) return { text: 'Stop rotors', good: false }
       return { text: `Listening ${Math.max(1, Math.ceil(toneTuning.listenSeconds - (live.listened ?? 0)))} s`, good: true }
     }
     const climbing = shot.climb !== undefined && live.peakAgl < shot.climb
-    const text = climbing ? (hud.grounded ? `Climb to ${shot.climb} m` : `${hud.agl.toFixed(1)} / ${shot.climb} m`) : 'Land'
+    const text = climbing ? (hud.grounded ? `Climb to ${shot.climb} m` : `${hud.agl.toFixed(1)} / ${shot.climb} m`) : hud.airborne ? 'Land · Left Shift' : 'Land'
     return { text, good: !climbing }
   }
   // Equipment, darkness, the light and a full sample box: judged as the shutter will.

@@ -10,7 +10,7 @@ import { terrainHeight } from './terrain.ts'
 const centre = plan(mapLayout.quarry.at)
 const def = missionById(missions, 'wall-strata')!
 const everyPart = parseMissions([
-  { ...{ id: 'parts', title: 'T', briefing: 'b', purpose: ['science'], insight: 1 }, shots: craterParts.map((part) => ({ label: part, part, maxRange: 10, orLanded: true, bytes: 1 })) },
+  { ...{ id: 'parts', title: 'T', briefing: 'b', insight: 1 }, shots: craterParts.map((part) => ({ label: part, part, maxRange: 10, orLanded: true, bytes: 1 })) },
 ])[0].shots
 const shotOf = (part: CraterPart) => everyPart.find((shot) => shot.part === part)!
 

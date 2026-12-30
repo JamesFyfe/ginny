@@ -176,7 +176,8 @@ export function siteSize(site: Site): number {
  * the rock-free circle kept around it, metres: barely wider, or it shows as a bare ring. The ground is level across each
  * radius (sites.test.ts). Sites past stop 1 use 4 m until their missions are built.
  * The first hill (`first-hop`) has rocks on top like the ground round it, with a
- * small bare spot in the middle so there is always somewhere to set down.
+ * small bare spot in the middle so there is always somewhere to set down. Its mission
+ * takes the whole top (`top`), out to where it slopes off; the radius here is the level middle.
  */
 export const landingSites: readonly { id: SiteId; radius: number; clear: number }[] = [
   { id: 'first-hop', radius: 9, clear: 2 },

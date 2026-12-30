@@ -114,7 +114,7 @@ import { Winch, winchDrawnFrom } from './Winch.tsx'
 import { winchTuning } from '../config/winch.ts'
 import { airOver, loadedFlight, stepWinchLoad, winchHud, winchReport } from './winch.ts'
 import { setWorkshopOpen, useWorkshop } from './workshop.ts'
-import { takeAutoLandRequest, takeModeRequest, takeResetRequest, takeUnstickRequest, useMenu } from './menu.ts'
+import { takeAutoLandRequest, takeModeRequest, takeUnstickRequest, useMenu } from './menu.ts'
 import { creditClip, recordingNow, startRecording, stepRecording, stopRecording } from './recording.ts'
 import { wakingClockRate } from '../game/phobosMission.ts'
 import { easeRate } from '../game/phobosSun.ts'
@@ -331,7 +331,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       }
     }
     if (frame.modeEdge || takeModeRequest()) bag.controlMode = bag.controlMode === 'assisted' ? 'manual' : 'assisted'
-    if (frame.resetEdge || takeResetRequest()) {
+    if (frame.resetEdge) {
       campaign.restore()
       resetCraft(bag)
     }

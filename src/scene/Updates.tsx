@@ -1,9 +1,8 @@
 import { useEffect } from 'react'
 import { updateTuning } from '../config/campaign.ts'
-import { timeTuning } from '../config/time.ts'
 import { urgentMissions, type Campaign } from '../game/campaign.ts'
+import { waitsForDebrief } from '../game/debrief.ts'
 import { missions } from '../game/mission.ts'
-import { clockAt, formatLocalTime } from '../game/time.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useMenu } from './menu.ts'
 import { useControlText } from './pad.ts'
@@ -24,13 +23,11 @@ function toastSeconds(text: string): number {
   return Math.max(minSeconds, Math.min(maxSeconds, baseSeconds + text.length / charsPerSecond))
 }
 
-type LineKind = 'update' | 'team' | 'find' | 'lab'
+/** An update, something Percy found, or a word from the science team. */
+type Line = { key: string; text: string; at: number; read: boolean; kind: 'update' | 'find' | 'team'; dismiss: () => void }
 
-/** One line of the log: an update, or a message from the science team or Percy. */
-type LogLine = { key: string; text: string; at: number; read: boolean; kind: LineKind; dismiss: () => void }
-
-/** Updates and messages together, oldest first. */
-function logLines(live: Campaign): LogLine[] {
+/** Updates and messages together, oldest first. What a debrief shows is left out. */
+function allLines(live: Campaign): Line[] {
   const { dismiss, readMessage } = useCampaign.getState()
   const updates = live.log.map((item) => ({
     key: `u${item.id}`,
@@ -40,29 +37,28 @@ function logLines(live: Campaign): LogLine[] {
     kind: 'update' as const,
     dismiss: () => dismiss(item.id),
   }))
-  const team = live.messages.map((item) => {
-    const find = item.id.startsWith('find-') ? item.id.slice('find-'.length) : null
-    return {
+  const messages = live.messages
+    .filter((item) => !waitsForDebrief(item.id))
+    .map((item) => ({
       key: `m${item.id}`,
       text: item.text,
       at: item.at,
       read: item.read,
-      kind: (find ? 'find' : item.id.startsWith('analysis-') ? 'lab' : 'team') as LineKind,
+      kind: item.id.startsWith('find-') ? ('find' as const) : ('team' as const),
       dismiss: () => readMessage(item.id),
-    }
-  })
+    }))
   // Stable: an update and the message it triggered share a time; the update goes first.
-  return [...updates, ...team].sort((a, b) => a.at - b.at)
+  return [...updates, ...messages].sort((a, b) => a.at - b.at)
 }
 
-// The mission board covers routine finds. Only interrupt for a live urgent mission or an alert.
-function toastLines(live: Campaign): LogLine[] {
+// The mission board covers routine finds. Only interrupt for a live urgent mission, an alert or the science team.
+function toastLines(live: Campaign): Line[] {
   const urgent = urgentMissions(live).flatMap(({ def, state }) =>
     state.status === 'captured' ? [] : def.finds.map((id) => `mfind-${id}`),
   )
-  const unread = logLines(live).filter((line) => !line.read)
+  const unread = allLines(live).filter((line) => !line.read)
   // A timed sighting can expire while other updates wait.
-  return [...unread.filter((line) => urgent.includes(line.key)), ...unread.filter((line) => line.kind === 'update')]
+  return [...unread.filter((line) => urgent.includes(line.key)), ...unread.filter((line) => line.kind !== 'find')]
 }
 
 /** What an urgent mission is called instead of urgent (MissionDef.tag), from the key of its find's line. */
@@ -70,15 +66,7 @@ function tagFor(key: string): string | undefined {
   return missions.find((def) => def.tag && def.finds.some((id) => key === `mfind-${id}`))?.tag
 }
 
-/** "Sol 3 · 14:20". */
-function stamp(absSeconds: number): string {
-  const clock = clockAt(absSeconds, timeTuning)
-  return `Sol ${clock.sol} · ${formatLocalTime(clock)}`
-}
-
-const labels: Record<LineKind, string> = { update: '', team: 'Science team', find: "Percy's find", lab: "Percy's lab" }
-
-/** Show one temporary alert at a time. Menu · Log retains the full history. */
+/** Show one temporary alert at a time. */
 export function Updates() {
   const live = useCampaign((state) => state.live)
   const menuOpen = useMenu((state) => state.page != null)
@@ -126,6 +114,7 @@ export function Updates() {
           onClick={line.dismiss}
         >
           {line.kind === 'find' ? <header className="label">{tagFor(line.key) ?? 'Urgent mission'}</header> : null}
+          {line.kind === 'team' ? <header className="label">Science team</header> : null}
           <p>{words(line.text)}</p>
         </article>
       ))}
@@ -138,7 +127,7 @@ export function Updates() {
   )
 }
 
-/** A short answer to a key press, bottom centre, gone after a few seconds. Not logged. */
+/** A short answer to a key press, bottom centre, gone after a few seconds. */
 export function Hint() {
   const text = useCampaign((state) => state.live.hint)
   const id = useCampaign((state) => state.live.hintId)
@@ -158,26 +147,5 @@ export function Hint() {
     <div className="toast" role="status" key={id}>
       {words(text)}
     </div>
-  )
-}
-
-/** Menu page: every update and message so far, newest first. */
-export function UpdateLog() {
-  const live = useCampaign((state) => state.live)
-  const lines = logLines(live).reverse()
-  const words = useControlText()
-  if (lines.length === 0) return <p className="menu-text">No updates yet.</p>
-  return (
-    <ul className="update-log">
-      {lines.map((line) => (
-        <li key={line.key} className={line.kind === 'update' ? undefined : 'team'}>
-          <span className="update-time">
-            {stamp(line.at)}
-            {labels[line.kind] ? ` · ${labels[line.kind]}` : ''}
-          </span>
-          <p>{words(line.text)}</p>
-        </li>
-      ))}
-    </ul>
   )
 }

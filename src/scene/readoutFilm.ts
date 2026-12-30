@@ -27,7 +27,7 @@ const brief: Partial<Record<ShotRefusal, string>> = {
   hidden: 'Hidden',
   gone: 'Gone',
   'need-night': 'Wait until dark',
-  'need-light': 'Light: L',
+  'need-light': 'Light on · L',
 }
 
 /** Refusals to put right by flying, not by aiming. */

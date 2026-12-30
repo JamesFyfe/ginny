@@ -11,7 +11,7 @@ The findings build one expectation: **this place could have held microbial life*
 ## How the story is told
 
 - **Mission cards** introduce the team's question or practical need. See [Writing for Ginny](copy.md) for the voice, naming rules and examples.
-- **Debriefs** show the reward and the `learned` line from [missionStory.json](../src/content/missionStory.json). Together the findings build a case that this place could have held microbial life.
+- **Debriefs** show the reward and the `learned` line from [missions.json](../src/content/missions.json). Together the findings build a case that this place could have held microbial life.
 - **Percy's analysis results** on the mission samples Ginny brings back, in the debrief. These carry most of the discoveries. See [percy.md](percy.md#lab).
 - **Percy's finds** at science stops open missions.
 - **Messages from the science team** (`src/content/messages.json`, ten of them) are rare and only for story: a name for something, the meaning of a result, the next big question (the ancient lake at the shore, the tone explained as wind in a cavity). They arrive in the debrief of the mission that triggered them, or as a toast for a stop or a find, never as a wait.

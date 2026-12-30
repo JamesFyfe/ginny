@@ -931,7 +931,7 @@ body {
   border-radius: 3px;
 }
 
-/* Mission log: finished and expired missions, each opening to its objective */
+/* Mission log: finished and expired missions, each opening to its why and what came of it */
 
 .mission-history {
   margin-top: 8px;
@@ -1834,12 +1834,6 @@ body {
   line-height: 1.4;
 }
 
-.update-time {
-  font-size: 11px;
-  color: var(--ui-dim);
-  font-variant-numeric: tabular-nums;
-}
-
 .updates-foot {
   padding: 0 4px;
   font-size: 12px;
@@ -1862,30 +1856,6 @@ body {
     opacity: 0;
     transform: translateY(6px);
   }
-}
-
-.update-log {
-  max-height: 60vh;
-  margin: 0;
-  padding: 0;
-  overflow-y: auto;
-  list-style: none;
-}
-
-.update-log li {
-  padding: 8px 2px;
-  border-bottom: 1px solid var(--ui-line);
-}
-
-.update-log li.team {
-  box-shadow: inset 3px 0 0 var(--ui-accent);
-  padding-left: 10px;
-}
-
-.update-log p {
-  margin: 3px 0 0;
-  font-size: 13px;
-  line-height: 1.45;
 }
 
 /* Hint for a key press, bottom centre: it fades on its own */
@@ -2786,28 +2756,39 @@ button.danger:hover {
 
 .sleep-card-key {
   flex: none;
-  min-width: 24px;
-  padding: 3px 7px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-bottom-width: 2px;
-  border-radius: 6px;
-  font-size: 12px;
-  font-weight: 700;
-  text-align: center;
-  color: var(--ui-text);
-  background: rgba(255, 255, 255, 0.08);
 }
 
-/* The automatic landing: Percy's pad from above, with its orange ring. */
-.land-target {
+/* The automatic landing: Percy's pad, with its orange ring, and arrows down onto it. */
+.land-pad {
   flex: none;
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  background: radial-gradient(circle, #e4e1da 0 34%, #d0611c 36% 46%, #e4e1da 48% 62%, #3a3836 64%);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  overflow: visible;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
+.land-pad-legs {
+  stroke: #8d8982;
+  stroke-width: 2;
+}
+
+.land-pad-side {
+  fill: #8d8982;
+}
+
+.land-pad-top {
+  fill: #e4e1da;
+}
+
+.land-pad-ring {
+  stroke: #d0611c;
+  stroke-width: 2;
+}
+
+.land-pad-arrow {
+  stroke: var(--ui-accent);
+  stroke-width: 3;
+}
 
 /* Asleep: the card cools to night and the moon breathes. */
 .sleep-card.running {
@@ -2821,7 +2802,7 @@ button.danger:hover {
   animation: sleep-prompt-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 
-/* Landing by itself: the card turns bright orange, with rings closing on the pad and a stripe running under it. */
+/* Landing by itself: the card turns bright orange, with the arrows dropping to the pad and a stripe running under it. */
 .sleep-card.land-card.running {
   position: relative;
   overflow: hidden;
@@ -2835,17 +2816,16 @@ button.danger:hover {
     0 0 36px rgba(255, 150, 70, 0.6);
 }
 
-.land-card.running .land-target {
-  position: relative;
+.land-card.running :is(.land-pad-legs, .land-pad-arrow) {
+  stroke: #1d0f06;
 }
 
-.land-card.running .land-target::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border: 3px solid #1d0f06;
-  border-radius: 50%;
-  animation: land-close 1.2s ease-in infinite;
+.land-card.running .land-pad-side {
+  fill: #1d0f06;
+}
+
+.land-card.running .land-pad-arrow {
+  animation: land-drop 1s ease-in infinite;
 }
 
 .land-card-status {
@@ -2860,7 +2840,6 @@ button.danger:hover {
 }
 
 .land-card.running .sleep-card-key {
-  border-color: rgba(29, 15, 6, 0.45);
   color: #1d0f06;
   background: rgba(255, 255, 255, 0.35);
 }
@@ -2881,19 +2860,19 @@ button.danger:hover {
   }
 }
 
-@keyframes land-close {
+@keyframes land-drop {
   from {
     opacity: 0;
-    transform: scale(1.7);
+    transform: translateY(-5px);
   }
 
-  60% {
+  50% {
     opacity: 1;
   }
 
   to {
     opacity: 0;
-    transform: scale(0.35);
+    transform: translateY(4px);
   }
 }
 
@@ -3069,8 +3048,8 @@ button.danger:hover {
 
 .gallery-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+  gap: 12px;
   margin: 10px 0 0;
   padding: 0;
   list-style: none;
@@ -3080,7 +3059,7 @@ button.danger:hover {
   position: relative;
 }
 
-.gallery-grid button {
+.gallery-thumb {
   position: relative;
   display: block;
   width: 100%;
@@ -3100,29 +3079,65 @@ button.danger:hover {
   object-fit: cover;
 }
 
-.gallery-grid button:hover img {
+.gallery-grid li:hover img {
   filter: brightness(1.12);
 }
 
-.gallery-thumb-delete {
+/* A small bin in the corner, there while the picture is pointed at. A gamepad deletes from the open picture. */
+.gallery-trash {
   position: absolute;
   top: 6px;
   right: 6px;
-  z-index: 1;
-  padding: 3px 7px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   border: 0;
-  border-radius: 5px;
-  font-size: 11px;
-  font-weight: 600;
+  border-radius: 6px;
   color: var(--ui-text);
-  background: rgba(8, 6, 5, 0.72);
-  box-shadow: inset 0 0 0 1px var(--ui-line);
+  background: rgba(8, 6, 5, 0.7);
+  opacity: 0;
   cursor: pointer;
+  transition: opacity 0.12s ease;
 }
 
-.gallery-thumb-delete.confirm {
+.gallery-grid li:hover .gallery-trash,
+.gallery-trash:focus-visible {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .gallery-trash {
+    opacity: 1;
+  }
+}
+
+.pad-in-use .gallery-trash {
+  display: none;
+}
+
+.gallery-trash:hover {
   color: #fff;
   background: rgba(255, 107, 85, 0.9);
+}
+
+.gallery-ask {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  border-radius: 6px;
+  font-weight: 600;
+  background: rgba(8, 6, 5, 0.82);
+}
+
+.gallery-choice {
+  display: flex;
+  gap: 8px;
 }
 
 .gallery-tag {
@@ -3133,8 +3148,9 @@ button.danger:hover {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 3px 7px;
-  font-size: 10px;
+  gap: 10px;
+  padding: 14px 8px 5px;
+  font-size: 11px;
   font-weight: 600;
   text-align: left;
   color: var(--ui-text);
@@ -3164,11 +3180,15 @@ button.danger:hover {
   border-bottom: 7px solid transparent;
 }
 
+.gallery-tag > span:first-child {
+  flex: none;
+}
+
 .gallery-mission {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--ui-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ui-accent);
 }
 
 .gallery-view {
@@ -3178,20 +3198,62 @@ button.danger:hover {
   margin-top: 12px;
 }
 
+/* One size for every picture, so turning the page moves nothing. */
+.gallery-photo {
+  position: relative;
+  height: min(62vh, 32rem);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #000;
+}
+
 .gallery-photo img,
 .gallery-photo video {
   display: block;
   width: 100%;
-  max-height: 62vh;
+  height: 100%;
   object-fit: contain;
-  border-radius: 6px;
-  background: #000;
+}
+
+.gallery-turn {
+  position: absolute;
+  top: 50%;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 52px;
+  padding: 0 0 4px;
+  border: 0;
+  border-radius: 8px;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--ui-text);
+  background: rgba(8, 6, 5, 0.55);
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+
+.gallery-turn:hover {
+  background: rgba(8, 6, 5, 0.85);
+}
+
+.gallery-turn:disabled {
+  visibility: hidden;
+}
+
+.gallery-turn.newer {
+  left: 10px;
+}
+
+.gallery-turn.older {
+  right: 10px;
 }
 
 .gallery-bar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
+  min-height: 32px;
 }
 
 .gallery-caption {
@@ -3208,30 +3270,33 @@ button.danger:hover {
 
 .gallery-actions {
   display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.gallery-action {
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-}
-
-.gallery-actions .icon-button:disabled {
-  opacity: 0.3;
-}
-
-.gallery-link,
-.gallery-delete {
-  padding: 5px 10px;
+  padding: 6px 12px;
   border: 0;
   border-radius: 6px;
+  font: inherit;
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
+  line-height: 1.4;
   text-decoration: none;
   color: var(--ui-text);
-  background: rgba(255, 255, 255, 0.08);
-  box-shadow: inset 0 0 0 1px var(--ui-line);
+  cursor: pointer;
 }
 
-.gallery-delete.confirm {
-  color: #fff;
-  background: rgba(255, 107, 85, 0.85);
+.gallery-action:not(.danger) {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.gallery-action:not(.danger):hover {
+  background: rgba(255, 255, 255, 0.18);
 }
 
 

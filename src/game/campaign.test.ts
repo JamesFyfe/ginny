@@ -199,12 +199,19 @@ describe('test flight loop', () => {
   it('completes landing on the mark inside the circle, with nothing to send', () => {
     const opened = withComplete(createCampaign(), ['test-flight', 'five-metre-hop'])
     const flag = sites['first-hop']
-    const radius = mission('first-hop').shots[0]!.radius!
+    const landAt = (dx: number, dz: number) =>
+      stepCampaign(opened, { ...tick(1), grounded: true, craft: { x: flag.x + dx, z: flag.z + dz, agl: 0 } })
     const flying = stepCampaign(opened, { ...tick(1), airborne: true, craft: { x: flag.x, z: flag.z, agl: 3 } })
     expect(flying.missions.find((mission) => mission.id === 'first-hop')?.status).toBe('available')
-    const wide = stepCampaign(opened, { ...tick(1), grounded: true, craft: { x: flag.x + radius + 1, z: flag.z, agl: 0 } })
-    expect(wide.missions.find((mission) => mission.id === 'first-hop')?.status).toBe('available')
-    const landed = stepCampaign(opened, { ...tick(1), grounded: true, craft: { x: flag.x + radius / 2, z: flag.z, agl: 0 } })
+    // The slope and the ground at its foot do not count, though they are as near as the far ends of the top.
+    for (const [dx, dz] of [[20, 0], [28, 0], [-20, -12], [0, 32]]) {
+      expect(landAt(dx, dz).missions.find((mission) => mission.id === 'first-hop')?.status, `${dx}, ${dz}`).toBe('available')
+    }
+    // The whole top does, end to end.
+    for (const [dx, dz] of [[0, 0], [10, -16], [12, 0], [-14, 6], [-12, 22]]) {
+      expect(landAt(dx, dz).missions.find((mission) => mission.id === 'first-hop')?.status, `${dx}, ${dz}`).toBe('complete')
+    }
+    const landed = landAt(5, 0)
     expect(landed.missions.find((mission) => mission.id === 'first-hop')?.status).toBe('complete')
     expect(landed.outbound).toEqual([])
     expect(landed.notice).toMatch(new RegExp(`^Land on the hill complete\\. Insight \\+${base('first-hop')}`))

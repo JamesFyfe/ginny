@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import missions from '../content/missions.json'
 import upgrades from '../content/upgrades.json'
-import { controlText, keyName, padFamily } from './controlText.ts'
+import { controlText, keyName, keyParts, padFamily } from './controlText.ts'
 import { waypointsFullHint } from './waypoints.ts'
 
 describe('control text', () => {
@@ -28,8 +28,26 @@ describe('control text', () => {
     }
   })
 
-  it('leaves no key or mouse in the missions and upgrades', () => {
-    const text = controlText(JSON.stringify([missions, upgrades]), 'playstation')
+  it('cuts a line at the keys it names', () => {
+    expect(keyParts('P')).toEqual(['', 'P', ''])
+    expect(keyParts('4.2 m · P')).toEqual(['4.2 m · ', 'P', ''])
+    expect(keyParts('Hold Left Shift')).toEqual(['Hold ', 'Left Shift', ''])
+    expect(keyParts('Descend 8.0 m, hold B')).toEqual(['Descend 8.0 m, hold ', 'B', ''])
+    for (const text of ['120 m E', 'Hold still', 'Land']) expect(keyParts(text)).toEqual([text])
+  })
+
+  it('names no key in the text of a mission: the reading beside a step does', () => {
+    for (const mission of missions) {
+      const { briefing = '' } = mission as { briefing?: string }
+      for (const text of [briefing, ...mission.shots.map((shot) => shot.label)]) {
+        expect(keyParts(text), `${mission.id}: ${text}`).toHaveLength(1)
+        expect(text, mission.id).not.toMatch(/\b(press|key|button|mouse|Space|Shift)\b/i)
+      }
+    }
+  })
+
+  it('leaves no key or mouse in the upgrades', () => {
+    const text = controlText(JSON.stringify(upgrades), 'playstation')
     expect(text.match(/\b([Pp]ress|[Hh]old|then) ([A-Z]|Space|Left Shift)\b(?!-)|\((Left Shift|[A-Z])[),]|mouse/g)).toBeNull()
   })
 

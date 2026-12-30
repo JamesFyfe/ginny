@@ -69,10 +69,6 @@ export const roverSideBearing: Record<RoverSide, number> = {
  */
 export type UrgentKind = 'rescue' | 'fleeting' | 'lasting'
 
-/** Why a mission is on the path (docs/missions.md). A mission may list more than one. */
-export const missionPurposes = ['story', 'science', 'resource', 'percy', 'upgrade', 'capability'] as const
-export type MissionPurpose = (typeof missionPurposes)[number]
-
 export type ShotDef = {
   label: string
   /** A site id from src/config/sites.ts, or "rover". Absent means anywhere. */
@@ -144,6 +140,11 @@ export type ShotDef = {
    * to reach this height above the ground, m. With no site, it lands anywhere.
    */
   climb?: number
+  /**
+   * An arrive shot that takes a whole hilltop, whatever its shape: the ground inside the
+   * radius counts only where it is at least this high, m above the landing site.
+   */
+  top?: number
   /** An arrive shot that refuses Percy's deck pad: the landing must be on the ground. */
   ground?: boolean
   /** An arrive shot done by sitting there with the rotors stopped, listening for the tone (toneTuning.listenSeconds). */
@@ -211,9 +212,12 @@ export type SampleDef = {
 export type MissionDef = {
   id: string
   title: string
+  /** The science team's reason for the job, first on the card. Content gives every mission one (content.test.ts). */
+  why?: string
   /** Directions or a field tip when the steps alone are not enough. */
   briefing?: string
-  objective: string
+  /** What it told us, for the debrief. Content gives every mission one (content.test.ts). */
+  learned?: string
   /** Campaign stop index where the board offers it. 0 is the pad. */
   stop: number
   /** Mission ids that must be complete. */
@@ -222,8 +226,6 @@ export type MissionDef = {
   upgrades: string[]
   /** Percy's finds (src/content/finds.json ids) that must have happened. */
   finds: string[]
-  /** Why the mission is on the path. Content states at least one. */
-  purpose: MissionPurpose[]
   /** Sample missions: what Percy analyses. Completion waits on the analysis. */
   sample?: SampleDef
   /** Completing it plays the ending. */
@@ -529,6 +531,11 @@ function parseShot(raw: unknown, label: string, material?: string): ShotDef {
     if (climb <= 0) throw new Error(`${label}: "climb" must be positive`)
     shot.climb = climb
   }
+  const top = optionalNumber(raw, 'top', label)
+  if (top !== undefined) {
+    if (!arrive || shot.radius === undefined) throw new Error(`${label}: "top" is for arrive shots with a "radius"`)
+    shot.top = top
+  }
   const minAgl = optionalNumber(raw, 'minAgl', label)
   const maxAgl = optionalNumber(raw, 'maxAgl', label)
   if ((minAgl !== undefined || maxAgl !== undefined) && shot.landed) {
@@ -685,14 +692,12 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
   if (!Array.isArray(raw.shots) || raw.shots.length === 0) {
     throw new Error(`${where}: "shots" must be a non-empty list`)
   }
-  if (raw.required !== undefined) throw new Error(`${where}: "required" is gone; list "purpose" instead`)
   if (raw.ending !== undefined && typeof raw.ending !== 'boolean') throw new Error(`${where}: "ending" must be true or false`)
   const urgent = parseUrgent(raw, where)
   const sample = raw.sample === undefined ? undefined : parseSample(raw.sample, where)
   const shots = raw.shots.map((shot, i) => parseShot(shot, `${where}.shots[${i}]`, sample?.material))
   if (sample && !shots.some((shot) => shot.sample)) throw new Error(`${where}: a "sample" needs a shot that takes it`)
   if (!sample && shots.some((shot) => shot.sample)) throw new Error(`${where}: a sample shot needs the mission's "sample"`)
-  const purpose = parsePurpose(raw, where)
   const searchRadius = optionalNumber(raw, 'searchRadius', where)
   if (searchRadius !== undefined && searchRadius <= 0) throw new Error(`${where}: "searchRadius" must be positive`)
   if (raw.percyHold !== undefined && typeof raw.percyHold !== 'boolean') {
@@ -706,18 +711,16 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
   const minutes = optionalNumber(raw, 'minutes', where)
   if (minutes !== undefined && !(minutes > 0)) throw new Error(`${where}: "minutes" must be positive`)
   const briefing = raw.briefing === undefined ? undefined : resolveBriefing(requireString(raw, 'briefing', where), stop, where, holdAt)
-  const objective =
-    raw.objective === undefined && briefing ? briefing : resolveBriefing(requireString(raw, 'objective', where), stop, where, holdAt)
   return {
     id,
     title: requireString(raw, 'title', where),
+    ...(raw.why === undefined ? {} : { why: requireString(raw, 'why', where) }),
     briefing,
-    objective,
+    ...(raw.learned === undefined ? {} : { learned: requireString(raw, 'learned', where) }),
     stop,
     requires: stringList(raw, 'requires', where),
     upgrades: stringList(raw, 'upgrades', where),
     finds: stringList(raw, 'finds', where),
-    purpose,
     ...(sample ? { sample } : {}),
     ...(raw.ending ? { ending: true } : {}),
     ...(urgent ? { urgent } : {}),
@@ -729,22 +732,6 @@ function parseMissionDef(raw: unknown, index: number): MissionDef {
     percyHold: raw.percyHold === undefined ? urgent == null : raw.percyHold,
     ...lifeOf(raw, where, urgent),
   }
-}
-
-function parsePurpose(raw: Record<string, unknown>, where: string): MissionPurpose[] {
-  const value = raw.purpose
-  if (!Array.isArray(value) || value.length === 0) {
-    throw new Error(`${where}: "purpose" must be a non-empty list`)
-  }
-  const purpose: MissionPurpose[] = []
-  for (const item of value) {
-    if (typeof item !== 'string' || !(missionPurposes as readonly string[]).includes(item)) {
-      throw new Error(`${where}: "purpose" must be one of ${missionPurposes.join(', ')}`)
-    }
-    if (purpose.includes(item as MissionPurpose)) throw new Error(`${where}: duplicate purpose "${item}"`)
-    purpose.push(item as MissionPurpose)
-  }
-  return purpose
 }
 
 /**
@@ -1185,6 +1172,11 @@ export function shotDistance(shot: ShotDef, ctx: Pick<ShutterContext, 'x' | 'z' 
   return target ? Math.hypot(ctx.x - target.x, ctx.z - target.z) : null
 }
 
+/** The ground at a point is high enough for an arrive shot that takes a whole hilltop (`top`). True for any other shot. */
+export function onTop(shot: Pick<ShotDef, 'top'>, x: number, z: number): boolean {
+  return shot.top === undefined || terrainHeight(x, z, terrainTuning) >= shot.top
+}
+
 // A shutter miss should not reveal the centre of the search to the metre.
 function missionDistance(distance: number): string {
   return `${roundLiveMetres(distance) ?? '<25'} m`
@@ -1209,7 +1201,7 @@ export function judgeShot(shot: ShotDef, ctx: ShutterContext): ShotVerdict {
   if (shot.check || (shot.work && shot.work.kind !== 'film')) return { ok: false, reason: 'arrive', message: `No picture needed. ${shot.label}.` }
   if (shot.arrive) {
     const target = shotTarget(shot, ctx.rover, ctx.dustDevil)
-    const where = target ? ` within ${shot.radius} m of ${target.label === 'The rover' ? 'the rover' : target.label}` : ''
+    const where = target && shot.top !== undefined ? ` on top of ${target.label}` : target ? ` within ${shot.radius} m of ${target.label === 'The rover' ? 'the rover' : target.label}` : ''
     const climb = shot.climb !== undefined ? `Climb to ${shot.climb} m, then land` : 'Land'
     return { ok: false, reason: 'arrive', message: `No picture needed. ${climb}${where}.` }
   }
@@ -1730,7 +1722,7 @@ export function arrivalsAt(
         continue
       }
       const distance = shotDistance(shot, { x, z, rover })
-      const inside = shot.site === undefined || (distance != null && shot.radius !== undefined && distance <= shot.radius)
+      const inside = shot.site === undefined || (distance != null && shot.radius !== undefined && distance <= shot.radius && onTop(shot, x, z))
       if (inside) found.push({ def, index })
     }
   }

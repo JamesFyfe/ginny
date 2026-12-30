@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { missionStory, spendText, type Debrief } from '../game/debrief.ts'
+import { spendText, type Debrief } from '../game/debrief.ts'
 import { rotorsTurning } from '../game/flight.ts'
 import { materialById } from '../game/materials.ts'
 import { missionById, missions } from '../game/mission.ts'
@@ -73,7 +73,7 @@ export function DebriefWindow() {
   if (!debrief || menuOpen || crashed) return null
   const def = missionById(missions, debrief.missionId)
   const title = def?.title ?? 'Mission'
-  const result = [debrief.analysis, missionStory(debrief.missionId)?.learned].filter(Boolean).join(' ')
+  const result = [debrief.analysis, def?.learned].filter(Boolean).join(' ')
   // In the air the window would cover the view, and at touchdown it would interrupt the landing: a small note waits until the rotors stop.
   if (airborne || spinning) {
     return (

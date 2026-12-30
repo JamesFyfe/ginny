@@ -66,13 +66,13 @@ function probeReadout(def: MissionDef, index: number, shot: ShotDef, step: Step,
     case 'away':
       return todo('Over the opening')
     case 'above':
-      return todo('Lower (hold B)')
+      return todo('Lower · hold B')
     case 'wall':
       return todo('Off the side')
     case 'day':
       return todo('Wait until dark')
     case 'dark':
-      return todo('Light on (L)')
+      return todo('Light on · L')
     case 'held':
       return good(`Hold still ${left} s`)
   }
@@ -84,5 +84,5 @@ function hookReadout(standing: { x: number; z: number }, hud: Hud): Readout {
   if (distance > closeBy) return todo(away(distance))
   if (!hud.airborne) return todo('Hook it from the air')
   if (distance > winchRules.hookReach) return todo(`${distance.toFixed(1)} m to the ring`)
-  return todo('Hook it (hold B)')
+  return todo('Hook it · hold B')
 }

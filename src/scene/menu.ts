@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { releaseMouse } from './pointer.ts'
 
-export type MenuPage = 'main' | 'gallery' | 'record' | 'log' | 'controls' | 'settings' | 'missions' | 'restart'
+export type MenuPage = 'main' | 'gallery' | 'record' | 'controls' | 'settings' | 'missions' | 'restart'
 
 /** The pause menu's page, or null when it is closed. The game pauses while it is open. */
 export const useMenu = create<{ page: MenuPage | null }>(() => ({ page: null }))
@@ -13,20 +13,6 @@ export function openMenu(page: MenuPage = 'main') {
 
 export function closeMenu() {
   useMenu.setState({ page: null })
-}
-
-let resetAsked = false
-
-/** Ask the flight loop to restart from the last spawn (same as Backspace) on its next running frame. */
-export function requestReset() {
-  resetAsked = true
-}
-
-/** True once after requestReset, for the flight loop to act on. */
-export function takeResetRequest(): boolean {
-  const asked = resetAsked
-  resetAsked = false
-  return asked
 }
 
 let unstickAsked = false

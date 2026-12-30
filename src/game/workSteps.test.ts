@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { parseMissions } from './mission.ts'
 import { parseWork } from './workSteps.ts'
 
-const mission = (shot: Record<string, unknown>) => [{ id: 'm', title: 'M', briefing: 'B', purpose: ['science'], insight: 1, shots: [shot] }]
+const mission = (shot: Record<string, unknown>) => [{ id: 'm', title: 'M', briefing: 'B', insight: 1, shots: [shot] }]
 
 describe('worked steps', () => {
   it('parses each kind', () => {

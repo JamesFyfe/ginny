@@ -157,7 +157,7 @@ export const missionTuning = {
 } as const
 
 /**
- * Bottom-left toasts: each fades after its reading time on screen (it stays in Menu · Log),
+ * Bottom-left toasts: each fades after its reading time on screen,
  * about `charsPerSecond` plus `baseSeconds`, kept between the bounds.
  */
 export const updateTuning = {

@@ -1,15 +1,11 @@
 /**
- * Mission context and the debrief window (docs/missions.md, docs/story.md).
- * Each mission has a `why` (the science team's reason for picking it, shown at
- * the top of the briefing) and a `learned` (what it told us, shown in the
- * debrief) in src/content/missionStory.json.
+ * The debrief window (docs/missions.md, docs/story.md).
  *
  * When a chain or urgent mission completes, a debrief is queued on the campaign:
  * Insight and materials gained, the battery Ginny spent while it was open, Percy's
  * analysis, any science-team message that came with it and the upgrades it opened. The award line goes
  * to the log (read), so the corner toasts do not repeat what the window says.
  */
-import storyJson from '../content/missionStory.json'
 import { storeTuning } from '../config/deposits.ts'
 import type { Campaign } from './campaign.ts'
 import { completionText } from './insight.ts'
@@ -18,8 +14,6 @@ import { missionById, missions, type MissionState } from './mission.ts'
 import { fullBattery } from './power.ts'
 import { messageDefs } from './story.ts'
 import { newlyOffered, powerFor } from './upgrades.ts'
-
-export type MissionStory = { why: string; learned: string }
 
 /** A finished mission waiting in the debrief window. Saved. */
 export type Debrief = {
@@ -39,25 +33,6 @@ export type Debrief = {
   team: string[]
   /** Upgrades the workshop offers from now on because of it, by id. Absent when there are none. */
   upgrades?: string[]
-}
-
-export function parseMissionStory(raw: unknown): Record<string, MissionStory> {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) throw new Error('missionStory must be an object')
-  const out: Record<string, MissionStory> = {}
-  for (const [id, entry] of Object.entries(raw as Record<string, unknown>)) {
-    const { why, learned } = (entry ?? {}) as Record<string, unknown>
-    if (typeof why !== 'string' || !why) throw new Error(`missionStory.${id}: "why" must be a non-empty string`)
-    if (typeof learned !== 'string' || !learned) throw new Error(`missionStory.${id}: "learned" must be a non-empty string`)
-    out[id] = { why, learned }
-  }
-  return out
-}
-
-const stories = parseMissionStory(storyJson)
-
-/** The why and learned lines for mission `id`, or null when it has none. */
-export function missionStory(id: string): MissionStory | null {
-  return stories[id] ?? null
 }
 
 const openStatuses = new Set<MissionState['status']>(['available', 'active', 'captured'])

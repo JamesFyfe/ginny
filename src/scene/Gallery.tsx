@@ -1,12 +1,14 @@
 import { useEffect, useState, type SyntheticEvent } from 'react'
 import { useGallery, type GalleryPhoto } from '../state/gallery.ts'
 import { useEscapeLayer } from './escape.ts'
+import { DownloadIcon, TrashIcon } from './HudIcons.tsx'
 import { Key } from './Key.tsx'
 import { keepFlightKeys } from './ui.ts'
 
 /**
  * Every picture and clip Ginny has taken, newest first. A click opens one full size,
- * with where and when it was taken, a download, and a delete.
+ * with where and when it was taken, a download, and a delete. Pointing at one in the grid
+ * offers a delete there too; it always asks first.
  */
 export function Gallery() {
   const photos = useGallery((state) => state.photos)
@@ -30,46 +32,57 @@ export function Gallery() {
   return (
     <>
       <p className="menu-text gallery-count">
-        {photos.length} {photos.length === 1 ? 'picture' : 'pictures'}
+        {countText(photos)}
       </p>
       <ul className="gallery-grid">
         {photos.map((photo) => (
           <li key={photo.id}>
-            <button type="button" onMouseDown={keepFlightKeys} onClick={() => setOpenId(photo.id)} title={caption(photo)}>
+            <button type="button" className="gallery-thumb" onMouseDown={keepFlightKeys} onClick={() => setOpenId(photo.id)} title={caption(photo)}>
               <img src={photo.thumbUrl} alt={caption(photo)} loading="lazy" />
               {photo.clip ? <span className="gallery-play" aria-hidden="true" /> : null}
               <span className="gallery-tag">
-                Sol {photo.sol} · {photo.localTime}
-                {photo.mission ? <i className="gallery-mission" aria-label="Counted for a mission" /> : null}
+                <span>
+                  Sol {photo.sol} · {photo.localTime}
+                </span>
+                {photo.mission ? <span className="gallery-mission">{photo.mission}</span> : null}
               </span>
             </button>
             {confirmId === photo.id ? (
-              <button
-                type="button"
-                className="gallery-thumb-delete confirm"
-                onMouseDown={keepFlightKeys}
-                onClick={() => {
-                  void useGallery.getState().remove(photo.id)
-                  setConfirmId(null)
-                }}
-              >
-                Delete?
-              </button>
+              <div className="gallery-ask" role="group" aria-label="Delete this picture?">
+                <span>Delete this {photo.clip ? 'clip' : 'photo'}?</span>
+                <DeleteChoice onKeep={() => setConfirmId(null)} onDelete={() => void useGallery.getState().remove(photo.id)} />
+              </div>
             ) : (
               <button
                 type="button"
-                className="gallery-thumb-delete"
+                className="gallery-trash"
+                title="Delete"
                 aria-label={`Delete picture from sol ${photo.sol}, ${photo.localTime}`}
                 onMouseDown={keepFlightKeys}
                 onClick={() => setConfirmId(photo.id)}
               >
-                Delete
+                <TrashIcon />
               </button>
             )}
           </li>
         ))}
       </ul>
     </>
+  )
+}
+
+/** Keep comes last, where the delete button was, so a double click deletes nothing. */
+function DeleteChoice({ onKeep, onDelete }: { onKeep: () => void; onDelete: () => void }) {
+  useEscapeLayer(true, onKeep)
+  return (
+    <span className="gallery-choice">
+      <button type="button" className="gallery-action danger" onMouseDown={keepFlightKeys} onClick={onDelete}>
+        Delete
+      </button>
+      <button type="button" className="gallery-action" onMouseDown={keepFlightKeys} onClick={onKeep}>
+        Keep
+      </button>
+    </span>
   )
 }
 
@@ -130,11 +143,14 @@ function PhotoView({
         ) : (
           <img src={photo.clip ? photo.thumbUrl : (url ?? photo.thumbUrl)} alt={caption(photo)} />
         )}
-      </div>
-      <div className="gallery-bar">
-        <button type="button" className="icon-button" aria-label="Back to all pictures" onMouseDown={keepFlightKeys} onClick={() => onPick(null)}>
+        <button type="button" className="gallery-turn newer" aria-label="Newer" data-pad-page="previous" disabled={!newer} onMouseDown={keepFlightKeys} onClick={() => newer && onPick(newer.id)}>
           ‹
         </button>
+        <button type="button" className="gallery-turn older" aria-label="Older" data-pad-page="next" disabled={!older} onMouseDown={keepFlightKeys} onClick={() => older && onPick(older.id)}>
+          ›
+        </button>
+      </div>
+      <div className="gallery-bar">
         <span className="gallery-caption">
           <span>{caption(photo)}</span>
           {photo.mission ? (
@@ -144,31 +160,35 @@ function PhotoView({
             </small>
           ) : null}
         </span>
-        <span className="gallery-actions">
-          <button type="button" className="icon-button" aria-label="Newer" data-pad-page="previous" disabled={!newer} onMouseDown={keepFlightKeys} onClick={() => newer && onPick(newer.id)}>
-            ←
-          </button>
-          <button type="button" className="icon-button" aria-label="Older" data-pad-page="next" disabled={!older} onMouseDown={keepFlightKeys} onClick={() => older && onPick(older.id)}>
-            →
-          </button>
-          {url ? (
-            <a className="gallery-link" href={url} download={`ginny-sol${photo.sol}-${photo.localTime.replace(':', '')}.${fileEnding(photo)}`}>
-              Download
-            </a>
-          ) : null}
-          {confirming ? (
-            <button type="button" className="gallery-delete confirm" onMouseDown={keepFlightKeys} onClick={remove}>
-              Delete?
-            </button>
-          ) : (
-            <button type="button" className="gallery-delete" onMouseDown={keepFlightKeys} onClick={() => setConfirming(true)}>
+        {confirming ? (
+          <span className="gallery-actions">
+            <span>Delete this {photo.clip ? 'clip' : 'photo'}?</span>
+            <DeleteChoice onKeep={() => setConfirming(false)} onDelete={remove} />
+          </span>
+        ) : (
+          <span className="gallery-actions">
+            {url ? (
+              <a className="gallery-action" href={url} download={`ginny-sol${photo.sol}-${photo.localTime.replace(':', '')}.${fileEnding(photo)}`}>
+                <DownloadIcon />
+                Download
+              </a>
+            ) : null}
+            <button type="button" className="gallery-action" onMouseDown={keepFlightKeys} onClick={() => setConfirming(true)}>
+              <TrashIcon />
               Delete
             </button>
-          )}
-        </span>
+          </span>
+        )}
       </div>
     </div>
   )
+}
+
+/** "12 photos · 2 clips". */
+function countText(photos: readonly GalleryPhoto[]): string {
+  const clips = photos.filter((photo) => photo.clip).length
+  const count = (n: number, what: string) => (n > 0 ? [`${n} ${what}${n === 1 ? '' : 's'}`] : [])
+  return [...count(photos.length - clips, 'photo'), ...count(clips, 'clip')].join(' · ')
 }
 
 function fileEnding(photo: GalleryPhoto): string {

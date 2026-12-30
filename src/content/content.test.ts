@@ -14,8 +14,6 @@ import { parseUpgrades } from '../game/upgrades.ts'
 import finds from './finds.json'
 import materials from './materials.json'
 import messages from './messages.json'
-import missionStory from './missionStory.json'
-import { parseMissionStory } from '../game/debrief.ts'
 import missions from './missions.json'
 import upgrades from './upgrades.json'
 
@@ -39,10 +37,11 @@ const materialIds = new Set(parseMaterials(materials).map((def) => def.id))
 const onlyOne = new Set(parseMaterials(materials).filter((def) => def.only).map((def) => def.id))
 
 describe('content files', () => {
-  it('gives every mission a why and a learned line, and nothing else', () => {
-    const stories = parseMissionStory(missionStory)
-    for (const def of defs) expect(stories[def.id], def.id).toBeDefined()
-    for (const id of Object.keys(stories)) expect(byId.has(id), `stray missionStory id ${id}`).toBe(true)
+  it('gives every mission a why and a learned line', () => {
+    for (const def of defs) {
+      expect(def.why, def.id).toBeTruthy()
+      expect(def.learned, def.id).toBeTruthy()
+    }
   })
 
   it('parses the upgrades', () => {
@@ -55,20 +54,12 @@ describe('content files', () => {
     expect(defs).toHaveLength(46)
     expect(chain).toHaveLength(40)
     for (const def of defs) {
-      expect(def.purpose.length, def.id).toBeGreaterThan(0)
       // Rescues pay nothing: Percy moving again is the reward. A workshop tutorial pays in the part it fits.
       const tutorial = def.shots.every((shot) => shot.check === 'install')
       if (def.ending || def.urgent === 'rescue' || tutorial) expect(def.insight, def.id).toBe(0)
       else expect(def.insight, def.id).toBeGreaterThan(0)
     }
     expect(defs.filter((def) => def.ending).map((def) => def.id)).toEqual(['the-source'])
-  })
-
-  it('states purpose on every mission and drops required', () => {
-    for (const raw of missions as Record<string, unknown>[]) {
-      expect(raw.required, String(raw.id)).toBeUndefined()
-      expect(Array.isArray(raw.purpose) && (raw.purpose as unknown[]).length > 0, String(raw.id)).toBe(true)
-    }
   })
 
   it('keeps the chain linear so only one non-urgent mission can open', () => {
@@ -153,13 +144,11 @@ describe('The main path', () => {
   })
 
   it('teaches every material through the chain or a mission that waits, including hematite before the first required drill', () => {
-    const stories = parseMissionStory(missionStory)
     for (const id of materialIds) {
       const teacher = defs.filter((def) => !def.urgent || def.urgent === 'lasting').find((def) => def.sample?.material === id)
       if (!teacher) throw new Error(`No mission teaches ${id}`)
       // Workshop uses can be explained after the lab identifies an unknown sample.
-      const story = stories[teacher.id]
-      expect([story?.why, teacher.briefing, teacher.sample?.result, story?.learned].join(' '), id).toMatch(/workshop/i)
+      expect([teacher.why, teacher.briefing, teacher.sample?.result, teacher.learned].join(' '), id).toMatch(/workshop/i)
     }
     expect(chain.findIndex((def) => def.id === 'hematite-nodules')).toBeLessThan(
       chain.findIndex((def) => def.upgrades.includes('sampler-1')),
@@ -346,7 +335,7 @@ describe('urgent missions', () => {
 })
 
 describe('story text', () => {
-  const texts = (def: MissionDef) => [def.briefing ?? '', def.objective, def.sample?.result ?? '']
+  const texts = (def: MissionDef) => [def.briefing ?? '', def.sample?.result ?? '']
 
   it('never makes NASA or JPL a speaker', () => {
     for (const def of defs) for (const text of texts(def)) expect(text, def.id).not.toMatch(/\bNASA\b|\bJPL\b/)
@@ -358,7 +347,6 @@ describe('story text', () => {
     const literal = /\d\s*(?:m|metres?|km)\s+(?:to the\s+)?(?:north|south|east|west)/i
     for (const raw of missions) {
       if (raw.briefing) expect(raw.briefing, raw.id).not.toMatch(literal)
-      expect(raw.objective, raw.id).not.toMatch(literal)
     }
   })
 

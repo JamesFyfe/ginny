@@ -53,7 +53,7 @@ import {
 const sol = timeTuning.solSeconds
 const hr = sol / 24
 const at = (solIndex: number, hour: number) => (solIndex - 1) * sol + hour * hr
-const base = { id: 'x', title: 'X', briefing: 'b', objective: 'o', insight: 1, purpose: ['science'], shots: [{ label: 'l', bytes: 1 }] }
+const base = { id: 'x', title: 'X', briefing: 'b', insight: 1, shots: [{ label: 'l', bytes: 1 }] }
 
 describe('parsing urgent missions', () => {
   it('needs a find, and a rescue pays nothing and never expires', () => {

@@ -4,14 +4,13 @@ import { meteoriteMinStop } from '../game/meteorite.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { eraseSave } from '../state/save.ts'
 import { toggleSandbox, useSandbox } from '../state/sandbox.ts'
-import { useEscapeLayer } from './escape.ts'
+import { stepBack, useEscapeLayer } from './escape.ts'
 import { setFreeFly, useFreeFly } from './freeFly.ts'
 import { FlightRecordPage } from './FlightRecordPage.tsx'
 import { Gallery } from './Gallery.tsx'
 import { MissionJump } from './MissionJump.tsx'
 import { Settings } from './Settings.tsx'
-import { UpdateLog } from './Updates.tsx'
-import { closeMenu, openMenu, requestModeSwitch, requestReset, requestUnstick, useMenu, type MenuPage } from './menu.ts'
+import { closeMenu, openMenu, requestModeSwitch, requestUnstick, useMenu, type MenuPage } from './menu.ts'
 import { useFlightHud } from './hud.ts'
 import { toggleMap, useMapView } from './mapView.ts'
 import { useKeyName, usePadInUse } from './pad.ts'
@@ -37,7 +36,7 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['E', "Open the workshop on Percy's pad with the rotors stopped"],
   ['L', 'Landing light on / off (once fitted)'],
   ['R', "Open Percy's store and material guide. Time keeps running."],
-  ['X', 'Dismiss the alert. See Menu · Log for all updates.'],
+  ['X', 'Dismiss the alert'],
   ['H', 'Assisted / manual flight'],
   ['M', 'Open the map. Click a waypoint to remove it. Time keeps running.'],
   ['T', 'In the onboard camera, set a waypoint where it points (up to 3), or remove the one there. A deposit gets its name once Percy has a sample.'],
@@ -70,7 +69,7 @@ const gamepad: ReadonlyArray<[string, string]> = [
   ['D-pad ←', 'Landing light on / off (once fitted)'],
   ['D-pad →', 'Scan for known materials and Percy’s clues (needs a Resource scanner)'],
   ['Touchpad', 'Open the map. Left stick pans, L2 / R2 zoom, R1 turns to Resources.'],
-  ['Options', 'Menu, with the map, Resources, the flight mode and the last spawn'],
+  ['Options', 'Menu, with the map, Resources and the flight mode'],
   ['In a window', 'D-pad or left stick to move, ✕ to choose, ○ to go back, right stick to scroll'],
 ]
 
@@ -93,7 +92,6 @@ const titles: Record<MenuPage, string> = {
   main: 'Paused',
   gallery: 'Gallery',
   record: 'Flight record',
-  log: 'Log',
   settings: 'Settings',
   controls: 'Controls',
   missions: 'Go to a mission',
@@ -113,11 +111,6 @@ export function Menu() {
   const resume = () => {
     closeMenu()
     captureMouse()
-  }
-  // Back to the last spawn, as Backspace does, then straight back to flying.
-  const resetToSpawn = () => {
-    requestReset()
-    resume()
   }
   // On to the nearest clear ground, with everything done so far kept.
   const unstick = () => {
@@ -162,7 +155,8 @@ export function Menu() {
                   className="icon-button"
                   aria-label="Back"
                   onMouseDown={keepFlightKeys}
-                  onClick={() => setPage('main')}
+                  // As Escape: from a picture to the gallery, then to the menu.
+                  onClick={stepBack}
                 >
                   ‹
                 </button>
@@ -185,9 +179,6 @@ export function Menu() {
                   Resume
                 </button>
                 <PadButtons onPick={resume} />
-                <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={resetToSpawn}>
-                  Reset to last spawn
-                </button>
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={unstick}>
                   Unstick Ginny
                 </button>
@@ -196,9 +187,6 @@ export function Menu() {
                 </button>
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('record')}>
                   Flight record
-                </button>
-                <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('log')}>
-                  Log
                 </button>
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('controls')}>
                   Controls
@@ -223,8 +211,6 @@ export function Menu() {
             ) : null}
 
             {page === 'gallery' ? <Gallery /> : null}
-
-            {page === 'log' ? <UpdateLog /> : null}
 
             {page === 'record' ? <FlightRecordPage /> : null}
 
