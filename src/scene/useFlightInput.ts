@@ -16,6 +16,7 @@ import { cameraDetached } from './freeFly.ts'
 import { flightPad } from './pad.ts'
 import { notePad, usePointer } from './pointer.ts'
 import { toggleMap, useMapView } from './mapView.ts'
+import { toggleMissionLog } from './missionLog.ts'
 import { toggleResources } from './resources.ts'
 
 export type InputFrame = {
@@ -143,6 +144,8 @@ export function useFlightInput(): RefObject<() => InputFrame> {
       if (event.code === 'KeyL') useCampaign.getState().toggleLight()
       // R: the Resources window (or the workshop's Resources tab). It never holds the clock.
       if (event.code === 'KeyR' && !browserShortcut) toggleResources()
+      // K: the mission log. It never holds the clock either.
+      if (event.code === 'KeyK' && !browserShortcut) toggleMissionLog()
     }
     const onKeyUp = (event: KeyboardEvent) => {
       held.current.delete(event.code)

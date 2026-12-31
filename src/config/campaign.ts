@@ -134,8 +134,7 @@ export const missionTuning = {
   reachMetres: { base: 25, perSize: 5 },
   /**
    * Reach and air-photo radii grow with the onboard camera's zoom to this power
-   * (src/game/zoom.ts). 1: a 10 m shot counts from 40 m at 4× (Telephoto element) and
-   * from 80 m at 8× (Long lens), where the subject looks just as big.
+   * (src/game/zoom.ts). 1: a 10 m shot counts from 40 m at 4× (Telephoto lens), where the subject looks just as big.
    */
   zoomReachExponent: 1,
   /** A close-up: within base + perSize × size of the subject, m, times the zoom. */

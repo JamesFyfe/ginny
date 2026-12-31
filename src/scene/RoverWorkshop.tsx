@@ -102,7 +102,7 @@ export function RoverWorkshop() {
 
 const [firstPay, nextPay] = storeTuning.sampleInsight
 
-const tabNames: Readonly<Record<WorkshopTab, string>> = { upgrades: 'Upgrades', ginny: 'Ginny', resources: 'Resources' }
+const tabNames: Readonly<Record<WorkshopTab, string>> = { upgrades: 'Upgrades', resources: 'Resources', ginny: 'Ginny' }
 
 function WorkshopWindow() {
   const insight = useCampaign((state) => state.live.insight)
@@ -147,7 +147,7 @@ function WorkshopWindow() {
             ×
           </button>
         </header>
-        {tab === 'upgrades' ? <UpgradesPanel /> : tab === 'ginny' ? <GinnyPanel /> : <ResourcesPanel />}
+        {tab === 'upgrades' ? <UpgradesPanel /> : tab === 'resources' ? <ResourcesPanel /> : <GinnyPanel />}
         <footer className="workshop-foot">
           <ArmStatus />
           <WindowHints list={tab !== 'ginny'} />

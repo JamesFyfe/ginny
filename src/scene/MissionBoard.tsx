@@ -55,7 +55,9 @@ import { clampZoom, zoomReachScale } from '../game/zoom.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { hudShutterContext, useFlightHud, type HudState } from './hud.ts'
 import { roverDriving } from './roverRig.ts'
-import { KeyText } from './Key.tsx'
+import { Key, KeyText } from './Key.tsx'
+import { loggedMissions } from '../game/missionLog.ts'
+import { toggleMissionLog } from './missionLog.ts'
 import { usePadPress } from './pad.ts'
 import { keepFlightKeys, urgentClass } from './ui.ts'
 import { useEffect, useEffectEvent, useLayoutEffect, useRef } from 'react'
@@ -84,10 +86,6 @@ export function MissionBoard() {
   const hud = useFlightHud()
   const live = useCampaign((state) => state.live)
 
-  const history = live.missions
-    .filter((state) => state.status === 'complete' || state.status === 'expired')
-    .map((state) => ({ state, def: missionById(missions, state.id) }))
-    .filter((item): item is { state: MissionState; def: MissionDef } => item.def != null)
   // Urgent missions sit beside the current chain mission (rescues first).
   const open = [...openMissions(live.missions, missions)].sort((a, b) => listRank(a.def) - listRank(b.def))
   const focused = focusedMission(live.missions, missions, live.focus)
@@ -143,7 +141,7 @@ export function MissionBoard() {
           {focused ? <MissionCard key={focused.def.id} def={focused.def} state={focused.state} hud={hud} live={live} listed={open.length > 1} /> : null}
         </div>
       )}
-      <MissionHistory items={history} />
+      <MissionLogButton count={loggedMissions(live).length} />
       <InsightFlyers />
     </section>
   )
@@ -304,36 +302,13 @@ function MissionWhy({ why }: { why?: string }) {
   return why ? <p className="mission-why">{why}</p> : null
 }
 
-/**
- * Finished and expired missions, folded away; each opens to its why and, once
- * finished, what came of it, as in its debrief. An expired one does not say what was missed.
- */
-function MissionHistory({ items }: { items: { state: MissionState; def: MissionDef }[] }) {
-  if (items.length === 0) return null
-  const done = items.filter((item) => item.state.status === 'complete').length
+/** Opens the mission log (MissionLog.tsx), once there is something in it. */
+function MissionLogButton({ count }: { count: number }) {
+  if (count === 0) return null
   return (
-    <details className="mission-messages mission-history quiet">
-      <summary className="label" onMouseDown={keepFlightKeys}>
-        Mission log · {done} done{items.length > done ? `, ${items.length - done} expired` : ''}
-      </summary>
-      <ul className="mission-history-list">
-        {items.map(({ def, state }) => (
-          <li key={def.id}>
-            <details>
-              <summary onMouseDown={keepFlightKeys}>
-                <span className={state.status === 'complete' ? 'check done' : 'check'} aria-hidden="true" />
-                <span className="mission-finished-title">{def.title}</span>
-                <span className="mission-finished-insight">
-                  {state.status === 'complete' ? `+${def.insight}` : 'Expired'}
-                </span>
-              </summary>
-              <MissionWhy why={def.why} />
-              {state.status === 'complete' ? <p>{[def.sample?.result, def.learned].filter(Boolean).join(' ')}</p> : null}
-            </details>
-          </li>
-        ))}
-      </ul>
-    </details>
+    <button type="button" className="mission-log-open" onMouseDown={keepFlightKeys} onClick={toggleMissionLog}>
+      Mission log <small>{count}</small> <Key k="K" />
+    </button>
   )
 }
 

@@ -8,9 +8,9 @@ import { shelves, topShelf } from './workshopShelves.ts'
 const rich: Campaign = {
   ...createCampaign(),
   insight: 40,
-  owned: ['scoop-1', 'backup-cell'],
-  store: { 'basalt-sand': 1 },
-  missions: createCampaign().missions.map((state) => (['test-flight', 'basalt-sand'].includes(state.id) ? { ...state, status: 'complete' as const } : state)),
+  owned: ['scoop-1'],
+  store: { 'basalt-sand': 2 },
+  missions: createCampaign().missions.map((state) => (['test-flight', 'basalt-sand', 'rounded-pebbles'].includes(state.id) ? { ...state, status: 'complete' as const } : state)),
 }
 
 describe('the workshop shelves', () => {

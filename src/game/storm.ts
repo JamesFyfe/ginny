@@ -155,9 +155,9 @@ export function stormSunlight(storm: Storm | null, tuning: Tuning = stormTuning)
 }
 
 /** Panel dust after `seconds` real seconds in the storm; `shelter` 0 open .. 1 full. `scale` is a fitted dust guard's share. */
-export function stormDust(dust: number, storm: Storm | null, seconds: number, shelter = 0, scale = 1, tuning: Tuning = stormTuning): number {
+export function stormDust(dust: number, storm: Storm | null, seconds: number, shelter = 0, tuning: Tuning = stormTuning): number {
   if (!storm || !(seconds > 0)) return dust
-  const rate = tuning.panelDustPerSecond * storm.strength * (1 - tuning.shelterDust * clamp(shelter, 0, 1)) * scale
+  const rate = tuning.panelDustPerSecond * storm.strength * (1 - tuning.shelterDust * clamp(shelter, 0, 1))
   return 1 - (1 - clamp(dust, 0, 1)) * Math.exp(-rate * seconds)
 }
 

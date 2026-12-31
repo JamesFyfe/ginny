@@ -24,6 +24,7 @@ import { openMenu } from './scene/menu.ts'
 import { installPad } from './scene/pad.ts'
 import { installPointer, releaseMouse } from './scene/pointer.ts'
 import { MissionBoard } from './scene/MissionBoard.tsx'
+import { MissionLogWindow } from './scene/MissionLog.tsx'
 import { ResourcesWindow } from './scene/Resources.tsx'
 import { MapWindow } from './scene/MapWindow.tsx'
 import { RoverWorkshop } from './scene/RoverWorkshop.tsx'
@@ -118,6 +119,7 @@ export default function App() {
           </div>
           <RoverWorkshop />
           <ResourcesWindow />
+          <MissionLogWindow />
           <MapWindow />
           <DebriefWindow />
           <Updates />

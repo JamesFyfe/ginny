@@ -42,7 +42,7 @@
   {
     "id": "first-hop",
     "title": "Land on the hill",
-    "why": "The first hop tested lift. Time to fly a little further",
+    "why": "The first hop tested lift. Time to test directional control.",
     "briefing": "Look for the flat-topped hill {dist:first-hop} {dir:first-hop} of Percy.",
     "learned": "All flight systems seem to be working well.",
     "stop": 0,
@@ -65,7 +65,7 @@
     "id": "land-on-pad",
     "title": "Percy's pad",
     "why": "Let's test a precise landing and make sure Percy's fast charger works.",
-    "learned": "Ginny landed squarely on the pad. Percy's charger can top up the battery much faster than sunlight alone.",
+    "learned": "Ginny landed smoothly on the pad. Percy's charger can top up the battery much faster than sunlight alone.",
     "stop": 0,
     "requires": [
       "first-hop"
@@ -140,7 +140,7 @@
     "title": "Black sand",
     "why": "Percy spotted drifts of black grains on the flats. What rock did they come from, and can the workshop use it?",
     "briefing": "Use the scanner, or look for dark streaks against the red ground.",
-    "learned": "Lava once covered ground somewhere near here, and wind and impacts have been grinding it down since. The workshop can melt basalt into strong fibres for frames and landing legs.",
+    "learned": "Lava once covered ground somewhere near here, and wind and impacts have been grinding it down since. The workshop can melt basalt into strong fibres for frames and rotor blades.",
     "stop": 0,
     "holdAt": 1,
     "minutes": 3.5,
@@ -199,7 +199,7 @@
     "title": "Black beads",
     "why": "These beads are almost perfectly round. What gave them that shape?",
     "briefing": "Percy's camera picked out clusters of black beads on the flats. Look for them in the sand around the hills too.",
-    "learned": "We think an impact melted the rock and sprayed droplets across the plain. Each drop pulled itself round and froze in flight. The workshop can purify this impact glass and melt it into lenses.",
+    "learned": "We think an impact melted the rock and sprayed droplets across the plain. Each drop pulled itself round and froze in flight. The workshop can purify this impact glass and melt it into lenses and solar panel covers.",
     "stop": 1,
     "holdAt": "butte-east",
     "minutes": 3.5,
@@ -695,7 +695,7 @@
     "title": "The river, layer by layer",
     "why": "Did one great flood carve this canyon, or did the river return many times? The tallest wall holds the longest record.",
     "briefing": "The pale sand bar is {dist:sunbar} {dir:sunbar} of the canyon mouth. The tallest wall rises {dist:sunbar>north-wall} {dir:sunbar>north-wall} of the bar. With the standard battery, recharge by the rock tower en route.",
-    "learned": "The lowest beds are lake mud. Above them, each band starts with coarse gravel and ends with fine silt. That's the pattern a river leaves as a flood subsides.",
+    "learned": "The lowest beds are lake mud. Above them are more than three hundred bands, each starting with coarse gravel and ending with fine silt. That's the pattern a river leaves as a flood subsides, so the river came back again and again.",
     "stop": 6,
     "minutes": 9,
     "requires": [

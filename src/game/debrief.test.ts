@@ -39,7 +39,7 @@ describe('debrief', () => {
 
   it('shows the upgrades a mission opened, and files their update as read', () => {
     // Mission after mission, until one opens something.
-    let start: Campaign = { ...createCampaign(), owned: ['scoop-1', 'backup-cell'] }
+    let start: Campaign = { ...createCampaign(), owned: ['scoop-1'] }
     let done = completeMissionNow(start, open(start)[0])
     for (let k = 0; k < 20 && newlyOffered(start, done).length === 0; k += 1) {
       start = done

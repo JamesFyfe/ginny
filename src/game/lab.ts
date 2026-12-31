@@ -19,7 +19,7 @@ import { completionText } from './insight.ts'
 import { materialById, materialName, scienceOnly, unitsIn, type MaterialCounts } from './materials.ts'
 import { markComplete, missionById, missions, recordShot, type MissionDef } from './mission.ts'
 import { marsHourSeconds } from './time.ts'
-import { carryCapacityFor, storeSlotsFor } from './upgrades.ts'
+import { carryCapacityFor } from './upgrades.ts'
 
 /** Where a material is found, for the workshop and the Resources window (materials.json `where`). */
 export function materialSource(id: string): string {
@@ -49,11 +49,6 @@ export function storeUnits(campaign: Pick<Campaign, 'store'>): number {
   return unitsIn(campaign.store)
 }
 
-/** Units Percy's store holds with what is fitted (the Sample rack raises it). */
-export function storeSlots(campaign: Pick<Campaign, 'owned'>): number {
-  return storeSlotsFor(campaign.owned)
-}
-
 function sampleSlots(item: CarriedSample): number {
   return scienceOnly(sampleMaterial(item)) ? 0 : storeTuning.unitsPerSample
 }
@@ -64,8 +59,8 @@ export function occupiedSlots(campaign: Pick<Campaign, 'store' | 'analyses'>): n
 }
 
 /** Units the store can still take, after reserving room for running analyses. */
-export function storeRoom(campaign: Pick<Campaign, 'store' | 'owned' | 'analyses'>): number {
-  return storeSlots(campaign) - occupiedSlots(campaign)
+export function storeRoom(campaign: Pick<Campaign, 'store' | 'analyses'>): number {
+  return storeTuning.storeSlots - occupiedSlots(campaign)
 }
 
 /** Adds `units` of `material` to a store. */
@@ -197,7 +192,7 @@ export function handOver(campaign: Campaign): Campaign {
       room -= needed
     } else kept.push(item)
   }
-  const slots = storeSlots(campaign)
+  const slots = storeTuning.storeSlots
   const full = `Percy's store is full (${slots}/${slots}). Discard something in Resources (R) to make room.`
   // Auto hand-over retries every tick: do not bump the hint while the same refusal is already showing.
   if (taken.length === 0) return campaign.hint.endsWith(full) ? campaign : { ...campaign, hint: full, hintId: campaign.hintId + 1 }
@@ -245,7 +240,7 @@ export function stepLab(campaign: Campaign): Campaign {
   const done = campaign.analyses.filter(isDone)
   if (done.length === 0) return campaign
   let store = campaign.store
-  const slots = storeSlots(campaign)
+  const slots = storeTuning.storeSlots
   for (const item of done) {
     const material = sampleMaterial(item)
     // Room was kept for it at the hand-over; the cap only guards odd saves.

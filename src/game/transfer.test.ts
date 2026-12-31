@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { RadioConfig } from '../config/radio.ts'
+import { radioTuning, type RadioConfig } from '../config/radio.ts'
 import {
   beginTransfer,
   linkBytesPerSecond,
@@ -38,6 +38,14 @@ describe('linkBytesPerSecond', () => {
 
   it('is zero for negative distance', () => {
     expect(linkBytesPerSecond(-1, cfg)).toBe(0)
+  })
+})
+
+describe('the stock radio', () => {
+  it('takes about 40 s for a photo beside Percy, and no longer at the edge of its range than it ever did', () => {
+    expect(imageBytes / linkBytesPerSecond(0, radioTuning)).toBe(40)
+    // The first tuning: twice as fast close up, the same far out.
+    expect(linkBytesPerSecond(280, radioTuning) / linkBytesPerSecond(280, cfg)).toBeCloseTo(1, 2)
   })
 })
 

@@ -4,11 +4,9 @@ import { maxZoomFor } from './upgrades.ts'
 import { clampZoom, heldZoom, wheelZoom, zoomedFov, zoomedOffAxis, zoomReachScale } from './zoom.ts'
 
 describe('onboard camera zoom', () => {
-  it('stays between 1× and the camera top: no zoom stock, 4× with the Telephoto element, 8× with Camera II', () => {
+  it('stays between 1× and the camera top: no zoom stock, 4× with the Telephoto lens', () => {
     expect(maxZoomFor([])).toBe(1)
     expect(maxZoomFor(['camera-tele'])).toBe(4)
-    expect(maxZoomFor(['camera-2'])).toBe(8)
-    expect(maxZoomFor(['camera-tele', 'camera-2'])).toBe(8)
     expect(wheelZoom(1, 3, maxZoomFor([]))).toBe(1)
     expect(heldZoom(1, 1, 2, maxZoomFor([]))).toBe(1)
     expect(clampZoom(0.5, 2)).toBe(1)

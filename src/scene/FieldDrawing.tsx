@@ -1,15 +1,14 @@
 import { memo, type ReactNode } from 'react'
-import type { JournalLabel } from '../game/journal.ts'
-import { corners, facets, hand, inkLine, level, rounded, type Point } from './journalInk.ts'
+import type { DrawingLabel } from '../game/fieldNotes.ts'
+import { corners, facets, hand, inkLine, level, rounded, type Point } from './drawingInk.ts'
 
 /**
- * The field journal's drawings: ink and a wash of colour on paper, on a 160 × 100 grid.
- * A list row shows the middle square without the notes, so the subject stays within x 30–130.
+ * Field drawings: ink and a wash of colour on paper, on a 160 × 100 grid.
  */
-export const JournalArt = memo(function JournalArt({ id, name, labels }: { id: string; name?: string; labels?: readonly JournalLabel[] }) {
+export const FieldDrawing = memo(function FieldDrawing({ id, name, labels }: { id: string; name?: string; labels?: readonly DrawingLabel[] }) {
   return (
     <svg
-      className={labels ? 'journal-art' : 'journal-art small'}
+      className="field-drawing"
       viewBox="0 0 160 100"
       preserveAspectRatio="xMidYMid slice"
       {...(name ? { role: 'img', 'aria-label': `Drawing: ${name}` } : { 'aria-hidden': true })}
@@ -19,7 +18,7 @@ export const JournalArt = memo(function JournalArt({ id, name, labels }: { id: s
         <path d={rounded(corners(22, 82, 30, 20, 3, 9, 0.2))} />
         <path d={rounded(corners(142, 12, 26, 16, 8, 9, 0.2))} />
       </g>
-      <g stroke={ink} strokeWidth={labels ? 0.7 : 1.1} fill="none" strokeLinecap="round" strokeLinejoin="round">
+      <g stroke={ink} strokeWidth="0.7" fill="none" strokeLinecap="round" strokeLinejoin="round">
         {drawings[id]?.()}
       </g>
       {labels?.map((label) => <Note key={label.text} {...label} />)}
@@ -30,14 +29,14 @@ export const JournalArt = memo(function JournalArt({ id, name, labels }: { id: s
 const paper = '#ecdfc4'
 const ink = '#43301f'
 
-function Note({ text, at: [x, y], to }: JournalLabel) {
+function Note({ text, at: [x, y], to }: DrawingLabel) {
   const right = x > to[0]
   const below = y > to[1]
   // The line leaves the words on the side nearest what they name.
   const from: Point = [x, below ? y - 5.4 : y + 1.8]
   const bend: Point = [(from[0] * 0.65 + to[0] * 0.35), (from[1] * 0.35 + to[1] * 0.65)]
   return (
-    <g className="journal-note">
+    <g className="field-note">
       <path d={`M${from.join(' ')}Q${bend.join(' ')} ${to.join(' ')}`} fill="none" stroke={paper} strokeWidth="1.6" opacity=".7" />
       <path d={`M${from.join(' ')}Q${bend.join(' ')} ${to.join(' ')}`} fill="none" stroke="#8c4a2b" strokeWidth=".5" />
       <circle cx={to[0]} cy={to[1]} r="1" fill="#8c4a2b" stroke={paper} strokeWidth=".4" />

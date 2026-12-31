@@ -1,6 +1,6 @@
 # Upgrades
 
-Updated Dec 27, 2026. Built upgrades are in `src/content/upgrades.json`. Rules and effects are in `src/game/upgrades.ts`. Materials: [resources.md](resources.md).
+Updated Dec 30, 2026. Built upgrades are in `src/content/upgrades.json`. Rules and effects are in `src/game/upgrades.ts`. Materials: [resources.md](resources.md).
 
 An upgrade costs Insight and usually a few units of **materials** from Percy's store, which the install uses up. Buying it changes the model and the stats. See [Writing for Ginny](copy.md) for workshop descriptions and price labels.
 
@@ -8,18 +8,20 @@ Upgrades help; they do not gate. Only true tools are required by missions: the s
 
 ## Lines and levels
 
-Each part is a **line** of one to four levels (`upgradeLines`), fitted in order. The workshop shows the next level of each line, with a dot for each level. So there are 33 upgrades and never more than 18 in the list, usually five to nine.
+Each part is a **line** of one to three levels (`upgradeLines`), fitted in order. The workshop shows the next level of each line, with a dot for each level. There are 25 upgrades.
 
-A level opens when its `after` mission is complete. **Missing materials never hide it:** its details say what to bring, how much is in the store, and how far the nearest patch is from Percy (only what to look for until Percy identifies it or while a mission asks for it). A **tool** goes on offer 3 missions before the one that needs it (`workshopTuning.toolMissionsAhead`), so the player sees it coming.
+A level opens when its `after` mission is complete **and Percy has had at least one unit of each material it takes** (`materialsFound`), from a sample or a find of Percy's own. So Sturdy legs, the Gust damper and the Double sample box wait for the first meteoric iron, the Lithium-sulfur pack for the first sulfur, and Efficient blades for the olivine Percy finds at the crater. A material used up since still counts, so running short never hides an upgrade: its details say what to bring, how much is in the store, and how far the nearest patch is from Percy (only what to look for until Percy identifies it or while a mission asks for it). `after` is a mission that has to do with the upgrade: the one that finds its material, or shows why it helps. A **tool** the current mission needs does not wait for its `after`, only for its material.
 
 The mission complete window shows what the mission opened. An offer that opens any other way comes as an update ("New in the workshop: …", `logOffers`). Older saves keep what they own; parts that no longer exist are paid back (`retiredParts`).
 
 Walked along the live mission path by `src/game/upgradeOffers.test.ts`:
 
-- **Always something to save for**, from the first patch of sand to the last offer.
-- **Few at once.** One event opens at most 2; 3 is the hard limit, twice in the game. `after` never names an urgent event, except the Boost motors, whose metal only the meteorite brings.
+- **Not a trip after every mission.** Someone who buys all they can catches up with the workshop now and then, for at most a quarter of the walk.
+- **Few at once.** One event opens at most 2. A few open a little later, with their first material. `after` never names an urgent event, except the Boost motors, whose metal only the meteorite brings.
 
-**Balance.** All upgrades cost 1528 Insight and missions pay 1357. Samples pay the rest: 10 for a new material, 5 for each one after. Mission samples bring one unit of a material; most levels past the first take two, so the good parts need trips of their own. Every level has to be felt in flight or save a wait. A small percentage is not a level.
+**Balance.** All upgrades cost 1515 Insight and missions pay 1357. Samples pay the rest: 10 for a new material, 5 for each one after. Mission samples bring one unit of a material; most levels past the first take two, so the good parts need trips of their own. Every level has to be felt in flight or save a wait. A small percentage is not a level. Early parts are cheap (5–35), and the price follows how much a part helps.
+
+**Downsides.** Every upgrade costs a little in flight: weight, and hover power for electronics that run in the air, drag or gust push for parts that stick out. All are small beside the gain, and the workshop lists them after it (`statChanges`). With every heavy part and stock blades, Ginny still lifts the heaviest load (`winchLoad.test.ts`).
 
 ## The next upgrade
 
@@ -32,7 +34,7 @@ When Percy is driving and no mission is open, the mission card reads **Free flyi
 The game rules refuse these, not only the window (`buyCheck`):
 
 - While the current mission needs a tool that is not fitted, nothing else is for sale. The workshop says which tool, and lists it first.
-- A buy that would leave too little Insight for a coming tool on offer (counting what the missions before it pay), or use up its material, is refused with "Save up for the …".
+- A buy that would leave too little Insight for a coming tool (counting what the missions before it pay), or use up its material, is refused with "Save up for the …". This counts tools on offer and any a mission within the next 3 needs (`workshopTuning.toolMissionsAhead`), even before they are on offer.
 
 So the Drill sampler can always be bought with the Insight Martian blueberries pays (30).
 
@@ -44,15 +46,15 @@ Percy's arm takes `campaignTuning.installSeconds` of real time at the normal clo
 
 **Software** (`software` in `upgrades.json`; the Long-range scanner is the only one) goes over the radio instead: `campaignTuning.uploadSeconds`, about as long as a part with the arm's reach. The arm stays put and Percy keeps driving.
 
-**The window.** Three tabs: Upgrades, Ginny (the numbers, equipment and fitted lines, only to read) and Resources. Upgrades is one list with the picked upgrade's details beside it: before-and-after numbers, cost, and where to find what is missing. Ready to fit is on top, in the order it had when the window opened. Below it, Still to collect for: the rest, the nearest to done first (`src/game/workshopShelves.ts`). The bottom bar shows what the arm is doing, or the solar panel's dust and the offer to clean it.
+**The window.** Three tabs: Upgrades, Resources and Ginny (the numbers, equipment and fitted lines, only to read). Upgrades is one list with the picked upgrade's details beside it: before-and-after numbers, cost, and where to find what is missing. Ready to fit is on top, in the order it had when the window opened. Below it, Still to collect for: the rest, the nearest to done first (`src/game/workshopShelves.ts`). The bottom bar shows what the arm is doing, or the solar panel's dust and the offer to clean it.
 
-It works the same on both devices (`src/scene/windowControls.ts`), as does the Resources window: up and down pick a row, and every action has a button of its own, printed on it. Nothing needs a highlight moved to it.
+It works the same on both devices (`src/scene/windowControls.ts`), as do the Resources window and the mission log: up and down pick a row, and every action has a button of its own, printed on it. Nothing needs a highlight moved to it.
 
 | | Keyboard | Gamepad |
 | --- | --- | --- |
 | Pick | ↑ ↓ or W S, or click | D-pad or left stick |
 | Install, or cancel the one waiting | Enter | ✕ |
-| Clean the panel on Ginny, switch Store and Field journal in Resources | C | △ |
+| Clean the panel on Ginny | C | △ |
 | Discard one unit (Resources) | F | □ |
 | Change tab | Q E | L1 R1 |
 | Scroll the details | Mouse wheel | Right stick |
@@ -62,13 +64,13 @@ A battery part comes charged: its watt-hours are added to the charge when it is 
 
 ## Rules
 
-- **Most levels stack.** Battery parts add watt-hours; mass is the brake. Cell parts add panel peak, charge parts add Percy charge rate. Rotor levels multiply.
-- **Highest wins** for targets: zoom (stock 1×, then 4× and 8×), store slots, scanner range, landing speed, and the sample box extra. Ginny carries 1 sample, 2 with the drill, plus 1 or 2 with a sample box: 4 at most.
-- **Thrust keeps up with weight.** Steeper blades come early and need only Insight. A typical early loadout stays above stock thrust to weight.
+- **Most levels stack.** Battery parts add watt-hours; mass is the brake. Cell parts add panel peak, the Charge converter adds Percy charge rate. Rotor levels multiply.
+- **Highest wins** for targets: zoom (stock 1×, 4× with the Telephoto lens), scanner range, landing speed and the sample box. Ginny carries 1 sample, 2 with the Bigger sample box, 4 with the Double.
+- **Thrust keeps up with weight.** Efficient blades add 22% and come at the butte. A typical early loadout stays above stock thrust to weight.
 
 ## Legs
 
-Stock legs break at a 3 m/s vertical touchdown (`flightTuning.hardLandingSpeed`). **Thicker legs** raise it to 5 m/s, with light shock damping. **Sturdy legs** raise it to 7 m/s, add strong damping, and their wide pads take 85% of the horizontal speed on the first touch and stop what is left within centimetres. Damped legs kill the bounce and the slide but leave Ginny free to rock down flat: with a foot down and no power held the rotor eases off, so a landing at an angle is level in under a second. Fitted together, Sturdy's 7 m/s wins and the damping adds. The airframe's break-up speed rises with the legs, so they stay the weak point. The altitude readout turns orange low down when sinking faster than 70% of the fitted legs' speed (`legTuning`). There is no separate safe-touchdown speed: any landing under the limit is fine. In assisted flight every leg is steadied against tipping over with a foot down (`legTuning.assistedTipDamping`), and after a firm touchdown with no power held the rotor eases off, so a bounce or a little drift does not end on its side.
+Stock legs break at a 3 m/s vertical touchdown (`flightTuning.hardLandingSpeed`). **Sturdy legs** raise it to 7 m/s, add strong damping, and their wide pads take 85% of the horizontal speed on the first touch and stop what is left within centimetres. Damped legs kill the bounce and the slide but leave Ginny free to rock down flat: with a foot down and no power held the rotor eases off, so a landing at an angle is level in under a second. The airframe's break-up speed rises with the legs, so they stay the weak point. The altitude readout turns orange low down when sinking faster than 70% of the fitted legs' speed (`legTuning`). There is no separate safe-touchdown speed: any landing under the limit is fine. In assisted flight every leg is steadied against tipping over with a foot down (`legTuning.assistedTipDamping`), and after a firm touchdown with no power held the rotor eases off, so a bounce or a little drift does not end on its side.
 
 ## Resource scanner
 
@@ -86,49 +88,41 @@ Hold **J**, the right mouse button or the gamepad's left stick pressed in for up
 
 ## Built list
 
-| Line | Upgrade | id | Cost | Materials | Opens after | What the card says |
-| --- | --- | --- | --- | --- | --- | --- |
-| Sampling tools | Sample scoop | `scoop-1` | 10 |  | start | Land and press F to scoop loose material. Land on Percy's pad to unload. |
-|  | Drill sampler | `sampler-1` | 30 | 1 hematite spherules | `butte-lookout` | Drills rock and ice, landed or from a low hover. The box holds one more sample. |
-| Sample box | Bigger sample box | `sample-box-1` | 20 |  | `basalt-sand` | Carries 1 extra sample each trip. |
-|  | Double sample box | `sample-box-2` | 30 | 1 basalt sand, 1 meteoric iron | `the-gate` | Carries 2 extra samples each trip: 4 at once with the drill. |
-| Scanner | Resource scanner | `scanner-1` | 5 |  | `ventifacts` | Press G to scan within 100 m. Follow Percy's clues to unknown deposits. Known materials show their names and colours. |
-|  | Long-range scanner | `scanner-2` | 45 |  | `ripples` | Scan 200 m. With the spectrometer fitted, spot unfamiliar deposits without waiting for a clue. |
-| Camera | Telephoto lens | `camera-tele` | 22 | 1 impact glass | `spherule-patch` | Zooms to 4×, so mission photos count from 4 times as far away. |
-|  | Long lens | `camera-2` | 45 | 1 impact glass, 1 carbonate | `shore-hill` | Zooms to 8×, so mission photos count from 8 times as far away. |
-| Spectrometer | Spectrometer | `spectrometer` | 45 |  | `quarry-floor` | Reads what a rock is made of: land beside it and press P. |
-| Winch | Winch | `winch-1` | 35 | 1 magnetite sand | `ripples` | Hold B to lower a load on a 12 m line. Let go to wind it in. |
-| Light | Landing light | `light-1` | 50 | 1 opal | `percy-stair` | Press L to light the ground. Needed in caves and at night. |
-| Radar | Ground radar | `radar-1` | 75 |  | `sinter-texture` | The radar switches on automatically when Ginny flies low and slow. Ice shows as a bright band and hollows as dark arches. |
-| Battery | Backup cell | `backup-cell` | 15 |  | start | Adds 2 Wh of battery capacity. |
-|  | Extra battery pack | `battery-pack` | 18 | 2 basalt sand | `basalt-sand` | A basalt fibre case holds spare cells from Earth. Adds 3 Wh for 25% more flight time on the stock battery. |
-|  | Dense cells | `battery-dense` | 50 | 2 hematite spherules | `quarry-floor` | Adds 5 Wh in a small pack. |
-|  | Lithium-sulfur pack | `battery-solid` | 165 | 2 sulfur, 1 water ice | `dim-eye` | Adds 8 Wh. Percy uses purified water to coat the electrodes and dries them before assembly. |
-| Solar panel | Wider cells | `solar-wide` | 40 | 2 impact glass | `quarry-floor` | Adds 8 W of solar power, for charging far from Percy. |
-|  | Layered cells | `solar-tandem` | 125 | 2 opal | `olivine-sand` | Silica protects stacked cells from Earth. Adds 16 W for three times the stock panel power with Wider cells. |
-| Pad charger | Charge lead | `charge-lead` | 40 |  | `ripples` | A spare high-current cable doubles charging speed on the pad. |
-|  | Charge converter | `charge-converter` | 80 | 2 magnetite sand, 1 clay | `stair-scout` | Percy charges Ginny twice as fast again. |
-| Panel coat | Dust-shedding coat | `coating-1` | 25 | 1 clay | `quarry-floor` | Dust builds up on the panel at a third of the speed. |
-| Rotors | Steeper blades | `blade-pitch` | 20 |  | `route-bend` | 15% more thrust: faster climbs, and room for heavier parts. |
-|  | Efficient blades | `rotors-1` | 45 | 1 basalt sand, 1 olivine sand | `butte-lookout` | Polished basalt composite blades cut hover power by 18%. |
-|  | Stronger motors | `rotors-motors` | 75 | 2 magnetite sand, 1 hematite spherules | `delta-front` | 12% more thrust for 15% less hover power. |
-|  | Composite blades | `rotors-carbon` | 150 | 1 carbonate, 2 basalt sand, 1 impact glass | `polygons` | Glass and basalt fibres on magnesium hubs give 15% more thrust for 15% less hover power. |
-| Body | Smooth fairing | `fairing-1` | 30 | 2 impact glass | `float-rock` | Cuts drag by 28%: a higher top speed for the same power. |
-| Boost | Boost motors | `boost-1` | 40 | 1 pallasite | `meteorite` | Hold J or the right mouse button for 5 s of extra power. It drains the battery fast. |
-| Wind control | Gust damper | `gyro-1` | 40 | 1 meteoric iron | `wall-strata` | A stabilising flywheel cuts wind drift by more than half. |
-| Legs | Thicker legs | `legs-thick` | 18 | 1 basalt sand | `route-bend` | Raises the safe landing speed from 3 to 5 m/s. |
-|  | Sturdy legs | `legs-1` | 35 | 1 meteoric iron | `rounded-pebbles` | Raises the safe landing speed to 7 m/s, and wide pads stop a sideways slide. |
-| Radio | Bigger mast | `antenna-mast` | 15 | 1 impact glass | `spherule-patch` | Extends radio range by 1,250 m, so files can be sent from much further out. |
-|  | Stronger transmitter | `antenna-power` | 70 | 1 magnetite sand | `gypsum-veins` | A new power converter triples file speed and keeps the link fast further out. |
-| Percy's store | Sample rack | `rack-1` | 20 | 2 basalt sand | `butte-lookout` | Percy's store holds 16 units instead of 8. |
+| Line | Upgrade | id | Cost | Materials | Opens after | Downsides | What the card says |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Sampling tools | Sample scoop | `scoop-1` | 10 |  | start | 10 g | Land and press F to scoop loose material. Land on Percy's pad to unload. |
+|  | Drill sampler | `sampler-1` | 30 | 1 hematite spherules | `hematite-nodules` | 30 g | Drills rock and ice, landed or from a low hover. |
+| Sample box | Bigger sample box | `sample-box-1` | 20 |  | `rounded-pebbles` | 5 g | Carries 2 samples each trip. |
+|  | Double sample box | `sample-box-2` | 45 | 1 basalt sand, 1 meteoric iron | `the-gate` | 10 g, 2% more drag | Carries 4 samples each trip. |
+| Scanner | Resource scanner | `scanner-1` | 5 |  | `ventifacts` | 5 g | Press G to scan within 100 m. Follow Percy's clues to unknown deposits. Known materials show their names and colours. |
+|  | Long-range scanner | `scanner-2` | 40 |  | `shore-hill` | 2% more hover power | Scan 200 m. With the spectrometer fitted, spot unfamiliar deposits without waiting for a clue. The stronger signal draws a little power. |
+| Camera | Telephoto lens | `camera-tele` | 15 | 1 impact glass | `spherule-patch` | 5 g | Zooms to 4×, so mission photos count from 4 times as far away. |
+| Spectrometer | Spectrometer | `spectrometer` | 45 |  | `quarry-floor` | 20 g | Reads what a rock is made of: land beside it and press P. |
+| Light | Landing light | `light-1` | 40 | 1 opal | `percy-stair` | 10 g | Press L to light the ground. Needed in caves and at night. |
+| Radar | Ground radar | `radar-1` | 80 |  | `sinter-texture` | 30 g | The radar switches on automatically when Ginny flies low and slow. Ice shows as a bright band and hollows as dark arches. |
+| Winch | Winch | `winch-1` | 35 | 1 magnetite sand | `ripples` | 15 g | Hold B to lower a load on a 12 m line. Let go to wind it in. |
+| Battery | Extra battery pack | `battery-pack` | 25 | 2 basalt sand | `basalt-sand` | 15 g | Adds 5 Wh, half as much again as the stock battery. A basalt fibre case holds spare cells from Earth. |
+|  | Lithium-sulfur pack | `battery-solid` | 260 | 2 sulfur, 1 water ice | `dim-eye` | 40 g | Adds 10 Wh. Percy uses purified water to coat the electrodes and dries them before assembly. |
+| Solar panel | Wider cells | `solar-wide` | 35 | 2 impact glass | `spherule-patch` | 8 g, 4% more drag, 5% more gust push | Adds 8 W of solar power, for charging far from Percy. Percy packed spare cells, and impact glass makes their cover. The bigger panel catches more air. |
+|  | Layered cells | `solar-tandem` | 150 | 2 opal | `sinter-texture` | 10 g | Silica protects stacked cells from Earth. Adds 16 W for three times the stock panel power with Wider cells. |
+| Pad charger | Charge converter | `charge-converter` | 80 | 2 magnetite sand, 1 clay | `delta-front` | 10 g | Percy charges Ginny four times as fast on the pad. |
+| Rotors | Efficient blades | `rotors-1` | 50 | 1 basalt sand, 1 olivine sand | `butte-lookout` | 15 g | Polished basalt composite blades, set steeper, give 22% more thrust and cut hover power by 18%. |
+|  | Stronger motors | `rotors-motors` | 100 | 2 magnetite sand, 1 hematite spherules | `stair-scout` | 30 g | 12% more thrust for 15% less hover power, for a little more weight. |
+|  | Composite blades | `rotors-carbon` | 210 | 1 carbonate, 2 basalt sand, 1 impact glass | `olivine-sand` | 10 g, 8% more gust push | Glass and basalt fibres on magnesium hubs give 15% more thrust for 15% less hover power. The broad blades catch more wind. |
+| Boost | Boost motors | `boost-1` | 80 | 1 pallasite | `meteorite` | 20 g | Hold J or the right mouse button for 5 s of extra power. It drains the battery fast. |
+| Body | Smooth fairing | `fairing-1` | 25 | 2 basalt sand | `route-bend` | 10 g | Cuts drag by 28%: a higher top speed for the same power. The thin shell is woven from basalt fibre. |
+| Wind control | Gust damper | `gyro-1` | 35 | 1 meteoric iron | `wall-strata` | 20 g, 3% more hover power | A spinning flywheel cuts wind drift by more than half. Its motor draws a little power. |
+| Legs | Sturdy legs | `legs-1` | 30 | 1 meteoric iron | `float-rock` | 25 g, 4% more drag | Raises the safe landing speed from 3 to 7 m/s, and wide pads stop a sideways slide. |
+| Radio | Bigger mast | `antenna-mast` | 20 | 1 impact glass | `butte-lookout` | 10 g, 3% more drag | Extends radio range by 1,250 m, so files can be sent from much further out. |
+|  | Stronger transmitter | `antenna-power` | 50 | 1 magnetite sand | `canyon-section` | 10 g, 2% more hover power | Triples file speed and keeps the link fast further out. It draws a little power in flight. |
 
-Stock pack 10 Wh, panel 14 W, Percy charge 10 W, radio 280 m. Every battery part together gives 28 Wh, every cell part 38 W, every charge part 40 W. The mast reaches 1530 m and covers the climb from the relay ridge, including the height difference. The 4 MB summit panorama takes under four game hours to send with the mast, under one with the transmitter fitted as well. With stock radio, descend to send.
+Stock pack 10 Wh, panel 14 W, Percy charge 10 W, radio 280 m. Both battery parts together give 25 Wh, both cell parts 38 W, the Charge converter 40 W. The three ways to charge faster are spread out: Wider cells on the flats, the Charge converter at the delta, Layered cells at the hot springs. The mast reaches 1530 m and covers the climb from the relay ridge, including the height difference. The 4 MB summit panorama takes under four game hours to send with the mast, under one with the transmitter fitted as well. With stock radio, descend to send.
 
-**Models.** Every upgrade with something to bolt on has its own model, made by `scripts/generate-upgrades.py`: Ginny's in `ginny_parts.glb`, named by upgrade id and modelled where they sit, and the Sample rack's eight tubes on Percy's deck. `src/scene/upgradeParts.ts` fits them; panel parts hang on the solar panel and leg parts on the legs, so they break off together. The Long lens takes the Telephoto lens's place. Efficient and Composite blades are paint, the Dust-shedding coat is a sheen on the cells, and the Long-range scanner is only a program. Nothing may hang under the belly's charge socket.
+**Models.** Every upgrade with something to bolt on has its own model, made by `scripts/generate-upgrades.py`: Ginny's in `ginny_parts.glb`, named by upgrade id and modelled where they sit. `src/scene/upgradeParts.ts` fits them; panel parts hang on the solar panel and leg parts on the legs, so they break off together. Efficient blades use the pitch links modelled as `blade-pitch`. Composite blades are paint, and the Long-range scanner is only a program. Nothing may hang under the belly's charge socket.
 
 Heavier loadouts raise the rotor speed needed to hover. The hands-off rotor limit stays at 90% until that is too little to hover, then rises just enough (`hoverRotorCap`). Full thrust stays the same.
 
-A stock pack cruises about 1.15 km. Extra battery pack, Dense cells and Stronger motors cruise about 2 km (`upgrades.test.ts`).
+A stock pack cruises about 1.15 km. Extra battery pack and Efficient blades cruise about 2 km (`upgrades.test.ts`).
 
 ## Required purchases on the main path
 

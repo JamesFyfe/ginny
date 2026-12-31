@@ -802,11 +802,11 @@ describe("Percy's finds", () => {
       absSeconds: at(1, 7),
       rover: { distance: d[2], stop: 2, science: scienceFrom(2) },
       missions: createCampaign().missions.map((m) => ({ ...m, status: 'complete' as const })),
-      store: { clay: 8 },
+      store: { clay: 16 },
     }
     const after = waitSeconds(campaign, sol, 1000)
     expect(after.finds).toContain('olivine-sand')
-    expect(after.store).toEqual({ clay: 8 })
+    expect(after.store).toEqual({ clay: 16 })
   })
 
   it('records the tone on the campaign over a sleep into the hot springs', () => {

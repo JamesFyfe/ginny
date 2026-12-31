@@ -68,7 +68,6 @@ import { animateChargeArm, createChargeArm, type ChargeArm } from './chargeArm.t
 import { poseChassis, rigChassis, type Chassis, type ChassisDrive } from './roverChassis.ts'
 import { animateDeckPad, fitDeckPad, type DeckPad } from './deckPad.ts'
 import { fitDeployArm, type DeployArm } from './deployArm.ts'
-import { animateSampleRack, fitSampleRack } from './sampleRack.ts'
 import { markCraftShadows } from './craftShadows.ts'
 import { drawTogether, type DrawnTogether } from './drawTogether.ts'
 import { heldObjects, joinRigid } from './joinRigid.ts'
@@ -77,11 +76,9 @@ import { reportLoading } from '../state/loading.ts'
 
 const perseveranceUrl = modelUrl(modelFiles.perseverance)
 const deckPadUrl = modelUrl(modelFiles.deckPad)
-const sampleRackUrl = modelUrl(modelFiles.sampleRack)
 const ginnyPartsUrl = modelUrl(modelFiles.ginnyParts)
 useGLTF.preload(perseveranceUrl)
 useGLTF.preload(deckPadUrl)
-useGLTF.preload(sampleRackUrl)
 useGLTF.preload(ginnyPartsUrl)
 
 /**
@@ -98,12 +95,11 @@ useGLTF.preload(ginnyPartsUrl)
 export function Rover() {
   const { scene } = useGLTF(perseveranceUrl)
   const { scene: padParts } = useGLTF(deckPadUrl)
-  const { scene: rackParts } = useGLTF(sampleRackUrl)
   const { scene: ginnyParts } = useGLTF(ginnyPartsUrl)
   useEffect(() => reportLoading('percy'), [])
   const world = useThree((state) => state.scene)
   const together = useRef<DrawnTogether | null>(null)
-  const rig = useMemo(() => rigFor(scene, padParts, rackParts), [scene, padParts, rackParts])
+  const rig = useMemo(() => rigFor(scene, padParts), [scene, padParts])
   useLayoutEffect(() => {
     markCraftShadows(scene, shadowLayers.percy)
     const drawn = drawTogether(scene, { layer: shadowLayers.percy, shadowLayer: shadowLayers.percyShadow, reach: percyPartsReach })
@@ -313,8 +309,6 @@ type Rig = {
   deckPad: DeckPad
   /** The arm under the belly that set Ginny down, folded away since (deployArm.ts). */
   deployArm: DeployArm
-  /** The Sample rack upgrade on the deck (sampleRack.ts). */
-  sampleRack: Object3D
   mast: Mast | null
   /** The dust a storm leaves on all of it. */
   coat: DustCoat
@@ -327,7 +321,7 @@ type Rig = {
   slipCarry: { value: number }
 }
 
-function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
+function rigFor(root: Object3D, padParts: Object3D): Rig {
   const cached = root.userData.percyRig as Rig | undefined
   if (cached) return cached
   root.updateMatrixWorld(true)
@@ -346,7 +340,6 @@ function rigFor(root: Object3D, padParts: Object3D, rackParts: Object3D): Rig {
     // Ginny's landing pad on the rear deck.
     deckPad: fitDeckPad(root, padParts),
     deployArm: fitDeployArm(root),
-    sampleRack: fitSampleRack(root, rackParts),
     mast: rigMast(root),
     coat: createDustCoat(root, stormLook.coat.percy),
     antenna: rigAntenna(root),
@@ -577,7 +570,6 @@ function animate(rig: Rig, dt: number, time: number) {
   else ledFx.group.visible = false
   animateChargeArm(rig.chargeArm, rig.root, dt, time)
   animateDeckPad(rig.deckPad, dt)
-  animateSampleRack(rig.sampleRack)
   rig.coat.amount.value = stormCoat(useCampaign.getState().live.storms, useCampaign.getState().live.absSeconds)
   if (rig.mast) animateMast(rig, rig.mast, dt, time)
   if (rig.antenna) animateAntenna(rig, rig.antenna, dt, time)

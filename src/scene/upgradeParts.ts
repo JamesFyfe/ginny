@@ -27,11 +27,9 @@ export const upgradeLook = {
   rotors2: { color: '#f2c14e', tipScale: 1.05 },
   /** Composite blades: nearly black. */
   rotorsCarbon: { color: '#1d1f23' },
-  /** Dust-shedding coat: a violet sheen on the cells. */
-  coating: { color: '#5a4f9a', amount: 0.35 },
   /** Where each leg part's middle sits, as a share of the way from hip to foot. */
-  legs: { fairing: 0.22, thick: 0.54, sturdy: 0.6, padHeight: 0.008 },
-  /** Paint and blade tips change over this share of the install, and Percy's Sample rack grows in. */
+  legs: { fairing: 0.22, sturdy: 0.6, padHeight: 0.008 },
+  /** Paint and blade tips change over this share of the install. */
   growFrom: 0.3,
   growTo: 0.85,
 } as const
@@ -55,7 +53,7 @@ const sampleArmLook = {
 /** Upgrades whose parts sit on Ginny as modelled, and what they hang on. */
 const seats = {
   attach_battery: [
-    'battery-pack', 'battery-dense', 'battery-solid', 'backup-cell', 'charge-lead', 'charge-converter', 'camera-tele', 'camera-2',
+    'battery-pack', 'battery-solid', 'charge-converter', 'camera-tele',
     'scanner-1', 'spectrometer', 'light-1', 'winch-1', 'radar-1', 'sample-box-1', 'sample-box-2', 'fairing-1', 'rotors-motors', 'boost-1',
   ],
   panel: ['solar-wide', 'solar-tandem', 'antenna-mast', 'antenna-power', 'gyro-1'],
@@ -67,7 +65,6 @@ export const cellMaterials: ReadonlySet<string> = new Set(['chopper_sp', 'part_c
 const efficientColor = new Color(upgradeLook.rotors.color)
 const rotors2Color = new Color(upgradeLook.rotors2.color)
 const carbonColor = new Color(upgradeLook.rotorsCarbon.color)
-const coatingColor = new Color(upgradeLook.coating.color)
 
 /** Parts keyed here never grow in: hardware already on the craft. */
 export const fixedParts = 'fixed'
@@ -92,7 +89,7 @@ export type FittedUpgrades = {
 export type CarriedPart = { object: Object3D; middle: Vector3; size: number; seat: Vector3 | null; kept: boolean }
 
 /** Parts whose upgrade goes by another name in the model. */
-const carriedNames: Record<string, string> = { 'scoop-1': 'scoop-1_knob', 'sampler-1': 'sampler-1_head' }
+const carriedNames: Record<string, string> = { 'scoop-1': 'scoop-1_knob', 'sampler-1': 'sampler-1_head', 'rotors-1': 'blade-pitch' }
 const partBox = new Box3()
 
 /** What the gripper carries for an upgrade, or null when there is nothing to bolt on. */
@@ -379,9 +376,7 @@ export function fitUpgrades(
   const body = model.getObjectByName('attach_battery')
   const panel = model.getObjectByName('solar_panel')
   if (rest && body && panel) {
-    // The Long lens takes the Telephoto's place in the clamp.
-    const replaced = (id: string) => id === 'camera-tele' && has('camera-2')
-    for (const id of seats.attach_battery) if (has(id) && !replaced(id)) seat(id, id, body, rest.body)
+    for (const id of seats.attach_battery) if (has(id)) seat(id, id, body, rest.body)
     const onPanel = seats.panel.some(has) ? frameOn(panel, rest.onPanel) : null
     for (const id of seats.panel) {
       if (!onPanel || !has(id)) continue
@@ -391,10 +386,11 @@ export function fitUpgrades(
       if (id === 'gyro-1') spinners.push(seat(id, 'gyro-1_wheel', onPanel, rest.panel))
     }
   }
-  if (has('blade-pitch')) {
+  // Efficient blades are set steeper: new pitch links on the hub, besides the paint.
+  if (has('rotors-1')) {
     for (const rotor of rotors) {
       if (!rotor) continue
-      const links = keep('blade-pitch', copyOf('blade-pitch'))
+      const links = keep('rotors-1', copyOf('blade-pitch'))
       frameOn(rotor, rotorFrame(model, rotor)).add(links)
     }
   }
@@ -426,7 +422,7 @@ export function fitUpgrades(
     }
     arm = { anchor: sampleAnchor, pivot, sections, tip, bit, carry: { value: 0 } }
   }
-  if (has('legs-thick') || has('legs-1') || has('fairing-1')) {
+  if (has('legs-1') || has('fairing-1')) {
     model.updateMatrixWorld(true)
     const modelInverse = new Matrix4().copy(model.matrixWorld).invert()
     const { legs } = upgradeLook
@@ -444,7 +440,6 @@ export function fitUpgrades(
         hang(leg, keep(upgrade, copyOf(name)), legPoint, legQuat)
       }
       if (has('fairing-1')) onStrut('fairing-1', 'fairing-1_leg', legs.fairing)
-      if (has('legs-thick')) onStrut('legs-thick', 'legs-thick', legs.thick)
       if (has('legs-1')) {
         onStrut('legs-1', 'legs-1', legs.sturdy)
         // The pad lies flat under the foot.
@@ -483,19 +478,6 @@ export function fitUpgrades(
       mesh.material = Array.isArray(original) ? original.map(tint) : tint(original)
       swapped.push({ mesh, original })
     }
-  }
-  if (owned.has('coating-1')) {
-    model.getObjectByName('solar_panel')?.traverse((child) => {
-      if (!(child instanceof Mesh) || Array.isArray(child.material)) return
-      const original = child.material as Material
-      if (!cellMaterials.has(original.name)) return
-      const copy = original.clone() as MeshStandardMaterial
-      if (copy.color instanceof Color) copy.color.lerp(coatingColor, upgradeLook.coating.amount)
-      if ('roughness' in copy) copy.roughness = Math.max(0.12, copy.roughness * 0.5)
-      if ('metalness' in copy) copy.metalness = Math.min(1, copy.metalness + 0.25)
-      child.material = copy
-      swapped.push({ mesh: child, original })
-    })
   }
 
   return {

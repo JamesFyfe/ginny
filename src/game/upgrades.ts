@@ -2,8 +2,7 @@
  * Upgrades the rover's arm installs, and the configs they derive.
  * Effects in upgrades.json are either added amounts (capacity, panel, charge,
  * radio range: owned parts add together), scales (multiplied together), added
- * mass (summed), or on/off flags and a few highest-owned targets (zoom, carry,
- * store slots).
+ * mass (summed), or on/off flags and a few highest-owned targets (zoom, carry).
  *
  * Every part is one line of levels, fitted in order (upgradeLines names them), and the
  * workshop shows the next level of each. A level opens once its `after` mission is
@@ -12,15 +11,14 @@
  */
 
 import upgradesJson from '../content/upgrades.json'
-import { campaignTuning, dustTuning } from '../config/campaign.ts'
+import { campaignTuning } from '../config/campaign.ts'
 import { powerTuning } from '../config/power.ts'
-import { storeTuning } from '../config/deposits.ts'
 import { radioTuning, type RadioConfig } from '../config/radio.ts'
 import { cameraTuning, flightTuning } from '../config/tuning.ts'
 import { workshopTuning } from '../config/workshop.ts'
 import type { Campaign } from './campaign.ts'
-import type { DustConfig } from './dust.ts'
 import { hoverRotorCap, levelTiltLimit, type FlightConfig } from './flight.ts'
+import { materialFound, type MaterialHistory } from './lab.ts'
 import type { BatteryConfig } from './power.ts'
 import { formatCounts, materialById, type MaterialCounts } from './materials.ts'
 import { missions, type InstrumentKind, type MissionDef, type SampleTool } from './mission.ts'
@@ -39,14 +37,12 @@ export const upgradeParts = [
   'battery',
   'solar',
   'chargeLink',
-  'coating',
   'rotors',
   'boost',
   'fairing',
   'gyro',
   'legs',
   'antenna',
-  'rack',
 ] as const
 
 export type UpgradePart = (typeof upgradeParts)[number]
@@ -64,14 +60,12 @@ export const upgradeLines: Record<UpgradePart, string> = {
   battery: 'Battery',
   solar: 'Solar panel',
   chargeLink: 'Pad charger',
-  coating: 'Panel coat',
   rotors: 'Rotors',
   boost: 'Boost',
   fairing: 'Body',
   gyro: 'Wind control',
   legs: 'Legs',
   antenna: 'Radio',
-  rack: "Percy's store",
 }
 
 export type UpgradeEffects = {
@@ -103,8 +97,6 @@ export type UpgradeEffects = {
   touchdownBrake?: number
   /** Multiplies the craft's drag in the air: lower is faster at the same tilt. */
   dragScale?: number
-  /** Multiplies how fast rotor wash coats the solar panel. */
-  dustRateScale?: number
   /** Multiplies how much of the wind pushes the craft. */
   windScale?: number
   /** 1: the landing light is fitted (toggle with L). */
@@ -115,20 +107,16 @@ export type UpgradeEffects = {
   scoop?: number
   /** Samples Ginny can carry at once, target. Default 1. */
   carryCapacity?: number
-  /** Samples Ginny can carry on top of carryCapacity, target: the highest owned box wins. */
-  extraSamples?: number
   /** 1: the spectrometer is fitted. */
   spectrometer?: number
   /** 1: the ground radar is fitted. */
   radar?: number
   /** 1: the winch is fitted, so cargo can be carried on a line. */
   winch?: number
-  /** The onboard camera's top zoom, target (Telephoto lens, Long lens). Default cameraTuning.zoomStockMax. */
+  /** The onboard camera's top zoom, target (Telephoto lens). Default cameraTuning.zoomStockMax. */
   maxZoom?: number
   /** 1: the mineral filter is fitted: the onboard camera outlines deposits in range, by material. */
   mineralFilter?: number
-  /** Units Percy's store holds, target. Default storeTuning.baseSlots. */
-  storeSlots?: number
   /** Resource scanner reach, m, target: the highest owned tier wins. 0 or absent: no scanner. */
   scanRange?: number
   /** How long a burst of the Boost motors lasts, s, target: the highest owned wins. 0 or absent: none. */
@@ -194,19 +182,16 @@ const effectKeys = [
   'legDamping',
   'touchdownBrake',
   'dragScale',
-  'dustRateScale',
   'windScale',
   'landingLight',
   'drill',
   'scoop',
   'carryCapacity',
-  'extraSamples',
   'spectrometer',
   'radar',
   'winch',
   'maxZoom',
   'mineralFilter',
-  'storeSlots',
   'scanRange',
   'boostSeconds',
 ] as const satisfies readonly (keyof UpgradeEffects)[]
@@ -218,7 +203,6 @@ const scaleKeys = [
   'thrustScale',
   'legStrengthScale',
   'dragScale',
-  'dustRateScale',
   'windScale',
 ] as const satisfies readonly (keyof UpgradeEffects)[]
 
@@ -367,6 +351,14 @@ const retiredParts: Readonly<Record<string, number>> = {
   'rack-2': 40,
   'battery-deep': 90,
   'heater-1': 60,
+  'backup-cell': 15,
+  'battery-dense': 50,
+  'legs-thick': 18,
+  'camera-2': 45,
+  'blade-pitch': 20,
+  'charge-lead': 40,
+  'coating-1': 25,
+  'rack-1': 20,
 }
 
 /** A save's parts under today's ids, and the Insight to hand back for those that are gone. */
@@ -384,8 +376,8 @@ export function isOwned(campaign: Pick<Campaign, 'owned'>, id: string): boolean 
   return campaign.owned.includes(id)
 }
 
-/** What the offers depend on: which missions are done, and what is fitted. */
-export type OfferState = Pick<Campaign, 'missions' | 'owned'>
+/** What the offers depend on: which missions are done, what is fitted, and which materials have come in. */
+export type OfferState = Pick<Campaign, 'missions' | 'owned'> & MaterialHistory
 
 /** What a purchase depends on as well: Insight and Percy's store. */
 export type ShopState = OfferState & Pick<Campaign, 'insight' | 'store'>
@@ -412,14 +404,21 @@ function pathAhead(campaign: Pick<Campaign, 'missions'>): MissionDef[] {
 /** Every offer asks for the path, and mission states are never mutated, so keep it per list. */
 const pathCache = new WeakMap<Campaign['missions'], MissionDef[]>()
 
+/** Percy has had at least one unit of everything `def` takes, even if it is used up by now. */
+export function materialsFound(campaign: MaterialHistory, def: UpgradeDef): boolean {
+  return Object.keys(def.materials ?? {}).every((id) => materialFound(campaign, id))
+}
+
 /**
- * On offer: its `after` mission is complete. A tool that the current mission or one of
- * the next few needs is on offer whatever it says, so the player can save up.
+ * On offer: its `after` mission is complete, and Percy has had each material it takes.
+ * A tool the current mission needs does not wait for `after`. Until a tool is on offer
+ * the workshop only keeps its price back (toolKeptFor).
  */
 export function isOffered(campaign: OfferState, def: UpgradeDef): boolean {
   if (isOwned(campaign, def.id)) return true
-  const soon = pathAhead(campaign).slice(0, workshopTuning.toolMissionsAhead + 1)
-  if (soon.some((mission) => missionTools(mission).includes(def.id))) return true
+  if (!materialsFound(campaign, def)) return false
+  const current = pathAhead(campaign)[0]
+  if (current && missionTools(current).includes(def.id)) return true
   return def.after === undefined || missionDone(campaign, def.after)
 }
 
@@ -459,7 +458,8 @@ export function availableUpgrades(campaign: OfferState, defs: readonly UpgradeDe
 
 /** Upgrades the workshop offers in `after` that it did not in `before`. */
 export function newlyOffered(before: OfferState, after: OfferState, defs: readonly UpgradeDef[] = upgrades): UpgradeDef[] {
-  if (before.missions === after.missions && before.owned === after.owned) return []
+  const same: (keyof OfferState)[] = ['missions', 'owned', 'store', 'analysed', 'depositsAnalysed', 'finds']
+  if (same.every((key) => before[key] === after[key])) return []
   const known = new Set(availableUpgrades(before, defs).map((def) => def.id))
   return availableUpgrades(after, defs).filter((def) => !known.has(def.id) && !isOwned(before, def.id))
 }
@@ -490,7 +490,8 @@ export function neededTool(campaign: OfferState, defs: readonly UpgradeDef[] = u
   for (const id of missionTools(mission)) {
     const tool = upgradeById(id, defs)
     if (!tool || isOwned(campaign, id)) continue
-    return { tool: missingPrerequisite(campaign, tool, defs) ?? tool, mission }
+    const first = missingPrerequisite(campaign, tool, defs) ?? tool
+    if (materialsFound(campaign, first)) return { tool: first, mission }
   }
   return undefined
 }
@@ -498,7 +499,7 @@ export function neededTool(campaign: OfferState, defs: readonly UpgradeDef[] = u
 /**
  * A later mission's tool that buying `def` would put out of reach: the Insight left,
  * plus what the missions before it pay, would not cover it, or `def` would use up the
- * material it takes. Only tools already on offer count.
+ * material it takes. Counts tools on offer, and those the next few missions need.
  */
 function toolKeptFor(
   campaign: ShopState,
@@ -508,10 +509,11 @@ function toolKeptFor(
   let insight = campaign.insight - def.cost
   const store = spendMaterials(campaign.store, def)
   const counted = new Set([def.id])
-  for (const mission of pathAhead(campaign)) {
+  for (const [ahead, mission] of pathAhead(campaign).entries()) {
+    const soon = ahead <= workshopTuning.toolMissionsAhead
     for (const id of missionTools(mission)) {
       const tool = upgradeById(id, defs)
-      if (!tool || counted.has(id) || isOwned(campaign, id) || !isOffered(campaign, tool)) continue
+      if (!tool || counted.has(id) || isOwned(campaign, id) || !(soon || isOffered(campaign, tool))) continue
       counted.add(id)
       insight -= tool.cost
       if (insight < 0) return { tool, mission }
@@ -693,7 +695,6 @@ type Combined = {
   legDamping: number
   touchdownBrake: number
   dragScale: number
-  dustRateScale: number
   windScale: number
 }
 
@@ -709,7 +710,6 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     legDamping: 0,
     touchdownBrake: 0,
     dragScale: 1,
-    dustRateScale: 1,
     windScale: 1,
   }
   const add = (current: number | undefined, value: number | undefined) =>
@@ -731,7 +731,6 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     total.legDamping += effects.legDamping ?? 0
     total.touchdownBrake = Math.max(total.touchdownBrake, effects.touchdownBrake ?? 0)
     total.dragScale *= effects.dragScale ?? 1
-    total.dustRateScale *= effects.dustRateScale ?? 1
     total.windScale *= effects.windScale ?? 1
   }
   return total
@@ -826,23 +825,13 @@ export function powerFor(campaign: Pick<Campaign, 'owned'>): BatteryConfig {
   return powerConfigFor(campaign.owned)
 }
 
-/** Watts Percy's umbilical can feed, with the charge lead and converter fitted. */
+/** Watts Percy's umbilical can feed, with the Charge converter fitted. */
 export function percyChargeFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
   return campaignTuning.percyChargeWatts + (combine(owned, defs).percyChargeWatts ?? 0)
 }
 
 export function radioFor(campaign: Pick<Campaign, 'owned'>): RadioConfig {
   return radioConfigFor(campaign.owned)
-}
-
-/** Panel dust with the owned coating: it builds slower. */
-export function dustConfigFor(
-  owned: readonly string[],
-  base: DustConfig = dustTuning,
-  defs: readonly UpgradeDef[] = upgrades,
-): DustConfig {
-  const scale = combine(owned, defs).dustRateScale
-  return scale === 1 ? base : { ...base, perSecond: base.perSecond * scale }
 }
 
 /** How much of the wind the craft feels with what is owned, 1 for stock. */
@@ -872,8 +861,6 @@ export type CraftStats = {
   legDamping: number
   /** Share of the stock drag, 1 is stock. */
   drag: number
-  /** Share of the stock dust build-up, 1 is stock. */
-  dustRate: number
   /** Share of the wind's push the craft feels, 1 is stock. */
   windFelt: number
   /** Samples Ginny can carry at once. */
@@ -894,8 +881,6 @@ export type CraftStats = {
   maxZoom: number
   /** 1 with the mineral filter fitted. */
   mineralFilter: number
-  /** Units Percy's store holds. */
-  storeSlots: number
   /** Resource scanner reach, m, 0 without one. */
   scanRange: number
   /** How long a burst of the Boost motors lasts, s, 0 without them. */
@@ -924,7 +909,6 @@ export function craftStats(
     maxLandingSpeed: flight.hardLandingSpeed,
     legDamping: flight.legDamping ?? 0,
     drag: total.dragScale,
-    dustRate: total.dustRateScale,
     windFelt: total.windScale,
     carryCapacity: carryCapacityFor(owned, defs),
     drill: hasEffect(owned, 'drill', defs) ? 1 : 0,
@@ -935,7 +919,6 @@ export function craftStats(
     landingLight: hasLandingLight(owned, defs) ? 1 : 0,
     maxZoom: maxZoomFor(owned, defs),
     mineralFilter: hasMineralFilter(owned, defs) ? 1 : 0,
-    storeSlots: storeSlotsFor(owned, defs),
     scanRange: scanRangeFor(owned, defs),
     boostSeconds: boostSecondsFor(owned, defs),
   }
@@ -973,7 +956,6 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   maxLandingSpeed: { label: 'Max landing speed', better: 'higher', format: (v) => `${v.toFixed(1)} m/s`, epsilon: 0.05 },
   legDamping: { label: 'Leg shock damping', better: 'higher', format: (v) => (v > 0 ? `${Math.round(v)} /s` : 'none'), epsilon: 0.5 },
   drag: { label: 'Drag', better: 'lower', format: percent, epsilon: 0.005 },
-  dustRate: { label: 'Panel dust build-up', better: 'lower', format: percent, epsilon: 0.005 },
   windFelt: { label: 'Gust push', better: 'lower', format: percent, epsilon: 0.005 },
   carryCapacity: {
     label: 'Sample box',
@@ -989,7 +971,6 @@ export const statSpecs: Record<StatKey, StatSpec> = {
   landingLight: { label: 'Landing light', better: 'higher', format: fitted, epsilon: 0.5 },
   maxZoom: { label: 'Camera zoom', better: 'higher', format: (v) => `${+v.toFixed(1)}×`, epsilon: 0.05 },
   mineralFilter: { label: 'Mineral filter', better: 'higher', format: fitted, epsilon: 0.5 },
-  storeSlots: { label: "Percy's store", better: 'higher', format: (v) => `${v} units`, epsilon: 0.5 },
   scanRange: { label: 'Resource scanner', better: 'higher', format: (v) => (v > 0 ? formatScanRange(v) : 'none'), epsilon: 0.5 },
   boostSeconds: { label: 'Boost', better: 'higher', format: (v) => (v > 0 ? `${Math.round(v)} s` : 'none'), epsilon: 0.5 },
 }
@@ -1020,7 +1001,6 @@ const changeOrder: readonly StatKey[] = [
   'mineralFilter',
   'scanRange',
   'maxZoom',
-  'storeSlots',
   'capacityWh',
   'peakUploadKbps',
   'radioRangeMetres',
@@ -1030,7 +1010,6 @@ const changeOrder: readonly StatKey[] = [
   'legDamping',
   'thrustToWeight',
   'drag',
-  'dustRate',
   'windFelt',
   'hoverSeconds',
   'hoverPowerWatts',
@@ -1059,11 +1038,15 @@ export function statChanges(
     const spec = statSpecs[key]
     const delta = after[key] - before[key]
     if (Math.abs(delta) < spec.epsilon) continue
+    const from = spec.format(before[key])
+    const to = spec.format(after[key])
+    // Too small to show.
+    if (from === to) continue
     changes.push({
       key,
       label: spec.label,
-      from: spec.format(before[key]),
-      to: spec.format(after[key]),
+      from,
+      to,
       improves: spec.better === 'higher' ? delta > 0 : delta < 0,
     })
   }
@@ -1107,26 +1090,14 @@ export function instrumentsFor(owned: readonly string[], defs: readonly UpgradeD
   return list
 }
 
-/** Units Percy's store holds: storeTuning.baseSlots, or the highest owned target (the Sample rack). */
-export function storeSlotsFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
-  let slots: number = storeTuning.baseSlots
-  for (const id of owned) slots = Math.max(slots, upgradeById(id, defs)?.effects.storeSlots ?? 0)
-  return slots
-}
-
-/** Samples Ginny can carry at once: 1, or the highest owned target, plus the biggest sample box fitted. */
+/** Samples Ginny can carry at once: 1, or what the biggest sample box fitted holds. */
 export function carryCapacityFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
   let capacity = 1
-  let extra = 0
-  for (const id of owned) {
-    const effects = upgradeById(id, defs)?.effects
-    capacity = Math.max(capacity, effects?.carryCapacity ?? 0)
-    extra = Math.max(extra, effects?.extraSamples ?? 0)
-  }
-  return capacity + extra
+  for (const id of owned) capacity = Math.max(capacity, upgradeById(id, defs)?.effects.carryCapacity ?? 0)
+  return capacity
 }
 
-/** The onboard camera's top zoom: cameraTuning.zoomStockMax, or the highest owned target (Telephoto lens, Long lens). */
+/** The onboard camera's top zoom: cameraTuning.zoomStockMax, or the highest owned target (Telephoto lens). */
 export function maxZoomFor(owned: readonly string[], defs: readonly UpgradeDef[] = upgrades): number {
   let zoom: number = cameraTuning.zoomStockMax
   for (const id of owned) zoom = Math.max(zoom, upgradeById(id, defs)?.effects.maxZoom ?? 0)

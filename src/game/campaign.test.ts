@@ -321,7 +321,7 @@ describe('a save from an older route', () => {
   it('opens Scout Percy\'s path when Percy is already past the split', () => {
     const done = missionDefs.slice(0, missionDefs.findIndex((def) => def.id === 'route-bend')).map((def) => def.id)
     const past = load({ distance: d[2] - 60, stop: 1 }, done)
-    const next = stepCampaign({ ...past, owned: ['backup-cell', 'scoop-1'] }, tick(1))
+    const next = stepCampaign({ ...past, owned: ['scoop-1'] }, tick(1))
     expect(status(next, 'route-bend')).toBe('available')
   })
 
@@ -332,7 +332,7 @@ describe('a save from an older route', () => {
       const start = withComplete(createCampaign(), before)
       return campaignFromSave({
         ...start,
-        owned: ['backup-cell', 'scoop-1'],
+        owned: ['scoop-1'],
         rover: { distance: d[1], stop: 1 },
         explored: undefined,
         missions: start.missions.map((state) =>

@@ -23,9 +23,9 @@ describe('sandbox mode', () => {
   })
 
   it('does not hold a free part back for the tool the next mission needs', () => {
-    const start = { ...jumpToMission(createCampaign(), 'basalt-sand'), owned: [], insight: 500, store: {} }
-    expect(buyCheck(start, 'backup-cell')).toBe('tool-first')
-    expect(buyCheck(start, 'backup-cell', freeUpgrades)).toBe('ok')
+    const start = { ...jumpToMission(createCampaign(), 'spherule-patch'), owned: [], insight: 500, store: {} }
+    expect(buyCheck(start, 'battery-pack')).toBe('tool-first')
+    expect(buyCheck(start, 'battery-pack', freeUpgrades)).toBe('ok')
   })
 
   it('jumps only in the sandbox, saves it, and opens no debriefs', () => {

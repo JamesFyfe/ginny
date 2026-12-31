@@ -7,11 +7,13 @@ import { roverChargeArmTuning } from '../config/rover.ts'
 import { winchTuning } from '../config/winch.ts'
 import upgrades from '../content/upgrades.json'
 import { meshesFromGlb } from '../game/glbMesh.ts'
-import { fitUpgrades, fixedParts } from './upgradeParts.ts'
+import { fitUpgrades } from './upgradeParts.ts'
 
 const ids = upgrades.map((upgrade) => upgrade.id)
-/** Upgrades with nothing to bolt on: paint, a coat, a program. */
-const unseen = ['rotors-1', 'rotors-carbon', 'coating-1', 'scanner-2']
+/** Upgrades with nothing to bolt on: paint, a program. */
+const unseen = ['rotors-carbon', 'scanner-2']
+/** Upgrades whose model goes by an older name. */
+const modelNames: Record<string, string> = { 'rotors-1': 'blade-pitch' }
 
 const nodeNames = (file: string) => {
   const bytes = readFileSync(new URL(`../../public/${file}`, import.meta.url))
@@ -45,16 +47,16 @@ const rotorsOf = (model: Object3D) => [model.getObjectByName('rotor_upper'), mod
 
 describe('upgrade parts', () => {
   it('has a model for every upgrade that can be seen', () => {
-    const rack = nodeNames(modelFiles.sampleRack)
     for (const id of ids) {
       if (unseen.includes(id)) continue
-      expect([...partNames, ...rack].some((name) => name === id || name.startsWith(`${id}_`)), id).toBe(true)
+      const model = modelNames[id] ?? id
+      expect(partNames.some((name) => name === model || name.startsWith(`${model}_`)), id).toBe(true)
     }
   })
 
   it('fits each one on Ginny, and takes it all off again', () => {
     for (const id of ids) {
-      if (unseen.includes(id) || id === 'rack-1') continue
+      if (unseen.includes(id)) continue
       const model = craft()
       const before = JSON.stringify(model.toJSON().object)
       const fit = fitUpgrades(model, library(), new Set(), new Set([id]), rotorsOf(model))
@@ -67,13 +69,6 @@ describe('upgrade parts', () => {
     }
   })
 
-  it('puts the Long lens in the Telephoto lens’s place', () => {
-    const model = craft()
-    const owned = new Set(['camera-tele', 'camera-2'])
-    const fit = fitUpgrades(model, library(), owned, owned, rotorsOf(model))
-    expect(fit.parts.get(fixedParts)?.map((part) => part.name)).toEqual(['camera-2'])
-  })
-
   it('mounts the scanner under the body between the camera and spectrometer', () => {
     const model = craft()
     const owned = new Set(['scanner-1'])
@@ -84,7 +79,7 @@ describe('upgrade parts', () => {
     const scanner = bounds('scanner-1')
     expect(scanner.max.y).toBeCloseTo(0.131, 2)
     expect(scanner.min.y).toBeLessThan(0.12)
-    expect(scanner.min.x).toBeGreaterThan(bounds('camera-2').max.x)
+    expect(scanner.min.x).toBeGreaterThan(bounds('camera-tele').max.x)
     expect(scanner.max.x).toBeLessThan(bounds('spectrometer').min.x)
   })
 
@@ -121,7 +116,7 @@ describe('upgrade parts', () => {
         high[1] = Math.max(high[1], z)
       }
       // The charge lead is a ring round the socket with two cables: its box is mostly empty.
-      if (name === 'charge-lead' || low[0] === Infinity) continue
+      if (/^charge-/.test(name) || low[0] === Infinity) continue
       const gap = Math.hypot(Math.max(low[0] - at.x, 0, at.x - high[0]), Math.max(low[1] - at.z, 0, at.z - high[1]))
       expect(gap, name).toBeGreaterThan(collar)
     }
