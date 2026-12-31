@@ -27,7 +27,8 @@ const near = (dx: number, dy: number, dz: number, more: Partial<FlightState> = {
 const flying: AutoLand = { ...noAutoLand, active: true }
 
 /** Flies it to a stop. `opensAt`: seconds until the pad is out. `drive`: Percy's speed, m/s, for the first two seconds. */
-function land(state: FlightState, { config = calm, opensAt = 0, drive = 0, seconds = 40, watch = (_: FlightState) => {} } = {}) {
+type LandRun = { config?: FlightConfig; opensAt?: number; drive?: number; seconds?: number; watch?: (state: FlightState) => void }
+function land(state: FlightState, { config = calm, opensAt = 0, drive = 0, seconds = 40, watch }: LandRun = {}) {
   let auto = flying
   let body = rover
   solids.setRover(body.position, body.orientation)
@@ -45,7 +46,7 @@ function land(state: FlightState, { config = calm, opensAt = 0, drive = 0, secon
     const crossing = crossingHeight(state.position, centre, (from) => solids.surfaceUnder(from, 60, terrain)?.y ?? null)
     const input = autoLandInput(auto, { state, pad: centre, crossing, open: t >= opensAt, config })
     for (let i = 0; i < 2; i += 1) state = stepFlight(state, input, flightFixedDt, config, terrain, { query: () => [], solids })
-    watch(state)
+    watch?.(state)
     if (state.crashed) break
   }
   const centre = padCentre(body)
