@@ -56,7 +56,7 @@ function upTo(id: string): Campaign {
     ...start,
     rover,
     absSeconds: noon,
-    owned: ['backup-cell', 'scoop-1', 'sampler-1', 'spectrometer', 'light-1', 'radar-1'],
+    owned: ['scoop-1', 'sampler-1', 'spectrometer', 'light-1', 'radar-1'],
     finds: ['route-split', 'pebbles', 'shore-carbonate', 'sinter-texture', 'the-tone', 'tone-summit'],
     missions: start.missions.map((state, i) =>
       i < index && !missions[i].urgent

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { campaignTuning } from '../config/campaign.ts'
+import { storeTuning } from '../config/deposits.ts'
 import { gripperTuning } from '../config/rover.ts'
 import { collecting, createCampaign, planInstall, sleepStep, stepCampaign, type Campaign, type CampaignTick } from './campaign.ts'
 import { gripPose, stepCollect } from './collect.ts'
 import { sleepOffers } from './sleep.ts'
-import { storeSlotsFor } from './upgrades.ts'
 
 const { extendSeconds, gripSeconds, retractSeconds, reachTimeout } = gripperTuning
 const grab = extendSeconds + gripSeconds + retractSeconds
@@ -71,7 +71,7 @@ describe('collecting a sample', () => {
   })
 
   it('says at once when the store has no room', () => {
-    const full = { ...carrying, store: { 'basalt-sand': storeSlotsFor([]) } }
+    const full = { ...carrying, store: { 'basalt-sand': storeTuning.storeSlots } }
     const next = stepCampaign(full, onPad)
     expect(next.carried).toHaveLength(1)
     expect(collecting(next)).toBe(false)

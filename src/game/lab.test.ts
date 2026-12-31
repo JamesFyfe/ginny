@@ -437,16 +437,16 @@ describe('save round trip', () => {
 describe("Percy's store", () => {
   it('refuses a hand-over that would not fit, and takes it once there is room', () => {
     const c = scooped()
-    const full = { ...c, store: { clay: storeTuning.baseSlots } }
+    const full = { ...c, store: { clay: storeTuning.storeSlots } }
     const refused = handOverNow(full, true, true)
     expect(refused.carried).toHaveLength(1)
     expect(refused.analyses).toHaveLength(0)
-    expect(refused.hint).toMatch(new RegExp(`store is full \\(${storeTuning.baseSlots}/${storeTuning.baseSlots}\\)`))
+    expect(refused.hint).toMatch(new RegExp(`store is full \\(${storeTuning.storeSlots}/${storeTuning.storeSlots}\\)`))
     const again = stepCampaign(refused, besidePercy)
     expect(again.carried).toHaveLength(1)
     expect(again.hintId).toBe(refused.hintId)
     const room = discardMaterial(full, 'clay')
-    expect(room.store).toEqual({ clay: storeTuning.baseSlots - 1 })
+    expect(room.store).toEqual({ clay: storeTuning.storeSlots - 1 })
     expect(handOverNow(room, true, true).analyses).toHaveLength(1)
     expect(stepCampaign(room, besidePercy).analyses).toHaveLength(1)
   })
@@ -454,11 +454,11 @@ describe("Percy's store", () => {
   it('takes only what fits, keeps the hand-over notice and retries the rest after a discard', () => {
     const box = scooped('lab-scoop', withScoop(['lab-sampler']))
     const both = sample(focusOn(box, 'lab-scoop-2'))
-    const first = stepCampaign({ ...both, store: { clay: storeTuning.baseSlots - 1 } }, besidePercy)
+    const first = stepCampaign({ ...both, store: { clay: storeTuning.storeSlots - 1 } }, besidePercy)
     expect(first.carried.map(item => item.sampleId)).toEqual(['lab-sand'])
     expect(first.analyses.map(item => item.sampleId)).toEqual(['lab-glass'])
     expect(first.hint).toContain('Percy has the lab glass')
-    expect(first.hint).toContain(`store is full (${storeTuning.baseSlots}/${storeTuning.baseSlots})`)
+    expect(first.hint).toContain(`store is full (${storeTuning.storeSlots}/${storeTuning.storeSlots})`)
     const retry = stepCampaign(first, besidePercy)
     expect(retry.hintId).toBe(first.hintId)
     const second = stepCampaign(discardMaterial(retry, 'clay'), besidePercy)
@@ -468,10 +468,10 @@ describe("Percy's store", () => {
   })
 
   it('keeps room for samples still in the lab', () => {
-    const c = { ...scooped(), store: { clay: storeTuning.baseSlots - 1 } }
+    const c = { ...scooped(), store: { clay: storeTuning.storeSlots - 1 } }
     const given = handed(c)
     expect(storeRoom(given)).toBe(0)
-    expect(storeUnits(given)).toBe(storeTuning.baseSlots - 1)
+    expect(storeUnits(given)).toBe(storeTuning.storeSlots - 1)
   })
 
   it('discards nothing it does not hold', () => {

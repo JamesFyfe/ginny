@@ -7,7 +7,9 @@ import { spendDeposit } from './deposits.ts'
 /** After the first patch of sand, with the scanner and the sample box fitted: the battery pack is open. */
 const flats: Campaign = {
   ...createCampaign(),
-  owned: ['scoop-1', 'backup-cell', 'scanner-1', 'sample-box-1'],
+  owned: ['scoop-1', 'scanner-1', 'sample-box-1'],
+  // The first patch is home, and used up.
+  analysed: ['basalt-sand'],
   missions: createCampaign().missions.map((state) =>
     ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'fit-scanner', 'basalt-sand'].includes(state.id)
       ? { ...state, status: 'complete' as const }
@@ -17,13 +19,14 @@ const flats: Campaign = {
 
 describe('the next upgrade', () => {
   it('is the one nearest to done, and says when it is ready', () => {
-    expect(upgradeGoal({ ...flats, owned: ['scoop-1', 'backup-cell'], insight: 0 })).toMatchObject({ def: { id: 'scanner-1' }, ready: false })
-    expect(upgradeGoal({ ...flats, owned: ['scoop-1', 'backup-cell'], insight: 15 })).toMatchObject({ def: { id: 'scanner-1' }, ready: true })
+    expect(upgradeGoal({ ...flats, owned: ['scoop-1'], insight: 0 })).toMatchObject({ def: { id: 'scanner-1' }, ready: false })
+    expect(upgradeGoal({ ...flats, owned: ['scoop-1'], insight: 15 })).toMatchObject({ def: { id: 'scanner-1' }, ready: true })
   })
 
   it('puts a tool a coming mission needs first', () => {
-    const missions = flats.missions.map((state, index) => (index < 13 ? { ...state, status: 'complete' as const } : state))
-    expect(upgradeGoal({ ...flats, missions, insight: 0 })?.def.id).toBe('sampler-1')
+    const before = flats.missions.findIndex((state) => state.id === 'quarry-floor')
+    const missions = flats.missions.map((state, index) => (index < before ? { ...state, status: 'complete' as const } : state))
+    expect(upgradeGoal({ ...flats, missions, finds: ['hematite'], insight: 0 })?.def.id).toBe('sampler-1')
   })
 
   it('counts samples on their way, and points at a patch only while some are missing', () => {

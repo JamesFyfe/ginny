@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { musicTuning } from '../config/music.ts'
+import { songTuning } from '../config/songs.ts'
 import { soundTuning } from '../config/sound.ts'
 
 /** Volume and mute, kept in the browser apart from the game save so a restart keeps them. */
@@ -13,7 +13,7 @@ type SoundSettings = {
 const key = 'ginny-sound'
 
 function load(): SoundSettings {
-  const fallback = { volume: soundTuning.volume, music: musicTuning.volume, muted: false }
+  const fallback = { volume: soundTuning.volume, music: songTuning.volume, muted: false }
   if (typeof localStorage === 'undefined') return fallback
   try {
     const raw = JSON.parse(localStorage.getItem(key) ?? 'null') as Partial<SoundSettings> | null

@@ -74,7 +74,7 @@ describe('the sleep fast-forward', () => {
 })
 
 describe('fitting an upgrade', () => {
-  const rich = { ...createCampaign(), absSeconds: 11 * hr, insight: 9999, owned: ['scoop-1', 'backup-cell'], store: { 'basalt-sand': 2 }, missions: createCampaign().missions.map((state) => (state.id === 'basalt-sand' ? { ...state, status: 'complete' as const } : state)) }
+  const rich = { ...createCampaign(), absSeconds: 11 * hr, insight: 9999, owned: ['scoop-1'], store: { 'basalt-sand': 2 }, missions: createCampaign().missions.map((state) => (state.id === 'basalt-sand' ? { ...state, status: 'complete' as const } : state)) }
 
   function buy() {
     start(rich)

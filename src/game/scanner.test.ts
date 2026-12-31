@@ -45,8 +45,8 @@ describe('resource scanner', () => {
     expect(scanRangeFor(['scanner-1'])).toBe(100)
     expect(scanRangeFor(['scanner-1', 'scanner-2'])).toBe(200)
     const fresh = createCampaign()
-    const missions = fresh.missions.map((state) => (['ripples', 'basalt-sand'].includes(state.id) ? { ...state, status: 'complete' as const } : state))
-    const rich = { ...fresh, missions, insight: 999, owned: ['scoop-1', 'backup-cell'], store: { magnetite: 3, 'spherule-glass': 1 } }
+    const missions = fresh.missions.map((state) => (['shore-hill', 'basalt-sand'].includes(state.id) ? { ...state, status: 'complete' as const } : state))
+    const rich = { ...fresh, missions, insight: 999, owned: ['scoop-1'], store: { magnetite: 3, 'spherule-glass': 1 } }
     expect(buyCheck(rich, 'scanner-2')).toBe('prerequisite')
     expect(buyCheck({ ...rich, owned: [...rich.owned, 'scanner-1'] }, 'scanner-2')).toBe('ok')
     // Early, and Insight only.

@@ -9,10 +9,12 @@ import { setFreeFly, useFreeFly } from './freeFly.ts'
 import { FlightRecordPage } from './FlightRecordPage.tsx'
 import { Gallery } from './Gallery.tsx'
 import { MissionJump } from './MissionJump.tsx'
+import { NowPlaying } from './NowPlaying.tsx'
 import { Settings } from './Settings.tsx'
 import { closeMenu, openMenu, requestModeSwitch, requestUnstick, useMenu, type MenuPage } from './menu.ts'
 import { useFlightHud } from './hud.ts'
 import { toggleMap, useMapView } from './mapView.ts'
+import { toggleMissionLog, useMissionLog } from './missionLog.ts'
 import { useKeyName, usePadInUse } from './pad.ts'
 import { captureMouse } from './pointer.ts'
 import { toggleResources, useResources } from './resources.ts'
@@ -35,13 +37,14 @@ const keyboard: ReadonlyArray<[string, string]> = [
   ['J', 'Hold in flight for a burst of power (once fitted). The right mouse button does the same.'],
   ['E', "Open the workshop on Percy's pad with the rotors stopped"],
   ['L', 'Landing light on / off (once fitted)'],
-  ['R', "Open Percy's store and material guide. Time keeps running."],
+  ['R', "Open Resources: Percy's store and the materials found so far. Time keeps running."],
+  ['K', 'Open the mission log: finished missions and what they told us. Time keeps running.'],
   ['X', 'Dismiss the alert'],
   ['H', 'Assisted / manual flight'],
   ['M', 'Open the map. Click a waypoint to remove it. Time keeps running.'],
   ['T', 'In the onboard camera, set a waypoint where it points (up to 3), or remove the one there. A deposit gets its name once Percy has a sample.'],
   ['G', 'Scan for known materials and Percy’s clues (needs a Resource scanner)'],
-  ['Wheel or = / -', 'Zoom the onboard camera (4× with the Telephoto lens, 8× with the Long lens)'],
+  ['Wheel or = / -', 'Zoom the onboard camera (4× with the Telephoto lens)'],
   ['N', 'Mute / unmute sound and music'],
   ['U', 'Hide / show the display, for the view'],
   ['V', 'Sandbox, from the chase camera: free fly camera on / off (WASD, Space/E up, Q down, Shift faster, wheel sets speed)'],
@@ -68,8 +71,8 @@ const gamepad: ReadonlyArray<[string, string]> = [
   ['D-pad ↑ / ↓', 'Switch missions, or zoom the onboard camera (once fitted)'],
   ['D-pad ←', 'Landing light on / off (once fitted)'],
   ['D-pad →', 'Scan for known materials and Percy’s clues (needs a Resource scanner)'],
-  ['Touchpad', 'Open the map. Left stick pans, L2 / R2 zoom, R1 turns to Resources.'],
-  ['Options', 'Menu, with the map, Resources and the flight mode'],
+  ['Touchpad', 'Open the map. Left stick pans, L2 / R2 zoom, L1 / R1 turn to Resources and the mission log.'],
+  ['Options', 'Menu, with the map, Resources, the mission log and the flight mode'],
   ['In a window', 'D-pad or left stick to move, ✕ to choose, ○ to go back, right stick to scroll'],
 ]
 
@@ -139,6 +142,7 @@ export function Menu() {
       </button>
       {page ? (
         <div className="modal-backdrop quiet" onMouseDown={keepFlightKeys} onClick={close}>
+          <NowPlaying />
           <div
             className={
               page === 'gallery' ? 'modal modal-wide panel' : page === 'controls' ? 'modal panel' : 'modal modal-narrow panel'
@@ -204,6 +208,7 @@ export function Menu() {
                   Restart game
                 </button>
                 <p className="credit">Helicopter and rover models: NASA/JPL-Caltech<br />
+                  Music by <a href="https://www.scottbuckley.com.au" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Scott Buckley</a>, released under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>CC-BY 4.0</a><br />
                   <a href="/stars.txt" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Stars from HYG · CC BY-SA 4.0, constellations from d3-celestial, Milky Way from NASA/Goddard SVS</a><br />
                   Not a NASA product, and not endorsed by NASA.
                 </p>
@@ -261,6 +266,9 @@ function PadButtons({ onPick }: { onPick: () => void }) {
           </button>
           <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={pick(() => useResources.getState().open || toggleResources())}>
             Resources
+          </button>
+          <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={pick(() => useMissionLog.getState().open || toggleMissionLog())}>
+            Mission log
           </button>
         </>
       )}

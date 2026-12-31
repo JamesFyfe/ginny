@@ -31,7 +31,7 @@ Before calling a code change done, run the lint, the build and only the tests th
 | `src/content` | Missions, upgrades, materials and messages as JSON |
 | `src/scene` | Rendering, HUD and menus |
 | `src/state` | Zustand stores and saves |
-| `src/audio` | The score and sound, shared with `music-player/` |
+| `src/audio` | Synthesized sound, and the player for the songs |
 | `scripts` | Generators for models, stars, the route and the map picture |
 
 ## Easy to miss

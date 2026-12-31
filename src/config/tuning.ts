@@ -302,7 +302,7 @@ export const cameraTuning = {
   recenterDelay: 2,
   /**
    * Onboard camera zoom (src/game/zoom.ts): 1× is the 50° lens, and all the
-   * stock camera has (zoomStockMax). The Telephoto lens and the Long lens raise the top
+   * stock camera has (zoomStockMax). The Telephoto lens raises the top
    * (`maxZoom` in upgrades.json). Each wheel notch multiplies
    * or divides by zoomWheelStep; held = / - change it by zoomKeyRate times a second.
    */

@@ -9,7 +9,7 @@
     "colour": "#3b3433",
     "scanColour": "#ff4b4b",
     "look": "A drift of small dark-grey grains.",
-    "use": "Percy melts the rock and draws it into fibres to reinforce legs, blades, battery housings and sample storage."
+    "use": "Percy melts the rock and draws it into fibres for the fairing, and to reinforce blades, battery housings and the sample box."
   },
   {
     "id": "spherule-glass",
@@ -21,7 +21,7 @@
     "colour": "#2a2522",
     "scanColour": "#25e6ff",
     "look": "A scatter of small near-black beads.",
-    "use": "Percy refines the glass for lenses and solar covers, and spins fibres for the fairing and mast."
+    "use": "Percy refines the glass for lenses and solar covers, and spins fibres for the mast and blades."
   },
   {
     "id": "meteoric-iron",
@@ -58,7 +58,7 @@
     "colour": "#5b5a60",
     "scanColour": "#ff7ad1",
     "look": "Small grey spheres on the ground.",
-    "use": "Percy extracts iron for the drill and motors, and processes iron oxide for battery electrodes."
+    "use": "Percy extracts iron for the drill and motors."
   },
   {
     "id": "magnetite",
@@ -82,7 +82,7 @@
     "colour": "#9c7c62",
     "scanColour": "#a8792f",
     "look": "A patch of small brown grains.",
-    "use": "Percy fires clay into ceramic insulators and refines it for a smooth panel coating."
+    "use": "Percy fires clay into ceramic insulators for the charge converter."
   },
   {
     "id": "carbonate",
@@ -94,7 +94,7 @@
     "colour": "#d6cbb6",
     "scanColour": "#fff04a",
     "look": "Pale cream chunks of rock.",
-    "use": "Percy extracts magnesium for lightweight camera mounts and rotor fittings."
+    "use": "Percy extracts magnesium for lightweight rotor fittings."
   },
   {
     "id": "olivine-sand",

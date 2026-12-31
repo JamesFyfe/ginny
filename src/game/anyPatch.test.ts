@@ -16,7 +16,7 @@ const anyPatch = missions.flatMap((def) => def.shots.flatMap((shot, index) => (s
 
 const on = (id: string, taken: number[] = []): Campaign => ({
   ...createCampaign(),
-  owned: ['scoop-1', 'backup-cell'],
+  owned: ['scoop-1'],
   missions: createCampaign().missions.map((state) => ({ ...state, status: state.id === id ? (taken.length > 0 ? 'active' : 'available') : 'locked', taken: state.id === id ? taken : [] })),
 })
 const state = (campaign: Campaign, id: string) => campaign.missions.find((item) => item.id === id)!
@@ -102,7 +102,7 @@ describe('any patch of a material', () => {
 })
 
 describe('science-only discoveries', () => {
-  const full = { clay: storeTuning.baseSlots }
+  const full = { clay: storeTuning.storeSlots }
 
   it('accepts a mission sample at capacity without reserving a slot or reporting a unit', () => {
     const live = { ...on('rounded-pebbles', [0]), store: full }

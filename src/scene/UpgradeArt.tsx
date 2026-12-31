@@ -85,17 +85,6 @@ const drawings: Record<UpgradePart, ReactNode> = {
       <path d="M12 26v16M52 26v16" />
     </>
   ),
-  coating: (
-    <>
-      <path d="M10 42l8-16h28l8 16z" />
-      <path d="M21 42l5-16M37 42l-5-16M14 34h36" stroke={dim} />
-      <path d="M14 40l8-16h28" stroke={accent} strokeWidth="2.5" />
-      <circle cx="50" cy="48" r="1.6" fill={dim} stroke="none" />
-      <circle cx="55" cy="53" r="1.3" fill={dim} stroke="none" />
-      <circle cx="46" cy="55" r="1.2" fill={dim} stroke="none" />
-      <path d="M44 14l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill={accent} stroke={accent} strokeWidth="1" />
-    </>
-  ),
   gyro: (
     <>
       <ellipse cx="32" cy="30" rx="13" ry="5" />
@@ -161,14 +150,6 @@ const drawings: Record<UpgradePart, ReactNode> = {
       <path d="M8 54h48" stroke={dim} />
     </>
   ),
-  rack: (
-    <>
-      <path d="M10 46h44M14 46v8M50 46v8" />
-      <path d="M18 22v20M26 22v20M34 22v20" />
-      <path d="M42 22v20M50 22v20" stroke={accent} />
-      <path d="M14 30h40" stroke={dim} />
-    </>
-  ),
   scanner: (
     <>
       <rect x="24" y="10" width="16" height="10" rx="2" />
@@ -212,35 +193,12 @@ const variants: Record<string, ReactNode> = {
       <circle cx="17" cy="32" r="4" stroke={dim} />
     </>
   ),
-  'blade-pitch': (
-    <>
-      <path d="M32 54V34" />
-      <circle cx="32" cy="32" r="3" fill={accent} stroke={accent} />
-      <path d="M8 32h18M38 32h18" stroke={dim} />
-      <path d="M8 38l18-8M38 34l18-8" strokeWidth="3" />
-      <path d="M12 24v-8M12 16l-3 4M12 16l3 4M52 18v-8M52 10l-3 4M52 10l3 4" stroke={accent} />
-    </>
-  ),
-  'battery-dense': (
-    <>
-      <rect x="10" y="18" width="40" height="28" rx="4" />
-      <path d="M50 27h4v10h-4" />
-      <path d="M17 24v16M23 24v16M29 24v16M35 24v16M41 24v16" stroke={accent} strokeWidth="3" />
-    </>
-  ),
   'antenna-power': (
     <>
       <rect x="11" y="32" width="42" height="16" rx="3" />
       <path d="M20 32V13M27 39h18M27 43h18" />
       <path d="M26 14q6 4 0 8M32 10q12 8 0 16M39 6q18 12 0 24" stroke={accent} />
       <circle cx="18" cy="40" r="2" fill={accent} stroke={accent} />
-    </>
-  ),
-  'legs-thick': (
-    <>
-      <path d="M24 10l16 42M32 53h16" />
-      <path d="M24 21l6-2 9 22-6 2z" fill={accent} stroke={accent} />
-      <path d="M14 58h36" stroke={dim} />
     </>
   ),
   'solar-tandem': (

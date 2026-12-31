@@ -10,6 +10,7 @@ import { beginLanding, landingOn, skipLanding, useLanding } from './landing.ts'
 import { skipOpening } from './loadingScreen.ts'
 import { openingPlaying } from './openingVideo.ts'
 import { closeMenu, openMenu, useMenu } from './menu.ts'
+import { toggleMissionLog, useMissionLog } from './missionLog.ts'
 import { nextInDirection, type Direction } from './padFocus.ts'
 import { notePad, releaseMouse, usePointer } from './pointer.ts'
 import { toggleResources, useResources } from './resources.ts'
@@ -19,7 +20,7 @@ import { act, openWindow, scrollWindow, tabButton, takesActions, type WindowActi
  * The gamepad. With no window open it flies (useFlightInput.ts reads flightPad) and its
  * other buttons go to whoever listens with onPadPress. With one open it works the window:
  * the d-pad or left stick moves a highlight, ✕ presses, ○ goes back, L1 and R1 change tab,
- * and the right stick scrolls. The workshop and Resources take the buttons themselves
+ * and the right stick scrolls. The workshop, Resources and the mission log take the buttons themselves
  * (windowControls.ts). A button that was down when a window closed does nothing in
  * flight until it is let go, so the ✕ on Resume takes no photo.
  */
@@ -153,15 +154,22 @@ function press(root: HTMLElement) {
   } else focused?.click()
 }
 
-/** L1 and R1: the tab or picture either side, or between the map and Resources. */
+/** L1 and R1: the tab or picture either side, or round the map, Resources and the mission log. */
 function turnPage(root: HTMLElement, to: 'previous' | 'next') {
   const button = tabButton(root, to)
   if (button) {
     if (!takesActions(root)) focusOn(button)
     button.click()
-  } else if (useMenu.getState().page != null) return
-  else if (useMapView.getState().open) toggleResources()
-  else if (useResources.getState().open) toggleMap()
+    return
+  }
+  if (useMenu.getState().page != null) return
+  const round = [
+    { open: useMapView.getState().open, toggle: toggleMap },
+    { open: useResources.getState().open, toggle: toggleResources },
+    { open: useMissionLog.getState().open, toggle: toggleMissionLog },
+  ]
+  const at = round.findIndex((each) => each.open)
+  if (at >= 0) round[(at + (to === 'next' ? 1 : round.length - 1)) % round.length].toggle()
 }
 
 function stickDirection(axes: readonly number[]): Direction | null {

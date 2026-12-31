@@ -1,16 +1,19 @@
 import { useEffect, useRef } from 'react'
 import { spendText, type Debrief } from '../game/debrief.ts'
+import { missionNote } from '../game/fieldNotes.ts'
 import { rotorsTurning } from '../game/flight.ts'
 import { materialById } from '../game/materials.ts'
 import { missionById, missions } from '../game/mission.ts'
 import { upgradeById } from '../game/upgrades.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useEscapeLayer } from './escape.ts'
+import { FieldPlate, NoteFacts } from './FieldNote.tsx'
 import { useFlightHud } from './hud.ts'
 import { flyInsight } from './insightFlight.ts'
 import { Key } from './Key.tsx'
 import { useMapView } from './mapView.ts'
 import { useMenu } from './menu.ts'
+import { useMissionLog } from './missionLog.ts'
 import { useControlText } from './pad.ts'
 import { captureMouse, releaseMouse, usePointer } from './pointer.ts'
 import { MaterialArt } from './Resources.tsx'
@@ -21,7 +24,7 @@ import { useWorkshop } from './workshop.ts'
 
 /**
  * The debrief window (docs/missions.md): a finished mission's Insight, materials,
- * battery used, Percy's analysis, what it told us, any science-team message and the
+ * battery used, Percy's analysis, what it told us with a drawing (src/game/fieldNotes.ts), any science-team message and the
  * upgrades it opened in the workshop.
  * It waits for Ginny to be on the ground with the rotors stopped, queues several completions, and closes
  * with its button, Enter or Escape. The clock keeps running. The cursor is free while
@@ -74,6 +77,7 @@ export function DebriefWindow() {
   const def = missionById(missions, debrief.missionId)
   const title = def?.title ?? 'Mission'
   const result = [debrief.analysis, def?.learned].filter(Boolean).join(' ')
+  const note = missionNote(debrief.missionId)
   // In the air the window would cover the view, and at touchdown it would interrupt the landing: a small note waits until the rotors stop.
   if (airborne || spinning) {
     return (
@@ -85,7 +89,7 @@ export function DebriefWindow() {
   }
   return (
     <div className="debrief-backdrop">
-      <section className="debrief modal panel" role="dialog" aria-modal="true" aria-label={`${title} complete`} key={`${debrief.missionId}-${debrief.at}`}>
+      <section className={note ? 'debrief drawn modal panel' : 'debrief modal panel'} role="dialog" aria-modal="true" aria-label={`${title} complete`} key={`${debrief.missionId}-${debrief.at}`}>
         <header className="modal-head">
           <div>
             <span className="label debrief-label">Mission complete</span>
@@ -96,12 +100,22 @@ export function DebriefWindow() {
           </button>
         </header>
         <Gains debrief={debrief} insightRef={insightRef} />
-        {result ? (
-          <div className="debrief-section">
-            {debrief.analysis ? <h3 className="label">Percy's analysis</h3> : null}
-            <p>{result}</p>
+        <div className={note ? 'debrief-findings' : undefined}>
+          {note ? <FieldPlate note={note} name={title} /> : null}
+          <div>
+            {result ? (
+              <div className="debrief-section">
+                {debrief.analysis ? <h3 className="label">Percy's analysis</h3> : null}
+                <p>{result}</p>
+              </div>
+            ) : null}
+            {note ? (
+              <dl className="workshop-facts">
+                <NoteFacts note={note} />
+              </dl>
+            ) : null}
           </div>
-        ) : null}
+        </div>
         {debrief.team.map((text, index) => (
           <section key={index} className="debrief-section debrief-team">
             <h3 className="label">Science team</h3>
@@ -122,7 +136,7 @@ export function DebriefWindow() {
 
 /** A window under the debrief still wants the mouse, or a gamepad is flying and never had it. */
 function windowNeedsCursor(): boolean {
-  return useWorkshop.getState().open || useMapView.getState().open || useResources.getState().open || usePointer.getState().pad
+  return useWorkshop.getState().open || useMapView.getState().open || useResources.getState().open || useMissionLog.getState().open || usePointer.getState().pad
 }
 
 function Gains({ debrief, insightRef }: { debrief: Debrief; insightRef: React.RefObject<HTMLElement | null> }) {

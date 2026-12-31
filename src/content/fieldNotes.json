@@ -1,12 +1,10 @@
 [
   {
     "id": "dust-devil-tracks",
-    "chapter": "Wind and sand",
     "mission": "ventifacts",
     "name": "Dust devil tracks",
-    "what": "Dark lines left where a spinning column of air lifted the pale surface dust.",
-    "finding": "Two tracks crossed the sand near the landing site. Under a thin coat of bright dust, the ground is much darker.",
     "earth": "Satellites have spotted tracks like these in the Sahara.",
+    "mars": "In 1999 the Mars Global Surveyor orbiter photographed a dust devil in the middle of drawing a track like this.",
     "labels": [
       {"text": "lifted dust", "at": [34, 17], "to": [88, 24]},
       {"text": "darker sand", "at": [134, 88], "to": [100, 72]}
@@ -14,11 +12,10 @@
   },
   {
     "id": "basalt-sand",
-    "chapter": "Wind and sand",
-    "material": "basalt-sand",
     "mission": "basalt-sand",
-    "finding": "Percy found pyroxene, feldspar and a little olivine. These grains began as volcanic rock.",
+    "material": "basalt-sand",
     "earth": "Many of the black beaches in Iceland and Hawaii are basalt sand.",
+    "mars": "Curiosity drove up to dark basalt dunes in Gale Crater and sieved their sand.",
     "labels": [
       {"text": "wind-blown drift", "at": [30, 34], "to": [52, 55]},
       {"text": "broken grains", "at": [142, 68], "to": [116, 46]}
@@ -26,11 +23,10 @@
   },
   {
     "id": "magnetite",
-    "chapter": "Wind and sand",
-    "material": "magnetite",
     "mission": "ripples",
-    "finding": "The wind left the heaviest grains on the ripple crests. Our best guess is that a river first washed them into the lake.",
+    "material": "magnetite",
     "earth": "Drag a magnet through beach sand and it often comes out furred with magnetite.",
+    "mars": "Spirit and Opportunity carried magnets, which gathered dust rich in magnetite.",
     "labels": [
       {"text": "dark crest", "at": [28, 32], "to": [48, 54]},
       {"text": "eight flat faces", "at": [137, 70], "to": [113, 44]}
@@ -38,11 +34,10 @@
   },
   {
     "id": "spherule-glass",
-    "chapter": "From the sky",
-    "material": "spherule-glass",
     "mission": "spherule-patch",
-    "finding": "The beads have tiny bubbles inside, and traces of nickel that hint at a meteorite. We think the impact sprayed them across the plain.",
+    "material": "spherule-glass",
     "earth": "Beds of tiny beads record ancient impacts in South Africa and Australia.",
+    "mars": "The Mars Reconnaissance Orbiter has spotted impact glass in several craters from above.",
     "labels": [
       {"text": "cooled in flight", "at": [34, 20], "to": [62, 36]},
       {"text": "two drops, joined", "at": [128, 88], "to": [104, 69]}
@@ -50,11 +45,10 @@
   },
   {
     "id": "meteoric-iron",
-    "chapter": "From the sky",
-    "material": "meteoric-iron",
     "mission": "float-rock",
-    "finding": "The black boulder is an iron meteorite. There's barely a trace of rust, even under the sand, so the plain may have stayed dry since it fell.",
+    "material": "meteoric-iron",
     "earth": "People shaped iron from meteorites into beads and blades long before they could smelt it.",
+    "mars": "Opportunity found an iron meteorite the size of a basketball in 2005, the first meteorite identified on another planet.",
     "labels": [
       {"text": "melted hollows", "at": [32, 20], "to": [68, 40]},
       {"text": "no rust line", "at": [136, 90], "to": [102, 70]}
@@ -62,11 +56,10 @@
   },
   {
     "id": "pallasite",
-    "chapter": "From the sky",
-    "material": "pallasite",
     "mission": "meteorite",
-    "finding": "One piece dug a crater about four metres across. Our best guess is that it cooled deep inside a small world that later broke apart.",
+    "material": "pallasite",
     "earth": "Cut thin and lit from behind, pallasite glows like stained glass.",
+    "mars": "Curiosity came across an iron meteorite about two metres wide in 2014. The team named it Lebanon.",
     "labels": [
       {"text": "olivine", "at": [30, 22], "to": [62, 42]},
       {"text": "iron and nickel", "at": [134, 86], "to": [103, 66]}
@@ -74,11 +67,10 @@
   },
   {
     "id": "hematite",
-    "chapter": "The lake",
-    "material": "hematite",
     "mission": "hematite-nodules",
-    "finding": "Each bead is solid mineral, with no glass and no bubbles. They grew slowly inside wet rock as groundwater left iron behind.",
+    "material": "hematite",
     "earth": "Iron-rich marbles weather out of the sandstone in Utah.",
+    "mars": "Opportunity landed among beads like these in 2004. They helped show that water once soaked the ground there.",
     "labels": [
       {"text": "solid right through", "at": [126, 18], "to": [99, 40]},
       {"text": "still in the rock", "at": [34, 88], "to": [58, 70]}
@@ -86,12 +78,10 @@
   },
   {
     "id": "lake-layers",
-    "chapter": "The lake",
     "mission": "quarry-floor",
     "name": "Level layers",
-    "what": "Thin beds of sediment, stacked one on top of another. The lowest are the oldest.",
-    "finding": "Hundreds of layers run level all the way round the crater. The lowest are mud that settled in quiet water. A lake is our best explanation.",
     "earth": "Lakes still lay down thin beds of mud, some of them one pair for each year.",
+    "mars": "Curiosity climbed through hundreds of metres of layered rock in Gale Crater, much of it mud from an ancient lake.",
     "labels": [
       {"text": "youngest", "at": [30, 16], "to": [58, 29]},
       {"text": "oldest", "at": [134, 88], "to": [104, 68]}
@@ -99,11 +89,10 @@
   },
   {
     "id": "clay",
-    "chapter": "The lake",
-    "material": "clay",
     "mission": "quarry-floor",
-    "finding": "The core from the crater floor is mudstone, rich in clay. Water once changed the rock that mud came from.",
+    "material": "clay",
     "earth": "Potters can shape clay because water lets its flat grains slide past each other.",
+    "mars": "The first rock Curiosity drilled, in 2013, was mudstone rich in clay.",
     "labels": [
       {"text": "drill core", "at": [30, 22], "to": [64, 48]},
       {"text": "flat, thin sheets", "at": [134, 94], "to": [113, 80]}
@@ -111,11 +100,10 @@
   },
   {
     "id": "carbonate",
-    "chapter": "The lake",
-    "material": "carbonate",
     "mission": "shore-hill",
-    "finding": "The foot of the shore hill is rich in clay and the cap in carbonate. The water or the mud changed as the layers built up.",
+    "material": "carbonate",
     "earth": "Limestone, chalk and marble are all carbonates.",
+    "mars": "Spirit found an outcrop rich in magnesium and iron carbonates in the Columbia Hills.",
     "labels": [
       {"text": "slanted faces", "at": [32, 20], "to": [64, 41]},
       {"text": "pale mineral", "at": [134, 90], "to": [107, 70]}
@@ -123,11 +111,10 @@
   },
   {
     "id": "river-pebbles",
-    "chapter": "The river",
-    "material": "river-pebbles",
     "mission": "rounded-pebbles",
-    "finding": "The stones come from several kinds of rock, all smooth and sorted by size. Our best guess is that a river gathered them upstream.",
+    "material": "river-pebbles",
     "earth": "Stones in a riverbed usually get rounder the further they travel.",
+    "mars": "Curiosity found rounded pebbles in 2012, cemented into the bed of an ancient stream.",
     "labels": [
       {"text": "worn smooth", "at": [32, 20], "to": [66, 42]},
       {"text": "finer gravel", "at": [134, 90], "to": [112, 79]}
@@ -135,12 +122,10 @@
   },
   {
     "id": "tilted-beds",
-    "chapter": "The river",
     "mission": "delta-front",
     "name": "Tilted beds",
-    "what": "Sloping layers of sediment, built outwards where a river slows as it meets still water.",
-    "finding": "A river dropped its sand into the lake here. The level beds on top formed close to the surface, so they mark the old waterline.",
     "earth": "The Nile and the Mississippi are still building deltas where they reach the sea.",
+    "mars": "The Mars Global Surveyor orbiter photographed the remains of a river delta in Eberswalde Crater.",
     "labels": [
       {"text": "old waterline", "at": [30, 16], "to": [52, 33]},
       {"text": "sand slid down", "at": [134, 88], "to": [104, 60]}
@@ -148,12 +133,10 @@
   },
   {
     "id": "flood-bands",
-    "chapter": "The river",
     "mission": "canyon-section",
     "name": "Flood bands",
-    "what": "Bands of sediment that start with coarse gravel and end with fine silt.",
-    "finding": "The canyon wall holds more than three hundred of them, stacked on lake mud. The river came back again and again.",
     "earth": "Rivers leave the same pattern as a flood subsides.",
+    "mars": "Pathfinder landed in 1997 on a plain where huge floods had once left boulders behind.",
     "labels": [
       {"text": "fine silt", "at": [32, 24], "to": [62, 31]},
       {"text": "coarse gravel", "at": [136, 78], "to": [98, 62]}
@@ -161,11 +144,10 @@
   },
   {
     "id": "gypsum",
-    "chapter": "The river",
-    "material": "gypsum",
     "mission": "gypsum-veins",
-    "finding": "The river beds hardened and cracked first. Salty groundwater seeped in later and left these crystals behind.",
+    "material": "gypsum",
     "earth": "Plaster is made from gypsum. In one Mexican cave, its crystals are up to 12 m long.",
+    "mars": "Opportunity found a bright vein of gypsum at the rim of Endeavour Crater in 2011.",
     "labels": [
       {"text": "later than the rock", "at": [36, 16], "to": [72, 34]},
       {"text": "salt crystals", "at": [136, 92], "to": [112, 72]}
@@ -173,11 +155,9 @@
   },
   {
     "id": "plunge-pool",
-    "chapter": "The river",
     "mission": "narrows",
     "name": "Plunge pool",
     "what": "A hollow at the foot of a waterfall, worn out by falling water and tumbling stones.",
-    "finding": "Rounded cobbles fill the bottom, with thin layers of fine sand on top. It looks as if the river dwindled gradually.",
     "earth": "Pools still lie below the cliffs at Dry Falls in Washington State, where the great floods have long gone.",
     "labels": [
       {"text": "where water fell", "at": [118, 22], "to": [70, 34]},
@@ -186,12 +166,11 @@
   },
   {
     "id": "organic-molecules",
-    "chapter": "Open questions",
     "mission": "alcove-organics",
     "name": "Organic molecules",
     "what": "Molecules built on chains and rings of carbon atoms. They can form with or without life.",
-    "finding": "Mud in the shade of the canyon wall holds far more of them than the mud at the delta. Some are bound to sulfur. The shade may have helped preserve them, or there may have been more to begin with.",
     "earth": "Crude oil and some meteorites both contain carbon chains and rings.",
+    "mars": "Curiosity has found organic molecules in lake mudstone in Gale Crater, some of them bound to sulfur.",
     "labels": [
       {"text": "carbon ring", "at": [34, 18], "to": [58, 38]},
       {"text": "sulfur", "at": [132, 84], "to": [115, 58]}
@@ -199,12 +178,10 @@
   },
   {
     "id": "wrinkled-layers",
-    "chapter": "Open questions",
     "mission": "sinter-texture",
     "name": "Wrinkled layers",
-    "what": "Fine, rippled layers in the pale crust round the hot springs.",
-    "finding": "Hot water probably left the silica here as it cooled. What wrinkled it is still an open question.",
-    "earth": "Mats of microbes can leave wrinkles like these round hot springs. So can flowing water alone.",
+    "earth": "Hot springs in Yellowstone are still building crusts of silica.",
+    "mars": "Spirit found knobbly silica that looks a lot like hot spring deposits in Chile. Nobody knows yet whether microbes helped to shape it.",
     "labels": [
       {"text": "wrinkled top", "at": [32, 18], "to": [64, 36]},
       {"text": "thin layers", "at": [134, 86], "to": [104, 64]}
@@ -212,11 +189,10 @@
   },
   {
     "id": "opal",
-    "chapter": "Heat and lava",
-    "material": "opal",
     "mission": "sinter-texture",
-    "finding": "A core from the hot springs holds thin, rippled layers of opal. Hot water probably rose along a crack and left it behind.",
+    "material": "opal",
     "earth": "Precious opal flashes with colour because its tiny silica spheres are stacked so evenly.",
+    "mars": "Spirit's stuck wheel scraped up soil that was about 90% silica in 2007.",
     "labels": [
       {"text": "glassy bands", "at": [32, 20], "to": [64, 40]},
       {"text": "rough outer crust", "at": [130, 88], "to": [105, 69]}
@@ -224,11 +200,10 @@
   },
   {
     "id": "sulfur",
-    "chapter": "Heat and lava",
-    "material": "sulfur",
     "mission": "sinter-texture",
-    "finding": "The crystals lie close to the old hot springs. Volcanic gas may have left them there.",
+    "material": "sulfur",
     "earth": "Bright yellow sulfur grows round volcanic vents in Italy and Indonesia.",
+    "mars": "Curiosity drove over a rock in 2024 and cracked it open. Inside were crystals of pure sulfur.",
     "labels": [
       {"text": "yellow crystals", "at": [32, 20], "to": [67, 40]},
       {"text": "broken rock", "at": [134, 93], "to": [104, 80]}
@@ -236,11 +211,10 @@
   },
   {
     "id": "olivine-sand",
-    "chapter": "Heat and lava",
-    "material": "olivine-sand",
     "mission": "olivine-sand",
-    "finding": "The green stones hold only scattered crystals, while the sand is full of them. Our best guess is that wind carried off the lighter grains.",
+    "material": "olivine-sand",
     "earth": "Olivine colours a green beach in Hawaii.",
+    "mars": "The first rock Spirit studied up close, nicknamed Adirondack, was basalt with plenty of olivine.",
     "labels": [
       {"text": "green-black sand", "at": [32, 34], "to": [54, 56]},
       {"text": "fresh crystals", "at": [140, 70], "to": [116, 46]}
@@ -248,12 +222,11 @@
   },
   {
     "id": "lava-flow-marks",
-    "chapter": "Heat and lava",
     "mission": "the-choke",
     "name": "Lava flow marks",
     "what": "Ledges and grooves left along a tunnel as the lava inside it drained away.",
-    "finding": "Marks near the cave-in show that the lava came down from the volcano.",
     "earth": "People can walk through old lava tubes in Hawaii, Iceland and the Canary Islands.",
+    "mars": "The Mars Odyssey orbiter spotted seven dark pits on the volcano Arsia Mons that may open into caves.",
     "labels": [
       {"text": "old lava level", "at": [26, 16], "to": [33, 51]},
       {"text": "fallen roof", "at": [134, 88], "to": [92, 68]}
@@ -261,12 +234,11 @@
   },
   {
     "id": "cinders",
-    "chapter": "Heat and lava",
     "mission": "side-cone",
     "name": "Cinders",
     "what": "Rough, bubbly pieces of lava, thrown into the air by gas.",
-    "finding": "The cinders on the small cone shifted under Ginny's feet, then held.",
     "earth": "A cinder cone started growing in a Mexican cornfield in 1943.",
+    "mars": "Orbiters have photographed fields of small, steep hills that look like cinder cones.",
     "labels": [
       {"text": "gas bubbles", "at": [32, 20], "to": [64, 44]},
       {"text": "loose slope", "at": [136, 94], "to": [104, 73]}
@@ -274,12 +246,11 @@
   },
   {
     "id": "morning-frost",
-    "chapter": "Frost and ice",
     "mission": "night-frost",
     "name": "Morning frost",
     "what": "Ice crystals that grow straight from the moisture in cold air.",
-    "finding": "Frost formed on the weather station before dawn and vanished in sunlight. Water still moves through the canyon, a thin film at a time.",
     "earth": "The same kind of frost whitens grass after a clear, still night.",
+    "mars": "Viking 2 photographed a thin coat of water frost on the rocks round the lander in 1979.",
     "labels": [
       {"text": "feathery crystals", "at": [34, 18], "to": [66, 38]},
       {"text": "frozen in the shade", "at": [128, 90], "to": [100, 77]}
@@ -287,12 +258,11 @@
   },
   {
     "id": "cracked-ground",
-    "chapter": "Frost and ice",
     "mission": "polygons",
     "name": "Cracked ground",
     "what": "Many-sided plates, split apart as frozen ground shrinks in the cold.",
-    "finding": "Radar shows ice seven or eight metres down. Our best guess is that it's left from a time when Mars leaned further over.",
     "earth": "The same patterns cover frozen ground in Siberia and Alaska.",
+    "mars": "Phoenix landed on ground with this pattern in 2008 and found ice a few centimetres down.",
     "labels": [
       {"text": "open cracks", "at": [30, 16], "to": [62, 34]},
       {"text": "buried ice", "at": [134, 90], "to": [104, 76]}
@@ -300,11 +270,10 @@
   },
   {
     "id": "ice",
-    "chapter": "Frost and ice",
-    "material": "ice",
     "mission": "dim-eye",
-    "finding": "The ice under the lava is mixed with salts and traces of organic molecules. The roof shelters it from sunlight.",
+    "material": "ice",
     "earth": "Some lava tubes hold ice all year, even where the summers are warm.",
+    "mars": "Phoenix dug up white lumps in 2008 and watched them vanish over four days. They were water ice.",
     "labels": [
       {"text": "clear ice", "at": [32, 20], "to": [66, 40]},
       {"text": "dust and salts", "at": [134, 86], "to": [100, 66]}
@@ -312,12 +281,11 @@
   },
   {
     "id": "perchlorate-salts",
-    "chapter": "Frost and ice",
     "mission": "dim-eye",
     "name": "Perchlorate salts",
     "what": "Salts of chlorine and oxygen. They draw in water and lower its freezing point.",
-    "finding": "Percy found them in the ice from the lava tube. They can keep water liquid well below its usual freezing point.",
     "earth": "Small amounts build up in the dry soil of the Atacama Desert.",
+    "mars": "Phoenix was the first to find perchlorate on Mars, in the soil beside the lander in 2008.",
     "labels": [
       {"text": "salt crust", "at": [32, 20], "to": [62, 47]},
       {"text": "briny water", "at": [132, 86], "to": [102, 70]}

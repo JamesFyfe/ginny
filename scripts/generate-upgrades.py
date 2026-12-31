@@ -1,11 +1,11 @@
-"""The hardware Percy fits: every upgrade part on Ginny, and the Sample rack on Percy's deck.
+"""The hardware Percy fits: every upgrade part on Ginny.
 
 Run from the repo root, with Blender or with its Python module (`pip install bpy`):
 
   /Applications/Blender.app/Contents/MacOS/Blender --background --python scripts/generate-upgrades.py
   python3 scripts/generate-upgrades.py
 
-Writes public/models/ginny_parts.glb and public/models/sample_rack.glb.
+Writes public/models/ginny_parts.glb.
 
 Ginny's parts are modelled in place, in her own frame (metres from her feet, x right, y up,
 z back, as in ingenuity.glb), so where a part sits is decided here and nowhere else. Each is
@@ -649,31 +649,6 @@ def legs():
     part("legs-1_pad", (0, 0, 0), p)
 
 
-# --- Percy ------------------------------------------------------------------------------------
-
-
-def rack():
-    """Eight more tubes on the deck, in two rows. Origin on the deck, under the middle."""
-    long, wide = 0.27, 0.115
-    p = [box((wide, 0.008, long), (0, 0.004, 0), "gunmetal", 0.002)]
-    p += [turned([(0.006, 0), (0.006, 0.004), (0.004, 0.006)], (sx * (wide / 2 - 0.009), 0.008, sz * (long / 2 - 0.009)), "y", "aluminum", 6) for sx in (-1, 1) for sz in (-1, 1)]
-    for sz in (-1, 1):
-        p.append(box((wide - 0.024, 0.104, 0.006), (0, 0.06, sz * (long / 2 - 0.02)), "paint_white_base", 0.002))
-        p.append(box((0.05, 0.05, 0.008), (0, 0.06, sz * (long / 2 - 0.02)), "part_orange", 0.002))
-        p.append(box((0.04, 0.04, 0.0095), (0, 0.06, sz * (long / 2 - 0.02)), "paint_white_base", 0.002))
-    p.append(box((wide - 0.012, 0.008, long - 0.03), (0, 0.108, 0), "paint_white_base", 0.002))
-    p.append(box((wide - 0.02, 0.005, long - 0.05), (0, 0.045, 0), "gunmetal_dark", 0.001))
-    for sx in (-1, 1):
-        for k in range(4):
-            x, z = sx * 0.026, -0.0825 + k * 0.055
-            p.append(turned([(0.0225, 0.108), (0.0225, 0.115), (0.0205, 0.1165), (0.0195, 0.1165)], (x, 0, z), "y", "gunmetal", 28))
-            p.append(turned([(0.012, 0.009), (0.018, 0.013), (0.018, 0.124), (0.0165, 0.126)], (x, 0, z), "y", "aluminum", 28))
-            p.append(turned([(0.0186, 0.118), (0.0186, 0.123)], (x, 0, z), "y", "gold", 28))
-            p.append(turned([(0.0165, 0.126), (0.0165, 0.135), (0.0145, 0.1365), (0.007, 0.1365), (0.006, 0.142), (0.0035, 0.143)], (x, 0, z), "y", "part_white", 24))
-        p.append(pipe([(sx * (wide / 2 - 0.004), h, z) for h, z in ((0.108, -0.1), (0.128, -0.094), (0.133, -0.08), (0.133, 0.08), (0.128, 0.094), (0.108, 0.1))], 0.003, "aluminum", 8))
-    part("rack-1", (0, 0, 0), p)
-
-
 def export(path):
     bpy.ops.object.select_all(action="SELECT")
     bpy.ops.export_scene.gltf(
@@ -698,9 +673,6 @@ def main():
     for build in (batteries, radio, solar, panel_top, belly, back, fairing, motors, arm, legs):
         build()
     export(MODELS / "ginny_parts.glb")
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    rack()
-    export(MODELS / "sample_rack.glb")
 
 
 try:

@@ -1,8 +1,8 @@
 /** The rover workshop's offers (src/game/upgrades.ts, docs/upgrades.md). */
 export const workshopTuning = {
   /**
-   * A tool a mission needs goes on offer this many missions ahead of it, so the player
-   * sees it coming and the workshop can keep its price back.
+   * The workshop keeps back the price and materials of a tool a mission this many ahead
+   * needs, even before the tool is on offer.
    */
   toolMissionsAhead: 3,
   /** The next upgrade shows beside the mission once this one is complete: the first patch is home. */

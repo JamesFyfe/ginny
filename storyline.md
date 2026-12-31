@@ -4,7 +4,7 @@ Every mission in order, with all of its text, rewards and unlocks. **Spoilers th
 
 This is a snapshot taken on Dec 30, 2026 from the game's own content files. Distances and directions are filled in as the player sees them. Mission text follows the current content; the area introductions, the *italic* notes and the story summary were written for this document.
 
-**In numbers:** 46 missions (40 in the main chain, 6 urgent), 33 upgrades. Missions pay 1357 Insight and all the upgrades cost 1528. Samples make up the rest: 10 Insight for the first sample of each material and 5 for each one after.
+**In numbers:** 46 missions (40 in the main chain, 6 urgent), 25 upgrades. Missions pay 1357 Insight and all the upgrades cost 1515. Samples make up the rest: 10 Insight for the first sample of each material and 5 for each one after.
 
 ## The story in short
 
@@ -30,37 +30,37 @@ Unfamiliar patches are visible on the ground even before a clue. Ginny can colle
 | 2 | First hop | Landing pad | 2 | 5 | – |
 | 3 | Land on the hill | Landing pad | 4 | 9 | – |
 | 4 | Percy's pad | Landing pad | 5 | 14 | – |
-| 5 | Lines in the sand | Landing pad | 18 | 32 | – |
-| 6 | Spare cell | Landing pad | – | 32 | Resource scanner |
-| 7 | Black sand | Landing pad | 12 | 44 | Bigger sample box, Extra battery pack |
-| 8 | Scout Percy's path | The flats | 22 | 66 | Steeper blades, Thicker legs |
-| 9 | Black beads | The flats | 20 | 86 | Telephoto lens, Bigger mast |
-| 10 | The black boulder | The flats | 18 | 104 | Smooth fairing |
-| 11 | Rounded pebbles | The flats | 30 | 134 | Drill sampler, Double sample box, Sturdy legs |
-| 12 | The view from the butte | The hills | 30 | 164 | Spectrometer, Efficient blades, Sample rack |
+| 5 | Lines in the sand | Landing pad | 18 | 32 | Resource scanner |
+| 6 | Resource scanner | Landing pad | – | 32 | – |
+| 7 | Black sand | Landing pad | 12 | 44 | Extra battery pack |
+| 8 | Scout Percy's path | The flats | 22 | 66 | Smooth fairing |
+| 9 | Black beads | The flats | 20 | 86 | Telephoto lens, Wider cells |
+| 10 | The black boulder | The flats | 18 | 104 | Sturdy legs |
+| 11 | Rounded pebbles | The flats | 30 | 134 | Bigger sample box |
+| 12 | The view from the butte | The hills | 30 | 164 | Efficient blades, Bigger mast |
 | Urgent | A picture of home | The hills | 16 | 180 | – |
 | Urgent | Dusty cameras | The hills | – | 180 | – |
 | 13 | The crater wall | The crater | 30 | 210 | Gust damper |
-| 14 | Martian blueberries | The crater | 30 | 240 | – |
-| 15 | The oldest mud | The crater | 45 | 285 | Dense cells, Wider cells, Dust-shedding coat |
+| 14 | Martian blueberries | The crater | 30 | 240 | Drill sampler |
+| 15 | The oldest mud | The crater | 45 | 285 | Spectrometer |
 | Urgent | Dust devil | The crater | 24 | 309 | – |
-| 16 | The lake's edge | The lake shore | 60 | 369 | Long lens, Winch |
-| 17 | Dark dunes | The lake shore | 24 | 393 | Long-range scanner, Charge lead |
-| 18 | The old delta | The delta | 75 | 468 | Stronger motors |
-| 19 | The canyon mouth | The canyon | 32 | 500 | – |
-| 20 | A way up | The canyon | 26 | 526 | Charge converter |
-| 21 | The river, layer by layer | The canyon | 55 | 581 | Landing light |
-| 22 | White veins | The canyon | 16 | 597 | Stronger transmitter |
+| 16 | The lake's edge | The lake shore | 60 | 369 | Long-range scanner |
+| 17 | Dark dunes | The lake shore | 24 | 393 | Winch |
+| 18 | The old delta | The delta | 75 | 468 | Charge converter |
+| 19 | The canyon mouth | The canyon | 32 | 500 | Double sample box |
+| 20 | A way up | The canyon | 26 | 526 | Stronger motors |
+| 21 | The river, layer by layer | The canyon | 55 | 581 | Stronger transmitter |
+| 22 | White veins | The canyon | 16 | 597 | – |
 | 23 | The rock tower | The canyon | 30 | 627 | – |
-| 24 | Percy on the ramp | The canyon | 18 | 645 | – |
+| 24 | Percy on the ramp | The canyon | 18 | 645 | Landing light |
 | Urgent | Stuck on the ramp | The canyon | – | 645 | – |
 | 25 | Out of the sun | Canyon head | 60 | 705 | – |
 | 26 | A night in the canyon | Canyon head | 36 | 741 | – |
-| 27 | The dry waterfall | Canyon head | 55 | 796 | Ground radar |
-| 28 | The hot springs | The hot springs | 50 | 846 | – |
+| 27 | The dry waterfall | Canyon head | 55 | 796 | – |
+| 28 | The hot springs | The hot springs | 50 | 846 | Ground radar, Layered cells |
 | 29 | The tone | The hot springs | 40 | 886 | – |
-| 30 | Green sand | The hot springs | 20 | 906 | Layered cells |
-| 31 | Cracked ground | The hot springs | 32 | 938 | Composite blades |
+| 30 | Green sand | The hot springs | 20 | 906 | Composite blades |
+| 31 | Cracked ground | The hot springs | 32 | 938 | – |
 | Urgent | Phobos crosses the sun | The hot springs | 30 | 968 | – |
 | 32 | Warm skylights | The lava tube | 50 | 1018 | – |
 | 33 | Under the skylights | The lava tube | 60 | 1078 | Lithium-sulfur pack |
@@ -79,17 +79,15 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 - **Why** and **Briefing** are on the mission card, above the **Steps**.
 - **Findings report** is the text in the window that opens when the mission is complete. For sample missions it starts with what Percy found in the sample.
-- **New in the workshop** lists what goes on sale at that point. A tool goes on sale up to three missions before the one that needs it. Upgrades in the same line are fitted in order.
-- **Numbers** compare Ginny with only the earlier levels of that line fitted. Small losses from added weight are left out.
+- **New in the workshop** lists what goes on sale at that point. An upgrade also waits until Percy has had one of each material it takes: meteoric iron and sulfur are loose samples the player collects, and Percy finds the first olivine on reaching the crater. Upgrades in the same line are fitted in order.
+- **Numbers** compare Ginny with only the earlier levels of that line fitted. **Downsides** are what the part costs in flight.
 
 ## On sale from the start
 
 - **Sample scoop** (Sampling tools, level 1 of 2): 10 Insight
   - Card: Land and press F to scoop loose material. Land on Percy's pad to unload.
   - Numbers: Sample scoop fitted
-- **Backup cell** (Battery, level 1 of 4): 15 Insight
-  - Card: Adds 2 Wh of battery capacity.
-  - Numbers: Battery 10 Wh → 12 Wh; Hover time 1:47 → 2:08
+  - Downsides: 10 g
 
 ## Landing pad: Get Ginny flying
 
@@ -129,7 +127,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Climb to 5 m and land clear of Percy's pad.
 
-**Findings report:** Up and down again without a wobble. Ginny flies.
+**Findings report:** First powered flight on another world. Ginny flies.
 
 **New in the workshop:** nothing
 
@@ -147,7 +145,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Land on top of the hill.
 
-**Findings report:** Right on the mark.
+**Findings report:** All flight systems seem to be working well.
 
 **New in the workshop:** nothing
 
@@ -166,7 +164,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Land on Percy's pad and reach at least 80% charge.
 
-**Findings report:** Ginny landed squarely on the pad. Percy's charger can top up the battery much faster than sunlight alone.
+**Findings report:** Ginny landed smoothly on the pad. Percy's charger can top up the battery much faster than sunlight alone.
 
 **New in the workshop:** nothing
 
@@ -186,32 +184,31 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Photograph both dark lines in the sand from at least 20 m up.
 
-**Findings report:** They're dust devil tracks. Spinning columns of air lifted the pale surface dust and exposed the darker sand underneath.
+**Findings report:** Looks like they're dust devil tracks. Spinning columns of air lifted the pale surface dust and exposed the darker sand underneath.
 
 **New in the workshop:** nothing
-
-### 6. Spare cell
-
-**No Insight**
-
-**Why:** Percy packed a spare battery cell. With a little more charge, Ginny can explore farther from the pad.
-
-**Briefing:** *(none; the steps are enough)*
-
-**Steps:**
-
-1. Fit the Backup cell
-
-**Mission log summary:** Land on Percy's pad, press E and fit the Backup cell.
-
-**Findings report:** The spare adds 2 Wh per charge. Percy's workshop can build more parts from the samples Ginny brings back.
 
 **New in the workshop:**
 
 - **Resource scanner** (Scanner, level 1 of 2): 5 Insight
   - Card: Press G to scan within 100 m. Follow Percy's clues to unknown deposits. Known materials show their names and colours.
   - Numbers: Resource scanner none → 100 m
-  - Message when fitted: Resource scanner fitted. Press G to scan within 100 m. Ginny needs a clear line of sight. A faint dotted circle marks an unknown deposit Percy has noticed. Bring back a sample to learn its name. Known deposits also show on the compass. In the onboard camera, press T near a label to keep a waypoint.
+  - Downsides: 5 g
+  - Message when fitted: Resource scanner fitted. Press G to scan within 100 m. Ginny needs a clear line of sight. A faint dotted circle marks an unknown deposit Percy has noticed. Bring back a sample to learn its name. Every deposit it finds shows on the compass for 30 seconds. In the onboard camera, press T near a label to keep it marked.
+
+### 6. Resource scanner
+
+**No Insight**
+
+**Why:** Percy packed a scanner that identifies elements from a distance. With it, Ginny can find useful materials to sample.
+
+**Briefing:** *(none; the steps are enough)*
+
+**Steps:**
+
+1. Fit the Resource scanner
+
+**Findings report:** The scanner reaches 100 m. Percy carries circuits, magnets and battery cells built on Earth. The workshop combines them with materials Ginny collects here to make new parts.
 
 ### 7. Black sand
 
@@ -229,19 +226,16 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Scoop black sand and deliver it to Percy.
 
-**Findings report** (headed “Percy's analysis”): The grains are crushed basalt, a volcanic rock. Most are pyroxene and feldspar, with just a trace of green olivine. The workshop can use basalt sand for battery cells and stronger landing legs. The scanner can now pick out basalt sand by name.
+**Findings report** (headed “Percy's analysis”): Lava once covered ground somewhere near here, and wind and impacts have been grinding it down since. The workshop can melt basalt into strong fibres for frames and rotor blades.
 
 **Goes into Percy's store:** Basalt sand ×1
 
 **New in the workshop:**
 
-- **Bigger sample box** (Sample box, level 1 of 2): 20 Insight
-  - Card: Carries 1 extra sample each trip.
-  - Numbers: Sample box 1 sample → 2 samples
-- **Extra battery pack** (Battery, level 2 of 4): 18 Insight + 2 basalt sand
-  - Card: A basalt fibre case holds spare cells from Earth. Adds 3 Wh for 25% more flight time on the stock battery.
-  - Needs Backup cell first.
-  - Numbers: Battery 12 Wh → 15 Wh; Hover time 2:08 → 2:37
+- **Extra battery pack** (Battery, level 1 of 2): 25 Insight + 2 basalt sand
+  - Card: Adds 5 Wh, half as much again as the stock battery. A basalt fibre case holds spare cells from Earth.
+  - Numbers: Battery 10 Wh → 15 Wh; Hover time 1:47 → 2:39
+  - Downsides: 15 g
 
 ## The flats: What happened to this ground?
 
@@ -269,12 +263,10 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Steeper blades** (Rotors, level 1 of 4): 20 Insight
-  - Card: 15% more thrust: faster climbs, and room for heavier parts.
-  - Numbers: Thrust / weight 1.38 → 1.58
-- **Thicker legs** (Legs, level 1 of 2): 18 Insight + 1 basalt sand
-  - Card: Raises the safe landing speed from 3 to 5 m/s.
-  - Numbers: Max landing speed 3.0 m/s → 5.0 m/s; Leg shock damping none → 8 /s
+- **Smooth fairing** (Body): 25 Insight + 2 basalt sand
+  - Card: Cuts drag by 28%: a higher top speed for the same power. The thin shell is woven from basalt fibre.
+  - Numbers: Drag 100% → 72%
+  - Downsides: 10 g
 
 ### 9. Black beads
 
@@ -292,18 +284,20 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Scoop dark beads and deliver them to Percy.
 
-**Findings report** (headed “Percy's analysis”): The beads are glass with tiny bubbles inside. Traces of nickel hint at a meteorite. We think an impact melted the rock and sprayed droplets across the plain. Each drop pulled itself round and froze in flight. The workshop can purify this impact glass and melt it into lenses.
+**Findings report** (headed “Percy's analysis”): The beads are glass with tiny bubbles inside. Traces of nickel hint at a meteorite. We think an impact melted the rock and sprayed droplets across the plain. Each drop pulled itself round and froze in flight. The workshop can purify this impact glass and melt it into lenses and solar panel covers.
 
 **Goes into Percy's store:** Impact glass ×1
 
 **New in the workshop:**
 
-- **Telephoto lens** (Camera, level 1 of 2): 22 Insight + 1 impact glass
+- **Telephoto lens** (Camera): 15 Insight + 1 impact glass
   - Card: Zooms to 4×, so mission photos count from 4 times as far away.
   - Numbers: Camera zoom 1× → 4×
-- **Bigger mast** (Radio, level 1 of 2): 15 Insight + 1 impact glass
-  - Card: Extends radio range by 1,250 m, so files can be sent from much further out.
-  - Numbers: Radio range 280 m → 1530 m
+  - Downsides: 5 g
+- **Wider cells** (Solar panel, level 1 of 2): 35 Insight + 2 impact glass
+  - Card: Adds 8 W of solar power, for charging far from Percy. Percy packed spare cells, and impact glass makes their cover. The bigger panel catches more air.
+  - Numbers: Solar peak 14 W → 22 W
+  - Downsides: 8 g, 4% more drag, 5% more gust push
 
 ### 10. The black boulder
 
@@ -325,9 +319,10 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Smooth fairing** (Body): 30 Insight + 2 impact glass
-  - Card: Cuts drag by 28%: a higher top speed for the same power.
-  - Numbers: Drag 100% → 72%
+- **Sturdy legs** (Legs): 30 Insight + 1 meteoric iron
+  - Card: Raises the safe landing speed from 3 to 7 m/s, and wide pads stop a sideways slide.
+  - Numbers: Max landing speed 3.0 m/s → 7.0 m/s; Leg shock damping none → 40 /s
+  - Downsides: 25 g, 4% more drag
 
 ### 11. Rounded pebbles
 
@@ -351,22 +346,14 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Findings report** (headed “Percy's analysis”): The pebbles are smooth on all sides and sorted by size. They come from several kinds of rock. Our best guess is that a river gathered these stones upstream and rolled them against one another until their edges wore away. Wind can't carry stones this big. If we're right, water once ran across the ground Percy is driving on.
 
-**Field journal** — River pebbles
+**Field note** — River pebbles
 
 **New in the workshop:**
 
-- **Drill sampler** (Sampling tools, level 2 of 2): 30 Insight + 1 hematite spherules
-  - Card: Drills rock and ice, landed or from a low hover. The box holds one more sample.
-  - Needs Sample scoop first.
-  - Numbers: Rock drill fitted; Sample box 1 sample → 2 samples
-- **Double sample box** (Sample box, level 2 of 2): 30 Insight + 1 basalt sand + 1 meteoric iron
-  - Card: Carries 2 extra samples each trip: 4 at once with the drill.
-  - Needs Bigger sample box first.
-  - Numbers: Sample box 2 samples → 3 samples
-- **Sturdy legs** (Legs, level 2 of 2): 35 Insight + 1 meteoric iron
-  - Card: Raises the safe landing speed to 7 m/s, and wide pads stop a sideways slide.
-  - Needs Thicker legs first.
-  - Numbers: Max landing speed 5.0 m/s → 7.0 m/s; Leg shock damping 8 /s → 48 /s
+- **Bigger sample box** (Sample box, level 1 of 2): 20 Insight
+  - Card: Carries 2 samples each trip.
+  - Numbers: Sample box 1 sample → 2 samples
+  - Downsides: 5 g
 
 ## The hills: Did water ever flow here?
 
@@ -392,16 +379,14 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Spectrometer** (Spectrometer): 45 Insight
-  - Card: Reads what a rock is made of: land beside it and press P.
-  - Numbers: Spectrometer fitted
-- **Efficient blades** (Rotors, level 2 of 4): 45 Insight + 1 basalt sand + 1 olivine sand
-  - Card: Polished basalt composite blades cut hover power by 18%.
-  - Needs Steeper blades first.
-  - Numbers: Thrust / weight 1.58 → 1.68; Hover time 1:47 → 2:11; Hover draw 336 W → 276 W
-- **Sample rack** (Percy's store): 20 Insight + 2 basalt sand
-  - Card: Percy's store holds 16 units instead of 8.
-  - Numbers: Percy's store 8 units → 16 units
+- **Efficient blades** (Rotors, level 1 of 3): 50 Insight + 1 basalt sand + 1 olivine sand
+  - Card: Polished basalt composite blades, set steeper, give 22% more thrust and cut hover power by 18%.
+  - Numbers: Thrust / weight 1.38 → 1.66; Hover time 1:47 → 2:09; Hover draw 336 W → 279 W
+  - Downsides: 15 g
+- **Bigger mast** (Radio, level 1 of 2): 20 Insight + 1 impact glass
+  - Card: Extends radio range by 1,250 m, so files can be sent from much further out.
+  - Numbers: Radio range 280 m → 1530 m
+  - Downsides: 10 g, 3% more drag
 
 ### Urgent: A picture of home
 
@@ -481,9 +466,10 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Gust damper** (Wind control): 40 Insight + 1 meteoric iron
-  - Card: A stabilising flywheel cuts wind drift by more than half.
+- **Gust damper** (Wind control): 35 Insight + 1 meteoric iron
+  - Card: A spinning flywheel cuts wind drift by more than half. Its motor draws a little power.
   - Numbers: Gust push 100% → 40%
+  - Downsides: 20 g, 3% more hover power
 
 ### 14. Martian blueberries
 
@@ -508,6 +494,14 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:** nothing
 
+**New in the workshop:**
+
+- **Drill sampler** (Sampling tools, level 2 of 2): 30 Insight + 1 hematite spherules
+  - Card: Drills rock and ice, landed or from a low hover.
+  - Needs Sample scoop first.
+  - Numbers: Rock drill fitted
+  - Downsides: 30 g
+
 ### 15. The oldest mud
 
 **+45 Insight** · +10 more for the clay sample, if it is the first one collected · Needs: Drill sampler
@@ -531,16 +525,10 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Dense cells** (Battery, level 3 of 4): 50 Insight + 2 hematite spherules
-  - Card: Adds 5 Wh in a small pack.
-  - Needs Extra battery pack first.
-  - Numbers: Battery 15 Wh → 20 Wh; Hover time 2:37 → 3:26
-- **Wider cells** (Solar panel, level 1 of 2): 40 Insight + 2 impact glass
-  - Card: Adds 8 W of solar power, for charging far from Percy.
-  - Numbers: Solar peak 14 W → 22 W
-- **Dust-shedding coat** (Panel coat): 25 Insight + 1 clay
-  - Card: Dust builds up on the panel at a third of the speed.
-  - Numbers: Panel dust build-up 100% → 35%
+- **Spectrometer** (Spectrometer): 45 Insight
+  - Card: Reads what a rock is made of: land beside it and press P.
+  - Numbers: Spectrometer fitted
+  - Downsides: 20 g
 
 ### Urgent: Dust devil
 
@@ -597,14 +585,12 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Long lens** (Camera, level 2 of 2): 45 Insight + 1 impact glass + 1 carbonate
-  - Card: Zooms to 8×, so mission photos count from 8 times as far away.
-  - Needs Telephoto lens first.
-  - Numbers: Camera zoom 4× → 8×
-- **Winch** (Winch): 35 Insight + 1 magnetite sand
-  - Card: Hold B to lower a load on a 12 m line. Let go to wind it in.
-  - Numbers: Winch fitted
-  - Message when fitted: Park on Percy's pad to load the hook. In flight, hold B to lower the cargo and release to reel it in. Fly smoothly to keep the load steady.
+- **Long-range scanner** (Scanner, level 2 of 2): 40 Insight
+  - Card: Scan 200 m. With the spectrometer fitted, spot unfamiliar deposits without waiting for a clue. The stronger signal draws a little power.
+  - Needs Resource scanner first.
+  - Numbers: Mineral filter fitted; Resource scanner 100 m → 200 m
+  - Downsides: 2% more hover power
+  - Message when fitted: Long-range scanner fitted. Press G to scan within 100 m. The onboard camera (C) outlines known deposits. Fit a spectrometer to pick up unfamiliar patches too.
 
 ### 17. Dark dunes
 
@@ -628,14 +614,11 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Long-range scanner** (Scanner, level 2 of 2): 45 Insight
-  - Card: Scan 200 m. With the spectrometer fitted, spot unfamiliar deposits without waiting for a clue.
-  - Needs Resource scanner first.
-  - Numbers: Mineral filter fitted; Resource scanner 100 m → 200 m
-  - Message when fitted: Long-range scanner fitted. Press G to scan within 200 m. The onboard camera (C) now outlines known deposits in their own colours.
-- **Charge lead** (Pad charger, level 1 of 2): 40 Insight
-  - Card: A spare high-current cable doubles charging speed on the pad.
-  - Numbers: Percy charge 10 W → 20 W
+- **Winch** (Winch): 35 Insight + 1 magnetite sand
+  - Card: Hold B to lower a load on a 12 m line. Let go to wind it in.
+  - Numbers: Winch fitted
+  - Downsides: 15 g
+  - Message when fitted: Park on Percy's pad to load the hook. In flight, hold B to lower the cargo and release to reel it in. Fly smoothly to keep the load steady.
 
 ## The delta: Did the mud keep anything?
 
@@ -669,10 +652,10 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Stronger motors** (Rotors, level 3 of 4): 75 Insight + 2 magnetite sand + 1 hematite spherules
-  - Card: 12% more thrust for 15% less hover power.
-  - Needs Efficient blades first.
-  - Numbers: Thrust / weight 1.68 → 1.88; Hover time 2:11 → 2:34; Hover draw 276 W → 234 W
+- **Charge converter** (Pad charger): 80 Insight + 2 magnetite sand + 1 clay
+  - Card: Percy charges Ginny four times as fast on the pad.
+  - Numbers: Percy charge 10 W → 40 W
+  - Downsides: 10 g
 
 ## The canyon: How long did the river run?
 
@@ -699,6 +682,14 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:** nothing
 
+**New in the workshop:**
+
+- **Double sample box** (Sample box, level 2 of 2): 45 Insight + 1 basalt sand + 1 meteoric iron
+  - Card: Carries 4 samples each trip.
+  - Needs Bigger sample box first.
+  - Numbers: Sample box 2 samples → 4 samples
+  - Downsides: 10 g, 2% more drag
+
 ### 20. A way up
 
 **+26 Insight** · Needs: Winch
@@ -718,10 +709,11 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Charge converter** (Pad charger, level 2 of 2): 80 Insight + 2 magnetite sand + 1 clay
-  - Card: Percy charges Ginny twice as fast again.
-  - Needs Charge lead first.
-  - Numbers: Percy charge 20 W → 40 W
+- **Stronger motors** (Rotors, level 2 of 3): 100 Insight + 2 magnetite sand + 1 hematite spherules
+  - Card: 12% more thrust for 15% less hover power, for a little more weight.
+  - Needs Efficient blades first.
+  - Numbers: Thrust / weight 1.66 → 1.83; Hover time 2:09 → 2:28; Hover draw 279 W → 243 W
+  - Downsides: 30 g
 
 ### 21. The river, layer by layer
 
@@ -741,15 +733,17 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Mission log summary:** Land on the sand bar, then photograph the north wall at three heights, low to high.
 
-**Findings report:** The lowest beds are lake mud. Above them, each band starts with coarse gravel and ends with fine silt. That's the pattern a river leaves as a flood subsides.
+**Findings report:** The lowest beds are lake mud. Above them are more than three hundred bands, each starting with coarse gravel and ending with fine silt. That's the pattern a river leaves as a flood subsides, so the river came back again and again.
 
 > **Science team:** We've counted more than three hundred floods in that wall.
 
 **New in the workshop:**
 
-- **Landing light** (Light): 50 Insight + 1 opal
-  - Card: Press L to light the ground. Needed in caves and at night.
-  - Numbers: Landing light fitted
+- **Stronger transmitter** (Radio, level 2 of 2): 50 Insight + 1 magnetite sand
+  - Card: Triples file speed and keeps the link fast further out. It draws a little power in flight.
+  - Needs Bigger mast first.
+  - Numbers: Peak upload 320 kbps → 960 kbps
+  - Downsides: 10 g, 2% more hover power
 
 ### 22. White veins
 
@@ -770,14 +764,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Findings report** (headed “Percy's analysis”): The crystals are gypsum, a calcium sulfate with water locked inside. Salty groundwater seeped through cracks after the river beds had hardened, and left these crystals behind. The veins can't tell us how much later that was.
 
-**Field journal** — Gypsum
-
-**New in the workshop:**
-
-- **Stronger transmitter** (Radio, level 2 of 2): 70 Insight + 1 magnetite sand
-  - Card: A new power converter triples file speed and keeps the link fast further out.
-  - Needs Bigger mast first.
-  - Numbers: Peak upload 640 kbps → 1920 kbps
+**Field note** — Gypsum
 
 ### 23. The rock tower
 
@@ -816,6 +803,13 @@ The total counts mission pay only, with every urgent mission done where it is li
 **Findings report:** Each wheel pushes a little fan of rubble downhill. The drivers can use the footage to judge how much the wheels slip.
 
 **New in the workshop:** nothing
+
+**New in the workshop:**
+
+- **Landing light** (Light): 40 Insight + 1 opal
+  - Card: Press L to light the ground. Needed in caves and at night.
+  - Numbers: Landing light fitted
+  - Downsides: 10 g
 
 ### Urgent: Stuck on the ramp
 
@@ -918,13 +912,7 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **Findings report** (headed “Percy's analysis”): Rounded cobbles fill the bottom of the pool. Thin layers of fine sand cover them. The current once moved heavy stones. By the end it could barely carry sand. It looks as if the river dwindled gradually.
 
-**Field journal** — River pebbles
-
-**New in the workshop:**
-
-- **Ground radar** (Radar): 75 Insight
-  - Card: The radar switches on automatically when Ginny flies low and slow. Ice shows as a bright band and hollows as dark arches.
-  - Numbers: Ground radar fitted
+**Field note** — River pebbles
 
 ## The hot springs: Where did the heat come from?
 
@@ -955,6 +943,18 @@ The total counts mission pay only, with every urgent mission done where it is li
 **Goes into Percy's store:** Opal ×1
 
 **New in the workshop:** nothing
+
+**New in the workshop:**
+
+- **Ground radar** (Radar): 80 Insight
+  - Card: The radar switches on automatically when Ginny flies low and slow. Ice shows as a bright band and hollows as dark arches.
+  - Numbers: Ground radar fitted
+  - Downsides: 30 g
+- **Layered cells** (Solar panel, level 2 of 2): 150 Insight + 2 opal
+  - Card: Silica protects stacked cells from Earth. Adds 16 W for three times the stock panel power with Wider cells.
+  - Needs Wider cells first.
+  - Numbers: Solar peak 22 W → 38 W
+  - Downsides: 10 g
 
 ### 29. The tone
 
@@ -1004,10 +1004,11 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Layered cells** (Solar panel, level 2 of 2): 125 Insight + 2 opal
-  - Card: Silica protects stacked cells from Earth. Adds 16 W for three times the stock panel power with Wider cells.
-  - Needs Wider cells first.
-  - Numbers: Solar peak 22 W → 38 W
+- **Composite blades** (Rotors, level 3 of 3): 210 Insight + 1 carbonate + 2 basalt sand + 1 impact glass
+  - Card: Glass and basalt fibres on magnesium hubs give 15% more thrust for 15% less hover power. The broad blades catch more wind.
+  - Needs Stronger motors first.
+  - Numbers: Thrust / weight 1.83 → 2.10; Hover time 2:28 → 2:53; Hover draw 243 W → 208 W
+  - Downsides: 10 g, 8% more gust push
 
 ### 31. Cracked ground
 
@@ -1025,13 +1026,6 @@ The total counts mission pay only, with every urgent mission done where it is li
 **Mission log summary:** Map the edge of the bright radar band beneath the cracks.
 
 **Findings report:** The bright band is ice, seven or eight metres down. It's too warm for ice to form here now. Our best guess is that it's left from a time when Mars leaned further over, and these cracks opened while the ground above was frozen too.
-
-**New in the workshop:**
-
-- **Composite blades** (Rotors, level 4 of 4): 150 Insight + 1 carbonate + 2 basalt sand + 1 impact glass
-  - Card: Glass and basalt fibres on magnesium hubs give 15% more thrust for 15% less hover power.
-  - Needs Stronger motors first.
-  - Numbers: Thrust / weight 1.88 → 2.16; Hover time 2:34 → 3:01; Hover draw 234 W → 199 W
 
 ### Urgent: Phobos crosses the sun
 
@@ -1108,10 +1102,11 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Lithium-sulfur pack** (Battery, level 4 of 4): 165 Insight + 2 sulfur + 1 water ice
-  - Card: Adds 8 Wh. Percy uses purified water to coat the electrodes and dries them before assembly.
-  - Needs Dense cells first.
-  - Numbers: Battery 20 Wh → 28 Wh; Hover time 3:26 → 4:39
+- **Lithium-sulfur pack** (Battery, level 2 of 2): 260 Insight + 2 sulfur + 1 water ice
+  - Card: Adds 10 Wh. Percy uses purified water to coat the electrodes and dries them before assembly.
+  - Needs Extra battery pack first.
+  - Numbers: Battery 15 Wh → 25 Wh; Hover time 2:39 → 4:16
+  - Downsides: 40 g
 
 ### 34. The cave-in
 
@@ -1229,9 +1224,10 @@ The total counts mission pay only, with every urgent mission done where it is li
 
 **New in the workshop:**
 
-- **Boost motors** (Boost): 40 Insight + 1 pallasite
+- **Boost motors** (Boost): 80 Insight + 1 pallasite
   - Card: Hold J or the right mouse button for 5 s of extra power. It drains the battery fast.
   - Numbers: Boost none → 5 s
+  - Downsides: 20 g
   - Message when fitted: In flight, hold J or the right mouse button to boost. Ginny climbs hard, or speeds up with the stick held. After a full burst the motors cool for 15 s.
 
 ### 38. The climb
@@ -1322,18 +1318,18 @@ After Ginny lands in the vent, a scripted scene of about 73 seconds plays. It ca
 
 ## Materials
 
-River pebbles and gypsum earn Insight and a journal entry. The other samples also supply the workshop. The scanner can detect unfamiliar patches once Ginny pairs the Long-range scanner with the Spectrometer.
+River pebbles and gypsum earn Insight only. The other samples also supply the workshop. The scanner can detect unfamiliar patches once Ginny pairs the Long-range scanner with the Spectrometer.
 
 - **Basalt sand.** Crushed volcanic rock, mostly feldspar and pyroxene with a little olivine. Impacts shatter lava flows. Wind-blown grains wear the fragments down to sand.
   - Where: Dark drifts across the plains, canyon and foothills.
   - Hint: Look for dark drifts.
-  - Percy melts the rock and draws it into fibres to reinforce legs, blades, battery housings and sample storage.
-  - Used for: Double sample box, Extra battery pack, Efficient blades, Composite blades, Thicker legs, Sample rack
+  - Percy melts the rock and draws it into fibres for the fairing, and to reinforce blades, battery housings and the sample box.
+  - Used for: Double sample box, Extra battery pack, Efficient blades, Composite blades, Smooth fairing
 - **Impact glass.** Tiny beads of rock that melted and cooled too fast to grow crystals. An impact sprays molten rock into the air. Surface tension rounds the drops before they cool.
   - Where: Beds of dark beads across the flats, round the hills and the crater rim, and on the canyon rim.
   - Hint: Look for scattered black beads on the flats.
-  - Percy refines the glass for lenses and solar covers, and spins fibres for the fairing and mast.
-  - Used for: Telephoto lens, Long lens, Wider cells, Composite blades, Smooth fairing, Bigger mast
+  - Percy refines the glass for lenses and solar covers, and spins fibres for the mast and blades.
+  - Used for: Telephoto lens, Wider cells, Composite blades, Bigger mast
 - **Meteoric iron.** Metallic iron mixed with nickel from an asteroid. Metal collected inside a young asteroid. Collisions scattered fragments and some fell on Mars.
   - Where: On the flats, in the hills and near impact sites.
   - Hint: Look for dark metallic fragments.
@@ -1343,12 +1339,12 @@ River pebbles and gypsum earn Insight and a journal entry. The other samples als
   - Where: The hills, old channels in the flats and by the delta, and the canyon floor.
   - Hint: Check gravel patches on and round the hills.
   - Compare their size with the sand above the waterfall to see how the current changed.
-  - Used for: Journal only
+  - Used for: Science only
 - **Hematite spherules.** Grey spheres rich in iron oxide, nicknamed blueberries by Opportunity’s team. Iron minerals grew inside wet sediment. As the softer rock wore away, the spheres fell free.
   - Where: The crater floor, the plain below the lake shore, and round the delta.
   - Hint: Look for grey beads on the crater floor.
-  - Percy extracts iron for the drill and motors, and processes iron oxide for battery electrodes.
-  - Used for: Drill sampler, Dense cells, Stronger motors
+  - Percy extracts iron for the drill and motors.
+  - Used for: Drill sampler, Stronger motors
 - **Magnetite sand.** Black, magnetic grains of iron oxide. Wind sorts heavy magnetic grains onto ripple crests.
   - Where: The dunes, the canyon floor, the plateau and the foothills.
   - Hint: Check the tops of dark ripples.
@@ -1357,13 +1353,13 @@ River pebbles and gypsum earn Insight and a journal entry. The other samples als
 - **Clay.** Fine minerals that hold water in their crystal structure. Water slowly changes volcanic minerals into clay.
   - Where: The crater floor, the lake shore, the foot of the delta and the canyon floor.
   - Hint: Look for patches of fine sediment.
-  - Percy fires clay into ceramic insulators and refines it for a smooth panel coating.
-  - Used for: Charge converter, Dust-shedding coat
+  - Percy fires clay into ceramic insulators for the charge converter.
+  - Used for: Charge converter
 - **Carbonate.** Pale rock rich in magnesium and iron carbonates. Water rich in dissolved carbon dioxide reacts with rock.
   - Where: The top of the layered hill on the lake shore and the ground round it, and below the delta.
   - Hint: Check pale rock round the layered hill on the lake shore.
-  - Percy extracts magnesium for lightweight camera mounts and rotor fittings.
-  - Used for: Long lens, Composite blades
+  - Percy extracts magnesium for lightweight rotor fittings.
+  - Used for: Composite blades
 - **Olivine sand.** Sand rich in the green iron and magnesium silicate found in basalt. Olivine crystallises in cooling magma. Once the rock breaks up, wind can sort and concentrate the grains.
   - Where: A little below the hills and on the crater rim; much more on the plateau and in the foothills.
   - Hint: Look for green-black patches, most of them between lava flows.
@@ -1373,7 +1369,7 @@ River pebbles and gypsum earn Insight and a journal entry. The other samples als
   - Where: The canyon, from its mouth to its head.
   - Hint: Look for white veins in the canyon.
   - Trace a vein across several beds. The crack and its crystals are younger than every bed they cross.
-  - Used for: Journal only
+  - Used for: Science only
 - **Opal.** Glassy, pale silica with water in it. Warm water deposits silica as it cools.
   - Where: The canyon floor and rim, the hot springs, and near the lava tube.
   - Hint: Check pale mounds and veins.

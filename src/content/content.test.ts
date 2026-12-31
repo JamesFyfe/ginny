@@ -181,7 +181,6 @@ describe('The main path', () => {
 
   it('needs no material for the scoop, the tool that gathers the first materials', () => {
     expect(upgradeOf('scoop-1').materials).toBeUndefined()
-    expect(upgradeOf('backup-cell').materials).toBeUndefined()
   })
 
   /**
@@ -232,7 +231,7 @@ describe('The main path', () => {
       for (const [material, count] of Object.entries(wanted)) {
         expect(units[material] ?? 0, `stop ${stop}: ${material} for ${needs.join(', ')}`).toBeGreaterThanOrEqual(count)
       }
-      expect(sum(Object.values(wanted)), `stop ${stop}: fits the stock store`).toBeLessThanOrEqual(storeTuning.baseSlots)
+      expect(sum(Object.values(wanted)), `stop ${stop}: fits the stock store`).toBeLessThanOrEqual(storeTuning.storeSlots)
     }
   })
 

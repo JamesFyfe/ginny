@@ -1,27 +1,27 @@
 # Resources
 
-Updated Dec 28, 2026. Materials Ginny and Percy collect for the workshop. Built data is in `src/content/materials.json`, deposits in `src/config/deposits.ts`, rules in `src/game/materials.ts`, `src/game/deposits.ts` and `src/game/lab.ts`. Upgrade costs: [upgrades.md](upgrades.md). Places: [map.md](map.md). Percy's finds and the lab: [percy.md](percy.md).
+Updated Dec 30, 2026. Materials Ginny and Percy collect for the workshop. Built data is in `src/content/materials.json`, deposits in `src/config/deposits.ts`, rules in `src/game/materials.ts`, `src/game/deposits.ts` and `src/game/lab.ts`. Upgrade costs: [upgrades.md](upgrades.md). Places: [map.md](map.md). Percy's finds and the lab: [percy.md](percy.md).
 
 Every sample earns Insight. Twelve materials also supply the workshop. River pebbles and gypsum record the history of water and occupy no store slots. All samples still need room aboard Ginny until delivery.
 
-## Field journal
+## Field notes
 
-The journal in Resources ties 14 sample types and 12 other observations to missions. An identified sample opens its page, and completing the associated mission adds the field finding. Pure observations unlock on mission completion. The boulder and hot springs provide clues. Collecting meteoric iron and sulfur opens their respective pages. Each page links a labelled sketch to a comparison on Earth. Definitions live in `src/content/journal.json`.
+`src/content/fieldNotes.json` (rules in `src/game/fieldNotes.ts`) has a labelled drawing, an **On Earth** line and usually a **Mars history** line, what an earlier real mission found, for each of the 14 materials and 12 other observations. A material's note shows in Resources. A mission's note shows in its debrief and in the [mission log](missions.md): its own observation if it has one, else the material it taught. What a mission taught stays in its `learned` line, so nothing is written twice. Mars history must be true and is left out where there is no good match. Never use Perseverance or Ingenuity in one: they are Percy and Ginny.
 
 ## Materials
 
 | Material | id | Tool | Where it is | Used for |
 | --- | --- | --- | --- | --- |
-| Basalt sand | `basalt-sand` | Scoop | Dark drifts across the plains, canyon and foothills. | Double sample box, Extra battery pack, Efficient blades, Composite blades, Thicker legs, Sample rack |
-| Impact glass | `spherule-glass` | Scoop | Beds of dark beads across the flats, round the hills and the crater rim, and on the canyon rim. | Telephoto lens, Long lens, Wider cells, Composite blades, Smooth fairing, Bigger mast |
+| Basalt sand | `basalt-sand` | Scoop | Dark drifts across the plains, canyon and foothills. | Double sample box, Extra battery pack, Efficient blades, Composite blades, Smooth fairing |
+| Impact glass | `spherule-glass` | Scoop | Beds of dark beads across the flats, round the hills and the crater rim, and on the canyon rim. | Telephoto lens, Wider cells, Composite blades, Bigger mast |
 | Meteoric iron | `meteoric-iron` | Scoop | On the flats, in the hills and near impact sites. | Double sample box, Gust damper, Sturdy legs |
-| River pebbles | `river-pebbles` | Scoop | The hills, old channels in the flats and by the delta, and the canyon floor. | Journal only |
-| Hematite spherules | `hematite` | Scoop | The crater floor, the plain below the lake shore, and round the delta. | Drill sampler, Dense cells, Stronger motors |
+| River pebbles | `river-pebbles` | Scoop | The hills, old channels in the flats and by the delta, and the canyon floor. | Science only |
+| Hematite spherules | `hematite` | Scoop | The crater floor, the plain below the lake shore, and round the delta. | Drill sampler, Stronger motors |
 | Magnetite sand | `magnetite` | Scoop | The dunes, the canyon floor, the plateau and the foothills. | Winch, Charge converter, Stronger motors, Stronger transmitter |
-| Clay | `clay` | Scoop | The crater floor, the lake shore, the foot of the delta and the canyon floor. | Charge converter, Dust-shedding coat |
-| Carbonate | `carbonate` | Drill | The top of the layered hill on the lake shore and the ground round it, and below the delta. | Long lens, Composite blades |
+| Clay | `clay` | Scoop | The crater floor, the lake shore, the foot of the delta and the canyon floor. | Charge converter |
+| Carbonate | `carbonate` | Drill | The top of the layered hill on the lake shore and the ground round it, and below the delta. | Composite blades |
 | Olivine sand | `olivine-sand` | Scoop | A little below the hills and on the crater rim; much more on the plateau and in the foothills. | Efficient blades |
-| Gypsum | `gypsum` | Drill | The canyon, from its mouth to its head. | Journal only |
+| Gypsum | `gypsum` | Drill | The canyon, from its mouth to its head. | Science only |
 | Opal | `opal` | Drill | The canyon floor and rim, the hot springs, and near the lava tube. | Landing light, Layered cells |
 | Sulfur | `sulfur` | Drill | Near the old springs and on the volcanic uplands. | Lithium-sulfur pack |
 | Water ice | `ice` | Drill | Under the roof of the lava tube. | Lithium-sulfur pack |
@@ -33,7 +33,7 @@ Workshop mission samples also add a unit of a named material (`sample.material` 
 
 ## Store
 
-Percy's store counts units: **8 slots**, 16 with the Sample rack (`storeTuning` in `src/config/deposits.ts`). Every workshop sample adds 1 unit: a deposit's at the hand-over, a mission's when its analysis is back. Room is kept for samples still in the lab. A hand-over that would not fit is refused; the Resources window discards units. Buying an upgrade uses the listed units up.
+Percy's store counts units: **16 slots** (`storeTuning` in `src/config/deposits.ts`). Every workshop sample adds 1 unit: a deposit's at the hand-over, a mission's when its analysis is back. Room is kept for samples still in the lab. A hand-over that would not fit is refused; the Resources window discards units. Buying an upgrade uses the listed units up.
 
 ## Deposits
 
@@ -49,7 +49,7 @@ Exact positions, radius, tool, uses and area are in `src/config/deposits.ts`. Lo
 
 ## Sampling and hand-over
 
-F on a deposit or a mission sample, within reach of the material. The scoop works only **landed**; the drill also from a low hover, under 0.6 m. The scoop takes loose grains, pebbles and soft sediment; rock and ice need the Drill sampler. Ginny carries one sample, two with the drill, and one or two more with a sample box. A full box or a missing tool is refused with a plain line.
+F on a deposit or a mission sample, within reach of the material. The scoop works only **landed**; the drill also from a low hover, under 0.6 m. The scoop takes loose grains, pebbles and soft sediment; rock and ice need the Drill sampler. Ginny carries one sample, two or four with a sample box. A full box or a missing tool is refused with a plain line.
 
 **Hand-over:** once Ginny is on the pad with the rotors stopped and a sample aboard, Percy reaches out and takes every carried sample the store has room for. No key press. F stays for sampling on the ground. A full store accepts science samples but refuses further workshop supplies, with a hint to discard in Resources (R).
 
@@ -61,7 +61,7 @@ Only a mission's sample is analysed after the hand-over (`missionTuning.analysis
 
 ## Resources window and tagging
 
-**R** anywhere, and a tab in the workshop; the clock keeps running. Use C or △ to switch between Store and Field journal. The store lists workshop supplies, with the picked one's details beside it ([controls](upgrades.md#installing)): a resource picture, what it is, how it forms, where it is found, which upgrades use it, the count in the store, and a discard button. A material not found yet is a silhouette with a hint. Older saves keep any names previously revealed by camera tags in this window.
+**R** anywhere, and a tab in the workshop; the clock keeps running. It lists only materials found so far: workshop supplies with their count, then science samples. The picked one's details are beside the list ([controls](upgrades.md#installing)): its drawing, what it is, how it forms, where it is found, its field note, which upgrades use it, and a discard button for supplies. What to look for before a material is found is in the workshop, under the upgrade that needs it. Older saves keep any names previously revealed by camera tags in this window.
 
 In the drone camera, **T** sets a waypoint where the camera points (up to 2 km, at most 3 at once). Coloured diamonds mark waypoints in both chase and drone views. Aim at a patch or up to 3 m past its edge to tag the deposit. It must be in sight and close enough to tag, or have a live scan label. Zoom extends the camera's tagging range. A tag on an unfamiliar patch reads **Unknown deposit** until Percy identifies the material. The tag itself gives the scanner no new information. T on a waypoint, or a click on it on the map, removes it. Taking the last sample removes the tag too.
 
@@ -85,7 +85,7 @@ The black boulder and hot springs give persistent scanner leads for optional met
 | Hematite | Martian blueberries on the crater floor | Drill sampler needs it |
 | Clay | The oldest mud | Drill at the foot of the crater wall |
 | Magnetite | Dark dunes | Already scoops it for the workshop |
-| Carbonate | The lake's edge | Drill; the Long lens uses it |
+| Carbonate | The lake's edge | Drill; the Composite blades use it |
 | Olivine sand | Green sand on the plateau | Percy's find stays a bonus |
 | Gypsum | White veins in the canyon | Drill |
 | Opal | The hot springs | Drill the wrinkled crust |

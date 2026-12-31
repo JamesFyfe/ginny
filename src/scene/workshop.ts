@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { releaseMouse } from './pointer.ts'
 
-export const workshopTabs = ['upgrades', 'ginny', 'resources'] as const
+export const workshopTabs = ['upgrades', 'resources', 'ginny'] as const
 export type WorkshopTab = (typeof workshopTabs)[number]
 
 /**

@@ -6,25 +6,19 @@ import { createTerrain, terrainHeight } from './terrain.ts'
 import { craftStats, flightConfigFor } from './upgrades.ts'
 
 describe('legs as fitted', () => {
-  it('Thicker legs take 5 m/s, Sturdy legs 7 m/s, and Sturdy wins when both are fitted', () => {
+  it('Sturdy legs take 7 m/s', () => {
     expect(flightConfigFor(flightTuning, []).hardLandingSpeed).toBe(3)
-    const thick = flightConfigFor(flightTuning, ['legs-thick'])
     const sturdy = flightConfigFor(flightTuning, ['legs-1'])
-    const both = flightConfigFor(flightTuning, ['legs-thick', 'legs-1'])
-    expect(thick.hardLandingSpeed).toBe(5)
     expect(sturdy.hardLandingSpeed).toBe(7)
-    expect(both.hardLandingSpeed).toBe(7)
-    expect(thick.mass).toBeGreaterThan(flightTuning.mass)
+    expect(sturdy.mass).toBeGreaterThan(flightTuning.mass)
     // The airframe stays tougher than the legs, so a leg-rated landing never breaks it apart.
-    for (const config of [thick, sturdy, both]) expect(config.breakupSpeed).toBeGreaterThan(config.hardLandingSpeed)
+    expect(sturdy.breakupSpeed).toBeGreaterThan(sturdy.hardLandingSpeed)
     expect(sturdy.legDamping ?? 0).toBeGreaterThan(20)
     expect(sturdy.touchdownBrake ?? 0).toBeGreaterThan(0)
-    expect(thick.touchdownBrake ?? 0).toBe(0)
   })
 
   it('shows Max landing speed in the workshop, with no separate safe-touchdown stat', () => {
     expect(craftStats([]).maxLandingSpeed).toBe(3)
-    expect(craftStats(['legs-thick']).maxLandingSpeed).toBe(5)
     expect(craftStats(['legs-1']).maxLandingSpeed).toBe(7)
     expect('safeLandingSpeed' in craftStats([])).toBe(false)
   })
@@ -81,27 +75,20 @@ describe('landings with the rigid-body solver', () => {
     expect(careful.airborne).toBe(false)
   })
 
-  it('a 4.5 m/s touchdown breaks stock legs and is safe on Thicker legs', () => {
-    expect(landAt(4.5).state.crashed).toBe(true)
-    const thick = landAt(4.5, ['legs-thick']).state
-    expect(thick.crashed).toBe(false)
-    expect(thick.airborne).toBe(false)
-  })
-
-  it('a 6.5 m/s touchdown breaks Thicker legs and is safe on Sturdy legs', () => {
-    expect(landAt(6.5, ['legs-thick']).state.crashed).toBe(true)
+  it('a 6.5 m/s touchdown breaks stock legs and is safe on Sturdy legs', () => {
+    expect(landAt(6.5).state.crashed).toBe(true)
     const sturdy = landAt(6.5, ['legs-1']).state
     expect(sturdy.crashed).toBe(false)
     expect(sturdy.airborne).toBe(false)
   })
 
-  it('Sturdy legs bleed off drift on touchdown and rebound less than Thicker legs', () => {
-    const thick = landAt(2.5, ['legs-thick'], 2)
+  it('Sturdy legs bleed off drift on touchdown and rebound less than stock legs', () => {
+    const stock = landAt(2.5, [], 2)
     const sturdy = landAt(2.5, ['legs-1'], 2)
-    expect(thick.state.crashed).toBe(false)
+    expect(stock.state.crashed).toBe(false)
     expect(sturdy.state.crashed).toBe(false)
-    expect(sturdy.slideAfter).toBeLessThan(thick.slideAfter * 0.7)
-    expect(sturdy.rebound).toBeLessThanOrEqual(thick.rebound + 1e-9)
+    expect(sturdy.slideAfter).toBeLessThan(stock.slideAfter * 0.7)
+    expect(sturdy.rebound).toBeLessThanOrEqual(stock.rebound + 1e-9)
   })
 
   /** Comes down at 1.2 m/s holding `tilt` degrees of roll until the first foot touches; seconds from there to parked, and metres slid. */
@@ -134,7 +121,7 @@ describe('landings with the rigid-body solver', () => {
   }
 
   it('damped legs drop a tilted landing flat in under a second, with power down or let go', () => {
-    for (const owned of [['legs-thick'], ['legs-1'], ['legs-thick', 'legs-1']]) {
+    for (const owned of [['legs-1']]) {
       for (const tilt of [-20, -12, 6, 12, 20]) {
         for (const collective of [-1, 0]) {
           const { state, seconds } = landTilted(tilt, owned, collective)

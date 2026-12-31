@@ -20,6 +20,7 @@ const padNames: Readonly<Record<string, readonly [string, string]>> = {
   G: ['D-pad →', 'D-pad →'],
   M: ['Touchpad', 'Menu'],
   R: ['Options', 'Menu'],
+  K: ['Options', 'Menu'],
   // In the workshop and Resources these do something else than in flight (windowControls.ts).
   'Window Q': ['L1', 'LB'],
   'Window E': ['R1', 'RB'],

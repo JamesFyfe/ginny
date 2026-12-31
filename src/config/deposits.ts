@@ -67,8 +67,8 @@ export const depositScatter = {
 
 /** Store and deposit tuning. */
 export const storeTuning = {
-  /** Units Percy's store holds with no Sample rack. The rack's `storeSlots` raises it. */
-  baseSlots: 8,
+  /** Units Percy's store holds. */
+  storeSlots: 16,
   /** Units a sample adds to the store, mission or deposit. */
   unitsPerSample: 1,
   /**

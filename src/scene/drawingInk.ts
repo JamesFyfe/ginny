@@ -1,6 +1,6 @@
 /**
- * A steady hand that is not quite steady: the lines of the field journal's drawings
- * (JournalArt.tsx), as SVG paths. The same seed always draws the same line.
+ * A steady hand that is not quite steady: the lines of the field drawings
+ * (FieldDrawing.tsx), as SVG paths. The same seed always draws the same line.
  */
 export type Point = readonly [number, number]
 

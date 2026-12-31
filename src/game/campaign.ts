@@ -4,7 +4,7 @@
  */
 
 import { emptyRecord, soundRecord, stepRecord, type FlightRecord } from './flightRecord.ts'
-import { campaignTuning, dustTuning } from '../config/campaign.ts'
+import { campaignTuning } from '../config/campaign.ts'
 import { radioTuning, type RadioConfig } from '../config/radio.ts'
 import { roverPaceTuning, roverTuning } from '../config/rover.ts'
 import { toneTuning } from '../config/tone.ts'
@@ -129,7 +129,6 @@ import {
   type Transfer,
 } from './transfer.ts'
 import {
-  dustConfigFor,
   finishInstall,
   hasLandingLight,
   instrumentsFor,
@@ -1206,7 +1205,7 @@ function stepCampaignInner(campaign: Campaign, tick: CampaignTick): Campaign {
   const washed =
     tick.agl == null || tick.rotorSpeed == null
       ? campaign.panelDust
-      : stepDust(campaign.panelDust, tick.dt, tick.agl, tick.rotorSpeed, dustConfigFor(campaign.owned))
+      : stepDust(campaign.panelDust, tick.dt, tick.agl, tick.rotorSpeed)
   const panelDust = stormedPanel(washed, campaign, gameDt, tick.craft)
   const peakAgl = tick.airborne && tick.agl != null ? Math.max(campaign.peakAgl, tick.agl) : campaign.peakAgl
   const landed = landedFromTick(campaign, tick)
@@ -1895,9 +1894,8 @@ export function pressingStorm(campaign: Pick<Campaign, 'storms' | 'absSeconds'>)
 function stormedPanel(dust: number, campaign: Campaign, gameSeconds: number, craft?: CraftNearRover): number {
   const storm = pressingStorm(campaign)
   if (!storm) return dust
-  const guard = dustConfigFor(campaign.owned).perSecond / dustTuning.perSecond
   const seconds = Math.min(gameSeconds, storm.gameSecondsLeft) / timeTuning.clockRate
-  return stormDust(dust, storm, seconds, craft?.shelter, guard)
+  return stormDust(dust, storm, seconds, craft?.shelter)
 }
 
 /** Said as a gusty spell begins, and as a storm shows on the horizon: which it is, the player finds out. */

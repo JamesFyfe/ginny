@@ -7,9 +7,8 @@ export const modelFiles = {
   deckPad: 'models/deck_pad.glb',
   /** Ginny's belly charge socket, ours (scripts/generate-charge-port.py). */
   chargePort: 'models/charge_port.glb',
-  /** The hardware of Ginny's upgrades, and Percy's Sample rack, ours (scripts/generate-upgrades.py). */
+  /** The hardware of Ginny's upgrades, ours (scripts/generate-upgrades.py). */
   ginnyParts: 'models/ginny_parts.glb',
-  sampleRack: 'models/sample_rack.glb',
   /** The stage that lowers Percy in the opening scene, ours (scripts/generate-skycrane.py). */
   skycrane: 'models/skycrane.glb',
 } as const

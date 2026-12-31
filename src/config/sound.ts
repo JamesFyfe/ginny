@@ -1,6 +1,6 @@
 /**
  * Sound levels and voicing. Everything here is synthesized with Web Audio, so
- * there are no sound files; only the music's piano is recorded (config/music.ts). Gains are linear, 0..1, before the master volume.
+ * there are no sound files; only the music is recorded (config/songs.ts). Gains are linear, 0..1, before the master volume.
  *
  * Mars air is about 1% as dense as Earth's and carries high frequencies poorly,
  * so the whole mix goes through a low-pass and stays quiet. Ingenuity's real

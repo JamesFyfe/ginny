@@ -393,10 +393,10 @@ describe('flying by the picture alone', () => {
     const heading = (Math.atan2(next.x - start.x, -(next.z - start.z)) * 180) / Math.PI
     const flight = pilot(foothills, { ...start, heading }, 150)
     expect(flight.progress).toBe(1)
-    // With the flight out from Percy, on the smallest pack she can have by then.
-    const pack = powerConfigFor(['backup-cell']).capacityWh
+    // With the flight out from Percy, even on the stock pack.
+    const pack = powerConfigFor([]).capacityWh
     const out = Math.hypot(start.x - holdPoint(9).x, start.z - holdPoint(9).z) / 11
-    expect(((flight.time + out) * hoverWatts * 1.05) / 3600, `${flight.time}`).toBeLessThan(pack * 0.8)
+    expect(((flight.time + out) * hoverWatts * 1.05) / 3600, `${flight.time}`).toBeLessThan(pack * 0.9)
     expect(foundParts(foothills.survey, readStations(foothills.survey, flight.campaign.surveys![foothills.survey.def.id])).length).toBeGreaterThanOrEqual(3)
   })
 })

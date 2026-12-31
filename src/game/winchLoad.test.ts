@@ -216,8 +216,8 @@ describe('flying with a load', () => {
   })
 
   it('leaves her thrust to lift off and climb: stock, on the way, and with everything heavy and stock blades', () => {
-    const onTheWay = ['scoop-1', 'sampler-1', 'spectrometer', 'winch-1', 'backup-cell', 'battery-pack', 'legs-thick', 'scanner-1']
-    const heavy = [...onTheWay, 'battery-dense', 'sample-box-1', 'sample-box-2', 'camera-2', 'solar-wide', 'charge-lead', 'gyro-1', 'legs-1', 'antenna-mast', 'antenna-power', 'fairing-1', 'light-1', 'radar-1']
+    const onTheWay = ['scoop-1', 'sampler-1', 'spectrometer', 'winch-1', 'battery-pack', 'legs-1', 'scanner-1']
+    const heavy = [...onTheWay, 'battery-solid', 'sample-box-1', 'sample-box-2', 'camera-tele', 'solar-wide', 'solar-tandem', 'charge-converter', 'gyro-1', 'antenna-mast', 'antenna-power', 'fairing-1', 'light-1', 'radar-1']
     const hanging = { ...stowedLoad(still), pull: { x: 0, y: -g, z: 0 } }
     for (const [owned, least] of [[[], 1.17], [onTheWay, 1.1], [heavy, 1.065]] as const) {
       const loaded = withLoad(flightConfigFor(flightTuning, owned), hanging, heaviest)

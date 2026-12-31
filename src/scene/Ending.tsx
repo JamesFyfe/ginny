@@ -26,7 +26,8 @@ import { WebGPURenderer } from 'three/webgpu'
 import { endingTuning } from '../config/ending.ts'
 import { canSkip, endingAt, phaseStart, type EndingMoment } from '../game/ending.ts'
 import { setMusicScene } from '../audio/engine.ts'
-import type { MusicScene } from '../audio/music.ts'
+import { noSongs, type SongScene } from '../audio/songs.ts'
+import { songs, songTuning } from '../config/songs.ts'
 import { startEndingSound } from './endingSound.ts'
 
 /**
@@ -63,10 +64,10 @@ function rng(seed: number): () => number {
   }
 }
 
-/** Only the tone on the way down, nothing in the dark, one held chord in the light, then the whole theme. */
-function musicFor(phase: EndingMoment['phase']): MusicScene {
-  const mood = phase === 'pickup' ? 'carried' : phase === 'city' || phase === 'card' ? 'city' : null
-  return { mood, motion: mood === 'city' ? 1 : 0, level: mood ? 1 : 0, muffled: false }
+/** Only the tone on the way down and nothing in the dark; the music comes in with the light. */
+function musicFor(phase: EndingMoment['phase']): SongScene {
+  const on = phase === 'pickup' || phase === 'city' || phase === 'card'
+  return on ? { on, level: 1, muffled: false, cue: songTuning.ending } : noSongs
 }
 
 /** How black the screen is over the 3D view, 0..1, by moment. */
@@ -126,7 +127,7 @@ export function Ending({ forceWebGL, onDone }: { forceWebGL: boolean; onDone: ()
     return () => {
       cancelAnimationFrame(frame)
       sound.stop()
-      setMusicScene({ mood: null, motion: 0, level: 0, muffled: false })
+      setMusicScene(noSongs)
     }
   }, [])
 
@@ -213,6 +214,11 @@ function EndCard({ local, onDone }: { local: number; onDone: () => void }) {
         <div style={{ ...styles.credits, ...show(6) }}>
           <p>Ginny: a game about a small helicopter on Mars.</p>
           <p>Perseverance and Ingenuity models: NASA/JPL-Caltech.</p>
+          <p>
+            Music by Scott Buckley: {Object.values(songs).map((song) => song.title).join(', ')}.
+            <br />
+            Released under CC-BY 4.0. www.scottbuckley.com.au
+          </p>
           <p>A fan-made game. Not affiliated with or endorsed by NASA or JPL.</p>
         </div>
         <button type="button" style={{ ...styles.button, ...show(6.5) }} disabled={local < 6.5} onClick={onDone}>
