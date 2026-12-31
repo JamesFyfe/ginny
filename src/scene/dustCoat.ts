@@ -15,13 +15,15 @@ export type DustCoat = {
   amount: { value: number }
   /** Colour, and how much of the paint is hidden, at the shaded point. */
   cover: Node<'float'>
+  /** Light the paint gives off by itself, if the craft can glow. */
+  glow?: Node<'vec3'>
 }
 
 const look = stormLook.coat
 const dust = uniform(new Color(look.color))
 
-/** A coat for everything in `root`'s frame, metres and y up: `patch` metres to a tile of its patches, hiding `most` of what faces up. */
-export function createDustCoat(root: Object3D, patch: number, most: number = look.top): DustCoat {
+/** A coat for everything in `root`'s frame, metres and y up: `patch` metres to a tile of its patches, hiding `most` of what faces up. `glow`: its own light, by height on the craft. */
+export function createDustCoat(root: Object3D, patch: number, most: number = look.top, glow?: (height: Node<'float'>) => Node<'vec3'>): DustCoat {
   const amount = sharedUniform(0)
   // Read as it is drawn, once everything has moved, or the patches would slide about on a moving craft.
   const inverse = new Matrix4()
@@ -42,7 +44,7 @@ export function createDustCoat(root: Object3D, patch: number, most: number = loo
     })
     return covered
   })() as unknown as Node<'float'>
-  return { amount, cover }
+  return { amount, cover, glow: glow?.(toCraft.mul(vec4(positionWorld, 1)).y as unknown as Node<'float'>) }
 }
 
 /** Every solid paint in `root` takes `coat`, unless it has one already or `takes` says no. Glass, overlays and glows stay clear. */
@@ -65,6 +67,7 @@ export function coatPaint(paint: MeshStandardNodeMaterial, coat: DustCoat, colou
   paint.colorNode = mix(colour, dust, coat.cover)
   paint.roughnessNode = mix(roughness, 1, coat.cover)
   paint.metalnessNode = mix(metalness, 0, coat.cover)
+  if (coat.glow) paint.emissiveNode = coat.glow
 }
 
 const coated = new WeakSet<Material>()

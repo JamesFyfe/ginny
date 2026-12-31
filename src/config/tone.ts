@@ -25,7 +25,7 @@ export const toneTuning = {
   cleanAt: 0.72,
   /** Weaker than this it is not there at all. */
   floor: 0.03,
-  /** Seconds from one pulse to the next. The ending keeps the same beat (src/scene/endingSound.ts). */
+  /** Seconds from one pulse to the next. The ending keeps the same beat (src/audio/filmSound.ts). */
   period: 1.6,
   /** Real seconds Ginny listens, rotors stopped, at a stop of the mission. */
   listenSeconds: 8,

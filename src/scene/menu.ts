@@ -6,7 +6,16 @@ export type MenuPage = 'main' | 'gallery' | 'record' | 'controls' | 'settings' |
 /** The pause menu's page, or null when it is closed. The game pauses while it is open. */
 export const useMenu = create<{ page: MenuPage | null }>(() => ({ page: null }))
 
+let locked = false
+
+/** The ending cannot be paused or left: nothing opens the menu while it plays (finale.ts). */
+export function lockMenu(on: boolean) {
+  locked = on
+  if (on) closeMenu()
+}
+
 export function openMenu(page: MenuPage = 'main') {
+  if (locked) return
   releaseMouse()
   useMenu.setState({ page })
 }

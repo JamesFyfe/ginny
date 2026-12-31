@@ -667,6 +667,23 @@ export const roverMastTuning = {
   nod: { angle: 0.15, seconds: 1.5 },
 } as const
 
+/** Percy when Ginny is back from the vent (src/game/joy.ts): nods, a wiggle of the head and a bounce on the springs. */
+export const joyTuning = {
+  seconds: 7,
+  /** Metres: how near Ginny comes for it to start, and how far Ginny must go before it can happen again. */
+  greetWithin: 45,
+  missedFrom: 160,
+  /** From then on the head follows Ginny from this far off, metres. */
+  watchRange: 300,
+  /** Radians, and seconds to one nod. */
+  nod: 0.34,
+  shake: 0.3,
+  rock: 0.026,
+  beat: 0.92,
+  /** Seconds into it that Percy chirps. */
+  chirps: [0.1, 1, 1.9, 3.7, 4.6, 6.2],
+} as const
+
 /**
  * The tool's rounds at a science stop (src/game/scienceMotion.ts), in metres and real
  * seconds. The drill stands on its two prongs, and the bit is fed out between them;

@@ -133,3 +133,5 @@ There is no sleep button. Parked on the ground, a prompt pops up top middle only
 ## In the finale
 
 Percy cannot climb the volcano. It parks on the foothills relay ridge, which is what lets it hear Ginny on the upper ledges with the bigger mast (Summit panorama). It is the last thing the player sees on the surface before the vent.
+
+Once Ginny is back, Percy is glad of it (`src/game/joy.ts`, `joyTuning`): when Ginny comes within 45 m, Percy nods, shakes its head from side to side, bounces on its springs and chirps for 7 s. It happens again whenever Ginny has been more than 160 m away, but not while Percy is busy with Ginny or put away for the night. From then on the mast follows Ginny from up to 300 m instead of 10 m.

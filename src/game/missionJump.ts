@@ -5,6 +5,7 @@
  */
 import { depositById } from '../config/deposits.ts'
 import { meteoriteTuning } from '../config/meteorite.ts'
+import { giftId } from '../config/gift.ts'
 import { earthPhotoTuning } from '../config/earthPhoto.ts'
 import { phobosSunTuning } from '../config/phobosSun.ts'
 import { timeTuning } from '../config/time.ts'
@@ -178,7 +179,7 @@ function meteoriteFor(target: MissionDef, finds: readonly string[], { meteorite,
 /** Fits every tool the missions so far and `target` need, and takes off the ones still to be fitted as a step. */
 function equip(campaign: Campaign, before: readonly MissionDef[], target: MissionDef): Campaign {
   const later = missions.slice(before.length).flatMap((def) => def.shots.flatMap((shot) => shot.installId ?? []))
-  let next: Campaign = { ...campaign, owned: campaign.owned.filter((id) => !later.includes(id)) }
+  let next: Campaign = { ...campaign, owned: campaign.owned.filter((id) => id !== giftId && !later.includes(id)) }
   for (const id of [...before.flatMap(missionTools), ...target.upgrades]) {
     const tool = upgradeById(id)
     while (tool && !isOwned(next, id)) next = finishInstall(next, (missingPrerequisite(next, tool) ?? tool).id)

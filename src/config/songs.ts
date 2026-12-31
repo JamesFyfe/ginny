@@ -1,6 +1,6 @@
 /**
  * The game's music: recordings by Scott Buckley (www.scottbuckley.com.au), released under
- * CC-BY 4.0, which asks for the credit in the menu and on the end card. src/audio/songs.ts plays them.
+ * CC-BY 4.0, which asks for the credit in the menu. src/audio/songs.ts plays them.
  */
 
 export type Song = {
@@ -39,6 +39,6 @@ export const songTuning = {
   openHz: 20000,
   /** Fade time constant, seconds. */
   fade: 0.7,
-  /** What plays from the light that lifts Ginny to the end card. */
+  /** What plays as Ginny wakes on the summit after the ending. */
   ending: songs.aurora as Song,
 } as const

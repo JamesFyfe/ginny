@@ -32,6 +32,7 @@ import {
   roverArmTuning,
   roverChassisTuning,
   roverLedTuning,
+  joyTuning,
   roverMastTuning,
   roverPadTuning,
   roverScienceMotion,
@@ -57,6 +58,8 @@ import { stormLook } from '../config/storm.ts'
 import { percyWaitsOut, stormCoat } from '../game/storm.ts'
 import { landingLive, landingOn } from './landing.ts'
 import { createDustCoat, wearCoat, type DustCoat } from './dustCoat.ts'
+import { joyMoves, noJoy, stepJoy, type Joy } from '../game/joy.ts'
+import { giftId } from '../config/gift.ts'
 import { animateDustyMast, createDustyMast, type DustyMast } from './dustyMast.ts'
 import { emitCount, emitParticle } from './particlePool.ts'
 import { armPathAt, armPathJoints, planArmPath, type ArmChain, type ArmPath, type ArmPlan } from '../game/armPath.ts'
@@ -295,6 +298,8 @@ type Rig = {
   drive: ChassisDrive
   /** Where along the route, and how far turned in place, it was last frame. */
   last: { distance: number; turnSpin: number }
+  /** Glad to have Ginny back. */
+  joy: Joy
   /** The body's lean on its suspension, radians, and Percy's own speed, m/s, smoothed. */
   lean: Spring
   speed: number
@@ -330,6 +335,7 @@ function rigFor(root: Object3D, padParts: Object3D): Rig {
     chassis: rigChassis(root),
     drive: { driven: 0, turned: 0, curvature: 0, turnBlend: 0, offsets: [0, 0, 0, 0, 0, 0], lean: 0, slip: [0, 0, 0, 0, 0, 0] },
     last: { distance: roverLive.distance + landingLive.rolled, turnSpin: roverLive.turnSpin },
+    joy: noJoy,
     lean: { at: 0, speed: 0 },
     speed: 0,
     dug: 0,
@@ -566,6 +572,7 @@ const crossV = new Vector3()
 const rootQ = new Quaternion()
 
 function animate(rig: Rig, dt: number, time: number) {
+  animateJoy(rig, dt)
   animateWheels(rig, dt)
   if (rig.arm) animateArm(rig, rig.arm, dt, time)
   else ledFx.group.visible = false
@@ -574,6 +581,21 @@ function animate(rig: Rig, dt: number, time: number) {
   rig.coat.amount.value = stormCoat(useCampaign.getState().live.storms, useCampaign.getState().live.absSeconds)
   if (rig.mast) animateMast(rig, rig.mast, dt, time)
   if (rig.antenna) animateAntenna(rig, rig.antenna, dt, time)
+}
+
+/** Once Ginny is back from the vent, Percy makes a fuss of Ginny. */
+function animateJoy(rig: Rig, dt: number) {
+  const { live } = useCampaign.getState()
+  const { craft, percy } = roverLive
+  const before = rig.joy.at
+  rig.joy = stepJoy(rig.joy, {
+    gifted: live.owned.includes(giftId),
+    free: !roverTaskHeld() && !putAway(live) && live.rover.stuck == null,
+    distance: Math.hypot(craft.x - percy.x, craft.y - percy.y, craft.z - percy.z),
+    dt,
+  })
+  const { at } = rig.joy
+  if (at != null) for (const chirp of joyTuning.chirps) if (at >= chirp && (before ?? 0) < chirp) roverLive.chirps += 1
 }
 
 const yAxis = new Vector3(0, 1, 0)
@@ -596,7 +618,8 @@ function aimAngle(joint: Object3D, face: Vector3, point: Vector3): number {
 
 /** The head follows Ginny when she is close, and otherwise looks about. */
 function animateMast(rig: Rig, mast: Mast, dt: number, time: number) {
-  animateDustyMast(mast.dusty, useCampaign.getState().live, dt)
+  const { live } = useCampaign.getState()
+  animateDustyMast(mast.dusty, live, dt)
   const tuning = roverMastTuning
   // Folded for the landing, and still while it comes up.
   mast.hinge.quaternion.copy(mast.up).multiply(turnQ.setFromAxisAngle(yAxis, (landingLive.mast - 1) * tuning.deployAngle))
@@ -609,14 +632,15 @@ function animateMast(rig: Rig, mast: Mast, dt: number, time: number) {
   mast.tilt.getWorldPosition(headAt)
   const craft = roverLive.craft
   lookAt.set(craft.x, craft.y + tuning.lookHeight, craft.z)
-  const near = headAt.distanceTo(lookAt) < tuning.watchRange && (!landingOn() || landingLive.watching)
+  const range = live.owned.includes(giftId) ? joyTuning.watchRange : tuning.watchRange
+  const near = headAt.distanceTo(lookAt) < range && (!landingOn() || landingLive.watching)
   roverLive.mastWatching = near
   // She is lifting off or coming in to land: worth a look, whatever it is doing.
   const event = watchGinny(mast.ginny, { landed: roverLive.ginnyLanded, distance: headAt.distanceTo(lookAt), time, dt })
   const driving = Math.abs(roverLive.distance - mast.lastDistance) > 1e-4
   mast.lastDistance = roverLive.distance
   // Working a rock (not set aside for Ginny) or driving is a job: Ginny only gets a glimpse.
-  const working = roverActivity(useCampaign.getState().live.rover) != null && !roverTaskHeld()
+  const working = roverActivity(live.rover) != null && !roverTaskHeld()
   let watching = false
   if (!near) {
     // Out of range: she gets a fresh look as soon as she comes back.
@@ -632,7 +656,8 @@ function animateMast(rig: Rig, mast: Mast, dt: number, time: number) {
     }
     watching = time < mast.glimpseUntil
   }
-  watching ||= event
+  const glad = joyMoves(rig.joy.at)
+  watching ||= event || rig.joy.at != null
   mast.atRock = working ? mast.atRock + dt : 0
   if (!watching && working) {
     // Watch the arm's work on the rock in front, and take pictures round it.
@@ -649,7 +674,6 @@ function animateMast(rig: Rig, mast: Mast, dt: number, time: number) {
     lookAt.set(0, 0, -tuning.glanceDistance.max).applyMatrix4(rig.root.matrixWorld)
   }
   // Put away, unless Ginny needs it: she is coming or going at night, it is working on her, or its cameras are to be blown clean.
-  const { live } = useCampaign.getState()
   const busy = roverTaskHeld() || roverLive.mastFaceAhead || live.rover.stuck === dustyMastTuning.mission
   const resting = putAway(live) && !busy && (percyWaitsOut(currentStorm(live)) || !event)
   if (resting) {
@@ -664,7 +688,7 @@ function animateMast(rig: Rig, mast: Mast, dt: number, time: number) {
   const { panServo, tiltServo } = mast
   const wantPan = panServo.at + wrapAngle(aimAngle(mast.pan, mast.facePan, lookAt) - panServo.at)
   stepServo(panServo, wantPan, speed, tuning.accel, dt)
-  mast.pan.quaternion.multiply(turnQ.setFromAxisAngle(yAxis, panServo.at))
+  mast.pan.quaternion.multiply(turnQ.setFromAxisAngle(yAxis, panServo.at + glad.shake))
   // The tilt joint is measured in the panned frame, so carry the pan down to it first.
   mast.pan.updateMatrixWorld(true)
   const wantTilt = resting ? mast.dips * tuning.rest.tilt : Math.min(tuning.tiltLimit, Math.max(-tuning.tiltLimit, aimAngle(mast.tilt, mast.faceTilt, lookAt)))
@@ -676,7 +700,7 @@ function animateMast(rig: Rig, mast: Mast, dt: number, time: number) {
   mast.held = roverLive.tubeHeld
   mast.helping = helping && !roverLive.tubeHeld
   mast.nod += dt
-  const sway = nodAngle(mast.nod) - rig.lean.at * roverChassisTuning.lean.mast
+  const sway = nodAngle(mast.nod) + glad.nod - rig.lean.at * roverChassisTuning.lean.mast
   mast.tilt.quaternion.multiply(turnQ.setFromAxisAngle(yAxis, tiltServo.at + sway * mast.dips))
   mast.pan.updateMatrixWorld(true)
   roverLive.mastAhead =
@@ -771,7 +795,7 @@ function animateWheels(rig: Rig, dt: number) {
   const stuck = live.rover.stuck != null && live.rover.stuck !== dustyMastTuning.mission
   rig.dug += ((stuck ? 1 : 0) - rig.dug) * approach(1.2, dt)
   rig.stuckFor = stuck ? rig.stuckFor + dt : 0
-  let heave = 0
+  let heave = joyMoves(rig.joy.at).rock
   drive.slip.fill(0)
   if (stuck && ginnyAway < tuning.stuck.seenWithin) {
     const { hour } = clockAt(live.absSeconds, timeTuning)

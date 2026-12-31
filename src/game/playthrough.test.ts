@@ -8,6 +8,7 @@
  * that can't open, a departure that never fires, an upgrade or material out of
  * reach, a site off the map or not landable.
  */
+import { wakeFromEnding } from './ending.ts'
 import { describe, expect, it } from 'vitest'
 import { departures } from '../config/departures.ts'
 import { mapLayout, plan, routeStops } from '../config/map.ts'
@@ -351,7 +352,7 @@ describe('The path', () => {
       const urgent = open.find((item) => item.urgent)
       const def = started ?? urgent ?? open.find((item) => !item.urgent) ?? open[0]
       if (def) {
-        game = fly(game, def)
+        game = def.ending ? wakeFromEnding(game) : fly(game, def)
         flown.push(def.id)
         idleHours = 0
         continue

@@ -126,7 +126,9 @@ export function Particles() {
       d[k * 4 + 1] = t
       d[k * 4 + 2] = pool.flat[k]
       d[k * 4 + 3] = pool.kind[k]
-      g[k] = terrainHeight(pool.px[k], pool.pz[k], terrainTuning)
+      // Down in the volcano's vent the ground is overhead.
+      const height = terrainHeight(pool.px[k], pool.pz[k], terrainTuning)
+      g[k] = pool.py[k] < height - 6 ? pool.py[k] - 50 : height
     }
     offsets.needsUpdate = true
     looks.needsUpdate = true

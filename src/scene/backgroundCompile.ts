@@ -18,9 +18,9 @@ export function shadersWaiting(): number {
   return waiting
 }
 
-/** Draws the picture with `render`, leaving shaders it lacks to the background while the game loads. */
-export function drawWhileCompiling(render: () => void) {
-  drawing = !useLoading.getState().open
+/** Draws the picture with `render`, leaving shaders it lacks to the background while the game loads, or `always`. */
+export function drawWhileCompiling(render: () => void, always = false) {
+  drawing = always || !useLoading.getState().open
   try {
     render()
   } finally {

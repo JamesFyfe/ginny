@@ -125,7 +125,9 @@ export function isPlain(material: Material): material is MeshStandardMaterial {
   for (const value of Object.values(paint)) if (value?.isTexture) return false
   const nodes = paint as unknown as { colorNode?: unknown; normalNode?: unknown; emissiveNode?: unknown; positionNode?: unknown }
   if (nodes.colorNode && !coatOf(paint)) return false
-  if (nodes.normalNode || nodes.emissiveNode || nodes.positionNode) return false
+  // The glow that comes with the coat is put back with it (coatPaint).
+  if (nodes.emissiveNode && nodes.emissiveNode !== coatOf(paint)?.glow) return false
+  if (nodes.normalNode || nodes.positionNode) return false
   return !paint.transparent && !paint.vertexColors && !paint.flatShading && !paint.wireframe && !paint.polygonOffset
     && paint.depthWrite && paint.depthTest && paint.visible && paint.alphaTest === 0 && paint.opacity === 1 && paint.emissive.getHex() === 0
 }

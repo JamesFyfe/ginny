@@ -90,7 +90,7 @@ Rare weather, one to three in a playthrough. Rules in `src/game/storm.ts`, numbe
 | Collision | Terrain height sampling, plus obstacle shapes for rocks and the rover |
 | Content | Missions and upgrades as JSON in `src/content` |
 | Tuning | Config files in `src/config`; Leva panel; Vitest |
-| Sound and music | Sound is synthesized with Web Audio, levels in `src/config/sound.ts`. The music is five songs by Scott Buckley (CC-BY 4.0, so the credit in the menu and on the end card has to stay), streamed from `public/music`: the list and levels in `src/config/songs.ts`, the order and silences in `src/audio/playlist.ts`, played by `src/audio/songs.ts`. Pausing during a song shows its title and artist in the corner (`src/scene/NowPlaying.tsx`); nothing pops up in flight. When it plays is in [story.md](story.md#music). |
+| Sound and music | Sound is synthesized with Web Audio, levels in `src/config/sound.ts`. The music is five songs by Scott Buckley (CC-BY 4.0, so the credit in the menu has to stay), streamed from `public/music`: the list and levels in `src/config/songs.ts`, the order and silences in `src/audio/playlist.ts`, played by `src/audio/songs.ts`. Pausing during a song shows its title and artist in the corner (`src/scene/NowPlaying.tsx`); nothing pops up in flight. When it plays is in [story.md](story.md#music). |
 | Controls | Keyboard and gamepad (see the root README) |
 | Deploy | Pushes to `main` go to GitHub Pages |
 

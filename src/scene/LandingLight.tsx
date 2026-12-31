@@ -5,6 +5,7 @@ import { lightShining } from '../game/campaign.ts'
 import { approach } from '../game/motion.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { airLight } from './airLight.ts'
+import { finaleLive } from './finale.ts'
 
 /**
  * Ginny's landing light: a wide spot under the body that points straight down,
@@ -61,9 +62,9 @@ export function LandingLight() {
       spot.current.getWorldPosition(airLight.lampAt.value)
       target.getWorldPosition(airLight.lampAim.value).sub(airLight.lampAt.value).normalize()
     }
-    const goal = on ? 1 : 0
+    const goal = on ? finaleLive.lamp : 0
     if (heat.current === goal && bulb.current?.visible === on) return
-    heat.current += (goal - heat.current) * approach(on ? t.warm : t.cool, dt)
+    heat.current += (goal - heat.current) * approach(goal > heat.current ? t.warm : t.cool, dt)
     if (Math.abs(goal - heat.current) < 0.004) heat.current = goal
     if (!spot.current || !bulb.current) return
     // Light rises much faster than heat does.

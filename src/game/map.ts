@@ -6,6 +6,7 @@
 import { roverRoutePlan, routeWaypoints, type MapLayout, type MapRegion, type PlanPoint, windTuning } from '../config/map.ts'
 import { deposits } from '../config/deposits.ts'
 import { landingSites, sites, spheruleStains } from '../config/sites.ts'
+import { ventTuning } from '../config/vent.ts'
 import { fbm, hash2 } from './noise.ts'
 import { compileHill, dipOffset, hillRise, ledges, type Hill } from './hills.ts'
 import { bedClimb } from './strata.ts'
@@ -214,7 +215,7 @@ function outletEdge(x: number, z: number, tube: CompiledTube) {
 }
 
 /** Signed metres to sky, shared by the terrain cut, vault and rock scatter. */
-export function openingEdge(x: number, z: number, map: Compiled): number {
+function tubeOpening(x: number, z: number, map: Compiled): number {
   let edge = outletEdge(x, z, map.tube)
   for (const { p, radius } of map.skylights) {
     const dx = x - p.x
@@ -225,6 +226,13 @@ export function openingEdge(x: number, z: number, map: Compiled): number {
     edge = Math.min(edge, r - radius + fracture)
   }
   return edge
+}
+
+/** The same for every hole in the ground: the tube's, and the volcano's vent, a little wider than the tunnel under it (game/vent.ts). */
+export function openingEdge(x: number, z: number, map: Compiled): number {
+  const { p, ventRadius } = map.volcano
+  if (Math.abs(x - p.x) < 80 && Math.abs(z - p.z) < 80) return Math.hypot(x - p.x, z - p.z) - ventRadius - ventTuning.clip
+  return tubeOpening(x, z, map)
 }
 
 /** A shared bevel normal where the plateau turns into the shaft wall. */
@@ -2048,10 +2056,8 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
     grain *= 1 - lava.bed
   }
   for (const ledge of volcano.ledges) h = ledgeShelf(h, x, z, ledge, volcano.p)
-  if (vr < volcano.ventRadius * 1.3) {
-    const floor = volcano.top - volcano.craterDepth - volcano.ventDepth
-    h = lerp(h, floor, 1 - smoothstep(volcano.ventRadius * 0.8, volcano.ventRadius * 1.3, vr))
-  }
+  // The ground stops at the vent. Its walls are a mesh of their own (game/vent.ts), so this only has to be out of the way.
+  if (!surface && vr < volcano.ventRadius + ventTuning.clip + 0.8) h = volcano.top - volcano.craterDepth - volcano.ventDepth
 
   // Scattered craters, hummocks and ridges, then a sheltered grain of rock and rolls.
   // The canyon floors stay as surveyed: grain there would shift the stations.
@@ -2086,7 +2092,7 @@ export function mapHeight(x: number, z: number, layout: MapLayout, surface = fal
   // downhill and runs out onto the slope. Only the roof over the passage needs a second surface.
   const [toe, lip] = map.tube.points
   const down = z - lip.z
-  const edge = openingEdge(x, z, map)
+  const edge = tubeOpening(x, z, map)
   let channel = h
   const side = x - lip.x
   if (down > -32 && z < toe.z && Math.abs(side) < 80) {

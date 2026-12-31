@@ -1711,6 +1711,8 @@ export function arrivalsAt(
 ): { def: MissionDef; index: number }[] {
   const found: { def: MissionDef; index: number }[] = []
   for (const { def, state } of openMissions(states, defs)) {
+    // Landing part of the way down the vent is not the ending: the scene decides when that comes (FlightWorld.tsx).
+    if (def.ending) continue
     for (const index of openShots(def, state)) {
       const shot = def.shots[index]
       if (!shot.arrive || shot.check || (shot.listen === true) !== listening) continue

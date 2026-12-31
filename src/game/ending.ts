@@ -1,66 +1,98 @@
-/**
- * The ending's timeline as plain maths (docs/story.md "The ending"): which
- * phase is on screen at time t, how far through it, and when skipping is
- * allowed. The scene in src/scene/Ending.tsx draws from this.
- */
+/** The ending's clock, and what the campaign is like once Ginny is back from it. */
+import { endingTuning, film, type FilmScene } from '../config/ending.ts'
+import { giftId } from '../config/gift.ts'
+import { sites } from '../config/sites.ts'
+import { timeTuning } from '../config/time.ts'
+import { isEnded, refreshMissions, tellStory, type Campaign } from './campaign.ts'
+import { missions } from './mission.ts'
+import { fullBattery } from './power.ts'
+import { marsHourSeconds, secondsToSunrise } from './time.ts'
+import { powerFor } from './upgrades.ts'
 
-import { endingPhases, endingTuning } from '../config/ending.ts'
-
-export type EndingPhaseId = (typeof endingPhases)[number]['id']
-
-export type EndingPhase = { readonly id: EndingPhaseId; readonly seconds: number }
-
-export type EndingMoment = {
-  phase: EndingPhaseId
-  index: number
-  /** Seconds into this phase. */
-  local: number
-  /** 0..1 through this phase; 0 on the card, which has no end. */
-  progress: number
+export type FilmMoment = {
+  scene: FilmScene
+  /** Seconds into the scene, and its share done, 0..1. */
+  at: number
+  share: number
+  /** How far Ginny's sight is open, 0 black to 1 clear. */
+  sight: number
 }
 
-/** Seconds from the start to the end card. */
-export function endingLength(phases: readonly EndingPhase[] = endingPhases): number {
-  let total = 0
-  for (const phase of phases) if (Number.isFinite(phase.seconds)) total += phase.seconds
-  return total
-}
+export const filmLength = film.reduce((sum, part) => sum + part.seconds, 0)
 
-/** Where the sequence is at `t` seconds. Before 0 is the start; past every timed phase is the last one. */
-export function endingAt(t: number, phases: readonly EndingPhase[] = endingPhases): EndingMoment {
+/** When a scene starts, seconds into the film. */
+export function sceneStart(scene: FilmScene): number {
   let start = 0
-  const time = Number.isFinite(t) ? Math.max(0, t) : t > 0 ? Infinity : 0
-  for (let index = 0; index < phases.length; index += 1) {
-    const phase = phases[index]!
-    const end = start + phase.seconds
-    const last = index === phases.length - 1
-    if (time < end || last) {
-      const local = Math.max(0, time - start)
-      const progress = Number.isFinite(phase.seconds) && phase.seconds > 0 ? Math.min(1, local / phase.seconds) : 0
-      return { phase: phase.id, index, local: Number.isFinite(local) ? local : 0, progress }
-    }
-    start = end
-  }
-  // Only reached with no phases.
-  return { phase: 'card', index: 0, local: 0, progress: 0 }
-}
-
-/** Seconds from the start to where `id` begins. */
-export function phaseStart(id: EndingPhaseId, phases: readonly EndingPhase[] = endingPhases): number {
-  let start = 0
-  for (const phase of phases) {
-    if (phase.id === id) return start
-    start += phase.seconds
+  for (const part of film) {
+    if (part.scene === scene) return start
+    start += part.seconds
   }
   return start
 }
 
-/** The skip key works once the opening has had a few seconds, and not on the card itself. */
-export function canSkip(t: number, phases: readonly EndingPhase[] = endingPhases): boolean {
-  return t >= endingTuning.skipAfter && endingAt(t, phases).phase !== 'card'
+const smooth = (t: number) => {
+  const x = Math.min(1, Math.max(0, t))
+  return x * x * (3 - 2 * x)
 }
 
-/** Play the ending when the last mission has just been completed, not on loading a save already past it. */
-export function endingStarts(wasEnded: boolean, isEndedNow: boolean): boolean {
-  return !wasEnded && isEndedNow
+/** How long a blink lasts, seconds, and how much sight is left in the middle of it. */
+const blink = { seconds: 1.1, least: 0.04 }
+
+export function filmAt(time: number): FilmMoment {
+  let start = 0
+  for (const part of film) {
+    const last = part === film[film.length - 1]
+    if (time < start + part.seconds || last) {
+      const at = Math.min(part.seconds, Math.max(0, time - start))
+      const share = at / part.seconds
+      let sight = 0
+      if (part.open > 0) {
+        sight = Math.min(smooth(at / part.open), smooth((part.seconds - at) / part.shut))
+        for (const when of part.blinks) sight *= blink.least + (1 - blink.least) * smooth(Math.abs(at - when * part.seconds) / (blink.seconds / 2))
+      }
+      return { scene: part.scene, at, share, sight }
+    }
+    start += part.seconds
+  }
+  return { scene: 'gone', at: 0, share: 1, sight: 0 }
 }
+
+/** Ginny is changed for good, however the ending was reached. Also for games that finished before there was a gift. */
+export function withGift(campaign: Campaign): Campaign {
+  const has = campaign.owned.includes(giftId)
+  if (isEnded(campaign) === has) return campaign
+  return { ...campaign, owned: has ? campaign.owned.filter((id) => id !== giftId) : [...campaign.owned, giftId] }
+}
+
+/** Some sols later, early in the morning, on the summit: the last mission done and Ginny glowing green. */
+export function wakeFromEnding(campaign: Campaign): Campaign {
+  const last = missions.find((def) => def.ending)
+  if (!last) return campaign
+  const later = campaign.absSeconds + (endingTuning.solsAway - 1) * timeTuning.solSeconds
+  const morning = later + (secondsToSunrise(later, timeTuning) ?? 0) + endingTuning.hoursAfterSunrise * marsHourSeconds(timeTuning)
+  const rim = sites['summit-rim']
+  const back = withGift({
+    ...campaign,
+    absSeconds: morning,
+    missions: campaign.missions.map((state) =>
+      state.id === last.id ? { ...state, status: 'complete' as const, taken: last.shots.map((_, index) => index) } : state),
+    focus: campaign.focus === last.id ? null : campaign.focus,
+    panelDust: 0,
+    legDamage: 0,
+    // Clear air to come back to.
+    storms: campaign.storms && { count: campaign.storms.count, wait: campaign.storms.wait, at: null, fromDeg: campaign.storms.fromDeg },
+    spawn: { x: rim.x, z: rim.z, yaw: endingYaw },
+    landed: true,
+    // Ginny gives off light enough.
+    lightOn: false,
+    peakAgl: 0,
+    cargo: null,
+    listened: undefined,
+    collecting: undefined,
+    chargeLink: undefined,
+  })
+  return tellStory(campaign, refreshMissions({ ...back, batteryWh: fullBattery(powerFor(back)) }))
+}
+
+/** Facing west over the crater's low side, toward the plains and Percy, with the sunrise behind. */
+const endingYaw = 1.25

@@ -1,6 +1,7 @@
 import { roverRange } from '../game/roverRange.ts'
 import { useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
+import type { WebGPURenderer } from 'three/webgpu'
 import { Color, PerspectiveCamera, Quaternion, Vector3, type Camera, type Group } from 'three'
 import { rockArea, rockAssets } from '../config/rocks.ts'
 import { siteRocks } from '../config/sites.ts'
@@ -48,7 +49,9 @@ import { withPush } from '../game/updraft.ts'
 import { boosting, coldBoost, stepBoost, withBoost, type BoostState } from '../game/boost.ts'
 import { sinceImpact } from '../game/meteorite.ts'
 import type { WinchLoad } from '../game/winchLoad.ts'
-import { terrainHeight, createTerrain } from '../game/terrain.ts'
+import { terrainHeight, createTerrain, type TerrainSampler } from '../game/terrain.ts'
+import { insideVent, keepInVent, ventAlong, ventFailAt, ventFloor, ventGround } from '../game/vent.ts'
+import { endingTuning } from '../config/ending.ts'
 import { boostSecondsFor, flightConfigFor, maxZoomFor, percyChargeFor, powerFor, windScaleFor } from '../game/upgrades.ts'
 import { clampZoom, heldZoom, wheelZoom, zoomedFov } from '../game/zoom.ts'
 import { exploreTuning } from '../config/exploration.ts'
@@ -92,6 +95,10 @@ import { failLoading, reportLoading, useLoading } from '../state/loading.ts'
 import { useFlightHud, type CameraMode } from './hud.ts'
 import { Landing } from './Landing.tsx'
 import { landingOn, useLanding } from './landing.ts'
+import { filmOn, finaleLive, finaleOn, startFailing, startFilm, stepWaking, useFinale } from './finale.ts'
+import { prepareFilm } from './film/stage.ts'
+import { finaleSparks } from './finaleSparks.ts'
+import { veinGlow } from './ventRock.ts'
 import { Rover } from './Rover.tsx'
 import { RoverRoute } from './RoverRoute.tsx'
 import { LandingMarks } from './LandingMarks.tsx'
@@ -177,7 +184,14 @@ type SimBag = {
   lineOut: number
 }
 
-const terrain = createTerrain(terrainTuning)
+const surface = createTerrain(terrainTuning)
+/** The ground under Ginny: the surface, or the vent's floor while she is down in it (game/vent.ts). */
+let terrain: TerrainSampler = surface
+
+/** The lowest a camera can go at a place. In the vent the surface is overhead, so its floor counts instead. */
+function cameraFloor(x: number, z: number): number {
+  return (terrain === ventGround ? ventFloor : terrainHeight(x, z, terrainTuning)) + cameraTuning.groundClearance
+}
 const desiredCam = new Vector3()
 const aimFrom = new Vector3()
 const lookDir = new Vector3()
@@ -251,6 +265,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   const wash = useMemo(() => createRotorWash(), [])
   useEffect(() => () => wash.dispose(), [wash])
   const camera = useThree((state) => state.camera)
+  const gl = useThree((state) => state.gl)
   const onboard = useRef(createOnboardCamera())
 
   useEffect(() => {
@@ -283,7 +298,14 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
 
   useFrame((_, frameDt) => {
     const bag = sim.current
-    const read = readInput.current()
+    const pressed = readInput.current()
+    // The film has the screen: Ginny lies where she fell, and nothing is flown.
+    if (filmOn()) return
+    if (useFinale.getState().phase === 'waking') stepWaking(frameDt)
+    // From the moment the power fails nothing answers, but the player can still look round.
+    const read = finaleOn() ? { ...idleFrame, lookX: finaleLive.dead ? 0 : pressed.lookX, lookY: finaleLive.dead ? 0 : pressed.lookY } : pressed
+    terrain = insideVent(bag.state.position) ? ventGround : surface
+    if (terrain === ventGround && !finaleOn() && lastMissionOpen()) prepareFilm(gl as unknown as WebGPURenderer)
     // Behind the loading screen and the opening scene everything is put in place, but no time passes and nothing is steered.
     const loaded = useLoading.getState().open && !landingOn()
     const dt = loaded ? frameDt : 0
@@ -295,7 +317,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     const surveying = cameraDetached()
     // Only the menu pauses. With the cursor free (Escape) the world runs on and the
     // sticks are idle, so assisted flight holds a hover.
-    const paused = useMenu.getState().page != null
+    const paused = useMenu.getState().page != null && !finaleOn()
     if (useFlightHud.getState().paused !== paused) useFlightHud.setState({ paused })
     // Whatever takes the onboard view away ends the take: the menu, the chase view, a sleep, the workshop, a crash.
     if (paused) {
@@ -381,6 +403,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       bag.cameraPan = Math.atan2(Math.sin(pan), Math.cos(pan))
     }
 
+    const failing = loaded && stepFailure(bag, dt)
     const aglNow = bag.state.position.y - terrain.height(bag.state.position.x, bag.state.position.z)
     const owned = useCampaign.getState().live.owned
     const sandbox = sandboxOn()
@@ -415,7 +438,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       dt,
     })
     // What hangs on the winch weighs on her and tugs a little.
-    const config = { ...loadedFlight(withBoost(blown, bag.boost.level), bag.load, useCampaign.getState().live), invulnerable: sandbox }
+    const config = { ...loadedFlight(withBoost(blown, bag.boost.level), bag.load, useCampaign.getState().live), invulnerable: sandbox || failing }
     if (dt > 0 && throwFromDevil(devil, bag.state, aglNow)) {
       play('thrown')
       rumble('thrown')
@@ -438,7 +461,7 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
         useCampaign.setState({ spoolDown: false })
       }
     }
-    if (bag.state.crashed && bag.terminated < 0) {
+    if (bag.state.crashed && bag.terminated < 0 && !failing) {
       bag.crashTimer += dt
       const hold = bag.state.damage.apart ? presentation.breakupHoldSeconds : presentation.crashHoldSeconds
       if (bag.crashTimer >= hold) {
@@ -1153,7 +1176,66 @@ function keepFree(bag: SimBag, world: RescueWorld, dt: number, power: number, co
   return true
 }
 
+const lastMission = missions.find((def) => def.ending)?.id
+
+function lastMissionOpen(): boolean {
+  return useCampaign.getState().live.missions.some((item) => item.id === lastMission && (item.status === 'available' || item.status === 'active'))
+}
+
+/** The ending begins in the vent, once the player is far enough down it on the last mission. */
+function endingNear(state: FlightState): boolean {
+  if (terrain !== ventGround || !state.airborne || state.crashed) return false
+  return lastMissionOpen() && ventAlong(state.position).along > ventFailAt
+}
+
+/**
+ * Deep in the vent Ginny sparks, the lights and motors stutter, and then the power is gone: she
+ * falls, turning over, off the walls and onto the floor, where the film takes over. True while it runs.
+ */
+function stepFailure(bag: SimBag, dt: number): boolean {
+  if (!finaleOn() && endingNear(bag.state)) {
+    startFailing()
+    play('short')
+    rumble('crash')
+  }
+  if (useFinale.getState().phase !== 'failing') return false
+  const live = finaleLive
+  const { state } = bag
+  live.time += dt
+  bag.autoLand = noAutoLand
+  const spent = Math.min(1, live.time / endingTuning.stutter)
+  finaleSparks(state, dt, live.dead ? 0.25 : 0.5 + spent)
+  // Whatever is in the rock flares as it draws the power out of her.
+  veinGlow.value = 1 + 2.6 * Math.min(1, live.time / endingTuning.stutter) * Math.exp(-Math.max(0, live.time - endingTuning.stutter) / 2.5)
+  const { batteryWh } = useCampaign.getState().live
+  if (!live.dead) {
+    live.lamp = Math.random() < 0.35 + 0.5 * spent ? 0.05 : 1
+    useCampaign.setState({ live: { ...useCampaign.getState().live, batteryWh: batteryWh * Math.exp(-dt * (0.6 + 5 * spent)) } })
+    if (spent < 1) return true
+    live.dead = true
+    live.lamp = 0
+    useCampaign.setState({ live: { ...useCampaign.getState().live, batteryWh: 0 } })
+    play('short')
+    play('batteryDead')
+    // Down like a wreck, tumbling, but in one piece.
+    state.crashed = true
+    state.crashReason = 'leg'
+    state.spin = { x: 1.5, y: 0.7, z: -1.1 }
+    return true
+  }
+  const fallen = live.time - endingTuning.stutter
+  const down = state.position.y < ventFloor + 3.4 && Math.abs(state.velocity.y) < 5
+  if ((fallen > 1 && down) || fallen > endingTuning.longestFall) {
+    play('crash')
+    rumble('crash')
+    startFilm()
+  }
+  return true
+}
+
 function resetCraft(bag: SimBag) {
+  // Not the vent Ginny may have been in until now, or the spawn would be put at its depth.
+  terrain = surface
   bag.state = craftAtSpawn()
   bag.spawned = true
   rememberPose(bag, bag.state)
@@ -1257,8 +1339,9 @@ function placeCamera(
   camera.position.z += movedZ * carried
   camera.position.lerp(desiredCam, 1 - Math.exp(-dt * cameraTuning.follow))
   // Never below the ground, even while catching up.
-  const floor = terrainHeight(camera.position.x, camera.position.z, terrainTuning) + cameraTuning.groundClearance
+  const floor = cameraFloor(camera.position.x, camera.position.z)
   if (camera.position.y < floor) camera.position.y = floor
+  if (terrain === ventGround) camera.position.copy(keepInVent(camera.position))
   camera.lookAt(focus.x, aimY, focus.z)
 }
 
@@ -1279,14 +1362,19 @@ function placeChase(
   )
   // Where the orbit would put the camera, before the ground holds it up.
   aimFrom.copy(desiredCam)
-  const sunk = terrainHeight(desiredCam.x, desiredCam.z, terrainTuning) + cameraTuning.groundClearance - desiredCam.y
+  if (terrain === ventGround) {
+    // The walls press it in toward Ginny instead.
+    desiredCam.copy(keepInVent(desiredCam))
+    return focus.y + cameraTuning.lookHeight - lower
+  }
+  const sunk = cameraFloor(desiredCam.x, desiredCam.z) - desiredCam.y
   if (sunk > 0) {
     // Pressed into the ground: slide in toward Ginny along the ground, and look up past her.
     const pulled = Math.max(cameraTuning.minChaseDistance, horizontal - sunk * cameraTuning.groundPull)
     const keep = horizontal > 0 ? Math.min(1, pulled / horizontal) : 1
     desiredCam.x = focus.x + (desiredCam.x - focus.x) * keep
     desiredCam.z = focus.z + (desiredCam.z - focus.z) * keep
-    desiredCam.y = terrainHeight(desiredCam.x, desiredCam.z, terrainTuning) + cameraTuning.groundClearance
+    desiredCam.y = cameraFloor(desiredCam.x, desiredCam.z)
   }
   // Held up by the ground, the aim rises by as much as the camera was lifted: looking up past Ginny.
   return focus.y + cameraTuning.lookHeight - lower + Math.max(0, desiredCam.y - aimFrom.y)

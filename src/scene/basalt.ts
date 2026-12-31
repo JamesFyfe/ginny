@@ -180,6 +180,22 @@ const sandTint = vec3(0.86, 0.82, 0.76)
 /** Which way the ropes on the floor were flowing: toward the lake, on the whole. */
 const flow = { x: 0.85, z: -0.53 }
 
+/**
+ * One size of the glazed skin over rock at `p`, laid on from the three sides `facing` weighs.
+ * Slopes add up as a gradient in the world, so the light catches every bead from the right side.
+ */
+export function skinLayer(skin: Texture, p: Node<'vec3'>, facing: Node<'vec3'>, scale: number) {
+  const from = (uv: Node<'vec2'>) => texture(skin, uv.mul(scale / skinTile))
+  const x = from(p.zy), y = from(p.xz), z = from(p.xy)
+  const slope = (s: Node<'vec4'>) => s.xy.mul(2).sub(1).mul(skinSlope)
+  const sx = slope(x), sy = slope(y), sz = slope(z)
+  return {
+    height: x.z.mul(facing.x).add(y.z.mul(facing.y)).add(z.z.mul(facing.z)),
+    crack: x.w.mul(facing.x).add(y.w.mul(facing.y)).add(z.w.mul(facing.z)),
+    slope: vec3(0, sx.y, sx.x).mul(facing.x).add(vec3(sy.x, 0, sy.y).mul(facing.y)).add(vec3(sz.x, sz.y, 0).mul(facing.z)),
+  }
+}
+
 export function buildBasalt(grain: Texture) {
   const skin = skinTexture()
   const ropes = lavaTexture()
@@ -193,19 +209,8 @@ export function buildBasalt(grain: Texture) {
   const weights = n.abs().pow(4)
   const facing = weights.div(weights.x.add(weights.y).add(weights.z))
 
-  // Two sizes of the same skin, and frozen ropes on the floor. Slopes add up as a
-  // gradient in the world, so the light catches every bead from the right side.
-  const layer = (scale: number) => {
-    const from = (uv: Node<'vec2'>) => texture(skin, uv.mul(scale / skinTile))
-    const x = from(p.zy), y = from(p.xz), z = from(p.xy)
-    const slope = (s: Node<'vec4'>) => s.xy.mul(2).sub(1).mul(skinSlope)
-    const sx = slope(x), sy = slope(y), sz = slope(z)
-    return {
-      height: x.z.mul(facing.x).add(y.z.mul(facing.y)).add(z.z.mul(facing.z)),
-      crack: x.w.mul(facing.x).add(y.w.mul(facing.y)).add(z.w.mul(facing.z)),
-      slope: vec3(0, sx.y, sx.x).mul(facing.x).add(vec3(sy.x, 0, sy.y).mul(facing.y)).add(vec3(sz.x, sz.y, 0).mul(facing.z)),
-    }
-  }
+  // Two sizes of the same skin, and frozen ropes on the floor.
+  const layer = (scale: number) => skinLayer(skin, p, facing, scale)
   const near = layer(1.55)
   const wide = layer(0.31)
   // Thin sand lies in the hollows first, so its edge follows the rock.

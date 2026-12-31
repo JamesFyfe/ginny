@@ -35,6 +35,7 @@ import {
   type SleepRun,
 } from '../game/campaign.ts'
 import { jumpToMission } from '../game/missionJump.ts'
+import { wakeFromEnding, withGift } from '../game/ending.ts'
 import { closeDebrief, fileDebriefs } from '../game/debrief.ts'
 import { discardMaterial } from '../game/lab.ts'
 import type { CameraView, ShutterContext } from '../game/mission.ts'
@@ -80,6 +81,8 @@ type CampaignStore = {
   completeMission: (id: string, onPad: boolean) => void
   /** Sandbox: go to mission `id`, forwards or back, with Percy where it waits for it. Saved at once. */
   jumpTo: (id: string) => void
+  /** The ending is over: Ginny is back on the summit, changed (game/ending.ts). Saved at once. */
+  finishEnding: () => void
   /** Bumps on every jump: the scene puts Ginny at her new spawn, and the board takes it as a fresh start. */
   jumps: number
   /**
@@ -173,7 +176,7 @@ export type FlightStart = { campaign: Campaign; craft: ResumePose }
 type Started = Pick<CampaignStore, 'live' | 'savePoint' | 'flightStart' | 'spoolDown' | 'sleep'>
 
 function applySaved(saved: Campaign): Started {
-  const point = cloneCampaign(saved)
+  const point = cloneCampaign(withGift(saved))
   return { live: point, savePoint: cloneCampaign(point), flightStart: null, spoolDown: false, sleep: null }
 }
 
@@ -185,7 +188,7 @@ function startFrom(saved: Campaign): Started {
   const applied = applySaved(saved)
   const resume = readResume()
   if (!resume || resume.state.absSeconds < saved.absSeconds - 1) return applied
-  const live = { ...campaignFromSave(resume.state), spawn: { ...resume.craft } }
+  const live = { ...withGift(campaignFromSave(resume.state)), spawn: { ...resume.craft } }
   resumeMark = { campaign: live, craft: { ...resume.craft }, at: 0 }
   // A crash before the first flight of this session goes back to where the game resumed.
   return { ...applied, live, flightStart: { campaign: cloneCampaign(live), craft: { ...resume.craft } } }
@@ -346,6 +349,11 @@ export const useCampaign = create<CampaignStore>((rawSet, get) => {
     if (live === get().live) return
     // Past the set above: the missions it finishes open no debriefs and make no news.
     rawSet({ live, sleep: null, spoolDown: true, jumps: get().jumps + 1 })
+    get().commit()
+  },
+  finishEnding: () => {
+    const live = wakeFromEnding(get().live)
+    set({ live, sleep: null, spoolDown: true, jumps: get().jumps + 1 })
     get().commit()
   },
   buy: (id) => {

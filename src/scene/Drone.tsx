@@ -14,6 +14,8 @@ import {
   type Material,
   type Object3D,
 } from 'three'
+import { time } from 'three/tsl'
+import type { Node } from 'three/webgpu'
 import { breakPartIds, partPivotOffset, partScale, type BreakPartId } from '../game/craft.ts'
 import type { FlightState } from '../game/flight.ts'
 import { quatRotate } from '../game/quat.ts'
@@ -22,6 +24,7 @@ import { modelFiles, modelUrl, rotorNames } from '../config/models.ts'
 import { roverChargeArmTuning } from '../config/rover.ts'
 import { dustTuning } from '../config/campaign.ts'
 import { stormLook } from '../config/storm.ts'
+import { giftGlowTuning, giftId } from '../config/gift.ts'
 import { droneVisual } from '../config/tuning.ts'
 import { smooth } from '../game/motion.ts'
 import { stormCoat } from '../game/storm.ts'
@@ -33,6 +36,8 @@ import { createDustCoat, wearCoat, type DustCoat } from './dustCoat.ts'
 import { makeDustTextures } from './dustTexture.ts'
 import { useFlightHud } from './hud.ts'
 import { landingLive } from './landing.ts'
+import { softGlow } from './glow.ts'
+import { giftGlow, glowing } from './giftGlow.ts'
 import { createGinnyMotion, type GinnyMotion, type StatusLight, type Whip } from './ginnyMotion.ts'
 import { cleaningRemoved, installing, roverLive } from './roverRig.ts'
 import { sampleArmReach, sampleArmWork } from './sampleArm.ts'
@@ -173,6 +178,7 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
 
   // A storm's dust. Last, so it goes on everything she has fitted, new paint included.
   const coat = useRef<GinnyCoat | null>(null)
+  const halo = useRef<Mesh>(null)
   useLayoutEffect(() => {
     coat.current ??= createGinnyCoat(model)
     coat.current.wear([upper, lower])
@@ -203,6 +209,8 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
 
     const speed = state.crashed ? 0 : (rotorSpeed.current ?? 0)
     coat.current?.show(speed, dt)
+    showGift(dt)
+    if (halo.current) halo.current.visible = giftGlow.value > 0 && !state.crashed
     // Upgrade hardware: bring in the part being fitted, stretch the blade tips, spin the gyro.
     const fit = fitted.current
     let span = 1
@@ -234,7 +242,14 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
     together.current?.follow()
   })
 
-  return <primitive object={model} />
+  return (
+    <>
+      <primitive object={model} />
+      <mesh ref={halo} material={haloPaint} position={[0, 0.25, 0]} scale={giftGlowTuning.halo.radius} visible={false} renderOrder={3}>
+        <sphereGeometry args={[1, 24, 16]} />
+      </mesh>
+    </>
+  )
 }
 
 type Piece = FlightState['damage']['debris'][number]
@@ -390,6 +405,18 @@ function fitDust(model: Object3D, rotors: (Object3D | undefined)[]): DustLook {
 /** Seconds of turning in which the rotors throw off a storm's dust. */
 const rotorsShed = 2
 
+let giftBeat = 0
+const haloPaint = softGlow('#2dff86')
+
+/** Ginny's green glow, once Ginny is back from the vent: it swells and sinks slowly. */
+function showGift(dt: number) {
+  const { level, swell, beat } = giftGlowTuning
+  giftBeat = (giftBeat + dt / beat) % 1
+  const has = useCampaign.getState().live.owned.includes(giftId)
+  giftGlow.value = has ? level + swell * Math.sin(giftBeat * Math.PI * 2) : 0
+  haloPaint.opacity = giftGlow.value * giftGlowTuning.halo.strength
+}
+
 type GinnyCoat = { wear: (rotors: (Object3D | undefined)[]) => void; show: (rotorSpeed: number, dt: number) => void }
 
 /**
@@ -397,9 +424,10 @@ type GinnyCoat = { wear: (rotors: (Object3D | undefined)[]) => void; show: (roto
  * they turn. The cells take it only as far as the panel is really dusty, so cleaning it shows.
  */
 function createGinnyCoat(model: Object3D): GinnyCoat {
-  const body: DustCoat = createDustCoat(model, stormLook.coat.ginny)
-  const blades: DustCoat = createDustCoat(model, stormLook.coat.ginny)
-  const cells: DustCoat = createDustCoat(model, stormLook.coat.ginny, stormLook.coat.cells)
+  const inPaint = (height: Node<'float'>) => glowing(giftGlow, time, height)
+  const body: DustCoat = createDustCoat(model, stormLook.coat.ginny, undefined, inPaint)
+  const blades: DustCoat = createDustCoat(model, stormLook.coat.ginny, undefined, inPaint)
+  const cells: DustCoat = createDustCoat(model, stormLook.coat.ginny, stormLook.coat.cells, inPaint)
   let last: number | null = null
   let onBlades = 0
   return {
