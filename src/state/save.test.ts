@@ -46,7 +46,7 @@ describe('save store', () => {
     const old = {
       ...JSON.parse(JSON.stringify(saveFromCampaign(createCampaign()))),
       schemaVersion: 4,
-      missions: [{ id: 'test-flight', status: 'complete', taken: [0], availableAt: 0 }, { id: 'five-metre-hop', status: 'complete', taken: [0, 1], availableAt: 0 }, { id: 'first-hop', status: 'active', taken: [], availableAt: 5 }, { id: 'land-on-pad', status: 'locked', taken: [], availableAt: null }],
+      missions: [{ id: 'test-flight', status: 'complete', taken: [0], availableAt: 0 }, { id: 'five-metre-hop', status: 'complete', taken: [0, 1], availableAt: 0 }, { id: 'first-hop', status: 'active', taken: [], availableAt: 5 }, { id: 'land-on-pad', status: 'locked', taken: [], availableAt: null }, { id: 'float-rock', status: 'captured', taken: [0, 1], availableAt: 6 }],
       files: [{ id: 'photo-first-hop-0', missionId: 'first-hop', bytes: 1, agl: 0 }],
       seen: ['five-metre-hop', 'first-hop'],
       missionSpend: { 'first-hop': 2 },
@@ -55,14 +55,16 @@ describe('save store', () => {
       photos: [{ id: 'g1', at: 0, x: 0, z: 0, agl: 0, on: 'air', sun: 0, used: ['ventifacts'], credited: ['ventifacts/1'] }],
     }
     const next = useSave.persist.getOptions().migrate?.(old, 4) as SaveState
-    expect(next.missions.map((item) => [item.id, item.status])).toEqual([['check-on-percy', 'complete'], ['first-hop', 'complete'], ['land-on-the-hill', 'active'], ['percys-pad', 'locked']])
+    expect(next.missions.map((item) => [item.id, item.status])).toEqual([['check-on-percy', 'complete'], ['first-hop', 'complete'], ['land-on-the-hill', 'active'], ['percys-pad', 'locked'], ['the-black-boulder', 'active']])
+    // Its new sample step is still to do, though its picture was in.
+    expect(next.missions[4].taken).toEqual([0, 1])
     expect(next.files[0]).toMatchObject({ id: 'photo-land-on-the-hill-0', missionId: 'land-on-the-hill' })
     expect(next.seen).toEqual(['first-hop', 'land-on-the-hill'])
     expect(next.missionSpend).toEqual({ 'land-on-the-hill': 2 })
     expect(next.work).toEqual({ 'the-black-boulder/0': 1, 'phobos-crosses-the-sun/0/slip': 2 })
     expect(next.carried.map((item) => item.missionId)).toEqual(['black-sand', ''])
     expect(next.photos?.[0]).toMatchObject({ used: ['lines-in-the-sand'], credited: ['lines-in-the-sand/1'] })
-    const loaded = campaignFromSave(next)
+    const loaded = campaignFromSave({ ...next, missions: next.missions.slice(0, 4) })
     expect(loaded.missions.filter((item) => item.status !== 'locked').map((item) => item.id)).toEqual(['check-on-percy', 'first-hop', 'land-on-the-hill'])
     // Every id a version 4 save can hold is a mission's.
     const ids = new Set(missions.map((def) => def.id))

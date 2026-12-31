@@ -1,6 +1,8 @@
 import { siteById } from '../config/sites.ts'
 import { toneTuning } from '../config/tone.ts'
+import type { Campaign } from './campaign.ts'
 import { bearingTo } from './compass.ts'
+import { missions, openMissions, openShots } from './mission.ts'
 import { clamp } from './vec.ts'
 
 /** The tone as Ginny's radio could pick it up at a place, with the rotors stopped and the view on it. */
@@ -33,6 +35,24 @@ export function toneAt(x: number, z: number): ToneField {
     south += (dz / metres) * level * level
   }
   return { strength: clamp(Math.sqrt(power), 0, 1), bearing: bearingTo(0, 0, east, south) }
+}
+
+/** 0..1: how much of it plays aloud here, and not just on the meter. */
+export function toneAloud(campaign: Pick<Campaign, 'missions'>, x: number, z: number): number {
+  let most = 0
+  for (const source of toneTuning.sources) {
+    const site = siteById(source.site)!
+    const { full, gone } = source.aloud
+    most = Math.max(most, clamp((gone - Math.hypot(site.x - x, site.z - z)) / (gone - full), 0, 1))
+  }
+  for (const { def, state } of openMissions(campaign.missions, missions)) {
+    for (const index of openShots(def, state)) {
+      const shot = def.shots[index]
+      const site = shot.listen ? siteById(shot.site ?? '') : undefined
+      if (site && Math.hypot(site.x - x, site.z - z) <= (shot.radius ?? 0)) return 1
+    }
+  }
+  return most
 }
 
 /** 0..1: how much of it gets through with the view `offDeg` degrees off its bearing. */

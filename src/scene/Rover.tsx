@@ -206,7 +206,6 @@ type Arm = {
   /** Real seconds the tool has been on the rock of this science stop. */
   working: number
   science: ScienceMotion
-  cable: Object3D | null
   /** The sample gripper on the turret (gripper.ts). */
   gripper: Gripper
   welder: Welder
@@ -392,6 +391,9 @@ function rigArm(root: Object3D): Arm | null {
   const chain = joints as Object3D[]
   const [, , , wrist, turret] = chain
   // The wrist housing is a separate node; it belongs with the wrist.
+  // The model's cable is one stiff piece, right only for the folded arm: it cannot follow the joints.
+  const cable = nodeNamed(root, 'arm_cable_etc')
+  if (cable) cable.visible = false
   const housing = nodeNamed(root, 'arm.001')
   if (housing && housing.parent !== wrist) wrist.attach(housing)
   const toTurret = relativeMatrix(root, turret).invert()
@@ -412,7 +414,6 @@ function rigArm(root: Object3D): Arm | null {
     bit: rigBit(root),
     working: 0,
     science: { height: 0, feed: 0, spin: 0, grit: 0, puff: false },
-    cable: root.getObjectByName('arm_cable_etc') ?? null,
     gripper: createGripper(turret, center, ahead, metres, exit),
     welder: createWelder(turret, center, ahead, metres, exit),
     hold: null,
@@ -940,8 +941,6 @@ function animateArm(rig: Rig, arm: Arm, dt: number, time: number) {
     animateGripper(arm.gripper, arm.joints[4], sampleBox(rig), handOverGrip(), roverLive.tubeHeld, dt)
     animateWelder(arm.welder, arm.joints[4], null, lineSide, dt)
   }
-  // The cable bundle is modelled for the stowed arm only.
-  if (arm.cable) arm.cable.visible = fromRest < 0.04
   if (goal && arm.out) emitArmEffects(rig, arm, goal, dt)
   showLeds(arm, goal, time)
 }

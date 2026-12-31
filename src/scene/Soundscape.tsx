@@ -14,7 +14,7 @@ import type { FlightState } from '../game/flight.ts'
 import { batteryFraction } from '../game/power.ts'
 import { roverPose } from '../game/rover.ts'
 import { terrainHeight } from '../game/terrain.ts'
-import { toneAt, toneHeard, toneKnown, tonePulse } from '../game/tone.ts'
+import { toneAloud, toneAt, toneHeard, toneKnown, tonePulse } from '../game/tone.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { clamp } from '../game/vec.ts'
 import { currentStorm, pressingStorm } from '../game/campaign.ts'
@@ -234,11 +234,11 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     const [rightX, , rightZ] = camera.matrixWorld.elements
     const devilRight = devil ? ((devil.x - at.x) * rightX + (devil.z - at.z) * rightZ) / Math.max(1, Math.hypot(devil.x - at.x, devil.z - at.z)) : 0
 
-    // The tone on the radio, once Percy has found it: louder with the view on it, drowned by the rotors.
+    // The tone on the radio, once Percy has found it: only near where it comes from, louder with the view on it, drowned by the rotors.
     m.toneAt += step
     m.toneParked = rotorSpeed > 0 ? 0 : m.toneParked + step
     const field = toneAt(state.position.x, state.position.z)
-    const heard = toneKnown(live.finds) && !state.crashed ? toneHeard(field, rotorSpeed, hud.cameraHeadingDeg) : 0
+    const heard = toneKnown(live.finds) && !state.crashed ? toneHeard(field, rotorSpeed, hud.cameraHeadingDeg) * toneAloud(live, state.position.x, state.position.z) : 0
 
     setWorldMix({
       rotor: rotorMix(rotorSpeed, load, craftDistance),

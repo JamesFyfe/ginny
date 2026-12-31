@@ -62,7 +62,11 @@ const renamedFile = (id: string) => id.replace(/^([a-z]+)-(.+)-(\d+)$/, (_, kind
 export function withCurrentMissionIds(state: SaveState): SaveState {
   return {
     ...state,
-    missions: state.missions.map((item) => ({ ...item, id: renamed(item.id) })),
+    missions: state.missions.map((item) => {
+      const next = { ...item, id: renamed(item.id) }
+      // The boulder has asked for a sample too since then. With its picture still on the way, that is left to do.
+      return next.id === 'the-black-boulder' && next.status === 'captured' ? { ...next, status: 'active' as const, taken: [0, 1] } : next
+    }),
     files: state.files.map((item) => ({ ...withMission(item), id: renamedFile(item.id) })),
     outbound: state.outbound.map((item) => ({ ...withMission(item), fileId: renamedFile(item.fileId) })),
     carried: state.carried.map(withMission),

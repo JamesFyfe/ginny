@@ -241,7 +241,7 @@ function boardMarks(live: Campaign, x: number, z: number): CompassMark[] {
 }
 
 /**
- * The tone on the radio as a meter, so it can be followed with the sound off: it rises as the
+ * The tone on the radio as a meter, which picks it up far beyond where it can be heard: it rises as the
  * view turns toward the source. Nothing before Percy finds it, or while the rotors drown it out.
  */
 function toneLine(live: Campaign, hud: HudState) {

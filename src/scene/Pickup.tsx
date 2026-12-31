@@ -1,6 +1,6 @@
 import { materialFound } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { MaterialArt } from './Resources.tsx'
+import { MaterialArt } from './MaterialArt.tsx'
 import { clearPickup, usePickup } from './pickup.ts'
 
 /** The sample just taken. A second pickup restarts the animation, even for the same material. */

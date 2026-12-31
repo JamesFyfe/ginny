@@ -35,7 +35,7 @@ function addUnit(campaign: Campaign, material: string): Campaign {
 }
 
 /** Loose samples the player is pointed to but no mission asks for: the mission that points, and the material. */
-const leads: Record<string, string> = { 'the-black-boulder': 'meteoric-iron', 'the-hot-springs': 'sulfur' }
+const leads: Record<string, string> = { 'the-hot-springs': 'sulfur' }
 
 /** The upgrades a mission cannot be done without. */
 function toolsOf(def: MissionDef): string[] {

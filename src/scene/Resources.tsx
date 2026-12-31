@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { depositForm, storeTuning } from '../config/deposits.ts'
+import { storeTuning } from '../config/deposits.ts'
 import { materialNote } from '../game/fieldNotes.ts'
 import { materialFound, occupiedSlots, storeUnits } from '../game/lab.ts'
 import { materials, type MaterialDef } from '../game/materials.ts'
@@ -8,6 +8,7 @@ import { materialIdentified } from '../game/waypoints.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useEscapeLayer } from './escape.ts'
 import { Key } from './Key.tsx'
+import { MaterialArt } from './MaterialArt.tsx'
 import { usePick } from './pick.ts'
 import { PickRow } from './PickRow.tsx'
 import { captureMouse } from './pointer.ts'
@@ -204,45 +205,5 @@ function ResourceDetail({ def, count, owned }: { def: MaterialDef; count: number
         </div>
       </dl>
     </>
-  )
-}
-
-/** A specimen in the same colour and form as its field deposit. */
-export function MaterialArt({ def, found }: { def: MaterialDef; found: boolean }) {
-  const shape = depositForm(def.id)
-  const sand = shape === 'drift' || shape === 'ripple'
-  const angular = shape === 'chunk' || shape === 'vein'
-  const seed = [...def.id].reduce((total, char) => total + char.charCodeAt(0), 0)
-  const grains = Array.from({ length: sand ? 30 : angular ? 5 : 10 }, (_, index) => {
-    const a = ((seed * 37 + index * 83) % 360) * (Math.PI / 180)
-    const r = 5 + ((seed + index * 29) % 14)
-    const size = (sand ? 1.5 : angular ? 7 : 4) + ((seed + index * 11) % 4)
-    return { x: 32 + Math.cos(a) * r, y: 34 + Math.sin(a) * r * 0.6, size }
-  }).sort((a, b) => a.y - b.y)
-  return (
-    <svg className="resource-art" viewBox="0 0 64 64" aria-hidden="true">
-      <rect width="64" height="64" rx="10" fill="#15100d" />
-      <ellipse cx="32" cy="40" rx="26" ry="13" fill="#30241c" />
-      <g fill={found ? def.colour : '#2c2622'} stroke="#ffffff44" strokeWidth="0.12" opacity={found ? 1 : 0.3}>
-        {sand && <path d="M6 40Q32 3 58 40Q32 56 6 40Z" strokeWidth="1" />}
-        {grains.map(({ x, y, size }, index) => (
-          <g key={index} transform={`translate(${x} ${y}) scale(${size} ${shape === 'pebble' ? size * 0.65 : size})`}>
-            {angular ? (
-              <>
-                <path d="M-1 .6L-.6 -.7L.5 -1L1 .5L.25 1Z" />
-                <path d="M.5 -1L1 .5L.25 1L-.15 -.1Z" fill="#0004" stroke="none" />
-                <path d="M-1 .6L-.6 -.7L.5 -1L-.15 -.1Z" fill="#fff6" stroke="none" />
-              </>
-            ) : (
-              <>
-                <circle r="1" />
-                <ellipse cx="-.25" cy="-.35" rx=".42" ry=".24" fill="#fff5" stroke="none" />
-              </>
-            )}
-          </g>
-        ))}
-      </g>
-      {!found && <text x="32" y="36" textAnchor="middle" fontSize="18" fill="#ffffff8c">?</text>}
-    </svg>
   )
 }

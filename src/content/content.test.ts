@@ -155,10 +155,6 @@ describe('The main path', () => {
 
   it('teaches every material through the chain or a mission that waits, including hematite before the first required drill', () => {
     for (const id of materialIds) {
-      if (id === 'meteoric-iron') {
-        expect(byId.get('the-black-boulder')?.learned).toMatch(/meteoric iron/i)
-        continue
-      }
       if (id === 'sulfur') {
         expect(byId.get('the-hot-springs')?.learned).toMatch(/sulfur|yellow/i)
         continue
@@ -287,7 +283,7 @@ describe('sample tools', () => {
   })
 
   it('keeps the scoop to loose or soft material: rock and ice need the drill', () => {
-    for (const id of ['the-black-boulder', 'the-lakes-edge', 'the-old-delta', 'under-the-skylights', 'the-hot-springs', 'out-of-the-sun', 'the-oldest-mud']) {
+    for (const id of ['the-lakes-edge', 'the-old-delta', 'under-the-skylights', 'the-hot-springs', 'out-of-the-sun', 'the-oldest-mud']) {
       expect(byId.get(id)?.shots.some((shot) => shot.sample === 'scoop'), id).toBe(false)
     }
   })

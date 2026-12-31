@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { plan, routeStops } from '../config/map.ts'
 import { siteById, type SiteId } from '../config/sites.ts'
 import { toneTuning } from '../config/tone.ts'
-import { toneAt, toneClarity, toneFacing, toneHeard, toneKnown, tonePulse } from './tone.ts'
+import { initialMissions, missions } from './mission.ts'
+import { toneAloud, toneAt, toneClarity, toneFacing, toneHeard, toneKnown, tonePulse } from './tone.ts'
 
 const at = (id: SiteId) => {
   const site = siteById(id)!
@@ -49,6 +50,15 @@ describe('the tone', () => {
     for (const id of ['the-choke', 'summit-vent'] as const) {
       expect(toneHeard(at(id), 1, at(id).bearing), id).toBeGreaterThan(0.2)
     }
+  })
+
+  it('plays aloud only near a source, or at a listening stop of the open mission', () => {
+    const aloud = (id: SiteId, open = 'none') => toneAloud({ missions: initialMissions(missions).map((state) => (state.id === open ? { ...state, status: 'active' as const } : state)) }, siteById(id)!.x, siteById(id)!.z)
+    for (const id of ['the-choke', 'dim-eye', 'summit-rim', 'summit-vent'] as const) expect(aloud(id), id).toBe(1)
+    for (const id of ['tone-1', 'tone-3', 'lava-bench', 'collapse-shelf', 'first-light'] as const) expect(aloud(id), id).toBe(0)
+    expect(aloud('tone-1', 'the-tone')).toBe(1)
+    // The meter still leads the way there.
+    expect(at('collapse-shelf').strength).toBeGreaterThan(toneTuning.floor)
   })
 
   it('peaks with the view on it', () => {

@@ -228,13 +228,16 @@
     "id": "the-black-boulder",
     "title": "The black boulder",
     "why": "A lone black boulder sits out on the flats, unlike any rock around it. Where did it come from? The sand at its base may have trapped enough moisture to leave a mark.",
-    "briefing": "Look {dist:float-rock} {dir:float-rock} of Percy. Hovering lower clears sand faster but kicks more dust onto Ginny's panel.",
-    "learned": "An iron meteorite. Even under the sand there's barely a trace of rust. The plain may have stayed dry since it fell. Look for loose fragments of meteoric iron nearby. Percy used the boulder to calibrate Ginny's magnetometer. Fly low and scan to pick up magnetic signals within 25 m.",
+    "briefing": "Look {dist:float-rock} {dir:float-rock} of Percy. Hovering lower clears sand faster but kicks more dust onto Ginny's panel. Look for small dark scraps on the ground nearby.",
+    "learned": "An iron meteorite. Even under the sand there's barely a trace of rust. The plain may have stayed dry since it fell. The workshop can shape meteoric iron into stronger legs. Percy used the boulder to calibrate Ginny's magnetometer. Fly low and scan to pick up magnetic signals within 25 m.",
     "stop": 1,
     "holdAt": 0.35,
-    "minutes": 3,
+    "minutes": 3.3,
     "requires": [
       "black-beads"
+    ],
+    "upgrades": [
+      "scoop-1"
     ],
     "shots": [
       {
@@ -254,9 +257,20 @@
         "orLanded": true,
         "bytes": 1800000,
         "subjectHeight": 1.2
+      },
+      {
+        "label": "Scoop up a dark scrap",
+        "sample": "scoop",
+        "anyPatch": true
       }
     ],
-    "insight": 18
+    "sample": {
+      "id": "meteoric-iron",
+      "material": "meteoric-iron",
+      "name": "Dark scrap",
+      "result": "The scrap is iron mixed with nickel, the same metal as the boulder. It came from the heart of a shattered asteroid."
+    },
+    "insight": 24
   },
   {
     "id": "rounded-pebbles",

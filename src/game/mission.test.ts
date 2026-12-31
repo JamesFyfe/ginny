@@ -205,11 +205,12 @@ describe('parseMissions', () => {
     }
     expect(def('lines-in-the-sand').shots.map((shot) => shot.site)).toEqual(['tracks-1', 'tracks-2'])
     expect(def('the-view-from-the-butte')).toMatchObject({ stop: 2, requires: ['rounded-pebbles'], upgrades: [] })
-    // The float rock is cleared by the rotor wash, then a picture from the ground or the air; the spherules are a sample only.
-    expect(def('the-black-boulder')).toMatchObject({ upgrades: [], requires: ['black-beads'] })
+    // The float rock is cleared by the rotor wash, then a picture from the ground or the air, and a scrap of it; the spherules are a sample only.
+    expect(def('the-black-boulder')).toMatchObject({ upgrades: ['scoop-1'], requires: ['black-beads'] })
     expect(def('the-black-boulder').shots).toEqual([
       expect.objectContaining({ work: { kind: 'clear', seconds: 10 } }),
       expect.objectContaining({ orLanded: true, landed: false, reach: 10 }),
+      expect.objectContaining({ sample: 'scoop', patch: 'meteoric-iron' }),
     ])
     expect(def('lines-in-the-sand').shots[1]).toMatchObject({ minAgl: 20, reach: 70 })
     expect(def('black-beads').shots).toEqual([expect.objectContaining({ sample: 'scoop', patch: 'spherule-glass' })])

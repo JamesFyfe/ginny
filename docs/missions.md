@@ -186,7 +186,7 @@ Rules in `src/game/radar.ts`, what is underground in `src/game/survey.ts`, surve
 
 The Winch (`winch-1`) lowers a load on a line of up to 12 m. The rules are in `src/game/winch.ts`, the swinging load in `src/game/winchLoad.ts`, the tuning in `src/config/winch.ts`.
 
-- **Flying it.** **B** held pays the line out, let go winds it in; on a gamepad, ○ (B). No other key. The chase camera moves back and up to keep the load in the picture. Near the ground it pays out slowly by itself. The line only pulls. The load lags behind Ginny, swings through and settles in about two to three seconds once she hovers still. Knocks make it swing or bounce and never drop it.
+- **Flying it.** **B** held pays the line out, let go winds it in; on a gamepad, ○ (B). No other key. The chase camera moves back and up to keep the load in the picture. Near the ground it pays out slowly by itself. The line only pulls; it is drawn as a rope held at both ends (`src/game/rope.ts`), slack when there is spare. The load lags behind Ginny, swings through and settles in about two to three seconds once she hovers still. Knocks make it swing or bounce and never drop it.
 - **Loading.** Landed on Percy's pad with the rotors stopped for `winchRules.loadSeconds` (4 real seconds), Percy hangs on what the mission needs, all of a set at once. No key. Percy always has another.
 - **Setting down.** The load has to stand inside the ring, nearly still, for the step's `seconds`. Then it unhooks by itself. Set markers and microphones stay where they are for good.
 - **What she feels.** The load adds its weight and a little sideways pull. It never takes her thrust to weight below `minThrustToWeight` (1.1), so stock motors lift every load.
@@ -202,7 +202,7 @@ The Winch (`winch-1`) lowers a load on a line of up to 12 m. The rules are in `s
 
 ### Night and cold
 
-- At night the ground is dark and it comes out black in photos without the **landing light** (L toggles it once fitted; it lights the ground ahead and below). Below about -4° sun the ground in a picture without it keeps only faint starlight; with it, the lit middle of the frame shows. The sky, with its stars, planets and moons, comes out as seen (`src/scene/photoShade.ts`); clips darken all of it. Flying at night is allowed; nothing charges until sunrise.
+- At night the ground is dark and it comes out black in photos without the **landing light** (L toggles it once fitted; it points straight down). Below about -4° sun the ground in a picture without it keeps only faint starlight; with it, the lit middle of the frame shows. The sky, with its stars, planets and moons, comes out as seen (`src/scene/photoShade.ts`); clips darken all of it. Flying at night is allowed; nothing charges until sunrise.
 - Parked at night the pack stays warm with no battery drain. The panel still charges only after sunrise.
 - Parked on Percy's pad, Percy's RTG tops Ginny up (`percyChargeWatts`), day or night. When the next step needs the night, the sleep prompt offers "until dark"; otherwise only the morning.
 
@@ -234,7 +234,7 @@ About 370 m north-west of the pad. Percy stops short of the butte until Ginny ha
 | --- | --- | --- | --- | --- |
 | Scout Percy's path | `scout-percys-path` | South route and north route, in any order |  | 22 |
 | Black beads | `black-beads` | Scoop black beads. Percy identifies impact glass | Sample scoop | 20 |
-| The black boulder | `the-black-boulder` | Hover low to clear its foot; Photograph the boulder from within 10 m |  | 18 |
+| The black boulder | `the-black-boulder` | Hover low to clear its foot; Photograph the boulder from within 10 m; Scoop up a dark scrap from any patch. Percy identifies meteoric iron | Sample scoop | 24 |
 | Rounded pebbles | `rounded-pebbles` | Photograph any patch of tan stones from within 10 m and scoop some. Percy identifies river pebbles | Sample scoop, find `pebbles` | 30 |
 
 ## 2 · The hills: Did water ever flow here?

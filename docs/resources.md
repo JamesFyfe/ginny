@@ -37,9 +37,9 @@ Percy's store counts units: **16 slots** (`storeTuning` in `src/config/deposits.
 
 ## Deposits
 
-169 sampleable spots, spread along and off the route as well as at the stops, thickest in the early areas and near Percy's track. Ginny samples one with F, scoop for loose material and drill for rock and ice. Each gives one sample, then its stones lie there for 30 s and slowly fade away (`storeTuning.fadeDelaySeconds`, `fadeSeconds`). The sample is carried, handed over like a mission's, then is identified at hand-over with no analysis, and pays Insight ([Analysis](#analysis)). After the teaching mission, these free deposits still restock the store. Wind ripples, drifts, veins, beads and chunks mark the deposits. Bright ones (pebbles, olivine, gypsum, carbonate, opal) are drawn part of the way to the colour of the ground they lie on (`storeTuning.groundBlends`), so they can be found without standing out; the dark ones keep their own colour.
+169 sampleable spots, spread along and off the route as well as at the stops, thickest in the early areas and near Percy's track. Ginny samples one with F, scoop for loose material and drill for rock and ice. Each gives one sample, then it lies there for 30 s and slowly goes: the sand thins out and the stones sink into the ground (`storeTuning.fadeDelaySeconds`, `fadeSeconds`). The sample is carried, handed over like a mission's, then is identified at hand-over with no analysis, and pays Insight ([Analysis](#analysis)). After the teaching mission, these free deposits still restock the store. Each is a thin layer draped over the ground, with stones lying in it (`depositLooks`, drawn by `src/scene/depositBeds.ts`): basalt and olivine are smooth drifts of sand, clay is fine silt, magnetite lies on the crests of ripples, gypsum is two white seams, sulfur and opal are a crust with broken pieces, and glass, hematite, pebbles and iron are scattered over a little of their own dust. The layers are only centimetres deep, since Ginny lands on them. Bright ones (pebbles, olivine, gypsum, carbonate, opal, sulfur) are drawn part of the way to the colour of the ground they lie on (`storeTuning.groundBlends`), so they can be found without standing out; the dark ones keep their own colour.
 
-**Mission patches.** Ten of them are laid out for sample missions, within reach of where Percy waits (`site` in `src/config/deposits.ts`). They are ordinary deposits, drawn like any other of their material, and the mission takes its sample from **any** patch of the material and names none (`anyPatch` in `missions.json`; [missions.md](missions.md)). A mission's sample uses the deposit up like any other (`missionDeposits` in the save). A mission's own patch is there while the mission wants its material, even if it was sampled before the mission came up, so there is always one to find; that is the one spot that can give a second sample.
+**Mission patches.** Eleven of them are laid out for sample missions, within reach of where Percy waits (`site` in `src/config/deposits.ts`). They are ordinary deposits, drawn like any other of their material, and the mission takes its sample from **any** patch of the material and names none (`anyPatch` in `missions.json`; [missions.md](missions.md)). A mission's sample uses the deposit up like any other (`missionDeposits` in the save). A mission's own patch is there while the mission wants its material, even if it was sampled before the mission came up, so there is always one to find; that is the one spot that can give a second sample.
 
 Each deposit is placed where the geology fits and is level enough to land on (`deposits.test.ts`). A deposit stays clear of the sample circles of the missions tied to one place, so F means one thing. Every material but pallasite has at least two deposits, so a miss or a later return is a short hop.
 
@@ -75,12 +75,13 @@ The workshop card lists each material an upgrade uses with what the store holds,
 
 ## Teaching the player
 
-The black boulder and hot springs give persistent scanner leads for optional meteoric iron and sulfur. A Long-range scanner paired with a Spectrometer also flags unfamiliar patches without a lead. Ginny can also collect a patch by sight before the mission opens.
+The hot springs give a persistent scanner lead for optional sulfur. A Long-range scanner paired with a Spectrometer also flags unfamiliar patches without a lead. Ginny can also collect a patch by sight before the mission opens.
 
 | Material | Teaching mission | Notes |
 | --- | --- | --- |
 | Basalt sand | Black sand on the flats | The Extra battery pack uses it |
 | Impact glass | Black beads | The analysis explains how the workshop makes lenses |
+| Meteoric iron | The black boulder | A patch lies beside the boulder; Sturdy legs use it |
 | River pebbles | Rounded pebbles | Already a mission sample |
 | Hematite | Martian blueberries on the crater floor | Drill sampler needs it |
 | Clay | The oldest mud | Drill at the foot of the crater wall |
@@ -99,4 +100,4 @@ A science sample can be the teaching mission when it already brings that materia
 - Scoop for loose material, drill for rock and ice.
 - A new material needs a `materials.json` entry, at least one deposit, a workshop use or a stated reason it has none, and a teaching mission once the player can reach it.
 - Do not copy deposit coordinates into this doc. Change `deposits.ts`, then update the location notes here.
-- Briefings describe the look that is actually drawn. See `depositForm` and `depositScatter` in `src/config/deposits.ts`.
+- Briefings describe the look that is actually drawn. See `depositForm` and `depositLooks` in `src/config/deposits.ts`. The small pictures in Resources, the pickup card and the debrief are in `src/scene/MaterialArt.tsx`; a new material needs one.

@@ -29,40 +29,81 @@ export type Deposit = {
    * that stop's required upgrades in the softlock test.
    */
   stop: number
-  /** The site it lies at (missionPatches): laid out so a mission always has a patch near Percy. */
+  /** The site it lies at or beside (missionPatches, float-iron): laid out so a mission always has a patch near Percy. */
   site?: SiteId
 }
 
-/** Shape shared by the store pictures and the ground scatter. */
-type Form = 'drift' | 'ripple' | 'bead' | 'pebble' | 'vein' | 'chunk'
-export function depositForm(material: string): Form {
+/** How a deposit lies on the ground. */
+export type DepositForm = 'drift' | 'silt' | 'ripple' | 'glass' | 'bead' | 'pebble' | 'scrap' | 'vein' | 'crust' | 'chunk' | 'ice'
+export function depositForm(material: string): DepositForm {
   switch (material) {
     case 'basalt-sand':
     case 'olivine-sand':
-    case 'clay':
       return 'drift'
+    case 'clay':
+      return 'silt'
     case 'magnetite':
       return 'ripple'
-    case 'hematite':
     case 'spherule-glass':
+      return 'glass'
+    case 'hematite':
       return 'bead'
-    case 'meteoric-iron':
     case 'river-pebbles':
       return 'pebble'
+    case 'meteoric-iron':
+      return 'scrap'
     case 'gypsum':
       return 'vein'
+    case 'sulfur':
+    case 'opal':
+      return 'crust'
+    case 'ice':
+      return 'ice'
     default:
       return 'chunk'
   }
 }
 
-export const depositScatter = {
-  drift: { count: 88, minSize: 0.1, maxSize: 0.38, height: 0.19, length: 1.6 },
-  ripple: { count: 92, minSize: 0.08, maxSize: 0.24, height: 0.25, length: 1.65 },
-  bead: { count: 120, minSize: 0.035, maxSize: 0.12, height: 1, length: 1 },
-  pebble: { count: 82, minSize: 0.06, maxSize: 0.18, height: 0.57, length: 1.3 },
-  vein: { count: 42, minSize: 0.09, maxSize: 0.23, height: 0.55, length: 1.35 },
-  chunk: { count: 22, minSize: 0.14, maxSize: 0.39, height: 0.67, length: 1.12 },
+/** The shapes and stuff a deposit's stones are made of. */
+export type StoneKind = 'glass' | 'bead' | 'pebble' | 'metal' | 'shard' | 'ice'
+
+export type DepositLook = {
+  /**
+   * The thin layer lying over the ground: how wide it is against its length, how deep in the middle, m
+   * (Ginny lands on it, so centimetres), how much of the ground it hides, and how far it lies in
+   * ripples, 0 to 1. `vein` lays it as two crooked seams instead.
+   */
+  layer: { wide: number; depth: number; cover: number; ripple: number; vein?: boolean }
+  /** The stones on it: half widths in metres, most of them small, how flat they are, and how far they sit in the ground, 0 to 1. */
+  stones: { kind: StoneKind; count: number; min: number; max: number; flat: number; sunk: number }
+}
+
+export const depositLooks: Record<DepositForm, DepositLook> = {
+  drift: { layer: { wide: 0.6, depth: 0.05, cover: 1, ripple: 0.12 }, stones: { kind: 'shard', count: 26, min: 0.008, max: 0.035, flat: 0.7, sunk: 0.4 } },
+  silt: { layer: { wide: 0.8, depth: 0.03, cover: 0.95, ripple: 0 }, stones: { kind: 'shard', count: 40, min: 0.012, max: 0.07, flat: 0.35, sunk: 0.35 } },
+  ripple: { layer: { wide: 0.75, depth: 0.03, cover: 1, ripple: 1 }, stones: { kind: 'shard', count: 16, min: 0.008, max: 0.03, flat: 0.7, sunk: 0.4 } },
+  glass: { layer: { wide: 0.8, depth: 0.01, cover: 0.45, ripple: 0 }, stones: { kind: 'glass', count: 120, min: 0.012, max: 0.085, flat: 1, sunk: 0.3 } },
+  bead: { layer: { wide: 0.8, depth: 0.01, cover: 0.4, ripple: 0 }, stones: { kind: 'bead', count: 120, min: 0.015, max: 0.075, flat: 1, sunk: 0.35 } },
+  pebble: { layer: { wide: 0.7, depth: 0.015, cover: 0.28, ripple: 0 }, stones: { kind: 'pebble', count: 120, min: 0.02, max: 0.15, flat: 0.6, sunk: 0.35 } },
+  scrap: { layer: { wide: 0.8, depth: 0.01, cover: 0.3, ripple: 0 }, stones: { kind: 'metal', count: 34, min: 0.02, max: 0.2, flat: 0.7, sunk: 0.35 } },
+  vein: { layer: { wide: 0.45, depth: 0.03, cover: 1, ripple: 0, vein: true }, stones: { kind: 'shard', count: 44, min: 0.015, max: 0.1, flat: 0.45, sunk: 0.4 } },
+  crust: { layer: { wide: 0.75, depth: 0.02, cover: 0.42, ripple: 0 }, stones: { kind: 'shard', count: 60, min: 0.02, max: 0.2, flat: 0.5, sunk: 0.45 } },
+  chunk: { layer: { wide: 0.8, depth: 0.01, cover: 0.24, ripple: 0 }, stones: { kind: 'shard', count: 54, min: 0.02, max: 0.28, flat: 0.55, sunk: 0.4 } },
+  ice: { layer: { wide: 0.8, depth: 0.02, cover: 0.7, ripple: 0 }, stones: { kind: 'ice', count: 50, min: 0.02, max: 0.24, flat: 0.6, sunk: 0.4 } },
+}
+
+/** Drawing them. */
+export const depositDrawing = {
+  /** Only this many of the nearest beds are drawn, within this many metres of the camera. */
+  beds: 40,
+  within: 700,
+  /** The camera moves this far, m, before they are picked again. */
+  moved: 20,
+  /** Points along and across the layer. */
+  columns: 25,
+  rows: 13,
+  /** Metres from one ripple to the next. */
+  rippleSpacing: 0.45,
 } as const
 
 /** Store and deposit tuning. */
@@ -77,7 +118,7 @@ export const storeTuning = {
    */
   sampleInsight: [10, 5],
   /**
-   * How far a deposit's stones lean toward the colour of the ground they lie on, 0 to 1,
+   * How far a deposit's sand and stones lean toward the colour of the ground they lie on, 0 to 1,
    * so a bright bed is there to find without shining. `groundBlend` is for any not listed:
    * the dark ones (basalt, hematite, impact glass) keep their own colour.
    */
@@ -88,15 +129,16 @@ export const storeTuning = {
     gypsum: 0.35,
     carbonate: 0.35,
     opal: 0.35,
+    sulfur: 0.3,
   } as Record<string, number>,
   /**
    * Metres from a stop that count as in reach on stock hardware: about half a stock
    * pack's cruise range, out and back (docs/plan.md).
    */
   reachMetres: 550,
-  /** Real seconds a deposit's stones stay whole after it is sampled, before they start to fade. */
+  /** Real seconds a deposit stays whole after it is sampled, before it starts to go. */
   fadeDelaySeconds: 30,
-  /** Real seconds they then take to fade away. */
+  /** Real seconds it then takes: the layer thins out and the stones sink into the ground. */
   fadeSeconds: 12,
   /** Height of a deposit's subject point above its ground, m, for framing and line-of-sight checks. */
   subjectHeight: 0.2,
@@ -128,7 +170,7 @@ const missionPatches: readonly Deposit[] = (
 export const deposits: readonly Deposit[] = [
   ...missionPatches,
   // Stop 1, the flats: impact glass, sand drifts, and gravel from an old channel.
-  { id: 'float-iron', material: 'meteoric-iron', label: 'Meteoric iron by the float rock', x: -149, z: -393, radius: 4, tool: scoop, stop: 1 },
+  { id: 'float-iron', material: 'meteoric-iron', label: 'Meteoric iron by the float rock', x: -149, z: -393, radius: 4, tool: scoop, stop: 1, site: 'float-rock' },
   { id: 'flats-iron', material: 'meteoric-iron', label: 'Meteoric iron in the flats', x: -84, z: -221, radius: 4, tool: scoop, stop: 1 },
   { id: 'flats-glass-west', material: 'spherule-glass', label: 'Impact glass, west', x: -260, z: -250, radius: 4, tool: scoop, stop: 1 },
   { id: 'flats-glass-east', material: 'spherule-glass', label: 'Impact glass, east', x: -105, z: -320, radius: 4, tool: scoop, stop: 1 },

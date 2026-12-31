@@ -18,15 +18,15 @@ const landingLightTuning = {
   position: [-0.061, 0.107, -0.053] as const,
   color: '#fff1dc',
   /** Candela-ish; the renderer uses physical falloff. */
-  intensity: 46,
+  intensity: 50,
   distance: 60,
-  decay: 1.4,
+  decay: 1,
   /** Half-angle of the beam, radians. */
-  angle: 0.8,
+  angle: 1.02,
   /** Share of the beam that fades out toward its edge. */
-  penumbra: 0.85,
+  penumbra: 0.75,
   /** Brightness on dust in the beam a metre from the lamp, noon being 1. */
-  onDust: 2,
+  onDust: 1.2,
   /** How quickly the filament heats and cools, 1/s, and its colour while still dull. */
   warm: 5,
   cool: 14,

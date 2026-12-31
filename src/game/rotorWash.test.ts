@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { depositById } from '../config/deposits.ts'
 import { siteDust, dustyMastTuning, washTuning } from '../config/rotorWash.ts'
 import { stormGameSeconds, stormTuning } from '../config/storm.ts'
 import { floatRockInstance, siteById, siteRockRadius } from '../config/sites.ts'
@@ -16,6 +17,7 @@ import {
   sleepStep,
   stepCampaign,
   takePhoto,
+  takeSampleNow,
   urgentMissions,
   waitSeconds,
   type Campaign,
@@ -132,7 +134,7 @@ describe('clearing dust in the campaign', () => {
     }
   })
 
-  it('finishes the step with no file, then wants the photo, which completes the mission', () => {
+  it('finishes the step with no file, then wants the photo and a scrap of it, which completes the mission', () => {
     const cleared = play(upTo('the-black-boulder'), 14, flying(beside, 2))
     const state = stateOf(cleared, 'the-black-boulder')
     expect(state).toMatchObject({ status: 'active', taken: [0] })
@@ -148,11 +150,15 @@ describe('clearing dust in the campaign', () => {
       view: { ...eye, dx: -5 / length, dy: drop / length, dz: 0 },
     }
     const shot = takePhoto(cleared, ctx)
-    expect(stateOf(shot, 'the-black-boulder').status).toBe('captured')
+    expect(stateOf(shot, 'the-black-boulder')).toMatchObject({ status: 'active', taken: [0, 1] })
+    const scrap = depositById('float-iron')!
+    const scooped = takeSampleNow(shot, { ...ctx, x: scrap.x, z: scrap.z, agl: 0, airborne: false, grounded: true })
+    expect(stateOf(scooped, 'the-black-boulder').status).toBe('captured')
     // The same picture taken before the sand was gone does not count for it.
     const early = photoRecord('p', ctx, 0, 1)
     expect(savedPhotoFor(boulder, state, 1, [early])).toBeUndefined()
-    expect(stateOf(waitSeconds(shot, 3600, 4), 'the-black-boulder').status).toBe('complete')
+    const home = stepCampaign(scooped, { dt: 0.1, drawWatts: 0, roverDistance: 4, grounded: true, onPad: true, rotorSpeed: 0 })
+    expect(stateOf(waitSeconds(waitSeconds(home, 3600, 4, true), 3600, 4, true), 'the-black-boulder').status).toBe('complete')
   })
 
   it('comes back from a save as far along as it was', () => {
@@ -165,29 +171,23 @@ describe('clearing dust in the campaign', () => {
     expect(stateOf(done, 'the-oldest-mud').taken).toEqual([0])
   })
 
-  it('loads an older save part way through these missions, from when they had one step', () => {
-    for (const [def, file] of [[boulder, true], [floor, false]] as const) {
-      const at = upTo(def.id)
-      const old = {
-        ...at,
-        work: undefined,
-        missions: at.missions.map((state) => (state.id === def.id ? { ...state, status: 'captured' as const, taken: [0] } : state)),
-        ...(file
-          ? {
-              files: [{ id: 'photo-float-rock-0', missionId: def.id, bytes: 1000, agl: 2 }],
-              outbound: [{ fileId: 'photo-float-rock-0', missionId: def.id, baseInsight: def.insight, transfer: { bytesTotal: 1000, bytesSent: 0 } }],
-            }
-          : { carried: [{ sampleId: 'quarry-mud', missionId: def.id }] }),
-      }
-      const loaded = campaignFromSave(JSON.parse(JSON.stringify(saveFromCampaign(old))))
-      expect(stateOf(loaded, def.id)).toMatchObject({ status: 'captured', taken: [0, 1] })
-      expect(clearedShare(loaded, def.shots[0], def.id, 0)).toBe(1)
-      const next = stepCampaign(loaded, { dt: 0.1, drawWatts: 0, roverDistance: 4, grounded: true, onPad: true, rotorSpeed: 0 })
-      const done = waitSeconds(waitSeconds(next, 3600, 4, true), 3600, 4, true)
-      expect(stateOf(done, def.id).status, def.id).toBe('complete')
-      // The core also pays as the first of its material.
-      expect(done.insight).toBe(loaded.insight + def.insight + (file ? 0 : sampleInsight(0)))
+  it('loads an older save part way through the floor, from when it had one step', () => {
+    const def = floor
+    const at = upTo(def.id)
+    const old = {
+      ...at,
+      work: undefined,
+      missions: at.missions.map((state) => (state.id === def.id ? { ...state, status: 'captured' as const, taken: [0] } : state)),
+      carried: [{ sampleId: 'quarry-mud', missionId: def.id }],
     }
+    const loaded = campaignFromSave(JSON.parse(JSON.stringify(saveFromCampaign(old))))
+    expect(stateOf(loaded, def.id)).toMatchObject({ status: 'captured', taken: [0, 1] })
+    expect(clearedShare(loaded, def.shots[0], def.id, 0)).toBe(1)
+    const next = stepCampaign(loaded, { dt: 0.1, drawWatts: 0, roverDistance: 4, grounded: true, onPad: true, rotorSpeed: 0 })
+    const done = waitSeconds(waitSeconds(next, 3600, 4, true), 3600, 4, true)
+    expect(stateOf(done, def.id).status, def.id).toBe('complete')
+    // The core also pays as the first of its material.
+    expect(done.insight).toBe(loaded.insight + def.insight + sampleInsight(0))
     // On the board and not started: it starts with the clearing.
     const waiting = campaignFromSave(JSON.parse(JSON.stringify(saveFromCampaign(upTo('the-black-boulder')))))
     expect(openShots(boulder, stateOf(waiting, 'the-black-boulder'))).toEqual([0])
