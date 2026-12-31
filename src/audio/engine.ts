@@ -1,12 +1,11 @@
 import { soundTuning } from '../config/sound.ts'
 import { distanceGain } from './mix.ts'
 import type { ArmMix, DevilMix, RotorMix, ToneMix, WindMix } from './mix.ts'
-import { createMusic, type MusicPlayer, type MusicScene } from './music.ts'
-import { loadPiano } from './piano.ts'
 import { toggleMute, useSoundSettings } from './settings.ts'
+import { createSongs, noSongs, type SongPlayer, type SongScene } from './songs.ts'
 
 /**
- * Synthesized game audio; only the music's piano is recorded. Browsers only allow sound after a click or key press,
+ * Synthesized game audio; only the music is recorded (songs.ts). Browsers only allow sound after a click or key press,
  * so nothing is built until the first one. Continuous voices (rotor, wind, rover)
  * run all the time at zero level and Soundscape sets their levels each frame;
  * one-shots are short envelopes built when played.
@@ -71,7 +70,7 @@ type Voices = {
   wander: AudioBuffer
   /** Into the world through a soft limit, for wind loud enough to clip. */
   gale: GainNode
-  music: MusicPlayer
+  music: SongPlayer
   rotor: {
     hum1: OscillatorNode
     hum2: OscillatorNode
@@ -99,7 +98,7 @@ const glide = 0.06
 let voices: Voices | null = null
 let lastShotAt = 0
 /** Kept here too, so a scene set before the first click is not lost. */
-let musicScene: MusicScene = { mood: null, motion: 0, level: 0, muffled: false }
+let musicScene = noSongs
 
 function audioContextClass(): typeof AudioContext | null {
   if (typeof window === 'undefined') return null
@@ -357,8 +356,8 @@ function build(): Voices | null {
     noise,
     wander,
     gale,
-    // Straight to the master: the score is not in Mars' air.
-    music: createMusic(ctx, master, useSoundSettings.getState().music),
+    // Straight to the master: the music is not in Mars' air.
+    music: createSongs(ctx, master, useSoundSettings.getState().music),
     rotor: { hum1, hum2, hum, lfo, chop, whineOsc, whine },
     wind: { filter: windLow, gain: windGain },
     devil: { roar: devilRoar, swing: devilSwing, gain: devilGain, pan: devilPan },
@@ -387,9 +386,9 @@ function unlock() {
     const built = build()
     voices = built
     built?.music.setScene(musicScene)
-    if (built) void loadPiano(built.ctx).then(built.music.setPiano)
   }
   if (voices && voices.ctx.state === 'suspended' && document.visibilityState === 'visible') void voices.ctx.resume()
+  voices?.music.wake()
 }
 
 function set(param: AudioParam, value: number, ctx: AudioContext, seconds = glide) {
@@ -443,7 +442,7 @@ export function setEngines(thrust: number, distance: number) {
 }
 
 /** Where the music is. Cheap to call every frame. */
-export function setMusicScene(scene: MusicScene) {
+export function setMusicScene(scene: SongScene) {
   musicScene = scene
   voices?.music.setScene(scene)
 }

@@ -9,6 +9,7 @@ import { setFreeFly, useFreeFly } from './freeFly.ts'
 import { FlightRecordPage } from './FlightRecordPage.tsx'
 import { Gallery } from './Gallery.tsx'
 import { MissionJump } from './MissionJump.tsx'
+import { NowPlaying } from './NowPlaying.tsx'
 import { Settings } from './Settings.tsx'
 import { closeMenu, openMenu, requestModeSwitch, requestUnstick, useMenu, type MenuPage } from './menu.ts'
 import { useFlightHud } from './hud.ts'
@@ -139,6 +140,7 @@ export function Menu() {
       </button>
       {page ? (
         <div className="modal-backdrop quiet" onMouseDown={keepFlightKeys} onClick={close}>
+          <NowPlaying />
           <div
             className={
               page === 'gallery' ? 'modal modal-wide panel' : page === 'controls' ? 'modal panel' : 'modal modal-narrow panel'
@@ -204,6 +206,7 @@ export function Menu() {
                   Restart game
                 </button>
                 <p className="credit">Helicopter and rover models: NASA/JPL-Caltech<br />
+                  Music by <a href="https://www.scottbuckley.com.au" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Scott Buckley</a>, released under <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>CC-BY 4.0</a><br />
                   <a href="/stars.txt" target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>Stars from HYG · CC BY-SA 4.0, constellations from d3-celestial, Milky Way from NASA/Goddard SVS</a><br />
                   Not a NASA product, and not endorsed by NASA.
                 </p>

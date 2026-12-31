@@ -53,10 +53,10 @@ The one mystery thread. It must have a natural explanation the player believes u
 
 The music keeps the rule too: it may be lonely, curious or awed, but it never hints at anyone being there.
 
-- It plays about half the time: pieces of about two minutes, each followed by a silence of roughly the same length.
-- Each area has its own mood (lake, canyon, plateau, tube, volcano), with a night mood on open ground. A pluck layer comes in with airspeed.
-- Before the ending it only quotes the opening of the theme: a rising fourth, then two steps up.
-- In the ending it is silent on the way down, so the tone stands alone, and in the dark. One held chord plays as the light lifts Ginny, and it resolves onto the city, the first time the whole theme is heard.
+- The songs are recordings by Scott Buckley, in a shuffled order wherever Ginny is.
+- It plays about a third of the time: each song is followed by a silence of roughly twice its length.
+- It stops while Ginny sleeps and picks up where it was on waking.
+- In the ending it is silent on the way down, so the tone stands alone, and in the dark. Aurora comes in as the light lifts Ginny and plays on through the city and the end card.
 
 ## The ending
 

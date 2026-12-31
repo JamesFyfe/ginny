@@ -6,19 +6,12 @@ The aircraft are NASA's Ingenuity and Perseverance models, in metres, with the r
 
 The models are NASA/JPL-Caltech. Ginny is not a NASA product and is not endorsed by NASA. NASA insignia and the JPL logo have been removed from the textures.
 
+The music is by [Scott Buckley](https://www.scottbuckley.com.au), released under [CC-BY 4.0](https://creativecommons.org/licenses/by/4.0/): [Filaments](https://www.scottbuckley.com.au/library/filaments/), [Aurora](https://www.scottbuckley.com.au/library/aurora/), [Meanwhile](https://www.scottbuckley.com.au/library/meanwhile/), [Undertow](https://www.scottbuckley.com.au/library/undertow/) and [The Long Dark](https://www.scottbuckley.com.au/library/the-long-dark/). The files in `public/music` are the MP3s from that site re-encoded as 128 kbps AAC.
+
 ```bash
 npm run dev
 npm test
 npm run build
-```
-
-## Music player
-
-A page of its own, outside the game, that plays every piece of the score (`music-player/`). It uses the game's own score and sound code, so a change to the music shows up in both.
-
-```bash
-npm run music        # open it
-npm run music:build  # one file that opens from disk: music-player/dist/index.html
 ```
 
 ## Controls

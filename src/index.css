@@ -2128,6 +2128,27 @@ body {
   user-select: none;
 }
 
+/* The song under way, in the corner while paused. Out of the layout, so the menu stays centred. */
+.now-playing {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  background: var(--ui-bg-strong);
+  font-size: 13px;
+  pointer-events: none;
+}
+
+.now-playing small {
+  display: block;
+  margin-top: 2px;
+  color: var(--ui-dim);
+  font-size: 11px;
+}
+
 .modal-head {
   display: flex;
   align-items: center;

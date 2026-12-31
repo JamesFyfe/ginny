@@ -3,20 +3,17 @@ import { impactSite, sinceImpact, thumpDelay } from '../game/meteorite.ts'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useRef, type RefObject } from 'react'
 import { cleanTiming } from '../config/rover.ts'
-import { mapLayout } from '../config/map.ts'
-import { musicTuning, type Mood } from '../config/music.ts'
+import { songTuning } from '../config/songs.ts'
 import { soundTuning } from '../config/sound.ts'
-import { timeTuning } from '../config/time.ts'
 import { landingTuning } from '../config/landing.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { play, secondsSinceShot, setMusicScene, setWorldMix, silenceWorld } from '../audio/engine.ts'
 import { stormMix, armMix, batteryAlert, devilMix, distanceGain, gustEnvelope, gustGap, landingStrength, mastMix, rotorMix, toneMix, winchMix, windMix, windStrength } from '../audio/mix.ts'
-import { moodAt, motionLevel } from '../audio/score.ts'
+import { noSongs } from '../audio/songs.ts'
 import type { FlightState } from '../game/flight.ts'
 import { batteryFraction } from '../game/power.ts'
 import { roverPose } from '../game/rover.ts'
 import { terrainHeight } from '../game/terrain.ts'
-import { sunAt } from '../game/time.ts'
 import { toneAt, toneHeard, toneKnown, tonePulse } from '../game/tone.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { clamp } from '../game/vec.ts'
@@ -65,10 +62,6 @@ type Memory = {
   /** Welder: on or off, and seconds until it switches. */
   welding: boolean
   weldIn: number
-  /** The music's mood, the one waiting to take over, and how long it has waited. */
-  mood: Mood | null
-  nextMood: Mood | null
-  moodHeld: number
   /** The tone's beat, real seconds, and how long Ginny has sat still with it. */
   toneAt: number
   toneParked: number
@@ -113,9 +106,6 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     gustLength: 4,
     welding: false,
     weldIn: 0.5,
-    mood: null,
-    nextMood: null,
-    moodHeld: 0,
     toneAt: 0,
     toneParked: 0,
     standing: 0,
@@ -126,7 +116,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
   useEffect(
     () => () => {
       silenceWorld()
-      setMusicScene({ mood: null, motion: 0, level: 0, muffled: false })
+      setMusicScene(noSongs)
     },
     [],
   )
@@ -145,7 +135,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     if (opening && (useLanding.getState().phase === 'waiting' || landingLive.time < landingTuning.mastFrom)) return
     if (hud.paused) {
       silenceWorld()
-      setMusicScene({ mood: m.mood ?? 'lake', motion: 0, level: musicTuning.paused.level, muffled: true })
+      setMusicScene({ on: true, level: songTuning.paused.level, muffled: true })
       return
     }
     const battery = batteryFraction(live.batteryWh, powerConfigFor(live.owned))
@@ -155,9 +145,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     const run = useCampaign.getState().sleep
     if (run && run.goal !== 'install') {
       silenceWorld()
-      setMusicScene({ mood: null, motion: 0, level: 0, muffled: false })
-      // Waking starts a new piece for wherever and whenever it is.
-      m.mood = null
+      setMusicScene(noSongs)
       m.absSeconds = live.absSeconds
       m.noticeId = live.noticeId
       m.battery = battery
@@ -273,15 +261,9 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     if (m.ready && standing !== m.standing) play('roverTick', 1)
     m.standing = standing
 
-    // Music follows the place, once Ginny has been there a few seconds.
-    const place = moodAt(state.position, ground, sunAt(live.absSeconds, timeTuning).elevation, mapLayout)
-    m.moodHeld = place === m.nextMood ? m.moodHeld + step : 0
-    m.nextMood = place
-    if (!m.mood || m.moodHeld >= musicTuning.moodDwell) m.mood = place
     setMusicScene({
-      mood: opening && landingLive.time < landingTuning.deploy ? null : m.mood,
-      motion: motionLevel(Math.hypot(state.velocity.x, state.velocity.y, state.velocity.z), state.airborne && !state.crashed),
-      level: state.crashed ? musicTuning.crashed : 1,
+      on: !(opening && landingLive.time < landingTuning.deploy),
+      level: state.crashed ? songTuning.crashed : 1,
       muffled: false,
     })
 
