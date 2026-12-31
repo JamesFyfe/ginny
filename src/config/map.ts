@@ -158,7 +158,7 @@ export type MapVolcano = {
   craterDepth: number
   /** Metres the rim drops on the west side, where the crater opens toward the approach. */
   breach: number
-  /** The way in for the ending: a shaft in the crater floor. */
+  /** The way in for the ending: a shaft in the crater floor that bends on its way down (config/vent.ts). */
   ventRadius: number
   ventDepth: number
   /**
@@ -724,7 +724,7 @@ export const mapLayout: MapLayout = {
     craterDepth: 105,
     breach: 98,
     ventRadius: 15,
-    ventDepth: 35,
+    ventDepth: 272,
     ledges: [
       { name: 'First ledge', at: [3906, 1507], radius: 22, top: 434 },
       { name: 'Second ledge', at: [4300, 1209], radius: 21, top: 564 },

@@ -58,6 +58,7 @@ export type OneShot =
   | 'impact'
   | 'boost'
   | 'thrown'
+  | 'short'
   | 'touchdown'
   | 'bridleCut'
 
@@ -674,6 +675,11 @@ export function play(name: OneShot, strength = 1) {
       tone(v, world, { hz: 210, to: 620, seconds: 0.55, level: s.boost, type: 'sawtooth', attack: 0.05 })
       burst(v, world, { seconds: 0.7, level: s.boost * 0.9, type: 'bandpass', hz: 500, to: 1800, q: 0.9, attack: 0.08 })
       return
+    case 'short':
+      // A dead short: spits of arc close together, over a buzz that chokes.
+      for (let i = 0; i < 9; i++) burst(v, world, { seconds: 0.03 + Math.random() * 0.06, level: s.short * (0.5 + Math.random() * 0.5), type: 'bandpass', hz: 2200 + Math.random() * 3800, q: 1.5, delay: i * 0.07 + Math.random() * 0.09 })
+      tone(v, world, { hz: 118, to: 46, seconds: 0.75, level: s.short * 0.5, type: 'sawtooth' })
+      return
     case 'thrown':
       // Flung out of the dust devil: the wind that takes her.
       blast(v, v.gale, 3.4, s.thrown)
@@ -736,7 +742,7 @@ export function installSound(): () => void {
     voices.master.gain.setTargetAtTime(masterLevel(), voices.ctx.currentTime, 0.03)
     voices.music.setVolume(useSoundSettings.getState().music)
   })
-  // Its own timer, not the frame loop: the ending has no flight scene.
+  // Its own timer, not the frame loop: a slow scene must not hold up the songs.
   const musicTimer = window.setInterval(() => ready()?.music.pump(), 100)
   // The click on Begin came before this was here to see it.
   if (navigator.userActivation?.hasBeenActive) unlock()

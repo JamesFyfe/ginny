@@ -52,6 +52,7 @@ import { linkBytesPerSecond, signalBars, signalMaxBars, transferRemainingSeconds
 import { maxZoomFor, powerFor, radioFor, scanRangeFor } from '../game/upgrades.ts'
 import { batteryFraction } from '../game/power.ts'
 import { clampZoom, zoomReachScale } from '../game/zoom.ts'
+import { startFilm } from './finale.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { hudShutterContext, useFlightHud, type HudState } from './hud.ts'
 import { roverDriving } from './roverRig.ts'
@@ -420,14 +421,14 @@ function MissionCard({
         ))}
       </ol>
       <div className="reward">
-        <span>{def.insight > 0 ? `+${def.insight} Insight` : 'Reward · Percy can drive again'}</span>
+        <span>{def.insight > 0 ? `+${def.insight} Insight` : def.ending ? '' : 'Reward · Percy can drive again'}</span>
         {sandbox ? (
           <button
             type="button"
             className="mission-cheat"
             title="Sandbox: skip this mission and take its Insight"
             onMouseDown={keepFlightKeys}
-            onClick={() => useCampaign.getState().completeMission(def.id, hud.onPad)}
+            onClick={() => (def.ending ? startFilm() : useCampaign.getState().completeMission(def.id, hud.onPad))}
           >
             Skip
           </button>

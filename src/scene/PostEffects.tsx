@@ -1,17 +1,18 @@
 import { useFrame, useThree } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
-import { Fn, unpackRGBToNormal, packNormalToRGB, exp, float, max, mix, mrt, normalView, output, pass, sample, smoothstep, uniform, vec3, vec4 } from 'three/tsl'
-import type { Node } from 'three/webgpu'
+import { unpackRGBToNormal, packNormalToRGB, float, mix, mrt, normalView, output, pass, sample, smoothstep, uniform, vec4 } from 'three/tsl'
 import { MaterialBlending, Vector2, type PerspectiveCamera } from 'three'
 import { BlendMode, RenderPipeline, type WebGPURenderer } from 'three/webgpu'
 import { bloom } from 'three/addons/tsl/display/BloomNode.js'
+import { drawFilm } from './film/stage.ts'
 import { drawWhileCompiling } from './backgroundCompile.ts'
 import { drawBehindVideo } from './behindVideo.ts'
 import { NearOcclusion, occlusionDepth, reaches } from './nearOcclusion.ts'
+import { softShoulder } from './softShoulder.ts'
 import { photoLevel } from './photoShade.ts'
 import { skyUniforms } from './skyNodes.ts'
 import { smoothOcclusion } from './smoothOcclusion.ts'
-import { exposureTuning, postTuning, type QualityPreset } from '../config/graphics.ts'
+import { postTuning, type QualityPreset } from '../config/graphics.ts'
 
 const bufferSize = new Vector2()
 /** Pixels on screen that aoRadius covers one metre away. Follows the window's size and the camera's zoom. */
@@ -19,21 +20,6 @@ const aoPixelsAtMetre = uniform(1)
 /** The camera's near and far planes: the passes over the finished picture have a camera of their own. */
 const near = uniform(0.1)
 const far = uniform(1000)
-
-/**
- * Rolls highlights off toward white above `knee`, leaving everything darker as it
- * was painted. Hue is kept (the brightest channel sets the scale), and very bright
- * light such as the sun's disc fades to white.
- */
-export const softShoulder = Fn(([color]: [Node<'vec3'>]) => {
-  const { knee, whiteAt } = exposureTuning
-  const exposed = color.mul(exposureTuning.exposure)
-  const peak = max(exposed.x, max(exposed.y, exposed.z)).max(1e-5)
-  const over = peak.sub(knee).max(0)
-  const mapped = float(knee).add(float(1 - knee).mul(float(1).sub(exp(over.div(-(1 - knee))))))
-  const scaled = exposed.mul(mapped.div(peak).min(1))
-  return mix(scaled, vec3(mapped), smoothstep(1, whiteAt, peak))
-})
 
 /**
  * Quality adds ambient occlusion and bloom before the highlight roll-off
@@ -89,7 +75,8 @@ export function PostEffects({ preset }: { preset: QualityPreset }) {
   useEffect(() => () => pipeline.dispose(), [pipeline])
 
   // Priority 1 takes the frame's render over from react three fiber.
-  useFrame(() => {
+  useFrame((_, dt) => {
+    if (drawFilm(gl, dt)) return
     const height = gl.getDrawingBufferSize(bufferSize).y
     aoPixelsAtMetre.value = (postTuning.aoRadius * camera.projectionMatrix.elements[5] * height) / 2
     near.value = (camera as PerspectiveCamera).near

@@ -17,7 +17,7 @@ import { terrainHeight } from '../game/terrain.ts'
 import { toneAt, toneHeard, toneKnown, tonePulse } from '../game/tone.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { clamp } from '../game/vec.ts'
-import { currentStorm, pressingStorm } from '../game/campaign.ts'
+import { currentStorm, isEnded, pressingStorm } from '../game/campaign.ts'
 import { stormTuning } from '../config/storm.ts'
 import { devilAirAt, devilDistance, dustDevilAt } from '../game/dustDevil.ts'
 import { gustAt, gustWind } from '../game/gusts.ts'
@@ -25,6 +25,7 @@ import { windAt, windHeightFactor } from '../game/wind.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { useLoading } from '../state/loading.ts'
 import { airAt } from '../game/storm.ts'
+import { filmOn, useFinale } from './finale.ts'
 import { takeKnock, winchLive } from './winch.ts'
 import { useFlightHud } from './hud.ts'
 import { rumble } from './rumble.ts'
@@ -55,6 +56,7 @@ type Memory = {
   /** Seconds to Percy's next idle tick. */
   roverTickIn: number
   roverWatching: boolean
+  chirps: number
   /** Seconds to the next gust, and the one under way (-1 for none). */
   gustIn: number
   gustAt: number
@@ -101,6 +103,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     controlMode: 'assisted',
     roverTickIn: 3,
     roverWatching: false,
+    chirps: 0,
     gustIn: 6 + Math.random() * 10,
     gustAt: -1,
     gustLength: 4,
@@ -133,6 +136,13 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     // The opening scene has only its own sounds (Landing.tsx) until the skycrane has gone. The wind comes in then, and the music under Ginny's part of it, which the video does not hold (landingVideo.ts).
     const opening = landingOn()
     if (opening && (useLanding.getState().phase === 'waiting' || landingLive.time < landingTuning.mastFrom)) return
+    // The film has sounds of its own (src/audio/filmSound.ts), and nothing of the world.
+    if (filmOn()) {
+      silenceWorld()
+      setMusicScene(noSongs)
+      m.ready = false
+      return
+    }
     if (hud.paused) {
       silenceWorld()
       setMusicScene({ on: true, level: songTuning.paused.level, muffled: true })
@@ -238,7 +248,7 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     m.toneAt += step
     m.toneParked = rotorSpeed > 0 ? 0 : m.toneParked + step
     const field = toneAt(state.position.x, state.position.z)
-    const heard = toneKnown(live.finds) && !state.crashed ? toneHeard(field, rotorSpeed, hud.cameraHeadingDeg) : 0
+    const heard = toneKnown(live.finds) && !isEnded(live) && !state.crashed ? toneHeard(field, rotorSpeed, hud.cameraHeadingDeg) : 0
 
     setWorldMix({
       rotor: rotorMix(rotorSpeed, load, craftDistance),
@@ -265,6 +275,8 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
       on: !(opening && landingLive.time < landingTuning.deploy),
       level: state.crashed ? songTuning.crashed : 1,
       muffled: false,
+      // The ending's song comes in as the summit does.
+      cue: useFinale.getState().phase === 'waking' ? songTuning.ending : undefined,
     })
 
     // Percy sounds alive: a relay ticks over now and then, and it chirps when it spots Ginny.
@@ -277,6 +289,8 @@ export function Soundscape({ flight }: { flight: RefObject<FlightState> }) {
     }
     if (roverLive.mastWatching && !m.roverWatching && m.ready) play('roverChirp', roverNear)
     m.roverWatching = roverLive.mastWatching
+    if (roverLive.chirps !== m.chirps && m.ready) play('roverChirp', Math.max(roverNear, 0.35))
+    m.chirps = roverLive.chirps
 
     // A restart moves the craft in one frame and rewinds the campaign; take it as the new baseline.
     const jumped =

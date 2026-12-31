@@ -14,6 +14,7 @@ import upgradesJson from '../content/upgrades.json'
 import { campaignTuning } from '../config/campaign.ts'
 import { powerTuning } from '../config/power.ts'
 import { radioTuning, type RadioConfig } from '../config/radio.ts'
+import { giftEffects, giftId } from '../config/gift.ts'
 import { cameraTuning, flightTuning } from '../config/tuning.ts'
 import { workshopTuning } from '../config/workshop.ts'
 import type { Campaign } from './campaign.ts'
@@ -87,6 +88,8 @@ export type UpgradeEffects = {
   hoverPowerScale?: number
   /** Multiplies full-collective thrust (better blades). */
   thrustScale?: number
+  /** The most Ginny leans in assisted flight, degrees, target: the highest owned wins, as far as the thrust holds height. */
+  maxTiltDegrees?: number
   /** Multiplies the skid load (sideways friction) a leg survives before it snaps. */
   legStrengthScale?: number
   /** Vertical touchdown speed the legs survive, m/s, target: the highest owned wins. Stock flightTuning.hardLandingSpeed. */
@@ -177,6 +180,7 @@ const effectKeys = [
   'massKg',
   'hoverPowerScale',
   'thrustScale',
+  'maxTiltDegrees',
   'legStrengthScale',
   'landingSpeed',
   'legDamping',
@@ -318,8 +322,11 @@ export function isFree(def: UpgradeDef): boolean {
 }
 
 export function upgradeById(id: string, defs: readonly UpgradeDef[] = upgrades): UpgradeDef | undefined {
-  return defs.find((def) => def.id === id)
+  return id === giftId ? gift : defs.find((def) => def.id === id)
 }
+
+/** Not in `upgrades`: it cannot be bought, and the workshop never shows it. */
+const gift: UpgradeDef = { id: giftId, name: 'Green glow', part: 'rotors', description: 'Nobody here can explain it.', cost: 0, effects: giftEffects }
 
 /** Owned parts kept by saves from before the workshop split its numbered ladders. */
 const legacyParts = new Map([
@@ -690,6 +697,7 @@ type Combined = {
   massKg: number
   hoverPowerScale: number
   thrustScale: number
+  maxTiltDegrees: number
   legStrengthScale: number
   landingSpeed: number
   legDamping: number
@@ -705,6 +713,7 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     massKg: 0,
     hoverPowerScale: 1,
     thrustScale: 1,
+    maxTiltDegrees: 0,
     legStrengthScale: 1,
     landingSpeed: 0,
     legDamping: 0,
@@ -726,6 +735,7 @@ function combine(owned: readonly string[], defs: readonly UpgradeDef[]): Combine
     total.massKg += effects.massKg ?? 0
     total.hoverPowerScale *= effects.hoverPowerScale ?? 1
     total.thrustScale *= effects.thrustScale ?? 1
+    total.maxTiltDegrees = Math.max(total.maxTiltDegrees, effects.maxTiltDegrees ?? 0)
     total.legStrengthScale *= effects.legStrengthScale ?? 1
     total.landingSpeed = Math.max(total.landingSpeed, effects.landingSpeed ?? 0)
     total.legDamping += effects.legDamping ?? 0
@@ -810,7 +820,7 @@ export function flightConfigFor(
       hoverRotorMax: hoverRotorCap(base.hoverRotorMax, thrustToWeight),
       hoverPowerWatts: base.hoverPowerWatts * ratio ** 1.5 * total.hoverPowerScale,
       inertia: base.inertia * ratio,
-      maxTilt: Math.min(base.maxTilt, tiltLimit),
+      maxTilt: Math.min(Math.max(base.maxTilt, (total.maxTiltDegrees * Math.PI) / 180), tiltLimit),
     }
   }
   cache = { base, key, defs, config }

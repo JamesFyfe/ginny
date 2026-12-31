@@ -1,3 +1,4 @@
+import { finaleOn } from './finale.ts'
 import { landingOn } from './landing.ts'
 import { useLoading } from '../state/loading.ts'
 import { useFlightHud } from './hud.ts'
@@ -12,7 +13,7 @@ export function installAutoPause(): () => void {
   if (typeof document === 'undefined') return () => {}
   const flying = () => {
     const { airborne, crashed } = useFlightHud.getState()
-    return airborne && !crashed && useLoading.getState().open && !landingOn() && useMenu.getState().page == null
+    return airborne && !crashed && useLoading.getState().open && !landingOn() && !finaleOn() && useMenu.getState().page == null
   }
   const onVisibility = () => {
     if (document.visibilityState === 'hidden' && flying()) openMenu()

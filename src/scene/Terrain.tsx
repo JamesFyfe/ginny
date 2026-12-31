@@ -5,6 +5,7 @@ import { terrainMaterial } from './terrainMaterial.ts'
 import { strataSteps } from './strataRelief.ts'
 import { createGrainTexture } from './grainTexture.ts'
 import { UmbraTube } from './UmbraTube.tsx'
+import { Vent } from './Vent.tsx'
 import { Rocks } from './Rocks.tsx'
 import { releaseTerrain, takeTerrain, type TerrainStreamer } from './terrainStreamer.ts'
 import { qualityPresets } from '../config/graphics.ts'
@@ -70,6 +71,7 @@ export function Terrain({ color }: { color: string }) {
     <>
       <group ref={group} />
       <UmbraTube grain={grain} />
+      <Vent grain={grain} />
       <Suspense fallback={null}>
         <Rocks quality={quality} />
       </Suspense>

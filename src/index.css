@@ -3707,3 +3707,12 @@ button.danger:hover {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
+
+/* The ending: black until Ginny comes round. */
+.finale-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  background: #000;
+  pointer-events: none;
+}

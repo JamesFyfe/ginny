@@ -2,10 +2,8 @@ import { useEffect, useState } from 'react'
 import { installSound } from './audio/engine.ts'
 import { AutoLandPrompt } from './scene/AutoLandPrompt.tsx'
 import { Boundary } from './scene/Boundary.tsx'
-import { Ending } from './scene/Ending.tsx'
-import { isEnded } from './game/campaign.ts'
-import { endingStarts } from './game/ending.ts'
-import { useCampaign } from './state/campaign.ts'
+import { FinaleScreen } from './scene/FinaleScreen.tsx'
+import { useFinale } from './scene/finale.ts'
 import { skyTuning } from './config/sky.ts'
 import {
   defaultFlightLeva,
@@ -22,7 +20,7 @@ import { Hud } from './scene/Hud.tsx'
 import { Menu } from './scene/Menu.tsx'
 import { openMenu } from './scene/menu.ts'
 import { installPad } from './scene/pad.ts'
-import { installPointer, releaseMouse } from './scene/pointer.ts'
+import { installPointer } from './scene/pointer.ts'
 import { MissionBoard } from './scene/MissionBoard.tsx'
 import { MissionLogWindow } from './scene/MissionLog.tsx'
 import { ResourcesWindow } from './scene/Resources.tsx'
@@ -63,33 +61,8 @@ export default function App() {
   const bare = useHudHidden((state) => state.on)
   // Escape with nothing open opens the menu.
   useEffect(() => installEscape(() => openMenu()), [])
-  // The last mission done: the ending plays once, over everything, then back to the menu.
-  const [ending, setEnding] = useState(false)
-  useEffect(() => {
-    let was = isEnded(useCampaign.getState().live)
-    return useCampaign.subscribe((state) => {
-      const now = isEnded(state.live)
-      if (endingStarts(was, now)) {
-        releaseMouse()
-        setEnding(true)
-      }
-      was = now
-    })
-  }, [])
-
-  if (ending) {
-    return (
-      <main className="app">
-        <Ending
-          forceWebGL={sceneTuning.forceWebGL}
-          onDone={() => {
-            setEnding(false)
-            openMenu()
-          }}
-        />
-      </main>
-    )
-  }
+  // The ending's film has the whole screen (scene/finale.ts). The game stays loaded behind it.
+  const filming = useFinale((state) => state.phase === 'film' || state.phase === 'waking')
 
   return (
     <main className={`app${arriving ? ' arriving' : ''}${bare ? ' bare' : ''}`}>
@@ -100,7 +73,8 @@ export default function App() {
         view={view}
       />
       <LandingScreen />
-      {loaded ? (
+      <FinaleScreen />
+      {loaded && !filming ? (
         <>
           <SleepVeil />
           <Viewfinder />

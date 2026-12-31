@@ -20,7 +20,7 @@ import { boostSecondsLeft } from '../game/boost.ts'
 import { powerConfigFor } from '../game/upgrades.ts'
 import { analysisLines, sampleBoxLine } from '../game/lab.ts'
 import { useCampaign } from '../state/campaign.ts'
-import { chargeLinked, currentStorm, chargingFromPercy, waitingForGinny, type Campaign } from '../game/campaign.ts'
+import { chargeLinked, currentStorm, chargingFromPercy, isEnded, waitingForGinny, type Campaign } from '../game/campaign.ts'
 import { percyChargeFor } from '../game/upgrades.ts'
 import { chargeReadout, type ChargeReadout } from './chargeReadout.ts'
 import {
@@ -245,7 +245,7 @@ function boardMarks(live: Campaign, x: number, z: number): CompassMark[] {
  * view turns toward the source. Nothing before Percy finds it, or while the rotors drown it out.
  */
 function toneLine(live: Campaign, hud: HudState) {
-  if (!toneKnown(live.finds)) return null
+  if (!toneKnown(live.finds) || isEnded(live)) return null
   const field = toneAt(hud.craftX, hud.craftZ)
   const heard = toneHeard(field, hud.rotor, hud.cameraHeadingDeg)
   if (heard <= 0) return null

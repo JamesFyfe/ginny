@@ -66,7 +66,10 @@ function debriefMessageIds(id: string): string[] {
 export function waitsForDebrief(messageId: string): boolean {
   if (messageId.startsWith('analysis-')) return true
   const def = messageDefs.find((msg) => msg.id === messageId)
-  return def != null && (def.on.kind === 'mission-complete' || def.on.kind === 'analysis-done')
+  if (def == null) return false
+  // The ending has no debrief: what they say when Ginny is back comes on screen like any other word from them.
+  if (def.on.kind === 'mission-complete') return !missionById(missions, def.on.id)?.ending
+  return def.on.kind === 'analysis-done'
 }
 
 function escapeRegExp(text: string): string {

@@ -2,11 +2,13 @@ import type { SolidWorld } from './physics.ts'
 import { craterMesh } from './crater.ts'
 import { createMeshSolids, createPrimitiveSolids, loadCollisionLibrary } from './physics.ts'
 import { rockArea } from '../config/rocks.ts'
+import { terrainTuning } from '../config/tuning.ts'
 import { rockField, rocksInRect } from './rockChunks.ts'
 import type { RockBounds, RockInstance, RockKeepOut, ScatterAsset, ScatterRole } from './rocks.ts'
 import { rockHeightRatio } from './rocks.ts'
 import { createTerrain, terrainHeight, type TerrainConfig } from './terrain.ts'
 import { tubeRoofObstacles } from './tube.ts'
+import { ventMesh } from './vent.ts'
 import { clamp, type Vec3 } from './vec.ts'
 
 export type ObstacleSurface = 'rock' | 'rover'
@@ -82,7 +84,7 @@ export async function createWorldObstacles(
       assets,
       rover,
       library,
-      [...tubeRoofObstacles(config), { ...craterMesh(), kind: 'mesh', surface: 'ground', crater: true }],
+      [...tubeRoofObstacles(config), ...(config === terrainTuning ? [{ ...ventMesh(), kind: 'mesh' as const, surface: 'rock' as const }] : []), { ...craterMesh(), kind: 'mesh', surface: 'ground', crater: true }],
     ),
   }
 }

@@ -6,6 +6,7 @@ import { lightShining } from '../game/campaign.ts'
 import { approach } from '../game/motion.ts'
 import { useCampaign } from '../state/campaign.ts'
 import { airLight } from './airLight.ts'
+import { finaleLive } from './finale.ts'
 import { winchLive } from './winch.ts'
 
 /**
@@ -70,13 +71,13 @@ export function LandingLight() {
       spot.current.getWorldPosition(airLight.lampAt.value)
       target.getWorldPosition(airLight.lampAim.value).sub(airLight.lampAt.value).normalize()
     }
-    const goal = on ? 1 : 0
+    const goal = on ? finaleLive.lamp : 0
     // The glow would hide the load hanging in it: it fades as the winch pays out.
     const out = winchLive.load && winchLive.cargo ? winchLive.load.length - winchTuning.stowed : 0
     const clear = 1 - Math.min(1, Math.max(0, out))
     if (heat.current === goal && beam.current?.visible === on && clear === shown.current) return
     shown.current = clear
-    heat.current += (goal - heat.current) * approach(on ? t.warm : t.cool, dt)
+    heat.current += (goal - heat.current) * approach(goal > heat.current ? t.warm : t.cool, dt)
     if (Math.abs(goal - heat.current) < 0.004) heat.current = goal
     if (!spot.current || !beam.current || !bulb.current) return
     // Light rises much faster than heat does.
