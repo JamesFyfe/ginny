@@ -1471,14 +1471,14 @@
     "title": "The source",
     "why": "The tone is loudest where warm air rises through the vent. How does it sound inside?",
     "briefing": "The vent lies {dist:summit-rim>summit-vent} {dir:summit-rim>summit-vent} of the summit rim.",
-    "learned": "Ginny landed inside the vent.",
+    "learned": "The signal stopped deep in the vent. Three sols later Ginny was back on the summit, glowing green.",
     "stop": 10,
     "requires": [
       "summit-panorama"
     ],
     "shots": [
       {
-        "label": "Descend into the vent and land",
+        "label": "Follow the tone down the vent",
         "site": "summit-vent",
         "radius": 12,
         "arrive": true

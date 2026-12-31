@@ -86,6 +86,10 @@ The player is told how it works by an update when it is fitted (`howTo`), its wo
 
 Hold **J**, the right mouse button or the gamepad's left stick pressed in for up to 5 real seconds of extra power (`src/game/boost.ts`, tuning in `src/config/boost.ts`). Thrust goes up 40%, the rotors answer faster, and assisted flight leans further, so Ginny climbs hard or gathers speed. It drains the battery well beyond what the thrust alone costs. After a full burst the motors cool for 15 s, and the HUD line under the scanner's shows what is left. They cost one pallasite, the only one in the game.
 
+## The gift
+
+What Ginny comes back from the vent with (`src/config/gift.ts`): far more speed, thrust, battery, solar power, radio range, zoom and scanner range, much stronger legs, and paint that glows green (`src/scene/giftGlow.ts`). It is owned like an upgrade under the id `gift`, on top of whatever is fitted, but the workshop never lists it. A game finished before the gift existed gets it on loading.
+
 ## Built list
 
 | Line | Upgrade | id | Cost | Materials | Opens after | Downsides | What the card says |

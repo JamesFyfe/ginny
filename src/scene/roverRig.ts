@@ -51,6 +51,8 @@ export const roverLive = {
   mastSpeed: 0,
   /** Ginny is close enough for the mast to notice her. */
   mastWatching: false,
+  /** Goes up by one each time Percy chirps at having Ginny back (Rover.tsx). */
+  chirps: 0,
   /** Set by roverPace: the head should face straight ahead as Percy sets off, until it is up to speed. */
   mastFaceAhead: false,
   /** Written by Rover.tsx: the head is facing straight ahead (true when there is no head to turn). */

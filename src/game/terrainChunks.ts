@@ -182,7 +182,7 @@ export function hasOpening(config: TerrainConfig, minX: number, minZ: number): b
   const touches = (p: { x: number; z: number }, reach: number) =>
     p.x + reach >= minX && p.x - reach <= minX + chunkSize &&
     p.z + reach >= minZ && p.z - reach <= minZ + chunkSize
-  return touches(map.tube.points[1], 18) || map.skylights.some(({ p, radius }) => touches(p, radius + 10))
+  return touches(map.tube.points[1], 18) || map.skylights.some(({ p, radius }) => touches(p, radius + 10)) || touches(map.volcano.p, map.volcano.ventRadius + 10)
 }
 
 /**

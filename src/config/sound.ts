@@ -188,6 +188,7 @@ export const soundTuning = {
     touchdown: 0.6,
     bridleCut: 0.3,
     thrown: 0.75,
+    short: 0.4,
     toggle: 0.09,
     waypoint: 0.13,
     waypointOff: 0.07,
@@ -210,3 +211,18 @@ export const soundTuning = {
 } as const
 
 export type SoundTuning = typeof soundTuning
+
+/** The ending's film (src/audio/filmSound.ts). */
+export const filmSoundTuning = {
+  /** Overall, under the master volume. */
+  level: 0.8,
+  /** Seconds the caves and rooms ring for. */
+  echo: 2.6,
+  /** Low-pass with Ginny's sight gone and with it clear, Hz. */
+  asleepHz: 170,
+  awakeHz: 9000,
+  /** The beds under it all. */
+  beds: { cave: 0.16, ship: 0.05, tone: 0.09, machine: 0.05, change: 0.045, fault: 0.035 },
+  /** Notes the parts ring with as they go back on, Hz. */
+  chord: [196, 293.7, 392, 440, 587.3, 659.3, 784, 1174.7],
+} as const

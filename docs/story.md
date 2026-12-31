@@ -6,7 +6,7 @@ Updated Dec 24, 2026. Mission details are in [missions.md](missions.md); places 
 
 Everything before the ending must be believable with current Mars science and imagery. A curious layperson should be able to look any finding up and find something like it. Where real geology looks strange to a layperson (a hill of tilted beds, a warm hole in the ground at night), the briefing or the analysis says why in plain words.
 
-The findings build one expectation: **this place could have held microbial life**. The player should finish the volcano climb thinking the payoff is a microbe. The ending is a city. It must be a shock, so nothing before it hints at anyone being there.
+The findings build one expectation: **this place could have held microbial life**. The player should finish the volcano climb thinking the payoff is a microbe. In the ending someone else is there. It must be a shock, so nothing before it hints at anyone.
 
 ## How the story is told
 
@@ -56,12 +56,21 @@ The music keeps the rule too: it may be lonely, curious or awed, but it never hi
 - The songs are recordings by Scott Buckley, in a shuffled order wherever Ginny is.
 - It plays about a third of the time: each song is followed by a silence of roughly twice its length.
 - It stops while Ginny sleeps and picks up where it was on waking.
-- In the ending it is silent on the way down, so the tone stands alone, and in the dark. Aurora comes in as the light lifts Ginny and plays on through the city and the end card.
+- In the ending's film it is silent: the film has sounds of its own (`src/audio/filmSound.ts`). Aurora comes in as Ginny wakes on the summit.
 
 ## The ending
 
-The last mission descends into the summit vent following the tone. The sun is lost, then power. The helicopter goes down in the dark, is picked up, and the scene shows a city inside the volcano. Everyone who finishes sees it. There is one ending.
+The last mission follows the tone down the summit vent. Everyone who finishes sees the same ending, and nothing skips or pauses it. The rules are in `src/game/ending.ts`, the timings in `src/config/ending.ts`, and which part is playing in `src/scene/finale.ts`.
 
-Staged in `src/scene/Ending.tsx` as a scripted sequence of about 73 s (timeline in `src/config/ending.ts`), skippable after a few seconds: down the shaft with the sky shrinking, the battery readout to zero and "Signal lost", a fall and black, a soft light that lifts Ginny, the lit city in its cavern, then the end card with credits and the science team's last message as radio silence.
+1. **The fall.** The player flies down the vent, 272 m deep with bends in it. `ventTuning.failBeforeEnd` metres before the end Ginny sparks, loses power and falls to the floor (`stepFailure` in `src/scene/FlightWorld.tsx`).
+2. **The film**, about 95 s (`src/scene/film/`), fading in and out as if Ginny were barely awake: on the ground, then picked up; carried along a cave; carried down a hallway; laid on a bed; a large probe comes close; probes take the parts off; the parts come back glowing green; a long black.
+3. **Back.** Three sols later Ginny stands on the summit rim, glowing green, with a full battery and the gift ([upgrades.md](upgrades.md#the-gift)). The science team, who thought Ginny was lost, say how happy they are. The player keeps flying, and [Percy is glad too](percy.md#in-the-finale).
 
-Samples from the lake, the canyon, the sinter and the ice still pay Insight and their analyses still teach what they mean, so the city arrives after a full science story, not instead of one.
+Two rules for the film:
+
+- **Only Ginny's own camera.** Never a view from outside. Of Ginny only the two front legs show, at the edges of the picture.
+- **Whoever carries Ginny is never shown.** They are always behind the camera, and only heard. Machines may be seen.
+
+The film loads while Ginny is on the way down the vent, and a missing shader only makes the first black longer. In the sandbox, Skip on the last mission starts the film.
+
+Samples from the lake, the canyon, the sinter and the ice still pay Insight and their analyses still teach what they mean, so the ending arrives after a full science story, not instead of one.

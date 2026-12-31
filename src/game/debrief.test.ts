@@ -63,6 +63,7 @@ describe('debrief', () => {
     expect(waitsForDebrief('analysis-spherule-glass')).toBe(true)
     expect(waitsForDebrief('lake-named')).toBe(true)
     expect(waitsForDebrief('quarry-lake-beds')).toBe(false)
+    expect(waitsForDebrief('ginny-is-back')).toBe(false)
     expect(waitsForDebrief('find-pebbles')).toBe(false)
   })
 })

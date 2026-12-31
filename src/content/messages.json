@@ -48,5 +48,10 @@
     "id": "the-climb",
     "on": { "kind": "stop-reached", "stop": 10 },
     "text": "Percy has reached the foothills. The slope is too steep for wheels."
+  },
+  {
+    "id": "ginny-is-back",
+    "on": { "kind": "mission-complete", "id": "the-source" },
+    "text": "Ginny is back! The signal stopped in the vent three sols ago, and we thought we had lost Ginny for good. Everyone here is cheering, and some of us are crying. We cannot explain the green glow, or motor readings this high. Go and see Percy, then fly anywhere you like!"
   }
 ]
