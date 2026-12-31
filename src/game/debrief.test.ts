@@ -26,14 +26,14 @@ describe('debrief', () => {
 
   it('queues a debrief on completion, moves the award to the log and clears the notice', () => {
     const start = spendBattery(createCampaign(), 4)
-    const done = completeMissionNow(start, 'test-flight')
+    const done = completeMissionNow(start, 'check-on-percy')
     const filed = fileDebriefs(start, done)
     expect(filed.debriefs).toHaveLength(1)
     const [debrief] = filed.debriefs
-    expect(debrief).toMatchObject({ missionId: 'test-flight', insight: 3, spentWh: 4, team: [] })
+    expect(debrief).toMatchObject({ missionId: 'check-on-percy', insight: 3, spentWh: 4, team: [] })
     expect(filed.notice).not.toMatch(/Check on Percy complete/)
     expect(filed.log.at(-1)).toMatchObject({ text: 'Check on Percy complete. Insight +3.', read: true })
-    expect(filed.missionSpend['test-flight']).toBeUndefined()
+    expect(filed.missionSpend['check-on-percy']).toBeUndefined()
     expect(closeDebrief(filed).debriefs).toHaveLength(0)
   })
 
@@ -51,7 +51,7 @@ describe('debrief', () => {
     expect(filed.debriefs.at(-1)!.upgrades).toEqual(offered)
     expect(filed.log.find((item) => item.text.startsWith('New in the workshop'))).toMatchObject({ read: true })
     // A mission that opens nothing says nothing.
-    expect(fileDebriefs(createCampaign(), completeMissionNow(createCampaign(), 'test-flight')).debriefs[0].upgrades).toBeUndefined()
+    expect(fileDebriefs(createCampaign(), completeMissionNow(createCampaign(), 'check-on-percy')).debriefs[0].upgrades).toBeUndefined()
   })
 
   it('formats the battery used', () => {

@@ -448,7 +448,7 @@ export function campaignFromSave(saved: {
   // Pre-chain saves can be partway along a drive, beyond a newly required photo.
   // Percy cannot reverse, so treat the area already left as passed on migration.
   const underway = rover.distance > roverRoute.stopDistances[rover.stop]
-  const legacy = !saved.missions.some((state) => state.id === 'land-on-pad')
+  const legacy = !saved.missions.some((state) => state.id === 'percys-pad')
   const restored = normalizeMissions(saved.missions, missions, rover.stop + (legacy && underway ? 1 : 0))
   const discoveries = new Set(saved.legacyDiscoveries)
   for (const [id, count] of Object.entries(saved.store ?? {})) {

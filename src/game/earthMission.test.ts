@@ -12,7 +12,7 @@ import { roverRoute } from './rover.ts'
 import { sleepOffers } from './sleep.ts'
 import { clockAt } from './time.ts'
 
-const def = missionById(missions, 'earth-photo')!
+const def = missionById(missions, 'a-picture-of-home')!
 const shot = def.shots[0]
 const { solSeconds } = timeTuning
 const evening = nextEarthEvening(3 * solSeconds)!
@@ -20,7 +20,7 @@ const opens = evening.start
 const parked = { dt: 0.1, drawWatts: 0, roverDistance: 100, grounded: true, rotorSpeed: 0 }
 
 /** Between missions at Percy's stop 3, with every chain mission before `next` done. */
-function campaignAt(absSeconds: number, next = 'wall-strata'): Campaign {
+function campaignAt(absSeconds: number, next = 'the-crater-wall'): Campaign {
   const fresh = createCampaign()
   const chain = missions.filter((item) => !item.urgent).map((item) => item.id)
   const stop = 3
@@ -59,14 +59,14 @@ describe('the mission on the board', () => {
     expect(open(stepCampaign(campaignAt(opens - 600), parked))).toBe(false)
     expect(open(opened)).toBe(true)
     expect(opened.messages.find((item) => item.id === 'find-earth-photo')?.text).toMatch(/^Earth is up\./)
-    expect(opened.focus).toBe('earth-photo')
+    expect(opened.focus).toBe('a-picture-of-home')
     expect(def.tag).toBe('Tonight')
     // Hardly any of the evening left: tomorrow will do.
     expect(open(stepCampaign(campaignAt(evening.end - earthPhotoTuning.minLeft + 60), parked))).toBe(false)
   })
 
   it('waits for the butte, a landing and clear air, but not for the mission in hand', () => {
-    expect(open(stepCampaign(campaignAt(opens + 60, 'butte-lookout'), parked))).toBe(false)
+    expect(open(stepCampaign(campaignAt(opens + 60, 'the-view-from-the-butte'), parked))).toBe(false)
     const flying = stepCampaign(campaignAt(opens + 60), { ...parked, grounded: false, airborne: true, rotorSpeed: 1 })
     expect(open(flying)).toBe(false)
     expect(flying.finds).not.toContain('earth-photo')

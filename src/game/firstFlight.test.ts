@@ -29,7 +29,7 @@ async function opening(fromPad: boolean) {
     view: { x, z, y: start.position.y + 0.3, dx: -Math.sin(start.yaw), dy: 0, dz: -Math.cos(start.yaw) },
   })
   const campaign = waitSeconds(checked, 60, Math.hypot(roverPlacement.x - x, roverPlacement.z - z))
-  expect(missionStatus(campaign, 'test-flight')).toBe('complete')
+  expect(missionStatus(campaign, 'check-on-percy')).toBe('complete')
   expect(hopStatus(campaign)).toBe('available')
   const state = createFlightState(fromPad ? { position: padCentre(rover), yaw: roverPlacement.yaw } : start)
   return { rover, index: { query: () => [], solids }, state, campaign }
@@ -89,7 +89,7 @@ function tick(state: FlightState, rover: { position: { x: number; y: number; z: 
   }
 }
 
-const hopStatus = (campaign: Campaign) => campaign.missions.find((m) => m.id === 'five-metre-hop')?.status
+const hopStatus = (campaign: Campaign) => campaign.missions.find((m) => m.id === 'first-hop')?.status
 const missionStatus = (campaign: Campaign, id: string) => campaign.missions.find((m) => m.id === id)?.status
 
 function maxSlopeDeg(x: number, z: number, radius: number): number {
@@ -128,7 +128,7 @@ describe('the opening flights', () => {
     expect(landed).toBe(true)
     expect(onRoverPad(rover, state.position)).toBe(false)
     expect(hopStatus(campaign)).toBe('complete')
-    expect(missionStatus(campaign, 'first-hop')).toBe('available')
+    expect(missionStatus(campaign, 'land-on-the-hill')).toBe('available')
     expect(campaign.insight).toBe(5)
   }, 30000)
 
@@ -138,8 +138,8 @@ describe('the opening flights', () => {
     expect(state.crashed).toBe(false)
     expect(onRoverPad(rover, state.position)).toBe(false)
     expect(hopStatus(campaign)).toBe('complete')
-    expect(missionStatus(campaign, 'first-hop')).toBe('available')
-    expect(missionStatus(campaign, 'land-on-pad')).toBe('locked')
+    expect(missionStatus(campaign, 'land-on-the-hill')).toBe('available')
+    expect(missionStatus(campaign, 'percys-pad')).toBe('locked')
   }, 30000)
 
   it('does not complete it landed back on the pad: the hop ends on the ground', async () => {
@@ -148,7 +148,7 @@ describe('the opening flights', () => {
     expect(onRoverPad(rover, state.position)).toBe(true)
     expect(hopStatus(campaign)).toBe('active')
     // The pad landing of the hop is not Land on Percy's pad: that job comes after the hill.
-    expect(missionStatus(campaign, 'land-on-pad')).toBe('locked')
+    expect(missionStatus(campaign, 'percys-pad')).toBe('locked')
   }, 30000)
 
   it('crashes when power down is held into the ground without easing off', async () => {

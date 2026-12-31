@@ -35,7 +35,7 @@ function addUnit(campaign: Campaign, material: string): Campaign {
 }
 
 /** Loose samples the player is pointed to but no mission asks for: the mission that points, and the material. */
-const leads: Record<string, string> = { 'float-rock': 'meteoric-iron', 'sinter-texture': 'sulfur' }
+const leads: Record<string, string> = { 'the-black-boulder': 'meteoric-iron', 'the-hot-springs': 'sulfur' }
 
 /** The upgrades a mission cannot be done without. */
 function toolsOf(def: MissionDef): string[] {
@@ -137,23 +137,23 @@ describe('what the workshop offers along the path', () => {
     const start = createCampaign()
     expect(availableUpgrades(start).map((def) => def.id)).toEqual(['scoop-1'])
     const kitted = { ...start, owned: ['scoop-1'] }
-    expect(newlyOffered(kitted, addUnit(setDone(kitted, 'basalt-sand'), 'basalt-sand')).map((def) => def.id)).toEqual(['battery-pack'])
+    expect(newlyOffered(kitted, addUnit(setDone(kitted, 'black-sand'), 'basalt-sand')).map((def) => def.id)).toEqual(['battery-pack'])
     // The first sample can be anywhere: the scanner is there to find it, and what is left after the scoop pays for it.
-    expect(newlyOffered(kitted, setDone(kitted, 'ventifacts')).map((def) => def.id)).toEqual(['scanner-1'])
-    const earned = chain.slice(0, chain.findIndex((def) => def.id === 'basalt-sand')).reduce((sum, def) => sum + def.insight, 0)
+    expect(newlyOffered(kitted, setDone(kitted, 'lines-in-the-sand')).map((def) => def.id)).toEqual(['scanner-1'])
+    const earned = chain.slice(0, chain.findIndex((def) => def.id === 'black-sand')).reduce((sum, def) => sum + def.insight, 0)
     const cost = (id: string) => upgrades.find((def) => def.id === id)!.cost
     expect(earned).toBeGreaterThanOrEqual(cost('scoop-1') + cost('scanner-1'))
   })
 
   it('shows an upgrade only once Percy has had each of its materials, even if they are used up', () => {
     const offers = (campaign: Campaign) => availableUpgrades(campaign).map((def) => def.id)
-    const done = setDone({ ...createCampaign(), owned: ['scoop-1'], insight: 500 }, 'float-rock')
+    const done = setDone({ ...createCampaign(), owned: ['scoop-1'], insight: 500 }, 'the-black-boulder')
     expect(offers(done)).not.toContain('legs-1')
     const home = addUnit(done, 'meteoric-iron')
     expect(newlyOffered(done, home).map((def) => def.id)).toEqual(['legs-1'])
     expect(offers({ ...done, depositsAnalysed: [depositsOf('meteoric-iron')[0].id] })).toContain('legs-1')
     // Efficient blades take two: the sand alone does not open them, Percy's olivine does.
-    const sand = addUnit(setDone(done, 'butte-lookout'), 'basalt-sand')
+    const sand = addUnit(setDone(done, 'the-view-from-the-butte'), 'basalt-sand')
     expect(offers(sand)).not.toContain('rotors-1')
     expect(offers({ ...sand, finds: ['olivine-sand'] })).toContain('rotors-1')
   })
@@ -170,7 +170,7 @@ describe('what the workshop offers along the path', () => {
   })
 
   it('does not block the workshop for a tool whose material is not home yet', () => {
-    const waiting = { ...createCampaign(), owned: ['scoop-1', 'sampler-1', 'spectrometer', 'winch-1'], missions: createCampaign().missions.map((state, index) => (index < missions.findIndex((def) => def.id === 'alcove-organics') ? { ...state, status: 'complete' as const } : state)) }
+    const waiting = { ...createCampaign(), owned: ['scoop-1', 'sampler-1', 'spectrometer', 'winch-1'], missions: createCampaign().missions.map((state, index) => (index < missions.findIndex((def) => def.id === 'out-of-the-sun') ? { ...state, status: 'complete' as const } : state)) }
     expect(neededTool(waiting)).toBeUndefined()
     expect(neededTool({ ...waiting, finds: ['opal'] })?.tool.id).toBe('light-1')
   })
@@ -182,7 +182,7 @@ describe('what the workshop offers along the path', () => {
   it('says what is new in an update, after the news that opened it', () => {
     const start = createCampaign()
     const before = { ...start, owned: ['scoop-1'], analysed: ['basalt-sand'] }
-    const sand = setDone(before, 'route-bend')
+    const sand = setDone(before, 'scout-percys-path')
     const told = logOffers(before, sand)
     expect(told.notice).toBe('New in the workshop: Smooth fairing.')
     expect(told.log[told.log.length - 1]?.text).toBe(told.notice)
@@ -205,7 +205,7 @@ describe('the tool the next mission needs', () => {
 
   it('refuses every other upgrade until the drill is fitted, and says which tool', () => {
     const owned = ['scoop-1']
-    const ready = at('quarry-floor', { owned, insight: 500, store: { hematite: 2, 'basalt-sand': 4 } })
+    const ready = at('the-oldest-mud', { owned, insight: 500, store: { hematite: 2, 'basalt-sand': 4 } })
     expect(availableUpgrades(ready)[0].id).toBe('sampler-1')
     for (const def of availableUpgrades(ready)) expect(buyCheck(ready, def.id), def.id).toBe(def.id === 'sampler-1' ? 'ok' : 'tool-first')
     const refused = buyUpgrade(ready, 'battery-pack')
@@ -220,12 +220,12 @@ describe('the tool the next mission needs', () => {
     const drill = upgradeById('sampler-1')!
     expect(drill.cost).toBe(30)
     expect(drill.materials).toEqual({ hematite: 1 })
-    expect(missions.find((def) => def.id === 'hematite-nodules')!.insight).toBeGreaterThanOrEqual(drill.cost)
+    expect(missions.find((def) => def.id === 'martian-blueberries')!.insight).toBeGreaterThanOrEqual(drill.cost)
   })
 
   it('will not sell something that leaves a tool out of reach', () => {
     // The Landing light (50) is needed one mission on, and this one pays less than that.
-    const rich = at('percy-stair', {
+    const rich = at('percy-on-the-ramp', {
       owned: ['scoop-1', 'sampler-1', 'spectrometer', 'winch-1'],
       insight: 100,
       store: { magnetite: 2, clay: 1, opal: 1 },

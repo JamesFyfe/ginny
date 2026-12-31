@@ -10,7 +10,7 @@ const rich: Campaign = {
   insight: 40,
   owned: ['scoop-1'],
   store: { 'basalt-sand': 2 },
-  missions: createCampaign().missions.map((state) => (['test-flight', 'basalt-sand', 'rounded-pebbles'].includes(state.id) ? { ...state, status: 'complete' as const } : state)),
+  missions: createCampaign().missions.map((state) => (['check-on-percy', 'black-sand', 'rounded-pebbles'].includes(state.id) ? { ...state, status: 'complete' as const } : state)),
 }
 
 describe('the workshop shelves', () => {
@@ -28,7 +28,7 @@ describe('the workshop shelves', () => {
   })
 
   it('leads with the tool the next mission needs, even before it can be paid for', () => {
-    const before = missions.slice(0, missions.findIndex((def) => def.id === 'quarry-floor')).map((def) => def.id)
+    const before = missions.slice(0, missions.findIndex((def) => def.id === 'the-oldest-mud')).map((def) => def.id)
     const blocked: Campaign = {
       ...rich,
       insight: 5,

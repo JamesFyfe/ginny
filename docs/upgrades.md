@@ -91,30 +91,30 @@ Hold **J**, the right mouse button or the gamepad's left stick pressed in for up
 | Line | Upgrade | id | Cost | Materials | Opens after | Downsides | What the card says |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Sampling tools | Sample scoop | `scoop-1` | 10 |  | start | 10 g | Land and press F to scoop loose material. Land on Percy's pad to unload. |
-|  | Drill sampler | `sampler-1` | 30 | 1 hematite spherules | `hematite-nodules` | 30 g | Drills rock and ice, landed or from a low hover. |
+|  | Drill sampler | `sampler-1` | 30 | 1 hematite spherules | `martian-blueberries` | 30 g | Drills rock and ice, landed or from a low hover. |
 | Sample box | Bigger sample box | `sample-box-1` | 20 |  | `rounded-pebbles` | 5 g | Carries 2 samples each trip. |
-|  | Double sample box | `sample-box-2` | 45 | 1 basalt sand, 1 meteoric iron | `the-gate` | 10 g, 2% more drag | Carries 4 samples each trip. |
-| Scanner | Resource scanner | `scanner-1` | 5 |  | `ventifacts` | 5 g | Press G to scan within 100 m. Follow Percy's clues to unknown deposits. Known materials show their names and colours. |
-|  | Long-range scanner | `scanner-2` | 40 |  | `shore-hill` | 2% more hover power | Scan 200 m. With the spectrometer fitted, spot unfamiliar deposits without waiting for a clue. The stronger signal draws a little power. |
-| Camera | Telephoto lens | `camera-tele` | 15 | 1 impact glass | `spherule-patch` | 5 g | Zooms to 4×, so mission photos count from 4 times as far away. |
-| Spectrometer | Spectrometer | `spectrometer` | 45 |  | `quarry-floor` | 20 g | Reads what a rock is made of: land beside it and press P. |
-| Light | Landing light | `light-1` | 40 | 1 opal | `percy-stair` | 10 g | Press L to light the ground. Needed in caves and at night. |
-| Radar | Ground radar | `radar-1` | 80 |  | `sinter-texture` | 30 g | The radar switches on automatically when Ginny flies low and slow. Ice shows as a bright band and hollows as dark arches. |
-| Winch | Winch | `winch-1` | 35 | 1 magnetite sand | `ripples` | 15 g | Hold B to lower a load on a 12 m line. Let go to wind it in. |
-| Battery | Extra battery pack | `battery-pack` | 25 | 2 basalt sand | `basalt-sand` | 15 g | Adds 5 Wh, half as much again as the stock battery. A basalt fibre case holds spare cells from Earth. |
-|  | Lithium-sulfur pack | `battery-solid` | 260 | 2 sulfur, 1 water ice | `dim-eye` | 40 g | Adds 10 Wh. Percy uses purified water to coat the electrodes and dries them before assembly. |
-| Solar panel | Wider cells | `solar-wide` | 35 | 2 impact glass | `spherule-patch` | 8 g, 4% more drag, 5% more gust push | Adds 8 W of solar power, for charging far from Percy. Percy packed spare cells, and impact glass makes their cover. The bigger panel catches more air. |
-|  | Layered cells | `solar-tandem` | 150 | 2 opal | `sinter-texture` | 10 g | Silica protects stacked cells from Earth. Adds 16 W for three times the stock panel power with Wider cells. |
-| Pad charger | Charge converter | `charge-converter` | 80 | 2 magnetite sand, 1 clay | `delta-front` | 10 g | Percy charges Ginny four times as fast on the pad. |
-| Rotors | Efficient blades | `rotors-1` | 50 | 1 basalt sand, 1 olivine sand | `butte-lookout` | 15 g | Polished basalt composite blades, set steeper, give 22% more thrust and cut hover power by 18%. |
-|  | Stronger motors | `rotors-motors` | 100 | 2 magnetite sand, 1 hematite spherules | `stair-scout` | 30 g | 12% more thrust for 15% less hover power, for a little more weight. |
-|  | Composite blades | `rotors-carbon` | 210 | 1 carbonate, 2 basalt sand, 1 impact glass | `olivine-sand` | 10 g, 8% more gust push | Glass and basalt fibres on magnesium hubs give 15% more thrust for 15% less hover power. The broad blades catch more wind. |
-| Boost | Boost motors | `boost-1` | 80 | 1 pallasite | `meteorite` | 20 g | Hold J or the right mouse button for 5 s of extra power. It drains the battery fast. |
-| Body | Smooth fairing | `fairing-1` | 25 | 2 basalt sand | `route-bend` | 10 g | Cuts drag by 28%: a higher top speed for the same power. The thin shell is woven from basalt fibre. |
-| Wind control | Gust damper | `gyro-1` | 35 | 1 meteoric iron | `wall-strata` | 20 g, 3% more hover power | A spinning flywheel cuts wind drift by more than half. Its motor draws a little power. |
-| Legs | Sturdy legs | `legs-1` | 30 | 1 meteoric iron | `float-rock` | 25 g, 4% more drag | Raises the safe landing speed from 3 to 7 m/s, and wide pads stop a sideways slide. |
-| Radio | Bigger mast | `antenna-mast` | 20 | 1 impact glass | `butte-lookout` | 10 g, 3% more drag | Extends radio range by 1,250 m, so files can be sent from much further out. |
-|  | Stronger transmitter | `antenna-power` | 50 | 1 magnetite sand | `canyon-section` | 10 g, 2% more hover power | Triples file speed and keeps the link fast further out. It draws a little power in flight. |
+|  | Double sample box | `sample-box-2` | 45 | 1 basalt sand, 1 meteoric iron | `the-canyon-mouth` | 10 g, 2% more drag | Carries 4 samples each trip. |
+| Scanner | Resource scanner | `scanner-1` | 5 |  | `lines-in-the-sand` | 5 g | Press G to scan within 100 m. Follow Percy's clues to unknown deposits. Known materials show their names and colours. |
+|  | Long-range scanner | `scanner-2` | 40 |  | `the-lakes-edge` | 2% more hover power | Scan 200 m. With the spectrometer fitted, spot unfamiliar deposits without waiting for a clue. The stronger signal draws a little power. |
+| Camera | Telephoto lens | `camera-tele` | 15 | 1 impact glass | `black-beads` | 5 g | Zooms to 4×, so mission photos count from 4 times as far away. |
+| Spectrometer | Spectrometer | `spectrometer` | 45 |  | `the-oldest-mud` | 20 g | Reads what a rock is made of: land beside it and press P. |
+| Light | Landing light | `light-1` | 40 | 1 opal | `percy-on-the-ramp` | 10 g | Press L to light the ground. Needed in caves and at night. |
+| Radar | Ground radar | `radar-1` | 80 |  | `the-hot-springs` | 30 g | The radar switches on automatically when Ginny flies low and slow. Ice shows as a bright band and hollows as dark arches. |
+| Winch | Winch | `winch-1` | 35 | 1 magnetite sand | `dark-dunes` | 15 g | Hold B to lower a load on a 12 m line. Let go to wind it in. |
+| Battery | Extra battery pack | `battery-pack` | 25 | 2 basalt sand | `black-sand` | 15 g | Adds 5 Wh, half as much again as the stock battery. A basalt fibre case holds spare cells from Earth. |
+|  | Lithium-sulfur pack | `battery-solid` | 260 | 2 sulfur, 1 water ice | `under-the-skylights` | 40 g | Adds 10 Wh. Percy uses purified water to coat the electrodes and dries them before assembly. |
+| Solar panel | Wider cells | `solar-wide` | 35 | 2 impact glass | `black-beads` | 8 g, 4% more drag, 5% more gust push | Adds 8 W of solar power, for charging far from Percy. Percy packed spare cells, and impact glass makes their cover. The bigger panel catches more air. |
+|  | Layered cells | `solar-tandem` | 150 | 2 opal | `the-hot-springs` | 10 g | Silica protects stacked cells from Earth. Adds 16 W for three times the stock panel power with Wider cells. |
+| Pad charger | Charge converter | `charge-converter` | 80 | 2 magnetite sand, 1 clay | `the-old-delta` | 10 g | Percy charges Ginny four times as fast on the pad. |
+| Rotors | Efficient blades | `rotors-1` | 50 | 1 basalt sand, 1 olivine sand | `the-view-from-the-butte` | 15 g | Polished basalt composite blades, set steeper, give 22% more thrust and cut hover power by 18%. |
+|  | Stronger motors | `rotors-motors` | 100 | 2 magnetite sand, 1 hematite spherules | `a-way-up` | 30 g | 12% more thrust for 15% less hover power, for a little more weight. |
+|  | Composite blades | `rotors-carbon` | 210 | 1 carbonate, 2 basalt sand, 1 impact glass | `green-sand` | 10 g, 8% more gust push | Glass and basalt fibres on magnesium hubs give 15% more thrust for 15% less hover power. The broad blades catch more wind. |
+| Boost | Boost motors | `boost-1` | 80 | 1 pallasite | `a-new-crater` | 20 g | Hold J or the right mouse button for 5 s of extra power. It drains the battery fast. |
+| Body | Smooth fairing | `fairing-1` | 25 | 2 basalt sand | `scout-percys-path` | 10 g | Cuts drag by 28%: a higher top speed for the same power. The thin shell is woven from basalt fibre. |
+| Wind control | Gust damper | `gyro-1` | 35 | 1 meteoric iron | `the-crater-wall` | 20 g, 3% more hover power | A spinning flywheel cuts wind drift by more than half. Its motor draws a little power. |
+| Legs | Sturdy legs | `legs-1` | 30 | 1 meteoric iron | `the-black-boulder` | 25 g, 4% more drag | Raises the safe landing speed from 3 to 7 m/s, and wide pads stop a sideways slide. |
+| Radio | Bigger mast | `antenna-mast` | 20 | 1 impact glass | `the-view-from-the-butte` | 10 g, 3% more drag | Extends radio range by 1,250 m, so files can be sent from much further out. |
+|  | Stronger transmitter | `antenna-power` | 50 | 1 magnetite sand | `the-river-layer-by-layer` | 10 g, 2% more hover power | Triples file speed and keeps the link fast further out. It draws a little power in flight. |
 
 Stock pack 10 Wh, panel 14 W, Percy charge 10 W, radio 280 m. Both battery parts together give 25 Wh, both cell parts 38 W, the Charge converter 40 W. The three ways to charge faster are spread out: Wider cells on the flats, the Charge converter at the delta, Layered cells at the hot springs. The mast reaches 1530 m and covers the climb from the relay ridge, including the height difference. The 4 MB summit panorama takes under four game hours to send with the mast, under one with the transmitter fitted as well. With stock radio, descend to send.
 

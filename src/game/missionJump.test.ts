@@ -45,56 +45,56 @@ describe('jumping to a mission (sandbox)', () => {
   })
 
   it('stops Percy at the event for a rescue, and has not yet dug it in before', () => {
-    const stuck = jumpToMission(fresh, 'stuck-stair')
+    const stuck = jumpToMission(fresh, 'stuck-on-the-ramp')
     const event = roverRoute.urgent.find((item) => item.find === 'stuck-stair')!
     expect(stuck.rover).toMatchObject({ distance: event.distance, stuck: 'stuck-stair' })
     expect(stuck.messages.some((item) => item.id === 'find-stuck-stair' && !item.read)).toBe(true)
-    const climb = jumpToMission(stuck, 'percy-stair')
+    const climb = jumpToMission(stuck, 'percy-on-the-ramp')
     expect(climb.rover.stuck).toBeUndefined()
     expect(climb.rover.distance).toBeLessThan(event.distance)
     expect(climb.finds).not.toContain('stuck-stair')
   })
 
   it('has a crossing coming up for the mission that films one', () => {
-    const jumped = jumpToMission(fresh, 'phobos-sun')
+    const jumped = jumpToMission(fresh, 'phobos-crosses-the-sun')
     const wait = crossingToFilm(jumped)!.start - jumped.absSeconds
     expect(wait).toBeGreaterThan(phobosSunTuning.minLead)
     expect(wait).toBeLessThanOrEqual(phobosSunTuning.lead + 1)
   })
 
   it('has the meteorite just down for its mission, long down after it, and still to fall before it', () => {
-    const there = jumpToMission(fresh, 'meteorite')
+    const there = jumpToMission(fresh, 'a-new-crater')
     expect(sinceImpact(there)).toBeGreaterThan(0)
     expect(sinceImpact(there)).toBeLessThan(60)
     expect(sinceImpact(jumpToMission(fresh, 'the-climb'))).toBeGreaterThan(600)
-    const back = jumpToMission(there, 'side-cone')
+    const back = jumpToMission(there, 'practice-slope')
     expect(back.meteorite).toBeUndefined()
     expect(back.finds).not.toContain('meteorite')
   })
 
   it('takes back what it pays, and forgets the work on a mission it opens again', () => {
-    const there = jumpToMission(fresh, 'narrows')
+    const there = jumpToMission(fresh, 'the-dry-waterfall')
     expect(there.insight).toBeGreaterThan(0)
     expect(there.analysed).toContain('basalt-sand')
-    const worked = { ...there, work: { 'float-rock/0': 1, 'narrows/0': 1 }, placed: [{ kind: 'marker' as const, missionId: 'stair-scout', index: 0, x: 0, z: 0, at: 0 }] }
-    const back = jumpToMission(worked, 'basalt-sand')
-    expect(back.insight).toBe(chain.slice(0, chain.findIndex((def) => def.id === 'basalt-sand')).reduce((sum, def) => sum + def.insight, 0))
+    const worked = { ...there, work: { 'the-black-boulder/0': 1, 'the-dry-waterfall/0': 1 }, placed: [{ kind: 'marker' as const, missionId: 'a-way-up', index: 0, x: 0, z: 0, at: 0 }] }
+    const back = jumpToMission(worked, 'black-sand')
+    expect(back.insight).toBe(chain.slice(0, chain.findIndex((def) => def.id === 'black-sand')).reduce((sum, def) => sum + def.insight, 0))
     expect(back.analysed).not.toContain('basalt-sand')
     expect(back.work).toEqual({})
     expect(back.placed).toEqual([])
-    expect(jumpToMission(back, 'test-flight').insight).toBe(0)
+    expect(jumpToMission(back, 'check-on-percy').insight).toBe(0)
   })
 
   it('takes off a part the mission is to fit, so it is not done on arrival', () => {
     expect(end.owned).toContain('scanner-1')
-    const back = jumpToMission(end, 'fit-scanner')
+    const back = jumpToMission(end, 'resource-scanner')
     expect(back.owned).not.toContain('scanner-1')
-    expect(status(tick(tick(back)), 'fit-scanner')).toBe('available')
+    expect(status(tick(tick(back)), 'resource-scanner')).toBe('available')
   })
 
   it('starts Ginny on the pad, or beside Percy while the pad is still to be learned', () => {
-    expect(jumpToMission(end, 'land-on-pad').spawn).toBeNull()
-    expect(jumpToMission(fresh, 'shore-hill').spawn?.padYaw).toBe(0)
+    expect(jumpToMission(end, 'percys-pad').spawn).toBeNull()
+    expect(jumpToMission(fresh, 'the-lakes-edge').spawn?.padYaw).toBe(0)
   })
 
   it('leaves the campaign alone for a mission that does not exist', () => {

@@ -11,7 +11,7 @@ const flats: Campaign = {
   // The first patch is home, and used up.
   analysed: ['basalt-sand'],
   missions: createCampaign().missions.map((state) =>
-    ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'fit-scanner', 'basalt-sand'].includes(state.id)
+    ['check-on-percy', 'first-hop', 'land-on-the-hill', 'percys-pad', 'lines-in-the-sand', 'resource-scanner', 'black-sand'].includes(state.id)
       ? { ...state, status: 'complete' as const }
       : state,
   ),
@@ -24,7 +24,7 @@ describe('the next upgrade', () => {
   })
 
   it('puts a tool a coming mission needs first', () => {
-    const before = flats.missions.findIndex((state) => state.id === 'quarry-floor')
+    const before = flats.missions.findIndex((state) => state.id === 'the-oldest-mud')
     const missions = flats.missions.map((state, index) => (index < before ? { ...state, status: 'complete' as const } : state))
     expect(upgradeGoal({ ...flats, missions, finds: ['hematite'], insight: 0 })?.def.id).toBe('sampler-1')
   })
@@ -47,7 +47,7 @@ describe('the next upgrade', () => {
     expect(goalPatch(flats, goal, beads.x, beads.z)).toBeNull()
     const known = { ...flats, analysed: ['spherule-glass'] }
     expect(goalPatch(known, goal, beads.x, beads.z)?.deposit.id).toBe(beads.id)
-    const looking = { ...known, missions: flats.missions.map((state) => (state.id === 'spherule-patch' ? { ...state, status: 'available' as const } : state)) }
+    const looking = { ...known, missions: flats.missions.map((state) => (state.id === 'black-beads' ? { ...state, status: 'available' as const } : state)) }
     expect(goalPatch(looking, goal, beads.x, beads.z)).toBeNull()
   })
 

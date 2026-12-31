@@ -90,7 +90,7 @@ describe('the sleep prompt', () => {
 
   it('offers to wait for Percy only when there is nothing to fly, even while it charges her on its pad', () => {
     const d = roverRoute.stopDistances
-    const padClear = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'fit-scanner', 'basalt-sand']
+    const padClear = ['check-on-percy', 'first-hop', 'land-on-the-hill', 'percys-pad', 'lines-in-the-sand', 'resource-scanner', 'black-sand']
     const driving = idle({
       ...createCampaign(),
       absSeconds: at(10),
@@ -109,7 +109,7 @@ describe('the sleep prompt', () => {
     expect(goals({ ...driving, missions: createCampaign().missions }, far)).toEqual([])
   })
 
-  it.each([['percy-stair', 6]] as const)('can ride to the photo site for %s', (id, stop) => {
+  it.each([['percy-on-the-ramp', 6]] as const)('can ride to the photo site for %s', (id, stop) => {
     const fresh = createCampaign()
     const index = fresh.missions.findIndex((state) => state.id === id)
     const campaign: Campaign = {
@@ -129,7 +129,7 @@ describe('the sleep prompt', () => {
     expect(wake.campaign.rover.stop).toBe(stop)
     expect(goals(wake.campaign, onPad)).not.toContain('parked')
     // Percy waits there for the camera, below the loose rock it gets stuck in.
-    if (id === 'percy-stair') expect(wake.campaign.rover.stuck).toBeUndefined()
+    if (id === 'percy-on-the-ramp') expect(wake.campaign.rover.stuck).toBeUndefined()
   })
 
   it.each([11, 17.9, 23])('gets her flying again from an empty pack at %s:00, far from Percy, under the thickest dust', (hour) => {

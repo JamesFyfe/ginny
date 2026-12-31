@@ -8,7 +8,7 @@ import { useFlightHud, type HudState } from './hud.ts'
 import { clockText, filmHint, filmReadout } from './readoutFilm.ts'
 import { useRecording } from './recording.ts'
 
-const def = missionById(missions, 'phobos-sun')!
+const def = missionById(missions, 'phobos-crosses-the-sun')!
 const crossing = nextCrossing(0)!
 
 function before(seconds: number): Campaign {
@@ -46,7 +46,7 @@ describe('what the board and the viewfinder say of a clip', () => {
     expect(filmReadout(def, 0, there, now)).toEqual({ text: 'V', good: true })
     expect(filmHint(now, there)?.text).toMatch(/^V to film/)
     useRecording.setState({ on: true })
-    const held = { ...now, work: { 'phobos-sun/0': 3.24 } }
+    const held = { ...now, work: { 'phobos-crosses-the-sun/0': 3.24 } }
     expect(filmReadout(def, 0, there, held)).toEqual({ text: '3.2 / 6 s', good: true })
     expect(filmHint(held, there)?.text).toBe('Held 3.2 / 6 s')
   })

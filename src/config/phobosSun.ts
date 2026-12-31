@@ -10,7 +10,7 @@ const realSecond = timeTuning.clockRate
 
 export const phobosSunTuning = {
   /** The mission it opens (src/content/missions.json). */
-  mission: 'phobos-sun',
+  mission: 'phobos-crosses-the-sun',
   /** The find that opens it (src/content/finds.json). */
   find: 'phobos-sun',
   /** The sun at least this high, radians: clear of the dust near the horizon and of most hills. */

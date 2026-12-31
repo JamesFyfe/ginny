@@ -29,8 +29,8 @@ export type SiteDustDef = {
 }
 
 export const siteDust: readonly SiteDustDef[] = [
-  { mission: 'float-rock', step: 0, site: 'float-rock', radius: 3.1, depth: 0.6, inner: 1.1, colorFrom: 7 },
-  { mission: 'quarry-floor', step: 0, site: 'quarry-floor', radius: 8.5, depth: 0.07, colorFrom: 10 },
+  { mission: 'the-black-boulder', step: 0, site: 'float-rock', radius: 3.1, depth: 0.6, inner: 1.1, colorFrom: 7 },
+  { mission: 'the-oldest-mud', step: 0, site: 'quarry-floor', radius: 8.5, depth: 0.07, colorFrom: 10 },
 ]
 
 /** How the lying dust and the clearing look. */

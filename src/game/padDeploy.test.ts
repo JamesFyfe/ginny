@@ -117,7 +117,7 @@ describe("Percy's deck pad deploy", () => {
     const fresh = createCampaign().missions
     expect(padUnlocked(fresh)).toBe(false)
     for (const status of ['available', 'active', 'complete'] as const) {
-      expect(padUnlocked(fresh.map((state) => (state.id === 'land-on-pad' ? { ...state, status } : state)))).toBe(true)
+      expect(padUnlocked(fresh.map((state) => (state.id === 'percys-pad' ? { ...state, status } : state)))).toBe(true)
     }
     // Near, over it, any time: folded, not landable, and Percy does not hold for it.
     let d = initialPadDeploy({ distance: 2, overPad: false, locked: true })

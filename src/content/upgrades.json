@@ -16,7 +16,7 @@
     "part": "scoop",
     "description": "Drills rock and ice, landed or from a low hover.",
     "cost": 30,
-    "after": "hematite-nodules",
+    "after": "martian-blueberries",
     "effects": {
       "drill": 1,
       "massKg": 0.03
@@ -31,7 +31,7 @@
     "part": "scanner",
     "description": "Press G to scan within 100 m. Follow Percy's clues to unknown deposits. Known materials show their names and colours.",
     "cost": 5,
-    "after": "ventifacts",
+    "after": "lines-in-the-sand",
     "howTo": "Resource scanner fitted. Press G to scan within {range}. Ginny needs a clear line of sight. A faint dotted circle marks an unknown deposit Percy has noticed. Bring back a sample to learn its name. Every deposit it finds shows on the compass for 30 seconds. In the onboard camera, press T near a label to keep it marked.",
     "effects": {
       "scanRange": 100,
@@ -44,7 +44,7 @@
     "part": "scanner",
     "description": "Scan 200 m. With the spectrometer fitted, spot unfamiliar deposits without waiting for a clue. The stronger signal draws a little power.",
     "cost": 40,
-    "after": "shore-hill",
+    "after": "the-lakes-edge",
     "software": true,
     "howTo": "Long-range scanner fitted. Press G to scan within {range}. The onboard camera (C) outlines known deposits. Fit a spectrometer to pick up unfamiliar patches too.",
     "effects": {
@@ -71,7 +71,7 @@
     "part": "sampleBox",
     "description": "Carries 4 samples each trip.",
     "cost": 45,
-    "after": "the-gate",
+    "after": "the-canyon-mouth",
     "effects": {
       "massKg": 0.01,
       "carryCapacity": 4,
@@ -88,7 +88,7 @@
     "part": "camera",
     "description": "Zooms to 4×, so mission photos count from 4 times as far away.",
     "cost": 15,
-    "after": "spherule-patch",
+    "after": "black-beads",
     "effects": {
       "maxZoom": 4,
       "massKg": 0.005
@@ -103,7 +103,7 @@
     "part": "spectrometer",
     "description": "Reads what a rock is made of: land beside it and press P.",
     "cost": 45,
-    "after": "quarry-floor",
+    "after": "the-oldest-mud",
     "effects": {
       "spectrometer": 1,
       "massKg": 0.02
@@ -115,7 +115,7 @@
     "part": "flashlight",
     "description": "Press L to light the ground. Needed in caves and at night.",
     "cost": 40,
-    "after": "percy-stair",
+    "after": "percy-on-the-ramp",
     "effects": {
       "landingLight": 1,
       "massKg": 0.01
@@ -130,7 +130,7 @@
     "part": "radar",
     "description": "The radar switches on automatically when Ginny flies low and slow. Ice shows as a bright band and hollows as dark arches.",
     "cost": 80,
-    "after": "sinter-texture",
+    "after": "the-hot-springs",
     "effects": {
       "radar": 1,
       "massKg": 0.03
@@ -143,7 +143,7 @@
     "description": "Hold B to lower a load on a 12 m line. Let go to wind it in.",
     "howTo": "Park on Percy's pad to load the hook. In flight, hold B to lower the cargo and release to reel it in. Fly smoothly to keep the load steady.",
     "cost": 35,
-    "after": "ripples",
+    "after": "dark-dunes",
     "effects": {
       "winch": 1,
       "massKg": 0.015
@@ -158,7 +158,7 @@
     "part": "battery",
     "description": "Adds 5 Wh, half as much again as the stock battery. A basalt fibre case holds spare cells from Earth.",
     "cost": 25,
-    "after": "basalt-sand",
+    "after": "black-sand",
     "effects": {
       "capacityWh": 5,
       "massKg": 0.015
@@ -173,7 +173,7 @@
     "part": "battery",
     "description": "Adds 10 Wh. Percy uses purified water to coat the electrodes and dries them before assembly.",
     "cost": 260,
-    "after": "dim-eye",
+    "after": "under-the-skylights",
     "effects": {
       "capacityWh": 10,
       "massKg": 0.04
@@ -189,7 +189,7 @@
     "part": "solar",
     "description": "Adds 8 W of solar power, for charging far from Percy. Percy packed spare cells, and impact glass makes their cover. The bigger panel catches more air.",
     "cost": 35,
-    "after": "spherule-patch",
+    "after": "black-beads",
     "effects": {
       "panelPeakWatts": 8,
       "massKg": 0.008,
@@ -206,7 +206,7 @@
     "part": "solar",
     "description": "Silica protects stacked cells from Earth. Adds 16 W for three times the stock panel power with Wider cells.",
     "cost": 150,
-    "after": "sinter-texture",
+    "after": "the-hot-springs",
     "effects": {
       "panelPeakWatts": 16,
       "massKg": 0.01
@@ -221,7 +221,7 @@
     "part": "chargeLink",
     "description": "Percy charges Ginny four times as fast on the pad.",
     "cost": 80,
-    "after": "delta-front",
+    "after": "the-old-delta",
     "effects": {
       "percyChargeWatts": 30,
       "massKg": 0.01
@@ -237,7 +237,7 @@
     "part": "rotors",
     "description": "Polished basalt composite blades, set steeper, give 22% more thrust and cut hover power by 18%.",
     "cost": 50,
-    "after": "butte-lookout",
+    "after": "the-view-from-the-butte",
     "effects": {
       "hoverPowerScale": 0.82,
       "thrustScale": 1.22,
@@ -254,7 +254,7 @@
     "part": "rotors",
     "description": "12% more thrust for 15% less hover power, for a little more weight.",
     "cost": 100,
-    "after": "stair-scout",
+    "after": "a-way-up",
     "effects": {
       "hoverPowerScale": 0.85,
       "thrustScale": 1.12,
@@ -271,7 +271,7 @@
     "part": "rotors",
     "description": "Glass and basalt fibres on magnesium hubs give 15% more thrust for 15% less hover power. The broad blades catch more wind.",
     "cost": 210,
-    "after": "olivine-sand",
+    "after": "green-sand",
     "effects": {
       "thrustScale": 1.15,
       "hoverPowerScale": 0.85,
@@ -291,7 +291,7 @@
     "description": "Hold J or the right mouse button for 5 s of extra power. It drains the battery fast.",
     "howTo": "In flight, hold J or the right mouse button to boost. Ginny climbs hard, or speeds up with the stick held. After a full burst the motors cool for 15 s.",
     "cost": 80,
-    "after": "meteorite",
+    "after": "a-new-crater",
     "effects": {
       "boostSeconds": 5,
       "massKg": 0.02
@@ -306,7 +306,7 @@
     "part": "fairing",
     "description": "Cuts drag by 28%: a higher top speed for the same power. The thin shell is woven from basalt fibre.",
     "cost": 25,
-    "after": "route-bend",
+    "after": "scout-percys-path",
     "effects": {
       "dragScale": 0.72,
       "massKg": 0.01
@@ -321,7 +321,7 @@
     "part": "gyro",
     "description": "A spinning flywheel cuts wind drift by more than half. Its motor draws a little power.",
     "cost": 35,
-    "after": "wall-strata",
+    "after": "the-crater-wall",
     "effects": {
       "windScale": 0.4,
       "massKg": 0.02,
@@ -337,7 +337,7 @@
     "part": "legs",
     "description": "Raises the safe landing speed from 3 to 7 m/s, and wide pads stop a sideways slide.",
     "cost": 30,
-    "after": "float-rock",
+    "after": "the-black-boulder",
     "effects": {
       "landingSpeed": 7,
       "legStrengthScale": 1.3,
@@ -356,7 +356,7 @@
     "part": "antenna",
     "description": "Extends radio range by 1,250 m, so files can be sent from much further out.",
     "cost": 20,
-    "after": "butte-lookout",
+    "after": "the-view-from-the-butte",
     "effects": {
       "radioRangeMetres": 1250,
       "linkFalloffScale": 6,
@@ -373,7 +373,7 @@
     "part": "antenna",
     "description": "Triples file speed and keeps the link fast further out. It draws a little power in flight.",
     "cost": 50,
-    "after": "canyon-section",
+    "after": "the-river-layer-by-layer",
     "effects": {
       "linkRateScale": 3,
       "linkFalloffScale": 2,

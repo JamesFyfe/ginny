@@ -41,7 +41,7 @@ function openAt(id: string, owned = ['radar-1']): Campaign {
 const traced = missions.flatMap((def) =>
   def.shots.flatMap((shot, index) => (shot.work?.kind === 'trace' ? [{ def, index, shot, work: shot.work, survey: surveyById(shot.work.survey)! }] : [])),
 )
-const [polygons, tube, foothills] = ['polygons', 'dim-eye', 'foothills-scout'].map((id) => traced.find((item) => item.def.id === id)!)
+const [polygons, tube, foothills] = ['cracked-ground', 'under-the-skylights', 'through-the-lava'].map((id) => traced.find((item) => item.def.id === id)!)
 
 const taken = (campaign: Campaign, id: string) => campaign.missions.find((state) => state.id === id)!.taken
 const stationsOf = (campaign: Campaign, survey: Survey) => campaign.surveys?.[survey.def.id]?.stations ?? []
@@ -117,7 +117,7 @@ describe('what is under the ground', () => {
 
 describe('the surveys', () => {
   it('has one for every trace step, and a step for every one', () => {
-    expect(traced.map((item) => item.def.id)).toEqual(['polygons', 'dim-eye', 'foothills-scout'])
+    expect(traced.map((item) => item.def.id)).toEqual(['cracked-ground', 'under-the-skylights', 'through-the-lava'])
     expect(traced.map((item) => item.survey)).toEqual([...surveys])
     for (const { def, shot } of traced) {
       expect(def.upgrades, def.id).toContain('radar-1')
@@ -187,14 +187,14 @@ describe('reading a survey', () => {
   const station = polygons.survey.stations[4]
 
   it('reads a station flown over low and slow, and keeps it', () => {
-    const read = over(openAt('polygons'), station)
+    const read = over(openAt('cracked-ground'), station)
     expect(stationsOf(read, polygons.survey)).toEqual([4])
-    expect(workDone(read, 'polygons', 0)).toBeGreaterThan(0)
+    expect(workDone(read, 'cracked-ground', 0)).toBeGreaterThan(0)
     expect(stationsOf(over(read, { x: station.x + 60, z: station.z }), polygons.survey)).toEqual([4])
   })
 
   it('reads nothing too high, too low, too fast, too far off, on the ground or without the radar', () => {
-    const board = openAt('polygons')
+    const board = openAt('cracked-ground')
     const none = (campaign: Campaign) => expect(stationsOf(campaign, polygons.survey)).toEqual([])
     none(over(board, station, { agl: 21 }))
     none(over(board, station, { agl: 2.5 }))
@@ -202,8 +202,8 @@ describe('reading a survey', () => {
     none(over(board, station, { speed: 14 }))
     none(over(board, { x: station.x * 2 - sites.polygons.x, z: station.z * 2 - sites.polygons.z }))
     none(over(board, station, { airborne: false, grounded: true }))
-    none(over(openAt('polygons', []), station))
-    none(over(openAt('olivine-sand'), station))
+    none(over(openAt('cracked-ground', []), station))
+    none(over(openAt('green-sand'), station))
     expect(stationsOf(over(board, station, { agl: 20, speed: 8.9 }), polygons.survey)).toHaveLength(1)
   })
 
@@ -224,8 +224,8 @@ describe('reading a survey', () => {
     expect(radarStand(at.x, at.z, 5)).toEqual({ inside: true, height: 5 })
     expect(radarStand(at.x, at.z, onTop).inside).toBe(false)
     expect(radarStand(at.x, at.z, onTop).height).toBeCloseTo(5)
-    expect(stationsOf(over(openAt('dim-eye'), at, { agl: onTop }), tube.survey)).toEqual([])
-    expect(stationsOf(over(openAt('dim-eye'), at, { agl: 5 }), tube.survey)).toHaveLength(1)
+    expect(stationsOf(over(openAt('under-the-skylights'), at, { agl: onTop }), tube.survey)).toEqual([])
+    expect(stationsOf(over(openAt('under-the-skylights'), at, { agl: 5 }), tube.survey)).toHaveLength(1)
   })
 
   it('runs only near the survey, and not from high up', () => {
@@ -236,7 +236,7 @@ describe('reading a survey', () => {
     expect(radarRuns(survey, start.x - 80, start.z, { inside: false, height: 8 })).toBe(false)
   })
 
-  it.each(['polygons', 'dim-eye', 'foothills-scout'])('finishes %s at its share, with one file to send', (id) => {
+  it.each(['cracked-ground', 'under-the-skylights', 'through-the-lava'])('finishes %s at its share, with one file to send', (id) => {
     const { def, index, survey, work } = traced.find((item) => item.def.id === id)!
     const flown = doWork(openAt(id), def, index)
     expect(taken(flown, id)).toEqual([index])
@@ -253,18 +253,18 @@ describe('reading a survey', () => {
 
   it('takes no press of P for it', () => {
     const shutter = { x: station.x, z: station.z, yaw: 0, agl: 8, airborne: true, grounded: false, crashed: false, rover: { x: 0, z: 0 } }
-    const pressed = takePhoto(openAt('polygons'), shutter)
-    expect(taken(pressed, 'polygons')).toEqual([])
+    const pressed = takePhoto(openAt('cracked-ground'), shutter)
+    expect(taken(pressed, 'cracked-ground')).toEqual([])
     expect(pressed.files).toEqual([])
   })
 
   it('keeps what is read through a save, and gives it back after a crash', () => {
-    const board = openAt('foothills-scout')
+    const board = openAt('through-the-lava')
     const resume = cloneCampaign(over(board, foothills.survey.stations[0]))
     const further = over(resume, foothills.survey.stations[1])
     const back = campaignFromSave(JSON.parse(JSON.stringify(saveFromCampaign(further))))
     expect(back.surveys).toEqual(further.surveys)
-    expect(workDone(back, 'foothills-scout', 0)).toBe(workDone(further, 'foothills-scout', 0))
+    expect(workDone(back, 'through-the-lava', 0)).toBe(workDone(further, 'through-the-lava', 0))
     expect(stationsOf(resume, foothills.survey)).toEqual([0])
     // And it goes on from there.
     expect(stationsOf(over(back, foothills.survey.stations[2]), foothills.survey)).toHaveLength(3)
@@ -281,25 +281,25 @@ describe('reading a survey', () => {
       return campaignFromSave({ ...saved, work: undefined, surveys: undefined })
     }
     // On the board and not begun: the survey is still to fly.
-    const fresh = older('polygons', { status: 'available' }, [])
-    expect(taken(fresh, 'polygons')).toEqual([])
+    const fresh = older('cracked-ground', { status: 'available' }, [])
+    expect(taken(fresh, 'cracked-ground')).toEqual([])
     expect(stationsOf(over(fresh, station), polygons.survey)).toHaveLength(1)
     // The old radar press counts for the survey; the drilling is still open.
-    const pressed = older('dim-eye', { status: 'active', taken: [0] }, ['reading-dim-eye-0'])
-    expect(taken(pressed, 'dim-eye')).toEqual([0])
-    expect(pressed.missions.find((state) => state.id === 'dim-eye')!.status).toBe('active')
+    const pressed = older('under-the-skylights', { status: 'active', taken: [0] }, ['reading-dim-eye-0'])
+    expect(taken(pressed, 'under-the-skylights')).toEqual([0])
+    expect(pressed.missions.find((state) => state.id === 'under-the-skylights')!.status).toBe('active')
     // Two photos have become one survey: one taken is enough, and it sends.
     for (const photos of [[0], [0, 1]]) {
-      const half = older('foothills-scout', { status: photos.length > 1 ? 'captured' : 'active', taken: photos }, photos.map((i) => `photo-foothills-scout-${i}`))
-      expect(taken(half, 'foothills-scout')).toEqual([0])
-      expect(half.missions.find((state) => state.id === 'foothills-scout')!.status).toBe('captured')
+      const half = older('through-the-lava', { status: photos.length > 1 ? 'captured' : 'active', taken: photos }, photos.map((i) => `photo-foothills-scout-${i}`))
+      expect(taken(half, 'through-the-lava')).toEqual([0])
+      expect(half.missions.find((state) => state.id === 'through-the-lava')!.status).toBe('captured')
       expect(half.outbound).toHaveLength(photos.length)
     }
     // Only the last one: nothing to keep, and the survey is open.
-    const last = older('foothills-scout', { status: 'active', taken: [1] }, ['photo-foothills-scout-1'])
-    expect(taken(last, 'foothills-scout')).toEqual([])
-    const flown = doWork(last, missionById(missions, 'foothills-scout')!, 0)
-    expect(taken(flown, 'foothills-scout')).toEqual([0])
+    const last = older('through-the-lava', { status: 'active', taken: [1] }, ['photo-foothills-scout-1'])
+    expect(taken(last, 'through-the-lava')).toEqual([])
+    const flown = doWork(last, missionById(missions, 'through-the-lava')!, 0)
+    expect(taken(flown, 'through-the-lava')).toEqual([0])
   })
 
   it('forgets stations a changed survey no longer has', () => {

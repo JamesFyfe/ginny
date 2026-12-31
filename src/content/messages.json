@@ -1,7 +1,7 @@
 [
   {
     "id": "lake-named",
-    "on": { "kind": "mission-complete", "id": "shore-hill" },
+    "on": { "kind": "mission-complete", "id": "the-lakes-edge" },
     "text": "How far did the lake reach? If we find where the river met it, we can work out how much water once covered our landing site."
   },
   {
@@ -11,12 +11,12 @@
   },
   {
     "id": "the-delta",
-    "on": { "kind": "mission-complete", "id": "delta-front" },
+    "on": { "kind": "mission-complete", "id": "the-old-delta" },
     "text": "We can now trace the river from the canyon to the lake. How long did it flow?"
   },
   {
     "id": "canyon-beds",
-    "on": { "kind": "mission-complete", "id": "canyon-section" },
+    "on": { "kind": "mission-complete", "id": "the-river-layer-by-layer" },
     "text": "We've counted more than three hundred floods in that wall."
   },
   {
@@ -36,7 +36,7 @@
   },
   {
     "id": "tube-cleaner",
-    "on": { "kind": "mission-complete", "id": "dim-eye" },
+    "on": { "kind": "mission-complete", "id": "under-the-skylights" },
     "text": "The tone comes through more clearly underground. We can hear it even with the rotors running."
   },
   {

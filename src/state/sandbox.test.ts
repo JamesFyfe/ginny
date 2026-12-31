@@ -11,7 +11,7 @@ describe('sandbox mode', () => {
   afterEach(() => useSandbox.setState({ on: false }))
 
   it('fits an upgrade for no Insight and no materials', () => {
-    const poor = { ...jumpToMission(createCampaign(), 'shore-hill'), insight: 0, store: { clay: 1 } }
+    const poor = { ...jumpToMission(createCampaign(), 'the-lakes-edge'), insight: 0, store: { clay: 1 } }
     useCampaign.setState({ live: poor })
     useCampaign.getState().buy('fairing-1')
     expect(useCampaign.getState().sleep).toBeNull()
@@ -23,18 +23,18 @@ describe('sandbox mode', () => {
   })
 
   it('does not hold a free part back for the tool the next mission needs', () => {
-    const start = { ...jumpToMission(createCampaign(), 'spherule-patch'), owned: [], insight: 500, store: {} }
+    const start = { ...jumpToMission(createCampaign(), 'black-beads'), owned: [], insight: 500, store: {} }
     expect(buyCheck(start, 'battery-pack')).toBe('tool-first')
     expect(buyCheck(start, 'battery-pack', freeUpgrades)).toBe('ok')
   })
 
   it('jumps only in the sandbox, saves it, and opens no debriefs', () => {
     const before = useCampaign.getState()
-    before.jumpTo('shore-hill')
+    before.jumpTo('the-lakes-edge')
     expect(useCampaign.getState().live).toBe(before.live)
 
     useSandbox.setState({ on: true })
-    before.jumpTo('shore-hill')
+    before.jumpTo('the-lakes-edge')
     const { live, jumps, savePoint, flightStart } = useCampaign.getState()
     expect(jumps).toBe(before.jumps + 1)
     expect(live.debriefs).toEqual([])

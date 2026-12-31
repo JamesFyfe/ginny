@@ -32,8 +32,8 @@ import { marsHourSeconds } from './time.ts'
 import { workDone } from './work.ts'
 
 const noon = 12 * marsHourSeconds(timeTuning)
-const boulder = missionById(missions, 'float-rock')!
-const floor = missionById(missions, 'quarry-floor')!
+const boulder = missionById(missions, 'the-black-boulder')!
+const floor = missionById(missions, 'the-oldest-mud')!
 const cameras = missionById(missions, 'dusty-cameras')!
 const rock = siteById('float-rock')!
 const percy = { x: 0, z: 0 }
@@ -118,28 +118,28 @@ describe('how fast the wash clears', () => {
 
 describe('clearing dust in the campaign', () => {
   it('grows while she hovers, stops when she leaves or climbs, and never falls', () => {
-    const start = upTo('float-rock')
+    const start = upTo('the-black-boulder')
     expect(clearingNow(start, hover(beside.x, beside.z, 2))).toBeGreaterThan(0)
     const some = play(start, 4, flying(beside, 2))
-    const seconds = workDone(some, 'float-rock', 0)
+    const seconds = workDone(some, 'the-black-boulder', 0)
     expect(seconds).toBeGreaterThan(3)
     expect(seconds).toBeLessThan(4)
     expect(some.panelDust).toBeGreaterThan(start.panelDust)
     for (const tick of [flying({ x: rock.x + 30, z: rock.z }, 2), flying(beside, 9), flying(beside, 0.5), flying(beside, 0, { airborne: false, grounded: true, rotorSpeed: 0 })]) {
       const after = play(some, 3, tick)
-      expect(workDone(after, 'float-rock', 0)).toBe(seconds)
-      expect(stateOf(after, 'float-rock').taken).toEqual([])
+      expect(workDone(after, 'the-black-boulder', 0)).toBe(seconds)
+      expect(stateOf(after, 'the-black-boulder').taken).toEqual([])
     }
   })
 
   it('finishes the step with no file, then wants the photo, which completes the mission', () => {
-    const cleared = play(upTo('float-rock'), 14, flying(beside, 2))
-    const state = stateOf(cleared, 'float-rock')
+    const cleared = play(upTo('the-black-boulder'), 14, flying(beside, 2))
+    const state = stateOf(cleared, 'the-black-boulder')
     expect(state).toMatchObject({ status: 'active', taken: [0] })
     expect(cleared.files).toEqual([])
     expect(openShots(boulder, state)).toEqual([1])
     expect(clearingNow(cleared, hover(beside.x, beside.z, 2))).toBe(0)
-    expect(clearedShare(cleared, boulder.shots[0], 'float-rock', 0)).toBe(1)
+    expect(clearedShare(cleared, boulder.shots[0], 'the-black-boulder', 0)).toBe(1)
     const eye = { x: rock.x + 5, y: terrainHeight(rock.x + 5, rock.z, terrainTuning) + 2, z: rock.z }
     const drop = terrainHeight(rock.x, rock.z, terrainTuning) + 1.2 - eye.y
     const length = Math.hypot(5, drop)
@@ -148,21 +148,21 @@ describe('clearing dust in the campaign', () => {
       view: { ...eye, dx: -5 / length, dy: drop / length, dz: 0 },
     }
     const shot = takePhoto(cleared, ctx)
-    expect(stateOf(shot, 'float-rock').status).toBe('captured')
+    expect(stateOf(shot, 'the-black-boulder').status).toBe('captured')
     // The same picture taken before the sand was gone does not count for it.
     const early = photoRecord('p', ctx, 0, 1)
     expect(savedPhotoFor(boulder, state, 1, [early])).toBeUndefined()
-    expect(stateOf(waitSeconds(shot, 3600, 4), 'float-rock').status).toBe('complete')
+    expect(stateOf(waitSeconds(shot, 3600, 4), 'the-black-boulder').status).toBe('complete')
   })
 
   it('comes back from a save as far along as it was', () => {
-    const some = play(upTo('quarry-floor'), 5, flying(siteById('quarry-floor')!, 2))
-    const share = clearedShare(some, floor.shots[0], 'quarry-floor', 0)
+    const some = play(upTo('the-oldest-mud'), 5, flying(siteById('quarry-floor')!, 2))
+    const share = clearedShare(some, floor.shots[0], 'the-oldest-mud', 0)
     expect(share).toBeGreaterThan(0.2)
     const loaded = campaignFromSave(JSON.parse(JSON.stringify(saveFromCampaign(some))))
-    expect(clearedShare(loaded, floor.shots[0], 'quarry-floor', 0)).toBeCloseTo(share)
+    expect(clearedShare(loaded, floor.shots[0], 'the-oldest-mud', 0)).toBeCloseTo(share)
     const done = play(loaded, 14, flying(siteById('quarry-floor')!, 2))
-    expect(stateOf(done, 'quarry-floor').taken).toEqual([0])
+    expect(stateOf(done, 'the-oldest-mud').taken).toEqual([0])
   })
 
   it('loads an older save part way through these missions, from when they had one step', () => {
@@ -189,8 +189,8 @@ describe('clearing dust in the campaign', () => {
       expect(done.insight).toBe(loaded.insight + def.insight + (file ? 0 : sampleInsight(0)))
     }
     // On the board and not started: it starts with the clearing.
-    const waiting = campaignFromSave(JSON.parse(JSON.stringify(saveFromCampaign(upTo('float-rock')))))
-    expect(openShots(boulder, stateOf(waiting, 'float-rock'))).toEqual([0])
+    const waiting = campaignFromSave(JSON.parse(JSON.stringify(saveFromCampaign(upTo('the-black-boulder')))))
+    expect(openShots(boulder, stateOf(waiting, 'the-black-boulder'))).toEqual([0])
   })
 })
 
@@ -205,8 +205,8 @@ describe('the dust the scene draws', () => {
   })
 
   it('is there from the start, and gone for good once its mission is done', () => {
-    expect(clearedShare(createCampaign(), boulder.shots[0], 'float-rock', 0)).toBe(0)
-    expect(clearedShare(upTo('quarry-floor'), boulder.shots[0], 'float-rock', 0)).toBe(1)
+    expect(clearedShare(createCampaign(), boulder.shots[0], 'the-black-boulder', 0)).toBe(0)
+    expect(clearedShare(upTo('the-oldest-mud'), boulder.shots[0], 'the-black-boulder', 0)).toBe(1)
   })
 })
 
@@ -215,7 +215,7 @@ describe('dusty cameras', () => {
   const whole = stormTuning.leadSeconds + stormTuning.blowSeconds
   /** Percy off on the leg after the hills with nothing holding it, and the first storm sighted. */
   const driving = (over: Partial<Campaign> = {}): Campaign => {
-    const at = upTo('wall-strata')
+    const at = upTo('the-crater-wall')
     const d = roverRoute.stopDistances
     const distance = d[2] + 60
     return callStorm({
@@ -290,7 +290,7 @@ describe('dusty cameras', () => {
 
   it('waits for Percy to be free of the ramp, saved and all, then holds it there', () => {
     const ramp = roverRoute.urgent.find((item) => item.find === 'stuck-stair')!
-    const base = upTo('the-gate')
+    const base = upTo('the-canyon-mouth')
     const caught = callStorm(
       refreshMissions({ ...base, finds: [...base.finds, 'stuck-stair'], rover: { ...base.rover, distance: ramp.distance, stuck: 'stuck-stair' } }),
     )
@@ -298,7 +298,7 @@ describe('dusty cameras', () => {
     expect(passed.rover.stuck).toBe('stuck-stair')
     expect(passed.finds).not.toContain('dusty-cameras')
     const loaded = campaignFromSave(JSON.parse(JSON.stringify(saveFromCampaign(passed))))
-    const freed = play(completeMissionNow(loaded, 'stuck-stair'), 0.5, parked)
+    const freed = play(completeMissionNow(loaded, 'stuck-on-the-ramp'), 0.5, parked)
     expect(freed.rover.stuck).toBe('dusty-cameras')
     expect(freed.storms?.dusted).toBeUndefined()
     expect(completeMissionNow(freed, 'dusty-cameras').rover.stuck).toBeUndefined()
@@ -323,12 +323,12 @@ describe('dusty cameras', () => {
   })
 
   it('leaves an older save with a storm behind it alone', () => {
-    const at = upTo('ripples')
+    const at = upTo('dark-dunes')
     const loaded = campaignFromSave(JSON.parse(JSON.stringify(saveFromCampaign({ ...at, storms: { count: 1, wait: 4000, at: null, fromDeg: 0 } }))))
     expect(play(loaded, 5, parked).rover.stuck).toBeUndefined()
   })
 
-  it.each(['the-climb', 'summit-panorama'])('still lets Percy finish the drive when it happens at %s', (id) => {
+  it.each(['the-climb', 'the-way-we-came'])('still lets Percy finish the drive when it happens at %s', (id) => {
     const at = upTo(id)
     const passed = play(callStorm(at), whole + 1, parked)
     expect(passed.rover.stuck).toBe('dusty-cameras')

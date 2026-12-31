@@ -63,7 +63,7 @@ describe('content files', () => {
   })
 
   it('keeps the chain linear so only one non-urgent mission can open', () => {
-    expect(chain[0]?.id).toBe('test-flight')
+    expect(chain[0]?.id).toBe('check-on-percy')
     expect(chain[0]?.requires).toEqual([])
     for (let i = 1; i < chain.length; i += 1) {
       expect(chain[i]?.requires, chain[i]?.id).toEqual([chain[i - 1]!.id])
@@ -156,17 +156,17 @@ describe('The main path', () => {
   it('teaches every material through the chain or a mission that waits, including hematite before the first required drill', () => {
     for (const id of materialIds) {
       if (id === 'meteoric-iron') {
-        expect(byId.get('float-rock')?.learned).toMatch(/meteoric iron/i)
+        expect(byId.get('the-black-boulder')?.learned).toMatch(/meteoric iron/i)
         continue
       }
       if (id === 'sulfur') {
-        expect(byId.get('sinter-texture')?.learned).toMatch(/sulfur|yellow/i)
+        expect(byId.get('the-hot-springs')?.learned).toMatch(/sulfur|yellow/i)
         continue
       }
       const teacher = defs.filter((def) => !def.urgent || def.urgent === 'lasting').find((def) => def.sample?.material === id)
       if (!teacher) throw new Error(`No mission teaches ${id}`)
     }
-    expect(chain.findIndex((def) => def.id === 'hematite-nodules')).toBeLessThan(
+    expect(chain.findIndex((def) => def.id === 'martian-blueberries')).toBeLessThan(
       chain.findIndex((def) => def.upgrades.includes('sampler-1')),
     )
   })
@@ -256,7 +256,7 @@ describe('The main path', () => {
 describe('sample tools', () => {
   it('takes any patch of the material for every sample that is about the material, and names no patch', () => {
     // These four are about the place: a core of the crater floor, the delta and the canyon's shaded mud, and the pool under the fall.
-    const places = ['quarry-floor', 'delta-front', 'alcove-organics', 'narrows']
+    const places = ['the-oldest-mud', 'the-old-delta', 'out-of-the-sun', 'the-dry-waterfall']
     for (const def of chain) {
       for (const shot of def.shots.filter((item) => item.sample)) {
         if (places.includes(def.id)) {
@@ -287,7 +287,7 @@ describe('sample tools', () => {
   })
 
   it('keeps the scoop to loose or soft material: rock and ice need the drill', () => {
-    for (const id of ['float-rock', 'shore-hill', 'delta-front', 'dim-eye', 'sinter-texture', 'alcove-organics', 'quarry-floor']) {
+    for (const id of ['the-black-boulder', 'the-lakes-edge', 'the-old-delta', 'under-the-skylights', 'the-hot-springs', 'out-of-the-sun', 'the-oldest-mud']) {
       expect(byId.get(id)?.shots.some((shot) => shot.sample === 'scoop'), id).toBe(false)
     }
   })
@@ -345,7 +345,7 @@ describe('urgent missions', () => {
       if (def.urgent === 'fleeting') expect(def.lifeSols, def.id).toBeGreaterThan(0)
     }
     expect(byId.get('dust-devil')).toMatchObject({ urgent: 'fleeting', lifeSols: 0.1 })
-    expect(byId.get('stuck-stair')).toMatchObject({ urgent: 'rescue', insight: 0 })
+    expect(byId.get('stuck-on-the-ramp')).toMatchObject({ urgent: 'rescue', insight: 0 })
   })
 })
 

@@ -6,7 +6,7 @@ export const workshopTuning = {
    */
   toolMissionsAhead: 3,
   /** The next upgrade shows beside the mission once this one is complete: the first patch is home. */
-  goalFrom: 'basalt-sand',
+  goalFrom: 'black-sand',
   /** What one unit of a missing material counts for beside Insight, choosing which upgrade is nearest. */
   goalUnitEffort: 8,
   /** The goal's patch shows a small pointer in the world within this distance, m. */

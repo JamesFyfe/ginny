@@ -831,7 +831,7 @@ export function normalizeMissions(
   roverStop = 0,
 ): MissionState[] {
   const byId = new Map(saved.map((state) => [state?.id, state]))
-  const legacy = !byId.has('land-on-pad')
+  const legacy = !byId.has('percys-pad')
   let passed = -1
   let firstSaved = true
   for (const [i, def] of defs.entries()) {
@@ -860,7 +860,7 @@ export function normalizeMissions(
     if (status !== 'available' && Array.isArray(found?.taken)) {
       for (let index of found.taken) {
         // These surveys used to require two photos before the sample.
-        if (legacy && (def.id === 'rounded-pebbles' || def.id === 'ripples') && index > 0) {
+        if (legacy && (def.id === 'rounded-pebbles' || def.id === 'dark-dunes') && index > 0) {
           if (index === 1) continue
           index -= 1
         }
@@ -882,7 +882,7 @@ export function normalizeMissions(
 }
 
 /** Scout Percy's path now comes before the bead sample; it used to come after. */
-const reordered = { mission: 'route-bend', cameBefore: 'spherule-patch' } as const
+const reordered = { mission: 'scout-percys-path', cameBefore: 'black-beads' } as const
 
 /**
  * The mission a save from before the reorder still has to do, though the one after it is

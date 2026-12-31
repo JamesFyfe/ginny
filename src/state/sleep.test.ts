@@ -74,7 +74,7 @@ describe('the sleep fast-forward', () => {
 })
 
 describe('fitting an upgrade', () => {
-  const rich = { ...createCampaign(), absSeconds: 11 * hr, insight: 9999, owned: ['scoop-1'], store: { 'basalt-sand': 2 }, missions: createCampaign().missions.map((state) => (state.id === 'basalt-sand' ? { ...state, status: 'complete' as const } : state)) }
+  const rich = { ...createCampaign(), absSeconds: 11 * hr, insight: 9999, owned: ['scoop-1'], store: { 'basalt-sand': 2 }, missions: createCampaign().missions.map((state) => (state.id === 'black-sand' ? { ...state, status: 'complete' as const } : state)) }
 
   function buy() {
     start(rich)
@@ -101,7 +101,7 @@ describe('fitting an upgrade', () => {
   })
   it('sends software over the radio in about the same time, with Percy driving on', () => {
     // Percy is on its way to the first mission of the drive.
-    const first = rich.missions.findIndex((state) => state.id === 'ventifacts')
+    const first = rich.missions.findIndex((state) => state.id === 'lines-in-the-sand')
     const missions = rich.missions.map((state, i) => ({ ...state, status: i < first ? ('complete' as const) : i === first ? ('available' as const) : state.status }))
     start({ ...rich, missions })
     const before = useCampaign.getState().live

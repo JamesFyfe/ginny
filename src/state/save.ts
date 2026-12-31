@@ -23,6 +23,7 @@ import type { MeteoriteState } from '../game/meteorite.ts'
 import type { StormState } from '../game/storm.ts'
 import type { MissionState } from '../game/mission.ts'
 import { roverRoute, soundSpawn, type RoverState } from '../game/rover.ts'
+import { withCurrentMissionIds } from './missionIds.ts'
 
 export type SaveState = {
   schemaVersion: typeof saveConfig.schemaVersion
@@ -214,15 +215,20 @@ function isSaveState(value: unknown): value is SaveState {
   )
 }
 
+/** A stored save as this version has it, or null when it is too old or not one. */
+function upgraded(stored: unknown, version: number | undefined): SaveState | null {
+  if (!isSaveState(stored)) return null
+  if (version === saveConfig.schemaVersion) return stored
+  if (version === 4) return { ...withCurrentMissionIds(stored), schemaVersion: saveConfig.schemaVersion }
+  return null
+}
+
 export const useSave = create<SaveState>()(
   persist(freshSave, {
     name: saveConfig.key,
     version: saveConfig.schemaVersion,
     storage,
-    migrate: (persisted, version) => {
-      if (version === saveConfig.schemaVersion && isSaveState(persisted)) return persisted
-      return freshSave()
-    },
+    migrate: (persisted, version) => upgraded(persisted, version) ?? freshSave(),
     merge: (persisted, current) => (isSaveState(persisted) ? { ...current, ...onCurrentRoute(persisted) } : current),
     onRehydrateStorage: () => (state) => {
       if (!state || !isSaveState(state)) return
@@ -270,11 +276,12 @@ export function readResume(): ResumePoint | null {
   try {
     const text = rawStorage().getItem(saveConfig.resumeKey)
     if (!text) return null
-    const point = JSON.parse(text) as Partial<ResumePoint>
-    if (point.schemaVersion !== saveConfig.schemaVersion || !isSaveState(point.state)) return null
+    const point = JSON.parse(text) as { schemaVersion?: number; state?: unknown; craft?: ResumePose }
+    const state = upgraded(point.state, point.schemaVersion)
+    if (!state) return null
     const craft = soundSpawn(point.craft)
     if (!craft) return null
-    return { ...point, craft, state: onCurrentRoute(point.state) } as ResumePoint
+    return { schemaVersion: saveConfig.schemaVersion, craft, state: onCurrentRoute(state) }
   } catch {
     return null
   }

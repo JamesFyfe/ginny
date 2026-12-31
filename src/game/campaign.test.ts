@@ -47,9 +47,9 @@ const tick = (dt: number, drawWatts = 0, roverDistance = 0) => ({ dt, drawWatts,
 /** Content and tuning values read at run time, so retuning a mission or the radio does not break these. */
 const mission = (id: string) => missionDefs.find((def) => def.id === id)!
 const base = (id: string) => mission(id).insight
-const testShot = mission('test-flight').shots[0]!
-const trackShot = mission('ventifacts').shots[0]!
-const padToTracks = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad']
+const testShot = mission('check-on-percy').shots[0]!
+const trackShot = mission('lines-in-the-sand').shots[0]!
+const padToTracks = ['check-on-percy', 'first-hop', 'land-on-the-hill', 'percys-pad']
 /** Seconds to send one file of the given size beside the rover, plus a margin. */
 const sendSeconds = (bytes: number) => Math.ceil(bytes / linkBytesPerSecond(0, radioTuning)) + 1
 
@@ -111,7 +111,7 @@ describe('test flight loop', () => {
     expect(campaign.insight).toBe(0)
     expect(formatClockSol(campaign.absSeconds)).toBe('Sol 1')
     expect(campaign.missions[0]).toEqual({
-      id: 'test-flight',
+      id: 'check-on-percy',
       status: 'available',
       taken: [],
       availableAt: campaign.absSeconds,
@@ -146,13 +146,13 @@ describe('test flight loop', () => {
     expect(takePhoto(shot, fromGround()).files).toHaveLength(1)
 
     const done = stepCampaign(shot, tick(sendSeconds(testShot.bytes)))
-    expect(done.insight).toBe(base('test-flight'))
+    expect(done.insight).toBe(base('check-on-percy'))
     // Everything the test flight opens is on the board straight away.
     // What it opens shows on the board, tagged New; the notice is the award alone.
-    expect(done.notice).toMatch(new RegExp(`^Check on Percy complete\\. Insight \\+${base('test-flight')}`))
+    expect(done.notice).toMatch(new RegExp(`^Check on Percy complete\\. Insight \\+${base('check-on-percy')}`))
     expect(done.missions[0]?.status).toBe('complete')
-    expect(status(done, 'five-metre-hop')).toBe('available')
-    expect(status(done, 'first-hop')).toBe('locked')
+    expect(status(done, 'first-hop')).toBe('available')
+    expect(status(done, 'land-on-the-hill')).toBe('locked')
     expect(status(done, 'rover-portrait')).toBeUndefined()
     expect(done.files).toEqual([])
     expect(done.outbound).toEqual([])
@@ -174,13 +174,13 @@ describe('test flight loop', () => {
       tick(sendSeconds(testShot.bytes)),
     )
     expect(clockAt(late.absSeconds, timeTuning).sol).toBe(3)
-    expect(late.insight).toBe(base('test-flight'))
-    expect(late.notice).toMatch(new RegExp(`^Check on Percy complete\\. Insight \\+${base('test-flight')}\\.`))
+    expect(late.insight).toBe(base('check-on-percy'))
+    expect(late.notice).toMatch(new RegExp(`^Check on Percy complete\\. Insight \\+${base('check-on-percy')}\\.`))
   })
 
   it('completes the first hop: reach 5 m, then land on the ground, not the pad', () => {
-    const opened = withComplete(createCampaign(), ['test-flight'])
-    const hop = (state: Campaign) => state.missions.find((mission) => mission.id === 'five-metre-hop')?.status
+    const opened = withComplete(createCampaign(), ['check-on-percy'])
+    const hop = (state: Campaign) => state.missions.find((mission) => mission.id === 'first-hop')?.status
     const at = { x: 30, z: 30 }
     // A low hop is not enough.
     const low = stepCampaign(opened, { ...tick(1), airborne: true, agl: 4, craft: { ...at, agl: 4 } })
@@ -193,28 +193,28 @@ describe('test flight loop', () => {
     const landed = stepCampaign(high, { ...tick(1), grounded: true, craft: { ...at, agl: 0 } })
     expect(hop(landed)).toBe('complete')
     expect(landed.outbound).toEqual([])
-    expect(status(landed, 'first-hop')).toBe('available')
+    expect(status(landed, 'land-on-the-hill')).toBe('available')
   })
 
   it('completes landing on the mark inside the circle, with nothing to send', () => {
-    const opened = withComplete(createCampaign(), ['test-flight', 'five-metre-hop'])
+    const opened = withComplete(createCampaign(), ['check-on-percy', 'first-hop'])
     const flag = sites['first-hop']
     const landAt = (dx: number, dz: number) =>
       stepCampaign(opened, { ...tick(1), grounded: true, craft: { x: flag.x + dx, z: flag.z + dz, agl: 0 } })
     const flying = stepCampaign(opened, { ...tick(1), airborne: true, craft: { x: flag.x, z: flag.z, agl: 3 } })
-    expect(flying.missions.find((mission) => mission.id === 'first-hop')?.status).toBe('available')
+    expect(flying.missions.find((mission) => mission.id === 'land-on-the-hill')?.status).toBe('available')
     // The slope and the ground at its foot do not count, though they are as near as the far ends of the top.
     for (const [dx, dz] of [[20, 0], [28, 0], [-20, -12], [0, 32]]) {
-      expect(landAt(dx, dz).missions.find((mission) => mission.id === 'first-hop')?.status, `${dx}, ${dz}`).toBe('available')
+      expect(landAt(dx, dz).missions.find((mission) => mission.id === 'land-on-the-hill')?.status, `${dx}, ${dz}`).toBe('available')
     }
     // The whole top does, end to end.
     for (const [dx, dz] of [[0, 0], [10, -16], [12, 0], [-14, 6], [-12, 22]]) {
-      expect(landAt(dx, dz).missions.find((mission) => mission.id === 'first-hop')?.status, `${dx}, ${dz}`).toBe('complete')
+      expect(landAt(dx, dz).missions.find((mission) => mission.id === 'land-on-the-hill')?.status, `${dx}, ${dz}`).toBe('complete')
     }
     const landed = landAt(5, 0)
-    expect(landed.missions.find((mission) => mission.id === 'first-hop')?.status).toBe('complete')
+    expect(landed.missions.find((mission) => mission.id === 'land-on-the-hill')?.status).toBe('complete')
     expect(landed.outbound).toEqual([])
-    expect(landed.notice).toMatch(new RegExp(`^Land on the hill complete\\. Insight \\+${base('first-hop')}`))
+    expect(landed.notice).toMatch(new RegExp(`^Land on the hill complete\\. Insight \\+${base('land-on-the-hill')}`))
   })
 
   it('holds the link while airborne and resumes it on the ground', () => {
@@ -228,14 +228,14 @@ describe('test flight loop', () => {
 })
 
 describe('missions in general', () => {
-  const tracksReady = () => focusMission(withComplete(createCampaign(), padToTracks), 'ventifacts')
+  const tracksReady = () => focusMission(withComplete(createCampaign(), padToTracks), 'lines-in-the-sand')
   const over = (id: 'tracks-1' | 'tracks-2', back?: number) => trackView(id, back)
 
   it('pays a survey only when the last of its files reaches the rover', () => {
     let campaign = tracksReady()
-    expect(status(campaign, 'ventifacts')).toBe('available')
+    expect(status(campaign, 'lines-in-the-sand')).toBe('available')
     // Either line first.
-    expect(takePhoto(campaign, over('tracks-2')).missions.find((mission) => mission.id === 'ventifacts')?.taken).toEqual([1])
+    expect(takePhoto(campaign, over('tracks-2')).missions.find((mission) => mission.id === 'lines-in-the-sand')?.taken).toEqual([1])
     // Beyond the reach for a subject that size: the hint says why, for the mission it was lined up for.
     const far = takePhoto(campaign, over('tracks-1', 125))
     expect(far.files).toEqual([])
@@ -247,9 +247,9 @@ describe('missions in general', () => {
     campaign = stepCampaign(campaign, tick(sendSeconds(trackShot.bytes)))
     expect(campaign.files).toHaveLength(1)
     expect(campaign.insight).toBe(0)
-    expect(status(campaign, 'ventifacts')).toBe('active')
+    expect(status(campaign, 'lines-in-the-sand')).toBe('active')
     campaign = takePhoto(campaign, over('tracks-2'))
-    expect(status(campaign, 'ventifacts')).toBe('captured')
+    expect(status(campaign, 'lines-in-the-sand')).toBe('captured')
     expect(campaign.outbound).toHaveLength(2)
     expect(campaign.files).toHaveLength(2)
     // One file at a time: a short step moves only the oldest.
@@ -257,53 +257,53 @@ describe('missions in general', () => {
     expect(partial.outbound[0]?.transfer.bytesSent).toBeGreaterThan(0)
     expect(partial.outbound[1]?.transfer.bytesSent).toBe(0)
     const done = stepCampaign(campaign, tick(2 * sendSeconds(trackShot.bytes)))
-    expect(done.insight).toBe(base('ventifacts'))
+    expect(done.insight).toBe(base('lines-in-the-sand'))
     expect(done.files).toEqual([])
-    expect(status(done, 'ventifacts')).toBe('complete')
+    expect(status(done, 'lines-in-the-sand')).toBe('complete')
   })
 
   it('keeps the current mission\'s pictures and will not focus a locked one', () => {
     let campaign = takePhoto(tracksReady(), over('tracks-1'))
-    expect(status(campaign, 'ventifacts')).toBe('active')
-    expect(focusMission(campaign, 'fit-scanner')).toBe(campaign)
-    expect(campaign.missions.find((mission) => mission.id === 'ventifacts')?.taken).toEqual([0])
-    expect(focusMission(campaign, 'float-rock')).toBe(campaign)
+    expect(status(campaign, 'lines-in-the-sand')).toBe('active')
+    expect(focusMission(campaign, 'resource-scanner')).toBe(campaign)
+    expect(campaign.missions.find((mission) => mission.id === 'lines-in-the-sand')?.taken).toEqual([0])
+    expect(focusMission(campaign, 'the-black-boulder')).toBe(campaign)
   })
 
   it('counts a picture for the current chain mission', () => {
     const campaign = tracksReady()
     const shot = takePhoto(campaign, over('tracks-1'))
-    expect(status(shot, 'ventifacts')).toBe('active')
-    expect(status(shot, 'fit-scanner')).toBe('locked')
+    expect(status(shot, 'lines-in-the-sand')).toBe('active')
+    expect(status(shot, 'resource-scanner')).toBe('locked')
   })
 
   it("opens the next chain mission when the rover arrives, and upgrade missions once they are owned", () => {
     const padDone = withComplete(createCampaign(), [
-      'test-flight',
-      'five-metre-hop',
+      'check-on-percy',
       'first-hop',
-      'land-on-pad',
-      'ventifacts',
+      'land-on-the-hill',
+      'percys-pad',
+      'lines-in-the-sand',
     ])
     // The tutorial completes once the scanner is fitted.
-    expect(status(padDone, 'fit-scanner')).toBe('available')
+    expect(status(padDone, 'resource-scanner')).toBe('available')
     const fitted = stepCampaign({ ...padDone, owned: ['scanner-1'] }, tick(1))
-    expect(status(fitted, 'fit-scanner')).toBe('complete')
+    expect(status(fitted, 'resource-scanner')).toBe('complete')
     // The basalt sand needs the scoop.
-    expect(status(fitted, 'basalt-sand')).toBe('locked')
+    expect(status(fitted, 'black-sand')).toBe('locked')
     const scoop = stepCampaign({ ...fitted, owned: ['scanner-1', 'scoop-1'] }, tick(1))
-    expect(status(scoop, 'basalt-sand')).toBe('available')
-    const sanded = withComplete(scoop, ['basalt-sand'])
+    expect(status(scoop, 'black-sand')).toBe('available')
+    const sanded = withComplete(scoop, ['black-sand'])
     // Everything on the flats waits for Percy there, then follows the scouting, one at a time.
-    expect(status(sanded, 'route-bend')).toBe('locked')
+    expect(status(sanded, 'scout-percys-path')).toBe('locked')
     const atStop = stepCampaign({ ...sanded, rover: { ...sanded.rover, stop: 1 } }, tick(1))
-    expect(status(atStop, 'route-bend')).toBe('available')
-    expect(status(atStop, 'spherule-patch')).toBe('locked')
-    const scouted = withComplete(atStop, ['route-bend'])
-    expect(status(scouted, 'spherule-patch')).toBe('available')
-    expect(status(scouted, 'float-rock')).toBe('locked')
-    const sampled = withComplete(scouted, ['spherule-patch'])
-    expect(status(sampled, 'float-rock')).toBe('available')
+    expect(status(atStop, 'scout-percys-path')).toBe('available')
+    expect(status(atStop, 'black-beads')).toBe('locked')
+    const scouted = withComplete(atStop, ['scout-percys-path'])
+    expect(status(scouted, 'black-beads')).toBe('available')
+    expect(status(scouted, 'the-black-boulder')).toBe('locked')
+    const sampled = withComplete(scouted, ['black-beads'])
+    expect(status(sampled, 'the-black-boulder')).toBe('available')
     expect(status(sampled, 'rounded-pebbles')).toBe('locked')
   })
 })
@@ -319,15 +319,15 @@ describe('a save from an older route', () => {
   })
 
   it('opens Scout Percy\'s path when Percy is already past the split', () => {
-    const done = missionDefs.slice(0, missionDefs.findIndex((def) => def.id === 'route-bend')).map((def) => def.id)
+    const done = missionDefs.slice(0, missionDefs.findIndex((def) => def.id === 'scout-percys-path')).map((def) => def.id)
     const past = load({ distance: d[2] - 60, stop: 1 }, done)
     const next = stepCampaign({ ...past, owned: ['scoop-1'] }, tick(1))
-    expect(status(next, 'route-bend')).toBe('available')
+    expect(status(next, 'scout-percys-path')).toBe('available')
   })
 
   // The bead sample used to come before the scouting: such a save still has the scouting to do.
   it("keeps Scout Percy's path for a save that did the bead sample first", () => {
-    const before = missionDefs.slice(0, missionDefs.findIndex((def) => def.id === 'route-bend')).map((def) => def.id)
+    const before = missionDefs.slice(0, missionDefs.findIndex((def) => def.id === 'scout-percys-path')).map((def) => def.id)
     const saved = (beads: 'complete' | 'active' | 'captured', scouting: 'locked' | 'available' | 'active') => {
       const start = withComplete(createCampaign(), before)
       return campaignFromSave({
@@ -336,9 +336,9 @@ describe('a save from an older route', () => {
         rover: { distance: d[1], stop: 1 },
         explored: undefined,
         missions: start.missions.map((state) =>
-          state.id === 'spherule-patch'
+          state.id === 'black-beads'
             ? { ...state, status: beads, taken: beads === 'active' ? [] : [0], availableAt: 0 }
-            : state.id === 'route-bend'
+            : state.id === 'scout-percys-path'
               ? { ...state, status: scouting, taken: scouting === 'active' ? [0] : [], availableAt: scouting === 'locked' ? null : 0 }
               : state,
         ),
@@ -346,19 +346,19 @@ describe('a save from an older route', () => {
     }
     for (const scouting of ['locked', 'available', 'active'] as const) {
       const loaded = saved('complete', scouting)
-      expect(status(loaded, 'spherule-patch'), scouting).toBe('complete')
-      expect(status(loaded, 'route-bend'), scouting).toBe(scouting === 'active' ? 'active' : 'available')
-      expect(status(loaded, 'float-rock'), scouting).toBe('locked')
+      expect(status(loaded, 'black-beads'), scouting).toBe('complete')
+      expect(status(loaded, 'scout-percys-path'), scouting).toBe(scouting === 'active' ? 'active' : 'available')
+      expect(status(loaded, 'the-black-boulder'), scouting).toBe('locked')
     }
     // Mid-way through the beads, those are finished first.
     const midway = saved('captured', 'locked')
-    expect(status(midway, 'spherule-patch')).toBe('captured')
-    expect(status(midway, 'route-bend')).toBe('locked')
-    const beads = refreshMissions({ ...midway, missions: midway.missions.map((state) => (state.id === 'spherule-patch' ? { ...state, status: 'complete' as const } : state)) })
-    expect(status(beads, 'route-bend')).toBe('available')
-    expect(status(beads, 'float-rock')).toBe('locked')
+    expect(status(midway, 'black-beads')).toBe('captured')
+    expect(status(midway, 'scout-percys-path')).toBe('locked')
+    const beads = refreshMissions({ ...midway, missions: midway.missions.map((state) => (state.id === 'black-beads' ? { ...state, status: 'complete' as const } : state)) })
+    expect(status(beads, 'scout-percys-path')).toBe('available')
+    expect(status(beads, 'the-black-boulder')).toBe('locked')
     // Loading again changes nothing.
-    expect(status(campaignFromSave({ ...beads, explored: undefined }), 'route-bend')).toBe('available')
+    expect(status(campaignFromSave({ ...beads, explored: undefined }), 'scout-percys-path')).toBe('available')
   })
 })
 
@@ -372,7 +372,7 @@ describe('new missions', () => {
   it('keeps one chain mission on the board', () => {
     const open = withComplete(createCampaign(), padToTracks)
     const ids = open.missions.filter((m) => m.status === 'available').map((m) => m.id)
-    expect(ids).toEqual(['ventifacts'])
+    expect(ids).toEqual(['lines-in-the-sand'])
   })
 })
 
@@ -380,19 +380,19 @@ describe('playtest complete', () => {
   it('pays an open mission at once and drops its queued files', () => {
     const shot = takePhoto(createCampaign(), fromGround())
     expect(shot.outbound).toHaveLength(1)
-    const done = completeMissionNow(shot, 'test-flight')
-    expect(status(done, 'test-flight')).toBe('complete')
-    expect(done.insight).toBe(base('test-flight'))
+    const done = completeMissionNow(shot, 'check-on-percy')
+    expect(status(done, 'check-on-percy')).toBe('complete')
+    expect(done.insight).toBe(base('check-on-percy'))
     expect(done.outbound).toEqual([])
     expect(done.files).toEqual([])
-    expect(status(done, 'five-metre-hop')).toBe('available')
+    expect(status(done, 'first-hop')).toBe('available')
   })
 
   it('leaves a locked or finished mission alone', () => {
     const fresh = createCampaign()
-    expect(completeMissionNow(fresh, 'first-hop')).toBe(fresh)
-    const done = completeMissionNow(fresh, 'test-flight')
-    expect(completeMissionNow(done, 'test-flight')).toBe(done)
+    expect(completeMissionNow(fresh, 'land-on-the-hill')).toBe(fresh)
+    const done = completeMissionNow(fresh, 'check-on-percy')
+    expect(completeMissionNow(done, 'check-on-percy')).toBe(done)
   })
 })
 
@@ -417,8 +417,8 @@ describe('played sleep', () => {
     const woke = play(campaign, run!, () => 200)
     campaign = woke.campaign
     expect(campaign.outbound).toEqual([])
-    expect(status(campaign, 'ventifacts')).toBe('complete')
-    expect(campaign.insight).toBe(base('ventifacts'))
+    expect(status(campaign, 'lines-in-the-sand')).toBe('complete')
+    expect(campaign.insight).toBe(base('lines-in-the-sand'))
   })
 
   it('stops and says so when the link is lost part way, instead of leaving the file stuck', () => {
@@ -446,7 +446,7 @@ describe('played sleep', () => {
 
 /** Both photos of Lines in the sand queued, as if taken and the craft then parked far from the rover. */
 function tracksReadyFar(): Campaign {
-  let campaign = focusMission(withComplete(createCampaign(), ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad']), 'ventifacts')
+  let campaign = focusMission(withComplete(createCampaign(), ['check-on-percy', 'first-hop', 'land-on-the-hill', 'percys-pad']), 'lines-in-the-sand')
   for (const id of ['tracks-1', 'tracks-2'] as const) campaign = takePhoto(campaign, trackView(id))
   expect(campaign.outbound).toHaveLength(2)
   return campaign
@@ -552,7 +552,7 @@ describe('time skips, sending', () => {
   it('finishes a send beside the rover when the wait is skipped', () => {
     const shot = takePhoto(createCampaign(), fromGround())
     const skipped = skipLink(shot, 0)
-    expect(skipped.insight).toBe(base('test-flight'))
+    expect(skipped.insight).toBe(base('check-on-percy'))
     expect(skipped.outbound).toEqual([])
   })
 
@@ -643,7 +643,7 @@ describe('departure news', () => {
 describe('a picture that does not count', () => {
   it('names the mission whose shot Ginny was lining up, not the one on the board', () => {
     // Lines in the sand on the board; Ginny is lining up the first dark line, too far off.
-    const campaign = focusMission(withComplete(createCampaign(), ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad']), 'ventifacts')
+    const campaign = focusMission(withComplete(createCampaign(), ['check-on-percy', 'first-hop', 'land-on-the-hill', 'percys-pad']), 'lines-in-the-sand')
     const far = takePhoto(campaign, trackView('tracks-1', 125))
     expect(far.hint).toMatch(/^Lines in the sand: /)
     // A casual picture far from any shot says nothing.

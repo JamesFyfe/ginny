@@ -26,7 +26,7 @@ export function scanDiscovery(campaign: ScannerState, material: string): 'known'
   if (materialFound(campaign, material)) return 'known'
   // Combining the two instruments flags unfamiliar spectra without identifying them.
   if (campaign.owned.includes('scanner-2') && campaign.owned.includes('spectrometer')) return 'noticed'
-  const lead = material === 'sulfur' ? 'sinter-texture' : material === 'meteoric-iron' ? 'float-rock' : undefined
+  const lead = material === 'sulfur' ? 'the-hot-springs' : material === 'meteoric-iron' ? 'the-black-boulder' : undefined
   if (lead && campaign.missions.some((state) => state.id === lead && (isOpen(state) || state.status === 'complete'))) return 'noticed'
   if (observations.some((find) => find.noticed === material && campaign.finds.includes(find.id))) return 'noticed'
   const briefed = patchMissions.some((def) => def.sample?.material === material &&
@@ -56,7 +56,7 @@ export function scanDeposits(
 ): ScanHit[] {
   if (range <= 0) return []
   const hits: ScanHit[] = []
-  const calibrated = campaign.missions.some(state => state.id === 'float-rock' && state.status === 'complete')
+  const calibrated = campaign.missions.some(state => state.id === 'the-black-boulder' && state.status === 'complete')
   for (const deposit of list) {
     const metres = depositDistance(deposit, eye.x, eye.z)
     if (metres > range || !depositRemaining(campaign, deposit)) continue

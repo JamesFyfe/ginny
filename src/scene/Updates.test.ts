@@ -23,7 +23,7 @@ it('only interrupts for a live urgent find and the science team', () => {
   expect(alert).not.toContain('Battery empty')
   expect(alert).toContain('Urgent mission')
   mission.status = 'locked'
-  const earth = live.missions.find((item) => item.id === 'earth-photo')!
+  const earth = live.missions.find((item) => item.id === 'a-picture-of-home')!
   earth.status = 'available'
   live.messages.push({ id: 'find-earth-photo', text: 'Earth is up', at: 0, read: false })
   const calm = renderToStaticMarkup(createElement(Updates))

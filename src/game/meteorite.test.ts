@@ -16,7 +16,7 @@ const noon = 200.5 * sol
 const midnight = 201 * sol
 
 /** Percy at the foot of the volcano with everything up to `last` done. */
-function foothills(last = 'side-cone', absSeconds = noon): Campaign {
+function foothills(last = 'practice-slope', absSeconds = noon): Campaign {
   const start = createCampaign()
   const until = missions.findIndex((def) => def.id === last)
   const stop = 10
@@ -42,32 +42,32 @@ function watch(campaign: Campaign, seconds: number): Campaign {
 
 describe('the meteorite', () => {
   it('falls on a dark night with Ginny parked between missions', () => {
-    expect(meteoriteDue(foothills('side-cone', midnight))).toBe(true)
-    expect(meteoriteDue(foothills('side-cone', noon))).toBe(false)
-    expect(meteoriteDue({ ...foothills('side-cone', midnight), landed: false })).toBe(false)
-    expect(meteoriteDue(foothills('side-cone', midnight), impactSite)).toBe(false)
-    const early = foothills('side-cone', midnight)
+    expect(meteoriteDue(foothills('practice-slope', midnight))).toBe(true)
+    expect(meteoriteDue(foothills('practice-slope', noon))).toBe(false)
+    expect(meteoriteDue({ ...foothills('practice-slope', midnight), landed: false })).toBe(false)
+    expect(meteoriteDue(foothills('practice-slope', midnight), impactSite)).toBe(false)
+    const early = foothills('practice-slope', midnight)
     expect(meteoriteDue({ ...early, rover: { ...early.rover, stop: 9 } })).toBe(false)
-    const busy = foothills('foothills-scout', midnight)
-    expect(meteoriteDue({ ...busy, missions: busy.missions.map((state) => (state.id === 'side-cone' ? { ...state, status: 'active' as const } : state)) })).toBe(false)
+    const busy = foothills('through-the-lava', midnight)
+    expect(meteoriteDue({ ...busy, missions: busy.missions.map((state) => (state.id === 'practice-slope' ? { ...state, status: 'active' as const } : state)) })).toBe(false)
   })
 
   it('is seen, then heard, then opens its mission and the climb', () => {
-    let campaign = stepCampaign(foothills('side-cone', midnight), parked)
+    let campaign = stepCampaign(foothills('practice-slope', midnight), parked)
     expect(meteoriteFalling(campaign)).toBe(true)
     expect(sinceImpact(campaign)).toBeCloseTo(-meteoriteTuning.lead, 0)
     // The next chain mission holds until it is down.
     expect(statusOf(campaign, 'the-climb')).toBe('locked')
     campaign = watch(campaign, meteoriteTuning.lead - meteoriteTuning.burn + 0.5)
     expect(campaign.notice).toMatch(/^Fireball/)
-    expect(statusOf(campaign, 'meteorite')).toBe('locked')
+    expect(statusOf(campaign, 'a-new-crater')).toBe('locked')
     campaign = watch(campaign, meteoriteTuning.burn + meteoriteTuning.missionAfter)
-    expect(statusOf(campaign, 'meteorite')).toBe('available')
+    expect(statusOf(campaign, 'a-new-crater')).toBe('available')
     expect(statusOf(campaign, 'the-climb')).toBe('available')
     expect(campaign.messages.map((item) => item.id)).toContain('find-meteorite')
     // Once a game, and it never goes away.
     expect(callMeteorite(campaign)).toBe(campaign)
-    expect(statusOf(watch({ ...campaign, absSeconds: campaign.absSeconds + 30 * sol }, 1), 'meteorite')).toBe('available')
+    expect(statusOf(watch({ ...campaign, absSeconds: campaign.absSeconds + 30 * sol }, 1), 'a-new-crater')).toBe('available')
   })
 
   it('offers a sleep until dark when nothing else is left, and wakes her in time to see it', () => {
@@ -85,7 +85,7 @@ describe('the meteorite', () => {
   })
 
   it('wakes her from a sleep for something else', () => {
-    const evening = foothills('foothills-scout', noon)
+    const evening = foothills('through-the-lava', noon)
     const run = planSleep(evening, 'sunrise', 30)!
     let next = { campaign: evening, run, done: false }
     for (let i = 0; i < 5000 && !next.done; i += 1) next = sleepStep(next.campaign, next.run, 60, 30)
@@ -94,14 +94,14 @@ describe('the meteorite', () => {
   })
 
   it('is kept in a save, on its way and down', () => {
-    const falling = stepCampaign(foothills('side-cone', midnight), parked)
+    const falling = stepCampaign(foothills('practice-slope', midnight), parked)
     const saved = JSON.parse(JSON.stringify(saveFromCampaign(falling)))
     expect(campaignFromSave(saved).meteorite).toEqual(falling.meteorite)
   })
 
   it('leaves one piece, which cannot be thrown away', () => {
-    const def = missions.find((mission) => mission.id === 'meteorite')!
-    const down = foothills('side-cone', midnight)
+    const def = missions.find((mission) => mission.id === 'a-new-crater')!
+    const down = foothills('practice-slope', midnight)
     expect(pieceOut(down)).toBe(true)
     const picked = { ...down, missions: down.missions.map((state) => (state.id === def.id ? { ...state, status: 'active' as const, taken: [1] } : state)) }
     expect(pieceOut(picked)).toBe(false)

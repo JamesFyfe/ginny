@@ -492,5 +492,6 @@ export const saveConfig = {
   resumeKey: 'ginny-resume',
   /** Least real seconds between resume writes while parked. */
   resumeEverySeconds: 2,
-  schemaVersion: 4,
+  /** 5: mission ids follow the titles. Version 4 saves are carried over (src/state/missionIds.ts). */
+  schemaVersion: 5,
 } as const

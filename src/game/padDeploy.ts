@@ -27,7 +27,7 @@ export type PadDeployInput = {
 }
 
 /** The mission that brings the pad into use. */
-export const padMission = 'land-on-pad'
+export const padMission = 'percys-pad'
 
 /** Percy keeps its pad folded until the mission to land on it has opened. */
 export function padUnlocked(missions: readonly Pick<MissionState, 'id' | 'status'>[]): boolean {

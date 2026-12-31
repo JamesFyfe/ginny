@@ -9,11 +9,11 @@ const realSecond = timeTuning.clockRate
 
 export const earthPhotoTuning = {
   /** The mission it opens (src/content/missions.json). */
-  mission: 'earth-photo',
+  mission: 'a-picture-of-home',
   /** The find that opens it (src/content/finds.json). */
   find: 'earth-photo',
   /** Not before this mission is done. */
-  after: 'butte-lookout',
+  after: 'the-view-from-the-butte',
   /** Earth shows once the sun is this far below the horizon, degrees, about 18:35: a blue dusk with the first stars. */
   sunBelow: 5,
   /** Lower than this, degrees, Earth is lost in the dust near the ground, about 19:55. */

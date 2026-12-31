@@ -11,7 +11,7 @@ import { roverRoute } from './rover.ts'
 import { sleepOffers } from './sleep.ts'
 import { clockAt, formatLocalTime } from './time.ts'
 
-const def = missionById(missions, 'phobos-sun')!
+const def = missionById(missions, 'phobos-crosses-the-sun')!
 const shot = def.shots[0]
 const crossing = nextCrossing(0)!
 const { lead, minLead, wakeLead } = phobosSunTuning

@@ -220,15 +220,15 @@ describe('departure gate', () => {
   const done = (ids: string[]) => ids.map((id) => ({ id, status: 'complete' }))
 
   it('leaves the pad once the pad chain that holds Percy is done, on any sol', () => {
-    expect(departureReady(0, done(['test-flight']), at(1, 10))).toBe(false)
+    expect(departureReady(0, done(['check-on-percy']), at(1, 10))).toBe(false)
     expect(
-      departureReady(0, done(['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts']), at(1, 10)),
+      departureReady(0, done(['check-on-percy', 'first-hop', 'land-on-the-hill', 'percys-pad', 'lines-in-the-sand']), at(1, 10)),
     ).toBe(true)
   })
 
   it('still honours a departure sol where a stop sets one', () => {
     const route = { ...roverRoute, stops: roverRoute.stops.map((stop, i) => (i === 0 ? { ...stop, departSol: 2 } : stop)) }
-    const padDone = done(['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts'])
+    const padDone = done(['check-on-percy', 'first-hop', 'land-on-the-hill', 'percys-pad', 'lines-in-the-sand'])
     expect(departureReady(0, padDone, at(1, 23.9), route)).toBe(false)
     expect(departureReady(0, padDone, at(2, 0.01), route)).toBe(true)
     // With no clock, a departure sol is never met.
@@ -236,13 +236,13 @@ describe('departure gate', () => {
   })
 
   it('drives on from the flats during its missions, once the pad leg is done', () => {
-    const pad = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'fit-scanner']
+    const pad = ['check-on-percy', 'first-hop', 'land-on-the-hill', 'percys-pad', 'lines-in-the-sand', 'resource-scanner']
     expect(departureReady(1, done(pad))).toBe(false)
-    expect(departureReady(1, done([...pad, 'basalt-sand']))).toBe(true)
+    expect(departureReady(1, done([...pad, 'black-sand']))).toBe(true)
   })
 
   it('holds indefinitely where no list is set, and at the end', () => {
-    expect(departureReady(2, done(['spherule-patch', 'float-rock']))).toBe(false)
+    expect(departureReady(2, done(['black-beads', 'the-black-boulder']))).toBe(false)
     expect(departureReady(8, [])).toBe(false)
   })
 })
@@ -422,7 +422,7 @@ describe('campaign drive', () => {
     const night = waitSeconds(evening, at(2, roverTuning.driveStartHour) - at(1, 20) - 1, 4)
     expect(night.rover.distance).toBe(0)
     const morning = waitSeconds(night, 0.03 * hr + 1, 4)
-    // On its timed leg toward the ventifacts: somewhere in its speed range.
+    // On its timed leg toward the dark lines: somewhere in its speed range.
     expect(morning.rover.distance).toBeGreaterThan(0.03 * hr * roverPaceTuning.timedMinSpeed / timeTuning.clockRate - 1e-6)
     expect(morning.rover.distance).toBeLessThan(0.03 * hr * roverPaceTuning.timedMaxSpeed / timeTuning.clockRate + 1e-6)
   })
@@ -430,7 +430,7 @@ describe('campaign drive', () => {
   it('drives to the flats over a sleep and says so', () => {
     // Basalt sand, the pad leg's last mission, holds Percy at the flats itself.
     const fresh = createCampaign()
-    const index = fresh.missions.findIndex((state) => state.id === 'basalt-sand')
+    const index = fresh.missions.findIndex((state) => state.id === 'black-sand')
     const campaign: Campaign = {
       ...fresh,
       absSeconds: at(1, 10),
@@ -815,7 +815,7 @@ describe("Percy's finds", () => {
       absSeconds: at(1, 12),
       rover: { distance: d[8] - 20, stop: 7, science: scienceFrom(8) },
       missions: createCampaign().missions.map((m) =>
-        ['sinter-texture', 'the-tone', 'olivine-sand', 'polygons'].includes(m.id)
+        ['the-hot-springs', 'the-tone', 'green-sand', 'cracked-ground'].includes(m.id)
           ? m
           : { ...m, status: 'complete' as const },
       ),
@@ -916,17 +916,17 @@ describe('mission hold and pace', () => {
       expect(hold.canyon, id).toMatch(/mouth|rim/)
       expect([6, 7], id).toContain(hold.stop)
     }
-    expect(holdForMission('the-gate')?.area).toBe('the canyon mouth')
-    expect(holdForMission('canyon-section')?.area).toBe('the canyon mouth')
-    expect(holdForMission('alcove-organics')?.area).toBe('the canyon rim')
-    expect(holdForMission('narrows')?.area).toBe('the canyon rim')
+    expect(holdForMission('the-canyon-mouth')?.area).toBe('the canyon mouth')
+    expect(holdForMission('the-river-layer-by-layer')?.area).toBe('the canyon mouth')
+    expect(holdForMission('out-of-the-sun')?.area).toBe('the canyon rim')
+    expect(holdForMission('the-dry-waterfall')?.area).toBe('the canyon rim')
   })
 
   it('holds at the first incomplete chain mission area', () => {
     const fresh = createCampaign()
     expect(currentHold(fresh.missions).area).toBe('the landing pad')
     const padDone = fresh.missions.map((mission) =>
-      ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts'].includes(mission.id)
+      ['check-on-percy', 'first-hop', 'land-on-the-hill', 'percys-pad', 'lines-in-the-sand'].includes(mission.id)
         ? { ...mission, status: 'complete' as const }
         : mission,
     )
@@ -939,7 +939,7 @@ describe('mission hold and pace', () => {
     expect(roverPaceOf(0, 200)).toBe('behind')
     expect(roverPaceOf(200, 0)).toBe('ahead')
     // The crater holds Percy at the rim itself.
-    const waiting = drivingMission('wall-strata')
+    const waiting = drivingMission('the-crater-wall')
     const behind = roverDrivePlan({ distance: d[2], stop: 2 }, waiting, at(1, 10))
     expect(behind.pace).toBe('behind')
     expect(behind.science).toBe('none')
@@ -953,10 +953,10 @@ describe('mission hold and pace', () => {
   it("drives a timed hold over the mission's expected minutes, within its speed range", () => {
     const now = at(1, 10)
     const rate = timeTuning.clockRate
-    const hold = percyHolds['float-rock']
+    const hold = percyHolds['the-black-boulder']
     const holdAt = holdDistance(hold.stop, hold.at!)
     // Just opened, Percy at the start of the leg: the speed that gets there as the minutes run out.
-    const fresh = roverDrivePlan({ distance: d[1], stop: 1, science: scienceFrom(1) }, drivingMission('float-rock', now), now)
+    const fresh = roverDrivePlan({ distance: d[1], stop: 1, science: scienceFrom(1) }, drivingMission('the-black-boulder', now), now)
     expect(fresh.holdAt).toBeCloseTo(holdAt, 6)
     expect(fresh.stopAt).toBeCloseTo(holdAt, 6)
     expect(fresh.canDepart).toBe(true)
@@ -964,13 +964,13 @@ describe('mission hold and pace', () => {
     expect(fresh.speed * rate).toBeLessThanOrEqual(roverPaceTuning.timedMaxSpeed + 1e-9)
     // Its minutes long gone: behind, flat out, no ordinary science.
     const time = hold.minutes * 60 * rate
-    const late = roverDrivePlan({ distance: d[1], stop: 1, science: scienceFrom(1) }, drivingMission('float-rock', now - 3 * time), now)
+    const late = roverDrivePlan({ distance: d[1], stop: 1, science: scienceFrom(1) }, drivingMission('the-black-boulder', now - 3 * time), now)
     expect(late.pace).toBe('behind')
     expect(late.science).toBe('none')
     expect(late.speed * rate).toBeCloseTo(roverPaceTuning.timedMaxSpeed, 6)
     // A step from the hold with all its minutes left: ahead and slow, and it never drives past the hold.
     const near: RoverState = { distance: holdAt - 2, stop: 1, science: scienceFrom(1) }
-    const ahead = roverDrivePlan(near, drivingMission('float-rock', now), now)
+    const ahead = roverDrivePlan(near, drivingMission('the-black-boulder', now), now)
     expect(ahead.speed * rate).toBeCloseTo(roverPaceTuning.timedMinSpeed, 6)
     const parked = stepRover(near, sol, now, true, Infinity, roverRoute, roverTuning, timeTuning, ahead)
     expect(parked.rover.distance).toBeCloseTo(holdAt, 6)
@@ -979,8 +979,8 @@ describe('mission hold and pace', () => {
 
   it('keeps one long step and many short frames on the same timed drive', () => {
     const now = at(1, 10)
-    const missions = drivingMission('fit-scanner', now)
-    const start: RoverState = { distance: holdDistance(0, percyHolds.ventifacts.at!), stop: 0, science: 0 }
+    const missions = drivingMission('resource-scanner', now)
+    const start: RoverState = { distance: holdDistance(0, percyHolds['lines-in-the-sand'].at!), stop: 0, science: 0 }
     const plan = roverDrivePlan(start, missions, now)
     const long = stepRover(start, 3000, now, true, Infinity, roverRoute, roverTuning, timeTuning, plan).rover
     let short: RoverState = start
@@ -1002,7 +1002,7 @@ describe('mission hold and pace', () => {
     }))
   }
 
-  it.each(['percy-stair'])('waits at the photo site for %s even over long sleeps', (id) => {
+  it.each(['percy-on-the-ramp'])('waits at the photo site for %s even over long sleeps', (id) => {
     const missions = drivingMission(id)
     const hold = percyHolds[id]
     const site = siteById(hold.rendezvous!)!
@@ -1041,7 +1041,7 @@ describe('mission hold and pace', () => {
       holdAt: d[1],
       area: 'the flats',
       stop: 1,
-      missionId: 'spherule-patch',
+      missionId: 'black-beads',
       pace: 'behind' as const,
       science: 'none' as const,
       speed: 0.95 / timeTuning.clockRate,

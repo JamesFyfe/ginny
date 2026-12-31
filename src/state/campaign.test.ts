@@ -35,10 +35,10 @@ describe('campaign save point', () => {
   })
 
   it('switches the focused mission without touching the save', () => {
-    useCampaign.getState().focus('test-flight')
-    expect(useCampaign.getState().live.focus).toBe('test-flight')
-    useCampaign.getState().focus('float-rock')
-    expect(useCampaign.getState().live.focus).toBe('test-flight')
+    useCampaign.getState().focus('check-on-percy')
+    expect(useCampaign.getState().live.focus).toBe('check-on-percy')
+    useCampaign.getState().focus('the-black-boulder')
+    expect(useCampaign.getState().live.focus).toBe('check-on-percy')
   })
 
   it('drops a picture not yet saved when the flight restarts from the save', () => {
@@ -82,13 +82,13 @@ describe('campaign save point', () => {
   })
 
   it('a crash puts winch cargo back as it was at liftoff, and a reload finds it hanging and standing', () => {
-    const cargo = { kind: 'marker', missionId: 'stair-scout', left: 2 } as const
+    const cargo = { kind: 'marker', missionId: 'a-way-up', left: 2 } as const
     useCampaign.setState({ live: { ...useCampaign.getState().live, cargo } })
     // Percy hanging it on is worth a save by itself.
     useCampaign.getState().noteVisit(true, true, { x: 3, z: -2, yaw: 0 })
     expect(useSave.getState().cargo).toEqual(cargo)
     useCampaign.getState().noteLiftoff({ x: 12, z: -7, yaw: 0.5 })
-    const placed = [{ kind: 'marker' as const, missionId: 'stair-scout', index: 0, x: 1, z: -1265, at: 5 }]
+    const placed = [{ kind: 'marker' as const, missionId: 'a-way-up', index: 0, x: 1, z: -1265, at: 5 }]
     useCampaign.setState({ live: { ...useCampaign.getState().live, cargo: { ...cargo, left: 1 }, placed } })
     useCampaign.getState().restore()
     expect(useCampaign.getState().live.cargo).toEqual(cargo)

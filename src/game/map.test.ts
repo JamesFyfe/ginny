@@ -609,14 +609,14 @@ describe('route shape', () => {
 
 describe('stop 1 sites', () => {
   it('sits near where Percy waits for its mission', () => {
-    for (const id of ['spherule-patch', 'float-rock', 'ventifacts', 'basalt-sand'] as const) {
+    for (const id of ['black-beads', 'the-black-boulder', 'lines-in-the-sand', 'black-sand'] as const) {
       const hold = percyHolds[id]
       const at = holdPoint(hold.stop, hold.at)
       for (const [index, shot] of missionsJson.find((mission) => mission.id === id)!.shots.entries()) {
         // A sample from any patch: the one laid out for it.
         const { patch } = missionById(missions, id)!.shots[index]
         const site = patch ? depositsOf(patch).find((deposit) => deposit.site)! : sites[(shot as { site: keyof typeof sites }).site]
-        const reach = id === 'float-rock' ? 160 : 130
+        const reach = id === 'the-black-boulder' ? 160 : 130
         expect(Math.hypot(site.x - at.x, site.z - at.z), `${id}: ${site.id}`).toBeLessThan(reach)
       }
     }

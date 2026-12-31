@@ -340,7 +340,7 @@ describe('The path', () => {
         if (progress(game) !== before) continue
       }
       // The next crossing can be some sols off: this run waits for it at the hot springs, between missions.
-      if (game.rover.stop >= 8 && state(game, 'phobos-sun').status === 'locked') {
+      if (game.rover.stop >= 8 && state(game, 'phobos-crosses-the-sun').status === 'locked') {
         expect((crossingHours += 1), 'Phobos never crossed the sun').toBeLessThan(24 * 8)
         game = waitSeconds(game, 3600, beside)
         continue
@@ -367,7 +367,7 @@ describe('The path', () => {
     expect(game.rover.stop).toBe(routeStops.length)
     // Every remaining mission done. A fleeting event may expire if the run missed it.
     for (const def of path) {
-      if (def.urgent === 'fleeting' && !['phobos-sun', 'earth-photo'].includes(def.id)) expect(['complete', 'expired'], def.id).toContain(state(game, def.id).status)
+      if (def.urgent === 'fleeting' && !['phobos-crosses-the-sun', 'a-picture-of-home'].includes(def.id)) expect(['complete', 'expired'], def.id).toContain(state(game, def.id).status)
       else expect(state(game, def.id).status, def.id).toBe('complete')
     }
     const sols = clockAt(game.absSeconds, timeTuning).sol - clockAt(createCampaign().absSeconds, timeTuning).sol

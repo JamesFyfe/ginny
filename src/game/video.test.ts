@@ -8,8 +8,8 @@ import { currentHold, roverRoute } from './rover.ts'
 import { takesSavedPhoto } from './savedPhoto.ts'
 import { filmHeld, holdStep, takeOver } from './video.ts'
 
-const percyStair = missionById(missions, 'percy-stair')!
-const stuckStair = missionById(missions, 'stuck-stair')!
+const percyStair = missionById(missions, 'percy-on-the-ramp')!
+const stuckStair = missionById(missions, 'stuck-on-the-ramp')!
 
 /** `def` on the board with everything before it done, Percy where it waits for the camera, by day. */
 function filming(def: MissionDef): Campaign {
@@ -73,8 +73,8 @@ describe('a clip of Percy on the ramp', () => {
     expect(stateOf(nearly, percyStair.id).status).toBe('available')
     const done = run(nearly, 1)
     expect(stateOf(done, percyStair.id).status).toBe('captured')
-    expect(done.files.map((file) => file.id)).toContain('clip-percy-stair-0')
-    expect(done.files.find((file) => file.id === 'clip-percy-stair-0')!.bytes).toBeGreaterThan(0)
+    expect(done.files.map((file) => file.id)).toContain('clip-percy-on-the-ramp-0')
+    expect(done.files.find((file) => file.id === 'clip-percy-on-the-ramp-0')!.bytes).toBeGreaterThan(0)
     expect(held(done)).toBe(0)
     expect(run(done, 2).files).toHaveLength(done.files.length)
   })

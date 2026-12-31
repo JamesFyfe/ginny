@@ -1,7 +1,7 @@
 [
   {
     "id": "dust-devil-tracks",
-    "mission": "ventifacts",
+    "mission": "lines-in-the-sand",
     "name": "Dust devil tracks",
     "earth": "Satellites have spotted tracks like these in the Sahara.",
     "mars": "In 1999 the Mars Global Surveyor orbiter photographed a dust devil in the middle of drawing a track like this.",
@@ -12,7 +12,7 @@
   },
   {
     "id": "basalt-sand",
-    "mission": "basalt-sand",
+    "mission": "black-sand",
     "material": "basalt-sand",
     "earth": "Many of the black beaches in Iceland and Hawaii are basalt sand.",
     "mars": "Curiosity drove up to dark basalt dunes in Gale Crater and sieved their sand.",
@@ -23,7 +23,7 @@
   },
   {
     "id": "magnetite",
-    "mission": "ripples",
+    "mission": "dark-dunes",
     "material": "magnetite",
     "earth": "Drag a magnet through beach sand and it often comes out furred with magnetite.",
     "mars": "Spirit and Opportunity carried magnets, which gathered dust rich in magnetite.",
@@ -34,7 +34,7 @@
   },
   {
     "id": "spherule-glass",
-    "mission": "spherule-patch",
+    "mission": "black-beads",
     "material": "spherule-glass",
     "earth": "Beds of tiny beads record ancient impacts in South Africa and Australia.",
     "mars": "The Mars Reconnaissance Orbiter has spotted impact glass in several craters from above.",
@@ -45,7 +45,7 @@
   },
   {
     "id": "meteoric-iron",
-    "mission": "float-rock",
+    "mission": "the-black-boulder",
     "material": "meteoric-iron",
     "earth": "People shaped iron from meteorites into beads and blades long before they could smelt it.",
     "mars": "Opportunity found an iron meteorite the size of a basketball in 2005, the first meteorite identified on another planet.",
@@ -56,7 +56,7 @@
   },
   {
     "id": "pallasite",
-    "mission": "meteorite",
+    "mission": "a-new-crater",
     "material": "pallasite",
     "earth": "Cut thin and lit from behind, pallasite glows like stained glass.",
     "mars": "Curiosity came across an iron meteorite about two metres wide in 2014. The team named it Lebanon.",
@@ -67,7 +67,7 @@
   },
   {
     "id": "hematite",
-    "mission": "hematite-nodules",
+    "mission": "martian-blueberries",
     "material": "hematite",
     "earth": "Iron-rich marbles weather out of the sandstone in Utah.",
     "mars": "Opportunity landed among beads like these in 2004. They helped show that water once soaked the ground there.",
@@ -78,7 +78,7 @@
   },
   {
     "id": "lake-layers",
-    "mission": "quarry-floor",
+    "mission": "the-oldest-mud",
     "name": "Level layers",
     "earth": "Lakes still lay down thin beds of mud, some of them one pair for each year.",
     "mars": "Curiosity climbed through hundreds of metres of layered rock in Gale Crater, much of it mud from an ancient lake.",
@@ -89,7 +89,7 @@
   },
   {
     "id": "clay",
-    "mission": "quarry-floor",
+    "mission": "the-oldest-mud",
     "material": "clay",
     "earth": "Potters can shape clay because water lets its flat grains slide past each other.",
     "mars": "The first rock Curiosity drilled, in 2013, was mudstone rich in clay.",
@@ -100,7 +100,7 @@
   },
   {
     "id": "carbonate",
-    "mission": "shore-hill",
+    "mission": "the-lakes-edge",
     "material": "carbonate",
     "earth": "Limestone, chalk and marble are all carbonates.",
     "mars": "Spirit found an outcrop rich in magnesium and iron carbonates in the Columbia Hills.",
@@ -122,7 +122,7 @@
   },
   {
     "id": "tilted-beds",
-    "mission": "delta-front",
+    "mission": "the-old-delta",
     "name": "Tilted beds",
     "earth": "The Nile and the Mississippi are still building deltas where they reach the sea.",
     "mars": "The Mars Global Surveyor orbiter photographed the remains of a river delta in Eberswalde Crater.",
@@ -133,7 +133,7 @@
   },
   {
     "id": "flood-bands",
-    "mission": "canyon-section",
+    "mission": "the-river-layer-by-layer",
     "name": "Flood bands",
     "earth": "Rivers leave the same pattern as a flood subsides.",
     "mars": "Pathfinder landed in 1997 on a plain where huge floods had once left boulders behind.",
@@ -144,7 +144,7 @@
   },
   {
     "id": "gypsum",
-    "mission": "gypsum-veins",
+    "mission": "white-veins",
     "material": "gypsum",
     "earth": "Plaster is made from gypsum. In one Mexican cave, its crystals are up to 12 m long.",
     "mars": "Opportunity found a bright vein of gypsum at the rim of Endeavour Crater in 2011.",
@@ -155,7 +155,7 @@
   },
   {
     "id": "plunge-pool",
-    "mission": "narrows",
+    "mission": "the-dry-waterfall",
     "name": "Plunge pool",
     "what": "A hollow at the foot of a waterfall, worn out by falling water and tumbling stones.",
     "earth": "Pools still lie below the cliffs at Dry Falls in Washington State, where the great floods have long gone.",
@@ -166,7 +166,7 @@
   },
   {
     "id": "organic-molecules",
-    "mission": "alcove-organics",
+    "mission": "out-of-the-sun",
     "name": "Organic molecules",
     "what": "Molecules built on chains and rings of carbon atoms. They can form with or without life.",
     "earth": "Crude oil and some meteorites both contain carbon chains and rings.",
@@ -178,7 +178,7 @@
   },
   {
     "id": "wrinkled-layers",
-    "mission": "sinter-texture",
+    "mission": "the-hot-springs",
     "name": "Wrinkled layers",
     "earth": "Hot springs in Yellowstone are still building crusts of silica.",
     "mars": "Spirit found knobbly silica that looks a lot like hot spring deposits in Chile. Nobody knows yet whether microbes helped to shape it.",
@@ -189,7 +189,7 @@
   },
   {
     "id": "opal",
-    "mission": "sinter-texture",
+    "mission": "the-hot-springs",
     "material": "opal",
     "earth": "Precious opal flashes with colour because its tiny silica spheres are stacked so evenly.",
     "mars": "Spirit's stuck wheel scraped up soil that was about 90% silica in 2007.",
@@ -200,7 +200,7 @@
   },
   {
     "id": "sulfur",
-    "mission": "sinter-texture",
+    "mission": "the-hot-springs",
     "material": "sulfur",
     "earth": "Bright yellow sulfur grows round volcanic vents in Italy and Indonesia.",
     "mars": "Curiosity drove over a rock in 2024 and cracked it open. Inside were crystals of pure sulfur.",
@@ -211,7 +211,7 @@
   },
   {
     "id": "olivine-sand",
-    "mission": "olivine-sand",
+    "mission": "green-sand",
     "material": "olivine-sand",
     "earth": "Olivine colours a green beach in Hawaii.",
     "mars": "The first rock Spirit studied up close, nicknamed Adirondack, was basalt with plenty of olivine.",
@@ -222,7 +222,7 @@
   },
   {
     "id": "lava-flow-marks",
-    "mission": "the-choke",
+    "mission": "the-cave-in",
     "name": "Lava flow marks",
     "what": "Ledges and grooves left along a tunnel as the lava inside it drained away.",
     "earth": "People can walk through old lava tubes in Hawaii, Iceland and the Canary Islands.",
@@ -234,7 +234,7 @@
   },
   {
     "id": "cinders",
-    "mission": "side-cone",
+    "mission": "practice-slope",
     "name": "Cinders",
     "what": "Rough, bubbly pieces of lava, thrown into the air by gas.",
     "earth": "A cinder cone started growing in a Mexican cornfield in 1943.",
@@ -246,7 +246,7 @@
   },
   {
     "id": "morning-frost",
-    "mission": "night-frost",
+    "mission": "a-night-in-the-canyon",
     "name": "Morning frost",
     "what": "Ice crystals that grow straight from the moisture in cold air.",
     "earth": "The same kind of frost whitens grass after a clear, still night.",
@@ -258,7 +258,7 @@
   },
   {
     "id": "cracked-ground",
-    "mission": "polygons",
+    "mission": "cracked-ground",
     "name": "Cracked ground",
     "what": "Many-sided plates, split apart as frozen ground shrinks in the cold.",
     "earth": "The same patterns cover frozen ground in Siberia and Alaska.",
@@ -270,7 +270,7 @@
   },
   {
     "id": "ice",
-    "mission": "dim-eye",
+    "mission": "under-the-skylights",
     "material": "ice",
     "earth": "Some lava tubes hold ice all year, even where the summers are warm.",
     "mars": "Phoenix dug up white lumps in 2008 and watched them vanish over four days. They were water ice.",
@@ -281,7 +281,7 @@
   },
   {
     "id": "perchlorate-salts",
-    "mission": "dim-eye",
+    "mission": "under-the-skylights",
     "name": "Perchlorate salts",
     "what": "Salts of chlorine and oxygen. They draw in water and lower its freezing point.",
     "earth": "Small amounts build up in the dry soil of the Atacama Desert.",

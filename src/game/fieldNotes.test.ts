@@ -18,13 +18,13 @@ describe('field notes', () => {
   })
 
   it("puts a mission's own drawing before its material's", () => {
-    expect(missionNote('quarry-floor')?.id).toBe('lake-layers')
-    expect(missionNote('basalt-sand')?.id).toBe('basalt-sand')
-    expect(missionNote('test-flight')).toBeUndefined()
+    expect(missionNote('the-oldest-mud')?.id).toBe('lake-layers')
+    expect(missionNote('black-sand')?.id).toBe('basalt-sand')
+    expect(missionNote('check-on-percy')).toBeUndefined()
   })
 
   it('never lets the hot springs name the sulfur nobody has sampled', () => {
-    expect(missionNote('sinter-texture')?.id).toBe('wrinkled-layers')
+    expect(missionNote('the-hot-springs')?.id).toBe('wrinkled-layers')
   })
 
   it('refuses a note with something missing', () => {
@@ -40,8 +40,8 @@ describe('mission log', () => {
     const state = (id: string, status: 'complete' | 'expired' | 'active', availableAt: number) => ({ id, status, taken: [], availableAt })
     const campaign = {
       ...createCampaign(),
-      missions: [state('test-flight', 'complete', 0), state('five-metre-hop', 'complete', 0), state('first-hop', 'active', 50), state('dust-devil', 'expired', 90)],
+      missions: [state('check-on-percy', 'complete', 0), state('first-hop', 'complete', 0), state('land-on-the-hill', 'active', 50), state('dust-devil', 'expired', 90)],
     }
-    expect(loggedMissions(campaign).map(({ def }) => def.id)).toEqual(['dust-devil', 'five-metre-hop', 'test-flight'])
+    expect(loggedMissions(campaign).map(({ def }) => def.id)).toEqual(['dust-devil', 'first-hop', 'check-on-percy'])
   })
 })

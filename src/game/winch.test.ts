@@ -64,36 +64,36 @@ const below = (id: string, depth: number) => {
 
 describe('loading on the pad', () => {
   it('Percy hangs the cargo on after a few seconds with the rotors stopped', () => {
-    const start = on('stair-scout')
+    const start = on('a-way-up')
     expect(loadingCargo(start)).toBe(true)
     expect(pad(start, winchRules.loadSeconds - 0.5).cargo ?? null).toBeNull()
     expect(pad(start, 6, 0.5).cargo ?? null).toBeNull()
     // Both markers at once.
-    expect(pad(start, 6).cargo).toEqual({ kind: 'marker', missionId: 'stair-scout', left: 2 })
+    expect(pad(start, 6).cargo).toEqual({ kind: 'marker', missionId: 'a-way-up', left: 2 })
   })
 
   it('hangs nothing without the winch, or for a mission that needs none', () => {
-    expect(cargoWanted(on('stair-scout', { owned: [] }))).toBeNull()
-    expect(cargoWanted(on('the-choke'))).toBeNull()
+    expect(cargoWanted(on('a-way-up', { owned: [] }))).toBeNull()
+    expect(cargoWanted(on('the-cave-in'))).toBeNull()
   })
 
   it('has another when a rewind or an odd save lost it, only as many as are still to set', () => {
-    expect(cargoWanted(on('stair-scout', {}, [0]))).toEqual({ kind: 'marker', missionId: 'stair-scout', left: 1 })
+    expect(cargoWanted(on('a-way-up', {}, [0]))).toEqual({ kind: 'marker', missionId: 'a-way-up', left: 1 })
     expect(cargoWanted(on('three-ears'))?.left).toBe(3)
   })
 })
 
 describe('setting cargo down', () => {
-  const loaded = pad(on('stair-scout'), 6)
+  const loaded = pad(on('a-way-up'), 6)
 
   it('unhooks after a second standing still in the circle, and leaves the lighter rest on the hook', () => {
-    expect(state(hang(loaded, ground('stair-2'), 0.6), 'stair-scout').taken).toEqual([])
+    expect(state(hang(loaded, ground('stair-2'), 0.6), 'a-way-up').taken).toEqual([])
     const one = hang(loaded, ground('stair-2'), 1.3)
-    expect(state(one, 'stair-scout').taken).toEqual([0])
+    expect(state(one, 'a-way-up').taken).toEqual([0])
     expect(one.cargo?.left).toBe(1)
-    expect(one.placed).toMatchObject([{ kind: 'marker', missionId: 'stair-scout', index: 0, x: sites['stair-2'].x }])
+    expect(one.placed).toMatchObject([{ kind: 'marker', missionId: 'a-way-up', index: 0, x: sites['stair-2'].x }])
     const two = hang(one, ground('stair-3'), 1.3)
-    expect(state(two, 'stair-scout').status).toBe('complete')
+    expect(state(two, 'a-way-up').status).toBe('complete')
     expect(two.cargo ?? null).toBeNull()
     // Markers stay for good.
     expect(two.placed).toHaveLength(2)
@@ -108,21 +108,21 @@ describe('setting cargo down', () => {
       { ...spot, length: 0.5 },
     ]) {
       const after = hang(loaded, wrong, 3)
-      expect(state(after, 'stair-scout').taken).toEqual([])
+      expect(state(after, 'a-way-up').taken).toEqual([])
       expect(after.cargo?.left).toBe(2)
     }
   })
 })
 
 describe('the station out overnight', () => {
-  const set = hang(pad(on('night-frost'), 6), ground('frost-floor'), 1.3)
+  const set = hang(pad(on('a-night-in-the-canyon'), 6), ground('frost-floor'), 1.3)
 
   it('waits for the morning after, awake or asleep, by day or night', () => {
-    expect(state(set, 'night-frost').taken).toEqual([0])
+    expect(state(set, 'a-night-in-the-canyon').taken).toEqual([0])
     expect(waitsFor(set)).toBe('morning')
     const evening = waitSeconds(set, 8 * hour, 200)
-    expect(state(evening, 'night-frost').taken).toEqual([0])
-    expect(state(waitSeconds(evening, 12 * hour, 200), 'night-frost').taken).toEqual([0, 1])
+    expect(state(evening, 'a-night-in-the-canyon').taken).toEqual([0])
+    expect(state(waitSeconds(evening, 12 * hour, 200), 'a-night-in-the-canyon').taken).toEqual([0, 1])
     // Set at two in the morning, that night will do; at six, it takes the next one.
     expect(nightEnds({ at: at(2) }) - at(2)).toBeLessThan(6 * hour)
     expect(nightEnds({ at: at(6) }) - at(6)).toBeGreaterThan(20 * hour)
@@ -132,7 +132,7 @@ describe('the station out overnight', () => {
     const parked = { roverDistance: 800, craft: { x: 835, z: -1743 } }
     expect(sleepOffers(set, parked).map((offer) => offer.goal)).toContain('sunrise')
     // With the picture of Earth still to take, the evening would wake her for it.
-    let next = { ...set, missions: set.missions.map((item) => (item.id === 'earth-photo' ? { ...item, status: 'complete' as const } : item)) }
+    let next = { ...set, missions: set.missions.map((item) => (item.id === 'a-picture-of-home' ? { ...item, status: 'complete' as const } : item)) }
     let run = planSleep(next, 'sunrise', 800)!
     for (let i = 0; i < 500; i += 1) {
       const step = sleepStep(next, run, 600, 800)
@@ -140,35 +140,35 @@ describe('the station out overnight', () => {
       run = step.run
       if (step.done) break
     }
-    expect(state(next, 'night-frost').taken).toEqual([0, 1])
+    expect(state(next, 'a-night-in-the-canyon').taken).toEqual([0, 1])
   })
 
   it('is hooked again by bringing the hook to its ring, and goes back to Percy', () => {
     const morning = waitSeconds(set, 20 * hour, 200)
-    const standing = placedFor(morning, 'night-frost', 'station')!
+    const standing = placedFor(morning, 'a-night-in-the-canyon', 'station')!
     const hoop = hoopOf(standing)
     // Too far to one side, too high, or landed with the hook wound in: nothing.
     for (const wrong of [{ ...hoop, x: hoop.x + 3 }, { ...hoop, y: hoop.y + 3 }, { ...hoop, length: 0.1 }]) {
       expect(hang(morning, wrong, 2).placed).toHaveLength(1)
     }
     const hooked = hang(morning, hoop, 1)
-    expect(hooked.cargo).toEqual({ kind: 'station', missionId: 'night-frost', left: 1 })
+    expect(hooked.cargo).toEqual({ kind: 'station', missionId: 'a-night-in-the-canyon', left: 1 })
     expect(hooked.placed).toEqual([])
     const percy = roverPose(hooked.rover)
     const home = stepCampaign(hooked, {
       dt: 0.1, drawWatts: 0, roverDistance: 4, grounded: true, onPad: true, rotorSpeed: 0, craft: { x: percy.x, z: percy.z, agl: 0 },
     })
-    expect(state(home, 'night-frost').status).toBe('complete')
+    expect(state(home, 'a-night-in-the-canyon').status).toBe('complete')
     expect(pad(home, 0.5).cargo ?? null).toBeNull()
   })
 
   it('an older save halfway through, with no station out, is given one and goes on', () => {
-    const old = on('night-frost', {}, [0])
+    const old = on('a-night-in-the-canyon', {}, [0])
     const again = hang(pad(old, 6), ground('frost-floor'), 1.3)
-    expect(placedFor(again, 'night-frost', 'station')).toMatchObject({ index: 0 })
-    expect(state(waitSeconds(again, 24 * hour, 200), 'night-frost').taken).toEqual([0, 1])
+    expect(placedFor(again, 'a-night-in-the-canyon', 'station')).toMatchObject({ index: 0 })
+    expect(state(waitSeconds(again, 24 * hour, 200), 'a-night-in-the-canyon').taken).toEqual([0, 1])
     // Even further along there is a way on: one from Percy counts as fetched.
-    expect(state(pad(on('night-frost', {}, [0, 1]), 6), 'night-frost').taken).toContain(2)
+    expect(state(pad(on('a-night-in-the-canyon', {}, [0, 1]), 6), 'a-night-in-the-canyon').taken).toContain(2)
   })
 })
 
@@ -211,7 +211,7 @@ describe('the probe', () => {
     expect(sunAt(ready.absSeconds + wait - 900, timeTuning).elevation).toBeGreaterThan(0)
     expect(planSleep(ready, 'dark', 4)?.seconds).toBe(wait)
     expect(waitsFor({ ...ready, absSeconds: at(23) })).toBeNull()
-    expect(waitsFor(on('the-choke'))).toBeNull()
+    expect(waitsFor(on('the-cave-in'))).toBeNull()
   })
 })
 
@@ -236,7 +236,7 @@ describe('three ears', () => {
 
 describe('snapshots', () => {
   it('a copy keeps what hangs, what stands and how far a job is, apart from the original', () => {
-    const one = hang(hang(pad(on('stair-scout'), 6), ground('stair-2'), 1.3), ground('stair-3'), 0.5)
+    const one = hang(hang(pad(on('a-way-up'), 6), ground('stair-2'), 1.3), ground('stair-3'), 0.5)
     const copy = cloneCampaign(one)
     expect(copy.cargo).toEqual(one.cargo)
     expect(copy.placed).toEqual(one.placed)
@@ -245,7 +245,7 @@ describe('snapshots', () => {
     // Going on from the original leaves the copy as it was: a crash goes back to it.
     hang(one, ground('stair-3'), 1)
     expect(copy.placed).toHaveLength(1)
-    expect(state(hang(copy, ground('stair-3'), 1.3), 'stair-scout').status).toBe('complete')
+    expect(state(hang(copy, ground('stair-3'), 1.3), 'a-way-up').status).toBe('complete')
   })
 })
 
@@ -258,31 +258,31 @@ describe('older saves', () => {
 
   it('get the microphones first when the next mission was not started, and skip them when it was', () => {
     const past = (taken: number[]) => {
-      const saved = on('foothills-scout', {}, taken)
+      const saved = on('through-the-lava', {}, taken)
       return reload({ ...saved, missions: saved.missions.filter((item) => item.id !== 'three-ears') })
     }
     expect(state(past([]), 'three-ears').status).toBe('available')
-    expect(state(past([]), 'foothills-scout').status).toBe('locked')
+    expect(state(past([]), 'through-the-lava').status).toBe('locked')
     expect(state(past([0]), 'three-ears').status).toBe('complete')
-    expect(state(past([0]), 'foothills-scout').taken).toEqual([0])
+    expect(state(past([0]), 'through-the-lava').taken).toEqual([0])
   })
 
   it('part way through a changed mission keep what was done and can finish it', () => {
-    const loaded = reload(on('stair-scout', {}, [0]))
-    expect(state(loaded, 'stair-scout').taken).toEqual([0])
+    const loaded = reload(on('a-way-up', {}, [0]))
+    expect(state(loaded, 'a-way-up').taken).toEqual([0])
     const done = hang(pad(loaded, 6), ground('stair-3'), 1.3)
-    expect(state(done, 'stair-scout').status).toBe('complete')
+    expect(state(done, 'a-way-up').status).toBe('complete')
   })
 })
 
 describe('the board', () => {
-  const stair = missionById(missions, 'stair-scout')!
+  const stair = missionById(missions, 'a-way-up')!
   const hud = { winch: null, onPad: false, rotor: 0, airborne: false, craftX: 0, craftZ: 0 }
   const spot = ground('stair-2')
   const winch = { ...spot, resting: false, length: 5, speed: 0.1, wall: false, height: 2.1, cargo: null }
 
   it('says what is left to do', () => {
-    const empty = on('stair-scout')
+    const empty = on('a-way-up')
     const loaded = pad(empty, 6)
     const flying = { ...hud, airborne: true, craftX: spot.x, craftZ: spot.z }
     const says = (more: object, live = loaded) => winchReadout(stair, 0, { ...flying, ...more }, live)?.text
@@ -299,8 +299,8 @@ describe('the board', () => {
     const loaded = hang(pad(on('warm-skylights', { absSeconds: at(23), lightOn: true }), 6), below('first-light', 2), 3)
     const inside = { ...winch, ...below('first-light', 2) }
     expect(winchReadout(tube, 0, { ...hud, airborne: true, winch: inside }, loaded)).toMatchObject({ text: 'Hold still 5 s', good: true })
-    const frost = missionById(missions, 'night-frost')!
-    const out = hang(pad(on('night-frost'), 6), ground('frost-floor'), 1.3)
+    const frost = missionById(missions, 'a-night-in-the-canyon')!
+    const out = hang(pad(on('a-night-in-the-canyon'), 6), ground('frost-floor'), 1.3)
     expect(winchReadout(frost, 1, hud, out)?.text).toBe('Wait for morning')
     const hook = { ...winch, x: sites['frost-floor'].x, z: sites['frost-floor'].z }
     expect(winchReadout(frost, 2, { ...hud, airborne: true, winch: hook }, out)?.text).toBe('Hook it · hold B')

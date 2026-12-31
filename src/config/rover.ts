@@ -178,12 +178,12 @@ export const roverScienceStops: readonly RoverScienceDef[] = [
   // Olivine sand from an abrasion on the crater's lip, worked on arrival while Ginny is in the crater.
   { leg: 3, at: 0, kind: 'abrade', minutes: scienceMinutes, find: 'olivine-sand', onArrival: true },
   // Carbonate on the drive to the lake shore, so the find lands when the shore hill needs it.
-  { leg: percyHolds['shore-hill'].stop - 1, at: 0.78, kind: 'drill', minutes: scienceMinutes, find: 'shore-carbonate' },
+  { leg: percyHolds['the-lakes-edge'].stop - 1, at: 0.78, kind: 'drill', minutes: scienceMinutes, find: 'shore-carbonate' },
   { leg: 4, at: 0.55, kind: 'proximity', minutes: scienceMinutes },
   { leg: 5, at: 0.5, kind: 'abrade', minutes: scienceMinutes, find: 'hematite' },
   { leg: 6, at: 0.45, kind: 'drill', minutes: scienceMinutes, find: 'opal' },
   // Sinter texture on the drive into the terrace, before that mission.
-  { leg: percyHolds['sinter-texture'].stop - 1, at: 0.72, kind: 'proximity', minutes: scienceMinutes, find: 'sinter-texture' },
+  { leg: percyHolds['the-hot-springs'].stop - 1, at: 0.72, kind: 'proximity', minutes: scienceMinutes, find: 'sinter-texture' },
   // At the hot springs (stop 8): a close look at the terrace while SuperCam zaps it; the microphone picks up the tone.
   { leg: percyHolds['the-tone'].stop, at: 0, kind: 'proximity', minutes: scienceMinutes, find: 'the-tone', onArrival: true },
   { leg: 8, at: 0.5, kind: 'abrade', minutes: scienceMinutes },
@@ -232,14 +232,14 @@ export const roverDailyDrive = {
 export type RoverLegKind = 'open' | 'rough'
 
 /** Rough legs, by leg index (leg 2 is stop 2 to stop 3): hills → crater rim, canyon mouth → canyon head, lava tube → foothills. */
-export const roverRoughLegs = ['butte-lookout', 'stair-scout', 'foothills-scout'].map((id) => percyHolds[id].stop)
+export const roverRoughLegs = ['the-view-from-the-butte', 'a-way-up', 'through-the-lava'].map((id) => percyHolds[id].stop)
 
 /**
  * Legs planned as a number of sols instead of metres a sol: the day's limit is the
  * leg's length over this. The canyon leg is 2.6 km, more than one drive window holds,
  * so it is two sols: Percy reaches the canyon head while Ginny flies the canyon.
  */
-export const roverLegSols: Readonly<Record<number, number>> = { [percyHolds['stair-scout'].stop]: 2 }
+export const roverLegSols: Readonly<Record<number, number>> = { [percyHolds['a-way-up'].stop]: 2 }
 
 export function roverLegKind(leg: number): RoverLegKind {
   return roverRoughLegs.includes(leg) ? 'rough' : 'open'

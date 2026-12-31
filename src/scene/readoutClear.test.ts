@@ -6,7 +6,7 @@ import { setWork } from '../game/work.ts'
 import { clearReadout } from './readoutClear.ts'
 import { useFlightHud, type HudState } from './hud.ts'
 
-const def = missionById(missions, 'float-rock')!
+const def = missionById(missions, 'the-black-boulder')!
 const rock = siteById('float-rock')!
 const start = createCampaign()
 const live = refreshMissions({

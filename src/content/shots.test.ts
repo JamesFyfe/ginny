@@ -19,8 +19,8 @@ function actionKind(shot: ShotDef): string {
 
 describe('multi-shot sites', () => {
   it.each([
-    ['ventifacts', 50],
-    ['butte-lookout', 900],
+    ['lines-in-the-sand', 50],
+    ['the-view-from-the-butte', 900],
     ['the-tone', 50],
   ] as const)('separates the two targets actually assigned to %s', (id, minimum) => {
     const sites = targets(id)
@@ -54,7 +54,7 @@ describe('multi-shot sites', () => {
 
 describe('multi-shot missions', () => {
   it('cuts similar repeats to one or two shots', () => {
-    for (const id of ['ventifacts', 'stair-scout', 'delta-front']) {
+    for (const id of ['lines-in-the-sand', 'a-way-up', 'the-old-delta']) {
       const shots = byId.get(id)!.shots
       expect(shots.length, id).toBeGreaterThanOrEqual(1)
       expect(shots.length, id).toBeLessThanOrEqual(2)
@@ -62,11 +62,11 @@ describe('multi-shot missions', () => {
   })
 
   it.each([
-    ['canyon-section', 'north-wall', 3],
+    ['the-river-layer-by-layer', 'north-wall', 3],
   ] as const)('keeps the height bands on one wall in ascending order for %s', (id, site, count) => {
     const def = byId.get(id)!
     expect(def.ordered).toBe(true)
-    if (id === 'canyon-section') expect(def.shots[0]).toMatchObject({ site: 'sunbar', arrive: true })
+    if (id === 'the-river-layer-by-layer') expect(def.shots[0]).toMatchObject({ site: 'sunbar', arrive: true })
     const photos = def.shots.filter((shot) => actionKind(shot) === 'photo')
     expect(photos).toHaveLength(count)
     for (const [index, shot] of photos.entries()) {
@@ -77,7 +77,7 @@ describe('multi-shot missions', () => {
   })
 
   it('takes all three levels of the crater\'s edge, in any order, from within 30 m', () => {
-    const def = byId.get('wall-strata')!
+    const def = byId.get('the-crater-wall')!
     expect(def.ordered).toBe(false)
     expect(def.shots.map((shot) => shot.part)).toEqual(['cliff', 'talus', 'slope'])
     for (const shot of def.shots) {
@@ -87,8 +87,8 @@ describe('multi-shot missions', () => {
   })
 
   it('keeps the route, the reading on the rock tower and both named skylights', () => {
-    expect(targets('stair-scout').map((site) => site.id)).toEqual(['stair-2', 'stair-3'])
-    expect(byId.get('the-temple')!.shots).toMatchObject([
+    expect(targets('a-way-up').map((site) => site.id)).toEqual(['stair-2', 'stair-3'])
+    expect(byId.get('the-rock-tower')!.shots).toMatchObject([
       { site: 'temple', landed: true, instrument: 'spectrometer' },
     ])
     expect(byId.get('warm-skylights')!.shots).toMatchObject([
@@ -100,6 +100,6 @@ describe('multi-shot missions', () => {
 
   it('reserves longer sequences of one action for routes, wall heights and rescue views', () => {
     const longer = missions.filter((def) => def.shots.length > 2 && new Set(def.shots.map(actionKind)).size === 1)
-    expect(longer.map((def) => def.id).sort()).toEqual(['stuck-stair', 'the-climb', 'three-ears', 'wall-strata'])
+    expect(longer.map((def) => def.id).sort()).toEqual(['stuck-on-the-ramp', 'the-climb', 'the-crater-wall', 'three-ears'])
   })
 })

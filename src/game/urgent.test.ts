@@ -232,11 +232,11 @@ describe('a rescue in the campaign', () => {
     expect(stuck.rover.stuck).toBe('stuck-stair')
     expect(stuck.finds).toContain('stuck-stair')
     expect(stuck.messages.some((item) => item.id === 'find-stuck-stair')).toBe(true)
-    expect(urgentMissions(stuck).map((item) => item.def.id)).toEqual(['stuck-stair'])
+    expect(urgentMissions(stuck).map((item) => item.def.id)).toEqual(['stuck-on-the-ramp'])
     // Hours later it has not moved.
     const waited = waitSeconds(stuck, 6 * 3600, 2000)
     expect(waited.rover.distance).toBe(stuck.rover.distance)
-    const freed = completeMissionNow(waited, 'stuck-stair')
+    const freed = completeMissionNow(waited, 'stuck-on-the-ramp')
     expect(freed.rover.stuck).toBeUndefined()
     expect(freed.insight).toBe(waited.insight)
     expect(freed.notice).toMatch(/Percy is free/)
@@ -250,11 +250,11 @@ describe('a rescue in the campaign', () => {
     const stuck: Campaign = {
       ...reached,
       focus: null,
-      missions: reached.missions.map((state) => (state.id === 'percy-stair' ? { ...state, status: 'available', availableAt: reached.absSeconds } : state)),
+      missions: reached.missions.map((state) => (state.id === 'percy-on-the-ramp' ? { ...state, status: 'available', availableAt: reached.absSeconds } : state)),
     }
     const percy = roverPoseAt(stuck.rover.distance)
     const roverY = terrainHeight(percy.x, percy.z, terrainTuning) + 1
-    const def = missionById(missions, 'stuck-stair')!
+    const def = missionById(missions, 'stuck-on-the-ramp')!
     const shot = def.shots.findIndex((item) => item.side === 'rear')
     const dir = sideDirection(percy.yaw, 'rear')
     const eye = { x: percy.x + dir.x * 3, z: percy.z + dir.z * 3 }
@@ -274,10 +274,10 @@ describe('a rescue in the campaign', () => {
       view: { x: eye.x, y, z: eye.z, dx: dx / length, dy: dy / length, dz: dz / length },
     }
     expect(equipContext(stuck, ctx).rover.yaw).toBeCloseTo(percy.yaw)
-    const percyStair = missionById(missions, 'percy-stair')!
+    const percyStair = missionById(missions, 'percy-on-the-ramp')!
     expect(judgeShot(percyStair.shots[0], equipContext(stuck, ctx)).ok).toBe(true)
     const hit = shutterHit(stuck, ctx)
-    expect(hit?.def.id).toBe('stuck-stair')
+    expect(hit?.def.id).toBe('stuck-on-the-ramp')
     expect(hit?.index).toBe(shot)
   })
 })
@@ -355,18 +355,18 @@ describe('a fleeting event', () => {
   })
 
   it('does not open after the next chain mission has started, and opens when that mission is done', () => {
-    const started = startChain(shortOfEvent('dust-devil'), 'wall-strata')
-    expect(statusOf(started, 'wall-strata')).toBe('active')
+    const started = startChain(shortOfEvent('dust-devil'), 'the-crater-wall')
+    expect(statusOf(started, 'the-crater-wall')).toBe('active')
     const found = waitSeconds(started, 600, 2000)
     expect(found.finds).toContain('dust-devil')
     expect(statusOf(found, 'dust-devil')).toBe('locked')
-    const done = completeMissionNow(found, 'wall-strata')
+    const done = completeMissionNow(found, 'the-crater-wall')
     expect(statusOf(done, 'dust-devil')).toBe('available')
   })
 
   it('keeps the find pending through a save while the last file is waiting to send', () => {
     const start = shortOfEvent('dust-devil')
-    const captured = start.missions.map((state) => state.id === 'wall-strata'
+    const captured = start.missions.map((state) => state.id === 'the-crater-wall'
       ? { ...state, taken: [0, 1, 2], status: 'captured' as const }
       : state)
     const held = waitSeconds({ ...start, missions: captured }, 600, 2000)
@@ -374,7 +374,7 @@ describe('a fleeting event', () => {
     expect(loaded.finds).toContain('dust-devil')
     expect(statusOf(loaded, 'dust-devil')).toBe('locked')
     expect(loaded.messages.some((item) => item.id === 'find-dust-devil')).toBe(false)
-    const done = completeMissionNow(loaded, 'wall-strata')
+    const done = completeMissionNow(loaded, 'the-crater-wall')
     const reopened = campaignFromSave({ ...done, explored: undefined })
     expect(statusOf(reopened, 'dust-devil')).toBe('available')
     expect(reopened.messages.filter((item) => item.id === 'find-dust-devil')).toHaveLength(1)
@@ -394,7 +394,7 @@ describe('a fleeting event', () => {
   })
 
   it('does not wake a sleep for a held dust devil while a chain mission is under way', () => {
-    const started = startChain(shortOfEvent('dust-devil'), 'wall-strata')
+    const started = startChain(shortOfEvent('dust-devil'), 'the-crater-wall')
     const run: SleepRun = {
       goal: 'sunrise',
       seconds: 3600,
@@ -413,18 +413,18 @@ describe('a fleeting event', () => {
 
 describe('a rescue mid-mission', () => {
   it('opens while another mission is active, and Percy stays stuck until the rescue is done', () => {
-    const started = startChain(shortOfEvent('stuck-stair'), 'the-gate')
-    expect(['active', 'captured']).toContain(statusOf(started, 'the-gate'))
+    const started = startChain(shortOfEvent('stuck-stair'), 'the-canyon-mouth')
+    expect(['active', 'captured']).toContain(statusOf(started, 'the-canyon-mouth'))
     const stuck = waitSeconds(started, 600, 2000)
     expect(stuck.rover.stuck).toBe('stuck-stair')
-    expect(statusOf(stuck, 'stuck-stair')).toBe('available')
-    expect(['active', 'captured']).toContain(statusOf(stuck, 'the-gate'))
-    expect(urgentMissions(stuck).map((item) => item.def.id)).toEqual(['stuck-stair'])
+    expect(statusOf(stuck, 'stuck-on-the-ramp')).toBe('available')
+    expect(['active', 'captured']).toContain(statusOf(stuck, 'the-canyon-mouth'))
+    expect(urgentMissions(stuck).map((item) => item.def.id)).toEqual(['stuck-on-the-ramp'])
     const still = waitSeconds(stuck, 3600, 2000)
     expect(still.rover.stuck).toBe('stuck-stair')
-    const afterChain = completeMissionNow(still, 'the-gate')
+    const afterChain = completeMissionNow(still, 'the-canyon-mouth')
     expect(afterChain.rover.stuck).toBe('stuck-stair')
-    const freed = completeMissionNow(afterChain, 'stuck-stair')
+    const freed = completeMissionNow(afterChain, 'stuck-on-the-ramp')
     expect(freed.rover.stuck).toBeUndefined()
     expect(freed.insight).toBe(afterChain.insight)
   })
@@ -439,7 +439,7 @@ describe('a rescue mid-mission', () => {
       clockRate: 20,
     })
     expect(flying.finds).toContain('stuck-stair')
-    expect(statusOf(flying, 'stuck-stair')).toBe('available')
+    expect(statusOf(flying, 'stuck-on-the-ramp')).toBe('available')
     expect(flying.rover.stuck).toBe('stuck-stair')
   })
 })

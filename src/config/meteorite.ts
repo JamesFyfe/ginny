@@ -5,7 +5,7 @@
  */
 export const meteoriteTuning = {
   /** The mission it opens and the find that opens it (src/content). */
-  mission: 'meteorite',
+  mission: 'a-new-crater',
   find: 'meteorite',
   /** Where it lands, and where the piece of it lies (src/config/sites.ts). */
   site: 'impact',

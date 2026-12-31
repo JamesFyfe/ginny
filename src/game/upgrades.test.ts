@@ -131,7 +131,7 @@ describe('upgrade content', () => {
 
 describe('offers and buying', () => {
   it('spends Insight and installs, without an update: the player did it', () => {
-    const before = done(campaign({ insight: cost('battery-pack') + 10, owned: kit, store: { 'basalt-sand': 3 } }), 'basalt-sand')
+    const before = done(campaign({ insight: cost('battery-pack') + 10, owned: kit, store: { 'basalt-sand': 3 } }), 'black-sand')
     const after = buyUpgrade(before, 'battery-pack')
     expect(after.insight).toBe(10)
     expect(after.owned).toEqual([...kit, 'battery-pack'])
@@ -140,7 +140,7 @@ describe('offers and buying', () => {
   })
 
   it('refuses without enough Insight', () => {
-    const poor = done(campaign({ insight: cost('battery-pack') - 1, owned: kit, store: sand }), 'basalt-sand')
+    const poor = done(campaign({ insight: cost('battery-pack') - 1, owned: kit, store: sand }), 'black-sand')
     expect(buyCheck(poor, 'battery-pack')).toBe('insight')
     const after = buyUpgrade(poor, 'battery-pack')
     expect(after.insight).toBe(poor.insight)
@@ -152,9 +152,9 @@ describe('offers and buying', () => {
     const rich = campaign({ insight: 100, owned: kit })
     expect(buyCheck(rich, 'battery-pack')).toBe('not-offered')
     expect(buyUpgrade(rich, 'battery-pack').owned).toEqual(kit)
-    expect(buyCheck(done(rich, 'basalt-sand'), 'battery-pack')).toBe('not-offered')
+    expect(buyCheck(done(rich, 'black-sand'), 'battery-pack')).toBe('not-offered')
     // Its mission and the first of its material open it, even with that one used up.
-    const open = { ...done(rich, 'basalt-sand'), analysed: ['basalt-sand'] }
+    const open = { ...done(rich, 'black-sand'), analysed: ['basalt-sand'] }
     expect(availableUpgrades(open).map((def) => def.id)).toContain('battery-pack')
     expect(buyCheck(open, 'battery-pack')).toBe('material')
     expect(buyCheck({ ...open, store: sand }, 'battery-pack')).toBe('ok')
@@ -162,13 +162,13 @@ describe('offers and buying', () => {
 
   it('opens the Double sample box at the canyon mouth', () => {
     const ready = campaign({ insight: 100, owned: [...kit, 'sample-box-1'], store: { 'basalt-sand': 1, 'meteoric-iron': 1 } })
-    const early = done(ready, 'basalt-sand', 'rounded-pebbles')
+    const early = done(ready, 'black-sand', 'rounded-pebbles')
     expect(buyCheck(early, 'sample-box-2')).toBe('not-offered')
-    expect(buyCheck(done(early, 'the-gate'), 'sample-box-2')).toBe('ok')
+    expect(buyCheck(done(early, 'the-canyon-mouth'), 'sample-box-2')).toBe('ok')
   })
 
   it('the drill waits on the scoop', () => {
-    const ready = done(campaign({ insight: 200, store: { hematite: 1 } }), 'hematite-nodules')
+    const ready = done(campaign({ insight: 200, store: { hematite: 1 } }), 'martian-blueberries')
     expect(buyCheck(ready, 'sampler-1')).toBe('prerequisite')
     expect(availableUpgrades(ready).map((def) => def.id)).not.toContain('sampler-1')
     const withScoop = { ...ready, owned: kit }
@@ -177,7 +177,7 @@ describe('offers and buying', () => {
   })
 
   it('levels of a line go on in order', () => {
-    const ready = done(campaign({ insight: 200, owned: kit, store: { 'spherule-glass': 1, magnetite: 1 } }), 'butte-lookout', 'canyon-section')
+    const ready = done(campaign({ insight: 200, owned: kit, store: { 'spherule-glass': 1, magnetite: 1 } }), 'the-view-from-the-butte', 'the-river-layer-by-layer')
     expect(buyCheck(ready, 'antenna-power')).toBe('prerequisite')
     expect(availableUpgrades(ready).map((def) => def.id)).not.toContain('antenna-power')
     expect(buyCheck({ ...ready, owned: [...kit, 'antenna-mast'] }, 'antenna-power')).toBe('ok')
@@ -203,14 +203,14 @@ describe('offers and buying', () => {
     expect(finishInstall(full, 'battery-pack').batteryWh).toBe(powerTuning.capacityWh + 5)
     expect(finishInstall(full, 'legs-1').batteryWh).toBe(powerTuning.capacityWh)
     // The same through the arm's install.
-    const begun = beginInstall(done(campaign({ insight: 50, owned: kit, store: sand, batteryWh: 3 }), 'basalt-sand'), 'battery-pack').campaign
+    const begun = beginInstall(done(campaign({ insight: 50, owned: kit, store: sand, batteryWh: 3 }), 'black-sand'), 'battery-pack').campaign
     expect(begun.batteryWh).toBe(3)
     const run = planInstall(begun, 'battery-pack')!
     expect(wakeFromSleep({ ...begun, batteryWh: 4 }, run, 4).batteryWh).toBe(9)
   })
 
   it('installing takes Percy a few seconds at the normal clock: paid at once, fitted at the end, no update', () => {
-    const start = done(campaign({ insight: cost('battery-pack') + 20, owned: kit, store: sand }), 'basalt-sand')
+    const start = done(campaign({ insight: cost('battery-pack') + 20, owned: kit, store: sand }), 'black-sand')
     const begun = beginInstall(start, 'battery-pack')
     expect(begun.ok).toBe(true)
     expect(begun.campaign.insight).toBe(20)
@@ -234,7 +234,7 @@ describe('offers and buying', () => {
   })
 
   it('Percy stays put while it fits an upgrade', () => {
-    const rolling = done(campaign({ insight: cost('legs-1'), owned: kit, rover: { distance: 10, stop: 1 }, store: { 'meteoric-iron': 1 } }), 'float-rock')
+    const rolling = done(campaign({ insight: cost('legs-1'), owned: kit, rover: { distance: 10, stop: 1 }, store: { 'meteoric-iron': 1 } }), 'the-black-boulder')
     const begun = beginInstall(rolling, 'legs-1').campaign
     const run = planInstall(begun, 'legs-1')!
     const end = sleepStep(begun, run, run.seconds, 4)
@@ -456,7 +456,7 @@ describe('the upgrade list', () => {
 
   it('refuses a buy without its materials, and uses them up once bought', () => {
     const fitted = kit
-    const rich = done(campaign({ insight: 1000, owned: fitted, store: { magnetite: 1 }, legacyDiscoveries: ['clay'] }), 'delta-front')
+    const rich = done(campaign({ insight: 1000, owned: fitted, store: { magnetite: 1 }, legacyDiscoveries: ['clay'] }), 'the-old-delta')
     expect(buyCheck(rich, 'charge-converter')).toBe('material')
     const refused = buyUpgrade(rich, 'charge-converter')
     expect(refused.owned).toEqual(fitted)
@@ -520,7 +520,7 @@ describe('stacking parts', () => {
     const ridge = plan(routeStops[routeStops.length - 1].at)
     const rim = sites['summit-rim']
     const distance = roverRange({ ...rim, y: terrainHeight(rim.x, rim.z, terrainTuning) + 0.4 }, ridge).radio
-    const panorama = missions.find((mission) => mission.id === 'summit-panorama')!.shots[0]
+    const panorama = missions.find((mission) => mission.id === 'the-way-we-came')!.shots[0]
     const mast = radioConfigFor(['antenna-mast'])
     const both = radioConfigFor(['antenna-mast', 'antenna-power'])
     expect(mast.maxRangeMetres).toBeGreaterThan(distance + panorama.radius!)

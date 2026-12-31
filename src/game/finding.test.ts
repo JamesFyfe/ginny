@@ -99,19 +99,19 @@ describe('compass marks for steps in any order', () => {
   }
 
   it('has one for each line left in the sand, to its nearest point, until close', () => {
-    expect(marks('ventifacts', [], 0, 0)).toHaveLength(2)
-    expect(marks('ventifacts', [0], 0, 0)).toHaveLength(1)
+    expect(marks('lines-in-the-sand', [], 0, 0)).toHaveLength(2)
+    expect(marks('lines-in-the-sand', [0], 0, 0)).toHaveLength(1)
     const [end] = trackForSite('tracks-1')!
-    expect(marks('ventifacts', [1], end.x, end.z)).toEqual([])
+    expect(marks('lines-in-the-sand', [1], end.x, end.z)).toEqual([])
   })
 
   it("has one for each part of the crater's edge, from inside the crater too", () => {
     const { at } = mapLayout.quarry
-    expect(marks('wall-strata', [], at[0], -at[1])).toHaveLength(3)
-    expect(marks('wall-strata', [0, 2], at[0], -at[1])).toHaveLength(1)
+    expect(marks('the-crater-wall', [], at[0], -at[1])).toHaveLength(3)
+    expect(marks('the-crater-wall', [0, 2], at[0], -at[1])).toHaveLength(1)
   })
 
   it('keeps one, for the next step, when the order matters', () => {
-    expect(marks('stair-scout', [], 0, 0)).toHaveLength(1)
+    expect(marks('a-way-up', [], 0, 0)).toHaveLength(1)
   })
 })

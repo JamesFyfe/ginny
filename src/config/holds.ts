@@ -50,8 +50,8 @@ export function areaName(stop: number): string {
 }
 
 export const canyonFloorMissions = [
-  'the-gate', 'canyon-section', 'gypsum-veins', 'the-temple',
-  'alcove-organics', 'night-frost', 'narrows',
+  'the-canyon-mouth', 'the-river-layer-by-layer', 'white-veins', 'the-rock-tower',
+  'out-of-the-sun', 'a-night-in-the-canyon', 'the-dry-waterfall',
 ]
 
 /** Mission data owns both chain order and departure gates. Urgent events have their own triggers. */

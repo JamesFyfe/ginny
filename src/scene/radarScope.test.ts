@@ -20,13 +20,13 @@ const hud = (at: { x: number; z: number }, more: Partial<HudState> = {}): HudSta
 
 const ice = surveyById('polygon-ice')!
 const hollows = surveyById('foothills-hollows')!
-const def = missionById(missions, 'polygons')!
+const def = missionById(missions, 'cracked-ground')!
 
 describe('the radar panel', () => {
   it('is up only while she flies near an open survey', () => {
     expect(openTrace(createCampaign())).toBeNull()
-    expect(openTrace({ ...board('polygons'), owned: [] })).toBeNull()
-    expect(openTrace(board('polygons'))!.survey).toBe(ice)
+    expect(openTrace({ ...board('cracked-ground'), owned: [] })).toBeNull()
+    expect(openTrace(board('cracked-ground'))!.survey).toBe(ice)
     expect(scopeOn(ice, hud(ice.stations[0]))).toBe(true)
     // Too high or too fast it stays, so the static shows.
     expect(scopeOn(ice, hud(ice.stations[0], { agl: 40, speed: 15 }))).toBe(true)
@@ -35,7 +35,7 @@ describe('the radar panel', () => {
   })
 
   it('says why it is static, what is below, and the way back', () => {
-    const live = board('polygons')
+    const live = board('cracked-ground')
     const trace = openTrace(live)!
     const say = (state: HudState, from = live) => scopeCaption(trace, scopeReading(trace, state, from))
     const { x, z } = ice.stations[0]
@@ -46,11 +46,11 @@ describe('the radar panel', () => {
     const begun = { ...live, surveys: { 'polygon-ice': { stations: [0, 1] } } }
     expect(say(hud({ x: x + 25, z }, { headingDeg: 0 }), begun)).toEqual({ text: '◀ Edge to the left', tone: 'cue' })
     expect(scopeProgress(trace, { progress: 0.625, read: new Set() })).toBe('62%')
-    expect(scopeProgress(openTrace(board('foothills-scout'))!, { progress: 0.5, read: new Set([0, 1, 2, 3, 4, 5, 6, 7]) })).toBe('1 of 4 · 50%')
+    expect(scopeProgress(openTrace(board('through-the-lava'))!, { progress: 0.5, read: new Set([0, 1, 2, 3, 4, 5, 6, 7]) })).toBe('1 of 4 · 50%')
   })
 
   it('reads out the way there, then what to change, then the share', () => {
-    const live = board('polygons')
+    const live = board('cracked-ground')
     const { x, z } = ice.stations[0]
     const say = (state: HudState, from = live) => traceReadout(def, 0, state, from)?.text
     expect(say(hud({ x: x - 700, z }))).toMatch(/m E$/)
@@ -63,7 +63,7 @@ describe('the radar panel', () => {
   })
 
   it('searches the whole survey on the map and the compass', () => {
-    const area = focusedSearchAreas(def, board('polygons').missions.find((state) => state.id === 'polygons')!)[0]
+    const area = focusedSearchAreas(def, board('cracked-ground').missions.find((state) => state.id === 'cracked-ground')!)[0]
     for (const station of ice.stations) expect(Math.hypot(station.x - area.x, station.z - area.z)).toBeLessThan(area.radius)
     expect(area.radius).toBeLessThan(110)
   })
@@ -114,10 +114,10 @@ describe('marks', () => {
     const nothing = () => undefined
     const ctx = { beginPath: nothing, moveTo: nothing, lineTo: nothing, setLineDash: nothing, stroke: () => (strokes += 1) } as unknown as CanvasRenderingContext2D
     const toScreen = (x: number, z: number) => ({ x, y: z })
-    drawSurveys(ctx, toScreen, board('polygons'), ice)
+    drawSurveys(ctx, toScreen, board('cracked-ground'), ice)
     expect(strokes).toBe(0)
     const first = hollows.stations.flatMap((station, i) => (station.part === 0 ? [i] : []))
-    drawSurveys(ctx, toScreen, { ...board('foothills-scout'), surveys: { 'foothills-hollows': { stations: first } } }, hollows)
+    drawSurveys(ctx, toScreen, { ...board('through-the-lava'), surveys: { 'foothills-hollows': { stations: first } } }, hollows)
     // Percy's track, a dash for each station, and the hollow.
     expect(strokes).toBe(1 + first.length + 1)
   })

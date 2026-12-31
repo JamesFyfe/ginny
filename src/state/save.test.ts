@@ -3,7 +3,9 @@ import { saveConfig } from '../config/tuning.ts'
 import { campaignFromSave, createCampaign } from '../game/campaign.ts'
 import type { Waypoint } from '../game/waypoints.ts'
 import { roverRoute } from '../game/rover.ts'
-import { onCurrentRoute, saveFromCampaign, useSave } from './save.ts'
+import { missions } from '../game/mission.ts'
+import { renamedMissions } from './missionIds.ts'
+import { onCurrentRoute, saveFromCampaign, useSave, type SaveState } from './save.ts'
 
 describe('save store', () => {
   beforeEach(() => {
@@ -22,7 +24,7 @@ describe('save store', () => {
         schemaVersion: saveConfig.schemaVersion,
         insight: 0,
         batteryWh: fresh.batteryWh,
-        missions: expect.arrayContaining([expect.objectContaining({ id: 'test-flight', status: 'available' })]),
+        missions: expect.arrayContaining([expect.objectContaining({ id: 'check-on-percy', status: 'available' })]),
       },
     })
   })
@@ -36,9 +38,37 @@ describe('save store', () => {
     expect(migrated).toMatchObject({
       schemaVersion: saveConfig.schemaVersion,
       insight: 0,
-      missions: expect.arrayContaining([expect.objectContaining({ id: 'test-flight', status: 'available' })]),
+      missions: expect.arrayContaining([expect.objectContaining({ id: 'check-on-percy', status: 'available' })]),
     })
   })
+
+  it('carries a version 4 save over to mission ids that follow the titles', () => {
+    const old = {
+      ...JSON.parse(JSON.stringify(saveFromCampaign(createCampaign()))),
+      schemaVersion: 4,
+      missions: [{ id: 'test-flight', status: 'complete', taken: [0], availableAt: 0 }, { id: 'five-metre-hop', status: 'complete', taken: [0, 1], availableAt: 0 }, { id: 'first-hop', status: 'active', taken: [], availableAt: 5 }, { id: 'land-on-pad', status: 'locked', taken: [], availableAt: null }],
+      files: [{ id: 'photo-first-hop-0', missionId: 'first-hop', bytes: 1, agl: 0 }],
+      seen: ['five-metre-hop', 'first-hop'],
+      missionSpend: { 'first-hop': 2 },
+      work: { 'float-rock/0': 1, 'phobos-sun/0/slip': 2 },
+      carried: [{ sampleId: 'basalt-sand', missionId: 'basalt-sand' }, { sampleId: 'basalt-sand', missionId: '', depositId: 'pad-drift' }],
+      photos: [{ id: 'g1', at: 0, x: 0, z: 0, agl: 0, on: 'air', sun: 0, used: ['ventifacts'], credited: ['ventifacts/1'] }],
+    }
+    const next = useSave.persist.getOptions().migrate?.(old, 4) as SaveState
+    expect(next.missions.map((item) => [item.id, item.status])).toEqual([['check-on-percy', 'complete'], ['first-hop', 'complete'], ['land-on-the-hill', 'active'], ['percys-pad', 'locked']])
+    expect(next.files[0]).toMatchObject({ id: 'photo-land-on-the-hill-0', missionId: 'land-on-the-hill' })
+    expect(next.seen).toEqual(['first-hop', 'land-on-the-hill'])
+    expect(next.missionSpend).toEqual({ 'land-on-the-hill': 2 })
+    expect(next.work).toEqual({ 'the-black-boulder/0': 1, 'phobos-crosses-the-sun/0/slip': 2 })
+    expect(next.carried.map((item) => item.missionId)).toEqual(['black-sand', ''])
+    expect(next.photos?.[0]).toMatchObject({ used: ['lines-in-the-sand'], credited: ['lines-in-the-sand/1'] })
+    const loaded = campaignFromSave(next)
+    expect(loaded.missions.filter((item) => item.status !== 'locked').map((item) => item.id)).toEqual(['check-on-percy', 'first-hop', 'land-on-the-hill'])
+    // Every id a version 4 save can hold is a mission's.
+    const ids = new Set(missions.map((def) => def.id))
+    for (const id of Object.values(renamedMissions)) expect(ids.has(id), id).toBe(true)
+  })
+
   it('keeps waypoints on the ground and on deposits, and loads older saves with only deposits', () => {
     const waypoints: Waypoint[] = [{ deposit: 'gate-opal', color: 0 }, { x: 120.5, z: -340, color: 1 }]
     const saved = JSON.parse(JSON.stringify(saveFromCampaign({ ...createCampaign(), waypoints })))

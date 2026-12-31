@@ -35,7 +35,7 @@ function landedAt(patch: Deposit, away = 3): ShutterContext {
 
 describe('any patch of a material', () => {
   it('gives no place away: no compass or map mark, and no distance in the step or the briefing', () => {
-    expect(anyPatch.map((item) => item.def.id)).toContain('basalt-sand')
+    expect(anyPatch.map((item) => item.def.id)).toContain('black-sand')
     for (const { def, shot, index } of anyPatch) {
       expect(shot.site, def.id).toBeUndefined()
       expect(shotTarget(shot, { x: 0, z: 0 }), def.id).toBeNull()
@@ -53,7 +53,7 @@ describe('any patch of a material', () => {
   })
 
   it('learns the mission material only when analysis finishes and remembers it after use', () => {
-    const live = on('basalt-sand')
+    const live = on('black-sand')
     const sand = depositsOf('basalt-sand')[0]
     const carried = takeSampleNow(live, landedAt(sand))
     expect(scanDiscovery(carried, sand.material)).toBe('noticed')
@@ -65,7 +65,7 @@ describe('any patch of a material', () => {
   })
 
   it('allows independent discoveries by eye before a briefing or scanner', () => {
-    const live = on('basalt-sand')
+    const live = on('black-sand')
     const glass = depositsOf('spherule-glass')[0]
     const carried = takeSampleNow(live, landedAt(glass))
     expect(carried.carried[0].depositId).toBe(glass.id)
@@ -78,10 +78,10 @@ describe('any patch of a material', () => {
 
   it('takes the sample at any of them, and says what to look for anywhere else', () => {
     for (const patch of depositsOf('basalt-sand').slice(0, 4)) {
-      const taken = takeSampleNow(on('basalt-sand'), landedAt(patch))
-      expect(taken.carried, patch.id).toEqual([{ sampleId: 'basalt-sand', missionId: 'basalt-sand' }])
+      const taken = takeSampleNow(on('black-sand'), landedAt(patch))
+      expect(taken.carried, patch.id).toEqual([{ sampleId: 'basalt-sand', missionId: 'black-sand' }])
     }
-    const nowhere = takeSampleNow(on('basalt-sand'), { ...landedAt(depositsOf('basalt-sand')[0]), x: 0, z: 0 })
+    const nowhere = takeSampleNow(on('black-sand'), { ...landedAt(depositsOf('basalt-sand')[0]), x: 0, z: 0 })
     expect(nowhere.carried).toEqual([])
     expect(nowhere.hint).toBe('Black sand: No matching patch here. Look for dark drifts.')
   })
@@ -153,9 +153,9 @@ describe('science-only discoveries', () => {
 
 describe('field investigations', () => {
   it.each([
-    ['hematite-nodules', 'hematite'],
-    ['gypsum-veins', 'gypsum'],
-    ['olivine-sand', 'olivine-sand'],
+    ['martian-blueberries', 'hematite'],
+    ['white-veins', 'gypsum'],
+    ['green-sand', 'olivine-sand'],
   ])('%s combines a field observation with a returned sample', (id, material) => {
     const live = { ...on(id), owned: ['scoop-1', 'sampler-1', 'spectrometer'] }
     const patch = depositsOf(material).find(d => d.site)!

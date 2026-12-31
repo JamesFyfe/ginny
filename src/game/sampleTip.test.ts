@@ -57,7 +57,7 @@ describe('the tip at a resource', () => {
     const missionStates = refreshAvailability(
       missions.map((def) => ({
         id: def.id,
-        status: def.id === 'basalt-sand' ? ('available' as const) : ('locked' as const),
+        status: def.id === 'black-sand' ? ('available' as const) : ('locked' as const),
         taken: [],
         availableAt: 0,
       })),
@@ -72,8 +72,8 @@ describe('the tip at a resource', () => {
     // Any other patch of it does for the mission too, and is used up by it.
     const drift = depositById('pad-drift') as Deposit
     const taken = takeSampleNow(campaign, landedAt(drift))
-    expect(taken.carried).toEqual([{ sampleId: 'basalt-sand', missionId: 'basalt-sand' }])
-    expect(taken.missions.find((state) => state.id === 'basalt-sand')?.status).toBe('captured')
+    expect(taken.carried).toEqual([{ sampleId: 'basalt-sand', missionId: 'black-sand' }])
+    expect(taken.missions.find((state) => state.id === 'black-sand')?.status).toBe('captured')
     expect(taken.deposits).toEqual({})
     expect(taken.missionDeposits).toEqual([drift.id])
     expect(depositRemaining(taken, drift)).toBe(false)
@@ -95,7 +95,7 @@ describe('the tip at a resource', () => {
     const open = (status: 'available' | 'locked'): Campaign => ({
       ...scooped,
       deposits: { [home.id]: 1 },
-      missions: createCampaign().missions.map((state) => ({ ...state, status: state.id === 'basalt-sand' ? status : 'locked' })),
+      missions: createCampaign().missions.map((state) => ({ ...state, status: state.id === 'black-sand' ? status : 'locked' })),
     })
     expect(depositRemaining(open('locked'), home)).toBe(false)
     expect(depositRemaining(open('available'), home)).toBe(true)

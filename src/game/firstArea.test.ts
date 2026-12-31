@@ -18,7 +18,7 @@ import { availableUpgrades, buyCheck, buyUpgrade, powerFor, upgrades } from './u
 import { terrainHeight } from './terrain.ts'
 
 const beside = 4
-const padChain = ['test-flight', 'five-metre-hop', 'first-hop', 'land-on-pad', 'ventifacts', 'fit-scanner', 'basalt-sand'] as const
+const padChain = ['check-on-percy', 'first-hop', 'land-on-the-hill', 'percys-pad', 'lines-in-the-sand', 'resource-scanner', 'black-sand'] as const
 /** The flying lessons: small pay, before the workshop tutorial and the first sample. */
 const lessons = padChain.slice(0, 4)
 
@@ -145,34 +145,34 @@ describe('first area playthrough', () => {
       expect(def!.insight, id).toBeLessThanOrEqual(10)
     }
     expect(missions.slice(0, padChain.length).map((def) => def.id)).toEqual(padChain)
-    expect(missionById(missions, 'five-metre-hop')?.requires).toEqual(['test-flight'])
-    expect(missionById(missions, 'first-hop')?.requires).toEqual(['five-metre-hop'])
-    expect(missionById(missions, 'land-on-pad')?.requires).toEqual(['first-hop'])
-    expect(missionById(missions, 'ventifacts')?.requires).toEqual(['land-on-pad'])
-    expect(missionById(missions, 'fit-scanner')?.requires).toEqual(['ventifacts'])
-    expect(missionById(missions, 'basalt-sand')?.requires).toEqual(['fit-scanner'])
-    expect(missionById(missions, 'fit-scanner')?.insight).toBe(0)
+    expect(missionById(missions, 'first-hop')?.requires).toEqual(['check-on-percy'])
+    expect(missionById(missions, 'land-on-the-hill')?.requires).toEqual(['first-hop'])
+    expect(missionById(missions, 'percys-pad')?.requires).toEqual(['land-on-the-hill'])
+    expect(missionById(missions, 'lines-in-the-sand')?.requires).toEqual(['percys-pad'])
+    expect(missionById(missions, 'resource-scanner')?.requires).toEqual(['lines-in-the-sand'])
+    expect(missionById(missions, 'black-sand')?.requires).toEqual(['resource-scanner'])
+    expect(missionById(missions, 'resource-scanner')?.insight).toBe(0)
     const hill = sites['first-hop']
     expect(terrainHeight(hill.x, hill.z, terrainTuning)).toBeGreaterThan(5)
   })
 
   it('counts Land on Percy’s pad only on the deck pad', () => {
     let game = createCampaign()
-    for (const id of ['test-flight', 'five-metre-hop', 'first-hop']) game = fly(game, id)
-    expect(status(game, 'land-on-pad')).toBe('available')
+    for (const id of ['check-on-percy', 'first-hop', 'land-on-the-hill']) game = fly(game, id)
+    expect(status(game, 'percys-pad')).toBe('available')
     const rover = roverPose(game.rover)
     const besidePercy = landAt(game, rover.x + 1, rover.z, false)
-    expect(status(besidePercy, 'land-on-pad')).toBe('available')
+    expect(status(besidePercy, 'percys-pad')).toBe('available')
     const onPad = landAt(game, rover.x, rover.z, true)
-    expect(status(onPad, 'land-on-pad')).toBe('active')
+    expect(status(onPad, 'percys-pad')).toBe('active')
     const capacity = powerFor(game).capacityWh
     const landWith = (fraction: number) => stepCampaign({ ...game, batteryWh: capacity * fraction }, {
       dt: 0.01, drawWatts: 0, grounded: true, onPad: true, rotorSpeed: 0, roverDistance: 0, craft: { x: rover.x, z: rover.z, agl: 0 },
     })
     const low = landWith(0.79)
-    expect(status(low, 'land-on-pad')).toBe('active')
-    expect(status(meetChecks({ ...low, batteryWh: capacity * 0.8 }, false, 0), 'land-on-pad')).toBe('complete')
-    for (const level of [0.8, 0.85, 1]) expect(status(landWith(level), 'land-on-pad')).toBe('complete')
+    expect(status(low, 'percys-pad')).toBe('active')
+    expect(status(meetChecks({ ...low, batteryWh: capacity * 0.8 }, false, 0), 'percys-pad')).toBe('complete')
+    for (const level of [0.8, 0.85, 1]) expect(status(landWith(level), 'percys-pad')).toBe('complete')
   })
 
   it('runs from the pad to the rover leaving for the hills', () => {
@@ -180,23 +180,23 @@ describe('first area playthrough', () => {
     for (const id of padChain.slice(0, 6)) game = fly(game, id)
     // The workshop tutorial fitted the scanner; the basalt sand needs the scoop.
     expect(game.owned).toEqual(['scanner-1'])
-    expect(status(game, 'basalt-sand')).toBe('locked')
+    expect(status(game, 'black-sand')).toBe('locked')
     const scoop = upgrades.find((upgrade) => upgrade.id === 'scoop-1')!
     expect(game.insight).toBeGreaterThanOrEqual(scoop.cost)
     expect(affordable(game).map((upgrade) => upgrade.id)).toContain('scoop-1')
     game = refreshMissions(buyUpgrade(game, 'scoop-1'))
-    game = fly(game, 'basalt-sand')
+    game = fly(game, 'black-sand')
 
     game = waitForStop(game, 1)
     // Scout Percy's path opens as Percy sets off for where the route splits, and holds it there.
-    expect(status(game, 'route-bend')).toBe('available')
+    expect(status(game, 'scout-percys-path')).toBe('available')
     for (let hour = 0; hour < 48 && !game.finds.includes('route-split'); hour += 1) game = waitSeconds(game, 3600, beside)
     const split = holdPoint(1, 'butte-east')
     const parked = roverPose(game.rover)
     expect(Math.hypot(parked.x - split.x, parked.z - split.z)).toBeLessThan(1)
     const later = roverPose(waitSeconds(game, 3 * 3600, beside).rover)
     expect(Math.hypot(later.x - split.x, later.z - split.z)).toBeLessThan(1)
-    for (const id of ['route-bend', 'spherule-patch', 'float-rock']) {
+    for (const id of ['scout-percys-path', 'black-beads', 'the-black-boulder']) {
       game = fly(game, id)
     }
     // Percy finds the rounded pebbles further along, and asks for a close look.
