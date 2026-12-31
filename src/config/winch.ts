@@ -65,6 +65,13 @@ export const winchTuning = {
   /** Share of the line's sideways pull that reaches her. */
   tug: 0.7,
 
+  /**
+   * The line as drawn (src/game/rope.ts), which only shows what the load does: how much longer it is
+   * than the drum has paid out, so it bows as it is dragged about, and how hard the air drags it, 1/s.
+   */
+  lineGive: 1.004,
+  lineDrag: 1.6,
+
   /** The hook on its own, kg. */
   hookMass: 0.005,
 } as const

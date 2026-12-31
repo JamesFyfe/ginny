@@ -79,6 +79,13 @@ export const flightTuning = {
    */
   maxTilt: zeroClimbTilt,
   /**
+   * With power up and lift to spare (better rotors, the Boost motors, a climb still going), full stick leans
+   * her past maxTilt until what is left of the lift only just holds her weight: power goes into speed, not
+   * height. Never further than `dashTilt`; there the rotor eases off instead. `dashClimbGain` is how hard a climb is leaned away, 1/s.
+   */
+  dashTilt: (60 * Math.PI) / 180,
+  dashClimbGain: 1.2,
+  /**
    * How far full stick leans her grows with her speed that way, not with power: pitch by her
    * speed along her nose, roll by her speed sideways. It is this share of maxTilt from a hover
    * (about 16°), to all of it at fullTiltSpeed, m/s. Small corrections and rolls stay small, and
@@ -132,9 +139,10 @@ export const flightTuning = {
   hardLandingSpeed: 3.0,
   hardLandingSlide: 4.2,
   hardLandingTilt: (14 * Math.PI) / 180,
-  windX: 1.5,
+  /** Still air: gusts, storms and the dust devil add theirs each frame. */
+  windX: 0,
   windZ: 0,
-  windAccelX: 0.02,
+  windAccelX: 0,
   windAccelZ: 0,
   hoverVerticalGain: 1.3,
   flareGain: 3,
@@ -430,7 +438,6 @@ export type FlightLevaValues = {
   speedDrag: number
   speedPowerGain: number
   groundEffect: number
-  wind: number
   hardVertical: number
   hardSlide: number
   hardTiltDeg: number
@@ -445,7 +452,6 @@ export const defaultFlightLeva: FlightLevaValues = {
   speedDrag: flightTuning.speedDrag,
   speedPowerGain: flightTuning.speedPowerGain,
   groundEffect: flightTuning.groundEffect,
-  wind: flightTuning.windAccelX,
   hardVertical: flightTuning.hardLandingSpeed,
   hardSlide: flightTuning.hardLandingSlide,
   hardTiltDeg: (flightTuning.hardLandingTilt * 180) / Math.PI,
@@ -460,7 +466,6 @@ export type FlightViewConfig = {
 }
 
 export function viewConfigFromLeva(values: FlightLevaValues): FlightViewConfig {
-  const windScale = flightTuning.windAccelX === 0 ? 0 : values.wind / flightTuning.windAccelX
   return {
     chaseDistance: values.chaseDistance,
     chaseHeight: values.chaseHeight,
@@ -472,8 +477,6 @@ export function viewConfigFromLeva(values: FlightLevaValues): FlightViewConfig {
       speedDrag: values.speedDrag,
       speedPowerGain: values.speedPowerGain,
       groundEffect: values.groundEffect,
-      windX: flightTuning.windX * windScale,
-      windAccelX: values.wind,
       hardLandingSpeed: values.hardVertical,
       hardLandingSlide: values.hardSlide,
       hardLandingTilt: (values.hardTiltDeg * Math.PI) / 180,

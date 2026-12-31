@@ -1,5 +1,4 @@
 import { windTuning, type WindConfig } from '../config/wind.ts'
-import type { FlightConfig } from './flight.ts'
 import { hash2 } from './noise.ts'
 import { clamp } from './vec.ts'
 
@@ -43,22 +42,4 @@ export function windAt(absSeconds: number, config: WindConfig = windTuning): Win
 export function windHeightFactor(agl: number, config: WindConfig = windTuning): number {
   const h = clamp(agl / Math.max(config.boundaryHeight, 1e-3), 0, 1)
   return config.surfaceFraction + (1 - config.surfaceFraction) * Math.sqrt(h)
-}
-
-/** The flight config with the wind right now. `scale` is the tuning panel's wind multiplier. */
-export function withWind(
-  flight: FlightConfig,
-  wind: Wind,
-  agl: number,
-  scale = 1,
-  config: WindConfig = windTuning,
-): FlightConfig {
-  const felt = windHeightFactor(agl, config) * scale
-  return {
-    ...flight,
-    windX: wind.x * felt,
-    windZ: wind.z * felt,
-    windAccelX: wind.x * felt * config.push,
-    windAccelZ: wind.z * felt * config.push,
-  }
 }

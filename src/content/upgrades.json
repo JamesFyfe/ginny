@@ -319,7 +319,7 @@
     "id": "gyro-1",
     "name": "Gust damper",
     "part": "gyro",
-    "description": "A spinning flywheel cuts wind drift by more than half. Its motor draws a little power.",
+    "description": "A spinning flywheel takes more than half the push out of a gust. Its motor draws a little power.",
     "cost": 35,
     "after": "the-crater-wall",
     "effects": {

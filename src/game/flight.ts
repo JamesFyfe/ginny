@@ -86,6 +86,9 @@ export type FlightConfig = SurfaceTuning &
    * Manual is not clamped. The rotor at climbRotorMax must still hold altitude at this tilt.
    */
   maxTilt: number
+  /** With power up: the furthest she leans to turn spare lift into speed, radians, and how hard that lean answers a climb, 1/s (dashLimit). */
+  dashTilt: number
+  dashClimbGain: number
   /** Assisted flight: share of maxTilt the stick reaches in a hover, 0..1, and the speed at which it reaches all of it, m/s. */
   hoverTiltShare: number
   fullTiltSpeed: number
@@ -699,7 +702,7 @@ function stepBody(
     if (!obstacles.solids) integrateOrientation(s, dt)
   } else if (input.controlMode === 'assisted') {
     s.groundIdle = 0
-    applyAttitude(s, pitchIn, rollIn, yawIn, dt, config)
+    applyAttitude(s, pitchIn, rollIn, yawIn, dt, config, collectiveIn > 0 ? dashLimit(s, agl, drop, config) : config.maxTilt)
     const tilting = Math.abs(pitchIn) >= 0.05 || Math.abs(rollIn) >= 0.05
     if (collectiveIn > 0) {
       raiseCollective(s, collectiveIn, tilting, agl, dt, config, input.direct)
@@ -1099,11 +1102,21 @@ function raiseCollective(s: FlightState, collectiveIn: number, tilting: boolean,
   const rate = lerp(config.collectiveRate, config.catchRate, catching(s, config))
   const full = climbCap(s, config)
   const most = direct ? lerp(Math.min(config.hoverRotorMax, full), full, collectiveIn) : full
+  // Leaned as far as she goes with lift still to spare (the Boost motors): the rotor gives what holds her level.
+  const lean = Math.acos(clamp(Math.cos(s.pitch) * Math.cos(s.roll), -1, 1))
+  const over = tilting ? clamp((lean - config.dashTilt) / dashTrimBand + 1, 0, 1) : 0
   // A trigger pressed a little never gives her less than leaning with no power would.
   const hold = tilting ? Math.min(full, tiltHoverCollective(s, agl, config.tiltLiftAssist, config), s.collective + config.hoverCollectiveRate * dt) : 0
   s.collective = Math.max(hold, clamp(s.collective + collectiveIn * rate * dt, 0, most))
+  if (over > 0) {
+    const rising = Math.min(config.climbCut, (Math.max(0, s.velocity.y) * config.climbCutGain) / config.gravity)
+    s.collective = lerp(s.collective, Math.min(s.collective, tiltHoverCollective(s, agl, 1, config) * Math.sqrt(1 - rising)), over)
+  }
   s.assistedClimb = s.velocity.y
 }
+
+/** The rotor eases off over the last of the lean before dashTilt, radians. */
+const dashTrimBand = 0.06
 
 /** 0 to 1 as she falls faster, from catchSinkFrom to catchSinkFull. */
 function catching(s: FlightState, config: FlightConfig): number {
@@ -1197,6 +1210,8 @@ function applyAttitude(
   yawCmd: number,
   dt: number,
   config: FlightConfig,
+  /** Furthest she leans at speed, radians. */
+  furthest: number,
 ) {
   const pitching = Math.abs(pitchCmd) >= 0.05
   const rolling = Math.abs(rollCmd) >= 0.05
@@ -1207,8 +1222,8 @@ function applyAttitude(
     ? rampCommand(state.rollCommand, shapedStick(rollCmd, config.attitudeExpo), dt, config)
     : 0
   // Positive euler roll raises the right wing. The stick's positive direction is right wing down.
-  // How far the stick leans her goes by her speed that way; the hard clamp stays at maxTilt.
-  const most = tiltLimits(state, config)
+  // How far the stick leans her goes by her speed that way; the hard clamp stays at the furthest.
+  const most = tiltLimits(state, config, furthest)
   const aimed = limitTilt(state.pitchCommand * most.pitch, -state.rollCommand * most.roll, Math.max(most.pitch, most.roll))
   const pitchGains = attitudeGains(pitchCmd, config)
   const rollGains = attitudeGains(rollCmd, config)
@@ -1223,7 +1238,8 @@ function applyAttitude(
   state.rollRate = clamp(state.rollRate, -cap, cap)
   const nextPitch = state.pitch + state.pitchRate * dt
   const nextRoll = state.roll + state.rollRate * dt
-  const limited = limitTilt(nextPitch, nextRoll, config.maxTilt)
+  // Power let go in a dash: the spring brings her back to the usual lean, not the clamp in one step.
+  const limited = limitTilt(nextPitch, nextRoll, Math.max(furthest, Math.acos(clamp(Math.cos(state.pitch) * Math.cos(state.roll), -1, 1))))
   if (limited.limited) {
     if (state.pitchRate * nextPitch > 0) state.pitchRate = 0
     if (state.rollRate * nextRoll > 0) state.rollRate = 0
@@ -1234,14 +1250,25 @@ function applyAttitude(
 }
 
 /**
- * Assisted flight: how far full stick leans her, whatever the power. Pitch goes by her speed
+ * Power up, assisted: the furthest she leans at speed. Leaning spends lift, so with more than maxTilt uses
+ * up she leans on until the rest carries her weight and no more, and a climb she is still in dies away.
+ */
+function dashLimit(state: FlightState, agl: number, drop: number, config: FlightConfig): number {
+  const weight = config.mass * config.gravity
+  const lift = thrustNewtons(state.rotorSpeed, agl, config) * descentLiftFactor(state.velocity.y, drop, config)
+  const wanted = Math.max(0.3, 1 - (Math.max(0, state.velocity.y) * config.dashClimbGain) / config.gravity) * weight
+  return clamp(lift > wanted ? Math.acos(wanted / lift) : 0, config.maxTilt, Math.max(config.maxTilt, config.dashTilt))
+}
+
+/**
+ * Assisted flight: how far full stick leans her. Pitch goes by her speed
  * along her nose and roll by her speed sideways, so flying fast forward does not open up roll.
  */
-function tiltLimits(state: FlightState, config: FlightConfig): { pitch: number; roll: number } {
+function tiltLimits(state: FlightState, config: FlightConfig, furthest = config.maxTilt): { pitch: number; roll: number } {
   const { x, z } = state.velocity
   const sin = Math.sin(state.yaw)
   const cos = Math.cos(state.yaw)
-  const limit = (speed: number) => config.maxTilt * lerp(config.hoverTiltShare, 1, clamp(Math.abs(speed) / config.fullTiltSpeed, 0, 1))
+  const limit = (speed: number) => lerp(config.maxTilt * config.hoverTiltShare, furthest, clamp(Math.abs(speed) / config.fullTiltSpeed, 0, 1))
   return { pitch: limit(x * sin + z * cos), roll: limit(x * cos - z * sin) }
 }
 

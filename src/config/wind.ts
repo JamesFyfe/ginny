@@ -5,7 +5,8 @@ const realSecond = timeTuning.clockRate
 
 /**
  * A light Jezero breeze. It comes mostly from the north, wanders slowly through
- * the sol, and gusts every few seconds. It only pushes Ginny in the air.
+ * the sol, and gusts every few seconds. It carries dust and is heard, but does not push Ginny:
+ * only the big gusts below, storms and the dust devil do.
  */
 export const windTuning = {
   /** Typical wind speed, m/s. Mars afternoons run 2–6 m/s. */
@@ -24,11 +25,6 @@ export const windTuning = {
   wanderDeg: 45,
   /** Over which the direction wanders: 25 real minutes, about a day. */
   wanderSeconds: 1500 * realSecond,
-  /**
-   * Horizontal push on the craft per m/s of wind, m/s² per m/s. Mars air is thin,
-   * so 4 m/s of wind gives about 0.05 m/s²: a slow drift you correct with a little stick.
-   */
-  push: 0.014,
   /** Fraction of the wind felt right at the surface. It grows to full strength by boundaryHeight. */
   surfaceFraction: 0.45,
   /** Metres above ground where the wind reaches full strength. */
@@ -40,7 +36,7 @@ export type WindConfig = typeof windTuning
 
 /**
  * Big gusts (src/game/gusts.ts): they come in gusty spells, one every minute or so for 5 to
- * 10 minutes, with 20 to 30 minutes of quiet between spells. Round a dust storm they come
+ * 10 minutes, with 23 to 34 minutes of quiet between spells. Round a dust storm they come
  * closer and closer together, and trail off after it. Each shoves Ginny and lifts dust.
  * Seconds are real seconds.
  */
@@ -49,14 +45,14 @@ export const gustTuning = {
   spellSeconds: { min: 5 * 60, max: 10 * 60 },
   /**
    * The middle of the first spell, from the start of the game, and of each one after it, up to
-   * `spellJitter` either way. With the lengths above that leaves 20 to 30 quiet minutes between.
+   * `spellJitter` either way. With the lengths above that leaves about 23 to 34 quiet minutes between.
    */
   firstSpell: 15 * 60,
-  spellEvery: 32.5 * 60,
+  spellEvery: 36 * 60,
   spellJitter: 75,
   /** From the start of a spell (and the word that it is coming) to its first gust, and between gusts; `jitter` either way on both. */
   spellLead: 25,
-  everySeconds: 60,
+  everySeconds: 72,
   jitterSeconds: 18,
   /** No word of a spell with less than this left of it, as on waking near its end. */
   tellSeconds: 90,
@@ -67,7 +63,7 @@ export const gustTuning = {
   strength: { min: 0.75, max: 1 },
   /** At full strength: the wind it adds, m/s, its push on Ginny in the air, m/s² (full stick gives about 1.5), and its lift. */
   speed: 11,
-  push: 1.15,
+  push: 0.9,
   lift: 0.3,
   /**
    * Round a storm: the last gust this long before the front, the first this long before the air

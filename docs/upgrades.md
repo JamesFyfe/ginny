@@ -111,7 +111,7 @@ Hold **J**, the right mouse button or the gamepad's left stick pressed in for up
 |  | Composite blades | `rotors-carbon` | 210 | 1 carbonate, 2 basalt sand, 1 impact glass | `green-sand` | 10 g, 8% more gust push | Glass and basalt fibres on magnesium hubs give 15% more thrust for 15% less hover power. The broad blades catch more wind. |
 | Boost | Boost motors | `boost-1` | 80 | 1 pallasite | `a-new-crater` | 20 g | Hold J or the right mouse button for 5 s of extra power. It drains the battery fast. |
 | Body | Smooth fairing | `fairing-1` | 25 | 2 basalt sand | `scout-percys-path` | 10 g | Cuts drag by 28%: a higher top speed for the same power. The thin shell is woven from basalt fibre. |
-| Wind control | Gust damper | `gyro-1` | 35 | 1 meteoric iron | `the-crater-wall` | 20 g, 3% more hover power | A spinning flywheel cuts wind drift by more than half. Its motor draws a little power. |
+| Wind control | Gust damper | `gyro-1` | 35 | 1 meteoric iron | `the-crater-wall` | 20 g, 3% more hover power | A spinning flywheel takes more than half the push out of a gust. Its motor draws a little power. |
 | Legs | Sturdy legs | `legs-1` | 30 | 1 meteoric iron | `the-black-boulder` | 25 g, 4% more drag | Raises the safe landing speed from 3 to 7 m/s, and wide pads stop a sideways slide. |
 | Radio | Bigger mast | `antenna-mast` | 20 | 1 impact glass | `the-view-from-the-butte` | 10 g, 3% more drag | Extends radio range by 1,250 m, so files can be sent from much further out. |
 |  | Stronger transmitter | `antenna-power` | 50 | 1 magnetite sand | `the-river-layer-by-layer` | 10 g, 2% more hover power | Triples file speed and keeps the link fast further out. It draws a little power in flight. |

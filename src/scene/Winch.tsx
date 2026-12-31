@@ -14,9 +14,10 @@ import {
   Vector3,
 } from 'three'
 import { siteById } from '../config/sites.ts'
-import { terrainTuning } from '../config/tuning.ts'
+import { flightTuning, terrainTuning } from '../config/tuning.ts'
 import { winchRules, winchTuning } from '../config/winch.ts'
 import type { Campaign } from '../game/campaign.ts'
+import { createRope, stepRope, type Rope } from '../game/rope.ts'
 import { terrainHeight } from '../game/terrain.ts'
 import { placedFor } from '../game/winch.ts'
 import { openWork } from '../game/work.ts'
@@ -49,8 +50,11 @@ export function winchDrawnFrom(position: Vector3, quaternion: Quaternion, yaw: n
   drawn.yaw = yaw
 }
 
-/** Line pieces: enough for a slack line to hang in a curve. */
-const pieces = 10
+/** Line pieces: enough for it to hang and whip in a smooth curve. */
+const pieces = 24
+const still = () => ({ x: 0, y: 0, z: 0 })
+/** An end moved further than this in a frame was put somewhere else, m. */
+const jump = 6
 const targetDots = 36
 
 /**
@@ -64,6 +68,7 @@ export function Winch() {
   const dot = useRef<Mesh>(null)
   const hung = useRef('')
   const yaw = useRef(0)
+  const rope = useRef<Rope | null>(null)
 
   const parts = useMemo(() => {
     const lineGeometry = new CylinderGeometry(0.004, 0.004, 1, 5)
@@ -110,6 +115,7 @@ export function Winch() {
     parts.line.visible = out
     marks.current.visible = false
     if (!out) {
+      rope.current = null
       if (dropped) {
         root.position.set(dropped.x, dropped.y, dropped.z)
         root.quaternion.identity()
@@ -139,7 +145,11 @@ export function Winch() {
     point.set(0, height, 0).applyQuaternion(root.quaternion).add(end)
     const { roller: lead } = winchTuning
     roller.set(lead.x, lead.y, lead.z).applyQuaternion(drawn.quaternion).add(drawn.position)
-    drawLine(parts.line, roller, point, Math.max(0, now.length - height))
+    const line = Math.max(now.length - height, roller.distanceTo(point), 0.01) * winchTuning.lineGive
+    if (!rope.current || roller.distanceTo(before.copy(rope.current.points[0] as Vector3)) > jump) rope.current = createRope(roller, point, pieces, still)
+    rope.current.spacing = line / pieces
+    stepRope(rope.current, roller, Math.min(dt, 0.05), { gravity: flightTuning.gravity, drag: winchTuning.lineDrag }, { tail: point, wind: winchLive.wind, floor: winchLive.floor + 0.01 })
+    drawLine(parts.line, rope.current)
 
     placeMarks(marks.current, ring.current, dot.current, now.resting || !useFlightHud.getState().airborne)
     drawTarget(useCampaign.getState().live)
@@ -210,17 +220,11 @@ function targetNow(live: Campaign): { x: number; z: number; radius: number } | n
   return null
 }
 
-/** The line in short straight pieces from `from` to `to`; the spare length hangs out to one side. */
-function drawLine(mesh: InstancedMesh, from: Vector3, to: Vector3, length: number) {
-  along.subVectors(to, from)
-  const reach = along.length()
-  const spare = Math.max(0, length - reach)
-  const sag = Math.min(0.5, Math.sqrt(0.375 * spare * Math.max(reach, 0.05)))
-  side.set(Math.cos(yawSide), 0, Math.sin(yawSide))
-  before.copy(from)
+/** The line as short straight pieces, end to end. */
+function drawLine(mesh: InstancedMesh, { points }: Rope) {
   for (let i = 0; i < pieces; i += 1) {
-    const t = (i + 1) / pieces
-    spot.lerpVectors(from, to, t).addScaledVector(side, 4 * t * (1 - t) * sag)
+    before.copy(points[i] as Vector3)
+    spot.copy(points[i + 1] as Vector3)
     along.subVectors(spot, before)
     const size = along.length()
     dummy.position.addVectors(before, spot).multiplyScalar(0.5)
@@ -228,12 +232,9 @@ function drawLine(mesh: InstancedMesh, from: Vector3, to: Vector3, length: numbe
     dummy.scale.set(1, Math.max(size, 1e-4), 1)
     dummy.updateMatrix()
     mesh.setMatrixAt(i, dummy.matrix)
-    before.copy(spot)
   }
   mesh.instanceMatrix.needsUpdate = true
 }
-
-const yawSide = 0.7
 
 /** Gear standing where Ginny set it, for good, or until she hooks it again. */
 function PlacedCargo() {

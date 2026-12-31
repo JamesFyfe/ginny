@@ -91,11 +91,18 @@ export function autoLandInput(
   const { position, velocity } = state
 
   const landing = auto.descending && open
-  const target = landing ? pad.y : crossing
+  // Coming in from above she sinks as she nears the pad, rather than going down first and across low.
+  const glide = Math.max(0, Math.hypot(pad.x - position.x, pad.z - position.z) - tuning.glideFrom) * tuning.glide
+  const target = landing ? pad.y : Math.max(crossing, Math.min(position.y, crossing + glide))
   const gap = target - position.y
+  // The rotor answers late: she is judged by where she will be by then, so she never sinks past the height
+  // she is after and climbs back, or the other way about. A little low is near enough to cross at.
+  const ahead = gap - velocity.y * tuning.heightLead
   const climb = landing
     ? -clamp(-gap * tuning.heightGain, tuning.touchSpeed, tuning.descentSpeed)
-    : clamp(gap * tuning.heightGain, -tuning.descentSpeed, tuning.climbSpeed)
+    : gap > 0
+      ? (gap > tuning.crossSlack ? clamp(ahead * tuning.heightGain, 0, tuning.climbSpeed) : 0)
+      : clamp(ahead * tuning.heightGain, -tuning.descentSpeed, 0)
   input.collective = climb < -0.02 ? directDescentStick(-climb, position.y - pad.y, velocity.y, config) : clamp(climb - velocity.y, 0, 1)
   // On a foot: let her settle, and power down cuts the rotor.
   if (state.touching) return input

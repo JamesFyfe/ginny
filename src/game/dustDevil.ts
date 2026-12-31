@@ -7,7 +7,7 @@
 import { dustDevilTuning } from '../config/urgent.ts'
 import { terrainTuning } from '../config/tuning.ts'
 import { timeTuning } from '../config/time.ts'
-import { gustTuning, windTuning } from '../config/wind.ts'
+import { gustTuning } from '../config/wind.ts'
 import { compass, formatBriefingDist } from './briefing.ts'
 import { bearingTo } from './compass.ts'
 import { devilPathAt, devilTravelled } from './devilPath.ts'
@@ -175,12 +175,12 @@ export function dustDevilWind(devil: DustDevil | null, x: number, z: number, tun
 }
 
 /**
- * The flight config with the devil's wind added to the breeze already in it (withWind):
+ * The flight config with the devil's wind added:
  * `gust` from dustDevilWind, `felt` the share reaching her at her height (windHeightFactor).
  */
 export function withDustDevil(flight: FlightConfig, gust: { x: number; z: number }, felt: number, tuning: Tuning = dustDevilTuning): FlightConfig {
   if (gust.x === 0 && gust.z === 0) return flight
-  const push = windTuning.push * tuning.pushScale * felt
+  const push = tuning.push * felt
   return {
     ...flight,
     windX: flight.windX + gust.x * felt,

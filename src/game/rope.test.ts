@@ -26,6 +26,33 @@ describe('rope', () => {
     expect(rope.points.at(-1)?.y).toBeLessThan(2.6)
   })
 
+  it('held at both ends, spare rope hangs down between them, and onto the ground', () => {
+    const from = { x: 0, y: 3, z: 0 }
+    const tail = { x: 2, y: 3, z: 0 }
+    const rope = createRope(from, tail, 20, still)
+    rope.spacing = 3 / 20
+    for (let i = 0; i < 300; i += 1) stepRope(rope, from, 1 / 60, tuning, { tail })
+    expect(rope.points.at(-1)).toEqual(tail)
+    expect(lengthOf(rope.points)).toBeLessThan(3.05)
+    const lowest = rope.points.reduce((low, p) => (p.y < low.y ? p : low))
+    expect(lowest.y).toBeLessThan(2.2)
+    expect(lowest.x).toBeCloseTo(1, 0)
+    for (const p of rope.points) expect(Math.abs(p.z)).toBeLessThan(1e-6)
+    for (let i = 0; i < 300; i += 1) stepRope(rope, from, 1 / 60, tuning, { tail, floor: 2.5 })
+    expect(Math.min(...rope.points.map((p) => p.y))).toBeGreaterThan(2.45)
+  })
+
+  it('held at both ends and drawn tight, it bows downwind and stays near its length', () => {
+    const from = { x: 0, y: 6, z: 0 }
+    const tail = { x: 0, y: 0, z: 0 }
+    const rope = createRope(from, tail, 20, still)
+    rope.spacing = (6 * 1.004) / 20
+    for (let i = 0; i < 200; i += 1) stepRope(rope, from, 1 / 60, tuning, { tail, wind: { x: 15, z: 0 } })
+    expect(rope.points[10].x).toBeGreaterThan(0.1)
+    expect(rope.points[10].x).toBeLessThan(0.6)
+    expect(lengthOf(rope.points)).toBeLessThan(6.1)
+  })
+
   it('trails behind the end that carries it', () => {
     const rope = createRope({ x: 0, y: 8, z: 0 }, { x: 0, y: 2, z: 0 }, 12, still)
     let x = 0

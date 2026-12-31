@@ -63,7 +63,7 @@ import { clearingNow } from '../game/rotorWash.ts'
 import { skyAt } from '../game/time.ts'
 import { withGust } from '../game/gusts.ts'
 import { buffetStick, percyWaitsOut, stormFelt, withStorm } from '../game/storm.ts'
-import { windAt, windHeightFactor, withWind } from '../game/wind.ts'
+import { windHeightFactor } from '../game/wind.ts'
 import {
   roverActivity,
   roverAtScience,
@@ -381,8 +381,6 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       bag.cameraPan = Math.atan2(Math.sin(pan), Math.cos(pan))
     }
 
-    // A light breeze from the campaign clock, weaker near the ground. It only moves Ginny in the air.
-    const wind = windAt(useCampaign.getState().live.absSeconds)
     const aglNow = bag.state.position.y - terrain.height(bag.state.position.x, bag.state.position.z)
     const owned = useCampaign.getState().live.owned
     const sandbox = sandboxOn()
@@ -402,12 +400,11 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       dt,
     )
     const stormy = stormFelt(storm, aglNow, shelter, windScaleFor(owned))
-    // The upgrades (legs included), then the wind.
+    // The upgrades, legs included.
     const upgraded = flightConfigFor(view.flight, owned)
-    const breeze = withWind(upgraded, wind, aglNow, windScaleFor(owned))
     const felt = windHeightFactor(aglNow) * windScaleFor(owned)
     // Big gusts, in spells, round a storm and round the dust devil.
-    const gusty = withGust(breeze, gustNow(storm, devilAir), felt)
+    const gusty = withGust(upgraded, gustNow(storm, devilAir), felt)
     const blown = withPush(withStorm(withDustDevil(gusty, swirl, felt), storm, stormy), airOver(bag.state.position, useCampaign.getState().live))
     // The Boost motors, while the key is held and until they are too hot. Holding power down overrides them.
     const boostSeconds = boostSecondsFor(owned)
@@ -545,12 +542,8 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       dt,
       live: useCampaign.getState().live,
       gravity: config.gravity,
-      wind,
-      shove: {
-        x: blown.windAccelX - breeze.windAccelX,
-        y: (blown.windAccelY ?? 0) - (breeze.windAccelY ?? 0),
-        z: blown.windAccelZ - breeze.windAccelZ,
-      },
+      wind: { x: blown.windX, z: blown.windZ },
+      shove: { x: blown.windAccelX, y: blown.windAccelY ?? 0, z: blown.windAccelZ },
       pad: bag.pad && padOpen(bag.pad) ? roverSync.current.body : null,
     })
     bag.efficiency = stepEfficiencyMeter(

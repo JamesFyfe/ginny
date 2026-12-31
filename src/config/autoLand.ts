@@ -26,7 +26,7 @@ export const autoLandTuning = {
   approachBrake: 0.5,
   /** How hard she leans after that speed, 1/s, and the most, radians. */
   speedGain: 1.6,
-  maxLean: 0.24,
+  maxLean: 0.33,
   /** Comes down while within the first of the middle, metres, and this slow, m/s; goes back up past the second. */
   centred: 0.15,
   settledSpeed: 0.25,
@@ -35,6 +35,11 @@ export const autoLandTuning = {
   heightGain: 0.9,
   climbSpeed: 1.5,
   descentSpeed: 2.5,
+  /** From above she comes down to that height along this slope, metres down per metre across, to reach it this far out from the middle, metres. */
+  glide: 0.6,
+  glideFrom: 1.5,
+  /** How late the rotor answers on the way to the height she crosses at, s. */
+  heightLead: 0.9,
   /** The slowest she comes down onto the pad, m/s: a gentle touch. */
   touchSpeed: 0.45,
   /** A stick or trigger moved this far takes her back from it. */

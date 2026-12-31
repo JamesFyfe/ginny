@@ -207,7 +207,7 @@ export function stormFelt(storm: Storm | null, agl: number, shelter: number, win
   return storm.strength * height * (1 - tuning.shelterWind * clamp(shelter, 0, 1)) * clamp(windScale, tuning.leastWindScale, 1)
 }
 
-/** The flight config with the storm's push added to the breeze already in it (withWind). `felt` is stormFelt. */
+/** The flight config with the storm's push added. `felt` is stormFelt. */
 export function withStorm(flight: FlightConfig, storm: Storm | null, felt: number, tuning: Tuning = stormTuning): FlightConfig {
   if (!storm || felt <= 0) return flight
   const gust = stormGust(storm, tuning)

@@ -576,11 +576,11 @@ describe('The dust devil', () => {
     expect(verdict(230, 60, 60)).toMatchObject({ ok: false, reason: 'too-far' })
   })
 
-  it('adds its wind on top of the breeze, pushing harder than the breeze', () => {
+  it('adds its wind to a gust, with a push to fly against', () => {
     const flight = { windX: 1, windZ: 0, windAccelX: 0.014, windAccelZ: 0 } as FlightConfig
     const out = withDustDevil(flight, { x: 10, z: 0 }, 1)
     expect(out.windX).toBe(11)
-    expect(out.windAccelX - flight.windAccelX).toBeGreaterThan(10 * 0.014)
+    expect(out.windAccelX - flight.windAccelX).toBeGreaterThan(0.4)
     expect(withDustDevil(flight, { x: 0, z: 0 }, 1)).toBe(flight)
   })
 

@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { windTuning } from '../config/wind.ts'
-import { flightTuning } from '../config/tuning.ts'
-import { createFlightState, simulateFlight, zeroFlightInput } from './flight.ts'
-import { createTerrain } from './terrain.ts'
-import { terrainTuning } from '../config/tuning.ts'
-import { windAt, windHeightFactor, withWind } from './wind.ts'
+import { windAt, windHeightFactor } from './wind.ts'
 
 describe('wind', () => {
   it('is light, mostly from the north, and the same for the same time', () => {
@@ -35,16 +31,5 @@ describe('wind', () => {
     expect(windHeightFactor(0)).toBeCloseTo(windTuning.surfaceFraction)
     expect(windHeightFactor(windTuning.boundaryHeight * 2)).toBe(1)
     expect(windHeightFactor(2)).toBeLessThan(windHeightFactor(10))
-  })
-
-  it('drifts a hands-off hover downwind, gently', () => {
-    const terrain = createTerrain(terrainTuning)
-    const wind = { x: 0, z: 4, speed: 4, fromDeg: 0 }
-    const config = withWind(flightTuning, wind, 30)
-    const start = createFlightState({ airborne: true, position: { x: 0, y: 30, z: 0 }, rotorSpeed: 0.92, collective: 0.92 })
-    const after = simulateFlight(start, { ...zeroFlightInput(), controlMode: 'assisted' }, 6, config, terrain)
-    expect(after.velocity.z).toBeGreaterThan(0.2)
-    expect(after.velocity.z).toBeLessThan(2)
-    expect(Math.abs(after.velocity.x)).toBeLessThan(0.1)
   })
 })

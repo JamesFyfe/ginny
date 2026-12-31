@@ -95,11 +95,8 @@ export const dustDevilTuning = {
   /** Peak swirl at the core's edge, m/s. Falls off as (core / r)^falloff outside it. */
   swirl: 24,
   falloff: 1.2,
-  /**
-   * The breeze's push (windTuning.push) is gentle; near the devil it shoves this many
-   * times harder, so it is felt and has to be flown against.
-   */
-  pushScale: 4,
+  /** How hard its wind shoves her, m/s² per m/s of wind: enough to have to be flown against. */
+  push: 0.056,
   /** Share of the swirl that blows inward, drawing things toward the core. */
   inflow: 0.35,
   /** Past this many metres from the core it adds nothing. */

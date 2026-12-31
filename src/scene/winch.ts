@@ -42,9 +42,11 @@ export const winchLive: {
   cargo: Pick<Cargo, 'kind' | 'left'> | null
   /** Height of the ground straight under the load. */
   floor: number
+  /** Wind at Ginny, m/s, for the line. */
+  wind: { x: number; z: number }
   /** The trial's load after the button let it go: it falls, lies there a while and is gone. */
   dropped: { x: number; y: number; z: number; vy: number; age: number } | null
-} = { load: null, cargo: null, floor: 0, dropped: null }
+} = { load: null, cargo: null, floor: 0, wind: { x: 0, z: 0 }, dropped: null }
 
 const hookTuning: WinchTuning = { ...winchTuning, stowed: winchTuning.stowedHook }
 
@@ -86,6 +88,7 @@ export function stepWinchLoad(load: WinchLoad | null, frame: WinchFrame): WinchL
     ? { ...stowedLoad(anchor, tuning), carry: at.carry }
     : advanceLoad(at, anchor, frame.lower, dt, frame.gravity, { ground, wind: frame.wind, push: loadPush(at, frame) }, tuning)
   winchLive.floor = ground(next.position.x, next.position.y, next.position.z).floor
+  winchLive.wind = frame.wind
   winchLive.load = next
   return next
 }

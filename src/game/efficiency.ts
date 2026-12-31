@@ -21,14 +21,13 @@ export function whPerKm(watts: number, speed: number, minSpeed: number = efficie
 
 /**
  * Battery draw in steady level flight at `speed` m/s with no wind, or null when the
- * rotors cannot hold it (out of thrust, or past the assisted tilt limit). Thrust
+ * rotors cannot hold it. Thrust
  * holds the weight and the horizontal drag; rotor speed follows from thrust
  * (out of ground effect) and power from flightPowerWatts.
  */
 export function cruiseWatts(speed: number, config: FlightConfig): number | null {
   const weight = config.mass * config.gravity
   const drag = config.speedDrag * speed * speed + 0.5 * config.airDensity * config.dragArea * speed * speed
-  if (drag > weight * Math.tan(config.maxTilt)) return null
   const thrust = Math.hypot(weight, drag)
   if (thrust > climbThrustToWeight(config) * weight) return null
   const rotorSpeed = Math.sqrt(thrust / (config.thrustToWeight * weight))

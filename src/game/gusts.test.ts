@@ -31,16 +31,16 @@ describe('big gusts', () => {
   const spells = begins((t) => gustySpell(at(t)), 0, span)
   const quiet = begins((t) => (gustySpell(at(t)) ? null : 1), spells[0], span)
 
-  it('come in spells of five to ten minutes, with twenty to thirty quiet minutes between', () => {
+  it('come in spells of five to ten minutes, with over twenty quiet minutes between', () => {
     expect(spells[0]).toBeGreaterThan(8 * 60)
     expect(spells[0]).toBeLessThan(14 * 60)
-    expect(spells.length).toBeGreaterThan(18)
+    expect(spells.length).toBeGreaterThan(17)
     quiet.forEach((ends, i) => {
       expect(ends - spells[i]).toBeGreaterThanOrEqual(5 * 60 - 1)
       expect(ends - spells[i]).toBeLessThanOrEqual(10 * 60 + 1)
       if (i + 1 >= spells.length) return
-      expect(spells[i + 1] - ends).toBeGreaterThanOrEqual(20 * 60 - 1)
-      expect(spells[i + 1] - ends).toBeLessThanOrEqual(30 * 60 + 1)
+      expect(spells[i + 1] - ends).toBeGreaterThanOrEqual(23 * 60)
+      expect(spells[i + 1] - ends).toBeLessThanOrEqual(34 * 60)
     })
   })
 
@@ -48,17 +48,17 @@ describe('big gusts', () => {
     const gaps: number[] = []
     quiet.forEach((ends, i) => {
       const own = hours.filter((t) => t >= spells[i] && t < ends)
-      expect(own.length).toBeGreaterThanOrEqual(4)
+      expect(own.length).toBeGreaterThanOrEqual(3)
       // The word goes out a little before the first.
       expect(own[0] - spells[i]).toBeGreaterThan(5)
       expect(own[0] - spells[i]).toBeLessThan(45)
       for (let k = 1; k < own.length; k += 1) gaps.push(own[k] - own[k - 1])
     })
     expect(hours.every((t) => gustySpell(at(t)) != null)).toBe(true)
-    expect(Math.min(...gaps)).toBeGreaterThan(22)
-    expect(Math.max(...gaps)).toBeLessThan(98)
+    expect(Math.min(...gaps)).toBeGreaterThan(34)
+    expect(Math.max(...gaps)).toBeLessThan(110)
     expect(Math.max(...gaps) - Math.min(...gaps)).toBeGreaterThan(25)
-    expect(gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length).toBeCloseTo(60, -1)
+    expect(gaps.reduce((sum, gap) => sum + gap, 0) / gaps.length).toBeCloseTo(72, -1)
   })
 
   it('last from about five to sixteen seconds', () => {

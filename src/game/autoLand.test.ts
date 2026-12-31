@@ -27,7 +27,7 @@ const near = (dx: number, dy: number, dz: number, more: Partial<FlightState> = {
 const flying: AutoLand = { ...noAutoLand, active: true }
 
 /** Flies it to a stop. `opensAt`: seconds until the pad is out. `drive`: Percy's speed, m/s, for the first two seconds. */
-function land(state: FlightState, { config = calm, opensAt = 0, drive = 0, seconds = 40 } = {}) {
+function land(state: FlightState, { config = calm, opensAt = 0, drive = 0, seconds = 40, watch = (_: FlightState) => {} } = {}) {
   let auto = flying
   let body = rover
   solids.setRover(body.position, body.orientation)
@@ -45,6 +45,7 @@ function land(state: FlightState, { config = calm, opensAt = 0, drive = 0, secon
     const crossing = crossingHeight(state.position, centre, (from) => solids.surfaceUnder(from, 60, terrain)?.y ?? null)
     const input = autoLandInput(auto, { state, pad: centre, crossing, open: t >= opensAt, config })
     for (let i = 0; i < 2; i += 1) state = stepFlight(state, input, flightFixedDt, config, terrain, { query: () => [], solids })
+    watch(state)
     if (state.crashed) break
   }
   const centre = padCentre(body)
@@ -73,6 +74,20 @@ describe('the automatic landing', () => {
     const run = land(state)
     expectLanded(run)
     expect(run.t).toBeLessThan(30)
+  }, 30000)
+
+  it('comes down once: from above it never sinks low and climbs back', () => {
+    for (const [dx, dy, dz] of [[1.5, 3, 0], [5, 4, -4], [-2, 8, 1]]) {
+      let lowest = Infinity
+      let climbed = 0
+      expectLanded(land(near(dx, dy, dz, { velocity: { x: 0, y: -0.5, z: 1 } }), {
+        watch: (state) => {
+          lowest = Math.min(lowest, state.position.y)
+          climbed = Math.max(climbed, state.position.y - lowest)
+        },
+      }))
+      expect(climbed).toBeLessThan(0.35)
+    }
   }, 30000)
 
   it('waits above for the pad to open', () => {

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import { withBoost } from './boost.ts'
+import { flightConfigFor } from './upgrades.ts'
 import { Euler, Vector3 } from 'three'
 import { flightTuning, terrainTuning, viewConfigFromLeva, defaultFlightLeva } from '../config/tuning.ts'
 import {
@@ -162,8 +164,9 @@ describe('forces', () => {
     expect(yawed.yaw).toBeLessThan(-0.5)
   })
 
-  it('lets a light wind drift a hands-off hover', () => {
-    const next = simulateFlight(flying(), zeroFlightInput(), 8, flightTuning, terrain)
+  it('lets wind drift a hands-off hover, and holds still without any', () => {
+    const next = simulateFlight(flying(), zeroFlightInput(), 8, { ...flightTuning, windAccelX: 0.02 }, terrain)
+    expect(simulateFlight(flying(), zeroFlightInput(), 8, flightTuning, terrain).velocity.x).toBeCloseTo(0)
     expect(next.velocity.x).toBeGreaterThan(0.1)
   })
 })
@@ -301,9 +304,35 @@ describe('speed and power targets', () => {
   it('turns full power into speed more than height at full stick', () => {
     const flatOut = settle(forward(-1, 1))
     expect(flatOut.rotorSpeed).toBeCloseTo(flightTuning.climbRotorMax, 2)
-    // Leaning less at first, she gains a little height getting up to speed, and floats on gently.
-    expect(flatOut.velocity.y).toBeGreaterThan(0)
-    expect(flatOut.velocity.y).toBeLessThan(2)
+    // Leaning less at first, she gains a little height getting up to speed, then none.
+    expect(Math.abs(flatOut.velocity.y)).toBeLessThan(0.05)
+    expect(flatOut.position.y - 100).toBeLessThan(6)
+  })
+
+  it('levels off with better rotors and boost too, going faster instead of higher, and sinks with power down', () => {
+    const start = flying({ position: { x: 0, y: 100, z: 0 } })
+    const stock = groundSpeed(settle(forward(-1, 1)))
+    const better = flightConfigFor(calm(), ['rotors-1', 'rotors-motors'])
+    for (const config of [better, withBoost(better, 1)]) {
+      for (const direct of [false, true]) {
+        const input = { ...forward(-1, 1), direct }
+        const early = simulateFlight(start, input, 8, config, flat)
+        const late = simulateFlight(early, input, 12, config, flat)
+        expect(early.position.y - 100).toBeLessThan(32)
+        expect(late.position.y - early.position.y).toBeLessThan(2)
+        expect(groundSpeed(late)).toBeGreaterThan(stock + 3)
+        // Space let go, she eases back to the usual lean without losing her height.
+        const eased = simulateFlight(late, { ...input, collective: 0 }, 5, config, flat)
+        expect(eased.pitch).toBeCloseTo(-config.maxTilt, 1)
+        expect(Math.abs(eased.position.y - late.position.y)).toBeLessThan(6)
+        let falling = simulateFlight(late, { ...input, collective: -0.9 }, 2, config, flat)
+        for (let i = 0; i < 6; i += 1) {
+          const next = simulateFlight(falling, { ...input, collective: -0.9 }, 1, config, flat)
+          expect(next.position.y).toBeLessThan(falling.position.y)
+          falling = next
+        }
+      }
+    }
   })
 
   it('is as fast on full stick alone as with full power', () => {
@@ -1081,15 +1110,16 @@ describe('assisted flight', () => {
     expect(Math.cos(config.maxTilt) * climbThrustToWeight(config)).toBeGreaterThanOrEqual(1 - 1e-9)
     const input = { ...assisted, pitch: -1, collective: 1 }
     const settled = simulateFlight(
-      flying({ collective: 1, rotorSpeed: 1, position: { x: 0, y: 140, z: 0 }, velocity: { x: 0, y: 0, z: -10 } }),
+      flying({ collective: config.climbRotorMax, rotorSpeed: config.climbRotorMax, position: { x: 0, y: 140, z: 0 }, velocity: { x: 0, y: 0, z: -10 } }),
       input,
       1.15,
       config,
       terrain,
     )
-    expect(settled.pitch).toBeCloseTo(-config.maxTilt, 2)
-    const later = simulateFlight(settled, input, 0.5, config, terrain)
-    expect((later.velocity.y - settled.velocity.y) / 0.5).toBeGreaterThan(-0.12)
+    expect(settled.pitch).toBeLessThan(-config.maxTilt + 0.005)
+    for (const seconds of [0.5, 2, 5]) {
+      expect(simulateFlight(settled, input, seconds, config, terrain).position.y).toBeGreaterThan(settled.position.y - 0.3)
+    }
   })
 })
 
@@ -1288,8 +1318,6 @@ describe('tuning panel', () => {
     const view = viewConfigFromLeva(defaultFlightLeva)
     expect(view.flight.maxTilt).toBeCloseTo(flightTuning.maxTilt, 6)
     expect(view.flight.hardLandingTilt).toBeCloseTo(flightTuning.hardLandingTilt, 6)
-    expect(view.flight.windAccelX).toBeCloseTo(flightTuning.windAccelX, 6)
-    expect(view.flight.windX).toBeCloseTo(flightTuning.windX, 6)
     expect(view.flight.speedDrag).toBe(flightTuning.speedDrag)
     expect(view.flight.speedPowerGain).toBe(flightTuning.speedPowerGain)
     expect(view.chaseDistance).toBe(defaultFlightLeva.chaseDistance)
