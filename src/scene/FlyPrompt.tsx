@@ -46,20 +46,12 @@ export function FlyPrompt() {
 /**
  * Keys that do something right now and are not on screen elsewhere: F to collect at a
  * mission's sample or a deposit (or why not: no tool, a full box), and (in the chase view) P for instrument readings, which
- * take no picture. On Percy's pad a carried sample goes over once the rotors stop.
+ * take no picture.
  */
 function ReadingHint() {
   const hud = useFlightHud()
   const campaign = useCampaign((state) => state.live)
   const words = useControlText()
-  const grounded = hud.grounded && !hud.crashed
-  if (grounded && hud.onPad && campaign.carried.length > 0 && hud.rotor > 0) {
-    return (
-      <p className="fly-hint panel" role="status">
-        Stop the rotors so Percy can take the sample
-      </p>
-    )
-  }
   const ctx = hudShutterContext(hud, roverPose(campaign.rover), roverActivity(campaign.rover) != null, roverDriving())
   // On a mission's sample or a deposit: F, or what is missing.
   const tip = sampleTip(campaign, ctx)

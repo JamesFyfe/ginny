@@ -75,11 +75,11 @@ export const campaignTuning = {
    * Real seconds Percy's arm works on Ginny to fit any upgrade, counted from when its
    * tool reaches her. No fast-forward: the game clock runs at its usual rate meanwhile.
    */
-  installSeconds: 8,
+  installSeconds: 5.33,
   /** Real seconds a software upgrade takes over the radio: about an install with the arm's reach. */
-  uploadSeconds: 11,
+  uploadSeconds: 7.33,
   /** Real seconds the arm may take to reach her before the fitting starts anyway. */
-  installReachSeconds: 14,
+  installReachSeconds: 10,
   /**
    * Real seconds Percy may take over collecting a sample (reach, grab, draw back) before
    * it goes into the store anyway. Longer than the arm ever needs: only a safety net.

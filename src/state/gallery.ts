@@ -2,8 +2,8 @@ import { create } from 'zustand'
 
 /**
  * Every picture and clip Ginny takes, kept in the browser's IndexedDB (images are too big
- * for the localStorage save). The gallery is a keepsake: it is not part of the
- * campaign save, so a crash or a full restart keeps it.
+ * for the localStorage save). It is not part of the campaign save, so a crash keeps it;
+ * Restart game empties it.
  */
 
 export type PhotoMeta = {
@@ -91,6 +91,8 @@ type GalleryStore = {
    */
   add: (meta: PhotoMeta, image: Blob, thumb: Blob, still?: Blob) => Promise<boolean>
   remove: (id: string) => Promise<void>
+  /** Deletes every picture and clip. */
+  clear: () => Promise<void>
   /** The full-size picture, or null if it could not be read. */
   image: (id: string) => Promise<Blob | null>
 }
@@ -135,6 +137,16 @@ export const useGallery = create<GalleryStore>((set, get) => ({
     const transaction = db.transaction([metaStore, imageStore], 'readwrite')
     transaction.objectStore(metaStore).delete(id)
     transaction.objectStore(imageStore).delete(id)
+    await done(transaction)
+  },
+  clear: async () => {
+    for (const photo of get().photos ?? []) URL.revokeObjectURL(photo.thumbUrl)
+    set({ photos: [] })
+    const db = await openDb()
+    if (!db) return
+    const transaction = db.transaction([metaStore, imageStore], 'readwrite')
+    transaction.objectStore(metaStore).clear()
+    transaction.objectStore(imageStore).clear()
     await done(transaction)
   },
   image: async (id) => {

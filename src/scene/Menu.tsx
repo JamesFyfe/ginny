@@ -2,6 +2,7 @@ import { meteoriteTuning } from '../config/meteorite.ts'
 import { currentStorm } from '../game/campaign.ts'
 import { meteoriteMinStop } from '../game/meteorite.ts'
 import { useCampaign } from '../state/campaign.ts'
+import { useGallery } from '../state/gallery.ts'
 import { eraseSave } from '../state/save.ts'
 import { toggleSandbox, useSandbox } from '../state/sandbox.ts'
 import { stepBack, useEscapeLayer } from './escape.ts'
@@ -122,7 +123,9 @@ export function Menu() {
   }
   useEscapeLayer(page != null, () => (page === 'main' ? close() : setPage('main')))
 
-  const restart = () => {
+  const restart = async () => {
+    // The pictures first: the page must not go before they have.
+    await useGallery.getState().clear().catch(() => undefined)
     eraseSave()
     window.location.reload()
   }
@@ -230,9 +233,9 @@ export function Menu() {
             {page === 'restart' ? (
               <div className="menu-list">
                 <p className="menu-text">
-                  Restart beside Percy? This clears missions, Insight and the sol count. Your photos are safe.
+                  Restart beside Percy? This clears missions, Insight and the sol count, and deletes every photo and clip in the gallery.
                 </p>
-                <button type="button" className="danger" onMouseDown={keepFlightKeys} onClick={restart}>
+                <button type="button" className="danger" onMouseDown={keepFlightKeys} onClick={() => void restart()}>
                   Erase progress and restart
                 </button>
                 <button type="button" className="secondary" onMouseDown={keepFlightKeys} onClick={() => setPage('main')}>

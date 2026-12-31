@@ -33,7 +33,6 @@ import { createDustCoat, wearCoat, type DustCoat } from './dustCoat.ts'
 import { makeDustTextures } from './dustTexture.ts'
 import { useFlightHud } from './hud.ts'
 import { landingLive } from './landing.ts'
-import { fitLaser } from './laser.ts'
 import { createGinnyMotion, type GinnyMotion, type StatusLight, type Whip } from './ginnyMotion.ts'
 import { cleaningRemoved, installing, roverLive } from './roverRig.ts'
 import { sampleArmReach, sampleArmWork } from './sampleArm.ts'
@@ -123,16 +122,6 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
       fitted.current = null
     }
   }, [model, library, upper, lower, ownedKey, fittingKey])
-
-  const laser = useRef<ReturnType<typeof fitLaser> | null>(null)
-  useLayoutEffect(() => {
-    const fit = fitLaser(model)
-    laser.current = fit
-    return () => {
-      fit.dispose()
-      laser.current = null
-    }
-  }, [model])
 
   // After the parts, so new cells and hardware take the dust too.
   const dust = useRef<DustLook | null>(null)
@@ -233,7 +222,6 @@ export function Drone({ rotorSpeed, flight }: DroneProps) {
       for (const wheel of fit.spinners) wheel.rotation.y += (1.5 + speed * 30) * dt
       if (fit.arm) poseSampleArm(fit.arm, sampleArmReach(), sampleArmWork(), dt)
     }
-    laser.current?.update()
     motion.current?.update({
       dt,
       state,

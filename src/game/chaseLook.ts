@@ -67,6 +67,18 @@ export function onboardLook(look: { x: number; y: number; z: number }, distance:
   return { x: (look.x / flat) * Math.cos(down), y: -Math.sin(down), z: (look.z / flat) * Math.cos(down) }
 }
 
+/**
+ * How much of Ginny's travel the chase camera makes with her, 0..1, before it eases to its place. Behind her
+ * it trails, which shows her speed. Beside or ahead of her the same lag would leave it on top of her, looking
+ * nowhere, so there it goes along. `out` is from her to the camera's place, `moved` her travel.
+ */
+export function carriedShare(outX: number, outZ: number, movedX: number, movedZ: number): number {
+  const size = Math.hypot(outX, outZ) * Math.hypot(movedX, movedZ)
+  if (size < 1e-9) return 1
+  const behind = Math.max(0, -(outX * movedX + outZ * movedZ) / size)
+  return 1 - behind ** 4
+}
+
 /** The gimbal's pan (right of the nose) and tilt (below it), radians, that point the onboard camera along `look` from a craft with these axes. */
 export function gimbalToward(look: Vec3, body: { forward: Vec3; right: Vec3; up: Vec3 }): { pan: number; tilt: number } {
   const ahead = dot(look, body.forward)

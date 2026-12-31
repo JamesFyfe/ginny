@@ -75,15 +75,13 @@ export function StoreCount() {
   )
 }
 
-/** How to work the workshop and Resources, for whatever is in use. */
-export function WindowHints({ list = true }: { list?: boolean }) {
+/** How to work Resources and the mission log, for whatever is in use. */
+export function WindowHints() {
   return (
     <p className="window-hints">
-      {list ? (
-        <span>
-          <Key k="Window ↑ ↓" /> Choose
-        </span>
-      ) : null}
+      <span>
+        <Key k="Window ↑ ↓" /> Choose
+      </span>
       <span>
         <Key k="Window Esc" /> Close
       </span>

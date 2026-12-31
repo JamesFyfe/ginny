@@ -355,7 +355,7 @@ export const roverArmTuning = {
   /** The air jet aims at the panel from this far off when the arm can reach. */
   jetStandoff: 0.45,
   /** Joint speed while fitting an upgrade, rad/s: brisk between spots. */
-  installSpeed: 2.8,
+  installSpeed: 4.2,
   /** Capsule radii for keeping the arm out of itself, the mast, the head and the pad, metres. */
   clearance: {
     shoulder: 0.1,
@@ -750,7 +750,7 @@ export const roverLedTuning = {
  * the fingers open and the gripper follows. Shares are of the install's progress.
  */
 export const installTuning = {
-  stepSeconds: 1.05,
+  stepSeconds: 0.7,
   /** Share of each step the welder takes to move to its spot, with no arc. */
   moveShare: 0.3,
   standoff: 0.46,
@@ -768,7 +768,7 @@ export const installTuning = {
   carrySize: 0.15,
   /** Metres the gripper hangs back from its hold until the part goes on, and how quickly it moves from hold to hold, 1/s. */
   hangBack: 0.05,
-  holdGlide: 5,
+  holdGlide: 7.5,
   /** The torch only strikes with the gripper this near its hold, metres. */
   weldNear: 0.015,
   /** The torch's round, metres from the gripper: out to the torch's own side, up, and ahead onto Ginny. */

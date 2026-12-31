@@ -78,12 +78,12 @@ export function DebriefWindow() {
   const title = def?.title ?? 'Mission'
   const result = [debrief.analysis, def?.learned].filter(Boolean).join(' ')
   const note = missionNote(debrief.missionId)
-  // In the air the window would cover the view, and at touchdown it would interrupt the landing: a small note waits until the rotors stop.
+  // In the air the window would cover the view, and at touchdown it would interrupt the landing: a small note waits. Turning rotors count as still flying.
   if (airborne || spinning) {
     return (
       <div className="debrief-waiting panel" role="status">
         <span className="label">Mission complete</span> {title}
-        {queued > 1 ? ` and ${queued - 1} more` : ''} · {airborne ? 'debrief when you land' : 'debrief when the rotors stop'}
+        {queued > 1 ? ` and ${queued - 1} more` : ''} · debrief when you land
       </div>
     )
   }

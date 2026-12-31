@@ -294,12 +294,12 @@ export const cameraTuning = {
   /** Closest the chase camera comes to Ginny when pulled in by the ground, metres. */
   minChaseDistance: 1.9,
   /** How fast the chase camera swings back behind the craft, 1/s. Higher is snappier. */
-  recenterRate: 2.5,
+  recenterRate: 3.5,
   /**
-   * Seconds after the last mouse orbit before the chase camera starts swinging
-   * back behind Ginny while a flight control is held. Long enough to look around.
+   * Seconds after the last mouse, trackpad or stick orbit before the chase camera starts swinging
+   * back behind Ginny while a flight control is held. Just longer than a pause between two swipes.
    */
-  recenterDelay: 2,
+  recenterDelay: 0.6,
   /**
    * Onboard camera zoom (src/game/zoom.ts): 1× is the 50° lens, and all the
    * stock camera has (zoomStockMax). The Telephoto lens raises the top
@@ -494,4 +494,6 @@ export const saveConfig = {
   resumeEverySeconds: 2,
   /** 5: mission ids follow the titles. Version 4 saves are carried over (src/state/missionIds.ts). */
   schemaVersion: 5,
+  /** The versions a stored game can be loaded from (upgraded in save.ts). */
+  readable: [4, 5],
 } as const

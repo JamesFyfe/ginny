@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chaseLook, gimbalToward, heldPitch, onboardLook } from './chaseLook.ts'
+import { carriedShare, chaseLook, gimbalToward, heldPitch, onboardLook } from './chaseLook.ts'
 
 const distance = 4.8
 const height = 1.27
@@ -45,6 +45,28 @@ describe('An orbit the ground holds up', () => {
     // Ground that has it look half as far up again.
     const held = (pitch: number) => (pitch < 0 ? clear(pitch) * 1.5 : clear(pitch))
     expect(held(heldPitch(-0.9, distance, height, held))).toBeCloseTo(clear(-0.9))
+  })
+})
+
+describe('The chase camera at speed', () => {
+  it('trails behind her, and keeps its distance looking back', () => {
+    // Flying north at 19 m/s, eased as FlightWorld does it.
+    const settled = (outX: number, outZ: number) => {
+      const dt = 1 / 60
+      let [x, z, ginny] = [outX, outZ, 0]
+      for (let i = 0; i < 300; i += 1) {
+        const moved = -19 * dt
+        ginny += moved
+        z += moved * carriedShare(outX, outZ, 0, moved)
+        const ease = 1 - Math.exp(-dt * 4.5)
+        x += (outX - x) * ease
+        z += (ginny + outZ - z) * ease
+      }
+      return { x, z: z - ginny }
+    }
+    expect(settled(0, 4.8).z).toBeGreaterThan(8)
+    expect(settled(0, -4.8).z).toBeCloseTo(-4.8, 1)
+    expect(settled(4.8, 0).z).toBeCloseTo(0, 1)
   })
 })
 

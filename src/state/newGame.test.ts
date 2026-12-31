@@ -20,6 +20,9 @@ describe('new game', () => {
     expect(isNewGame(stored({ [key]: { version: schemaVersion, state: { ...fresh, absSeconds: fresh.absSeconds + 60 } } }))).toBe(false)
     expect(isNewGame(stored({ [key]: { version: schemaVersion, state: { ...fresh, spawn: { x: 1, z: 2, yaw: 0 } } } }))).toBe(false)
     expect(isNewGame(stored({ [resumeKey]: { schemaVersion } }))).toBe(false)
+    // A version 4 save is carried over, so it is not a new game either.
+    expect(isNewGame(stored({ [resumeKey]: { schemaVersion: 4 } }))).toBe(false)
+    expect(isNewGame(stored({ [key]: { version: 4, state: { ...fresh, absSeconds: fresh.absSeconds + 60 } } }))).toBe(false)
   })
 
   it('takes a save the game cannot read for none', () => {

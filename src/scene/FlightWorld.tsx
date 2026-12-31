@@ -31,7 +31,7 @@ import {
 } from '../game/flight.ts'
 import { framing, missionById, missions, type CameraView, type ShotDef, type ShutterContext } from '../game/mission.ts'
 import { canCollect } from '../game/lab.ts'
-import { chaseLook, gimbalToward, heldPitch, onboardLook } from '../game/chaseLook.ts'
+import { carriedShare, chaseLook, gimbalToward, heldPitch, onboardLook } from '../game/chaseLook.ts'
 import { chargeLinkProgress, currentStorm, landOnPadHint, shutterHit, waitingForGinny, wantsReading, wantsSample } from '../game/campaign.ts'
 import { initialPadDeploy, initialPadHold, padHoldsRover, padOpen, padReturning, padUnlocked, stepPadDeploy, stepPadHold, type PadDeploy, type PadHold } from '../game/padDeploy.ts'
 import { autoLandInput, crossingHeight, noAutoLand, stepAutoLand, type AutoLand } from '../game/autoLand.ts'
@@ -84,7 +84,6 @@ import { fallLight } from './meteoriteLight.ts'
 import { airLight, skyOnDust } from './airLight.ts'
 import { particleWind } from './particlePool.ts'
 import { createRotorWash } from './rotorWash.ts'
-import { createLaser } from './laser.ts'
 import { Particles } from './Particles.tsx'
 import { liftFrom, roverBumps } from './roverGround.ts'
 import { armReport, cancelCleaning, cleaningElapsed, finishHandOverArm, tickArmClock, markCleaningApplied, roverLive, roverPace, roverTaskHeld, startHandOverArm, useRoverArm, noteRoverDistance, roverDriving } from './roverRig.ts'
@@ -251,8 +250,6 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
   })
   const wash = useMemo(() => createRotorWash(), [])
   useEffect(() => () => wash.dispose(), [wash])
-  const laser = useMemo(() => createLaser(), [])
-  useEffect(() => () => laser.dispose(), [laser])
   const camera = useThree((state) => state.camera)
   const onboard = useRef(createOnboardCamera())
 
@@ -742,9 +739,6 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
     // The landing light rides with the craft but outside its group, which hides in the onboard view.
     lightRig.current?.position.copy(drawn.position)
     lightRig.current?.quaternion.copy(drawn.orientation)
-    const chasing = bag.cameraMode === 'chase' && !surveying
-    laser.update({ ...landingCraft(state), position: drawn.position, orientation: drawn.orientation }, chasing, dt, (from, depth) =>
-      world.solids ? (world.solids.surfaceUnder(from, depth, terrain)?.y ?? null) : terrain.height(from.x, from.z))
     rotorSpeed.current = state.crashed ? 0 : state.rotorSpeed
     bag.lineOut += ((bag.load && bag.load.length > winchTuning.slungLength ? bag.load.length : 0) - bag.lineOut) * (1 - Math.exp(-dt * cameraTuning.winchEase))
     if (!surveying) placeCamera(
@@ -828,7 +822,6 @@ export function FlightWorld({ groundColor, view }: FlightWorldProps) {
       <Soundscape flight={flight} />
       <Particles />
       <primitive object={wash.mesh} />
-      <primitive object={laser.group} />
       <group ref={drone}>
         <group ref={ginnyBody}>
           <Suspense fallback={null}>
@@ -1192,15 +1185,6 @@ function resetGimbal(bag: SimBag) {
   bag.zoom = 1
 }
 
-/** Ginny as the landing laser needs her (LaserCraft). */
-function landingCraft(state: SimBag['state']) {
-  return {
-    airborne: state.airborne,
-    crashed: state.crashed,
-    speed: Math.hypot(state.velocity.x, state.velocity.z),
-  }
-}
-
 /**
  * Swing the chase camera back behind the craft only while a flight control is held,
  * so forward always tips away from view. After a mouse orbit it waits
@@ -1241,6 +1225,9 @@ function viewHeadingDeg(camera: Camera, bag: SimBag, yaw: number): number {
   return headingFromYaw(yaw + bag.lookYaw)
 }
 
+/** Where Ginny was the last time the camera was placed. */
+const lastFocus = { x: 0, z: 0 }
+
 function placeCamera(
   camera: Camera,
   state: { orientation: { x: number; y: number; z: number; w: number }; yaw: number; damage: { apart: boolean } },
@@ -1257,6 +1244,12 @@ function placeCamera(
   cameraPan: number,
 ) {
   const view = state.damage.apart ? 'chase' : mode
+  // How far she has gone since the last frame. A restart is a jump, not a flight.
+  let movedX = focus.x - lastFocus.x
+  let movedZ = focus.z - lastFocus.z
+  if (Math.hypot(movedX, movedZ) > 3) movedX = movedZ = 0
+  lastFocus.x = focus.x
+  lastFocus.z = focus.z
   if (view === 'drone') {
     // Gimbal on the nose: tilt turns the view from straight ahead to straight down.
     // On screen it is exactly the camera photos come from.
@@ -1266,6 +1259,9 @@ function placeCamera(
 
   const aimY = placeChase(focus, state.yaw + lookYaw, lookPitch, chaseDistance, chaseHeight, lower)
   camera.up.set(0, 1, 0)
+  const carried = carriedShare(desiredCam.x - focus.x, desiredCam.z - focus.z, movedX, movedZ)
+  camera.position.x += movedX * carried
+  camera.position.z += movedZ * carried
   camera.position.lerp(desiredCam, 1 - Math.exp(-dt * cameraTuning.follow))
   // Never below the ground, even while catching up.
   const floor = terrainHeight(camera.position.x, camera.position.z, terrainTuning) + cameraTuning.groundClearance

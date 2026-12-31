@@ -17,8 +17,7 @@ links (z along the blades).
 
 Her body is 0.16 m square, from y 0.131 (the belly) to 0.272; the panel's cells are at 0.486
 and its rim at 0.491. Under the belly: the camera at the front, the charge socket in the
-middle, which must stay open to Percy's pad charger from below, the landing laser (15 mm across,
-src/config/laser.ts) just ahead of it on the left, and the packs at the back.
+middle, which must stay open to Percy's pad charger from below, and the packs at the back.
 
 Materials named as Ginny's or Percy's own (gunmetal, aluminum, ...) are swapped for them in
 the game. R() turns the game's frame into Blender's, which the exporter turns back.
@@ -438,9 +437,9 @@ def belly():
     p.append(pipe(bend((x - 0.004, 0.122, z + 0.018), (x - 0.004, 0.121, z + 0.03), (x - 0.008, 0.1315, z + 0.03)), 0.0015, "part_cable"))
     part("spectrometer", (x, BELLY, z), p)
 
-    # Landing light: a lamp in a yoke on the left front corner, tipped the way its beam goes (LandingLight.tsx).
+    # Landing light: a lamp in a yoke on the left front corner, pointing straight down as its beam does (LandingLight.tsx).
     x, z = -0.061, -0.047
-    beam = Vector((0, -math.sin(0.75), -math.cos(0.75)))
+    beam = Vector((0, -1, 0))
     lamp = Vector((x, 0.1135, z))
     p = [box((0.032, 0.004, 0.02), (x, 0.129, z), "gunmetal", 0.001)]
     for s in (-1, 1):

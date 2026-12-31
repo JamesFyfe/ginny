@@ -43,7 +43,7 @@ import { useEffect, useRef, useState } from 'react'
 import { installing, queueUpgrade, startCleaning, useRoverArm } from './roverRig.ts'
 import { keepFlightKeys } from './ui.ts'
 import { UpgradeArt } from './UpgradeArt.tsx'
-import { ResourcesPanel, WindowHints } from './Resources.tsx'
+import { ResourcesPanel } from './Resources.tsx'
 import { useWindowControls } from './windowControls.ts'
 import { setWorkshopOpen, setWorkshopTab, useWorkshop, workshopTabs, type WorkshopTab } from './workshop.ts'
 
@@ -150,7 +150,6 @@ function WorkshopWindow() {
         {tab === 'upgrades' ? <UpgradesPanel /> : tab === 'resources' ? <ResourcesPanel /> : <GinnyPanel />}
         <footer className="workshop-foot">
           <ArmStatus />
-          <WindowHints list={tab !== 'ginny'} />
         </footer>
       </section>
     </div>
